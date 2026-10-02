@@ -1143,11 +1143,17 @@ class Ij:
         methods open the Results window by the same three lines and a reading that differed
         between them would be two Results windows.
 
-        **The `else` is ij1's headless print and it has no caller.** `ResultsTable.show`'s
-        `"Results"` arm is the only site in this port's tree, and it has already returned at
-        `:1084` when the panel is null, so `textPanel!=null` is true whenever this is reached.
-        Named rather than built, because a `print` on a path nothing takes is a statement a
-        reader has to disprove.
+        **~~The `else` is ij1's headless print and it has no caller.~~ It has one as of
+        [#508](https://github.com/aseeber/PyFiji/issues/508), and the paragraph that said
+        otherwise was right about the tree it was written against and wrong the moment a
+        second caller arrived.** The argument was that `ResultsTable.show`'s `"Results"`
+        arm is the only site in this port's tree and that it has already returned at
+        `:1084` when the panel is null, so `textPanel!=null` whenever this is reached.
+        `Analyzer.displayResults` is the second site (`Analyzer.java:849`), it is **not**
+        guarded on the panel, and it is reached on the first row of every measurement —
+        so on a PyFiji with no Results window the heading line goes to stdout, which is
+        exactly what a headless ij1 does. `write` below is the same correction one method
+        over, and the two are why `Analyze ▸ Measure` can run at all without a window.
 
         The clear is `TextPanel.setColumnHeadings`' own (`TextPanel.java:138-145`) and is why
         `ResultsTable.show`'s `"Results"` arm has to append every row afterwards rather than
@@ -1159,13 +1165,47 @@ class Ij:
         """
         if self._text_panel is None and self._has_application():      # :630
             self._show_results()                                # :631
-        if self._text_panel is None:                            # :632, and `:634`'s else
-            return                                              # `System.out.println` — see above
+        if self._text_panel is None:                            # :632's else
+            print(headings)                                     # :635
+            return
         window = self.get_results_window()                      # the repaint's owner
         if window is not None:
             window.set_column_headings(headings)                # :633
         else:
             self._text_panel.set_column_headings(headings)      # :633
+
+    def write(self, s):
+        """write, IJ.java:539-546 — ij1's own `@deprecated`, *"replaced by IJ.log(),
+        ResultsTable.setResult() and TextWindow.append()"*, and still the one statement
+        that puts a measured row on screen.
+
+            if (textPanel==null && ij!=null) showResults();
+            if (textPanel!=null) textPanel.append(s);
+            else System.out.println(s);
+
+        Built for [#508](https://github.com/aseeber/PyFiji/issues/508). `Analyzer.
+        displayResults` ends here (`Analyzer.java:862`) and is its only caller in this
+        port's tree — which is why `Analyze ▸ Measure` could not have shipped as a row that
+        quietly fills a table nobody can see: **this is the call that creates the Results
+        window** rather than refreshing one, and `analyzer.py`'s header said so one ticket
+        before the method existed.
+
+        The three lines are `set_column_headings`' three with `append` where it has
+        `setColumnHeadings`, and the `ij!=null` conjunct is read the same way for the
+        reason `get_text_panel`'s docstring gives: a reading that differed between them
+        would be two Results windows.
+
+        **The `else` is the arm PyFiji takes on every headless run**, because
+        `_has_application` is false with no `ui/main_window` installed — so a measurement
+        in the test suite prints its row to stdout and leaves the model where ij1 leaves
+        it. That is ij1's behaviour under `ij==null` and not a substitution for it.
+        """
+        if self._text_panel is None and self._has_application():      # :540
+            self._show_results()
+        if self._text_panel is None:                            # :542's else
+            print(s)                                            # :545
+            return
+        self._text_panel.append(s)                              # :543
 
     def is_results_window(self):
         """isResultsWindow, IJ.java:638-640 — *"Returns true if the Results window is open."*

@@ -36,6 +36,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import analyzer, executer, measurements, menus, prefs   # noqa: E402
+from pyfiji.ij1 import plugin_filter, results_table                # noqa: E402
 from pyfiji.ij1.results_table import ResultsTable                  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
@@ -194,6 +195,79 @@ def test_clear_results_reproduces_the_measured_cell():
         assert seen[key] == cell("Clear Results", key, "a"), key
         assert seen[key] == cell("Clear Results", key, "b"), key
     assert seen["rt"] == dstr("")
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_measure_reproduces_the_measured_cell_on_both_specimens(which, tmp_path):
+    """`Analyze > Measure`, `command-effects.tsv:347` — the row
+    [#508](https://github.com/aseeber/PyFiji/issues/508) landed, graded whole.
+
+    **Driven from the reference's own precondition and not from a hand-built image**,
+    because three of the cell's four facts are facts about the *selection*: `Area` is
+    `16x16`, `Mean`/`Min`/`Max` are that rectangle's pixels, and the table they land in is
+    the two-row `X`/`Y` one the harness seeds. `cs.precondition` is the same builder every
+    other row test uses and `seed_system_table` is the lines of `command_effects.js:2234`
+    this file already had.
+
+    The digest is the whole row rendered through `getRowAsString`, so it grades the
+    *format* as well as the numbers — `256` prints bare where `180.500` prints at three
+    places, in the same row, which is `results-table.tsv`'s `pin` group reaching a menu row
+    for the first time.
+
+    `rthead` is where the sparse table is visible from outside: four headings off a
+    `lastColumn` of five, because `AREA+MEAN+MIN_MAX` fills slots 0, 1, 4 and 5 and leaves
+    `StdDev` and `Mode` named and empty.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    cs.precondition(which, tmp_path / which)
+    seed_system_table()
+    imp = WindowManager.current_image
+    a = analyzer.Analyzer(imp)
+    assert a.setup("", imp) == plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
+    a.run(imp.processor())
+    seen = observe()
+    for key in ("rtn", "rthead", "rt"):
+        assert seen[key] == cell("Measure", key, which), key
+    assert seen["rthead"] == " ,Area,Mean,Min,Max"
+    assert seen["rt"] == ("02d4ac43" if which == "a" else "8a3b4e8a")
+    # The hole, from the inside. `get_last_column` is 5 and four columns exist.
+    rt = analyzer.get_results_table()
+    assert rt.get_last_column() == results_table.MAX
+    assert rt.get_column_heading(results_table.STD_DEV) == "StdDev"
+    assert rt.column_exists(results_table.STD_DEV) is False
+    assert rt.column_exists(results_table.MEAN) is True
+    # And the row the reference's `rt=` digest is over, spelled out once so a reader can
+    # see what the eight hex characters stand for.
+    assert rt.get_row_as_string(0).split("\t")[:2] == ["1", "256"]
+
+
+def test_measure_writes_the_row_to_stdout_when_there_is_no_results_window(capsys,
+                                                                         tmp_path):
+    """`displayResults` ends in `IJ.write`, and `IJ.write`'s `else` is
+    `System.out.println` (`IJ.java:545`).
+
+    **That arm had no caller until [#508](https://github.com/aseeber/PyFiji/issues/508)**
+    and `ij.py`'s own docstring said so — `ResultsTable.show`'s `"Results"` arm returns
+    above it when the panel is null. `Analyzer.displayResults` is not guarded on the panel,
+    so on a headless PyFiji the heading line and the row both go to stdout, which is what a
+    headless ij1 does and is the only way `Measure` can be a row that *shows* anything here.
+
+    Asserted through `capsys` rather than through a mock: the claim is about the process's
+    standard output and nothing else in this port writes to it.
+    """
+    cs.precondition("a", tmp_path / "a")
+    seed_system_table()
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ij1.ij import IJ
+
+    assert IJ.is_results_window() is False
+    imp = WindowManager.current_image
+    a = analyzer.Analyzer(imp)
+    a.setup("", imp)
+    a.run(imp.processor())
+    out = capsys.readouterr().out.splitlines()
+    assert out == [" \tArea\tMean\tMin\tMax", "1\t256\t180.500\t0\t254"]
 
 
 def test_clear_keeps_the_row_number_column_that_it_empties():
@@ -368,10 +442,9 @@ def test_clear_results_takes_the_no_prompt_arm_for_a_reason_of_pyfijis_own():
 # The three rows that refuse
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("label", ["Measure"])
-def test_the_two_gap_labels_are_the_command_tables_own(label):
+def test_the_gap_table_is_empty_and_measure_is_the_command_tables_own():
     """Both directions: the label is one the menu really draws, and the registry answers
-    it with `NeedsMechanism` rather than with the class.
+    it with ~~`NeedsMechanism` rather than with~~ **the class**.
 
     ~~`"Set Measurements..."`~~ left this parametrise with
     [#502](https://github.com/aseeber/PyFiji/issues/502), which is not a promotion: it is a
@@ -380,11 +453,18 @@ def test_the_two_gap_labels_are_the_command_tables_own(label):
     is the assertion that took this one's place for it, and it is a stronger one, because
     `NeedsMechanism` would have claimed something about a mechanism and `an unbuilt arm`
     claims something about `doSetDialog`.
+
+    **`Measure` left it with [#508](https://github.com/aseeber/PyFiji/issues/508), the
+    other way**, and the parametrise goes with it: the table is empty, so there is no
+    second label to generalise over and the test is a statement about the module rather
+    than a loop over a list of one.
     """
     cs.pyfiji_rows()
-    assert label in menus.get_commands()
-    assert executer.COMMANDS[label][0].__name__ == "NeedsMechanism"
-    assert executer.MECHANISM_GAPS[label] in analyzer.NOT_TRANSCRIBED.values()
+    assert analyzer.MENU_GAPS == {}
+    assert "Measure" not in executer.MECHANISM_GAPS
+    assert "Measure" in menus.get_commands()
+    assert executer.COMMANDS["Measure"][0] is analyzer.Analyzer
+    assert executer.is_built(analyzer.Analyzer, "Measure")
 
 
 def test_set_measurements_is_an_unbuilt_arm_of_this_class():
@@ -412,14 +492,24 @@ def test_set_measurements_is_an_unbuilt_arm_of_this_class():
         executer.run("Set Measurements...")
 
 
-def test_measure_is_one_label_at_two_paths():
-    """`Analyze > Measure` and the ROI popup's are two backlog rows and one `MENU_GAPS`
+def test_measure_is_one_label_at_two_paths_and_both_of_them_run():
+    """`Analyze > Measure` and the ROI popup's were two backlog rows and one `MENU_GAPS`
     entry, because `image_canvas.ROI_POPUP_ROWS` gives the popup item no command of its own
-    and the dispatch falls back to the label."""
-    rows, _ = cs.pyfiji_rows()
+    and the dispatch falls back to the label.
+
+    **[#508](https://github.com/aseeber/PyFiji/issues/508) took both out on one
+    declaration**, which is the same arithmetic read forwards: one label leaving
+    `MENU_GAPS` is two rows leaving the backlog. That is why the queue fell by one and
+    `BACKLOG_ROWS` by two, and `tests/test_roi_defaults.py` is where the pair is pinned.
+    """
+    rows, commands = cs.pyfiji_rows()
     paths = sorted(r["path"] for r in rows if r["label"] == "Measure")
     assert paths == ["<roipopup> > Measure", "Analyze > Measure"]
-    assert sum(1 for k in analyzer.MENU_GAPS if k == "Measure") == 1
+    assert "Measure" not in analyzer.MENU_GAPS
+    assert analyzer.MENU_GAPS == {}
+    for row in rows:
+        if row["label"] == "Measure":
+            assert cs.classify_row(row, commands) == "runs", row["path"]
 
 
 @pytest.mark.parametrize("key", sorted(analyzer.MENU_GAPS.values()))
@@ -439,15 +529,33 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism(key):
     assert not key.endswith(".")
 
 
-def test_the_measure_sentence_names_the_floor_and_not_the_engine():
-    """The finding, asserted as a property of the sentence: it names
+def test_the_name_the_measure_sentence_used_to_carry_is_no_longer_declared():
+    """~~The finding, asserted as a property of the sentence: it names
     `ResultsTable.setDefaultHeadings` and **not** `ij.process.ImageStatistics`, because the
-    row stops two methods above the engine. `docs/wayfinder/analyzer-arms.md` §2."""
-    sentence = analyzer.NOT_TRANSCRIBED["measure"]
-    assert "setDefaultHeadings" in sentence
-    assert "ImageStatistics" not in sentence
+    row stops two methods above the engine.~~ — `docs/wayfinder/analyzer-arms.md` §2.
+
+    **There is no `measure` sentence as of
+    [#508](https://github.com/aseeber/PyFiji/issues/508)**, which built the floor #327
+    named. What is asserted instead is the thing that would otherwise rot quietly: the name
+    is gone from `MECHANISM_NAMES` too, so no other module can file a row behind a
+    mechanism this tree now has. `command_survey`'s dead-vocabulary ratchet catches a name
+    with no refusal; nothing catches a *refusal* pointing at a built method except the
+    module that removed it, and this is that assertion.
+
+    #327's reading survives the build and is worth keeping in one line: the row stopped two
+    methods **above** `ij.process.ImageStatistics`, so paying the nearer absence is what
+    made the engine reachable — and the engine then turned out to serve the whole default
+    measurement word without a line of new statistics.
+    """
+    assert "measure" not in analyzer.NOT_TRANSCRIBED
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "ResultsTable.setDefaultHeadings" not in declared
     assert "ImageStatistics" in analyzer.__doc__
-    assert cs.mechanism_named(sentence) == "ResultsTable.setDefaultHeadings"
+    # And the engine the row reaches is the one that was priced as the second gate: the
+    # default word asks it for nothing it does not compute unconditionally.
+    from pyfiji.ij1 import image_statistics
+    assert analyzer.get_measurements() & ~image_statistics.IMPLEMENTED
+    assert not analyzer.get_measurements() & analyzer.UNSERVED
 
 
 def test_measure_reaches_set_default_headings_before_it_reaches_a_statistic():
@@ -518,14 +626,31 @@ def test_the_class_door_and_the_row_door_say_the_same_words(key):
     assert str(raised.value) == f"PyFiji has no {analyzer.NOT_TRANSCRIBED[key]} yet"
 
 
-def test_the_public_static_that_only_declines():
+def test_the_public_static_that_used_to_only_decline():
     """`Analyzer.setDefaultHeadings()` (`:1032-1034`) is one line and it is the sparse
-    heading write. It is public API, so it declines by name rather than being absent — and
-    it declines with `Measure`'s sentence, because it is `Measure`'s floor with nothing
-    above it."""
-    with pytest.raises(NotTranscribed) as raised:
-        analyzer.set_default_headings()
-    assert "setDefaultHeadings" in str(raised.value)
+    heading write. ~~It is public API, so it declines by name rather than being absent.~~
+    **It writes now** ([#508](https://github.com/aseeber/PyFiji/issues/508)), onto the
+    process-wide table and nowhere else.
+
+    `port_barrier.py:254` named this function as *"a public static whose entire body is
+    `_refuse("measure")` — a function that exists only to decline — and it is invisible to
+    both pins because it declines by *calling* the helper"*. It is still invisible to both
+    pins, now for the opposite reason, which is why this test asserts the **effect** rather
+    than the absence of a raise: nothing in `port_barrier`'s three numbers moved when this
+    body changed, in either direction.
+
+    The thirty-eight slots and no columns is the whole of the behaviour, and it is what
+    makes `getColumnHeading(LAST_HEADING)` non-null on a table `getLastColumn()` still
+    answers -1 for.
+    """
+    rt = analyzer.get_results_table()
+    assert rt.get_column_heading(results_table.LAST_HEADING) is None
+    analyzer.set_default_headings()
+    assert rt.get_column_heading(results_table.LAST_HEADING) == "MaxThr"
+    assert rt.get_column_heading(results_table.AREA) == "Area"
+    assert rt.get_last_column() == -1
+    assert rt.get_headings() == []
+    assert rt.show_row_numbers() is True
 
 
 # ---------------------------------------------------------------------------

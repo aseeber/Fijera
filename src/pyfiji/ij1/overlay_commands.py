@@ -125,20 +125,31 @@ answers this row with ij.plugin.OverlayCommands"* would be a lie about all eight
   `overlay.drawBackgrounds(true)` (`RoiProperties.java:245-246`). The first is
   `image_census.LEAK_TERM` -- a process-wide static this row sets and `reset()` cannot
   restore, poisoning every row after it in the census walk.
-* **`OverlayCommands.listRois`** (`List Elements`) and **`Analyze ▸ Measure`**
+* **`OverlayCommands.listRois`** (`List Elements`) and **`ImageStatistics.getCentroid`**
   (`Measure Overlay`). These were one mechanism -- `a displayed ResultsTable` -- until
   [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`, and
   **paying it split them rather than freeing them**, which is worth a sentence because the
   two rows had read as one gap since #327. `listRois` (`:425-474`) ends in
   `rt.show("Overlay Elements"+title)` and that statement runs now; what is above it is
-  sixteen columns of ROI introspection this module has none of. `measure` (`:55-97`) is a
-  loop of `IJ.run(imp, "Measure", "")` and wants `ij.plugin.filter.Analyzer`'s accumulator,
-  which #327 built, in a window, which #493 built -- so all that is left of it is the
-  `Analyze ▸ Measure` row itself, refusing on `ResultsTable.setDefaultHeadings`.
+  sixteen columns of ROI introspection this module has none of.
+
+  `measure` (`:55-97`) then read as a loop of `IJ.run(imp, "Measure", "")` wanting
+  `ij.plugin.filter.Analyzer`'s accumulator, so the row was filed behind the `Analyze ▸
+  Measure` row itself and its `ResultsTable.setDefaultHeadings`.
+  **[#508](https://github.com/aseeber/PyFiji/issues/508) built that and the row did not
+  move**, because on its own recorded precondition the loop **never calls `IJ.run` at
+  all**: `roi=32,32,16,16` is an area selection, so `roi0` survives `:66-67`; the one
+  overlay element is `4,4,8,8`, whose centroid is inside itself and outside `roi0`; and
+  `:83`'s `roi0.contains((int)stats.xCentroid,(int)stats.yCentroid)` is therefore false.
+  The guard is the row, and the guard's input is `ImageStatistics.getCentroid` -- the one
+  statement of this arm PyFiji cannot evaluate, which is why that is the name now.
+  `empty_cells.py:1094` had the disjoint-rectangle reading before the name did.
+
   Both rows' recorded cells are window cells:
   `wins=Results>Results|Overlay Elements of s.tif` for the first
-  (`command-effects.tsv:243`) and `-` for the second, whose only element fails
-  `measure`'s own centroid-containment guard at `:83` (`empty_cells.py:1077`).
+  (`command-effects.tsv:243`) and `-` for the second (`empty_cells.py:1077`) -- and the
+  second's `-` is now explained by the mechanism it is filed under rather than by a row one
+  menu away.
 
 NOT TRANSCRIBED, and each is an absence this module reaches rather than one it skips:
 
@@ -688,12 +699,17 @@ NOT_TRANSCRIBED = {
              "(OverlayCommands.java:425-474). The window it shows them in is built: "
              "rt.show(\"Overlay Elements\"+title) at :473 is ResultsTable.show's non-Results "
              "arm, which #493 landed"),
-    "measure": ("Analyze > Measure, which Image > Overlay > Measure Overlay drives once per "
-                "overlay element through IJ.run(imp, \"Measure\", \"\") "
-                "(OverlayCommands.java:75, :86) and which refuses one method above the "
-                "statistics, on ResultsTable.setDefaultHeadings. The process-wide "
-                "accumulator arrived with #327 and is ij1/analyzer.py; the window it has to "
-                "be in arrived with #493 and is ij1/results_table.show"),
+    "measure": ("ImageStatistics.getCentroid, the CENTROID option's method and the one "
+                "statement of this arm that decides whether a given overlay element is "
+                "measured at all: :81 asks for it over the whole processor and :83 tests "
+                "whether the area selection contains the centroid it answers "
+                "(OverlayCommands.java:76-89). Four overrides, one per subclass "
+                "(ByteStatistics.java:88, ShortStatistics.java:136, FloatStatistics.java:172 "
+                "and ImageStatistics.java:187), and image_statistics.get_statistics declines "
+                "the bit by name today. Named for the method rather than for "
+                "ij.process.ImageStatistics, which this port builds for two option bits "
+                "already -- #290's naming rule, applied to a class the tree has a great deal "
+                "of"),
     "options": ("ij.gui.RoiProperties, the stroke, fill, group, name and position dialog "
                 "that Image > Overlay > Overlay Options... opens over this class's "
                 "defaultRoi (OverlayCommands.java:413). Its Overlay Options title adds four "

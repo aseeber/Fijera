@@ -552,7 +552,13 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `saveAsTiff`, is there. The same ticket therefore produced this table's narrowest and
 #: widest entries, from one pane, on one day — which is the strongest available evidence for
 #: #150's own ruling that the 38-row *rows gated* table is a sketch.
-DIGEST = "ed079dc2d79779c8fdfafb83f3bcb0322845ac3050edd12f7a2c8de181e20459"
+#: Moved again by [#508](https://github.com/aseeber/PyFiji/issues/508), which **built**
+#: `ResultsTable.setDefaultHeadings` and replaced it with `ij.gui.Plot` and
+#: `ImageStatistics.getCentroid` — the two names its three labels left for. 46 mechanisms
+#: to 47, and the two new rows sit at opposite ends of the `name` reading (12 of 422 for the
+#: plot, 79 for the centroid) while agreeing exactly on `guarded`, which is what two
+#: mechanisms gating one row each look like from here.
+DIGEST = "88a70443f17bbed47bcf04f7581ceb3027120b4b8f3949a2427b581b731404ee"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -969,17 +975,54 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "IJ.selectWindow": frozenset({
         ("ij.IJ", "selectWindow"),                            # IJ.java:1575,1618
     }),
-    # `Analyze > Measure` and the ROI popup's, [#327](https://github.com/aseeber/PyFiji/issues/327).
-    # **One method and deliberately not two.** The absence behind this row is the *indexed*
+    # ~~`Analyze > Measure` and the ROI popup's~~, [#327](https://github.com/aseeber/PyFiji/issues/327).
+    # **One method and deliberately not two.** The absence behind that row was the *indexed*
     # column pair — `setDefaultHeadings` writing 38 heading slots and `addValue(int,double)`
-    # writing through them — and only the first of the two can be a site here. The walk is
+    # writing through them — and only the first of the two could be a site here. The walk is
     # keyed on the method name, exactly as `IJ.selectWindow`'s note says, and `addValue` is
     # also the String door every table in ij1 is filled through: seeding on it would report a
     # mechanism reached by nearly every row that touches a table, which is the opposite of
-    # what this row waits on. `setDefaultHeadings` has two callers in the whole tree and both
-    # are in `Analyzer`.
-    "ResultsTable.setDefaultHeadings": frozenset({
-        ("ij.measure.ResultsTable", "setDefaultHeadings"),    # ResultsTable.java:859
+    # what that row waited on. `setDefaultHeadings` has two callers in the whole tree and
+    # both are in `Analyzer`.
+    #
+    # ~~`ResultsTable.setDefaultHeadings`~~ LEFT WITH
+    # [#508](https://github.com/aseeber/PyFiji/issues/508), WHICH BUILT IT AND THE INDEXED
+    # DOOR BESIDE IT. The reading above held: the two were one absence, and the ticket that
+    # paid one paid both in the same file.
+    #
+    # The two entries below replace it, and they are what its three labels left for. Both
+    # are named for a **method** for this entry's own reason — `ij.gui.Plot` is the one
+    # exception, because PyFiji has two constants of it and nothing else, so the class *is*
+    # the absence.
+    "ij.gui.Plot": frozenset({
+        ("ij.gui.Plot", "<init>"),                            # ZAxisProfiler.java:105
+    }),
+    # `Image > Overlay > Measure Overlay`. **The site is the subclass override and not the
+    # `getStatistics` entry point**, which is the distinction `a processor-level threshold`
+    # draws one mechanism over: `ImageStatistics.getStatistics(ip, CENTROID, null)` is a
+    # dispatch every statistics caller in ij1 goes through, and seeding on it would report a
+    # mechanism reached by all of them. `getCentroid` has no caller outside the four
+    # constructors, so the walk reads the rows that actually need a centroid.
+    #
+    # **FOUR SPELLINGS FOR ONE METHOD, AND SEEDING ONLY THE BASE CLASS READS ZERO.** The
+    # call is `getCentroid(ip, minThreshold, maxThreshold)` inside each subclass
+    # constructor — *unqualified* — so the graph resolves it to the class that owns the
+    # body, and three of the four own one. A seed on
+    # `("ij.process.ImageStatistics", "getCentroid")` alone is reached by **no row of the
+    # 422**, which is `IJ.selectWindow`'s overload note arriving by inheritance rather than
+    # by argument type and is why the overrides are written out. #508 found it by filing the
+    # entry one spelling short and watching `second-reading` rule the row out.
+    #
+    # `ColorStatistics` is the fourth constructor and is **not** here: it calls the base
+    # class's one-argument `getCentroid(ip)` (`ColorStatistics.java:31`) and declares no
+    # override, so the base entry above is its spelling — and this tool fails on a site
+    # whose class declares no such method, which is how that was settled rather than
+    # guessed.
+    "ImageStatistics.getCentroid": frozenset({
+        ("ij.process.ImageStatistics", "getCentroid"),        # ImageStatistics.java:187
+        ("ij.process.ByteStatistics", "getCentroid"),         # ByteStatistics.java:88
+        ("ij.process.ShortStatistics", "getCentroid"),        # ShortStatistics.java:136
+        ("ij.process.FloatStatistics", "getCentroid"),        # FloatStatistics.java:172
     }),
     # `Analyze > Set Measurements...`, same ticket, and `GenericDialog.addSlider`'s shape:
     # named for the widget method because `ij.gui.GenericDialog` is a class PyFiji builds

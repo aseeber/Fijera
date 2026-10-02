@@ -852,7 +852,55 @@ DECLINES = (
 #: other four is the same one #368's entry named two bands ago: **cells, not rows**. #407's
 #: own 2,382-cell reference is 99,723 bytes of the 294,316 and its transcription is 60,864 —
 #: a module larger than its table, which none of the six above it managed.
-TRACKED_BYTES = 43_934_014
+#:
+#: **The band crossed again at [#508](https://github.com/aseeber/PyFiji/issues/508), and the
+#: re-measurement is 43,934,014 -> 46,204,619 (+5.2%).** **Nine** landings sit between the two
+#: figures where the band above had seven, and the attribution is per commit for that entry's
+#: reason — the crossing commit is not the one that caused it. `git ls-tree -r -l` on each,
+#: summed:
+#:
+#:     539d91b8  43,939,795  #407  SurfacePlotter        the tree the old figure describes
+#:     c1ccde13  44,128,056  #491  LUT_Editor            +188,261
+#:     176ec58c  44,868,193  #492  Orthogonal_Views      +740,137
+#:     505da96d  44,967,418  #496  ResultsTable.show      +99,225
+#:     8321420b  45,171,126  #497  frame.Editor          +203,708
+#:     369d9e2b  45,502,335  #498  plain-bytes writers   +331,209
+#:     c555a35b  45,740,737  #505  MultiLineLabel (1/2)  +238,402
+#:     baaae303  45,880,032  #506  IJ.getDirectory       +139,295
+#:     aee0e3f3  46,006,649  #503  ImageWindow.close     +126,617
+#:     e26a392f  46,082,568  #511  MultiLineLabel (2/2)   +75,919
+#:     (this)    46,204,619  #508  setDefaultHeadings    +122,051   <- crosses
+#:
+#: **THE FIRST ROW DOES NOT MATCH THE CONSTANT ABOVE IT, AND THE 5,781-BYTE GAP IS A PROPERTY
+#: OF THIS INSTRUMENT RATHER THAN OF THE TREE.** `tracked_bytes()` reads the **index**, and the
+#: hook fires *before* the commit — so the figure a session records is the tree it had staged
+#: when the hook refused, and the ledger paragraph it then writes to explain the figure is
+#: staged after it. #407's own entry reads 43,934,014 and its commit's tree is 43,939,795: the
+#: difference is the paragraph. So **this constant is always one explanation short of the
+#: commit that sets it**, by construction, every time, and the error is in the conservative
+#: direction — the ratchet fires marginally early. Recorded here rather than repaired, because
+#: repairing it means re-deriving at commit time, which `tools/tracked_size.py`'s own docstring
+#: rules out in as many words: *"the number would always be right and nothing would ever say so
+#: out loud"*.
+#:
+#: **The per-landing figure is 252 KB against the band above's 315**, and the spread is
+#: **9.8 to one** — 75,919 at the bottom and 740,137 at the top — which is wider than the eight
+#: to one two bands ago and more than twice the 3.8 the entry above read as *re-opening*. The
+#: band above's reading that cells are the term survives at the top (#492's `Orthogonal_Views`
+#: is a 1,033-line class with its own reference) and **fails at the bottom**, where the two
+#: smallest landings — #511 and this one — are the two that commit **no new reference table at
+#: all**. That is a shape this ledger has not had before: a landing whose whole product is a
+#: *reading* of references the tree already held. #511 built nothing and spent 75,919 bytes
+#: saying so; #508 built a model under an existing class and spent 122,051, of which the one
+#: new document is 10,928 and the rest is prose in files that were already here.
+#:
+#: So the term separating the band is no longer *cells* alone. It is **whether the ticket
+#: brings its own oracle**: seven of these nine do and sit between 126 KB and 740 KB; the two
+#: that re-read a committed one sit under 125 KB. The queue holds **49** tickets
+#: (`tests/test_menus.py`'s `TICKETS`), and at this band's mean that is roughly 12.3 MB and
+#: **+27%** on today's tree — but the mean is doing less work than it was, because the
+#: population has visibly split in two again.
+TRACKED_BYTES = 46_204_619
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

@@ -6277,9 +6277,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `NotTranscribed` reachable on a 16- or 32-bit image, which is
                                # `Add Selection...`'s point a third time.
                                + len(rank_filters.BUILT_LABELS)
-                               # #327's two, and no popup addend on this side: the row the
-                               # ROI popup draws twice is one of the two that *refuse*.
-                               + len(analyzer.BUILT_LABELS)
+                               # ~~#327's two, and no popup addend on this side: the row the
+                               # ROI popup draws twice is one of the two that *refuse*.~~
+                               # **#508's three, and the popup addend moves to this side with
+                               # the label it belongs to.** `Measure` runs, so the row the ROI
+                               # popup draws is no longer one of the refusing two and the
+                               # tuple `ANALYZER_POPUP_ROWS` names has to be added here
+                               # instead of below — which is the first time a term on this
+                               # side has gained a popup addend by a *landing* rather than by
+                               # a class arriving. The tuple is spelled rather than `1` for
+                               # its own reason, and it is the reason the move is visible: a
+                               # `+ 1` here would have left the two sides summing correctly
+                               # with nothing saying which row had changed sides.
+                               + len(analyzer.BUILT_LABELS) + len(ANALYZER_POPUP_ROWS)
                                # **#306's three, and the first term on this side that is
                                # neither a `BUILT_LABELS` nor a `MENU_ROWS`.** `hotkeys`
                                # declares `MENU_ANY_ARGUMENT`, so its built rows are whatever
@@ -7194,8 +7204,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # now a *population*: every refusing label the tree draws at more than one path.
     # `command_survey.report_mechanism_queue` prints `labels` rather than `rows` for the same
     # reason, and `tests/test_roi_defaults.py` pins the pair from the other side.
+    # **~~`+ len(ANALYZER_POPUP_ROWS)`~~ left this side with
+    # [#508](https://github.com/aseeber/PyFiji/issues/508)**, and the population shrank for
+    # the first time: `Measure` runs, so the refusing labels drawn at more than one path are
+    # down to `Roi Defaults...` alone. The addend did not disappear — it moved to the `runs`
+    # term, which is what the spelling was always for. A `+ 1` on both sides would have left
+    # this edit invisible; the named tuple makes the row's change of bucket readable in the
+    # arithmetic itself.
     assert counted["NeedsMechanism"] == (len(executer.MECHANISM_GAPS)
-                                        + len(ANALYZER_POPUP_ROWS)
                                         + len(ROI_DEFAULTS_POPUP_ROWS)), (
         "every mechanism gap a command module names is a row of the bare tree, and every "
         "NeedsMechanism row here is one of them — no install, so no script: entries")
@@ -8355,7 +8371,24 @@ BACKLOG_GROUPS = 48
 #: `GenericDialog.showDialog` returns above `layout` under macro options, so none of the four
 #: cells was ever taken on the arm the widget walls off.
 #: `docs/wayfinder/multi-line-label-rows.md` is the reading.
-BACKLOG_ROWS = 148
+#:
+#: **148 -> 146 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, two rows on one
+#: label, and the vocabulary reading **46 -> 47** — the *opposite* direction again, one entry
+#: later, and for a reason the entry above could not have: there the alphabet grew because
+#: nothing was built, here it grows although something was. `ResultsTable.setDefaultHeadings`
+#: gated three labels, `Measure` ran on it (two rows, one label — `Analyze ▸ Measure` and the
+#: ROI popup's), and the other two re-filed onto `ij.gui.Plot` and
+#: `ImageStatistics.getCentroid`. One name out, two in, two rows freed.
+#:
+#: **The second of those two re-filings is the one to read.** `Measure Overlay` was queued
+#: behind the row it drives rather than behind the guard that decides whether it drives it:
+#: `OverlayCommands.java:83` tests whether the area selection contains the overlay element's
+#: centroid, and on the recorded precondition the two rectangles are disjoint, so
+#: `IJ.run(imp, "Measure", "")` is never called at all. The row's measured cell is `-` on both
+#: specimens and `empty_cells.py:1094` had said why for four tickets. A label can sit in this
+#: backlog behind a mechanism it never reaches, and only driving the arm tells you.
+#: `docs/wayfinder/measure-slots.md` is the reading.
+BACKLOG_ROWS = 146
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9375,8 +9408,22 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: #501's branch each emptied one class ticket from the same 52, and git merged the two
 #: identical `51` lines without a conflict, so the merge read one fall where there were two.
 #: Re-derived on the merged tree.
-TICKETS = 50
-TICKETS_BY_CLASS = 29
+#:
+#: **50 -> 49 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, `_BY_CLASS` 29 -> 28
+#: and `_BY_SUBMENU` unmoved at 21 a **twenty-second** consecutive time — and the class ticket
+#: that goes does so by **dissolving**, which is `ij.plugin.filter.Printer`'s cause above
+#: arriving a second time and is still the rarer of the two.
+#:
+#: `ij.plugin.filter.Analyzer` had three backlog rows across two submenus — `Measure` at
+#: `Analyze` and at `<roipopup>`, and `Set Measurements...` at `Analyze` — so ADR 0014:141's
+#: spanning clause keyed it by class. `Measure` runs now, the class is down to one row in one
+#: submenu, the clause stops applying, and `Set Measurements...` falls into the
+#: `Analyze @ invariant` ticket that was already there. **No ticket was discharged**: a row
+#: that still needs `doSetDialog` transcribed is in exactly the state it was in, under a
+#: different key — and the class is still in the backlog, which is the difference between this
+#: cause and an emptying.
+TICKETS = 49
+TICKETS_BY_CLASS = 28
 TICKETS_BY_SUBMENU = 21
 
 
@@ -9916,7 +9963,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # roles swapped: there a class kept a row and its key emptied anyway; here a class keeps
     # a row, its key empties, **and** an unrelated submenu key empties in the same landing
     # because a different class's only row in it ran. Nothing was discharged either time.
-    assert len(span_only) == 42
+    #
+    # **42 -> 41 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, one key, and it
+    # is the `Printer` shape above for the third time: `ij.plugin.filter.Analyzer` stops
+    # spanning when `Measure` runs, so the class key goes and `Set Measurements...` falls into
+    # an `Analyze @ invariant` submenu key that already existed. The chosen rule falls by one
+    # over the same event, so this clause buys **nothing** here — which is the honest reading
+    # and the one the entries above keep setting up: the `spans`-only rule and the chosen rule
+    # agree exactly when a dissolving class's survivors land in a key somebody else already
+    # occupies.
+    assert len(span_only) == 41
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -10471,7 +10527,18 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # unbuilt row in it. Here all three did, and the reading that follows is the one those five
     # entries were circling — **the two numbers answer different questions and only the second
     # is about the rows this ticket built.**
-    assert score(lambda r: (r["submenu"], r["tier"])) == (48, 79)
+    # **(48, 79) -> (48, 76) with [#508](https://github.com/aseeber/PyFiji/issues/508)**, and
+    # it is #501's shape with the fall three times as deep: the key count does not move and
+    # three residual pairs go. No `(submenu, tier)` group emptied — `Analyze @ invariant`
+    # keeps `Set Measurements...` and `<roipopup> @ invariant` keeps `Roi Defaults...` — so
+    # the rival rule loses no line; what it loses is `ij.plugin.filter.Analyzer`'s pairings
+    # inside the groups the two `Measure` rows were its only presence in.
+    #
+    # Worth one line because it is the clearest case yet of *why* this rival is kept: a
+    # ticket whose own unit fell by one (a class ticket dissolving, not emptying) moved this
+    # number by three, in groups where nothing was built at all. The pair count is a measure
+    # of how tangled the backlog is and never of how much of it is left.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (48, 76)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -10652,8 +10719,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # whose reason it cannot see*, and the condition that held them was that nothing had
     # changed a class's `spans` reading. That is the variable this landing moves, and the
     # rival's answer is wrong by three the moment it does.
+    # **(52, 11) -> (50, 10) with [#508](https://github.com/aseeber/PyFiji/issues/508)**, and
+    # it is the paragraph above happening again to the same clause. `ij.plugin.filter.Analyzer`
+    # stops spanning — `Measure` ran, so its remaining row is one submenu's — and this rival
+    # therefore loses **both** of the `(klass, tier)` keys it had given the class and gains
+    # nothing, because `Set Measurements...` falls into an `Analyze @ invariant` key that
+    # already exists. The chosen rule moved by one over the same event.
+    #
+    # Two keys for one dissolving class is the mirror of #326's *two keys emptying at once*
+    # entry below: there a class spanned tiers inside one submenu and both keys went when the
+    # rows did; here a class spanned submenus and both keys go when it stops spanning, with a
+    # row still in the backlog. A rule that keys on a property of the class rather than of the
+    # row answers a different question every time that property moves.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (52, 11)
+                 else (r["submenu"], r["tier"])) == (50, 10)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

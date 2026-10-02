@@ -195,7 +195,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from . import prefs
 from .float_processor import java_int
 
-#: `ResultsTable.MAX_COLUMNS` (`:26`), ij1's own *"Obsolete; use getLastColumn()"*.
+#: `ResultsTable.MAX_COLUMNS` (`:26`), ij1's own *"Obsolete; use getLastColumn()"*. It is
+#: the **initial** width of the four parallel arrays and not a ceiling: `addColumns`
+#: doubles them (`:161-178`), which is why a table is `_max_columns` wide rather than this.
 MAX_COLUMNS = 150
 
 #: `:28-30`. `TABLE_FULL` is ij1's own *"no longer used"* and is here for the same reason
@@ -203,6 +205,41 @@ MAX_COLUMNS = 150
 COLUMN_NOT_FOUND = -1
 COLUMN_IN_USE = -2
 TABLE_FULL = -3
+
+# ---------------------------------------------------------------------------
+# The fixed slots, `:33-40`. [#508](https://github.com/aseeber/PyFiji/issues/508).
+# ---------------------------------------------------------------------------
+#
+# **These are not an enumeration of the columns a table has; they are addresses.** ij1's
+# headings live in slots, so `Area` is column 0 of *every* results table whether or not
+# anything has written an area into it, and `Analyzer.saveResults` writes through the
+# index — `rt.addValue(ResultsTable.AREA, stats.area)` and twenty-three more like it
+# (`Analyzer.java:556-704`). A measurement word that asks for area, mean and min/max
+# therefore fills slots 0, 1, 4 and 5 and leaves 2 and 3 **null**, which is the hole this
+# module's header said could not exist here and the whole of what #508 built.
+#
+# `LAST_HEADING` is 37 and is the same number as `MAX_THRESHOLD`, not one past it:
+# `Analyzer.measure`'s first statement asks `getColumnHeading(LAST_HEADING)` and treats
+# null as *"this table has not been given the default headings"* (`Analyzer.java:259-262`).
+AREA, MEAN, STD_DEV, MODE, MIN, MAX = 0, 1, 2, 3, 4, 5
+X_CENTROID, Y_CENTROID, X_CENTER_OF_MASS, Y_CENTER_OF_MASS = 6, 7, 8, 9
+PERIMETER, ROI_X, ROI_Y, ROI_WIDTH, ROI_HEIGHT = 10, 11, 12, 13, 14
+MAJOR, MINOR, ANGLE, CIRCULARITY, FERET = 15, 16, 17, 18, 19
+INTEGRATED_DENSITY, MEDIAN, SKEWNESS, KURTOSIS = 20, 21, 22, 23
+AREA_FRACTION, RAW_INTEGRATED_DENSITY, CHANNEL, SLICE, FRAME = 24, 25, 26, 27, 28
+FERET_X, FERET_Y, FERET_ANGLE, MIN_FERET = 29, 30, 31, 32
+ASPECT_RATIO, ROUNDNESS, SOLIDITY = 33, 34, 35
+MIN_THRESHOLD, MAX_THRESHOLD, LAST_HEADING = 36, 37, 37
+
+#: `defaultHeadings`, `:35-39` — thirty-eight strings, **private** in ij1 and reachable
+#: only through `setDefaultHeadings`. The spelling is the column name a Results window
+#: shows, so `Perim.` keeps its full stop and `%Area` its percent sign.
+DEFAULT_HEADINGS = (
+    "Area", "Mean", "StdDev", "Mode", "Min", "Max",
+    "X", "Y", "XM", "YM", "Perim.", "BX", "BY", "Width", "Height", "Major", "Minor",
+    "Angle", "Circ.", "Feret", "IntDen", "Median", "Skew", "Kurt", "%Area", "RawIntDen",
+    "Ch", "Slice", "Frame", "FeretX", "FeretY", "FeretAngle", "MinFeret", "AR", "Round",
+    "Solidity", "MinThr", "MaxThr")
 
 #: `:31`, `Short.MIN_VALUE` — the sentinel in `decimalPlaces[]` that means *"decide per
 #: value"*. A real short in ij1, so a column pinned to 9 places and one left automatic are
@@ -550,22 +587,68 @@ def _get_table_type(lines: list[str], cell_separator: str) -> int:
 class ResultsTable:
     """`ij.measure.ResultsTable`, the growable table and its two file doors.
 
-    **The columns are dense here and sparse in ij1**, which is the one structural
-    difference and it is invisible through the doors that are built. ij1 pre-allocates 150
-    heading slots and `getFreeColumn` takes the first null one, so `addValue(int,double)`
-    at column 40 of an empty table leaves 40 nulls behind — and `getColumnIndex`, which
-    stops at the first null, would then never find anything past them. Every door here
-    appends, so no hole can exist; `addValue(int,double)` is named in the header as the
-    one that could make one.
+    **The columns were dense here and sparse in ij1 until
+    [#508](https://github.com/aseeber/PyFiji/issues/508), and they are sparse now.** ij1
+    pre-allocates 150 heading slots and `getFreeColumn` takes the first null one, so
+    `addValue(int,double)` at column 40 of an empty table leaves 40 nulls behind — and
+    `getColumnIndex`, which stops at the first null, then never finds anything past them.
+    Every door used to append here, so no hole could exist, and the header named the day
+    that would end: *"`addValue(int,double)` and `setHeading`, the two doors that can leave
+    a column hole ... The day a caller needs the indexed write, this is where the sparse
+    model goes."*
+
+    `ResultsTable.setDefaultHeadings` is that caller. It writes thirty-eight heading
+    strings into slots 0-37 of a table with **no columns** (`:858-863`) so that
+    `Analyzer.saveResults` can write through the index, and a measurement word of
+    `AREA+MEAN+MIN_MAX` then fills slots 0, 1, 4 and 5 and leaves 2 and 3 null. The
+    reference's `Measure` cell is that hole seen from outside: `rthead= ,Area,Mean,Min,Max`
+    is four headings off a `lastColumn` of five, because `getColumnHeadings` renders a slot
+    only `if (columns[i]!=null)` (`:658-666`).
+
+    So three fields that a reader of the dense model would not expect are load-bearing
+    here: `_columns[i] is None` is *"slot i has a name but no values"*, `_last_column` is
+    the highest slot anything has written (and **not** a count), and `_max_columns` is the
+    array width `_add_columns` doubles.
     """
+
+    # The slot constants, bound to the class as ij1 binds them (`:33-40`), **because the
+    # qualification is load-bearing**: `ResultsTable.AREA` is 0 and `Measurements.AREA` is
+    # 1, and `Analyzer.saveResults` reads one of each in a single statement —
+    # `if ((measurements&AREA)!=0) rt.addValue(ResultsTable.AREA, stats.area)`. A port that
+    # imported both into one namespace would have to rename one of them, and renaming
+    # either makes that line stop reading like ij1's. They stay module constants as well,
+    # which is `d2s`' precedent for a `public static` the class also owns.
+    AREA, MEAN, STD_DEV, MODE, MIN, MAX = AREA, MEAN, STD_DEV, MODE, MIN, MAX
+    X_CENTROID, Y_CENTROID = X_CENTROID, Y_CENTROID
+    X_CENTER_OF_MASS, Y_CENTER_OF_MASS = X_CENTER_OF_MASS, Y_CENTER_OF_MASS
+    PERIMETER, ROI_X, ROI_Y = PERIMETER, ROI_X, ROI_Y
+    ROI_WIDTH, ROI_HEIGHT = ROI_WIDTH, ROI_HEIGHT
+    MAJOR, MINOR, ANGLE, CIRCULARITY, FERET = MAJOR, MINOR, ANGLE, CIRCULARITY, FERET
+    INTEGRATED_DENSITY, MEDIAN = INTEGRATED_DENSITY, MEDIAN
+    SKEWNESS, KURTOSIS, AREA_FRACTION = SKEWNESS, KURTOSIS, AREA_FRACTION
+    RAW_INTEGRATED_DENSITY = RAW_INTEGRATED_DENSITY
+    CHANNEL, SLICE, FRAME = CHANNEL, SLICE, FRAME
+    FERET_X, FERET_Y, FERET_ANGLE, MIN_FERET = FERET_X, FERET_Y, FERET_ANGLE, MIN_FERET
+    ASPECT_RATIO, ROUNDNESS, SOLIDITY = ASPECT_RATIO, ROUNDNESS, SOLIDITY
+    MIN_THRESHOLD, MAX_THRESHOLD, LAST_HEADING = (
+        MIN_THRESHOLD, MAX_THRESHOLD, LAST_HEADING)
 
     def __init__(self, n_rows: int | None = None):
         """`ResultsTable()` (`:77-79`) and `ResultsTable(Integer)` (`:82-86`)."""
         self.counter = 0
-        self._headings: list[str] = []
-        self._columns: list[list[float]] = []
-        self._keep: list[bool] = []
-        self._decimal_places: list[int] = []
+        #: `:43-51`. Four parallel arrays `maxColumns` wide, and a column *exists* when
+        #: `_columns[i]` is not None — which is not the same as having a heading.
+        self._max_columns = MAX_COLUMNS                      # :44
+        self._headings: list[str | None] = [None] * MAX_COLUMNS        # :45
+        self._columns: list[list[float] | None] = [None] * MAX_COLUMNS  # :49
+        self._keep: list[bool] = [False] * MAX_COLUMNS       # :46
+        self._decimal_places: list[int] = [AUTO_FORMAT] * MAX_COLUMNS   # :47, :92-93
+        #: `:51`, ij1's own *"the index of the last used column, or -1 if no columns are
+        #: used"*. Every loop that renders a row or a heading line is bounded by it.
+        self._last_column = -1
+        #: `:60`. Set by `set_heading` alone, read by `get_column_headings` alone, and
+        #: cleared there — ij1's comment is *"workaround setHeading() bug"* (`:645`).
+        self._heading_set = False
         self.precision = 3                                   # :57
         self.row_label_heading = ""                          # :58
         self.delimiter = "\t"                                # :59
@@ -618,8 +701,30 @@ class ResultsTable:
         p = analyzer.get_precision()                         # :89
         if p > self.precision:                               # :90-91
             self.precision = p
-        # `:92-93` fills `decimalPlaces[]` with AUTO_FORMAT. Here a column is created with
-        # it (`get_free_column`), because the array does not exist before the column does.
+        # `:92-93` fills `decimalPlaces[]` with AUTO_FORMAT. Done in the field declaration
+        # above, which is where ij1's array is allocated — the loop is ij1 filling an array
+        # Java had already zeroed, and `AUTO_FORMAT` is not zero.
+
+    def _add_columns(self):
+        """`addColumns()`, `:161-178` — ij1's own *"Obsolete; the addValue() method
+        automatically adds columns as needed"*, and still the only thing that widens a
+        table past `maxColumns`.
+
+        Public in ij1 and private here: both callers are inside this class
+        (`add_value`'s indexed door and `set_value`'s), and a plugin reaching for it would
+        be reaching for the growth of an array PyFiji does not expose.
+
+        **`decimalPlaces` is the one of the four that is not simply copied** (`:172-175`):
+        the new array is filled with `AUTO_FORMAT` end to end *before* the old one is
+        copied over its head, so the slots past the old width read `AUTO_FORMAT` rather
+        than a short zero — which would be *"print this column at nought decimal places"*.
+        """
+        width = self._max_columns
+        self._headings += [None] * width                     # :162-164
+        self._columns += [None] * width                      # :165-168
+        self._keep += [False] * width                        # :169-171
+        self._decimal_places += [AUTO_FORMAT] * width        # :172-175
+        self._max_columns = width * 2                        # :177
 
     def _allocation_value(self) -> float:
         """What an unwritten cell holds — `new double[maxRows]`'s zero, or the NaN
@@ -643,11 +748,16 @@ class ResultsTable:
         ij1's body is the array doubling; what is *observable* is that every existing
         column gains a cell holding its allocation value — `0.0`, or NaN when
         `NaNEmptyCells` is set. That is what makes a column created on row 1 read `0` at
-        row 0 rather than raising, and the reference's `gaps` case is exactly it."""
+        row 0 rather than raising, and the reference's `gaps` case is exactly it.
+
+        `i<=lastColumn` with a `columns[i]!=null` test (`:145-153`) — a named slot with no
+        column is not grown, because there is nothing there to grow."""
         self.counter += 1
         fill = self._allocation_value()
-        for column in self._columns:
-            column.append(fill)
+        for i in range(self._last_column + 1):               # :145
+            column = self._columns[i]
+            if column is not None:                           # :146
+                column.append(fill)
         if self._row_labels is not None:
             self._row_labels.append(None)
 
@@ -662,66 +772,105 @@ class ResultsTable:
     # -------------------------------------------------------------- columns
 
     def get_column_index(self, heading: str) -> int:
-        """`getColumnIndex(String)`, `:431-439`. `COLUMN_NOT_FOUND` when absent."""
-        for i, existing in enumerate(self._headings):
-            if existing == heading:
+        """`getColumnIndex(String)`, `:431-439`. `COLUMN_NOT_FOUND` when absent.
+
+        **It stops at the first null heading and not at the end of the array** (`:433-434`),
+        which is a search that a dense list cannot express and which
+        [#508](https://github.com/aseeber/PyFiji/issues/508)'s model makes reachable: a
+        table whose slots 0-37 were named by `set_default_headings` is scanned all the way
+        to 38 for a heading it does not have, and a heading written into slot 40 of a table
+        whose slot 38 is still null **cannot be found at all**. That is ij1's, it is why
+        `set_heading` is deprecated there, and it is the one behaviour of this class that a
+        reader would call a bug."""
+        for i in range(len(self._headings)):                 # :432
+            existing = self._headings[i]
+            if existing is None:                             # :433-434
+                return COLUMN_NOT_FOUND
+            if existing == heading:                          # :435-436
                 return i
-        return COLUMN_NOT_FOUND
+        return COLUMN_NOT_FOUND                              # :438
 
     def get_free_column(self, heading: str) -> int:
-        """`getFreeColumn(String)`, `:444-465`.
+        """`getFreeColumn(String)`, `:444-465` — the **first slot with no heading**, which
+        after `set_default_headings` is slot 38 and not slot 0.
 
         `COLUMN_IN_USE` for a duplicate heading (`:454-455`), which no door here can
         provoke — every caller asks `get_column_index` first. Kept because the constant is
-        public and a plugin calling this directly gets ij1's answer."""
-        index = self.get_column_index(heading)
-        if index != COLUMN_NOT_FOUND:
-            return COLUMN_IN_USE
+        public and a plugin calling this directly gets ij1's answer.
+
+        The tail (`:459-464`) is the only place `addColumns` is reached from a *String*
+        door, and it does not re-scan: it widens the arrays and takes `lastColumn+1`, so a
+        table with 150 named slots puts its 151st column at index 150 whatever holes the
+        first 150 have."""
         fill = self._allocation_value()
-        self._columns.append([fill] * self.counter)
-        self._headings.append(heading)
-        self._keep.append(False)
-        self._decimal_places.append(AUTO_FORMAT)             # :92-93
-        return len(self._columns) - 1
+        for i in range(len(self._headings)):                 # :445
+            if self._headings[i] is None:                    # :446
+                self._columns[i] = [fill] * self.counter     # :447-449
+                self._headings[i] = heading                  # :450
+                if i > self._last_column:                    # :451
+                    self._last_column = i
+                return i                                     # :452
+            if self._headings[i] == heading:                 # :454-455
+                return COLUMN_IN_USE
+        self._add_columns()                                  # :458
+        self._last_column += 1                               # :459
+        self._columns[self._last_column] = [fill] * self.counter       # :460-462
+        self._headings[self._last_column] = heading          # :463
+        return self._last_column                             # :464
 
     def column_exists(self, column) -> bool:
-        """`columnExists(String)` (`:502-508`) and `columnExists(int)` (`:422-427`)."""
+        """`columnExists(String)` (`:502-508`) and `columnExists(int)` (`:422-427`).
+
+        The int form is a **null test** and not a bounds test (`:426`), so a slot that
+        `set_default_headings` named and nothing filled answers False while holding a
+        heading — which is the pair `get_column_heading` answers the other half of."""
         if isinstance(column, str):
             return self.get_column_index(column) != COLUMN_NOT_FOUND
-        return 0 <= column < len(self._columns)
+        if column < 0 or column >= self._max_columns:        # :423-424
+            return False
+        return self._columns[column] is not None             # :426
 
     def get_last_column(self) -> int:
-        """`getLastColumn()`, `:1035-1037`."""
-        return len(self._columns) - 1
+        """`getLastColumn()`, `:1035-1037` — the **highest written slot**, not a count.
+
+        `-1` for a table with no columns, and 5 for one whose measurement word filled
+        slots 0, 1, 4 and 5: the two in between are named and empty and the number does not
+        see them."""
+        return self._last_column
 
     def get_column_heading(self, column: int) -> str | None:
         """`getColumnHeading(int)`, `:692-696` — ij1's own *"or null if the column is
-        empty"*.
+        empty"*, and ij1's comment is **wrong about its own method**: it reads the
+        *heading* array, so a named slot with no column answers its name.
 
-        **The one place the dense model is visible from outside, and
+        That distinction is the whole of `Analyzer.measure`'s first statement
+        (`Analyzer.java:259`). It asks for `LAST_HEADING`, which is 37, and treats a
+        non-null answer as *"the default headings are already in"* — on a table that has
+        no column 37 and never will.
+
+        **The one place this model is visible from outside, and
         [#327](https://github.com/aseeber/PyFiji/issues/327) is the caller that made it
-        so.** ij1 indexes a 150-slot array, so any column at or above the last used one
-        answers null; this list is parallel to `_columns`, so the same index was an
-        `IndexError`. `Analyzer.measure` asks for `LAST_HEADING`, which is 37
-        (`ResultsTable.java:41`), on tables that have two columns — and every table PyFiji
-        can build has fewer than 38.
-
-        Answering None above the last column is not a special case for that caller: it is
-        what ij1's array holds at every one of those indices, on every table, and the
-        header's *"invisible through the doors that are built"* was true only while no door
-        read a heading it had not written."""
-        if column < 0 or column >= MAX_COLUMNS:
+        so.** The bound is `maxColumns` (`:693`), which grows with the arrays; before
+        [#508](https://github.com/aseeber/PyFiji/issues/508) it was the module constant,
+        because the arrays could not grow."""
+        if column < 0 or column >= self._max_columns:        # :693-694
             raise ValueError(f"Index out of range: {column}")
-        if column >= len(self._headings):                    # ij1's null array slot
-            return None
-        return self._headings[column]
+        return self._headings[column]                        # :695
 
     def get_headings(self) -> list[str]:
-        """`getHeadings()`, `:670-690` — the row-label column first when there is one."""
+        """`getHeadings()`, `:670-690` — the row-label column first when there is one, and
+        then **only the slots that hold a column**.
+
+        `C{i+1}` for a slot with a column and no heading (`:685`), which `add_value`'s
+        indexed door and `set_value`'s both write for themselves, so it is reachable here
+        only through `set_heading`'s null and through a table read back from a file."""
         out = []
         if self._row_labels is not None:                     # :678-679
             out.append(self.row_label_heading)
-        for i, heading in enumerate(self._headings):         # :681-687
+        for i in range(self._last_column + 1):               # :681-687
+            if self._columns[i] is None:                     # :682
+                continue
+            heading = self._headings[i]
             out.append(heading if heading is not None else f"C{i + 1}")
         return out
 
@@ -729,25 +878,41 @@ class ResultsTable:
         """`getColumn(String)`, `:309-314`, through `getColumnAsDoubles`.
 
         A **copy**, as ij1's is, and only the rows below `counter` — the allocated tail is
-        not part of the column."""
+        not part of the column.
+
+        `columns[col]==null` raises the *same* sentence as a heading that is not there
+        (`:310-311`), so a slot `set_default_headings` named and nothing filled is
+        indistinguishable from an absent column through this door, and distinguishable
+        through `get_column_heading`. Both are ij1's."""
         col = self.get_column_index(column)
-        if col == COLUMN_NOT_FOUND:
+        if col == COLUMN_NOT_FOUND or self._columns[col] is None:     # :310-311
             raise ValueError(f'"{column}" column not found')
         return list(self._columns[col][:self.counter])
 
     # -------------------------------------------------------------- values
 
-    def add_value(self, column: str, value):
-        """`addValue(String,double)` (`:238-246`) and `addValue(String,String)`
-        (`:255-264`), told apart by the type of `value` as Java tells them apart by
-        overload.
+    def add_value(self, column, value):
+        """`addValue(String,double)` (`:238-246`), `addValue(String,String)` (`:255-264`)
+        and `addValue(int,double)` (`:198-218`) — the two string doors told apart by the
+        type of `value`, and the **indexed** door told apart by the type of `column`, as
+        Java tells all three apart by overload.
 
         The string form writes NaN into the numeric column *and then* the string beside
         it (`:261-262`), which is what makes `getValueAsString` reach the string table
         through a NaN test rather than through a per-column type.
+
+        **The indexed door is the one `Analyzer.saveResults` uses**, and it is what
+        [#508](https://github.com/aseeber/PyFiji/issues/508) opened: `rt.addValue(
+        ResultsTable.AREA, stats.area)` writes slot 0 of a table whose only columns are
+        the ones a measurement word asked for. `_keep` is **not** set by it — only the two
+        String doors set it (`:245`, `:263`), which is ij1's and is why a measured column
+        and a named one differ in that array too.
         """
         if column is None:                                   # :239-240, :256-257
             raise ValueError("Column is null")
+        if not isinstance(column, str):                      # :198-218
+            self._add_value(int(column), float(value))
+            return
         index = self.get_column_index(column)                # :241-244
         if index == COLUMN_NOT_FOUND:
             index = self.get_free_column(column)
@@ -759,7 +924,16 @@ class ResultsTable:
         self._keep[index] = True                             # :245, :263
 
     def _add_value(self, column: int, value: float):
-        """`addValue(int,double)`, `:198-218`, in the shape the String door reaches it.
+        """`addValue(int,double)`, `:198-218` — **the whole of it** as of
+        [#508](https://github.com/aseeber/PyFiji/issues/508), where it used to be the
+        shape the String door reaches it in.
+
+        The column-creation block (`:207-213`) is the difference. Reached from the String
+        door it is dead, because `get_free_column` has already made the column; reached
+        from the indexed door it is the only thing that makes one, and it writes
+        `C{column+1}` as the heading **only if the slot has none** (`:210-211`) — which is
+        why `setDefaultHeadings` first and `addValue(AREA, ...)` second gets `Area` and
+        not `C1`.
 
         **`counter<25` is the whole quirk** (`:214`): a column is pinned to `precision`
         only if a non-integral value arrives in its first 24 rows. Past that the column
@@ -769,8 +943,18 @@ class ResultsTable:
         `setValue` has no such guard, and the two doors are what `results-table.tsv`'s
         `pin` group separates. The header says what a reading of either alone gets wrong.
         """
+        if column >= self._max_columns:                      # :199-200
+            self._add_columns()
+        if column < 0 or column >= self._max_columns:        # :201-202
+            raise ValueError("Column out of range")
         if self.counter == 0:                                # :203-204
             self.increment_counter()
+        if self._columns[column] is None:                    # :205-212
+            self._columns[column] = [self._allocation_value()] * self.counter
+            if self._headings[column] is None:               # :210-211
+                self._headings[column] = f"C{column + 1}"
+            if column > self._last_column:                   # :212
+                self._last_column = column
         self._columns[column][self.counter - 1] = value       # :213
         if self.counter < 25:                                # :214
             if int(java_int(value)) != value and not math.isnan(value):   # :215
@@ -805,13 +989,30 @@ class ResultsTable:
         measures.
 
         `row==counter` grows the table by one and `row>counter` throws (`:572-577`), so a
-        caller can append through this door but not leave a gap."""
+        caller can append through this door but not leave a gap.
+
+        **The heading is written after the value here and before it in `addValue`**
+        (`:585-586` against `:210-211`), and the two also differ in which array decides:
+        this one tests `headings[column]==null` outside the column-creation block, so a
+        `setValue` into a slot that already has a column but no name still names it. A
+        difference of two statements that no committed cell can see, transcribed because
+        the pair is what `results-table.tsv`'s `pin` group is comparing."""
+        if column >= self._max_columns:                      # :568-569
+            self._add_columns()
+        if column < 0 or column >= self._max_columns:        # :570-571
+            raise ValueError("Column out of range")
         if row >= self.counter:                              # :572
             if row == self.counter:                          # :573-574
                 self.increment_counter()
             else:
                 raise ValueError("row>counter")              # :576
+        if self._columns[column] is None:                    # :579-583
+            self._columns[column] = [self._allocation_value()] * self.counter
+            if column > self._last_column:                   # :583
+                self._last_column = column
         self._columns[column][row] = value                   # :584
+        if self._headings[column] is None:                   # :585-586
+            self._headings[column] = f"C{column + 1}"
         if int(java_int(value)) != value and not math.isnan(value):   # :587
             self._decimal_places[column] = self.precision             # :588
 
@@ -832,10 +1033,13 @@ class ResultsTable:
             string_column[row] = value
 
     def get_value_as_double(self, column: int, row: int) -> float:
-        """`getValueAsDouble(int,int)`, `:470-476`."""
-        if column >= len(self._columns) or row >= self.counter:
+        """`getValueAsDouble(int,int)`, `:470-476` — **two different sentences**, and the
+        second is the one a named-but-empty slot gets (`:474-475`)."""
+        if column >= self._max_columns or row >= self.counter:        # :471-472
             raise ValueError(f"Index out of range: {column},{row}")
-        return self._columns[column][row]
+        if self._columns[column] is None:                             # :473-474
+            raise ValueError(f"Column not defined: {column}")
+        return self._columns[column][row]                             # :475
 
     def get_value(self, column: str, row: int) -> float:
         """`getValue(String,int)`, `:491-500`.
@@ -867,7 +1071,7 @@ class ResultsTable:
                     return label
                 raise ValueError(f'"{column}" column not found')
             return self._get_value_as_string(col, row)
-        if column >= len(self._columns) or row >= self.counter:   # :534-535
+        if column >= self._max_columns or row >= self.counter:    # :534-535
             raise ValueError(f"Index out of range: {column},{row}")
         return self._get_value_as_string(column, row)
 
@@ -952,6 +1156,57 @@ class ResultsTable:
             return self._row_labels[row]
         return None
 
+    # -------------------------------------------------------------- the headings
+
+    def set_heading(self, column: int, heading: str):
+        """`setHeading(int,String)`, `:844-855` — ij1's own `@deprecated`, *"Replaced by
+        addValue(String,double) and setValue(String,int,double)"*, and the **only** door
+        that names a slot without writing a value into it.
+
+        Built for [#508](https://github.com/aseeber/PyFiji/issues/508) with
+        `set_default_headings`, which is the one caller in ij1's own tree that is not a
+        plugin. It is deprecated for a reason the class cannot repair: a heading equal to
+        `rowLabelHeading` makes `getColumnHeadings` render the label column twice, and
+        ij1's fix is to **delete** the offending column the next time anything asks for a
+        heading line (`:645-651`) rather than to refuse it here. `_heading_set` is that
+        flag and `get_column_headings` is where it is spent.
+
+        **It creates the column** (`:848-852`), which `set_default_headings` does not — so
+        the two differ in exactly the thing that makes a slot empty, and only the one that
+        leaves it empty is on `Analyze ▸ Measure`'s path."""
+        if column < 0 or column >= len(self._headings):      # :845-846
+            raise ValueError(f"Column out of range: {column}")
+        self._headings[column] = heading                     # :847
+        if self._columns[column] is None:                    # :848-852
+            self._columns[column] = [self._allocation_value()] * self.counter
+        if column > self._last_column:                       # :853
+            self._last_column = column
+        self._heading_set = True                             # :854
+
+    def set_default_headings(self):
+        """`setDefaultHeadings()`, `:858-863` — ij1's own *"Sets the headings used by the
+        Measure command"*, and **four lines**.
+
+            for(int i=0; i<defaultHeadings.length; i++)
+                    headings[i] = defaultHeadings[i];
+            showRowNumbers(true);
+
+        [#508](https://github.com/aseeber/PyFiji/issues/508). It writes the array
+        **directly** and calls neither `setHeading` nor `getFreeColumn`, so no column is
+        made, `lastColumn` does not move, and `headingSet` stays false: a table that has
+        just been given the default headings still renders an empty heading line, and
+        `getLastColumn()` still answers -1. Everything observable about this call happens
+        later, when `Analyzer.saveResults` writes through the slots.
+
+        **`showRowNumbers(true)` is the second line and it is not decoration.** It is what
+        puts the leading `" ,"` on every `rthead` the effects reference recorded for a
+        measuring row, and it goes through the setter — so on the process-wide table the
+        guard at `:888-889` is live and this call is the `true` arm that never beeps.
+        """
+        for i, heading in enumerate(DEFAULT_HEADINGS):       # :859-861
+            self._headings[i] = heading
+        self.show_row_numbers(True)                          # :862
+
     # -------------------------------------------------------------- display flags
 
     def set_precision(self, precision: int):
@@ -975,7 +1230,7 @@ class ResultsTable:
         turns the column *automatic* rather than fixing it. Absurd input, transcribed
         rather than clamped, because a clamp would be PyFiji inventing an answer where
         ij1 has one."""
-        if column < 0 or column >= MAX_COLUMNS:
+        if column < 0 or column >= self._max_columns:        # :877-878
             raise ValueError(f"Column out of range: {column}")
         self._decimal_places[column] = _java_short(digits)   # :879
 
@@ -1040,8 +1295,22 @@ class ResultsTable:
         so calling this outside a save gives the tab form even for a table that was last
         written as CSV.
 
-        `:645-651`'s `headingSet` block repairs a bug in `setHeading`, which is not built.
-        """
+        `:645-651`'s `headingSet` block repairs a bug in `setHeading`, and
+        [#508](https://github.com/aseeber/PyFiji/issues/508) built that door — so the block
+        is transcribed now rather than named. It fires at most once per `setHeading` (it
+        clears the flag), and what it does is **delete** every column whose heading equals
+        the row-label heading: ij1 repairs the duplicate rendering by discarding data.
+
+        **The `columns[i]!=null` gate at `:659` is what the reference's `Measure` cell
+        shows.** A measurement word of `AREA+MEAN+MIN_MAX` leaves `lastColumn` at 5 with
+        slots 2 and 3 named and empty, and this loop renders four headings, not six."""
+        if self._heading_set and self.row_label_heading != "":        # :645
+            for i in range(self._last_column + 1):           # :646-649
+                if (self._columns[i] is not None
+                        and self.row_label_heading == self._headings[i]):
+                    self._headings[i] = None
+                    self._columns[i] = None
+            self._heading_set = False                        # :650
         out = []
         if self._show_row_numbers:                           # :653-654
             out.append(" " + self.delimiter)
@@ -1049,6 +1318,8 @@ class ResultsTable:
             out.append(self.row_label_heading + self.delimiter)
         last_column = self.get_last_column()
         for i in range(last_column + 1):                     # :658-666
+            if self._columns[i] is None:                     # :659
+                continue
             heading = self._headings[i]
             if heading is None:
                 heading = f"C{i + 1}"
@@ -1081,6 +1352,8 @@ class ResultsTable:
             out.append(self.delimiter)
         last_column = self.get_last_column()
         for i in range(last_column + 1):                     # :719-732
+            if self._columns[i] is None:                     # :720
+                continue
             value = self._get_value_as_string(i, row)
             if self._quote_commas:                           # :723-726
                 if value is not None and ("," in value or value == ""):
@@ -1102,16 +1375,20 @@ class ResultsTable:
         matters because `analyzer.get_results_table()` hands that identity out and a
         plugin holding a reference goes on holding the live table.
 
-        `maxRows = 100` (`:1021`) is the allocation half and has no dense equivalent.
-        `precision`, `delimiter`, `showRowNumbers` and `rowLabelHeading` are **not** reset
-        by ij1 and are not reset here: a cleared Results table keeps its row numbers, which
-        is why `command-effects.tsv`'s cell for this row reads a heading line of `" ,"`
-        rather than an empty one."""
+        `maxRows = 100` (`:1021`) is the allocation half and has no equivalent here — a
+        column list is exactly `counter` long. `maxColumns` is **not** reset (ij1's loop is
+        `i<maxColumns`, so a table that had grown to 300 slots keeps all 300 and nulls
+        them), and `precision`, `delimiter`, `showRowNumbers` and `rowLabelHeading` are not
+        reset either: a cleared Results table keeps its row numbers, which is why
+        `command-effects.tsv`'s cell for this row reads a heading line of `" ,"` rather
+        than an empty one."""
         self.counter = 0                                     # :1020
-        self._headings = []                                  # :1024
-        self._columns = []                                   # :1023
-        self._keep = []                                      # :1025
-        self._decimal_places = []                            # :1026
+        width = self._max_columns                            # :1022
+        self._headings = [None] * width                      # :1024
+        self._columns = [None] * width                       # :1023
+        self._keep = [False] * width                         # :1025
+        self._decimal_places = [AUTO_FORMAT] * width         # :1026
+        self._last_column = -1                               # :1028
         self._row_labels = None                              # :1029
         self._string_columns = None                          # :1030
         self._column_deleted = False                         # :1031
@@ -1124,14 +1401,20 @@ class ResultsTable:
         bound.
 
         ij1 shifts the values left and leaves a stale copy in the slot the counter no
-        longer reaches; the dense model has no slot past the counter, so a `del` is the
+        longer reaches; a column list here is exactly `counter` long, so a `del` is the
         same table. The **row label** is nulled before the shift (`:971`) — visible only if
-        the shift is interrupted, which it cannot be."""
+        the shift is interrupted, which it cannot be.
+
+        `col<=lastColumn` with a null test (`:975-976`): a named slot with no column has no
+        row to delete."""
         if self.counter == 0 or row_index < 0 or row_index > self.counter - 1:  # :968
             return
         if self._row_labels is not None:                     # :970-974
             del self._row_labels[row_index]
-        for column in self._columns:                         # :975-986
+        for col in range(self._last_column + 1):             # :975-986
+            column = self._columns[col]
+            if column is None:                               # :976
+                continue
             del column[row_index]
         if self._string_columns is not None:                 # :979-985
             for values in self._string_columns.values():
@@ -1320,10 +1603,11 @@ class ResultsTable:
 
         The row loops are `j<counter` and the column loops `i<=lastColumn` against arrays
         allocated at `maxRows` / `columns.length`, so the copy keeps the original's *capacity*
-        and copies only its *live* cells. This port's `_columns` is dense and exactly `counter`
-        long — `get_free_column` appends and `column_exists(int)` is a bounds test rather than
-        a null test — so a slice copy is the same observable and `:1417`'s `columns[i]!=null`
-        has no arm to take.
+        and copies only its *live* cells. A column list here is exactly `counter` long, so a
+        slice copy is the same observable — but `:1417`'s `columns[i]!=null` **does** have an
+        arm to take as of [#508](https://github.com/aseeber/PyFiji/issues/508), and a copy
+        that turned a named-and-empty slot into an empty list would be a table with a sixth
+        column the original did not have.
 
         `isResultsTable` is copied by name at `:1411` **although `super.clone()` already
         copied it**, which is ij1 restating a field it had just duplicated; recorded because a
@@ -1334,7 +1618,8 @@ class ResultsTable:
         rt2.__dict__.update(self.__dict__)
         rt2.is_results_table = self.is_results_table         # :1411, and already copied
         rt2._headings = list(self._headings)                 # :1412-1414
-        rt2._columns = [list(column) for column in self._columns]      # :1415-1423
+        rt2._columns = [None if column is None else list(column)       # :1415-1423
+                        for column in self._columns]
         if self._row_labels is not None:                     # :1424-1428
             rt2._row_labels = list(self._row_labels)
         if self._string_columns is not None:                 # :1429-1437

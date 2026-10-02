@@ -804,7 +804,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # is a property of the cell, and a row can acquire one by nothing changing about the cell
     # at all. `tests/test_compiler_rows.py` grades the cell the only way it can be graded —
     # the value read back out of the preference and matched against the committed string.
-    assert len(unanswerable) == 80, "built rows with an unanswerable key in their cell"
+    # **80 -> 81 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, and the one that
+    # arrives is `Analyze ▸ Measure` on `rtn`/`rthead`/`rt`. Three unanswerable keys in one
+    # cell, which no earlier arrival here has had, and they are unanswerable for the reason
+    # `command_survey`'s `OBSERVABLE_KEYS` note gives: `snapshot` does not produce them. **The
+    # state exists** — `ij1/results_table.py` has had it since #96 and `ij1/analyzer.py` since
+    # #327 — so this is the `clip` case before #304 closed it and not the `sysclip` case that
+    # never will be: a key the port could answer and the serialiser has not been taught.
+    #
+    # Worth one line because it is the strongest entry this pin has for *"an unanswerable key
+    # is a property of the serialiser as well as of the cell"*. `tests/test_analyzer.py`
+    # grades all three by hand — `rtn`, `rthead` and the `rt` digest, against both specimens —
+    # so the row is measured whole while this list says it cannot be, and the two are both
+    # right about different instruments.
+    assert len(unanswerable) == 81, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -937,6 +950,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # and one class can be the end of several.
                              "List Commands", "List Shortcuts",
                              "Make Subset...", "Make Substack...",
+                             # **#508's one**, and it is the first row here whose three
+                             # unanswerable keys name state the port *has*. Every other blind
+                             # row on this list is blind because its cell is about the
+                             # instrument, the operating system, or an error — this one is
+                             # blind because `command_survey.snapshot` has never produced
+                             # `rtn`/`rthead`/`rt` and `cs.precondition` emits `rt=none`, both
+                             # of which were written when PyFiji had no `ResultsTable` and
+                             # neither of which has been re-read since #96 built one.
+                             # `tests/test_analyzer.py` observes all three by hand and matches
+                             # the committed cell on both specimens, which is what makes the
+                             # row's blindness a statement about the serialiser.
+                             "Measure",
                              "Median",
                              "Merge Channels...",
                              # **#336's one, and the ticket's *other* row is why it is here
@@ -1120,8 +1145,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # table they leave behind is the whole effect. `Statistics` adds a row to it. So the shape
     # is not "a row that manages the results table" — it is **any** row whose only observable
     # is that table, and this instrument reads all three the same way, which is not at all.
-    assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 3, (
-        "and three are the system results table read three ways")
+    # **Three to four with [#508](https://github.com/aseeber/PyFiji/issues/508)**, and the
+    # fourth is `Analyze ▸ Measure` — the row the other three were named around. #327's pair
+    # clear and summarise the table, #392's `Statistics` adds a row to it, and this one is
+    # what all four exist for: the command the table is *called* the Results of. So the shape
+    # finally has its canonical member, and the sentence above holds unchanged — it is any row
+    # whose only observable is that table, and this instrument reads all four the same way,
+    # which is not at all.
+    assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 4, (
+        "and four are the system results table read three ways")
 
 
 @pytest.mark.parametrize("which", ["a", "b"])

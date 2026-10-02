@@ -1222,7 +1222,26 @@ POPULATION_FLOOR = 350
 #: and the row is now drawn with no mark, because the queue counts the arm the reference took
 #: and that arm runs. This bound is the only number in the tree that notices, which is what it
 #: is for and why #502's trade was argued rather than taken.
-ROW_EXPOSURE = 152
+#: **153 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, +1 against a queue that
+#: also fell by 1 — the same agreement at the same size as #507's, one ticket later, and for
+#: the same reason: `Measure` left `analyzer.MENU_GAPS` on a module that carries a
+#: `BLOCK_MARKER` heading and therefore stays in the population whatever its gap table says.
+#:
+#: **The arithmetic here is in *labels* and the queue's backlog is in rows, and this ticket is
+#: where the two visibly part.** `Measure` is one label at two paths, so `BACKLOG_ROWS` fell by
+#: **two** while this bound rose by **one**: `exposure()` unions `claim_audit.module_rows()`,
+#: which is keyed by label, and `<roipopup> > Measure` is the same label as `Analyze > Measure`.
+#: A reader taking #502's and #507's +N/-N as a conservation law has the refutation here as
+#: well as in the #501 entry below — two different units, agreeing by coincidence at one.
+#:
+#: What the rise costs is the same thing it cost #507 and is worth restating because the row is
+#: the opposite kind: `Analyze ▸ Measure` **runs**, reproduces its measured cell on both
+#: specimens, and is now drawn with no mark — while `analyzer.py` goes on naming six absences
+#: the row's own arms reach (`measurePoint`, `measureAngle`, `measureLength`,
+#: `getRedirectStats`, `addRoiToOverlay`, `ResultsTable.update`). Every one of them is behind a
+#: selection type or an option bit the measured arm does not take, which is exactly the
+#: condition this bound exists to keep visible: a running row whose module still declines.
+ROW_EXPOSURE = 153
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

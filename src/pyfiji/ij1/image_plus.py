@@ -2042,6 +2042,54 @@ class ImagePlus:
             palette=None if cm is None else cm.palette,
             c_table=cal.c_table() if cal.calibrated() else None)      # :982-985
 
+    def get_statistics(self, m_options: int | None = None, n_bins: int = 256,
+                       hist_min: float = 0.0, hist_max: float = 0.0):
+        """`getStatistics()` (`:1092-1094`), `getStatistics(int)` (`:1123-1125`),
+        `getStatistics(int,int)` (`:1129-1131`) and `getStatistics(int,int,double,double)`
+        (`:1136-1161`) — four overloads collapsed into one signature, as ij1 collapses them
+        into one body.
+
+        [#508](https://github.com/aseeber/PyFiji/issues/508) built it for `Analyzer.measure`
+        (`Analyzer.java:282`), which is the only caller in this port's tree. The default
+        word is ij1's `AREA+MEAN+STD_DEV+MODE+MIN_MAX+RECT` (`:1093`); `Analyzer` passes
+        its own.
+
+        **The whole of what this method adds to `ImageStatistics.getStatistics` is the
+        selection**, and three of its five statements are about a processor state PyFiji's
+        `Plane` does not carry: `setRoi`/`resetRoi` (`:1142-1150`), `setHistogramSize`
+        (`:1151`, `:1159`) and `setHistogramRange` (`:1157`, `:1160`). Here the rectangle
+        and the mask are *arguments* — `image_statistics.get_statistics`' shape, which
+        `z_axis_profiler._roi_rect` is the other caller of — so there is no state to put
+        back and the two restoring statements have nothing to restore.
+
+        **Three arms are named rather than built**, each because its input is absent and
+        none of them reachable from the one caller:
+
+        * `:1139-1140`'s `convertToShort` for a bin count that is not 256 on an 8-bit or
+          RGB image. `n_bins` is 256 at every site in this tree.
+        * `:1146-1150`'s one-point `PointRoi` arm, *"needed to be consistent with
+          ImageProcessor.getStatistics()"*. `ij1/roi.py` has the `POINT` type constant and
+          no `PointRoi` class, so `roi.size()` has nothing to answer.
+        * `:1153-1156`'s calibrated histogram range for `GRAY16`, which is behind
+          `histMin`/`histMax` not both being zero — and they are both zero at every site.
+
+        `roi2.isArea()` is the gate on the rectangle (`:1144-1145`): a **line** selection
+        leaves the processor's roi as the whole plane, which is why a line measurement's
+        statistics are the image's and its length is the number `saveResults` writes.
+        """
+        from pyfiji.ij1 import image_statistics, plugin_filter_runner
+        from pyfiji.ij1.measurements import (AREA, MEAN, MIN_MAX, MODE, RECT, STD_DEV)
+
+        if m_options is None:                                 # :1093
+            m_options = AREA + MEAN + STD_DEV + MODE + MIN_MAX + RECT
+        roi2 = self.roi                                       # :1141
+        rect = None                                           # :1142-1143, resetRoi
+        if roi2 is not None and roi2.is_area():               # :1144-1145
+            rect = roi2.bounds_rect()
+        mask = plugin_filter_runner.mask_of(self)             # the other half of setRoi
+        return image_statistics.get_statistics(               # :1158
+            self.processor(), m_options, self.calibration, rect, mask)
+
     def bit_depth(self):
         """ImagePlus.getBitDepth, ImagePlus.java:1376-1396. 24 for RGB, not 32."""
         return BIT_DEPTH[self.image_type]

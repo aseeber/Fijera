@@ -259,17 +259,22 @@ def test_the_mechanism_queue_is_keyed_by_label_so_two_of_its_entries_are_two_row
     `command_survey.live_refusals` returns `label -> sentence`, so
     `--pane mechanism`'s *"N rows are transcribed and still refuse"* counts labels; the
     partition's `NeedsMechanism` bucket counts rows. The two disagree by exactly the number
-    of refusing labels that sit at more than one path, and there are two:
+    of refusing labels that sit at more than one path, and there were two:
 
-        Measure            Analyze > Measure          <roipopup> > Measure
+        ~~Measure~~        Analyze > Measure          <roipopup> > Measure
         Roi Defaults...    Edit > Options > ...       <roipopup> > Roi Defaults...
 
     `Measure` was already one of them before #302 — so the pane's promise, *"one row here is
-    one row that runs the day that mechanism lands"*, was undercounting by one and is now
-    undercounting by two. Pinned as the **set** and not as the gap, per
-    `docs/agents/testing-instruments.md`'s rule for a count under a declined change: a third
-    multi-path refusal makes this red and somebody decides whether the pane should count
-    rows, which is a change to a graded derivation and not this ticket's.
+    one row that runs the day that mechanism lands"*, was undercounting by one and then by
+    two. **[#508](https://github.com/aseeber/PyFiji/issues/508) built `Measure` and took
+    both of its rows out at once**, which is the first time this set has shrunk and is the
+    one direction the paragraph above never considered: it was written against a set that
+    could only grow. The undercount is back to one and `Roi Defaults...` is the whole of it.
+
+    Pinned as the **set** and not as the gap, per `docs/agents/testing-instruments.md`'s
+    rule for a count under a declined change: a second multi-path refusal makes this red and
+    somebody decides whether the pane should count rows, which is a change to a graded
+    derivation and not this ticket's.
     """
     ours, commands = cs.pyfiji_rows()
     live = cs.live_refusals()
@@ -279,7 +284,7 @@ def test_the_mechanism_queue_is_keyed_by_label_so_two_of_its_entries_are_two_row
             paths.setdefault(row["command"], []).append(row["path"])
     assert set(paths) == set(live)
     multi = {label for label, seen in paths.items() if len(seen) > 1}
-    assert multi == {"Measure", LABEL}
+    assert multi == {LABEL}
     assert sum(len(seen) for seen in paths.values()) == len(live) + len(multi)
 
 

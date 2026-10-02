@@ -14,11 +14,17 @@ against cells `docs/wayfinder/command-effects.tsv` already held.
 
 | row | path | arg | ij1 entry | floor | outcome |
 | --- | --- | --- | --- | --- | --- |
-| `Measure` | `Analyze` | *(none)* | `:110` `run(ip)` | `ResultsTable.setDefaultHeadings` | refuses |
-| `Measure` | `<roipopup>` | *(none)* | the same registry entry | the same | refuses |
+| `Measure` | `Analyze` | *(none)* | `:110` `run(ip)` | ~~`ResultsTable.setDefaultHeadings`~~ | **runs** ([#508](https://github.com/aseeber/PyFiji/issues/508)) |
+| `Measure` | `<roipopup>` | *(none)* | the same registry entry | the same | **runs** |
 | `Summarize` | `Analyze` | `sum` | `:888` `summarize()` | — | **runs** |
 | `Clear Results` | `Analyze` | `clear` | `:938` `resetCounter()` | — | **runs** |
-| `Set Measurements...` | `Analyze` | `set` | `:149` `doSetDialog()` | `GenericDialog.addCheckboxGroup` | refuses |
+| `Set Measurements...` | `Analyze` | `set` | `:149` `doSetDialog()` | `doSetDialog` itself ([#502](https://github.com/aseeber/PyFiji/issues/502)) | refuses |
+
+**Four of the five run as of #508**, and what §2 below priced as the second gate turned
+out to cost nothing: the default measurement word is `AREA+MEAN+MIN_MAX` and
+`ij.process.ImageStatistics` computes all three unconditionally in `getRawStatistics`.
+The arm's whole remaining cost was the heading write §2 named. `docs/wayfinder/
+measure-slots.md` is that ticket's reading.
 
 `Measure` is **one label at two paths**. `image_canvas.ROI_POPUP_ROWS` gives the ROI popup
 a `Measure` item with no command of its own, so `popup_item_command` falls back to the

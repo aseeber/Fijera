@@ -901,7 +901,12 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # the four cells was ever taken on the arm the widget walls off. `Compiler...` runs and
     # the other three re-file. The figure has now moved under five landings in a row with
     # nothing of this class's in any of them, which is as strong as this sentence can get.
-    assert len(live) == 105
+    # **104 since [#508](https://github.com/aseeber/PyFiji/issues/508)**, one fewer and a
+    # sixth consecutive landing this class is not in. `ResultsTable.setDefaultHeadings` gated
+    # three labels; `Measure` ran on it and the other two re-filed, so the queue fell by one
+    # while the vocabulary below grew by one — the two pins moving in opposite directions for
+    # the second ticket running and for opposite reasons, which the pin below records.
+    assert len(live) == 104
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -938,7 +943,13 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # falls by one. That ratio is the thing to look at: a name that was wrong about four
     # rows was hiding three real stopping points, which is #493's *"the queue's vocabulary
     # was hiding stopping points"* arriving from a re-measurement instead of from a build.
-    assert len(declared) == 46
+    # **47 since [#508](https://github.com/aseeber/PyFiji/issues/508)**, one retired and two
+    # declared — and the retirement is by **landing**, only the third in this table's history
+    # after #378's two. The previous entry's ratio reversed: there a name wrong about four
+    # rows hid three stopping points and nothing was built; here a name right about one row
+    # out of three was hiding two, and paying it is what exposed them. A vocabulary that
+    # grows when work is discharged is doing the job the entry above claims for it.
+    assert len(declared) == 47
 
 
 # ===========================================================================
@@ -1004,7 +1015,12 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # have, and `tools/silent_arms.py`'s ledger argues there why that is not a conservation
     # law. `Compiler...` left a gap table on a module that keeps a named-absence heading for
     # `javac`, so the row joined the blind spot the day it started running.
-    assert silent_arms.ROW_EXPOSURE == 152
+    # **153 since [#508](https://github.com/aseeber/PyFiji/issues/508)**, +1 again and on the
+    # same shape — `Measure` left `analyzer.MENU_GAPS` on a module that carries a named-absence
+    # heading. The agreement with the queue is a coincidence of units this time and the ledger
+    # says so: this bound counts labels, `BACKLOG_ROWS` counts rows, and `Measure` is one label
+    # at two paths, so the backlog fell by two.
+    assert silent_arms.ROW_EXPOSURE == 153
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
