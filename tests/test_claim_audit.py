@@ -1449,7 +1449,32 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # here -- and it is not droppable, because without it the sentence cannot say why
         # this row of the four in its submenu is the one that cost 1,200 ms.
         "Macro." + "getValue",
-        "Raw." + "run", "Text" + "FileReader.run",
+        # ~~`"Raw." + "run"`~~ **left with
+        # [#510](https://github.com/aseeber/PyFiji/issues/510)**, this set's fifth departure
+        # and the second of `Stack` + `Editor.convertStackToImages`' kind: the row runs, so
+        # the sentence that named it is gone and there is nothing for the entry to name.
+        # `Text` + `FileReader.run` stays, and the pair is worth reading apart — they
+        # arrived together at #331 as *"the first entries here that are a method of the very
+        # class the sentence is about"*, and only one of them was waiting on a class.
+        #
+        # **Two arrived in its place and both are the same shape it left under**, which is
+        # why the set grew by one over a ticket that ran two rows:
+        #
+        #   * `FileInfoVirtualStack.init` — the refusing class's own method, named because
+        #     `File ▸ Import ▸ TIFF Virtual Stack...` re-filed onto a call its *own* class
+        #     makes (`:78-82`) and the sentence has to say which of the class's methods
+        #     stops. `FileInfoVirtualStack` the bare class was already here from #331, so
+        #     this is #388's two-granularities pair forming again — and forming the way
+        #     `AVI_Reader`'s did, from a sentence rewritten after the row was driven.
+        #   * `ij.io.FileOpener` — the **sixth** shape, *a name a ruling gives as the thing
+        #     PyFiji already has*, and the sharpest instance of it yet: the class was built
+        #     by this very ticket, and it is in `file_info_virtual_stack`'s sentence
+        #     precisely to say that it is **no longer** what the row waits on. `ResultsTable.
+        #     save`'s entry above is the closest precedent and it is the weaker one — there
+        #     the method was built by the landing and the name was incidental; here the
+        #     sentence's whole job is to point past a class the same commit finished.
+        "FileInfoVirtualStack." + "init", "ij.io." + "FileOpener",
+        "Text" + "FileReader.run",
         # #388's two -- see the docstring. The second is named by the commit that built it.
         # ~~`Stack` + `Editor.convertStackToImages`~~ **left with
         # [#501](https://github.com/aseeber/PyFiji/issues/501)**, which is this set's **fourth**

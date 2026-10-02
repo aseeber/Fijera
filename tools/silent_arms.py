@@ -1271,7 +1271,32 @@ POPULATION_FLOOR = 350
 #: it is this one. #509 found the same class disagreeing with itself in the other direction —
 #: `MENU_GAPS` naming `ij.gui.ProfilePlot` for three rows the module's own first paragraph
 #: said could not reach it — which is the reason those three rows are in this +5 at all.
-ROW_EXPOSURE = 158
+#: **159 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, +1 against a queue that
+#: fell by **2** — and the +1 is `Revert`'s alone, because the other label that ran left a
+#: module with no named-absence site left to expose anything. (Hyphenated, as every line
+#: above it is: `INLINE_MARKER` is the two words with a space between them, and this file
+#: cannot spell its own marker — see `tests/test_silent_arms.py`'s own property test, which
+#: is what caught this paragraph on the commit that wrote it.)
+#:
+#:     Revert   commands.py   module still carries absences (`save`, `quit`, `tab`, …)   +1
+#:     Raw...   raw.py        module carries none any more                                0
+#:
+#: `raw.py` is the **second** module in this ledger to do what `stack_inserter` did at #509:
+#: its only `BLOCK_MARKER` was the `NOT_TRANSCRIBED_SENTENCE` the refusal was built out of,
+#: and paying the mechanism deleted the sentence with the raise. The #509 entry called that
+#: shape *"rare"* and predicted it would stay rare; two consecutive landings have now produced
+#: one each, which is not yet evidence against the prediction and is worth writing down as the
+#: thing to watch — both were single-row modules whose whole docstring was about one absence,
+#: and that is a population this port has a lot of.
+#:
+#: **The three modules this ticket *adds* contribute nothing to this bound and that is
+#: correct.** `image_reader`, `file_opener` and `import_dialog` all carry named-absence sites — six
+#: compressed readers, an RGB48 arm, a URL stream, two virtual-stack arms — and not one of
+#: them registers a menu row, so `claim_audit.module_rows()` finds no label to expose. The
+#: bound counts *rows at risk*, not absences, and a library module is invisible to it however
+#: much it declines. `port_barrier`'s `REFUSING_DEFS` is the instrument that sees those four
+#: and it rose by exactly them.
+ROW_EXPOSURE = 159
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -149,11 +149,16 @@ NOT_TRANSCRIBED = {
              "sentence: :53 is if (!IJ.isMacro()) and IJ.run sets macroRunning around itself "
              "(IJ.java:324-327, :440-442), which is the door the effect reference drove. "
              "ij1/file_saver.save declines the method whole"),
-    "revert": ("ij.io.FileOpener, which File > Revert constructs over the image's original "
-               "FileInfo and hands the image to (ImagePlus.java:2317). ij1 has no other "
-               "caller of revertToSaved, and behind it is ImagePlus.setImage(ImagePlus) — "
-               "the wholesale replacement of one image's stack, LUTs, calibration, overlay "
-               "and properties by another's (ImagePlus.java:704-742)"),
+    # **`revert` left this table with [#510](https://github.com/aseeber/PyFiji/issues/510)**,
+    # which is the third of the seven #305 filed to land. Its sentence named
+    # `ij.io.FileOpener` and, behind it, `ImagePlus.setImage(ImagePlus)` — *"the wholesale
+    # replacement of one image's stack, LUTs, calibration, overlay and properties by
+    # another's (ImagePlus.java:704-742)"* — and both are now built, the first in
+    # `ij1/file_opener.py` and the second in `image_plus.ImagePlus.set_image`. The sentence
+    # was right about the shape and understated the reach: `revertToSaved`'s **first** arm
+    # never reads a pixel through `FileOpener` at all (`:343-344`), so the measured cell is
+    # an `ij.io.Opener` re-open plus that one replacement, and `ImageReader` is only the
+    # `.raw` fallback underneath it.
     "quit": ("ImageJ.quit, the application object's own ending (ImageJ.java:700-706): a "
              "named thread whose run() polls every image for unsaved changes, asks a "
              "GenericDialog, and calls closeAllWindows (:824-854). IJ.getInstance() is null "
@@ -298,7 +303,9 @@ class Commands:
             self.close()                                 # :28-29
         elif arg == "close-all":
             close_all()                                  # :30-31
-        elif arg in NOT_TRANSCRIBED:                     # :32-35, :41-47
+        elif arg == "revert":
+            self.revert()                                # :32-33
+        elif arg in NOT_TRANSCRIBED:                     # :34-35, :41-47
             _refuse(arg)
         else:
             raise NotTranscribed(
@@ -464,6 +471,30 @@ class Commands:
         imp.close()                                      # :138
         # `:139-145` — the Recorder bracket. See the docstring.
 
+    def revert(self):
+        """Commands.revert, Commands.java:50-56 — four lines, and all of them are elsewhere.
+
+            ImagePlus imp = WindowManager.getCurrentImage();
+            if (imp!=null) imp.revert(); else IJ.noImage();
+
+        The same shape as `undo` below, and the same `IJ.noImage()` that is the only reason
+        either method exists rather than the row calling through directly.
+
+        **What it waited on for seven tickets was two classes down**, not here:
+        `ImagePlus.revert:2317` constructs an `ij.io.FileOpener` over the image's original
+        `FileInfo` and `revertToSaved` is what replaces the pixels.
+        [#510](https://github.com/aseeber/PyFiji/issues/510) built that class, and this row's
+        committed cell — `docs/wayfinder/command-effects.tsv:87` — is the first arm of
+        `revertToSaved`: a re-open through `ij.io.Opener` and an
+        `ImagePlus.setImage(ImagePlus)`, with no `ImageReader` in it at all because the
+        specimen's path does not end in `.raw`.
+        """
+        imp = WindowManager.current_image                # :51
+        if imp is not None:                              # :52
+            imp.revert()                                 # :53
+        else:
+            IJ.no_image()                                # :55
+
     def undo(self):
         """Commands.undo, Commands.java:72-78.
 
@@ -498,7 +529,7 @@ class Commands:
 #: `hyper_stack_maker`, and `BUILT_LABELS` could not have told you either way. #370's own
 #: module inherits the sentence for an arm a **checkbox** selects — and unlike either arm
 #: named above, that one is reached by pressing OK.
-BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All")
+BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert")
 
 #: The three of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
 #: command table gives it. Registered under only those three for `converter.MENU_ROWS`' reason
@@ -526,6 +557,7 @@ MENU_ROWS = {
     "Image...": "new",                                    # new01 · Ctrl+N
     "Close": "close",                                     # Menus.java:130 · Ctrl+W
     "Close All": "close-all",                             # Menus.java:131 · Ctrl+Shift+W
+    "Revert": "revert",                                   # Menus.java:134 · Ctrl+Shift+R
 }
 MENU_COMMAND = Commands
 
@@ -552,7 +584,6 @@ MENU_COMMAND = Commands
 #: `MacroInstaller` and not through `COMMANDS` — so one entry discharges both.
 MENU_GAPS = {
     "Save": NOT_TRANSCRIBED["save"],
-    "Revert": NOT_TRANSCRIBED["revert"],
     "Quit": NOT_TRANSCRIBED["quit"],
     "Put Behind [tab]": NOT_TRANSCRIBED["tab"],
     "Startup Macros...": NOT_TRANSCRIBED["startup"],

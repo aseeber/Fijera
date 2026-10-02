@@ -107,6 +107,12 @@ ResultsTable.saveAs	method	422	0	422
 ResultsTable.saveAs	guarded	421	1	422
 ResultsTable.saveAs	partial	397	25	422
 ResultsTable.saveAs	sealed	337	85	422
+TiffDecoder.getTiffInfo	name	1	421	422
+TiffDecoder.getTiffInfo	class	422	0	422
+TiffDecoder.getTiffInfo	method	422	0	422
+TiffDecoder.getTiffInfo	guarded	421	1	422
+TiffDecoder.getTiffInfo	partial	397	25	422
+TiffDecoder.getTiffInfo	sealed	337	85	422
 Toolbar.repaintTool	name	92	330	422
 Toolbar.repaintTool	class	422	0	422
 Toolbar.repaintTool	method	422	0	422
@@ -215,12 +221,6 @@ ij.io.DirectoryChooser	method	422	0	422
 ij.io.DirectoryChooser	guarded	421	1	422
 ij.io.DirectoryChooser	partial	400	22	422
 ij.io.DirectoryChooser	sealed	337	85	422
-ij.io.FileOpener	name	5	417	422
-ij.io.FileOpener	class	422	0	422
-ij.io.FileOpener	method	422	0	422
-ij.io.FileOpener	guarded	421	1	422
-ij.io.FileOpener	partial	397	25	422
-ij.io.FileOpener	sealed	337	85	422
 ij.macro.Interpreter	name	416	6	422
 ij.macro.Interpreter	class	422	0	422
 ij.macro.Interpreter	method	422	0	422

@@ -916,9 +916,11 @@ MECHANISM_NAMES = (
     # Named for the **method** in three of the four, which is `ImagePlus.flatten`'s precedent
     # and for its reason: `ij.gui.ImageWindow`, `ij.ImageJ` and `ij.IJ` are all classes PyFiji
     # builds a great deal of, so naming any of them would price a whole file at one or two
-    # rows. `ij.io.FileOpener` is the exception and is named for the class because PyFiji has
-    # no line of it — `ij1/opener.py` is `ij.io.Opener`, a different class in the same package,
-    # and #302's `RoiDefaultsDialog`/`RoiProperties` note is the same distinction.
+    # rows. `ij.io.FileOpener` was the exception and was named for the class because PyFiji
+    # had no line of it — `ij1/opener.py` is `ij.io.Opener`, a different class in the same
+    # package, and #302's `RoiDefaultsDialog`/`RoiProperties` note is the same distinction.
+    # **That exception retired with the entry** ([#510]): `ij1/file_opener.py` is the class,
+    # and what replaced it below is named for a method again.
     #
     # ~~`ij.gui.ImageWindow.close`~~ was here from #305 until
     # [#501](https://github.com/aseeber/PyFiji/issues/501) built it, and it left holding four
@@ -962,7 +964,39 @@ MECHANISM_NAMES = (
     # would name a file that is finished.
     ("ij.gui.ImageWindow's replacing constructor",
      r"ImageWindow'?s? replacing constructor|ImageWindow\.java:107-131"),
-    ("ij.io.FileOpener", r"ij\.io\.FileOpener"),
+    # ~~`ij.io.FileOpener`~~ was here from #305 until
+    # [#510](https://github.com/aseeber/PyFiji/issues/510) built it, and it is the **fourth**
+    # entry retired for being paid in full — after `ij.io.SaveDialog`, `IJ.getDirectory's
+    # unbuilt arms` and `ij.gui.ImageWindow.close`. It is also the first of the four whose
+    # three labels left **three different ways**, and the split is worth keeping because each
+    # arm was predicted by a different module and only two of the three predictions held:
+    #
+    #     Raw...    runs  -- `ij1/raw.py` had argued for four tickets that the dialog in front
+    #                        of it was not a second gap, and `ij1/import_dialog.py` is 200
+    #                        lines of form-filling that cashed the argument with nothing new
+    #                        underneath. Reproduces `img.px=cc6a9b5d` from a 224-byte file.
+    #     Revert    runs  -- and by an arm the sentence did not name. `commands.py`'s entry
+    #                        said the row needed this class's reader; `revertToSaved:343-344`
+    #                        is `if (!path.endsWith(".raw")) imp2 = IJ.openImage(path)`, so a
+    #                        TIFF reverts through `ij.io.Opener` and `ImagePlus.setImage` and
+    #                        reads no pixel through `ImageReader` at all.
+    #     TIFF Virtual Stack... -> `TiffDecoder.getTiffInfo` below, which is **above** this
+    #                        class rather than below it: the walk stops one call earlier than
+    #                        the sentence claimed, at `FileInfoVirtualStack.java:78-82`.
+    #
+    # That third one is #502's finding on a fourth entry — *a refusal sentence is evidence
+    # about the sentence* — and the module had written its own correction down since #331:
+    # `file_info_virtual_stack.py`'s docstring has always said *"the walk stops one class
+    # earlier, at :76's TiffDecoder"* inside a refusal naming what is forty lines below it.
+    # Building the lower half is what made the upper one the only thing left.
+    #
+    # **Naming a decoder is not re-opening ADR 0012**, which is the thing to check before
+    # reading the entry below as a reversal. That decision gave tifffile the *IFD walk* and
+    # `opener.read_header` is that half, built and measured. What `getTiffInfo` owes on top of
+    # it is one `FileInfo` per IFD — the offset, the type and the geometry `ij.io.FileOpener`
+    # now reads — and `ij1/file_info.py:290-294` names the three decoder fields it leaves out
+    # on purpose. So the entry is a transport and not 881 lines of tag parsing.
+    ("TiffDecoder.getTiffInfo", r"TiffDecoder\.getTiffInfo"),
     ("ImageJ.quit", r"ImageJ\.quit"),
     ("IJ.selectWindow", r"IJ\.selectWindow"),
     # [#327](https://github.com/aseeber/PyFiji/issues/327)'s two, over three of
@@ -1376,7 +1410,8 @@ MECHANISM_NAMES = (
     #
     # **Named for the class, which the entry above is named for a method to avoid -- and here
     # the class is the right unit because PyFiji has no line of it.** `ij.io.FileOpener`'s
-    # distinction: `ij1/generic_dialog.py` is `ij.gui.GenericDialog`, the class this one
+    # distinction, which that entry carried until [#510] paid it and which is cited here on
+    # the reasoning rather than on the entry: `ij1/generic_dialog.py` is `ij.gui.GenericDialog`, the class this one
     # extends, and it is a *different class in the same package* rather than a partial
     # transcription of this one.
     #
@@ -1531,7 +1566,8 @@ MECHANISM_NAMES = (
     # of `Analyze > Tools` at the specimen-dependent tier -- `Grid...`.
     #
     # **Named for the class, which most of this table is named for a method to avoid, and here
-    # the class is the right unit for `ij.io.FileOpener`'s reason: PyFiji has no line of it.**
+    # the class is the right unit for `ij.io.FileOpener`'s reason: PyFiji has no line of it
+    # (that entry retired at [#510]; the reasoning is what is cited, not the entry).**
     # ADR 0007 §6 declined `ij.gui.Overlay` and kept a list of `Roi`; it did not decline
     # `ShapeRoi`, which is a *selection* with a `java.awt.Shape` inside it and a `COMPOSITE`
     # type, and `ij1/roi.py` carries that type as a number with nothing behind it. So this is
@@ -4329,16 +4365,26 @@ def prop_string(imp):
     (`:1674`), so `img.prop` is blind to every `setProp` key. Getting that backwards
     would put PyFiji's `slice_label_prop` into the digest and make all three rows wrong.
 
-    So on this side the map has at most one entry: **`Info`**, which
+    In practice the map has at most one entry here: **`Info`**, which
     `FileOpener.java:290-291` sets from the TIFF header's info string. Three of #50's ten
     rows carry one, and their recorded digests — `a31a0bf0`, `d63f54e8`, `a7b74a34` —
     were reproduced from the cached bytes before any of this was written, which is what
     says the formula is the reference's and not merely plausible.
 
+    **It asks `get_properties()` and not `imp.info`, and
+    [#510](https://github.com/aseeber/PyFiji/issues/510) is what made the difference
+    visible.** The two agree on every key the port can hold and disagree about *null versus
+    empty*: `ImagePlus.setProperty` allocates the map **before** testing the value for null
+    (`:1665-1668`), so `setProperty("Info", null)` leaves a non-null map with nothing in it.
+    `File ▸ Revert` does exactly that at `ImagePlus.java:740`, and
+    `docs/wayfinder/command-effects.tsv:87` records the result as
+    `img.prop=none>0:e3b0c442` — zero keys and the SHA-256 of the empty string, which is a
+    reading `{} if imp.info is None else ...` could only ever print as `none`.
+
     The count is prefixed and then redundant with the digest, exactly as `ovlStr`'s is.
     """
-    props = {} if imp.info is None else {"Info": imp.info}
-    if not props:
+    props = imp.get_properties()
+    if props is None:
         return "none"
     body = "".join(f"{key}={props[key]}\n" for key in sorted(props))
     return f"{len(props)}:{dstr(redact(body))}"

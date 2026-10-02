@@ -33,7 +33,7 @@ ticket template to ask for, after #300 went red on the count above.
 | `File ▸ Close` | `close` | `close()` `:79-92` | 14 | `ij.gui.ImageWindow.close` |
 | `File ▸ Close All` | `close-all` | `closeAll()` `:95-131` | 37 | `ij.gui.ImageWindow.close` |
 | `File ▸ Save` | `save` | `save()` `:58-69` | 12 | `ij.io.SaveDialog` |
-| `File ▸ Revert` | `revert` | `revert()` `:50-56` | 7 | `ij.io.FileOpener` |
+| `File ▸ Revert` | `revert` | `revert()` `:50-56` | 7 | ~~`ij.io.FileOpener`~~ — **runs**, [#510](https://github.com/aseeber/PyFiji/issues/510) |
 | `File ▸ Quit` | `quit` | `:43-46` | 4 | `ImageJ.quit` |
 | `Plugins ▸ Macros ▸ Startup Macros...` | `startup` | `openStartupMacros()` `:149-169` | 21 | a non-image top-level window |
 | `Window ▸ Put Behind [tab]` | `tab` | `:41-42` | 2 | `IJ.selectWindow` |
@@ -42,6 +42,19 @@ Four of the six mechanisms are new. The fifth, `ij.io.SaveDialog`, has been decl
 queue existed and had exactly one row (`File ▸ Save As ▸ Tiff...`) until this one joined it. The
 sixth, *a non-image top-level window*, was already the largest entry in the queue at twelve rows
 and is now thirteen.
+
+> **Three of the seven have since landed and the three readings above held unevenly.**
+> [#501](https://github.com/aseeber/PyFiji/issues/501) built `ij.gui.ImageWindow.close` and
+> ran `Close` and `Close All`, disproving the split this document drew between them — the
+> save prompt `Close` was said to need is unreachable for both, because
+> `ImageWindow.java:426`'s leading disjunct is `ij==null`.
+> [#510](https://github.com/aseeber/PyFiji/issues/510) built `ij.io.FileOpener` and ran
+> `Revert`, and the reading there was right about the class and wrong about the route:
+> `FileOpener.revertToSaved:343-344` sends anything whose path does not end `.raw` to
+> `IJ.openImage`, so the measured cell is an `ij.io.Opener` re-open plus
+> `ImagePlus.setImage(ImagePlus)` — the second half this table's row did name — and the
+> `ImageReader` arm underneath is the `.raw` fallback nothing measured. `ij.io.SaveDialog`
+> retired separately, paid in full; `File ▸ Save` now waits on `IJ.saveAs`.
 
 ## 2. `SimpleCommands` is a lobby; this is a corridor
 

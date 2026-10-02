@@ -3166,27 +3166,34 @@ UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
 #: `NeedsMechanism`, so `NotBuilt` loses all seven and the matching addition below is
 #: `IMPORT_ROWS_331_RUN`.
 #:
-#: Seven `len()`s rather than `7`, for `UTILITIES_ROWS_321`'s reason: the day `ij.io.FileOpener`
-#: lands, two of these modules move a label from `MENU_GAPS` to `MENU_ROWS` and this total is
-#: expected **not** to move, while the split below does.
+#: Seven `len()`s rather than `7`, for `UTILITIES_ROWS_321`'s reason — **and the day it
+#: predicted arrived at [#510](https://github.com/aseeber/PyFiji/issues/510)**. The prediction
+#: was *"the day `ij.io.FileOpener` lands, two of these modules move a label from `MENU_GAPS`
+#: to `MENU_ROWS` and this total is expected **not** to move, while the split below does"*,
+#: and it was right about the arithmetic and half right about the labels: `raw` moved and
+#: `file_info_virtual_stack` did not. Building the class showed that row stopping one call
+#: **above** it, at `TiffDecoder.getTiffInfo`, so it re-filed rather than ran. The total is
+#: unmoved either way, which is what seven `len()`s buy.
 #:
-#: **All four gaps name a mechanism that was already declared** — two `ij.io.FileOpener`, one
-#: *a non-image top-level window* and one `IJ.getDirectory`'s unbuilt arms — so this is the
-#: first submenu term here that costs the mechanism vocabulary **nothing**. #321's eight cost
-#: one name; `tests/test_import_rows.py` is where that tally is asserted from the registry.
+#: **All four gaps named a mechanism that was already declared** — two `ij.io.FileOpener`, one
+#: *a non-image top-level window* and one `IJ.getDirectory`'s unbuilt arms — so this was the
+#: first submenu term here that cost the mechanism vocabulary **nothing**. #510 ended that
+#: too, from the other direction: the re-filed row's new name is this submenu's own and no
+#: other row's. `tests/test_import_rows.py` is where that tally is asserted from the registry.
 IMPORT_ROWS_331 = (len(text_reader.MENU_ROWS)
                    + len(xy_reader.MENU_ROWS)
                    + len(list_virtual_stack.MENU_ROWS)
                    + len(text_file_reader.MENU_GAPS)
-                   + len(raw.MENU_GAPS)
+                   + len(raw.MENU_ROWS)
                    + len(file_info_virtual_stack.MENU_GAPS)
                    + len(avi_reader.MENU_GAPS))
 
-#: The three of those seven that run, spelled as the same three `len()`s so that a label
-#: moving out of a gap changes this and not `IMPORT_ROWS_331`.
+#: The four of those seven that run — three at #331 and `Raw...` at #510 — spelled as the
+#: same `len()`s so that a label moving out of a gap changes this and not `IMPORT_ROWS_331`.
 IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
                        + len(xy_reader.MENU_ROWS)
-                       + len(list_virtual_stack.MENU_ROWS))
+                       + len(list_virtual_stack.MENU_ROWS)
+                       + len(raw.MENU_ROWS))
 
 #: `Image ▸ Color`'s six remaining rows, [#335](https://github.com/aseeber/PyFiji/issues/335)
 #: — the **third** submenu term in this arithmetic after #321's and #331's, and the third
@@ -8450,7 +8457,24 @@ BACKLOG_GROUPS = 45
 #: in this backlog behind a mechanism it never reaches, and only driving the arm tells you --
 #: the second time that sentence has been written here, and the first time it was written
 #: about a *class*'s whole filing rather than one row's.
-BACKLOG_ROWS = 140
+#: **140 -> 138 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, two rows on two
+#: labels at two paths, so this and the mechanism queue move together for a second ticket
+#: running. `ij.io.FileOpener` gated three labels; `File ▸ Import ▸ Raw...` and `File ▸
+#: Revert` **run** and `TIFF Virtual Stack...` re-files, which is the #508 shape exactly —
+#: except for the direction the re-filing went.
+#:
+#: **It went *up* the call graph, and that had not happened before.** Every re-filing this
+#: ledger has recorded named a statement **further down** the walk the row was already on:
+#: `Measure Overlay` onto a guard above the row it drives, `Plot Z-axis Profile` onto a
+#: statement lower in its own loop, the `GelAnalyzer` three onto a `show(msg)` their rows
+#: reach first. This one names `TiffDecoder.getTiffInfo`, which
+#: `FileInfoVirtualStack.init:78-82` calls **before** `open:115-116` reaches the class this
+#: ticket built — so the row was filed behind the *second* of its two absences, and building
+#: the second is what showed the first. A label can sit in this backlog behind a mechanism it
+#: never reaches; the two entries above found that by driving an arm, and this one found it
+#: by paying the mechanism and watching the row not move.
+#: `docs/wayfinder/import-rows.md` §4 is the reading.
+BACKLOG_ROWS = 138
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
