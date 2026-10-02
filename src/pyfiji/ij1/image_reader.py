@@ -1,6 +1,6 @@
 """TRANSCRIPTION — ij/io/ImageReader.java, the half of the raw reader that touches bytes.
 
-1,206 lines in ij1, and the split this module makes is **not** a convenience: it is ADR
+1,132 lines in ij1, and the split this module makes is **not** a convenience: it is ADR
 0012's seam arriving on the reading side. `ImageReader` has two kinds of method and they
 want two different `FileInfo`s.
 
@@ -71,8 +71,11 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
   `readRGB48Planar` (`:665-672`) reads no strip field and **is** transcribed.
   `opener.rgb48_channels` is where PyFiji's RGB48 TIFFs actually come out, through
   tifffile — so this absence costs no row.
-* `readPixels(String url)` (`:935-943`). `URLOpener` and `Opener.openURL` are the callers
-  and both are `ij1/opener.py`'s; nothing hands a raw `FileInfo` a URL in this port.
+* **The third of ij1's three `readPixels` overloads — the one taking a `String url` rather
+  than a stream** (`:935-943`). The other two are transcribed as `read_pixels` and
+  `read_pixels_skipping`, so what is absent here is an overload and not the method:
+  `URLOpener` and `Opener.openURL` are its callers and both are `ij1/opener.py`'s, and
+  nothing in this port hands a raw `FileInfo` a URL.
 * `RandomAccessStream` (`:868-869`, `:70-71`). It exists to make a strip walk seekable, so
   it goes with the arms that walk strips.
 """
@@ -137,7 +140,7 @@ def _skip_bytes(stream, count: int) -> int:
 
 
 class ImageReader:
-    """ImageReader, ImageReader.java:14-1206.
+    """ImageReader, ImageReader.java:14-1132.
 
     `min` and `max` are public fields on ij1's side too (`:28`), written by `readRGB48`
     alone and read by `FileOpener.readPixels:594-595`. They keep ij1's initial `0.0`
@@ -724,7 +727,10 @@ class ImageReader:
         does that a reader skimming it would miss:
 
         * the five chunky-RGB types take their width from `fi.getBytesPerPixel()`
-          (`:863`), so `BGR` reads 3 and `ARGB` reads 4 off one branch;
+          (`:863`) rather than from a literal, so a three-byte layout and a four-byte one
+          read different numbers of bytes per pixel off **one** branch —
+          `file_info._BYTES_PER_PIXEL` is the table and is the only place either number
+          is written;
         * `GRAY12_UNSIGNED`, `GRAY10_UNSIGNED` and `GRAY24_UNSIGNED` call `skip` without
           setting `bytesPerPixel` (`:889-902`) — see `skip`;
         * `imageCount++` is at `:907`, **after** the read and before the return, which is
