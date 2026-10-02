@@ -48,39 +48,52 @@ ENV = dict(
 
 
 # --------------------------------------------------------------------- the row
-def test_the_row_answers_a_click_and_the_mechanism_is_not_the_plot():
-    """The ticket's finding, as the click makes it.
+def test_the_row_answers_a_click_and_the_mechanism_is_the_plot_again():
+    """~~The ticket's finding, as the click makes it.~~ The ticket's finding **undone by
+    paying it**, which is a different and better-evidenced statement.
 
     `tests/test_zproject.py` picked this row as its `NotBuilt` specimen *because* of
     `ij.gui.Plot` — 4,440 lines, and the furthest-away class of the five rows left in this
-    submenu. Reading the class found a nearer absence three methods above it:
+    submenu. #409 found a nearer absence three methods above it:
     `ZAxisProfiler.java:252` is `analyzer.saveResults(stats, roi)`, whose first statement is
     `if (rt.getColumnHeading(LAST_HEADING)==null) reset()` and whose `reset` is
-    `rt.setDefaultHeadings()`. Every table PyFiji can build has fewer than 38 columns, so
-    that branch is not an edge case — it is the only branch.
+    `rt.setDefaultHeadings()`.
+
+    [#508](https://github.com/aseeber/PyFiji/issues/508) built that and the loop runs, so
+    the click lands on `:105` — the constructor #409 set out to find. **The detour was
+    right about the order and wrong about nothing**, and what it bought is 78 reference
+    cells that used to be gated and now agree, which is in the test below.
 
     Both doors say it, and they say the same sentence because `MENU_GAPS` is derived from
     `NOT_TRANSCRIBED` rather than typed again.
     """
-    with pytest.raises(NotTranscribed, match=r"ResultsTable\.setDefaultHeadings"):
+    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Plot"):
         executer.Executer(LABEL).run()
-    assert zap.MENU_GAPS[LABEL] is zap.NOT_TRANSCRIBED["profile"]
+    assert zap.MENU_GAPS[LABEL] is zap.NOT_TRANSCRIBED["plot"]
     assert not hasattr(zap, "MENU_ROWS"), "a row that raises on slice 1 does not run"
     assert not hasattr(zap, "MENU_COMMAND")
 
 
-def test_the_class_door_refuses_where_the_row_door_does_and_on_the_same_slice():
+def test_the_class_door_refuses_where_the_row_door_does_and_with_the_profile_finished():
     """`getPlot()` on a real stack, driven the way `run:41-47` drives it.
 
-    The refusal arrives with the *first* slice's statistics already computed — which is the
-    whole shape of this absence and the reason the next test can say how wide it is.
+    ~~The refusal arrives with the *first* slice's statistics already computed~~ — it
+    arrives with **every** slice's mean computed, as of
+    [#508](https://github.com/aseeber/PyFiji/issues/508), which is the whole shape of this
+    absence now and the reason the next test can say how wide it is. Asserted as the array
+    rather than only as the raise: a port that refused one statement earlier would still
+    satisfy the `pytest.raises` and would have no profile to show for it.
     """
     zs._reset()
     imp = zs.image("z8", "raw", "none")
     instance = zap.ZAxisProfiler()
     instance.imp = imp
     instance.is_plot_maker = True
-    with pytest.raises(NotTranscribed, match=r"ResultsTable\.setDefaultHeadings"):
+    lo, hi = zap._thresholds(imp)
+    values = instance.get_z_axis_profile(imp, lo, hi)
+    assert len(values) == imp.stack_size()
+    assert values[0] == 16.5 and values[-1] == 58.5
+    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Plot"):
         instance.get_plot()
 
 
@@ -116,7 +129,7 @@ def test_every_cell_the_reference_carries_is_answered_or_gated_and_none_disagree
     gated: dict[str, int] = {}
     for row in REFERENCE:
         answers = zs.case_answers(row)
-        if row["group"] == "profile" and answers.get("gated"):
+        if zs.is_gated(row, answers):
             gated[answers["gated"]] = gated.get(answers["gated"], 0) + 1
             continue
         compared += 1
@@ -125,15 +138,26 @@ def test_every_cell_the_reference_carries_is_answered_or_gated_and_none_disagree
         assert zs.agrees(zs.unescape(row["value"]), got), (row, got)
         agreed += 1
     assert len(REFERENCE) == 348
-    assert compared == agreed == 236
-    # **Three absences on one row, in the order a click meets them.** The line selection
-    # reaches `ij.gui.ProfilePlot` at `:265`, the density calibration reaches
-    # `image_statistics`' cTable guard at `:251`, and everything else reaches the heading
-    # write at `:252`. One case each for the first two, twenty-six for the third.
-    assert gated == {"ResultsTable.setDefaultHeadings": 104,
+    assert compared == agreed == 314
+    # ~~**Three absences on one row, in the order a click meets them.**~~ Still three, and
+    # the third is a different one: the line selection reaches `ij.gui.ProfilePlot` at
+    # `:265`, the density calibration reaches `image_statistics`' cTable guard at `:251`,
+    # and everything else now runs the loop whole and reaches `ij.gui.Plot` at `:105`.
+    # One case each for the first two, twenty-six for the third.
+    #
+    # **[#508](https://github.com/aseeber/PyFiji/issues/508) moved 78 cells from gated to
+    # agreeing and left 34 gated**, which is the sharpest statement of what building
+    # `ResultsTable.setDefaultHeadings` bought: the `profile` group's three `y` fields are
+    # the measured means of every slice, bit for bit against ij1's `float[]`, over 26 cases
+    # of calibration, selection and macro option. The fourth field of the group,
+    # `firstTime.after`, is still gated — `getPlot:141` writes it thirty-six statements
+    # below the constructor the row now stops at — so this is also the first time the gate
+    # has had to be read **per field** rather than per group (`z_axis_profiler_survey.
+    # is_gated`).
+    assert gated == {"ij.gui.Plot": 26,
                      "ij.gui.ProfilePlot": 4,
                      "ij.measure.Calibration's cTable": 4}
-    assert sum(gated.values()) == 112
+    assert sum(gated.values()) == 34
 
 
 def test_the_run_that_made_the_reference_measured_ij1_and_not_this_machine():
@@ -455,6 +479,12 @@ def test_the_mechanism_sentence_names_exactly_one_declared_name():
     `not in` assertions below stay, and are worth more than they were: that commit added
     **four** names to the tuple, so a sentence matching exactly one yesterday is not a sentence
     matching exactly one today, and the `== [...]` above is what says which.
+
+    **The name this row's sentence carries is `ij.gui.Plot` as of
+    [#508](https://github.com/aseeber/PyFiji/issues/508)**, which retired
+    `ResultsTable.setDefaultHeadings` by building it and declared this one in its place —
+    so the assertion below is the one that would catch a sentence that moved and a tuple
+    that did not.
     """
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
     import command_survey as cs
@@ -462,21 +492,27 @@ def test_the_mechanism_sentence_names_exactly_one_declared_name():
     sentence = zap.MENU_GAPS[LABEL]
     matched = [name for name, pattern in cs.MECHANISM_NAMES
                if re.search(pattern, sentence)]
-    assert matched == ["ResultsTable.setDefaultHeadings"]
+    assert matched == ["ij.gui.Plot"]
     assert "displayed ResultsTable" not in sentence
     assert "system ResultsTable" not in sentence
 
 
-def test_the_two_absences_below_the_row_are_named_and_neither_is_in_the_gap_table():
-    """`ij.gui.Plot` and `ij.gui.ProfilePlot`, declared and deliberately not declared.
+def test_the_absence_below_the_row_is_named_and_is_not_in_the_gap_table():
+    """`ij.gui.Plot` and `ij.gui.ProfilePlot`, ~~declared and deliberately not declared~~ —
+    the first is the gap table's entry now and the second is still only declared.
 
     A live refusal sentence must match exactly one pattern, so a row door naming two
     mechanisms is red whichever one is picked (#324 and #325 both put the second absence in
     the module header for this reason). The keys are here so a reader finding a bare exit at
     `:105` or `:265` does not have to guess whether the absence had been read.
+
+    **Three keys became two with [#508](https://github.com/aseeber/PyFiji/issues/508)**,
+    which built `profile`'s subject outright. The module did not gain a key for the row it
+    still cannot finish — it *reused* one it had been carrying for four tickets, which is
+    what a correctly-read second absence looks like when the first is paid.
     """
-    assert set(zap.NOT_TRANSCRIBED) == {"profile", "plot", "line"}
-    assert set(zap.MENU_GAPS.values()) == {zap.NOT_TRANSCRIBED["profile"]}
+    assert set(zap.NOT_TRANSCRIBED) == {"plot", "line"}
+    assert set(zap.MENU_GAPS.values()) == {zap.NOT_TRANSCRIBED["plot"]}
     assert "ij.gui.Plot," in zap.NOT_TRANSCRIBED["plot"]
     assert "ij.gui.ProfilePlot" in zap.NOT_TRANSCRIBED["line"]
     # `profiler.py` holds the two members of `ij.gui.Plot` this port has; nothing here

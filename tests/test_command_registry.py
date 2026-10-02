@@ -1656,7 +1656,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `AVI_Reader's RIFF demuxer`, `IJ.saveAs` and `ResultsTable.saveAs`, each the place its
     # own macro arm actually stops. The last is this table's first entry whose class PyFiji
     # already has whole — the gap is eleven bytes of its output, not its absence.
-    assert sum(counts) == len(live) == 105, (
+    #
+    # **105 -> 104 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, and the three
+    # labels behind one name left it three different ways: `Measure` **runs**,
+    # `Plot Z-axis Profile` re-files onto `ij.gui.Plot` one statement further down its own
+    # loop, and `Measure Overlay` re-files onto `ImageStatistics.getCentroid` — a mechanism
+    # it had been queued *past*, because `OverlayCommands.java:83` guards the `IJ.run(imp,
+    # "Measure", "")` its filing was read off and the recorded precondition fails the guard.
+    assert sum(counts) == len(live) == 104, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1886,6 +1893,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # is the precedent for a citation that is not a statement an arm stops at; this one goes
     # further, to a statement that never executes, and it earns the line because without it
     # the eleven-byte residue has two explanations instead of one.
+    #
+    # **[#508](https://github.com/aseeber/PyFiji/issues/508) is one out and four in, and the
+    # four arrive from a single sentence** — the largest arrival this set has had, and from a
+    # row that did not move.
+    #
+    # `Analyzer.java` **leaves**, by the #352 route: `Measure`'s sentence cited `:556-704`,
+    # the twenty-four indexed writes of `saveResults`, and it was the only live refusal left
+    # naming that file. The row runs.
+    #
+    # `ByteStatistics.java`, `ShortStatistics.java`, `FloatStatistics.java` and
+    # `ImageStatistics.java` **arrive**, all four out of `Measure Overlay`'s re-filed
+    # sentence, because the mechanism it names — `ImageStatistics.getCentroid` — **is four
+    # overrides and a base**, one per pixel type, and a reader checking what the row waits on
+    # has to be able to open the one for the specimen in front of them. Every other
+    # multi-file sentence in this set cites a *path* (a caller and a callee, two classes
+    # apart); this one cites a *dispatch*, which is the first time the rule *the file where
+    # the arm stops* has had more than one answer at once and the honest reading is that it
+    # has four.
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Opener.java",
                        "AVI_Reader.java", "Prefs.java",
                        "Editor.java", "TextPanel.java",
@@ -1893,7 +1918,9 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
-                       "Analyzer.java", "ResultsTable.java",
+                       "ResultsTable.java",
+                       "ByteStatistics.java", "ShortStatistics.java",
+                       "FloatStatistics.java", "ImageStatistics.java",
                        "Hotkeys.java", "Menus.java",
                        # [#318](https://github.com/aseeber/PyFiji/issues/318)'s two, from one
                        # sentence -- see the paragraph above the count. `Overlay.java` is the

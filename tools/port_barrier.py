@@ -2099,6 +2099,35 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: surviving specimen is enough for the sentence it was supporting: a function can stop a
 #: caller dead and be invisible to both counts, because it *calls* `_refuse` rather than
 #: raising. A citation in a ledger entry ages with the tree even when its argument does not.
+#:
+#: **262/295/97 UNMOVED WITH [#508](https://github.com/aseeber/PyFiji/issues/508), WHICH
+#: LANDED A MECHANISM AND A MENU ROW.** The entry two hundred lines up predicted half of it
+#: by name: *"`analyzer.set_default_headings` ... a public static whose entire body is
+#: `_refuse("measure")` -- a function that exists only to decline -- and it is invisible to
+#: both pins because it declines by **calling** the helper."* Its body writes thirty-eight
+#: heading slots now and it is invisible for the opposite reason, which is the first time
+#: one of this ledger's predictions has been checked by the thing it predicted about
+#: *landing* rather than by another ticket adding a module.
+#:
+#: The other half is arithmetic and is worth writing out, because *no net change* over a
+#: ticket this size is the suspicious kind of green:
+#:
+#:     gone   analyzer.measure (whole body), analyzer.set_default_headings (whole body),
+#:            z_axis_profiler.get_hyperstack_profile, z_axis_profiler.get_z_axis_profile
+#:     new    analyzer.run, analyzer.save_results, analyzer._save_stack_position,
+#:            and `measure` again -- it still raises, on three selection types and a redirect
+#:
+#: Four `def`s stopped raising and four started, and one of the four is the *same function*
+#: on both sides of the ledger. That is not a coincidence to shrug at: `measure` went from a
+#: one-line whole-body refusal to a transcribed method with four guarded raises inside it,
+#: which is a `def` this pin cannot tell from the one it replaced and
+#: `WHOLE_BODY_REFUSALS` can — and 97 did not move either, because `save_results` and
+#: `_save_stack_position` are not whole-body refusals and neither was `measure`'s
+#: replacement. **Both pins are blind to the one transition this ticket is about**, and the
+#: thing that is not blind to it is `command_survey`'s queue, which fell by a label, and
+#: `docs/wayfinder/z-axis-profile-reference.tsv`, where 78 gated cells became compared ones.
+#: A ticket whose evidence is entirely outside this file is exactly what a *model* change
+#: looks like from here.
 MODULES = 262               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees

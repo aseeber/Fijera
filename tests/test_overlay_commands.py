@@ -171,6 +171,17 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
     than about either row: an entry serving two rows is a bet that they are waiting on one
     thing, and this class held two such bets. One of them — the ROI Manager's — is still
     standing. The other was settled by paying it, and lost.
+
+    **`Measure Overlay`'s name moved again with
+    [#508](https://github.com/aseeber/PyFiji/issues/508), and it lost a second bet of the
+    same kind.** After #493 the row was filed behind `ResultsTable.setDefaultHeadings` —
+    the mechanism under `Analyze ▸ Measure`, one menu away, on the reading that this row
+    drives that one once per overlay element. #508 built it and the row did not move,
+    because on its own recorded precondition `OverlayCommands.measure:83` never calls
+    `IJ.run` at all: the selection and the single overlay element are disjoint rectangles,
+    so the centroid-containment guard is false. The row waits on the guard's **input**,
+    which is `ImageStatistics.getCentroid`. Two tickets, two names, one row, and both
+    wrong readings were *"it needs what the row next door needs"*.
     """
     named = {}
     for label, sentence in overlay_commands.MENU_GAPS.items():
@@ -185,7 +196,7 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
         "From ROI Manager": "ij.plugin.frame.RoiManager",
         "To ROI Manager": "ij.plugin.frame.RoiManager",
         "List Elements": "OverlayCommands.listRois",
-        "Measure Overlay": "ResultsTable.setDefaultHeadings",
+        "Measure Overlay": "ImageStatistics.getCentroid",
         "Overlay Options...": "ij.gui.RoiProperties",
     }
     # Six distinct names over eight rows, and exactly two names serve two rows each — asserted
@@ -195,10 +206,15 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
     shared = {name for name in named.values()
               if list(named.values()).count(name) > 1}
     assert shared == {"ij.gui.ImageRoi", "ij.plugin.frame.RoiManager"}
-    # And `Measure Overlay`'s name is one `Analyze ▸ Measure` already carried, so the split
-    # cost the alphabet one entry and not two.
-    assert named["Measure Overlay"] == cs.mechanism_named(
-        executer.MECHANISM_GAPS["Measure"])
+    # ~~And `Measure Overlay`'s name is one `Analyze ▸ Measure` already carried, so the
+    # split cost the alphabet one entry and not two.~~ **`Measure` is not in the gap table
+    # at all as of [#508](https://github.com/aseeber/PyFiji/issues/508)** — it runs — so the
+    # borrowed name is gone and this row carries one of its own. Asserted the other way
+    # round, because that is the fact worth defending now: the two labels are a menu apart
+    # and a *class* apart, and the readings that made them one gap were reading a call site
+    # rather than the guard above it.
+    assert "Measure" not in executer.MECHANISM_GAPS
+    assert named["Measure Overlay"] == "ImageStatistics.getCentroid"
 
 
 # ---------------------------------------------------------------------------

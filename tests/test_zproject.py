@@ -1342,7 +1342,16 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
         executer.Executer("Orthogonal Views").run()
     # And the row that stopped being the specimen, so the substitution is asserted rather
     # than only narrated: it answers a click too, with a mechanism and not with its class.
-    with pytest.raises(NotTranscribed, match=r"ResultsTable\.setDefaultHeadings"):
+    #
+    # **It answers with `ij.gui.Plot` again as of
+    # [#508](https://github.com/aseeber/PyFiji/issues/508)**, which built
+    # `ResultsTable.setDefaultHeadings` and let both profile loops run to the end. So the
+    # paragraph above — *a distance measured to the wrong statement is not a distance* —
+    # keeps its correction and loses its example: #409's reading of the *first* refusal was
+    # right, the first refusal has been paid, and the row is back on the 4,440-line class it
+    # was originally picked for. The rule survives both ways round, which is more than it had
+    # when this comment was written.
+    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Plot"):
         executer.Executer("Plot Z-axis Profile").run()
 
 

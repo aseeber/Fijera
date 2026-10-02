@@ -174,21 +174,49 @@ from __future__ import annotations
 import math
 
 from . import prefs
+from .float_processor import java_float
 from .ij import IJ
 from .measurements import (
     ADD_TO_OVERLAY,
     AREA,
+    AREA_FRACTION,
+    CENTER_OF_MASS,
+    CENTROID,
+    ELLIPSE,
+    FERET,
+    INTEGRATED_DENSITY,
     INVERT_Y,
+    KURTOSIS,
     LABELS,
+    LIMIT,
     MAX_STANDARDS,
     MEAN,
+    MEDIAN,
     MIN_MAX,
+    MODE,
     NaN_EMPTY_CELLS,
+    PERIMETER,
+    RECT,
     SCIENTIFIC_NOTATION,
+    SHAPE_DESCRIPTORS,
+    SKEWNESS,
+    STACK_POSITION,
+    STD_DEV,
 )
 from .plugin_filter import DOES_ALL, DONE, NO_CHANGES
-from .results_table import ResultsTable
+from .results_table import LAST_HEADING, ResultsTable
 from .shortfall import NotTranscribed
+
+#: The eleven measurement bits `Analyzer.save_results` declines, as one word — the shape
+#: `image_statistics.IMPLEMENTED` has one class down, and for its reason: the cost of a
+#: measurement is decided by the option word and not by the method.
+#:
+#: **Nine of the eleven are already refused by `image_statistics.get_statistics`**, so
+#: `measure` cannot carry them this far; the two this class is the first floor for are
+#: `PERIMETER` and `FERET`, which want `Roi.getLength`, `Roi.getConvexHull` and
+#: `Roi.getFeretValues` rather than any statistic.
+UNSERVED = (CENTROID | CENTER_OF_MASS | PERIMETER | SHAPE_DESCRIPTORS | ELLIPSE | FERET
+            | MEDIAN | SKEWNESS | KURTOSIS | AREA_FRACTION | LIMIT)
 
 # ---------------------------------------------------------------------------
 # The statics. One process, one of each — `Analyzer.java:19-56`.
@@ -297,14 +325,44 @@ _show_angle = True
 #: finding rather than an omission.** It is the second gate behind `Measure` and the first
 #: is two methods above it — the header has the reading.
 NOT_TRANSCRIBED = {
-    "measure": ("ResultsTable.setDefaultHeadings, which writes thirty-eight heading "
-                "strings into slots 0-37 of a table that has no columns "
-                "(ij/measure/ResultsTable.java:859-862) so that saveResults can write "
-                "through the indexed value door for all twenty-four measurement bits "
-                "(Analyzer.java:556-704). Analyze > Measure reaches it on its first "
-                "statement, through reset (:259, :306-307), before it asks the image for "
-                "single number; ij1/results_table.py builds the dense model that named "
-                "this door as the one a sparse model would be needed for"),
+    "options": ("Roi.getLength, Roi.getConvexHull and Roi.getFeretValues, which "
+                "Analyzer.saveResults reaches behind the PERIMETER, SHAPE_DESCRIPTORS and "
+                "FERET measurement bits (Analyzer.java:572-597, :622-650) and which are "
+                "three methods of ij.gui.Roi rather than any statistic -- oval_mask.py "
+                "names the first three from the other end. The eight shape and moment bits "
+                "beside them (CENTROID, CENTER_OF_MASS, ELLIPSE, MEDIAN, SKEWNESS, "
+                "KURTOSIS, AREA_FRACTION) and LIMIT are declined one class down by "
+                "image_statistics.get_statistics, so a word carrying any of the eleven "
+                "stops before a row is appended rather than halfway through one"),
+    "point": ("ij.gui.PointRoi, which Analyzer.measurePoint and savePoints read six "
+              "methods of (Analyzer.java:383-440, :747-800) -- getContainedFloatPoints, "
+              "getCounter, getPointPosition and the rest. ij1/roi.py has the POINT type "
+              "constant and no subclass under it, so a point selection has no counter and "
+              "no per-point position to write a row from"),
+    "angle": ("PolygonRoi.getAngle, which Analyzer.measureAngle reads off an ANGLE "
+              "selection's three vertices (Analyzer.java:442-456) and which "
+              "Prefs.reflexAngle then subtracts from 360. ij1/roi.py carries the vertices "
+              "and no PolygonRoi geometry over them"),
+    "length": ("Roi.getLength and ij.gui.ProfilePlot, which Analyzer.measureLength needs "
+               "together (Analyzer.java:458-528): the first for the Length column and the "
+               "second for the profile a line's mean and standard deviation are computed "
+               "over. ij1/profile_plot.py is that class's two static fields and neither of "
+               "them"),
+    "redirect": ("Analyzer.getRedirectStats and getRedirectImageOrStack "
+                 "(Analyzer.java:332-378), which re-measure a second image through the "
+                 "Redirect to: choice. The fields are here because doSetDialog writes "
+                 "them, and the two methods that use one are behind the same "
+                 "ij.process.ImageStatistics options saveResults declines"),
+    "overlay": ("Analyzer.addRoiToOverlay (Analyzer.java:119-147), which ends in "
+                "Overlay.drawLabels, drawNames and drawBackgrounds -- three flags "
+                "ij1/overlay_labels.py declines and ui/canvas.py could not paint. "
+                "Unreachable from any row: the ADD_TO_OVERLAY bit's only writer is "
+                "doSetDialog, which is the arm that refuses"),
+    "update": ("ResultsTable.update(int,ImagePlus,Roi) "
+               "(ij/measure/ResultsTable.java:1445-1527), eighty lines that re-measure "
+               "every row of a displayed table when a stack-position column arrives for "
+               "the first time. Reachable only with a Results window open, which is why it "
+               "is named rather than stubbed"),
     "set": ("Analyzer.doSetDialog:149-231 itself, which is not transcribed: eighteen "
             "labels and eighteen bit tests, two addCheckboxGroup calls, the Redirect to: "
             "choice, the decimal-places field, and then setOptions(gd) and the precision "
@@ -313,6 +371,24 @@ NOT_TRANSCRIBED = {
             "waiting on -- which is why the label is a MENU_ROWS row outside BUILT_LABELS "
             "rather than a MENU_GAPS entry"),
 }
+
+
+def _roi_module():
+    """`ij.gui.Roi`'s type constants, imported **inside** every method that reads one.
+
+    ij1 imports the class at the top of `Analyzer.java` and this module cannot, for a reason
+    that is about preferences and not about cycles: `ij1/roi.py` reads `.group.names` and
+    `roicolor` at *import* time, so a top-level import here would serve those two keys from
+    their defaults before `prefs.load()` could run — `prefs.PrefsLoadedTooLate`, which
+    `tests/test_text_window.py` is what catches. ij1's own ordering guarantee is
+    `ImageJ.java:160` and this is the seam that keeps it.
+
+    A function rather than a module-level `None` filled in later, so there is one spelling
+    and no half-initialised state for a reader to wonder about.
+    """
+    from . import roi
+
+    return roi
 
 
 def _refuse(key):
@@ -569,10 +645,13 @@ def reset_counter() -> bool:
 def set_default_headings() -> None:
     """`setDefaultHeadings()`, `:1032-1034` — `systemRT.setDefaultHeadings()`.
 
-    Public API, so it is here rather than absent, and it refuses for the reason
-    `Analyze > Measure` refuses: the one line under it is the sparse heading write.
+    One line, and it was a whole-body refusal until
+    [#508](https://github.com/aseeber/PyFiji/issues/508). It is **not** the method
+    `Analyze ▸ Measure` reaches — `Analyzer.reset` calls the table's own
+    (`:306`) — so this static has no caller in ij1's tree either; it is public API a macro
+    can name, which is why it was declared rather than left absent.
     """
-    _refuse("measure")
+    _system_rt.set_default_headings()                        # :1033
 
 
 #: `:53-56`, the static initialiser block: one `ResultsTable` for the process, with row
@@ -671,21 +750,100 @@ class Analyzer:
         """`run(ImageProcessor)`, `:110-117` — the `Measure` arm and nothing else.
 
         Its three statements are `measure()`, then `displayResults()` unless the selection
-        is a point, then `addRoiToOverlay()` if the bit is set. The first refuses, so the
-        other two are named in the header rather than reached.
+        is a point, then `addRoiToOverlay()` if the bit is set.
+        [#508](https://github.com/aseeber/PyFiji/issues/508) built the first two;
+        `addRoiToOverlay` is still named in the header, and its guard is a bit only
+        `doSetDialog` sets.
+
+        **`roi.getType()!=Roi.POINT` is what keeps `displayResults` off the point arm**
+        (`:113-114`), because `measurePoint` has already written one row per point and
+        `displayResults` only ever writes the last — so a ten-point selection would show
+        one row of ten. The port's `measure` refuses on the point arm before this test is
+        reached; the test is transcribed because it is the reason the two arms differ.
         """
         self.measure()                                       # :111
+        roi = None if self.imp is None else self.imp.roi     # :112
+        if roi is None or roi.type != _roi_module().POINT:      # :113-114
+            self.display_results()
+        if self.measurements & ADD_TO_OVERLAY:               # :115-116
+            # `addRoiToOverlay` — named in the header. Unreachable: the bit's only writer
+            # is `doSetDialog`, which is the arm that refuses.
+            _refuse("overlay")
 
     def measure(self) -> None:
         """`measure()`, `:258-286` — ij1's own *"Measures the image or selection and adds
         the results to the default results table."*
 
-        Refuses on its **first statement's** consequence. `:259` reads
+        [#508](https://github.com/aseeber/PyFiji/issues/508) built it. **Its first
+        statement is a heading and not a measurement**: `:259` reads
         `rt.getColumnHeading(ResultsTable.LAST_HEADING)`, which is `headings[37]` of a
-        150-slot array and is null on any table PyFiji can build; that sends `:260` into
-        `reset()`, whose second line is the sparse heading write. Read the header.
+        150-slot array and is null on any table that has not been given the default
+        headings, and that sends `:260` into `reset()`. The second half of that test —
+        `lastHdr.charAt(0)!='M'` — is what re-arms the headings on a table whose slot 37 is
+        something other than `MaxThr`, and it reads the **first character** rather than the
+        string, so any heading beginning with `M` satisfies it.
+
+        `firstParticle`/`lastParticle` (`:263`) are `ParticleAnalyzer`'s two fields and are
+        written here on every measurement. Not carried: nothing in this port reads them,
+        and the class that does is not here.
+
+        **Three selection arms refuse and the fourth runs.** A point, an angle and a line
+        selection each leave through their own method (`:265-277`), and all three need
+        geometry `ij1/roi.py` does not have — `PointRoi`, `PolygonRoi.getAngle` and
+        `Roi.getLength`. A rectangle, an oval and no selection at all reach `:282`'s
+        statistics, which is the arm `command-effects.tsv:347` measured.
+
+        `:283-284` resets the table when there is no Results window **and** there is an
+        `ImageJ` — ij1 clearing a table whose window somebody closed. `IJ.getInstance()` is
+        null here for the reason `ij1/commands.py` gives about `File ▸ Quit`, so the arm is
+        unreachable rather than unbuilt and a measurement into a windowless PyFiji
+        accumulates where ij1's would start again.
         """
-        _refuse("measure")
+        last_hdr = self.rt.get_column_heading(LAST_HEADING)  # :259
+        if last_hdr is None or last_hdr[0] != "M":           # :260-262
+            if not self.reset():
+                return
+        roi = None if self.imp is None else self.imp.roi     # :264
+        if roi is not None and roi.type == _roi_module().POINT:          # :265-268
+            _refuse("point")
+        if roi is not None and roi.type == _roi_module().ANGLE:          # :269-272
+            _refuse("angle")
+        if roi is not None and roi.is_line():                # :273-276
+            _refuse("length")
+        if is_redirect_image():                              # :278-281
+            # `getRedirectStats` — named in the header, behind the same `ImageStatistics`
+            # options the redirect's own measurement would ask for.
+            _refuse("redirect")
+        stats = self.imp.get_statistics(self.measurements)   # :282
+        # `:283-284` — `if (!IJ.isResultsWindow() && IJ.getInstance()!=null) reset()`.
+        # Unreachable; see the docstring.
+        self.save_results(stats, roi)                        # :285
+
+    def reset(self) -> bool:
+        """`reset()`, `:301-308` — ij1's own private helper, and the method that calls the
+        sparse heading write.
+
+            boolean ok = true;
+            if (rt.size()>0 && !disableReset) ok = resetCounter();
+            if (ok && rt.getColumnHeading(ResultsTable.LAST_HEADING)==null)
+                rt.setDefaultHeadings();
+            return ok;
+
+        **The two halves are independent and the second is guarded on the first.** A
+        cancelled save prompt returns false and leaves the headings alone; `resetCounter`
+        cannot be cancelled here (its prompt has two conjuncts PyFiji falsifies), so `ok`
+        is always true and the headings always land.
+
+        `disableReset` is `RoiManager.multiMeasure`'s flag and is false at every site in
+        this tree, so a table with rows is emptied before the headings go in — which is why
+        the reference's `Measure` cell reads `rtn=2>1` and not `rtn=2>3`.
+        """
+        ok = True                                            # :302
+        if self.rt.size() > 0 and not self._disable_reset:   # :303-304
+            ok = reset_counter()
+        if ok and self.rt.get_column_heading(LAST_HEADING) is None:   # :305-306
+            self.rt.set_default_headings()                   # :306
+        return ok                                            # :307
 
     def do_set_dialog(self) -> None:
         """`doSetDialog()`, `:149-231` — the `Set Measurements...` dialog.
@@ -770,6 +928,244 @@ class Analyzer:
             self.rt.set_value(headings[col], n + 3, maximum[col])
         self.rt.show(self.rt.get_title())                    # :926
 
+    def save_results(self, stats, roi) -> None:
+        """`saveResults(ImageStatistics,Roi)`, `:544-713` — ij1's own *"Saves the
+        measurements specified in the 'Set Measurements' dialog ... in the default results
+        table."*, and the method that writes through `ResultsTable`'s **indexed** door.
+
+        [#508](https://github.com/aseeber/PyFiji/issues/508) built it. Every write below is
+        `rt.addValue(ResultsTable.AREA, ...)` and its twenty-three siblings: a slot number,
+        not a heading, which is why `reset()` has to put the thirty-eight names in first
+        and why `results_table.py` had to stop being dense before any of this could run.
+
+        **WHAT THE OPTION WORD COSTS, AND WHERE THE REFUSAL GOES**
+        =========================================================
+        Eleven bits are declined, and the guard is at the top rather than inside each
+        branch — `image_statistics.get_statistics`' shape one class down, for its reason:
+        the refusal is on the *word* and not on the method, so a caller learns the price
+        before any row is appended. Nine of the eleven are refused by that function
+        already, so they cannot reach here through `measure`; the two this method is the
+        **first** floor for are `PERIMETER` and `FERET`, which want `Roi.getLength`,
+        `Roi.getConvexHull` and `Roi.getFeretValues` — three methods `ij1/oval_mask.py`
+        already names and none of which is about statistics at all.
+
+        That is worth stating as a finding rather than as an apology: reading this method
+        from the top prices `Analyze ▸ Measure` at the statistics engine, and the default
+        measurement word — `AREA+MEAN+MIN_MAX` (`:40`) — asks for nothing the engine does
+        not already compute unconditionally. Nine of the eleven declines are a *dialog*
+        away, not a build away.
+
+        **THE `umeans` BLOCK IS A CALIBRATION CACHE AND IT IS NOT GUARDED BY ANY BIT**
+        (`:550-553`). `stats.umean` is the **uncalibrated** mean, kept for the first twenty
+        measurements so that `Analyze ▸ Calibrate...` can fit a curve to measurements
+        already taken. The second conjunct is ij1 refusing to overwrite a non-zero first
+        standard with a zero — a guard against measuring background after calibrating.
+
+        `clearSummary` first (`:546`), so measuring into a summarised table deletes the
+        four summary rows rather than appending below them.
+        """
+        global _umeans
+
+        unserved = self.measurements & UNSERVED
+        if unserved:
+            _refuse("options")
+        if self.rt.get_column_heading(LAST_HEADING) is None:          # :545-546
+            self.reset()
+        self.clear_summary()                                 # :547
+        self.increment_counter()                             # :548
+        counter = self.rt.size()                             # :549
+        if counter <= MAX_STANDARDS and not (                # :550
+                stats.umean == 0.0 and counter == 1
+                and _umeans is not None and _umeans[0] != 0.0):
+            if _umeans is None:                              # :551
+                _umeans = [0.0] * MAX_STANDARDS
+            # `(float)stats.umean` — `umeans` is a `float[]` in ij1, so every standard is
+            # narrowed to float32 on the way in and `get_u_means` hands back the narrowed
+            # values. `float_processor.java_float` is that cast.
+            _umeans[counter - 1] = float(java_float(stats.umean))         # :552
+        if self.measurements & LABELS:                       # :554-555
+            self.rt.add_label("Label", self.get_file_name())
+        if self.measurements & AREA:                         # :556
+            self.rt.add_value(ResultsTable.AREA, stats.area)
+        if self.measurements & MEAN:                         # :557
+            self.rt.add_value(ResultsTable.MEAN, stats.mean)
+        if self.measurements & STD_DEV:                      # :558
+            self.rt.add_value(ResultsTable.STD_DEV, stats.std_dev)
+        if self.measurements & MODE:                         # :559
+            self.rt.add_value(ResultsTable.MODE, stats.dmode)
+        if self.measurements & MIN_MAX:                      # :560-563
+            if _show_min:                                    # :561
+                self.rt.add_value(ResultsTable.MIN, stats.min)
+            self.rt.add_value(ResultsTable.MAX, stats.max)   # :562
+        # `:564-702` — the eleven declined bits' branches, in ij1's order: CENTROID,
+        # CENTER_OF_MASS, PERIMETER/SHAPE_DESCRIPTORS, ELLIPSE, FERET, MEDIAN, SKEWNESS,
+        # KURTOSIS, AREA_FRACTION and LIMIT. Refused on the word above rather than here.
+        if self.measurements & RECT:                         # :598-621
+            if roi is not None and roi.is_line():            # :599-616
+                x, y, w, h = roi.bounds_rect()               # :600-604
+                cal = None if self.imp is None else self.imp.calibration   # :605
+                if cal is not None:                          # :606-611
+                    rx = cal.get_x(x)
+                    ry = cal.get_y_with_height(y, self.imp.height)
+                    rw = w * cal.pixel_width
+                    rh = h * cal.pixel_height
+                else:
+                    rx, ry, rw, rh = float(x), float(y), float(w), float(h)
+                self.rt.add_value(ResultsTable.ROI_X, rx)             # :612
+                self.rt.add_value(ResultsTable.ROI_Y, ry)             # :613
+                self.rt.add_value(ResultsTable.ROI_WIDTH, rw)         # :614
+                self.rt.add_value(ResultsTable.ROI_HEIGHT, rh)        # :615
+            else:                                            # :616-621
+                self.rt.add_value(ResultsTable.ROI_X, stats.roi_x)
+                self.rt.add_value(ResultsTable.ROI_Y, stats.roi_y)
+                self.rt.add_value(ResultsTable.ROI_WIDTH, stats.roi_width)
+                self.rt.add_value(ResultsTable.ROI_HEIGHT, stats.roi_height)
+        if self.measurements & INTEGRATED_DENSITY:           # :651-654
+            self.rt.add_value(ResultsTable.INTEGRATED_DENSITY,
+                              stats.area * stats.mean)       # :652
+            self.rt.add_value(ResultsTable.RAW_INTEGRATED_DENSITY,
+                              stats.pixel_count * stats.umean)        # :653
+        if self.measurements & STACK_POSITION:               # :659-690
+            self._save_stack_position(roi)
+        # `:691-702` — the angle, line and point arms, keyed off the selection's type.
+        # All three are refused in `measure` one method above, on the geometry
+        # `ij1/roi.py` does not have; a caller reaching this method directly with such a
+        # selection gets the same sentence from there rather than a wrong number here.
+        if roi is not None and (roi.type == _roi_module().ANGLE or roi.is_line()):
+            _refuse("angle" if roi.type == _roi_module().ANGLE else "length")
+        # `:707-712` — `RotatedRectRoi`'s `RRLength`/`RRWidth` pair and `:713-719`'s
+        # `Group`/`GroupName`. Named absences on the same footing: `ij1/roi.py` has no
+        # `RotatedRectRoi` subclass and no `group` field at all (ADR 0007's ruling, in
+        # `roi.py:113-130`), so both tests are false for a reason that is a fact about
+        # this port rather than about the selection.
+
+    def _save_stack_position(self, roi) -> None:
+        """`saveResults`' `STACK_POSITION` block, `:659-690`, lifted out for its length.
+
+        **The bit writes a column by *name* where every other bit writes a slot**, because
+        `Ch`/`Slice`/`Frame` are not always all three: a plain stack gets `Slice` alone and
+        a hyperstack gets one column per axis above 1. `update` is set when the column is
+        new, and it exists to make the *window* re-read its headings — which is the one
+        call in this method that PyFiji cannot make.
+        """
+        update = False                                       # :660
+        imp = self.imp
+        if imp is not None and (imp.is_hyperstack() or imp.is_composite()):   # :661-662
+            position = imp.convert_index_to_position(imp.current_slice)       # :663
+            for axis, heading, value in (
+                    (imp.n_channels, "Ch", position[0]),     # :664-668
+                    (imp.n_slices, "Slice", position[1]),    # :669-673
+                    (imp.n_frames, "Frame", position[2])):   # :674-678
+                if axis > 1:
+                    index = self.rt.get_column_index(heading)
+                    if index < 0 or not self.rt.column_exists(index):
+                        update = True
+                    self.rt.add_value(heading, value)
+        else:                                                # :679-684
+            index = self.rt.get_column_index("Slice")
+            if index < 0 or not self.rt.column_exists(index):
+                update = True
+            self.rt.add_value("Slice", imp.current_slice if imp is not None else 1.0)
+        if update and self.rt is _system_rt and IJ.is_results_window():   # :685-686
+            # `ResultsTable.update(int,ImagePlus,Roi)` (`ResultsTable.java:1445-1527`) —
+            # eighty lines that re-measure every row of a displayed table against a new
+            # option word. Named rather than stubbed: it is reachable only with a Results
+            # window open *and* a stack-position column arriving for the first time, and a
+            # stub would be a branch no test in this tree could enter without a window.
+            _refuse("update")
+
+    def display_results(self) -> None:
+        """`displayResults()`, `:845-863` — ij1's own *"Writes the last row in the system
+        results table to the Results window."*
+
+        [#508](https://github.com/aseeber/PyFiji/issues/508). Four decisions in eighteen
+        lines, and the last one is the only statement in this class that **creates** the
+        Results window rather than refreshing it:
+
+        * `rt.columnDeleted()` returns at once (`:846-847`) — a table someone deleted a
+          column from is not appended to, because the row and the heading line would no
+          longer agree.
+        * the heading line is written **only on the first row** (`:849-850`), through
+          `IJ.setColumnHeadings`, which clears the panel. Every later row is an append.
+        * `:851-858` deletes rows the *particle analyzer* added behind the panel's back,
+          by comparing `rt.size()` with the panel's line count. With no panel the count is
+          0, so a second measurement into a windowless PyFiji would delete the first —
+          `counter>lineCount+1` is `2>1`. **That is ij1's behaviour and not a shortfall**,
+          and it is why the measured cell reads `rtn=1`: a click into a *windowed* Fiji
+          takes the same arm on the same table and the window's one line saves the row.
+        * `:859-862`'s fork is between `rt.show("Results")` for a `Group` column and
+          `IJ.write(rt.getRowAsString(counter-1))` for everything else. `Group` is a column
+          `ij1/roi.py` cannot produce, so this port always takes `IJ.write`.
+        """
+        if self.rt.column_deleted():                         # :846-847
+            return
+        counter = self.rt.size()                             # :848
+        if counter == 1:                                     # :849-850
+            IJ.set_column_headings(self.rt.get_column_headings())
+        tp = IJ.get_text_panel() if IJ.is_results_window() else None      # :851
+        line_count = tp.get_line_count() if tp is not None else 0         # :852
+        if counter > line_count + 1:                         # :853-858
+            n = counter - line_count - 1
+            for _ in range(n):
+                self.rt.delete_row(line_count)
+            counter = self.rt.size()
+        group = "Group"                                      # :860, the column ij1 names
+        if (not self._results_updated and counter > 1        # :859-861
+                and self.rt.get_column_index(group) >= 0
+                and self.rt.get_value(group, counter - 1) > 0):
+            self.rt.show("Results")
+            self._results_updated = True
+        else:
+            IJ.write(self.rt.get_row_as_string(counter - 1))  # :862
+
+    def get_file_name(self) -> str:
+        """`getFileName()`, `:811-842` — the `Label` column's contents, package-private in
+        ij1 and reached only from `saveResults`' `LABELS` branch.
+
+        Three parts, each conditional: the image's title (or the **redirect** image's,
+        `:814-817`), then the selection's name when it has one and that name has no full
+        stop in it (`:823-829`, truncated to 27 characters plus an ellipsis past 30), then
+        the slice's short label or its number for a stack (`:830-839`).
+
+        **The full-stop test is ij1 guessing that a dotted ROI name is a file name**, and
+        the commented-out block above it (`:820-822`) is the extension-stripping that used
+        to run on the title. Both are transcribed as they stand, comment included, because
+        the pair is the whole reason a selection called `cell.1` is dropped and one called
+        `cell-1` is kept.
+        """
+        from . import image_stack
+        from .window_manager import WindowManager
+
+        s = ""                                               # :812
+        if self.imp is None:                                 # :813
+            return s
+        if _redirect_target != 0:                            # :814-817
+            r_imp = WindowManager.get_image(_redirect_target)
+            if r_imp is None:
+                r_imp = _redirect_image
+            if r_imp is not None:
+                s = r_imp.get_title()
+        else:                                                # :818-819
+            s = self.imp.get_title()
+        # `:820-822` is commented out in ij1 and would strip a four-character extension
+        # from the title. Left out, as ij1 leaves it out.
+        roi = self.imp.roi                                   # :823
+        roi_name = None if roi is None else roi.name         # :824
+        if roi_name is not None and "." not in roi_name:     # :825-829
+            if len(roi_name) > 30:                           # :826-827
+                roi_name = roi_name[:27] + "..."
+            s += ":" + roi_name                              # :828
+        if self.imp.stack_size() > 1:                        # :830-839
+            stack = image_stack.stack_of(self.imp)           # :831
+            current_slice = self.imp.current_slice           # :832
+            label = stack.get_short_slice_label(current_slice)            # :833
+            colon = "" if s == "" else ":"                   # :834
+            if label is not None and label != "":            # :835-836
+                s += colon + label
+            else:                                            # :837-838
+                s += colon + str(current_slice)
+        return s                                             # :841
+
     def disable_reset(self, b: bool) -> None:
         """`disableReset(boolean)`, `:1065-1067`, ij1's own *"Used by
         RoiManager.multiMeasure() to suppress save as dialogs."*
@@ -799,24 +1195,42 @@ MENU_ROWS = {
     "Summarize": "sum",
     "Clear Results": "clear",
     "Set Measurements...": "set",
+    #: **The bare argument, and it is the one arm that reaches `run(ip)`.** `setup` returns
+    #: `DONE` for the other three, so they never meet `PlugInFilterRunner` at all; this one
+    #: returns `DOES_ALL+NO_CHANGES` and is therefore the only row of the four whose work
+    #: happens below `setup`. [#508](https://github.com/aseeber/PyFiji/issues/508) moved it
+    #: here from `MENU_GAPS`.
+    "Measure": "",
 }
 
 MENU_COMMAND = Analyzer
 
-#: Two of `MENU_ROWS`' three, because two are built. A label in `MENU_ROWS` and not here
-#: classifies as `an unbuilt arm` and stays in the backlog — which is what `Set
-#: Measurements...` now is, and what `tests/test_command_registry.py`'s
+#: ~~Two~~ **three** of `MENU_ROWS`' four, because three are built. A label in `MENU_ROWS`
+#: and not here classifies as `an unbuilt arm` and stays in the backlog — which is what
+#: `Set Measurements...` is, and what `tests/test_command_registry.py`'s
 #: `test_every_label_outside_built_labels_refuses_by_name` clicks to confirm.
 #:
 #: Spelled out rather than derived from `MENU_ROWS`, because `tuple(MENU_ROWS)` is the
-#: declaration a module makes when every arm is built and this module no longer is.
-BUILT_LABELS = ("Summarize", "Clear Results")
+#: declaration a module makes when every arm is built and this module still is not.
+#:
+#: **`Measure` joined with [#508](https://github.com/aseeber/PyFiji/issues/508)** and it
+#: reproduces `command-effects.tsv:347` on both specimens, digest included — `rtn=1`,
+#: `rthead=" ,Area,Mean,Min,Max"`, `rt=02d4ac43` on the 8-bit stack and `8a3b4e8a` on the
+#: 16-bit one. The two headings between `Mean` and `Min` are the hole: `AREA+MEAN+MIN_MAX`
+#: fills slots 0, 1, 4 and 5 and `StdDev`/`Mode` are named and empty, which is what the
+#: sparse table that ticket built is for and is visible nowhere else in the port.
+BUILT_LABELS = ("Summarize", "Clear Results", "Measure")
 
-#: The rows that refuse, `label -> mechanism`. **`Measure` is one label at two paths** —
-#: `Analyze > Measure` and the ROI popup's `Measure`, which `image_canvas.ROI_POPUP_ROWS`
-#: dispatches by label — so two backlog rows leave on one entry here, and the popup one
-#: acts on the front image rather than on the canvas that was right-clicked
-#: (`docs/wayfinder/roi-popup-witness.tsv`).
-MENU_GAPS = {
-    "Measure": NOT_TRANSCRIBED["measure"],
-}
+#: ~~The rows that refuse~~ — **empty as of
+#: [#508](https://github.com/aseeber/PyFiji/issues/508)**, and the entry it held was
+#: `Measure`.
+#:
+#: **`Measure` is one label at two paths** — `Analyze > Measure` and the ROI popup's
+#: `Measure`, which `image_canvas.ROI_POPUP_ROWS` dispatches by label — so two backlog rows
+#: left on one entry, and the popup one acts on the front image rather than on the canvas
+#: that was right-clicked (`docs/wayfinder/roi-popup-witness.tsv`).
+#:
+#: Kept as an empty dict rather than deleted: `executer.ROW_DECLARATIONS` walks for the
+#: name, and a module that measured its way out of the backlog is a different statement
+#: from one that never declared a gap.
+MENU_GAPS: dict[str, str] = {}

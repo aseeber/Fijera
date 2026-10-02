@@ -1,24 +1,31 @@
 """TRANSCRIPTION — ij/plugin/ZAxisProfiler.java, the whole class and the row it cannot finish.
 
-271 lines, one menu row, and **the mechanism it waits on is not the plot.**
+271 lines, one menu row, and ~~**the mechanism it waits on is not the plot.**~~ — it is the
+plot again, and the detour is the finding.
 [#409](https://github.com/aseeber/PyFiji/issues/409) went looking for `ij.gui.Plot` — 4,440
 lines this tree has no module for, and the class `tests/test_zproject.py` had picked this row
 as its specimen *because* of — and found a nearer absence three methods above it:
 
     :105   new Plot(title, xAxisLabel, "Mean", x, y)      ij.gui.Plot        4,440 lines
-    :252   analyzer.saveResults(stats, roi)               ResultsTable.setDefaultHeadings
+    :252   analyzer.saveResults(stats, roi)               ~~ResultsTable.setDefaultHeadings~~
     :265   new ProfilePlot(imp)                           ij.gui.ProfilePlot   (line rois only)
 
-`:252` runs on **slice 1**, so the plot at `:105` is not a statement a click can reach.
+`:252` runs on **slice 1**, so the plot at `:105` was not a statement a click could reach.
 `saveResults`' first line is `if (rt.getColumnHeading(ResultsTable.LAST_HEADING)==null)
 reset()` (`Analyzer.java:545-546`), `reset` is `rt.setDefaultHeadings()` (`:302-309`), and
-`ResultsTable.setDefaultHeadings` is the sparse heading write `analyzer.NOT_TRANSCRIBED`
-has named since [#327](https://github.com/aseeber/PyFiji/issues/327). Every table this port
-can build has fewer than 38 columns, so `getColumnHeading(37)` is None on the first call and
-the branch is not an edge case — it is the only branch.
+`ResultsTable.setDefaultHeadings` was the sparse heading write `analyzer.NOT_TRANSCRIBED`
+named from [#327](https://github.com/aseeber/PyFiji/issues/327) until
+[#508](https://github.com/aseeber/PyFiji/issues/508) built it.
 
-THE FINDING: THE ROW STOPS ON A TABLE IT THROWS AWAY
-====================================================
+**#508 BUILT IT AND THE ROW MOVED ONE STATEMENT.** Both loops now run to the end: every
+slice's statistics are computed, `saveResults` writes them into the local table, and
+`values[i-1]` gets the mean the row exists for. What the click meets is `:105` — the plot
+#409 set out to find. So the four-ticket detour was correct about the *order* of the two
+absences and the queue is back where it started, which is the honest shape of a row whose
+nearer gate was one statement and whose far one is a class.
+
+THE FINDING THAT SURVIVES: THE ROW STOPPED ON A TABLE IT THROWS AWAY
+====================================================================
 `run` sets `isPlotMaker = true` at `:46` before it asks for the plot, and both profile
 methods read that field into
 
@@ -27,17 +34,18 @@ methods read that field into
 so **`showResults` is false on every click this row can receive**. The `ResultsTable` at
 `:177`/`:221` is a local, `rt.show("Results")` at `:205`/`:256` is behind that false flag,
 and nothing outside the method ever holds a reference to the table. Its whole product is
-discarded — and it is still what stops the row, because `saveResults` is called
+discarded — and it was still what stopped the row, because `saveResults` is called
 unconditionally inside the loop, one statement below the `stats` PyFiji can compute and one
-statement above the `values[i-1] = stats.mean` that is the row's actual answer.
+statement above the `values[i-1] = stats.mean` that is the row's actual answer. A port that
+had stubbed that call to a no-op would have reached the plot four tickets earlier and learnt
+nothing; the sparse table it needed is now under `Analyze ▸ Measure`, which runs.
 
-So the mechanism queue gains a row from a submenu nobody would file under *measurement*, and
-the ranking was wrong until it did. That is the whole argument for naming
-`ResultsTable.setDefaultHeadings` here rather than `ij.plugin.filter.Analyzer`: a row is
-filed under **what it waits on**, and `Analyzer` is a class this port builds a great deal of
-(`ij1/analyzer.py`, 780 lines, every static and three of the four constructors).
-[#290](https://github.com/aseeber/PyFiji/issues/290) made that rule and #327 made the
-sentence; this is the fourth row behind it.
+A row is filed under **what it waits on**. That is
+[#290](https://github.com/aseeber/PyFiji/issues/290)'s rule, and it is why this module
+named a method of `ResultsTable` rather than
+`ij.plugin.filter.Analyzer`, a class this port builds a great deal of
+(`ij1/analyzer.py`, every static and all four constructors). The same rule is what moves the
+entry now, and the `Analyzer` half of it is no longer a refusal at all.
 
 WHAT IS TRANSCRIBED ANYWAY, AND WHY IT IS NOT DECORATION
 =========================================================
@@ -88,6 +96,7 @@ from __future__ import annotations
 
 from pyfiji.ij1 import image_stack, image_statistics, plugin_filter_runner
 from pyfiji.ij1.analyzer import Analyzer, get_measurements
+from pyfiji.ij1.float_processor import java_float
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.measurements import LABELS, LIMIT, MEAN, SLICE
@@ -117,24 +126,25 @@ Y_AXIS_LABEL = "Mean"
 #: The mechanism each door waits on. `options.NOT_TRANSCRIBED`'s shape, and `MENU_GAPS` below
 #: is derived from it so the class door and the row door cannot say different sentences.
 #:
-#: **Three keys and one of them is the row's.** `profile` is what a click reaches;
-#: `plot` and `line` are named because the statements are transcribed down to them and a
-#: reader finding a bare `return None` there would have to guess whether that was a reading
-#: or an oversight (`profile_plot.MIN_WIDTH`'s rule). Only `profile` is in `MENU_GAPS`:
+#: ~~**Three keys and one of them is the row's.** `profile` is what a click reaches~~ —
+#: **two keys as of [#508](https://github.com/aseeber/PyFiji/issues/508), and the row's is
+#: now `plot`.** `profile` named `ResultsTable.setDefaultHeadings`, which that ticket built:
+#: both loops now run to the end, every slice's mean is computed and written into a local
+#: table, and what the click meets instead is the plot it was always going to need.
+#:
+#: That is the whole of what this row bought and it is worth saying plainly: the mechanism
+#: that left was **one statement** of the loop body and the one behind it is 4,440 lines.
+#: A row can move a long way down its own method and no distance at all towards running.
+#:
+#: `line` is named because the statements are transcribed down to it and a reader finding a
+#: bare `return None` there would have to guess whether that was a reading or an oversight
+#: (`profile_plot.MIN_WIDTH`'s rule). Only one key is in `MENU_GAPS`:
 #: `tests/test_command_registry.py`'s
 #: `test_the_patterns_are_disjoint_over_every_live_refusal` requires *exactly one* entry of
 #: `command_survey.MECHANISM_NAMES` to match each live sentence, so a row door naming two
 #: mechanisms is red whichever one `mechanism_named` picks. #324 and #325 both put the second
 #: absence in the module header for the same reason, and the header has this one.
 NOT_TRANSCRIBED = {
-    "profile": (
-        "ResultsTable.setDefaultHeadings, which Analyzer.saveResults reaches on its first "
-        "statement (Analyzer.java:545-546 into reset at :302-309) and which "
-        "ZAxisProfiler.java:252 calls once per slice -- on slice 1 of every profile, one "
-        "line below the statistics this port computes and one line above the mean the row "
-        "exists to plot. The table it writes into is a local the method discards: "
-        "isPlotMaker is true on every click (:46), so showResults at :224 is false and "
-        "rt.show is never called"),
     "plot": (
         "ij.gui.Plot, which ZAxisProfiler.java:105 constructs from the finished profile and "
         "then spends thirty-six statements on -- setStyle, setColor, setLimits, drawLine, "
@@ -222,9 +232,11 @@ class ZAxisProfiler:
         `arg` is never read: `IJ_Props.txt`'s `stacks14` is a bare class name, so the
         argument is `""` and nothing in the class mentions the parameter again.
 
-        **Four statements and the third refuses.** `:47`'s `getPlot()` reaches `:252` on
-        slice 1; `:49-51`'s `setPlotMaker` and `show` are `ij.gui.Plot`'s and are named in
-        the header rather than reached.
+        **Four statements and the third refuses.** `:47`'s `getPlot()` runs both loops to
+        the end as of [#508](https://github.com/aseeber/PyFiji/issues/508) and stops at
+        `:105`'s constructor; `:49-51`'s `setPlotMaker` and `show` are the same class's and
+        are named in the header rather than reached. The refusal moved 147 lines down the
+        file and no distance at all towards a plotted row.
         """
         self.imp = IJ.get_image()                            # :41
         if self.imp.stack_size() < 2:                        # :42-45
@@ -377,8 +389,11 @@ class ZAxisProfiler:
     def get_hyperstack_profile(self, imp, min_threshold: float, max_threshold: float):
         """`getHyperstackProfile`, `:149-207` — the four-dimensional arm.
 
-        Refuses at `:201`. Everything above it is `hyperstack_profile_shape` plus the six
-        statements below, and the loop's first turn computes a mean nothing can read.
+        ~~Refuses at `:201`.~~ **Runs whole** as of
+        [#508](https://github.com/aseeber/PyFiji/issues/508), which built the `saveResults`
+        at `:201`; everything above it is `hyperstack_profile_shape` plus the six statements
+        below, and what the loop's first turn used to compute and discard is now the first
+        entry of the array this returns.
 
         **`getStackIndex(c, z, i)` against `getStackIndex(c, i, t)`** (`:192-195`) is the
         whole of what makes this a *time* or a *z* profile: the channel is pinned to the
@@ -417,11 +432,11 @@ class ZAxisProfiler:
             # the temporary the line above just made. Named in the header: its only reader
             # is the `LIMIT` bit, and PyFiji's statistics read the threshold off the image,
             # which is why `min_threshold` and `max_threshold` arrive here and are not used.
-            image_statistics.get_statistics(                 # :199-200
+            stats = image_statistics.get_statistics(         # :199-200
                 plane, ms, cal, _roi_rect(roi), _roi_mask(imp))
-            # `:201` is `analyzer.saveResults(stats, roi)` on the object built at `:178`, and
-            # `:202`'s `values[i-1] = (float)stats.mean` is the statement below it.
-            _refuse("profile")                               # :201
+            analyzer.save_results(stats, roi)                # :201
+            values[i - 1] = float(java_float(stats.mean))    # :202
+        # `:204-205` — `rt.show("Results")`, behind `showResults`. False on a click.
         return values
 
     def z_axis_profile_shape(self, imp) -> int:
@@ -450,9 +465,13 @@ class ZAxisProfiler:
     def get_z_axis_profile(self, imp, min_threshold: float, max_threshold: float):
         """`getZAxisProfile`, `:209-260` — the three-dimensional arm, and the click's.
 
-        Refuses at `:252`, on slice 1, with `stats` already computed. The module header
-        has the reading; the two statements that make it unavoidable are `:224`'s
-        `showResults` (false, because `run` set `isPlotMaker`) and `:252`'s unguarded call.
+        ~~Refuses at `:252`, on slice 1, with `stats` already computed.~~ **Runs whole for
+        an area selection and refuses at `:249` for a line**, which is the split
+        [#508](https://github.com/aseeber/PyFiji/issues/508) made visible by building the
+        call below it: `:252`'s `saveResults` was unguarded, so it stopped every selection
+        alike, and now `:248`'s test decides. The module header has the reading; `:224`'s
+        `showResults` is still false because `run` set `isPlotMaker`, so the table this
+        fills is still discarded.
 
         **`showingLabels` is the one thing `firstTime` buys this arm** (`:225`): with
         `LABELS` or `SLICE` in the measurement word *and* results being shown, the loop
@@ -488,13 +507,12 @@ class ZAxisProfiler:
             # `:244-245` — `ip.setThreshold` onto the temporary. See the header, and the
             # same reason the two thresholds arrive here and are not used.
             if is_line:                                      # :248-249
-                self.get_line_statistics(roi, plane, ms, cal)
+                stats = self.get_line_statistics(roi, plane, ms, cal)
             else:                                            # :250-251
-                image_statistics.get_statistics(
+                stats = image_statistics.get_statistics(
                     plane, ms, cal, _roi_rect(roi), _roi_mask(imp))
-            # `:252` is `analyzer.saveResults(stats, roi)` on the object built at `:222`, and
-            # `:253`'s `values[i-1] = (float)stats.mean` is the statement below it.
-            _refuse("profile")                               # :252
+            analyzer.save_results(stats, roi)                # :252
+            values[i - 1] = float(java_float(stats.mean))    # :253
         # `:255-256` — `rt.show("Results")`, behind `showResults`. `:257-258` puts the slice
         # back at `current`, behind `showingLabels`. Both flags are false on a click.
         if showing_labels:                                   # :257-258
@@ -509,10 +527,12 @@ class ZAxisProfiler:
         for `ij.gui.ProfilePlot`, and `ij1/profile_plot.py` is the class's two static fields
         and neither of them.
 
-        **Unreachable from a click today**, because `:252` refuses first whatever the
-        selection is — `:248`'s test is one statement above the call that stops the row.
-        Declared anyway, for the reason `NOT_TRANSCRIBED`'s note gives: a bare `return None`
-        here would leave a reader guessing whether the absence had been read.
+        ~~**Unreachable from a click today**, because `:252` refuses first whatever the
+        selection is — `:248`'s test is one statement above the call that stops the row.~~
+        **Reachable as of [#508](https://github.com/aseeber/PyFiji/issues/508)**: the call
+        below it runs now, so a *line* selection stops here and an area selection goes on to
+        the plot. The two refusals this module can raise are finally told apart by the
+        selection, which is what `:248` was always for.
         """
         _refuse("line")
 
@@ -546,4 +566,4 @@ def _roi_mask(imp):
 #: registered this class as a command would have `command_survey.classify_row` answer
 #: **runs** for a row that raises on slice 1, which is the one answer this port must never
 #: give. `profiler.py` is the shape, `executer.py:1542-1544` is the walk that reads it.
-MENU_GAPS = {"Plot Z-axis Profile": NOT_TRANSCRIBED["profile"]}   # IJ_Props.txt, stacks14
+MENU_GAPS = {"Plot Z-axis Profile": NOT_TRANSCRIBED["plot"]}   # IJ_Props.txt, stacks14
