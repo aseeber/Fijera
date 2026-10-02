@@ -36,11 +36,44 @@ from pyfiji.ij1.shortfall import NotTranscribed                  # noqa: E402
 METHOD = "IJ." + "showMessage"
 
 
+@pytest.fixture(autouse=True)
+def _clean():
+    """**The two observables this file grades, established rather than inherited.**
+
+    Every assertion here is of the form *a notice writes none of what `IJ.error` writes*, and
+    `IJ.error` writes four process-wide things (`ij.py:1449-1454`). A test that reads
+    `macro.aborted()` or `get_error_message()` without first establishing them is not grading
+    the notice at all — it is grading whichever file pytest happened to run before this one,
+    and it passes alone and fails in the suite.
+
+    That is not hypothetical: these ten tests passed in isolation and **two of them failed in
+    the full run** for exactly this, and so did four in `test_gel_analyzer.py` and one in
+    `test_stacks_tools_rows.py`. `conftest.sample_row_state` now resets the pair at both ends,
+    which fixed the other five, and could not fix these two because this file requests no
+    fixture at all — it stages no precondition and builds no image, so taking
+    `sample_row_state` for its `prefs.reset()` would be paying a different file's bill. Both
+    ends here for the same reason: the reset below protects this file's first test from
+    whatever ran before it, and the reset after protects the next file from this one.
+
+    `macro.reset_abort` is `macro.py:111-115` and exists for this (*"so a test cannot leave it
+    set for the next one"*); `get_error_message` drains as it reads (`ij.py:1468-1470`), which
+    is why the mailbox is emptied by reading rather than by assignment.
+    """
+    macro.reset_abort()
+    IJ.get_error_message()
+    before_logs = len(IJ.logs)
+    yield
+    macro.set_options(None)
+    macro.reset_abort()
+    IJ.get_error_message()
+    del IJ.logs[before_logs:]
+
+
 @pytest.fixture
 def application(monkeypatch):
     """Make `_has_application()` true the way `ui/main_window` does.
 
-    `ij.py:1045`'s seam is `text_window.show_listener is not None`, installed by
+    `ij.py:1104`'s seam is `text_window.show_listener is not None`, installed by
     `ui/main_window.__init__` alongside every other door and taken back out by
     `tests/conftest._no_leaked_text_window_door`. So this fixture is the whole difference
     between the two arms, and it is one assignment — which is the point of reading `ij!=null`

@@ -93,6 +93,10 @@ def _clean(sample_row_state):
         setattr(gel_analyzer, name, value)
     gel_analyzer.x[:] = saved_x
     macro.set_options(None)
+    #: `tests/test_binner.py`'s pair. The reset is the leak-*out* half — `sample_row_state`
+    #: now clears the flag on the way in as well, but only for a file that requests it, and
+    #: four of this file's rows end in `IJ.error` on the arms where no notice is reached.
+    macro.reset_abort()
 
 
 _STATICS = ("_statics_loaded",

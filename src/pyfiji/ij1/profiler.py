@@ -12,6 +12,19 @@ vocabulary nothing and moves two rows out of `NotBuilt`:
 `Plot Lanes`, `Re-plot Lanes` and `Label Peaks`; `set` becomes the **second** on
 `GenericDialog.addCheckboxGroup`, beside `Analyze ▸ Set Measurements...`.
 
+> **CORRECTION, [#509](https://github.com/aseeber/PyFiji/issues/509): the three it was beside
+> were never beside it.** `Analyze ▸ Gels`' `Plot Lanes`, `Re-plot Lanes` and `Label Peaks`
+> were filed on this name by #290 and reach no `ProfilePlot` at all —
+> `GelAnalyzer.java:124-127` returns on the no-first-lane guard above every arm that
+> constructs one, so all three end in an `IJ.showMessage` notice and the plotter arms sit
+> below a `return` no row of the 422 gets past. They ran the day the notice was built, without
+> this mechanism being paid. So `plot` was the **second** live refusal on `ij.gui.ProfilePlot`
+> and not the fourth, and it is one of the two that are left: `Analyze ▸ Plot Profile` here
+> and `Image ▸ Stacks ▸ Tools  ▸ Plot XY Profile` ([#389](https://github.com/aseeber/PyFiji/issues/389)).
+> `tests/test_profiler.py` derives that pair as a whole set rather than counting it, which is
+> how the departure showed up at all. The `:38 new ProfilePlot` measurement in the table above
+> stands unchanged; only the company it was said to keep moved.
+
 > **CORRECTION, [#378](https://github.com/aseeber/PyFiji/issues/378): the mechanism landed
 > and this row did not move.** `ij.plugin.ScaleBar`'s own dialog is a 3x2 checkbox grid and a
 > `Remove Scale Bar` button, so building that row built `GenericDialog.addCheckboxGroup` and

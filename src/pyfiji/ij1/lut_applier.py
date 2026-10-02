@@ -179,7 +179,7 @@ class LutApplier:
         # own sentence named the wrong call.** It read: *"`IJ.error("Apply LUT", "The display
         # range must first be updated…")`. A click-only path (the guard is `!IJ.isMacro()`),
         # and PyFiji has no modal message box."* `IJ.error` is not a message box and has been
-        # built since #92 — it stores, logs and aborts the macro (`ij.py:1251-1313`) — so the
+        # built since #92 — it stores, logs and aborts the macro (`ij.py:1392-1454`) — so the
         # clause was false before that ticket and false in a second way after it. Found by the
         # sweep for stale `showMessage` prose rather than by anything looking at this arm,
         # which is what a refusal citing a mechanism it does not use looks like from outside.
