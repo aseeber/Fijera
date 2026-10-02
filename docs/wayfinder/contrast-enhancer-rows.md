@@ -289,10 +289,13 @@ the refusal, drives the other three pixel types without one, and drives the proc
 
 Three things make that arm's treatment a ruling rather than a gap:
 
-* **`ij.py:886-889` had already ruled** that `ij.gui.MessageDialog` *"is a raw modal
-  `java.awt.Dialog` and genuinely has no stand-in here"*, and
-  `command_survey.MECHANISM_NAMES` already declares *"a modal message box"*. So the arm
-  costs **no new mechanism name**.
+* ~~**`ij.py:886-889` had already ruled** that `ij.gui.MessageDialog` *"is a raw modal
+  `java.awt.Dialog` and genuinely has no stand-in here"*~~ — **and quoting that ruling at this
+  arm was the defect [#509](https://github.com/aseeber/PyFiji/issues/509) found.** The ruling
+  is about a class and `:254` calls a method. `IJ.showMessage` has an `ij==null` arm
+  (`IJ.java:816-817`), so the arm is transcribed and this bullet costs nothing at all rather
+  than *"no new mechanism name"*. The citation had also gone stale — `ij.py:886-889` is
+  `IJ.wait` — which is why a line number in a quotation is worth less than the quotation.
 * **`IJ.error` is not a substitute.** `error` aborts the macro (`ij.py:855-856`,
   `IJ.java:823-829`) where `showMessage` does not, and this arm's caller carries on to
   `imp.updateAndDraw()`. Reaching for the built neighbour would have changed what the row

@@ -11,21 +11,28 @@ Its own javadoc claims three commands (`:13-14`). It answers **twenty arguments*
 menu reaches all twenty-four rows: `arg.startsWith("showdir")` (`:55-56`) is one arm serving
 seven of them.
 
-ELEVEN ROWS RUN AND THIRTEEN REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
-=================================================================================
+TWELVE ROWS RUN AND TWELVE REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
+================================================================================
 Every arm here is short — the longest is 44 lines and most are under ten. What decides
-whether a row runs is not the arm; it is **what the arm reaches for**, and nine of the
+whether a row runs is not the arm; it is **what the arm reaches for**, and eight of the
 twenty arms reach straight out of this class into a mechanism ADR 0014 counts separately:
 
     rows  reaches                                          arms
-       4  nothing PyFiji lacks                              rename, set, remove, reset
+       5  nothing PyFiji lacks                              rename, set, remove, reset, about
        7  `Desktop.open` — `ij1/outside.py`, built by #158   every `showdir*`
        4  `IJ.runMacroFile` — the macro language             display, invert, search, measure
        3  a live `ResultsTable` and its window               import, table, itor
        1  `ResultsTable.getTableAsImage` alone               rtoi
        3  a non-image top-level window                       fonts, interactive, opencp
-       1  `IJ.showMessage` — a modal message box             about
        1  the toolbar's macro-tool slots                     magic
+
+**The `IJ.showMessage` line is gone too, and it went the other way from the one below it.**
+It held `about` alone and the three rows above it emptied a *queue*; this one emptied because
+[#509](https://github.com/aseeber/PyFiji/issues/509) found the sentence was about the wrong
+unit. `ij.gui.MessageDialog` is still absent — what was wrong was reading `IJ.showMessage` as
+that class, when the method's own javadoc (`IJ.java:803`) promises *"Writes to the Java
+console if ImageJ is not present"* and `:816-817` is that promise. So `about` joined the top
+line rather than another mechanism's, and the unlabelled `missing` arm came with it.
 
 **The `IJ.getDirectory`'s unbuilt arms line is gone** — it held
 `showdirHome`/`Image`/`Temp` from #147 to
@@ -181,7 +188,17 @@ NOT_TRANSCRIBED = {
     # (`Opener.java:1278-1280`) -- so they land on the two different arms of `show`.
     "import": "Opener.openResultsTable (SimpleCommands.java:24)",
     "table": "Opener.openTable (SimpleCommands.java:26)",
-    "about": "a modal message box for IJ.showMessage (SimpleCommands.java:131-134)",
+    # **`about` was here and its mechanism was built rather than refuted**, removed by
+    # [#509](https://github.com/aseeber/PyFiji/issues/509). Its sentence was
+    #
+    #     a modal message box for IJ.showMessage (SimpleCommands.java:131-134)
+    #
+    # and it was accurate about the class for four tickets: `ij.gui.MessageDialog` is absent
+    # and still is. What it missed is that `IJ.showMessage` is not that class — the method has
+    # an `ij==null` arm (`IJ.java:816-817`, javadoc `:803`) and a headless PyFiji takes it, so
+    # the row runs and prints. The raise moved to `ij.show_message`, at the one statement that
+    # would build the dialog. See `installation` below for the other false refusal this table
+    # has carried, and `docs/wayfinder/the-headless-message-box.md` for the four cells.
     # **`install` was here and it was a false refusal**, removed by
     # [#289](https://github.com/aseeber/PyFiji/issues/289). Its sentence was
     #
@@ -211,7 +228,10 @@ NOT_TRANSCRIBED = {
              "-- and the image this row shows (SimpleCommands.java:178-185)"),
     "display": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:ShowAllLuts') "
                 "(SimpleCommands.java:44)"),
-    "missing": "a modal message box for IJ.showMessage (SimpleCommands.java:195-199)",
+    # `"missing"` is **gone** as of
+    # [#509](https://github.com/aseeber/PyFiji/issues/509): `show_missing_plugins_message`
+    # calls `ij.show_message` now. It had no label, so no queue ever counted it — which is
+    # why the entry could sit here for eleven tickets without any instrument naming it.
     "fonts": ("a non-image top-level window for ij.plugin.Text, started on its own thread "
               "(SimpleCommands.java:65-68)"),
     # **The dotted class name is gone as of
@@ -685,17 +705,26 @@ class SimpleCommands:
         Submenu...`, one `IJ.showMessage` and nothing else.
 
         The message text is transcribed as `ABOUT_PLUGINS_MESSAGE` below rather than dropped,
-        because it is the whole of the row: when the modal message box exists, this arm is
-        `IJ.showMessage(title, ABOUT_PLUGINS_MESSAGE)` and no more work is owed.
+        because it is the whole of the row — and the sentence that used to end *"when the
+        modal message box exists, this arm is `IJ.showMessage(title, ABOUT_PLUGINS_MESSAGE)`
+        and no more work is owed"* was a prediction this method can now be read against: that
+        is exactly the line, and no more work was owed.
 
-        **`IJ.error` exists here and `IJ.showMessage` does not, and the difference is not
-        cosmetic.** `ij.error` records the message and logs it, deliberately, so an error
-        PyFiji cannot draw is not swallowed. `showMessage` has no such channel and building
-        one would be the 263-row mechanism
-        [#150](https://github.com/aseeber/PyFiji/issues/150) is ranking, not a line in a
-        command ticket.
+        **`IJ.error` exists here and `IJ.showMessage` does not** was the argument that queued
+        this row, and it was right about the channel and wrong about the method.
+        [#509](https://github.com/aseeber/PyFiji/issues/509) built `ij.show_message`, whose
+        `ij==null` arm is ij1's own `System.out.println(msg)` (`IJ.java:816-817`, javadoc
+        `:803`), so a headless PyFiji does here exactly what a headless ij1 does. The
+        asymmetry the old paragraph named is still real and is still the reason `IJ.error` is
+        not a substitute for this call: `error` records, logs and **aborts the running macro**
+        where `showMessage` does none of the three. What changed is that nothing has to be
+        substituted.
+
+        **The title is the one thing a headless run drops.** `"About Plugins" Submenu` — with
+        ij1's own escaped quotes, `:131` — reaches `show_message` and is not printed, because
+        `:817` prints `msg` alone. `ABOUT_PLUGINS_TITLE` below is where it stays observable.
         """
-        self.refuse("about")                                        # :131-134
+        IJ.show_message(ABOUT_PLUGINS_TITLE, ABOUT_PLUGINS_MESSAGE)   # :131-134
 
     def image_to_results(self):
         """imageToResults, SimpleCommands.java:171-175 — `Image ▸ Transform ▸ Image to Results`.
@@ -753,8 +782,19 @@ class SimpleCommands:
         No menu row on any platform: `ImageJ.java` raises it by hand when a plugin scan comes
         back empty on macOS. Same mechanism as `about` above, and here for the same reason
         `install` is — the argument is reachable from a macro.
+
+        **Built by [#509](https://github.com/aseeber/PyFiji/issues/509) as a passenger**, and
+        it is the clearest evidence that ticket's finding was about the *method* rather than
+        about the four queued rows: this arm has **no label at all**, so no queue counted it,
+        no `MENU_GAPS` named it, and nothing but `ij.show_message` existing could have moved
+        it. `silent_arms.ROW_EXPOSURE` is the instrument that would have seen it — a row
+        running past a named absence — and it counts labels, which this arm has none of.
+
+        The four-line message is `PATH_RANDOMIZATION_MESSAGE` below, with ij1's `"\\n \\n"`
+        paragraph break and `IJ.URL2` joined live for `ABOUT_PLUGINS_MESSAGE`'s reason.
         """
-        self.refuse("missing")                                      # :195-199
+        IJ.show_message(PATH_RANDOMIZATION_TITLE,
+                        PATH_RANDOMIZATION_MESSAGE)                 # :195-199
 
     def open_control_panel(self):
         """openControlPanel, SimpleCommands.java:188-192 — `Help ▸ Examples ▸ Open as Panel`,
@@ -1009,8 +1049,16 @@ class SimpleCommands:
         self.refuse("search")                                       # :116
 
 
-#: `aboutPluginsHelp`'s message body, `SimpleCommands.java:132-134` — the whole of the row
-#: once a modal message box exists. Newlines and the lone space on the third line are ij1's:
+#: `aboutPluginsHelp`'s caption, `SimpleCommands.java:131` — ij1 writes the quotes into the
+#: literal, so the window's title really is `"About Plugins" Submenu` with two of them. Named
+#: as of [#509](https://github.com/aseeber/PyFiji/issues/509), which is when the call became
+#: live and the caption became a value rather than a line in a docstring: `IJ.java:817` prints
+#: the message alone, so this is the one term of the pair a headless run does **not** emit,
+#: and the only way a test can assert the row builds it correctly is to name it here.
+ABOUT_PLUGINS_TITLE = '"About Plugins" Submenu'
+
+#: `aboutPluginsHelp`'s message body, `SimpleCommands.java:132-134` — the whole of the row,
+#: and as of #509 the whole of what it prints. Newlines and the lone space on the third line are ij1's:
 #: `"\\n \\n"` is how it spaces a paragraph in an AWT message, and a transcription that
 #: normalised it would change what the box looks like.
 #:
@@ -1040,7 +1088,18 @@ ABOUT_PLUGINS_MESSAGE = (
     "to this submenu. There is an example at\n \n"
     + URL2 + "/plugins/jar-demo.html")
 
-#: The eleven rows a click **runs**, `label -> argument`. Arguments come from
+#: `showMissingPluginsMessage`'s caption and body, `SimpleCommands.java:195-199`. Reachable
+#: from a macro and from `ImageJ.java` alone — there is no menu row — and transcribed as of
+#: [#509](https://github.com/aseeber/PyFiji/issues/509) for `ABOUT_PLUGINS_MESSAGE`'s reason:
+#: the `"\\n \\n"` break and the stem joined live, never copied.
+PATH_RANDOMIZATION_TITLE = "Path Randomization"
+PATH_RANDOMIZATION_MESSAGE = (
+    "Plugins were not loaded due to macOS Path Randomization.\n"
+    "To work around this problem, move ImageJ.app out of the\n"
+    "ImageJ folder and then copy it back. More information is at\n \n"
+    + URL2 + "/docs/install/osx.html#randomization")
+
+#: The twelve rows a click **runs**, `label -> argument`. Arguments come from
 #: `IJ_Props.txt` except `rename`, which `Menus.addMenuBar` installs by hand
 #: (`menus.py:3276`) and which the ROI popup also carries (`popup03`).
 MENU_ROWS = {
@@ -1066,6 +1125,11 @@ MENU_ROWS = {
     "Home": "showdirHome",                    # Menus.java:128
     "Image": "showdirImage",                  # Menus.java:122
     "temp": "showdirTemp",                    # Menus.java:127
+    # [#509](https://github.com/aseeber/PyFiji/issues/509) — `ij.show_message`'s `ij==null`
+    # arm is `System.out.println(msg)`, so `aboutPluginsHelp` is a complete method and this
+    # label left `MENU_GAPS` for `MENU_ROWS`. Its cell is empty on both specimens
+    # (`command-effects.tsv:424`), which is what a notice that moves no watched key records.
+    "About This Submenu...": "about",         # IJ_Props.txt about01
 }
 
 MENU_COMMAND = SimpleCommands
@@ -1089,7 +1153,8 @@ MENU_COMMAND = SimpleCommands
 #: seven resolve. Which of them opens one is a property of the launch and of what is on
 #: screen, exactly as ADR 0017 says the menu's own length is.
 BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
-                "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp")
+                "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp",
+                "About This Submenu...")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
@@ -1130,8 +1195,9 @@ MENU_GAPS = {
     # One non-image top-level window each.
     "Fonts...": NOT_TRANSCRIBED["fonts"],
     "Interactive Interpreter...": NOT_TRANSCRIBED["interactive"],
-    # One each.
-    "About This Submenu...": NOT_TRANSCRIBED["about"],
+    # One each. `About This Submenu...` was the third entry of this group until
+    # [#509](https://github.com/aseeber/PyFiji/issues/509) moved it to `MENU_ROWS`; it is the
+    # second line of this table to empty rather than shrink, after `File ▸ Show Folder` above.
     "Open as Panel": NOT_TRANSCRIBED["opencp"],
     "Magic Montage Tools": NOT_TRANSCRIBED["magic"],
 }

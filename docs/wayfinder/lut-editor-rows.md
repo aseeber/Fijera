@@ -197,6 +197,12 @@ checked.
 * **The mechanism queue moves by nothing**, and by no name. `PANEL_ABSENT` and
   `MESSAGE_ABSENT` are sentences inside a built module, which is `channel_arranger`'s rule and
   `channel_splitter.SPLIT_GREYS_ABSENT`'s before it.
+  > `MESSAGE_ABSENT` is **gone** as of
+  > [#509](https://github.com/aseeber/PyFiji/issues/509): the three guards it covered are
+  > transcribed, because `IJ.showMessage` has an `ij==null` arm (`IJ.java:816-817`) that
+  > `ij.gui.MessageDialog` has not. The point this bullet makes is unchanged and was the
+  > reason the landing cost this row nothing — a sentence inside a built module is in no
+  > queue, so there was no declaration to move. `PANEL_ABSENT` stands.
 * **`tools/fiji_locks.py --census`' *neither* bucket moves by one**, 70 to 71, and
   `fiji-locks.md` §3's cell with it — the doc census caught the stale number on the first run.
 

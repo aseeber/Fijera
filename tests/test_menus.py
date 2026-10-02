@@ -2966,13 +2966,18 @@ COMMANDS_LANDED_501 = tuple(label for label in commands.MENU_ROWS
 #: Every row `ij.plugin.GelAnalyzer` backs — [#290](https://github.com/aseeber/PyFiji/issues/290),
 #: derived from the module's two declarations for `SIMPLE_COMMANDS_ROWS`' reason.
 #:
-#: **The split is three and four and it is the reference that draws it, not the class.** Reading
-#: `GelAnalyzer.java` from the top prices all seven behind `ij.gui.ProfilePlot`; reading
-#: `command-effects.tsv` finds that `plotLanes` needs `nLanes > 0`, that only `selectFirstLane`
-#: writes it, and that four rows therefore land in a guard whose whole body is `IJ.showMessage`.
-#: `tests/test_gel_analyzer.py` is what holds the seven against the inventory and drives all
-#: four of the refusals from the reference's own precondition.
-GEL_ANALYZER_ROWS = (len(gel_analyzer.MENU_ROWS) + len(gel_analyzer.MENU_GAPS))
+#: **There is no split any more, and the reading that ended it is the one #290 wrote down.**
+#: Reading `GelAnalyzer.java` from the top prices all seven behind `ij.gui.ProfilePlot`;
+#: reading `command-effects.tsv` finds that `plotLanes` needs `nLanes > 0`, that only
+#: `selectFirstLane` writes it, and that four rows therefore land in a guard whose whole body
+#: is `IJ.showMessage`. #290 wrote that paragraph and then filed three of the four behind the
+#: plotter anyway, and the two statements sat in one file for ten tickets.
+#: [#509](https://github.com/aseeber/PyFiji/issues/509) built `IJ.showMessage` — its `ij==null`
+#: arm is `System.out.println(msg)` (`IJ.java:816-817`) — and all four ran, which is the
+#: paragraph collecting rather than the filing. `MENU_GAPS` is gone from that module, so this
+#: is now one declaration and not two; `tests/test_gel_analyzer.py` holds the seven against
+#: the inventory and drives all seven from the reference's own precondition.
+GEL_ANALYZER_ROWS = len(gel_analyzer.MENU_ROWS)
 
 #: Every row `ij.plugin.Clipboard` backs — [#304](https://github.com/aseeber/PyFiji/issues/304),
 #: derived from the module's two declarations for `SIMPLE_COMMANDS_ROWS`' reason.
@@ -5046,7 +5051,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # .StackInserter` used `IJ.showMessage`, which `ij.py`
                                   # ruled has no stand-in. So the arithmetic splits on one
                                   # line of ij1 and on nothing else.
-                                  - len(stack_inserter.MENU_GAPS)
+                                  #
+                                  # **It was one line of ij1 and not that one, and
+                                  # [#509](https://github.com/aseeber/PyFiji/issues/509)
+                                  # collapsed the term.** `ij.py`'s ruling is about
+                                  # `ij.gui.MessageDialog`; `IJ.showMessage` is a method with
+                                  # an `ij==null` arm (`IJ.java:816-817`) the constructor
+                                  # cannot have. Both rows run, so this is now two
+                                  # `MENU_ROWS` halves and no `MENU_GAPS` one — the only term
+                                  # here to have been spelled both ways.
+                                  - len(stack_inserter.MENU_ROWS)
                                   - len(stack_maker.MENU_ROWS)
                                   # **`- len(images_to_stack.MENU_ROWS)` as of
                                   # [#337](https://github.com/aseeber/PyFiji/issues/337)**,
@@ -7112,6 +7126,30 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                + len(profiler.MENU_ROWS)
                                + len(stack_writer.MENU_ROWS)
                                + len(COMMANDS_LANDED_501)
+                               # **`+ len(stack_inserter.MENU_ROWS)` as of
+                               # [#509](https://github.com/aseeber/PyFiji/issues/509)**, one
+                               # row — and it is the **only** term that ticket added, against
+                               # six rows landing. The other five are already on this side
+                               # and moved without a line being written here:
+                               # `simple_commands.BUILT_LABELS` 11 -> 12 and
+                               # `gel_analyzer.BUILT_LABELS` 3 -> **7**, because both of those
+                               # terms were spelled as the class's own declaration from the
+                               # start. This one needs a term because `stack_inserter` had no
+                               # term at all — its single row was a `MENU_GAPS` entry, so the
+                               # module appeared only on the subtraction side.
+                               #
+                               # **That asymmetry is the arithmetic's own point made by a
+                               # landing rather than by a comment.** A class spelled as
+                               # `BUILT_LABELS` costs nothing when its rows land; a class
+                               # spelled as `MENU_GAPS` costs an edit on both sides. Four
+                               # terms above say a version of this; this is the first ticket
+                               # to pay both prices on one commit.
+                               #
+                               # `UNBUILT_ARMS` is untouched. `IJ_Props.txt`'s `tools_04` is a
+                               # bare class name, so there is no argument to have an unbuilt
+                               # arm of — `images_to_stack`'s reason exactly — and what the
+                               # module refuses now is nothing: #509 deleted its last raise.
+                               + len(stack_inserter.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7489,7 +7527,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #:
 #: The fourth row that ticket moved onto `runs` empties no group:
 #: `File > Save As` keeps invariant rows of eight other classes.
-BACKLOG_GROUPS = 48
+#: **48 -> 45 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, three groups
+#: against six rows, which is the largest group fall since #500's two and has a different
+#: cause from every entry above: this ticket emptied **three whole submenus at a tier**
+#: rather than shrinking any. `Help > About Plugins @ invariant` loses its only row;
+#: `Image > Stacks > Tools  @ invariant` loses `Insert...`, the last of that submenu's two
+#: after #336 landed the other; and `Analyze > Gels @ invariant` loses **all four** of its
+#: rows at once, because every row `ij.plugin.GelAnalyzer` had in the backlog was one of the
+#: four. A class emptying a group is in the ledger above; a class emptying a group by having
+#: its whole backlog presence land on one commit is not, and it is what a mechanism named at
+#: the wrong level costs when it is finally read right.
+BACKLOG_GROUPS = 45
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8388,7 +8436,21 @@ BACKLOG_GROUPS = 48
 #: specimens and `empty_cells.py:1094` had said why for four tickets. A label can sit in this
 #: backlog behind a mechanism it never reaches, and only driving the arm tells you.
 #: `docs/wayfinder/measure-slots.md` is the reading.
-BACKLOG_ROWS = 146
+#:
+#: **146 -> 140 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, six rows at once
+#: and the deepest single fall this figure has had. All six **run** -- none re-files -- and
+#: they are six labels at six paths, so this moves exactly as the queue does for the first
+#: time in four tickets: `About This Submenu...`, `Insert...`, `Select Next Lane`,
+#: `Plot Lanes`, `Re-plot Lanes` and `Label Peaks`.
+#:
+#: **Half of them were filed under a mechanism they never reached**, which is the #508 entry
+#: above happening again at three times the size and in the same shape: three `GelAnalyzer`
+#: rows sat behind `ij.gui.ProfilePlot` while their own module's first paragraph said all
+#: four of its unbuilt rows land in a guard whose whole body is `show(msg)`. A label can sit
+#: in this backlog behind a mechanism it never reaches, and only driving the arm tells you --
+#: the second time that sentence has been written here, and the first time it was written
+#: about a *class*'s whole filing rather than one row's.
+BACKLOG_ROWS = 140
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8580,7 +8642,14 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
     # column says why, which is a finding about the sweep and not about this join.
     assert {r["label"] for r in backlog
             if r["tier"] == command_survey.NOT_MEASURED} == {
-        "Print...", "Quit", "Reset... ", "Select Next Lane"}
+        "Print...", "Quit", "Reset... "}
+    # **`Select Next Lane` was the fourth until
+    # [#509](https://github.com/aseeber/PyFiji/issues/509)**, and of the four it was the one
+    # whose `(not measured)` tier came from a *harness* failure rather than from the row:
+    # `tools/command_effects.js:855-866` records that the sweep's dismisser was dead by then,
+    # so the cell reads `TIMED OUT` because ij1 was waiting on a human. The row runs now and
+    # is graded on the two state columns, which is the only part of that cell the instrument
+    # actually took. The three that remain are untouched and none of them is of that kind.
 
     by_path = command_survey.effects_by_path()
     inventory = {r["path"]: r for r in command_survey.leaves()}
@@ -8802,7 +8871,11 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # where the other two are `invariant`. So one submenu emptying takes two groups,
     # which is the inverse of #185's entry above: a tier split gave this hub a group
     # it had not earned, and a submenu emptying takes both halves of one.
-    assert len(groups) == 11, "14 before #147; #185 put one back via URLOpener"
+    # **11 -> 10 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, one group, and
+    # it is `Help > About Plugins @ invariant` -- `About This Submenu...` was that submenu's
+    # only backlog row at that tier, so the row running empties the group. The hub stays the
+    # hub by a smaller margin every ticket, which is what paying its mechanisms looks like.
+    assert len(groups) == 10, "14 before #147; #185 put one back via URLOpener"
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
     # `MENU_GAPS` as the identity on the right says it must: the three
     # `File > Show Folder` rows left the gap table by running. The hub is still the
@@ -8810,7 +8883,12 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # what this ticket took from it is three rows and two groups, and `SimpleCommands`
     # has now been the backlog's widest class across six consecutive landings that
     # each made it narrower.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 13 == len(simple_commands.MENU_GAPS)
+    # **13 -> 12 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, one row, still
+    # moving with `MENU_GAPS` as the identity on the right requires: `About This Submenu...`
+    # left the gap table by running. Seven consecutive landings have now each made the hub
+    # narrower, and this is the first of the seven where the row left because the *sentence*
+    # was wrong about its mechanism rather than because the mechanism was paid.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 12 == len(simple_commands.MENU_GAPS)
     # The other four are registered and running, which is the half the backlog cannot show —
     # asserted here so the pair of numbers above is a partition of the 24 and not a shrinkage.
     assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)
@@ -9422,9 +9500,31 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: that still needs `doSetDialog` transcribed is in exactly the state it was in, under a
 #: different key — and the class is still in the backlog, which is the difference between this
 #: cause and an emptying.
-TICKETS = 49
-TICKETS_BY_CLASS = 28
-TICKETS_BY_SUBMENU = 21
+#:
+#: **49 -> 47 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, and the two that
+#: go are one of each kind -- the first time this unit has lost one of each on a single
+#: commit, and the clearest statement the pair has that the two keys are not two spellings of
+#: one thing.
+#:
+#: `ij.plugin.GelAnalyzer` **dissolves as a class ticket**: it had four backlog rows and all
+#: four ran, so there is no row left to key. That is an *emptying* and not #508's dissolving
+#: -- `ij.plugin.filter.Analyzer` lost the spanning clause and kept a row -- and the two
+#: causes arriving one ticket apart is why `_BY_CLASS` is worth watching rather than
+#: deriving.
+#:
+#: `Help > About Plugins @ invariant` **empties as a submenu ticket**: `About This Submenu...`
+#: was its only row. So `_BY_CLASS` 28 -> 27 and `_BY_SUBMENU` 21 -> 20, and `_BY_SUBMENU`
+#: moves for the first time in **twenty-three** landings. The thing that moved it is not a
+#: bigger ticket than the twenty-two that did not; it is the first one whose rows were the
+#: whole of a submenu's backlog at a tier.
+#:
+#: `Image > Stacks > Tools  @ invariant` does **not** empty a ticket, because
+#: `ij.plugin.StackInserter` keyed by class was already a one-row ticket that this landing
+#: discharges into nothing -- the submenu keeps no row either. Both of its halves leave with
+#: one of the two above rather than making a third.
+TICKETS = 47
+TICKETS_BY_CLASS = 27
+TICKETS_BY_SUBMENU = 20
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -9972,7 +10072,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # and the one the entries above keep setting up: the `spans`-only rule and the chosen rule
     # agree exactly when a dissolving class's survivors land in a key somebody else already
     # occupies.
-    assert len(span_only) == 41
+    #
+    # **41 -> 39 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, two keys, and
+    # here the `spans`-only rule and the chosen rule move by exactly the same two for the
+    # first time in several entries -- `ij.plugin.GelAnalyzer` empties outright, which no rule
+    # can key, and `Help > About Plugins @ invariant` empties outright, which no rule can key
+    # either. **A landing that empties rather than dissolves is invisible to the question
+    # these rivals disagree about**, and six rows landing produced two of them, so this entry
+    # buys nothing and that is the finding: the rivals separate on *re-keying*, never on
+    # emptying.
+    assert len(span_only) == 39
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -10538,7 +10647,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # ticket whose own unit fell by one (a class ticket dissolving, not emptying) moved this
     # number by three, in groups where nothing was built at all. The pair count is a measure
     # of how tangled the backlog is and never of how much of it is left.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (48, 76)
+    # **(48, 76) -> (45, 65) with [#509](https://github.com/aseeber/PyFiji/issues/509)**, and
+    # it is the first entry here where **both** numbers move and the key count moves by three.
+    # Three `(submenu, tier)` groups empty outright -- `Help > About Plugins @ invariant`,
+    # `Image > Stacks > Tools  @ invariant` and `Analyze > Gels @ invariant` -- which is what
+    # six rows landing across exactly three groups does. The eleven residual pairs that go
+    # with them are `GelAnalyzer`'s four rows' pairings inside the group they shared, which is
+    # why the pair count falls three times as fast as the key count: a group of four rows
+    # carries six pairs of its own before any cross-group pairing is counted.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (45, 65)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -10731,8 +10848,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # rows did; here a class spanned submenus and both keys go when it stops spanning, with a
     # row still in the backlog. A rule that keys on a property of the class rather than of the
     # row answers a different question every time that property moves.
+    #
+    # **(50, 10) -> (47, 9) with [#509](https://github.com/aseeber/PyFiji/issues/509)**, and
+    # the residue falls by one where the chosen rule's falls by none. The key the residue
+    # loses is `ij.plugin.GelAnalyzer @ invariant`: that class spanned nothing, so this rival
+    # keyed its four rows by submenu exactly as the chosen rule did, and all four landed. What
+    # separates the two numbers is `ij.plugin.StackInserter`, which this rival also keyed by
+    # submenu -- so the three keys it loses are the three groups that emptied, and the one
+    # residual pair is the `Analyze > Gels` group's internal pairing going with it.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (50, 10)
+                 else (r["submenu"], r["tier"])) == (47, 9)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

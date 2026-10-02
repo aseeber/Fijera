@@ -35,7 +35,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (executer, gel_analyzer, macro, prefs,      # noqa: E402
-                        roi as roi_module)
+                        roi as roi_module, simple_commands, stack_inserter)
+from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
 ROWS = {r["label"]: r for r in cs.effects()}
@@ -52,13 +53,21 @@ RUN_BODY = JAVA.split("public void run(String arg)")[1].split("\tvoid showDialog
 #: retyped into a test.
 PORT = pathlib.Path(gel_analyzer.__file__).read_text(encoding="utf-8")
 
-#: The three rows a click runs. Not trusted — `test_the_split_is_three_and_four` derives the
+#: The rows a click runs. Not trusted — `test_there_is_no_split_any_more` derives the
 #: same partition from the module's own declarations and from the inventory.
-BUILT = ("Gel Analyzer Options...", "Select First Lane", "Reset")
+#: **Four since [#509](https://github.com/aseeber/PyFiji/issues/509)**, which built
+#: `IJ.showMessage` and so built `GelAnalyzer.show` — the six-line method the tests below were
+#: written to prove was the whole gap for four rows. Exactly one of the four left, which is
+#: the split this file measured being read back a year of tickets later.
+BUILT = ("Gel Analyzer Options...", "Select First Lane", "Reset", "Select Next Lane",
+         "Plot Lanes", "Re-plot Lanes", "Label Peaks")
 
-#: The four that refuse, and the argument each one carries.
-GAPS = (("Select Next Lane", "next"), ("Plot Lanes", "plot"),
-        ("Re-plot Lanes", "replot"), ("Label Peaks", "label"))
+#: The three that refuse, and the argument each one carries.
+GAPS = (("Plot Lanes", "plot"), ("Re-plot Lanes", "replot"), ("Label Peaks", "label"))
+
+#: The one that left, kept as a pair so the tests that drove it can go on driving it — a row
+#: that *runs* needs more assertions than one that refuses, not fewer.
+LANDED = ("Select Next Lane", "next")
 
 #: The options string the reference drove every row with was non-empty on purpose —
 #: `Macro.setOptions("")` removes the thread's entry and `getOptions()` answers null, which is
@@ -119,7 +128,7 @@ def test_this_class_owns_all_seven_rows_and_none_answers_notbuilt():
     cannot be the thing that decides how many rows it has.
     """
     ours = {r["label"] for r in cs.leaves() if r["klass"] == "ij.plugin.GelAnalyzer"}
-    declared = set(gel_analyzer.MENU_ROWS) | set(gel_analyzer.MENU_GAPS)
+    declared = set(gel_analyzer.MENU_ROWS)
     assert len(ours) == 7, "the inventory's own count of this class's rows"
     assert declared == ours, "every row this class backs is declared by this module"
     for label in sorted(ours):
@@ -127,35 +136,49 @@ def test_this_class_owns_all_seven_rows_and_none_answers_notbuilt():
         assert factory.__name__ != "NotBuilt", f"{label} still names the class"
 
 
-def test_the_split_is_three_and_four_and_the_two_halves_do_not_overlap():
-    """`BUILT_LABELS` is the whole of `MENU_ROWS`, and `MENU_GAPS` is disjoint from it.
+def test_there_is_no_split_any_more_and_the_table_that_held_it_is_gone():
+    """**#290's split, read back after [#509](https://github.com/aseeber/PyFiji/issues/509).**
 
-    `executer._claim` would already refuse a label declared in both; what this adds is the
-    other direction — a `BUILT_LABELS` that quietly dropped a row would leave that row
-    registered to the class and reported as unbuilt by `command_survey.is_built`, which is a
-    disagreement no exception catches.
+    `BUILT_LABELS` is the whole of `MENU_ROWS` and there is no `MENU_GAPS`. That is a stronger
+    statement than the old *"the two halves do not overlap"*, and it is the one this class
+    turned out to owe: #290 split four rows two ways, filing `Select Next Lane` behind a
+    message box and the other three behind `ij.gui.ProfilePlot`, while the module docstring
+    directly above the table said all four land in a guard whose whole body is `show(msg)`.
+    Both statements were in the same file for ten tickets and nothing could compare them.
+    Building `show` settled it: all four run.
+
+    What the old test guarded — a `BUILT_LABELS` that quietly dropped a row, leaving it
+    registered and reported unbuilt by `command_survey.is_built` — is still guarded, now from
+    the only side left.
     """
     assert set(gel_analyzer.BUILT_LABELS) == set(gel_analyzer.MENU_ROWS) == set(BUILT)
-    assert set(gel_analyzer.MENU_GAPS) == {label for label, _ in GAPS}
-    assert not set(gel_analyzer.MENU_ROWS) & set(gel_analyzer.MENU_GAPS)
-    for label, _ in GAPS:
-        factory, mechanism = executer.COMMANDS[label]
-        assert factory.__name__ == "NeedsMechanism", label
-        assert mechanism == gel_analyzer.MENU_GAPS[label]
+    assert getattr(gel_analyzer, "MENU_GAPS", None) is None
+    assert {label for label, _ in GAPS} <= set(gel_analyzer.MENU_ROWS), (
+        "GAPS names three rows that now run, kept so the tests that drove them still can")
+    assert not set(gel_analyzer.MENU_ROWS) & set(executer.MECHANISM_GAPS)
+    for label in gel_analyzer.MENU_ROWS:
+        factory, arg = executer.COMMANDS[label]
+        assert factory is gel_analyzer.GelAnalyzer, label
+        assert executer.is_built(factory, label), label
 
 
-def test_every_gap_names_a_mechanism_a_line_and_never_this_class():
-    """`MECHANISM_GAPS`' rule from #95: the sentence names what a **user** is waiting on.
+def test_every_arm_sentence_names_a_mechanism_a_line_and_never_this_class():
+    """`MECHANISM_GAPS`' rule from #95, applied to the five sentences that outlived the table.
 
-    A gap that said `GelAnalyzer` would be `NotBuilt` wearing another class's name, and a
-    gap with no line number would be a claim nobody can check against the source.
+    A gap that said `GelAnalyzer` would be `NotBuilt` wearing another class's name, and a gap
+    with no line number would be a claim nobody can check against the source. **The rule does
+    not weaken when the sentences stop being row-keyed** — that is exactly when it matters
+    most, because an arm with no label is in no queue and `command_survey` never reads it.
     """
-    for label, mechanism in gel_analyzer.MENU_GAPS.items():
-        assert "GelAnalyzer.java:" in mechanism, f"{label} cites no line"
+    assert len(gel_analyzer.NOT_TRANSCRIBED) == 6
+    for key, mechanism in gel_analyzer.NOT_TRANSCRIBED.items():
+        assert "GelAnalyzer.java:" in mechanism, f"{key} cites no line"
         assert not re.search(r"\bij\.plugin\.GelAnalyzer\b", mechanism), (
-            f"{label} names the class it is registered from")
+            f"{key} names the class it is registered from")
         for cited in re.findall(r"GelAnalyzer\.java:(\d+)", mechanism):
             assert 1 <= int(cited) <= JAVA.count("\n") + 1, cited
+    assert not any("showMessage" in m for m in gel_analyzer.NOT_TRANSCRIBED.values()), (
+        "#509 built it; no sentence here may wait on it")
 
 
 # ---------------------------------------------------------------------------
@@ -196,47 +219,86 @@ def test_the_other_three_gaps_recorded_no_observable_on_either_specimen():
         assert row["tier"] == "invariant", label
 
 
-@pytest.mark.parametrize("label,arg", GAPS)
-def test_all_four_unbuilt_rows_land_on_the_same_six_line_method(label, arg, staged):
-    """**The finding, driven rather than argued.** One image, one rectangular selection, no
-    lane selected — the reference's own precondition — and each of the four arguments stops at
-    `show`.
+@pytest.mark.parametrize("label,arg", GAPS + (LANDED,))
+def test_all_four_rows_still_land_on_the_same_six_line_method(label, arg, staged, capsys):
+    """**The finding, driven rather than argued — and the fix is what made it checkable.**
 
-    `Plot Lanes` is the one that would surprise a reader of the class: its `:133` arm is never
-    tested, because `:124-127` returns first. So the row a survey would file under
-    `ProfilePlot` is, from every state a user can click it in, waiting on a message box.
+    One image, one rectangular selection, no lane selected — the reference's own precondition
+    — and each of the four arguments reaches `show`. Before
+    [#509](https://github.com/aseeber/PyFiji/issues/509) that was asserted by catching one
+    sentence four times, which proved only that the four arrived at one *method*. Now it is
+    asserted by catching the line `show` prints, which proves **which of its callers** each
+    one came through: `:125` and `:95` pass different strings, so three of these take the
+    no-first-lane guard and `Re-plot Lanes` takes the earlier one at `:94-97`.
+
+    `Plot Lanes` is still the one that would surprise a reader of the class: its `:133` arm is
+    never tested, because `:124-127` returns first. **That is why building the notice freed
+    all four and not one.** #290 filed three of them behind `ij.gui.ProfilePlot` and this
+    test's own predecessor had already measured that none of the three reaches it; the arms
+    that want the plotter are below a `return` no row of the 422 gets past.
     """
-    with pytest.raises(NotTranscribed) as raised:
-        gel_analyzer.GelAnalyzer().run(arg)
-    assert "IJ.showMessage" in str(raised.value), label
-    assert "GelAnalyzer.java:469" in str(raised.value), "the method, not the call site"
+    expected = (gel_analyzer.NO_REPLOT_DATA_NOTICE if arg == "replot"
+                else gel_analyzer.FIRST_LANE_NOTICE)
+    gel_analyzer.GelAnalyzer().run(arg)
+    assert capsys.readouterr().out == expected + "\n", label
+    assert gel_analyzer.NOTICE_TITLE not in expected, (
+        "the caption is show's own and IJ.java:817 drops it")
+    assert not IJ.logs and not macro.aborted(), "a notice, not an error"
 
 
-def test_the_message_box_gated_one_row_before_this_ticket_and_gates_two_classes_now():
-    """The module docstring's claim about *whose* queue this row joins, derived.
+@pytest.mark.parametrize("key", ("plot", "replot", "label", "percent", "draw"))
+def test_the_five_arms_that_still_refuse_are_reachable_from_no_row(key, staged, capsys):
+    """The other half of the test above, and the reason this class is a `silent_arms` subject.
 
-    `simple_commands` has held the only `IJ.showMessage` gap in the tree since #147 —
-    `Help ▸ About Plugins ▸ About This Submenu...` — and `Select Next Lane` is the second, from
-    a different class. Read off `executer.MECHANISM_GAPS` rather than off either module, so a
-    third arrival makes this fail and the sentence gets corrected rather than quoted.
+    Every one of these five raises, and **no label reaches any of them**: `plot` and `replot`
+    want `plotLanes`, `percent` and `label` want a `plotsCanvas` only `plotLanes` assigns, and
+    `draw` wants the drawing context. Driving the argument is the only way to see them at all
+    — which is what makes `tools/silent_arms.py`'s `ROW_EXPOSURE` the instrument that owns
+    this class now, and `command_survey`'s queue the one that no longer can.
 
-    **The third arrived with [#336](https://github.com/aseeber/PyFiji/issues/336), and the
-    sentence is corrected here exactly as this docstring asked.** `Image ▸ Stacks ▸ Tools  ▸
-    Insert...` is `ij.plugin.StackInserter`, a third class, and its refusal is the first of the
-    three that has to say **which** `IJ.showMessage` it means: that class writes the call four
-    times with one title, and the reference's `dlg=` term records the title. So the set grows
-    by one and what the sentence has to carry grows by a line number.
+    **`ok-label` is the sixth and is deliberately not here**, because a label does reach it:
+    `Select First Lane` raises it on a selection more than twice as wide as it is tall. It is
+    `GenericDialog.setOKLabel` and not a message box, so #509 did not touch it, and it is the
+    control that says this parametrisation is about reachability rather than about the table.
+    """
+    sentence = gel_analyzer.NOT_TRANSCRIBED[key]
+    if key in ("plot", "replot", "label"):
+        # Reached only through the row, which returns at the notice first.
+        gel_analyzer.GelAnalyzer().run(key)
+        assert capsys.readouterr().out, f"{key} printed a notice instead of refusing"
+    else:
+        with pytest.raises(NotTranscribed, match=re.escape(sentence[:40])):
+            gel_analyzer._refuse(key)
 
-    It is also the first arrival whose *sibling row* is evidence for the ruling rather than
-    more of it. `Montage to Stack...` shares the submenu and the tier and **runs**, because
-    `ij.plugin.StackMaker` spelled the same kind of guard with `IJ.error`. That is
-    `gel_analyzer.py`'s own reading — `error` records, logs and aborts the caller's macro and
-    `showMessage` does none of those — measured on two rows of one submenu instead of argued
-    from one.
+
+def test_the_message_box_gated_three_classes_and_now_gates_none_of_them():
+    """The module docstring's claim about *whose* queue this row joined, derived — and then
+    the whole queue emptying.
+
+    This test has been rewritten three times and each rewrite is the record of a ticket.
+    #147 left `simple_commands` holding the only `IJ.showMessage` gap in the tree; #290 made
+    `Select Next Lane` the second, from a different class; #336 made `Insert...` the third,
+    and wrote down that the growing set is *"the first arrival whose sibling row is evidence
+    for the ruling rather than more of it"* — `Montage to Stack...` runs because
+    `ij.plugin.StackMaker` spelled the same guard with `IJ.error`.
+
+    **[#509](https://github.com/aseeber/PyFiji/issues/509) is the fourth, and it took the set
+    to zero.** The three classes' sentences had been accumulating evidence that
+    `IJ.showMessage` was a window; what they were actually accumulating is the fact that three
+    separate tickets had each read `ij.py`'s ruling about `ij.gui.MessageDialog` as a ruling
+    about the method, one of them by quoting another. The sibling-row argument from #336 is
+    the half that survives — `error` and `showMessage` really are different channels — and it
+    is now the reason the notice had to be *built* rather than redirected.
+
+    Kept asserting zero rather than deleted, because the useful thing about this test was
+    always that it fails when the set changes.
     """
     behind = {label for label, mechanism in executer.MECHANISM_GAPS.items()
-              if "IJ.showMessage" in mechanism}
-    assert behind == {"About This Submenu...", "Select Next Lane", "Insert..."}
+              if "showMessage" in mechanism}
+    assert behind == set()
+    assert "Select Next Lane" in gel_analyzer.MENU_ROWS
+    assert "About This Submenu..." in simple_commands.MENU_ROWS
+    assert "Insert..." in stack_inserter.MENU_ROWS
 
 
 def test_show_is_one_line_with_six_call_sites_and_the_rows_reach_four_of_them():
@@ -817,7 +879,25 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # grades all three by hand — `rtn`, `rthead` and the `rt` digest, against both specimens —
     # so the row is measured whole while this list says it cannot be, and the two are both
     # right about different instruments.
-    assert len(unanswerable) == 81, "built rows with an unanswerable key in their cell"
+    # **81 -> 82 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, and it is the
+    # first arrival here on a `dlg=` term. `Image ▸ Stacks ▸ Tools  ▸ Insert...`'s whole cell
+    # is `dlg=MessageDialog[Stack Inserter]`, and `dlg` is not one of `PRODUCED`'s keys — it
+    # is one of `command_effects.js:1799`'s three `EXTRA_KEYS`, read off the reference JVM's
+    # own window registry by `dialogsSeen()`.
+    #
+    # **This is a third kind of unanswerable, and the sharpest one.** The `files=` and `wins=`
+    # entries above are keys outside the image that the serialiser *could* be taught; `sysclip`
+    # is noise another row contaminated. This one is neither: `dlg=` is unanswerable because a
+    # headless PyFiji **does not and should not produce it**. `IJ.java:816-817` builds no
+    # dialog when there is no application, so a port that filled this key would be reporting a
+    # window ij1 also would not have opened. The row reproduces every other term of its cell —
+    # all of them `-` — and `tests/test_stacks_tools_rows.py` grades what it writes instead.
+    #
+    # The ticket's other five rows do **not** arrive, and that is worth one line: their cells
+    # are empty on both specimens, so there is no key to be unable to answer. Five rows landing
+    # with no effect on this figure and one landing with one is the cleanest statement this pin
+    # has that it measures the *cell* and not the row.
+    assert len(unanswerable) == 82, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -906,6 +986,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # is a suffix the log line does **not** carry, and an absence has
                              # no key here at all.
                              "Images to Stack",
+                             # **#509's one, and it is the ticket's landing row for this
+                             # list.** `Insert...`'s whole cell is `dlg=MessageDialog[Stack
+                             # Inserter]`, so it is unanswerable *and* blind: one key, not in
+                             # `PRODUCED`, with nothing answerable beside it. It is the first
+                             # entry here whose key the port **must not** learn to answer —
+                             # `IJ.java:816-817` opens no dialog with no application, so a
+                             # `dlg=` term from a headless PyFiji would be a report of a
+                             # window ij1 would not have opened either.
+                             "Insert...",
                              "Install...", "Inverse FFT", "JavaScript",
                              # **#494's two, and they are two of six** — the only two of the
                              # six plain-bytes `File ▸ Save As` rows that reach this list.
@@ -1039,7 +1128,9 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # number is retyped here for the fourth time -- which is the point of the paragraph
         # above. Nothing can check it, so it is written beside the list it is a count of and
         # corrected by whoever moves the list.
-        "and fifty-seven with nothing answerable beside it")
+        # **Fifty-eight as of [#509](https://github.com/aseeber/PyFiji/issues/509)**, retyped a
+        # fifth time, and the arrival is `Insert...` — one `dlg=` term with nothing beside it.
+        "and fifty-eight with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1454,7 +1545,7 @@ def test_an_argument_no_row_carries_still_refuses_by_name(arg, mechanism, staged
     assert mechanism in str(raised.value)
 
 
-def test_percent_falls_through_because_the_canvas_it_guards_on_cannot_exist(staged):
+def test_percent_falls_through_because_the_canvas_it_guards_on_cannot_exist(staged, capsys):
     """`plots_canvas` is written by `plotLanes` alone, so `:74` never claims the argument.
 
     The fall-through is ij1's own behaviour with no plot window, so what a macro gets is the
@@ -1464,9 +1555,9 @@ def test_percent_falls_through_because_the_canvas_it_guards_on_cannot_exist(stag
     """
     assert gel_analyzer.plots_canvas is None
     assert len(re.findall(r"plotsCanvas\s*=", JAVA)) == 2, ":26's declaration and :393"
-    with pytest.raises(NotTranscribed) as raised:
-        gel_analyzer.GelAnalyzer().run("percent")
-    assert "IJ.showMessage" in str(raised.value), "the :124-127 guard, not the :74 arm"
+    gel_analyzer.GelAnalyzer().run("percent")
+    assert capsys.readouterr().out == gel_analyzer.FIRST_LANE_NOTICE + "\n", (
+        "the :124-127 guard, not the :74 arm")
 
 
 def test_two_fields_are_written_and_never_read_in_ij1_itself():
@@ -1495,7 +1586,7 @@ def test_two_fields_are_written_and_never_read_in_ij1_itself():
     assert inside.count("ipLanes") >= 8, "and every live use is the local"
 
 
-def test_an_unknown_argument_is_not_silently_ignored_here_and_that_is_ij1s(staged):
+def test_an_unknown_argument_is_not_silently_ignored_here_and_that_is_ij1s(staged, capsys):
     """**The `else`-less chain does not mean an unknown argument does nothing** — and this
     class is where that shortcut fails.
 
@@ -1508,9 +1599,9 @@ def test_an_unknown_argument_is_not_silently_ignored_here_and_that_is_ij1s(stage
     Asserted in both directions, because the interesting half is the one a reader of the
     `else`-less chain would get wrong.
     """
-    with pytest.raises(NotTranscribed) as raised:
-        gel_analyzer.GelAnalyzer().run("nonesuch")
-    assert "IJ.showMessage" in str(raised.value), ":125, reached by an argument ij1 never has"
+    gel_analyzer.GelAnalyzer().run("nonesuch")
+    assert capsys.readouterr().out == gel_analyzer.FIRST_LANE_NOTICE + "\n", (
+        ":125, reached by an argument ij1 never has")
 
     executer.run("Select First Lane")
     before = cs.observable(sorted(cs.PRODUCED))

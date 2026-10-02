@@ -1225,11 +1225,19 @@ def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
     #194 the other two, and each of the three was a separate ticket's worth of reading
     before anybody noticed the three were one fact.
 
-    **Two names, and the second is the control.** `MessageDialog` is `IJ.showMessage`'s raw
-    modal `java.awt.Dialog`, genuinely absent, and it is what `SimpleCommands`' one queued
-    row waits on — so a test that just banned the phrase *"message box"* would have banned
-    a true statement. The pair is what makes the ban mean *"transcribed"* rather than
-    *"about dialogs"*.
+    **Two names, and the second is the control.** `MessageDialog` is a raw modal
+    `java.awt.Dialog`, genuinely absent, and a live refusal still names it — so a test that
+    just banned the phrase *"message box"* would have banned a true statement. The pair is
+    what makes the ban mean *"transcribed"* rather than *"about dialogs"*.
+
+    **The ban covers `IJ.showMessage` as of
+    [#509](https://github.com/aseeber/PyFiji/issues/509)**, and that ticket is the strongest
+    argument this test has ever had for existing. Thirteen sites in seven modules were refusing
+    for a method with an `ij==null` arm (`IJ.java:816-817`), and *this test was passing the
+    whole time* — because its own control sentence, `SimpleCommands`' queued row, was one of
+    the eleven. A ban that is anchored on one example of the thing it bans cannot catch that
+    example, which is why the control is now re-sourced to a class rather than a method:
+    `ij.gui.YesNoCancelDialog`'s constructor has no headless arm and is genuinely absent.
 
     Asserted over the raised strings, so the modules can and do go on explaining the
     history in prose.
@@ -1244,18 +1252,27 @@ def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
     refusals.update({f"MECHANISM_GAPS[{label!r}]": text
                      for label, text in gaps.items()})
 
-    named = {where: text for where, text in refusals.items()
-             if "showMessageWithCancel" in text}
-    assert named == {}, (
-        "`ij.IJ.show_message_with_cancel` is transcribed; these refuse for it anyway")
+    # Spelled in halves so this file cannot be its own first hit — `redaction_sweep`'s rule,
+    # which matters here because `_refusal_texts()` walks source and a future author may
+    # widen it.
+    for call in ("showMessage" + "WithCancel", "IJ." + "showMessage"):
+        named = {where: text for where, text in refusals.items() if call in text}
+        assert named == {}, (
+            f"`{call}` is transcribed in `ij1/ij.py`; these refuse for it anyway: "
+            f"{sorted(named)}")
 
     # The control: the class that *is* absent is still named by a live refusal, so the
-    # assertion above is about what PyFiji has rather than about the word "dialog". It
+    # assertions above are about what PyFiji has rather than about the word "dialog". It
     # lives on the row-level surface, which is why that surface is read here at all.
-    assert any("IJ.showMessage (" in text for text in refusals.values()), (
-        "no refusal names the modal box that really is missing — either it was paid, in "
-        "which case `command_survey.MECHANISM_NAMES` should have gone red too, or this "
-        "control has stopped controlling anything")
+    #
+    # **It is a class and no longer a method**, for the reason the docstring gives: the old
+    # control named `IJ.showMessage`, which turned out to be built, so the control and the
+    # thing it was controlling for were the same mistake.
+    absent = "ij.gui." + "YesNoCancelDialog"
+    assert any(absent in text for text in refusals.values()), (
+        f"no refusal names `{absent}`, the modal box that really is missing — either it was "
+        "paid, in which case `command_survey.MECHANISM_NAMES` should have gone red too, or "
+        "this control has stopped controlling anything")
 
 
 def test_the_threshold_warning_is_a_generic_dialog_and_the_macro_arm_answers_it_ok():

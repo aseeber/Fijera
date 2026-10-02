@@ -30,22 +30,25 @@ itself — and `imp1==imp2` (`:56`) is true, so the arm the reference measured i
 
 WHAT THIS PORT REACHES, AND WHERE IT STOPS
 ==========================================
-Everything up to that line. `WindowManager.getIDList` and `getImage(int)` are built
-(`ij1/window_manager.py`), `GenericDialog`'s `addChoice`, `addNumericField`, `showDialog`,
-`getNextChoiceIndex` and `getNextNumber` are all built, and `insert` below is built whole —
-it is `ImageProcessor.insert` over a stack, which `ij1/image_processor.py` already has.
+**All of it, since [#509](https://github.com/aseeber/PyFiji/issues/509).**
+`WindowManager.getIDList` and `getImage(int)` are built (`ij1/window_manager.py`),
+`GenericDialog`'s `addChoice`, `addNumericField`, `showDialog`, `getNextChoiceIndex` and
+`getNextNumber` are all built, `insert` below is built whole — it is `ImageProcessor.insert`
+over a stack, which `ij1/image_processor.py` already has — and the notice is `ij.show_message`,
+whose `ij==null` arm is ij1's own `System.out.println(msg)` (`IJ.java:816-817`).
 
-What is not built is the notice. `ij.py:909-911` ruled that `ij.gui.MessageDialog`
-(`IJ.showMessage`) *"is a raw modal `java.awt.Dialog` and genuinely has no stand-in here"*,
-and `ij1/gel_analyzer.py` ruled in the same words why `IJ.error` is not a substitute for it:
-`error` records, logs and **aborts the running macro**, and `showMessage` does none of those.
-A row that cancelled its caller's macro to deliver a notice ij1 delivers without one would be
-a different application. So this row joins the `a modal message box` queue and costs no new
-mechanism name.
+**The sentence that queued this row was right about the class and wrong about the method.**
+It read `ij.py`'s ruling that `ij.gui.MessageDialog` *"is a raw modal `java.awt.Dialog`"* —
+which is still true, and the dialog is still absent — as a ruling about `IJ.showMessage`,
+which has an `ij==null` arm the dialog's constructor cannot have. `gel_analyzer`'s half of
+the argument is untouched and is still why `IJ.error` is not a substitute: `error` records,
+logs and **aborts the running macro**, and `showMessage` does none of those. What changed is
+that nothing has to be substituted; a headless PyFiji writes the line a headless ij1 writes.
 
-**The refusal is at `:57` and not at `:19`**, and that distinction is this module's whole
-claim: a `MENU_GAPS` sentence that named the first `showMessage` would be describing an arm
-neither specimen took.
+**`:57` is still the arm both specimens take, and it matters more now, not less.** When the
+four arms all raised one sentence, which of them the row reached was a claim nothing could
+check. Now each arm prints a *different line*, so `MESSAGES[57]` is an observable and
+`tests/test_stacks_tools_rows.py` asserts the row reaches it rather than `MESSAGES[19]`.
 
 THE CELL
 ========
@@ -54,18 +57,32 @@ THE CELL
     outcome=OK   dlg=MessageDialog[Stack Inserter]
 
 Every other term is `-`. Nothing moved — not the image, not the window list, not the Log —
-which is exactly what four `showMessage`-and-`return` arms produce, and it is the reason the
-title is the only evidence the cell carries.
+which is exactly what four `showMessage`-and-`return` arms produce, and that half the cell is
+reproduced here key for key.
+
+**The `dlg=` term is the reference's `ij!=null` arm and this port does not take it.** It is
+not a state key: `command_effects.js:1799` lists `dlg` among three `EXTRA_KEYS` beside `threw`
+and `stopped`, and `dialogsSeen()` (`:2364`) reads the *reference JVM's* window registry. A
+headless ij1 would record nothing there either, because `:816` builds no dialog. So this row
+reproduces every watched key of its cell and the one term it cannot produce is the term that
+says a frame was present — which is the whole of `MESSAGE_TITLE`'s evidentiary value, since
+`:817` prints the message without the caption. `docs/wayfinder/the-headless-message-box.md`
+§4 reads all four of the mechanism's `dlg=` terms together.
 """
 from __future__ import annotations
 
 from pyfiji.ij1 import image_processor, image_stack, window_manager
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.ij import IJ
 
 #: `IJ.showMessage`'s title, written four times and never varied — `:19`, `:23`, `:53`,
 #: `:57`. It is the class's name with a space, not the menu label, and it is the whole of
 #: what the reference's `dlg=` term records.
+#:
+#: **And it is the one term this port does not emit.** `IJ.java:817` prints the message
+#: alone, so on the arm a headless PyFiji takes the caption is passed to `ij.show_message`
+#: and dropped. Kept as a constant rather than inlined at the four sites for that reason as
+#: much as for the original one: it is now the only place the title is readable at all.
 MESSAGE_TITLE = "Stack Inserter"
 
 #: The four messages, in `run`'s order. Kept as a module constant rather than spelled at the
@@ -83,31 +100,20 @@ MESSAGES = {
 #: pinned tree rather than trusting `MESSAGES`.
 MEASURED_ARM = 57
 
-#: The mechanism this row waits on. One sentence, because
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one `MECHANISM_NAMES` entry to match a live refusal — so the reading about
-#: which of the four arms it is stays in this module's docstring and out of the refusal, which
-#: is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
-NOT_TRANSCRIBED_SENTENCE = (
-    "modal message box for IJ.showMessage, which is where every arm of StackInserter.run "
-    "that does not insert ends -- the one both reference specimens reach is :57, after a "
-    "dialog whose two choices both default to the first open image, and ij.gui.MessageDialog "
-    "is a raw java.awt.Dialog with nothing here to draw it")
+def _notice(line):
+    """One call for all four sites, so the four `IJ.showMessage` statements stay one statement.
 
+    This was `_refuse` until [#509](https://github.com/aseeber/PyFiji/issues/509), and the
+    shape survives the change for the reason it was written: what differs between the sites is
+    which of `MESSAGES` ij1 shows, and that is data. `NOT_TRANSCRIBED_SENTENCE` went with the
+    raise — the one sentence the module used to own is now `ij.MESSAGE_BOX_SENTENCE`, raised at
+    the statement that would build the dialog rather than four statements before it.
 
-def _refuse(line):
-    """One raiser for all four sites, so the class door and the row door say one sentence.
-
-    `avi_reader._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`, which
-    wraps it in *"PyFiji has no ... yet"*, and a second spelling inside the method body is how
-    the two drift. The line number is a parameter rather than four sentences for the same
-    reason — what differs between the sites is which of `MESSAGES` ij1 would have shown, and
-    that is data.
+    **The caller must `return` after this**, as ij1 does at `:20`, `:24`, `:54` and `:58`. A
+    raise enforced that by construction and a call does not, which is the one thing the change
+    made easier to get wrong — `tests/test_stacks_tools_rows.py` drives all four arms for it.
     """
-    raise NotTranscribed(
-        f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet — "
-        f'StackInserter.java:{line} is IJ.showMessage("{MESSAGE_TITLE}", '
-        f'"{MESSAGES[line]}")')
+    IJ.show_message(MESSAGE_TITLE, MESSAGES[line])
 
 
 class StackInserter:
@@ -135,18 +141,21 @@ class StackInserter:
         name, so the argument is `""` on every click and there is no branch that reads it.
 
         **Transcribed down to `:57` rather than stopped at `:18`**, because every statement
-        before the refusal is built here and the module docstring's reading depends on their
-        all running: the row reaches its dialog, fills two choices, reads them back, and
-        discovers that the two are the same image. A transcription that refused at the top
-        would have made that reading unassertable.
+        before it is built here and the module docstring's reading depends on their all
+        running: the row reaches its dialog, fills two choices, reads them back, and discovers
+        that the two are the same image. A transcription that refused at the top would have
+        made that reading unassertable — and since #509 the arm is a notice rather than a
+        refusal, so the four `return`s below are ij1's own `:20`, `:24`, `:54` and `:58`.
         """
         global _static_index1, _static_index2, _static_x, _static_y
 
         w_list = window_manager.WindowManager.get_id_list()   # :17
         if w_list is None:                                   # :18
-            _refuse(19)
+            _notice(19)
+            return                                           # :20
         if len(w_list) == 1:                                 # :22
-            _refuse(23)
+            _notice(23)
+            return                                           # :24
         titles = []                                          # :26
         for image_id in w_list:                              # :27
             imp = window_manager.WindowManager.get_image(image_id)   # :28
@@ -176,9 +185,11 @@ class StackInserter:
         imp1 = window_manager.WindowManager.get_image(w_list[self.index1])   # :50
         imp2 = window_manager.WindowManager.get_image(w_list[self.index2])   # :51
         if imp1.image_type != imp2.image_type:               # :52
-            _refuse(53)
+            _notice(53)
+            return                                           # :54
         if imp1 is imp2:                                     # :56
-            _refuse(57)
+            _notice(57)
+            return                                           # :58
         self.insert(imp1, imp2, self.x, self.y)              # :60
 
     def insert(self, imp1, imp2, x, y):
@@ -236,10 +247,16 @@ _static_y = 0
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one label this class answers. `MENU_GAPS` and not `MENU_ROWS`, by
-#: `gel_analyzer.py`'s rule that the declaration follows *the arm the reference measured*:
-#: that arm is a message box, so the row is a gap however much of `run` in front of it is
-#: built.
-MENU_GAPS = {
-    "Insert...": NOT_TRANSCRIBED_SENTENCE,                   # IJ_Props.txt tools_04
+#: The one label this class answers. `MENU_ROWS` and not `MENU_GAPS` as of
+#: [#509](https://github.com/aseeber/PyFiji/issues/509), under the same rule that put it in
+#: the other table — the declaration follows *the arm the reference measured*, and that arm is
+#: now a statement this port executes rather than one it raises on.
+#:
+#: There is no `BUILT_LABELS` here because the module declares one label, which is
+#: `executer.ROW_DECLARATIONS`' rule: the tuple is required of a module registering more than
+#: one.
+MENU_ROWS = {
+    "Insert...": "",                                         # IJ_Props.txt tools_04
 }
+
+MENU_COMMAND = StackInserter

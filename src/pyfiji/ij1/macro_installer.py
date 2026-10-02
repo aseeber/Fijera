@@ -51,12 +51,21 @@ reachable from a click on `Install...`; none of them is reachable from
 `install_startup_macro_set`, which is why the marker arrives with the row rather than with
 the class.
 
-* **A modal message box, twice.** `showDialog:391-393` refuses a file whose name does not end
-  `.txt` or `.ijm`, and `install:188-190` reports a keyboard shortcut already in use. Both are
-  `IJ.showMessage`, which `ij.py`'s own ruling calls *"a raw modal `java.awt.Dialog`"* with no
-  stand-in here, and `ij.IJ.error` is not it — `error` aborts the macro where `showMessage`
-  does not. `NOT_TRANSCRIBED["message"]` is the first; the second is inside `install` and is
-  named here only.
+* ~~**A modal message box, twice.**~~ **Once, and it is not the box.**
+  [#509](https://github.com/aseeber/PyFiji/issues/509) built `IJ.showMessage`, so
+  `showDialog:391-393` is transcribed — it refuses a file whose name does not end `.txt` or
+  `.ijm` the way ij1 does, with a notice and a `return None`. The entry used to say both sites
+  were `IJ.showMessage`, *"which `ij.py`'s own ruling calls a raw modal `java.awt.Dialog` with
+  no stand-in here"*; that ruling is about `ij.gui.MessageDialog` and the method has an
+  `ij==null` arm the class cannot have. The `IJ.error` half stands and is why neither site
+  could be redirected: `error` aborts the macro and `showMessage` does not.
+
+  **`install:188-190` is still a named absence and the box was never its reason.** The notice
+  is guarded on `shortcutsInUse != null`, and `shortcutsInUse` is the string
+  `installTool`/`install` accumulate at `:373-380` when a shortcut loses to an existing entry
+  — which `macro_installer.py:628` **returns** on without collecting. So the arm is absent
+  because nothing here builds its argument, not because nothing here can show it, and the
+  entry had the two sites filed under one cause for eight tickets because they shared a call.
 * **The anonymous-name fallback**, `install:191-206`: a file that declares no macro and no
   tool gets **one** row named after the file with its extension stripped. `install`'s own
   docstring has said since #65 that this arm needs `fileName`, *"which `installFile` sets and
@@ -84,7 +93,7 @@ import io
 import re
 
 from pyfiji.ij1 import menus
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.ij import IJ
 
 #: `MacroInstaller.MACROS_MENU_COMMANDS`, `:22` — *"number of commands in Plugins>Macros
 #: submenu"*. **Exactly the size of `IJ_Props.txt`'s `macros` family**: `macros01` through
@@ -629,15 +638,16 @@ def add_shortcut(name):
     menus.shortcuts()[code] = COMMAND_PREFIX + name                  # :381
 
 
-NOT_TRANSCRIBED = {
-    "message": (
-        "a modal message box, which Install... needs on a file whose name ends in neither "
-        "\".txt\" nor \".ijm\": MacroInstaller.java:391-393 is "
-        "IJ.showMessage(\"Macro Installer\", \"File name must end with \\\".txt\\\" or "
-        "\\\".ijm\\\" .\") and then a return, so the row has to say no and carry on. "
-        "ij.gui.MessageDialog is a raw modal java.awt.Dialog (ij.py's showMessage ruling) "
-        "and IJ.error is not it, because error aborts the macro where showMessage does not"),
-}
+#: `showDialog`'s bad-extension notice, `MacroInstaller.java:392` — **and the title is not
+#: `DIALOG_TITLE`.** The `OpenDialog` two lines up is captioned `Install Macros` and this box
+#: is captioned `Macro Installer`, which is the class's name with a space; one method, two
+#: captions, and ij1 spells both literally. The body's lone space before the full stop is
+#: ij1's too (`"...\\".ijm\\" ."`), kept because a transcription that tidied it would change
+#: what a windowed run shows. Named as of
+#: [#509](https://github.com/aseeber/PyFiji/issues/509), which replaced
+#: `NOT_TRANSCRIBED["message"]` with the call it was describing.
+MESSAGE_TITLE = "Macro Installer"
+BAD_EXTENSION_MESSAGE = 'File name must end with ".txt" or ".ijm" .'
 
 
 def show_dialog():
@@ -669,10 +679,13 @@ def show_dialog():
     application's idea of the last directory moved by a cancel. ij1 returns before the
     directory read on a cancel, so it does not.
 
-    The bad-extension arm refuses by name rather than being dropped —
-    `contrast_enhancer.NOT_TRANSCRIBED["message"]`'s shape, and a raise at the site rather
-    than an entry in `MENU_GAPS`, which would price the whole row at a dialog it needs only
-    when somebody picks the wrong file.
+    **The bad-extension arm is transcribed as of
+    [#509](https://github.com/aseeber/PyFiji/issues/509)**, and it used to read *"refuses by
+    name rather than being dropped — `contrast_enhancer.NOT_TRANSCRIBED['message']`'s shape,
+    and a raise at the site rather than an entry in `MENU_GAPS`, which would price the whole
+    row at a dialog it needs only when somebody picks the wrong file."* The last clause is why
+    this landing cost the row nothing: the refusal was never in a gap table, so building
+    `ij.show_message` turned it into `:392` and `:393` with no declaration to move.
     """
     from pyfiji.ij1 import open_dialog
 
@@ -687,8 +700,8 @@ def show_dialog():
         return None                                                  # :389
     directory = od.get_directory()                                   # :390
     if not name.endswith(MACRO_EXTENSIONS):                          # :391
-        # `:392` — `IJ.showMessage("Macro Installer", ...)`, then `:393`'s `return null`.
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['message']} yet")
+        IJ.show_message(MESSAGE_TITLE, BAD_EXTENSION_MESSAGE)        # :392
+        return None                                                  # :393
     _file_name = name                                                # :395
     _default_dir = directory                                         # :396
     return directory + name                                          # :397

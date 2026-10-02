@@ -615,11 +615,19 @@ def test_first_match_wins_when_two_patterns_do_compete():
 
 
 def test_an_undeclared_mechanism_makes_the_pane_red_and_names_the_row(monkeypatch):
-    """The guard's own sentence, not just the exit status — see `_queue_findings`."""
+    """The guard's own sentence, not just the exit status — see `_queue_findings`.
+
+    The row it names is whichever label `live_refusals()` reports first, so this assertion is
+    derived rather than typed: it was `About This Submenu...` until
+    [#509](https://github.com/aseeber/PyFiji/issues/509) landed that row, and a test that had
+    spelled the label would have gone red for the wrong reason.
+    """
     failures, printed = _queue_findings(
         monkeypatch, MECHANISM_NAMES=(("ij.io.SaveDialog", r"ij\.io\.SaveDialog"),))
     assert failures == 1
-    assert "does not" in printed and "About This Submenu..." in printed
+    assert "does not" in printed
+    assert any(label in printed for label in cs.live_refusals()), (
+        "the guard names a row, and the row is one that is actually refusing")
 
 
 def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch):
@@ -1663,7 +1671,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # loop, and `Measure Overlay` re-files onto `ImageStatistics.getCentroid` — a mechanism
     # it had been queued *past*, because `OverlayCommands.java:83` guards the `IJ.run(imp,
     # "Measure", "")` its filing was read off and the recorded precondition fails the guard.
-    assert sum(counts) == len(live) == 104, (
+    #
+    # **104 -> 98 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, six labels at
+    # once and the largest fall this figure has had. All six **run**, none re-files, and the
+    # six came out from under *two* names rather than one: `a modal message box` 4 -> 1 and
+    # `ij.gui.ProfilePlot` 5 -> 2. One method did both, which is the ticket's finding — three
+    # of the `ProfilePlot` labels reach `GelAnalyzer.show` before they reach anything that
+    # wants a plot, and `gel_analyzer.py`'s own first paragraph had said so for ten tickets
+    # while its `MENU_GAPS` said otherwise.
+    assert sum(counts) == len(live) == 98, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1911,7 +1927,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # apart); this one cites a *dispatch*, which is the first time the rule *the file where
     # the arm stops* has had more than one answer at once and the honest reading is that it
     # has four.
-    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Opener.java",
+    #
+    # **[#509](https://github.com/aseeber/PyFiji/issues/509) is one out and none in**, which
+    # no earlier entry here has been. `GelAnalyzer.java` **leaves**: all three of its
+    # remaining sentences cited it, and all three rows ran when `IJ.showMessage` landed,
+    # because each of them reaches `show` before it reaches the plotter its sentence named.
+    # So a file leaves this set without any sentence being rewritten — the rows simply stopped
+    # being rows in the queue. `SimpleCommands.java` stays, on twelve other sentences.
+    assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "AVI_Reader.java", "Prefs.java",
                        "Editor.java", "TextPanel.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",

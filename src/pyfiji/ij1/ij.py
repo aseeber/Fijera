@@ -84,6 +84,47 @@ URL2 = "http://imagej.net/ij"
 RESULTS_WINDOW_WIDTH = 400
 RESULTS_WINDOW_HEIGHT = 250
 
+#: `IJ.showMessage(String)`'s caption, `IJ.java:795` — the one-argument overload passes the
+#: literal `"Message"` and there is no other way to reach that title. Named rather than
+#: inlined because it is the *only* statement of it in ij1's tree, and because the two-argument
+#: overload below drops the caption entirely on the arm PyFiji takes, so a reader of
+#: `show_message`'s `print` has no other place to find out what a windowed run would have
+#: captioned. [#509](https://github.com/aseeber/PyFiji/issues/509).
+MESSAGE_TITLE = "Message"
+
+#: Python has no overloads, so the one-argument `showMessage(String)` and the two-argument
+#: `showMessage(String, String)` share one `def` and this sentinel tells them apart. **Not
+#: `None`**, which is a value both overloads can legitimately carry: `MessageDialog.java:16`
+#: is `if (message==null) message = ""`, so ij1 accepts a null message and `:806`'s
+#: `msg!=null` guard exists precisely because one can arrive. A `msg=None` default would have
+#: made `showMessage(title, null)` unspellable and read as the one-argument form.
+_ONE_ARGUMENT = object()
+
+#: The mechanism `show_message`'s `ij!=null` arm still owes, in one sentence. It is the
+#: sentence four modules used to spell for themselves at five sites — see
+#: `docs/wayfinder/the-headless-message-box.md` §3 — and it is worded to match
+#: `command_survey.MECHANISM_NAMES`' *"a modal message box"* entry, which `next_image_opener`'s
+#: `MENU_GAPS` is now the only live row behind.
+#:
+#: **It must not name the method `show_message` transcribes, and that is a rule rather than a
+#: preference.** `tools/claim_audit.py` lifts dotted names out of refusal sentences and
+#: reports the ones it cannot adjudicate, so a sentence naming a method this file *builds*
+#: would land on its residue list and read as a row waiting for something that is already
+#: here — the one claim that tool's whole rule exists to forbid. The sentence therefore names
+#: the two absent classes and cites the arm by line number.
+#:
+#: **And this comment cannot spell it either**, which cost a draft: the first version of these
+#: lines explained the rule by quoting the forbidden sentence, and `claim_audit` read the
+#: explanation as the defect. #507 recorded the same thing one tool over — *"a document
+#: explaining a prose-sweep false positive is inside the prose sweep"* — and the ralph prompt
+#: warns about it in general. A sweep over committed prose does not know which file is the
+#: argument and which is the subject.
+MESSAGE_BOX_SENTENCE = (
+    "modal message box: ij.gui.MessageDialog and ij.gui.HTMLDialog are raw modal "
+    "java.awt.Dialogs with nothing here to draw them. This is the ij!=null arm at "
+    "IJ.java:805-816; the else at :817 is a console print and is the arm a headless "
+    "PyFiji takes")
+
 #: `File.separator` on the branch ADR 0001 pins. `ntpath.sep` rather than `os.sep`
 #: so the rule is the Windows one wherever this runs, which matters because the tests
 #: assert a path shape and a POSIX CI box would otherwise assert a different one.
@@ -1043,12 +1084,20 @@ class Ij:
 
     # -- the Results window's panel, IJ.java:548-552, 629-640, 730-739 ----
     def _has_application(self):
-        """`ij != null` as `getTextPanel:731` and `setColumnHeadings:630` mean it.
+        """`ij != null` as `getTextPanel:731`, `setColumnHeadings:630`, `write:540` and
+        `showMessage:805` mean it.
 
         A method on the class rather than a module function so that a test can say what it
-        is asking: the two call sites above read it as *"is there somewhere to put a window"*,
+        is asking: the four call sites read it as *"is there somewhere to put a window"*,
         and `get_text_panel`'s docstring is where that reading is argued against the other one
         ij1 makes of the same expression.
+
+        **The fourth caller is the one that makes the reading checkable from ij1's side.**
+        The three `textPanel` sites all spell `textPanel==null && ij!=null`, where the second
+        conjunct could be read as doing nothing the first does not — but `showMessage:810`
+        passes `ij` *as the dialog's parent `Frame`*, so there the expression is asking about
+        the application and about nothing else. `show_message`'s docstring carries that
+        argument; this sentence is here so a reader arriving from the other three finds it.
         """
         from . import text_window
 
@@ -1241,6 +1290,98 @@ class Ij:
             return None
         return window
 
+    # -- IJ.showMessage, IJ.java:794-818 ----------------------------------
+    def show_message(self, title, msg=_ONE_ARGUMENT):
+        """showMessage, IJ.java:794-818 — **and its `else` is the arm a headless port takes**.
+
+            public static void showMessage(String msg) {            // :794-796
+                showMessage("Message", msg);
+            }
+
+            public static void showMessage(String title, String msg) {   // :804-818
+                if (ij!=null) {
+                    if (msg!=null && (msg.startsWith("<html>")||msg.startsWith("<HTML>"))) {
+                        HTMLDialog hd = new HTMLDialog(title, msg);
+                        if (isMacro() && hd.escapePressed())
+                            throw new RuntimeException(Macro.MACRO_CANCELED);
+                    } else {
+                        MessageDialog md = new MessageDialog(ij, title, msg);
+                        if (isMacro() && md.escapePressed())
+                            throw new RuntimeException(Macro.MACRO_CANCELED);
+                    }
+                    IJ.wait(25); // fix GenericDialog non-editable text field
+                } else
+                    System.out.println(msg);
+            }
+
+        **ij1's own javadoc at `:803` is the ruling**: *"Writes to the Java console if ImageJ
+        is not present."* The `else` is not a degradation and not a fallback — it is the
+        documented contract of the two-argument overload, and PyFiji's state is the state it
+        names. That is the same reading [#508](https://github.com/aseeber/PyFiji/issues/508)
+        took for `write` (`:539-546`) and `set_column_headings` (`:629-634`) one screen up,
+        and it is why three rows that had been queued behind a window for four tickets run
+        here without one being built.
+
+        **`ij!=null` is `_has_application`'s question and not `get_image`'s.** #493's rule is
+        that the conjunct is read per site by *what it is asking*, and `:810` answers it by
+        itself: `new MessageDialog(ij, title, msg)` passes `ij` as the dialog's **parent
+        `Frame`**. So the test is *"is there an application to hang a modal window off"* —
+        `get_text_panel`'s reading exactly, and not `get_image:1810`'s literal null, which is
+        ij1's *"am I a headless helper"* and is a declared divergence there.
+
+        **What the `ij!=null` arm still owes, and why the raise is here rather than at the
+        callers.** `ij.gui.MessageDialog` is a raw modal `java.awt.Dialog` (`MessageDialog.
+        java:8-49`: a `MultiLineLabel` in a `FlowLayout` panel, an `OK` button, `pack()`,
+        `GUI.centerOnImageJScreen`, `show()`), and `ij.gui.HTMLDialog` is a second one. Both
+        are genuinely absent. Before this they were refused at **thirteen** `IJ.showMessage`
+        call sites across **seven** modules, each spelling its own sentence; now the refusal is
+        at the one statement that would build the dialog, which is `claim_audit`'s
+        declared-residue shape and is what lets the callers be transcriptions rather than stubs.
+
+        **Thirteen is derived and the first number written here was eleven.** Those seven
+        modules hold **fifteen** `IJ.showMessage` call sites in ij1; two are not paid and are
+        named rather than netted — `GelAnalyzer.java:534`, inside the package-private
+        `PlotsCanvas` nothing can construct, and `MacroInstaller.java:189`, guarded on a
+        `shortcutsInUse` string `macro_installer` returns on without collecting. The thirteen
+        reach this method through **ten** statements, because `stack_inserter._notice` and
+        `gel_analyzer.show` each serve several arms. `simple_commands.py:137` records #289
+        finding *"each of the eleven sites"* where the tree held fifteen; this paragraph is
+        that defect caught by counting instead of by the next ticket.
+
+        **The macro fork costs nothing and is still not a suppression.** The only
+        macro-specific lines are `:808-809` and `:812-813`, which turn an *Escape press* into
+        `Macro.MACRO_CANCELED` — so unlike `GenericDialog.showDialog`, which disposes without
+        showing under macro options (`:1509-1512`), this one **shows the box under a macro
+        too**. The reference cells were therefore recorded with the box on screen; see
+        `docs/wayfinder/the-headless-message-box.md` for what each of the four `dlg=` terms
+        turns out to say. Both lines sit inside the `ij!=null` arm, as does `:816`'s
+        `IJ.wait(25)`, so neither is reachable from the arm this port takes — named here
+        rather than written, because a transcription of an unreachable statement is a claim
+        no test can tell from its absence.
+
+        **The `else` prints `msg` and not `title`.** `System.out.println(msg)` — the caption
+        is dropped, which is the one place a headless run loses something a windowed one
+        shows. Transcribed rather than improved: a port that printed `"Stack Inserter: The
+        source and destination must be different."` would be inventing a line ij1 does not
+        write, and `stack_inserter.MESSAGE_TITLE`'s whole reason for existing is that the
+        reference's `dlg=` term is the only place that title is observable at all.
+        """
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if msg is _ONE_ARGUMENT:                                # :794-796
+            title, msg = MESSAGE_TITLE, title
+        if self._has_application():                             # :805
+            html = msg is not None and (
+                msg.startswith("<html>") or msg.startswith("<HTML>"))   # :806
+            raise NotTranscribed(
+                f"PyFiji has no {MESSAGE_BOX_SENTENCE} yet — "
+                f"IJ.java:{807 if html else 811} would build "
+                f"{'ij.gui.HTMLDialog' if html else 'ij.gui.MessageDialog'}"
+                f"({title!r}, {msg!r})")
+            # `:808-809` / `:812-813`'s escape-to-MACRO_CANCELED and `:816`'s IJ.wait(25)
+            # are below the raise and are named in the docstring rather than written.
+        print(msg)                                              # :817
+
     # -- IJ.log, IJ.java:405 ----------------------------------------------
     def log(self, s):
         self.logs.append(s)
@@ -1342,9 +1483,16 @@ class Ij:
         version of it — and the reading was wrong in the same way #145's was: the thing
         named as a missing mechanism is `GenericDialog`, whose OK and Cancel buttons are
         the two buttons in question. `ij.gui.MessageDialog` (`IJ.showMessage`) is a raw
-        modal `java.awt.Dialog` and genuinely has no stand-in here; **this** one is not
-        that class and never was. Found while resolving
-        [#167](https://github.com/aseeber/PyFiji/issues/167).
+        modal `java.awt.Dialog`; **this** one is not that class and never was. Found while
+        resolving [#167](https://github.com/aseeber/PyFiji/issues/167).
+
+        **~~and genuinely has no stand-in here~~** — that clause was right about the class
+        and wrong about the method, and
+        [#509](https://github.com/aseeber/PyFiji/issues/509) is where the difference showed
+        up: `showMessage` has an `ij==null` arm (`IJ.java:816-817`) that `showMessageWithCancel`
+        has not, so the *dialog* is still absent while the *method* is built and three rows
+        that had been queued behind it run. `show_message` above is that transcription, and
+        the five sites which used to spell this clause for themselves now reach its one raise.
 
         **Which answer a macro gives, asked once and recorded here** — #144's rule, and
         it is ij1's own fork rather than a suppression PyFiji invented. Under macro

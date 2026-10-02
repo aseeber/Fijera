@@ -1520,22 +1520,34 @@ def test_a_cancelled_dialog_installs_nothing_and_moves_neither_static(tmp_path, 
     assert menus.macro_names() == []
 
 
-def test_a_file_the_dialog_returns_with_the_wrong_extension_refuses_by_name(monkeypatch):
-    """`showDialog:391-393` — `IJ.showMessage` and a return, and PyFiji has no message box.
+def test_a_file_the_dialog_returns_with_the_wrong_extension_says_so_and_returns(monkeypatch,
+                                                                                capsys):
+    """`showDialog:391-393` — `IJ.showMessage` and a `return null`, both transcribed.
 
-    A raise at the site rather than an entry in `MENU_GAPS`, which would price the whole row
-    at a dialog it needs only when somebody picks the wrong file —
-    `contrast_enhancer.NOT_TRANSCRIBED["message"]`'s shape. The row therefore classifies as
-    `runs` and this arm is what `silent_arms.ROW_EXPOSURE` counts.
+    **It raised until [#509](https://github.com/aseeber/PyFiji/issues/509)**, and the clause
+    that put the raise at the site rather than in `MENU_GAPS` — *"which would price the whole
+    row at a dialog it needs only when somebody picks the wrong file"* — is why the landing
+    cost this row nothing: there was no declaration to move. What was wrong was the sentence,
+    which said PyFiji has no message box over a method whose `ij==null` arm is
+    `System.out.println(msg)` (`IJ.java:816-817`).
+
+    **The `return None` is the half a raise could not distinguish**, and it is what this test
+    now grades: `:393` returns null, so a caller gets no path and installs nothing. A notice
+    that carried on would have handed `install` a `.rtf` file.
     """
     monkeypatch.setattr(open_dialog, "show_listener",
                         lambda title, path, name: ("C:\\x\\", "notes.rtf"))
-    with pytest.raises(NotTranscribed) as caught:
-        macro_installer.show_dialog()
-    assert macro_installer.NOT_TRANSCRIBED["message"] in str(caught.value)
-    assert "modal message box" in macro_installer.NOT_TRANSCRIBED["message"]
+    assert macro_installer.show_dialog() is None                     # :393
+    assert capsys.readouterr().out == macro_installer.BAD_EXTENSION_MESSAGE + "\n"
+    assert macro_installer.MESSAGE_TITLE not in macro_installer.BAD_EXTENSION_MESSAGE
+    # `:392`'s caption is **not** `:387`'s. One method, two captions, both ij1's literals.
+    assert macro_installer.MESSAGE_TITLE != macro_installer.DIALOG_TITLE
+    assert not hasattr(macro_installer, "NOT_TRANSCRIBED"), "#509 built its one entry"
+    # The two extensions the guard tests are the two the message names — ij1 spells them
+    # twice and `MACRO_EXTENSIONS` is the one place the *guard*'s pair lives, so a drift
+    # between the test and the notice shows up here rather than on somebody's console.
     for extension in macro_installer.MACRO_EXTENSIONS:
-        assert extension in macro_installer.NOT_TRANSCRIBED["message"]
+        assert extension in macro_installer.BAD_EXTENSION_MESSAGE
 
 
 def test_the_dialog_remembers_where_it_was_and_what_was_chosen(tmp_path, monkeypatch):

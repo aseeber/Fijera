@@ -97,7 +97,7 @@ import math
 import numpy as np
 
 from pyfiji.ij1 import image_processor, spline_fitter
-from pyfiji.ij1.ij import d2s
+from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.lut import NAME_KEY, Lut
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
@@ -159,14 +159,23 @@ PANEL_ABSENT = (
     "ij.gui.ColorChooser under the pointer (:200-226) -- and ColorChooser.getColor reaches "
     "gd.addPanel itself at ColorChooser.java:45, so the grid and the picker are one mechanism")
 
-#: The three guards, which neither ADR 0014 specimen reaches. `IJ.showMessage` is a raw modal
-#: `java.awt.Dialog` with no stand-in here and `IJ.error` is not it, because `error` aborts the
-#: macro where `showMessage` does not — `ij.py`'s ruling, `contrast_enhancer.py`'s wording.
-MESSAGE_ABSENT = (
-    "a modal message box for IJ.showMessage, which LUT_Editor reaches three times "
-    "(:22 no image, :27 an RGB image, :37 a LUT that is not 256 entries long) and which "
-    "neither ADR 0014 specimen reaches: both are single-channel grey stacks with a 256-entry "
-    "palette")
+# **`MESSAGE_ABSENT` is gone**, removed by
+# [#509](https://github.com/aseeber/PyFiji/issues/509). The three guards — `:22` no image,
+# `:27` an RGB image, `:37` a LUT that is not 256 entries long — are transcribed, and this
+# module is the one in that ticket's sweep where the correction is largest, because it had
+# **three** sites behind one sentence:
+#
+#     a modal message box for IJ.showMessage, which LUT_Editor reaches three times (:22 no
+#     image, :27 an RGB image, :37 a LUT that is not 256 entries long) and which neither ADR
+#     0014 specimen reaches: both are single-channel grey stacks with a 256-entry palette
+#
+# Its comment added *"`IJ.showMessage` is a raw modal `java.awt.Dialog` with no stand-in here
+# ... `ij.py`'s ruling, `contrast_enhancer.py`'s wording"*, and that is the whole defect in one
+# line: a ruling about `ij.gui.MessageDialog` was quoted as a ruling about `IJ.showMessage`,
+# and then **quoted again from a module that had quoted it**, so one misreading reached three
+# raise sites through two hops. The `IJ.error` half is untouched and is still why none of the
+# three could be redirected. The last clause — that neither specimen reaches any of them —
+# stands, and is why this correction moves no reference cell.
 
 
 def default_scale_method() -> str:
@@ -582,17 +591,20 @@ class LUT_Editor:                                     # noqa: N801 — ij1's own
         difference between a null answer this method handles and one that ends the JVM.
         """
         imp = WindowManager.current_image                 # :20
-        if imp is None:                                   # :21-24
-            raise NotTranscribed(f"PyFiji has no {MESSAGE_ABSENT} yet: {NO_IMAGES!r}")
+        if imp is None:                                   # :21
+            IJ.show_message(TITLE, NO_IMAGES)             # :22
+            return                                        # :23
         bit_depth = imp.bit_depth()                       # :25
-        if bit_depth == 24:                               # :26-29
-            raise NotTranscribed(f"PyFiji has no {MESSAGE_ABSENT} yet: {RGB_MESSAGE!r}")
+        if bit_depth == 24:                               # :26
+            IJ.show_message(TITLE, RGB_MESSAGE)           # :27
+            return                                        # :28
         if bit_depth != 8:                                # :30
             imp.reset_min_and_max()                       # :31
             imp.update_and_draw()                         # :32
         panel = ColorPanel(imp)                           # :35
-        if panel.get_map_size() != 256:                   # :36-39
-            raise NotTranscribed(f"PyFiji has no {MESSAGE_ABSENT} yet: {MAP_SIZE_MESSAGE!r}")
+        if panel.get_map_size() != 256:                   # :36
+            IJ.show_message(TITLE, MAP_SIZE_MESSAGE)      # :37
+            return                                        # :38
         # `:40`'s `Recorder.suspendRecording()` — see the module docstring: there is nothing
         # to suspend, and `ij1/recorder.py` already names the pair among its absences.
         from pyfiji.ij1.generic_dialog import GenericDialog

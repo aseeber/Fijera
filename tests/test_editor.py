@@ -906,7 +906,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # three labels; `Measure` ran on it and the other two re-filed, so the queue fell by one
     # while the vocabulary below grew by one — the two pins moving in opposite directions for
     # the second ticket running and for opposite reasons, which the pin below records.
-    assert len(live) == 104
+    # **98 since [#509](https://github.com/aseeber/PyFiji/issues/509)**, six fewer and a
+    # seventh consecutive landing this class is not in -- and the largest fall this figure has
+    # recorded. `IJ.showMessage` gated six labels under *two* names, and all six ran rather
+    # than re-filing: `a modal message box` 4 -> 1, `ij.gui.ProfilePlot` 5 -> 2. The
+    # vocabulary below does not move at all this time, which is a third shape for the pair --
+    # #507 and #508 moved them in opposite directions, and here one moves and the other does
+    # not, because nothing was declared and nothing was retired.
+    assert len(live) == 98
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -984,9 +991,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # module in `src/pyfiji` to arrive with neither a `raise NotTranscribed` nor an ij1
     # source behind it. Both refusal pins stayed where they were on that landing, which
     # had not happened before: see that ledger's own entry.
+    # **262/292/94 since [#509](https://github.com/aseeber/PyFiji/issues/509)**, and it is
+    # the first entry where both refusal pins fall while `MODULES` holds. Eleven call sites
+    # stopped refusing and the two numbers moved by 3 and 3, because five of the eleven
+    # declined by *calling* a helper rather than raising and three sat in `def`s that kept
+    # other raises -- which is exactly the blind spot the #327 ledger entry predicted, seen
+    # for the first time from the paying side. `tools/port_barrier.py` has the arithmetic.
     assert port_barrier.MODULES == 262
-    assert port_barrier.REFUSING_DEFS == 295
-    assert port_barrier.WHOLE_BODY_REFUSALS == 97
+    assert port_barrier.REFUSING_DEFS == 292
+    assert port_barrier.WHOLE_BODY_REFUSALS == 94
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1020,7 +1033,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # heading. The agreement with the queue is a coincidence of units this time and the ledger
     # says so: this bound counts labels, `BACKLOG_ROWS` counts rows, and `Measure` is one label
     # at two paths, so the backlog fell by two.
-    assert silent_arms.ROW_EXPOSURE == 153
+    # **158 since [#509](https://github.com/aseeber/PyFiji/issues/509)**, +5 against a queue
+    # that fell by **6** -- the widest the two have ever disagreed, and not the unit split the
+    # paragraph above is about: all six labels are one label at one path. The missing one is
+    # `Insert...`, whose module's only named absence *was* the refusal sentence, so
+    # `stack_inserter` left the corpus and took its row's exposure with it. The other five sit
+    # on `simple_commands` and `gel_analyzer`, which keep theirs.
+    assert silent_arms.ROW_EXPOSURE == 158
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
