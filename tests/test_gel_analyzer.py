@@ -930,7 +930,19 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     #
     # One ticket, four arrivals, three reasons, and a fifth row that is the only one here the
     # serialiser can read whole. Read the split rather than the total.
-    assert len(unanswerable) == 86, "built rows with an unanswerable key in their cell"
+    # **86 -> 87 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, one arrival and
+    # a reason this list has had before only from the other side: `File > Save` started
+    # running, and its whole observable is `files=` plus `img.chg`. `files` is not in
+    # `command_survey.PRODUCED`, so the row lands here the moment it runs -- a built row whose
+    # cell no whole-cell comparison can read.
+    #
+    # **And it is the first arrival whose key the port could now answer.** #517 made the
+    # staged working directory Fiji's own bytes, so a `files=` term is derivable where it was
+    # not; what keeps the row here is that nobody has put the key in `PRODUCED`, which moves
+    # every row's observable and is its own measurement. So this entry records a blindness
+    # that has stopped being necessary rather than one that is -- which the docstring's rule
+    # does not distinguish, and should be read here rather than inferred from the total.
+    assert len(unanswerable) == 87, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this

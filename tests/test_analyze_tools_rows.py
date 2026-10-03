@@ -399,7 +399,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # that could plausibly have touched them: all five names are `ij.measure.ResultsTable`
     # and `ij.io.Opener`, and `Analyze > Tools` is where the Results table lives. It did not,
     # because what these three wait on is a `PlugInFrame` window and not a table.
-    assert len(cs.MECHANISM_NAMES) == 42
+    # **42 -> 39 with [#517](https://github.com/aseeber/PyFiji/issues/517)**: `IJ.saveAs`
+    # retired by **building** it, and `ij.plugin.JpegWriter` and `ij.plugin.PNG_Writer`
+    # retired by **re-filing** onto an entry that was already here (`ImagePlus.flatten`) —
+    # the first two names this table has lost that way, and the first movement of this pin
+    # that is purely negative. Still none of this submenu's three, for the eighth time, and
+    # this one could not have touched them under any reading: all three names are
+    # `File > Save` and `File > Save As`.
+    assert len(cs.MECHANISM_NAMES) == 39
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

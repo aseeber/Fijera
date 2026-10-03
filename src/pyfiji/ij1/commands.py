@@ -118,37 +118,20 @@ from pyfiji.ij1.window_manager import WindowManager
 #: menu row, reached only from a macro, and its two lines (`:39-40`) are `IJ.getInstance()`
 #: and `toFront()` — the same absence `tab` names, with nothing to hang it on.
 NOT_TRANSCRIBED = {
-    # **Re-aimed by [#507](https://github.com/aseeber/PyFiji/issues/507), and the clause it
-    # was re-aimed on was already in the old sentence.** This named a two-line overwrite
-    # prompt at `FileSaver.java:55` and listed `IJ.saveAs` beside it as a second absence.
-    # `FileSaver.java:53` guards the whole prompt block with `if (!IJ.isMacro())`, and
-    # `IJ.isMacro()` is `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`)
-    # where `macroRunning` is the bracket `IJ.run` sets around itself (`:324-327`) — which is
-    # the door `tools/command_effects.js` drove every row through. So the prompt was never on
-    # the arm `command-effects.tsv:69` measured, and the 6 ms and 14 ms that row recorded are
-    # a save with no dialog in it. Both committed specimens are stacks (`64x64x17`, `96x64x16`),
-    # so `:64`'s `getStackSize()>1` is true on both and `:65`'s single-image resave is not the
-    # arm either: the whole of what this row waits on is `:63`.
+    # **`save` left this table with [#517](https://github.com/aseeber/PyFiji/issues/517)**,
+    # the fourth of the seven #305 filed to land, and the sentence it left on was #507's
+    # re-aim rather than the one #305 wrote: `IJ.saveAs`, *"the format dispatcher File > Save
+    # hands every stack to at FileSaver.java:63"*. #517 built all sixteen of its arms
+    # (`ij.py`'s `save_as`), the thirteen that re-enter the command table included, because
+    # the sentence's own warning — a transcription of one arm *"would be naming a dispatcher
+    # after a single outcome"* — was an argument against building only what the row needed.
+    # The row's own arm is the first, into `IJ.saveAsTiff`, and `command-effects.tsv:69` is
+    # reproduced byte for byte on both specimens.
     #
-    # This is the second time #507 found a sentence describing a **click** on a cell taken
-    # from a macro, and the two were wrong in different ways: `AVI...`'s module raised one
-    # sentence while its `MENU_GAPS` declared another, and this one declared both absences in
-    # a single string and led with the unreachable one.
-    "save": ("IJ.saveAs, the format dispatcher File > Save hands every stack to at "
-             "FileSaver.java:63 and this port has no line of. IJ.java:2078-2150 is sixteen "
-             "arms on a lowercased format string: three return into an encoder and thirteen "
-             "rewrite the argument into a menu label and re-enter the command table through "
-             "run(imp, format, \"save=\"+path), so a transcription of the one arm this row "
-             "takes would be naming a dispatcher after a single outcome. That arm is the "
-             "first, :2087-2089, into IJ.saveAsTiff (:2155-2171) -- whose own body is "
-             "already here, saveAsTiffStack(path) at file_saver.py:224 and update_image_plus "
-             "at :934, which is where the cell's img.chg=1>0 comes from. Both committed "
-             "specimens are stacks, so :64's getStackSize()>1 is true on both and neither "
-             ":65's single-image resave nor :68's else is the measured arm. The overwrite "
-             "prompt at :53-59 is not the measured arm either and is no longer this "
-             "sentence: :53 is if (!IJ.isMacro()) and IJ.run sets macroRunning around itself "
-             "(IJ.java:324-327, :440-442), which is the door the effect reference drove. "
-             "ij1/file_saver.save declines the method whole"),
+    # The overwrite prompt at `:53-59` the sentence before #507's had named is now
+    # transcribed with its `if (!IJ.isMacro())` guard, so the clicked arm still meets an
+    # `ij.gui.MultiLineLabel` and the measured arm never reaches it.
+    #
     # **`revert` left this table with [#510](https://github.com/aseeber/PyFiji/issues/510)**,
     # which is the third of the seven #305 filed to land. Its sentence named
     # `ij.io.FileOpener` and, behind it, `ImagePlus.setImage(ImagePlus)` — *"the wholesale
@@ -303,9 +286,11 @@ class Commands:
             self.close()                                 # :28-29
         elif arg == "close-all":
             close_all()                                  # :30-31
+        elif arg == "save":
+            self.save()                                  # :32-33
         elif arg == "revert":
-            self.revert()                                # :32-33
-        elif arg in NOT_TRANSCRIBED:                     # :34-35, :41-47
+            self.revert()                                # :34-35
+        elif arg in NOT_TRANSCRIBED:                     # :41-47
             _refuse(arg)
         else:
             raise NotTranscribed(
@@ -471,6 +456,48 @@ class Commands:
         imp.close()                                      # :138
         # `:139-145` — the Recorder bracket. See the docstring.
 
+    def save(self):
+        """Commands.save, Commands.java:58-69 — `File ▸ Save`, and **the stack guard is the
+        whole of what this method adds to `FileSaver.save`**.
+
+            if (imp.getStackSize()>1) { imp.setIgnoreFlush(true);
+                                        new FileSaver(imp).save();
+                                        imp.setIgnoreFlush(false); }
+            else new FileSaver(imp).save();
+
+        Both arms call the same method. `setIgnoreFlush` is the difference, and it exists
+        because a resave of a stack re-reads every slice: without it, `ImagePlus.flush`
+        reached from inside the save would drop the very pixels the encoder is walking.
+
+        **`ImagePlus.ignoreFlush` is not transcribed and the arm is still correct**, because
+        PyFiji's `ImagePlus` holds its planes in one array and has no flush to suppress —
+        `test_the_stack_arm_and_the_single_image_arm_reach_the_same_save` asserts the two
+        arms agree rather than letting the guard look load-bearing. The day a flush lands,
+        this is where its suppression goes.
+
+        [#517](https://github.com/aseeber/PyFiji/issues/517)'s landing row: both ADR 0014
+        specimens are stacks, so `command-effects.tsv:69` was measured on the first arm.
+
+        **`FileSaver` is imported here and not at the top of the module**, and that is not
+        style: `file_saver` reaches `analyzer`, which reads `prefs.options` at import time, so
+        a module-level import would make *importing this file* serve that key from its default
+        — and `prefs.load()` afterwards raises `PrefsLoadedTooLate`. `executer`'s registry
+        imports every command module to build the table, so the whole port would inherit it.
+        `tests/test_import_url.py` is what caught it, three files away and on a preference this
+        row never reads.
+        """
+        from pyfiji.ij1.file_saver import FileSaver
+
+        imp = WindowManager.current_image                # :59
+        if imp is not None:                              # :60
+            if imp.stack_size() > 1:                     # :61
+                # `:62` and `:64` — `imp.setIgnoreFlush`. See the docstring.
+                FileSaver(imp).save()                    # :63
+            else:
+                FileSaver(imp).save()                    # :66
+        else:
+            IJ.no_image()                                # :68
+
     def revert(self):
         """Commands.revert, Commands.java:50-56 — four lines, and all of them are elsewhere.
 
@@ -529,7 +556,7 @@ class Commands:
 #: `hyper_stack_maker`, and `BUILT_LABELS` could not have told you either way. #370's own
 #: module inherits the sentence for an arm a **checkbox** selects — and unlike either arm
 #: named above, that one is reached by pressing OK.
-BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert")
+BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "Save")
 
 #: The three of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
 #: command table gives it. Registered under only those three for `converter.MENU_ROWS`' reason
@@ -558,6 +585,7 @@ MENU_ROWS = {
     "Close": "close",                                     # Menus.java:130 · Ctrl+W
     "Close All": "close-all",                             # Menus.java:131 · Ctrl+Shift+W
     "Revert": "revert",                                   # Menus.java:134 · Ctrl+Shift+R
+    "Save": "save",                                       # Menus.java:132 · Ctrl+S
 }
 MENU_COMMAND = Commands
 
@@ -583,7 +611,6 @@ MENU_COMMAND = Commands
 #: installer's* before it ever asks this table — the popup's items answer through
 #: `MacroInstaller` and not through `COMMANDS` — so one entry discharges both.
 MENU_GAPS = {
-    "Save": NOT_TRANSCRIBED["save"],
     "Quit": NOT_TRANSCRIBED["quit"],
     "Put Behind [tab]": NOT_TRANSCRIBED["tab"],
     "Startup Macros...": NOT_TRANSCRIBED["startup"],

@@ -1306,6 +1306,32 @@ class Roi:
         not move the selection the user can still see."""
         return replace(self)
 
+    def end_paste(self):
+        """`Roi.endPaste()`, Roi.java:1770-1777 — **two statements and both are provably
+        inert here**, which is why this is transcribed rather than refused.
+
+            if (clipboard!=null) { updatePaste(); clipboard = null;
+                                   Undo.setup(Undo.FILTER, imp); }
+            activeOverlayRoi = false;
+
+        The guard is `Roi.clipboard` (`:95`), the *floating* image `startPaste` parks on a
+        selection while `Edit ▸ Paste` is still live. PyFiji's `Roi` has no such field and
+        no `startPaste` to set one — `get_current_paste_mode`'s docstring is where that was
+        written down — so the block is unreachable and `updatePaste`'s `copyBits` is not an
+        absence this method hides.
+
+        The remaining statement writes `activeOverlayRoi`, and it is a **dead private
+        field**: `Roi.java:121` declares it and `:1776` is the only other mention of the
+        name anywhere in 1.54p, so nothing in ij1 can observe its value. Re-grepped rather
+        than read off this sentence by `test_end_paste_writes_a_field_ij1_never_reads`.
+
+        So `IJ.saveAs`'s `:2085-2086` really does nothing to a PyFiji selection, and that
+        is a measurement rather than an omission. It stops being one the day `Edit ▸ Paste`
+        lands, and that day this method is already in the right place.
+        """
+        return None
+
+
 def of_doubles(x, y, width, height, corner_diameter=0):
     """`Roi(double, double, double, double, int)`, Roi.java:183-188 — and its int parent.
 

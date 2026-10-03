@@ -663,7 +663,11 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     # raises. The loop is derived from `commands.NOT_TRANSCRIBED` rather than listed, which is
     # what the paragraph above asks of it: *"an arm that got built still fails here"* is only
     # true if the population is the table and not a tuple somebody keeps in step by hand.
-    assert set(commands.NOT_TRANSCRIBED) == {"save", "quit", "tab", "startup"}
+    # **`save` left it with [#517](https://github.com/aseeber/PyFiji/issues/517)**, the
+    # second arm of this class to be built out of the loop, and the paragraph above is why
+    # the set is derived: nothing here had to be edited for the arm to leave, only for this
+    # line to agree that it had.
+    assert set(commands.NOT_TRANSCRIBED) == {"quit", "tab", "startup"}
     for arg in commands.NOT_TRANSCRIBED:
         with pytest.raises(NotTranscribed, match="PyFiji has no ") as raised:
             Commands().run(arg)

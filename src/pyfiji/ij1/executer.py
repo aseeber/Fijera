@@ -105,6 +105,7 @@ import sys
 import threading
 import traceback
 
+from pyfiji.ij1 import macro
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -1861,6 +1862,76 @@ def run(label):
         return Executer(label).run()                    # :325-326
     finally:
         IJ.set_macro_running(False)                     # :327
+
+
+#: `IJ.previousThread` (`IJ.java:70`) — the static the thread-renaming guard at `:317`
+#: reads, so a thread is renamed `Run$_…` once and not once per command. Module-level
+#: because ij1's is static; nothing else reads it.
+_previous_thread = None
+
+
+def run_with_options(label, options, imp=None):
+    """`IJ.run(String, String)` (IJ.java:310-331) and `IJ.run(ImagePlus, String, String)`
+    (`:410-420`) — the entry point that carries a macro option string.
+
+    **One function for two ij1 overloads**, which is `do_command`'s arrangement above and
+    for its reason: the three-argument form is the two-argument one wrapped in a
+    temp-current-image save and restore, and splitting them here would give the saving two
+    places to be wrong. `imp=None` is the two-argument door exactly.
+
+    **What makes this a different function from `run` rather than a parameter on it.**
+    `run(label)` is `IJ.run(String)` reduced, and it sets no options, clears no abort flag
+    and renames no thread. A caller that set `Macro.setOptions` itself and then called
+    `run` — which is how every driven row in this tree's tests reaches a command — would
+    have its options cleared out from under it by `:315` if the two were merged. So they
+    are two doors, as they are in ij1.
+
+    **`Macro.setOptions(null)` at `:328` is a clear and not a restore**, so an options
+    string already in place when this is called does not come back afterwards. ij1's, kept:
+    `IJ.saveAs`'s thirteen re-entering arms are the callers that make it visible, and they
+    are each the *last* thing their own row does.
+
+    **`convert(command)` at `:322` is not transcribed and no row needs it.** It is a
+    thirty-entry rename table (`IJ.java:343-405`) mapping retired macro spellings onto
+    current labels. `IJ.saveAs` reaches this function with one of thirteen labels it
+    composed itself, and none of the thirteen is a key of that table —
+    `test_the_rename_table_is_identity_on_every_label_the_dispatcher_composes` re-greps the
+    pinned tree for the keys rather than taking this sentence's word for it. A caller
+    passing a retired spelling gets the unknown-label path, which is also what a 1.53
+    macro would have got.
+
+    **`testAbort()` at `:329` cannot throw here and the reason is measured, not assumed.**
+    It is `if (Macro.abort) abort()`, and `IJ.abort` (`:2477-2480`) throws only when
+    `(ij!=null || Interpreter.isBatchMode()) && macroInterpreter==null`. PyFiji has no
+    `ImageJ` instance — `ij1/commands.py`'s `quit` sentence is where that is written down —
+    and no `ij.macro.Interpreter`, which is a declared mechanism of its own, so **both
+    disjuncts of the guard are false** and the `RuntimeException` is unreachable. The flag
+    is therefore read for its own sake: `macro.abort`'s docstring says the same thing from
+    the other end. `:330`'s `macroInterpreter = null` is the interpreter's and is not here.
+    """
+    global _previous_thread
+
+    macro.reset_abort()                                 # IJ.java:314
+    thread = threading.current_thread()                 # :316
+    saved = None
+    if imp is not None:                                 # :412-414
+        saved = WindowManager.temp_current_image
+        WindowManager.set_temp_current_image(imp, thread)
+    macro.set_options(options, thread)                  # :315
+    if _previous_thread is None or thread is not _previous_thread:    # :317
+        if not thread.name.startswith("Run$_"):         # :319
+            thread.name = "Run$_" + thread.name         # :320
+    # `:322` — `convert(command)`. See the docstring.
+    _previous_thread = thread                           # :323
+    IJ.set_macro_running(True)                          # :324
+    try:
+        return Executer(label).run()                    # :325-326
+    finally:
+        IJ.set_macro_running(False)                     # :327
+        macro.set_options(None, thread)                 # :328
+        if imp is not None:                             # :415
+            WindowManager.set_temp_current_image(saved, thread)
+        # `:329` — `testAbort()`. Unreachable as a throw; see the docstring.
 
 
 def do_command(label, imp=None):

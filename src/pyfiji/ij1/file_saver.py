@@ -962,7 +962,7 @@ class FileSaver:
 
     # -- the ten formats that are not built --------------------------------
     def save(self) -> bool:
-        """FileSaver.save, FileSaver.java:42-69 — `File ▸ Save`, and **the two gaps moved**.
+        """FileSaver.save, FileSaver.java:42-69 — `File ▸ Save`, and **both gaps are gone**.
 
         Until [#482](https://github.com/aseeber/PyFiji/issues/482) this named a
         `GenericDialog` overwrite prompt (`:54-59`) and `ij.io.SaveDialog` beyond it. The
@@ -988,19 +988,59 @@ class FileSaver:
             takes lands on `IJ.saveAsTiff` whose own body is `save_as_tiff_stack` and
             `update_image_plus` right here.
 
-        Still refused **whole** rather than built down to the first gap, and the reason is
-        the same one it always was: the decision `:44-48` makes is four reads of a `FileInfo`
-        and is useless without a statement that writes. What changed is that the sentence can
-        now say which two statements those are.
+        [#517](https://github.com/aseeber/PyFiji/issues/517) built the dispatcher, so the
+        method runs whole. **`validName` is four reads and every one of them matters**:
+        the title has to still equal the original `FileInfo`'s file name (a `Save` after a
+        rename is a `Save As`), the format has to be TIFF (a resave never re-encodes a JPEG
+        as a JPEG), the directory has to be non-empty, and the `url` has to be empty — an
+        image fetched over HTTP has a `FileInfo` with a plausible directory and nowhere to
+        write back to.
+
+        **`f==null || !f.exists()` at `:50-51` is the one arm that looks redundant and is
+        not.** The `FileInfo` can name a file that was deleted between the open and the
+        save, and then this falls to `saveAsTiff()` — the *dialog* arm — rather than
+        silently recreating a file the user may have meant to be gone.
+
+        The overwrite prompt at `:53-59` is transcribed with its `if (!IJ.isMacro())` guard
+        intact, which is [#507](https://github.com/aseeber/PyFiji/issues/507)'s reading:
+        `IJ.isMacro()` is `macroRunning || Interpreter.getInstance()!=null`
+        (`IJ.java:440-442`) and `executer.run` sets `macroRunning` around itself, so every
+        driven row skips it and a click on an interactive session meets it. The block is
+        where the gap now is, and it is a `GenericDialog` with a two-line message — an
+        `ij.gui.MultiLineLabel`, refused in `generic_dialog.layout` — so the clicked arm
+        still raises and the macro arm does not. That is the same split
+        `ij1/avi_reader.py` carries, and `:53` is the line that decides it.
         """
-        raise NotTranscribed(
-            "FileSaver.save (FileSaver.java:42-69) is File ▸ Save's own logic: it resaves "
-            "in place when the title still matches the original FileInfo and otherwise "
-            "falls back to saveAsTiff(). #482 built the chooser under that fallback and "
-            "one statement is left on the arm anything measured — IJ.saveAs at :63, the "
-            "format dispatcher every stack takes. The overwrite prompt at :53-59 is behind "
-            "if (!IJ.isMacro()) and so is not on that arm at all (#507). Use "
-            "save_as_tiff(path)")
+        from pyfiji.ij1.generic_dialog import GenericDialog
+
+        ofi = None
+        if self.imp is not None:                                   # :44
+            ofi = self.imp.original_file_info()
+        valid_name = ofi is not None and self.imp.title == ofi.file_name   # :45
+        if (valid_name and ofi.file_format == fi_mod.TIFF          # :46
+                and ofi.directory is not None and ofi.directory != ""
+                and (ofi.url is None or ofi.url == "")):
+            self.name = self.imp.title                             # :47
+            self.directory = ofi.directory                         # :48
+            path = self.directory + self.name                      # :49
+            if not os.path.exists(path):                           # :50-52
+                return self.save_as_tiff()
+            if not IJ.is_macro():                                  # :53
+                gd = GenericDialog("Save as TIFF")                 # :54
+                gd.add_message(f'"{ofi.file_name}" already exists.\n'
+                               "Do you want to replace it?")       # :55
+                gd.ok_label = "Replace"                            # :56
+                gd.show_dialog()                                   # :57
+                if gd.was_canceled():                              # :58
+                    return False                                   # :59
+            IJ.show_status("Saving " + path)                       # :61
+            if self.imp.stack_size() > 1:                          # :62
+                IJ.save_as(self.imp, "tif", path)                  # :63
+                return True                                        # :64
+            else:
+                return self.save_as_tiff(path)                     # :66
+        else:
+            return self.save_as_tiff()                             # :68
 
 
 #: The `FileSaver` methods that write a format PyFiji does not encode, each with the ij1
@@ -1025,15 +1065,37 @@ class FileSaver:
 #: **Twelve fell to four with [#494](https://github.com/aseeber/PyFiji/issues/494)**, which
 #: built the six whose output is plain bytes — `saveAsRaw`, `saveAsRawStack`, `saveAsLut`,
 #: `saveAsText`, `saveAsBmp`, `saveAsPgm` and `saveAsFits`, seven methods over six labels.
-#: What is left is the four with a **compression codec** in the way and one packaging arm:
-#: `javax.imageio` for PNG, a GIF LZW encoder, a JPEG encoder and `java.util.zip`. Each of
-#: those four writes bytes no transcription can predict from ij1's source alone, which is the
-#: line #494 drew and the reason its own six could be taken together.
+#: What was left was called *the four with a compression codec in the way*, and
+#: [#517](https://github.com/aseeber/PyFiji/issues/517) measured that description and found
+#: it wrong about three of the four.
+#:
+#: **Three of these rows never reach a codec, because every arm of all three writers
+#: flattens first.** `PNG_Writer.java:59-60` takes `ImageIO.write(imp.flatten()…)` when the
+#: image has a visible overlay; `JpegWriter.java:49` sets `overlay` from the same test and
+#: `:59` is `img = imp.flatten().getImage()`; `GifWriter.java:46-48` flattens on the
+#: single-image arm and `:89` flattens *per slice* on the animated one. ADR 0014's fixed
+#: precondition carries `ovl=1:4,4,8,8`, so **all three measured cells were taken on a
+#: flattening arm**, and `ImagePlus.flatten` (`ImagePlus.java:3211-3243`) is not a codec at
+#: all: it builds an `ImageCanvas`, calls `ic2.paint(g)` into a `Graphics2D` over a
+#: `TYPE_INT_ARGB` `BufferedImage`, and hands the result back as a `ColorProcessor`. The
+#: bytes under these three cells are a *paint* before they are an encoding, which is why
+#: the names below changed and why the JDK-encoder question #517 was raised to settle turns
+#: out not to be what two of them are waiting on.
+#:
+#: **`Gif...` keeps a writer's name because its arm is ij1's own code and not the JDK's.**
+#: Both committed specimens are stacks (`GifWriter.java:45-46`'s `nSlices==1` is false), so
+#: the row takes `AnimatedGifEncoder2` — ij1's own LZW, 1,900 lines of the same file — with
+#: `ImageConverter.convertRGBtoIndexedColor(256)` and its median cut between the flatten and
+#: the encoder. `javax.imageio` is on the arm the row does *not* take.
+#:
+#: **`ZIP...` is the only one of the four that is really about the container, and its length
+#: is already reproducible.** See `_ZIP_MEASURED` below.
 _OTHER_FORMATS = {
     "save_as_gif": ("saveAsGif", ":359-363", "ij.plugin.GifWriter"),
-    "save_as_jpeg": ("saveAsJpeg", ":388-393", "ij.plugin.JpegWriter"),
-    "save_as_png": ("saveAsPng", ":446-450", "ij.plugin.PNG_Writer"),
-    "save_as_zip": ("saveAsZip", ":295-337", "java.util.zip.ZipOutputStream"),
+    "save_as_jpeg": ("saveAsJpeg", ":388-393", "ImagePlus.flatten"),
+    "save_as_png": ("saveAsPng", ":446-450", "ImagePlus.flatten"),
+    "save_as_zip": ("saveAsZip", ":295-337",
+                    "FileSaver.saveAsZip's ZipOutputStream wrap"),
     "serialize": ("serialize", ":233-261",
                   "nothing new — but it sets saveName, so the description gains a "
                   "name= line the two path arms never write"),
@@ -1068,6 +1130,84 @@ for _method in _GENERATED:
     _ij_name, _lines, _needs = _OTHER_FORMATS[_method]
     setattr(FileSaver, _method, _make_refusal(_method, _ij_name, _lines, _needs))
 del _method, _ij_name, _lines, _needs
+
+
+#: What [#517](https://github.com/aseeber/PyFiji/issues/517) measured about `ZIP...`, kept
+#: here because it is the one of the four refusals whose sentence states a *result* rather
+#: than a missing class, and a result with no derivation beside it goes stale silently.
+#:
+#: `FileSaver.saveAsZip` (`:295-337`) sets the same seven `FileInfo` fields `saveAsTiffStack`
+#: sets and runs the **same** `TiffEncoder` — over a `ZipOutputStream` instead of a
+#: `FileOutputStream`. PyFiji's `TiffEncoder` is byte-exact with ij1's: `o.tif` is 224 bytes
+#: digesting `ff14f723` from either side, and both ADR 0014 specimens round-trip to the
+#: sweep's own `s.tif` lengths and digests. So the entry's *content* is already here, and
+#: what `ZIP...` waits on is the container.
+#:
+#: **The container's length is reproduced on both specimens and its digest is not.** Python's
+#: `zlib` at `Z_DEFAULT_COMPRESSION` over the 72,503- and 199,355-byte entries deflates to
+#: 2,206 and 9,645 bytes, and `java.util.zip.ZipOutputStream`'s own framing for one DEFLATED
+#: entry of unknown size — a 30-byte local header plus the name, a 16-byte data descriptor,
+#: a 46-byte central record plus the name, and a 22-byte end record — puts 124 bytes around
+#: each. 2,330 and 9,769: `command-effects.tsv:74`'s two lengths, to the byte, from two
+#: independent inputs. Java's `Deflater` is zlib, so that agreement is expected rather than
+#: lucky, and it is the measurement that says so.
+#:
+#: **The digest is a clock reading.** `:323` is `zos.putNextEntry(new ZipEntry(name))` and
+#: never calls `setTime`, so `ZipOutputStream.putNextEntry` stamps the entry from
+#: `System.currentTimeMillis()` and the DOS date and time land in both the local header and
+#: the central record. A search over every two-second slot of 75 days against twelve
+#: spellings of the surrounding fields — 59 million candidates — reproduced neither
+#: specimen's digest, so at least one byte beyond the clock is still unaccounted for and the
+#: row is **not** claimed to be one timestamp away. What the two findings do settle is that
+#: the cell's digest is not a property of the image: a second run of `ZIP...` on an
+#: unchanged specimen writes different bytes, and `command-effects.md`'s third-gap section
+#: already names this shape — a cell that measured something outside ij1.
+_ZIP_MEASURED = {
+    "entry_bytes": (72503, 199355),
+    "deflated": (2206, 9645),
+    "framing": 30 + 16 + 46 + 22 + 2 * len("o.tif"),
+    "cell_lengths": (2330, 9769),
+}
+
+
+def jpeg_writer_save(imp, path, quality):
+    """`JpegWriter.save(ImagePlus, String, int)`, JpegWriter.java:34-43 — the thread-safe
+    static `IJ.saveAs`'s jpeg arm calls.
+
+    A module function because ij1's is `static`, and here rather than in a `jpeg_writer`
+    module because its whole body is three guards and a call into `saveAsJpeg`, which is the
+    method that refuses. Refusing there keeps one sentence per format instead of two that
+    could drift.
+
+    **The three guards are transcribed and the third is the one that matters**: a null path
+    reaches `SaveDialog.getPath`, and a cancelled chooser returns `None` — so this door
+    **returns rather than writing**, which `IJ.saveAs`'s jpeg arm has no other way to learn.
+    `quality` is carried to the call ij1 carries it to and is not consulted here.
+    """
+    if imp is None:                                               # :35-36
+        imp = IJ.get_image()
+    if path is None or len(path) == 0:                            # :37-38
+        path = SaveDialog.get_path(imp, ".jpg")
+    if path is None:                                              # :39-40
+        return None
+    return FileSaver(imp).save_as_jpeg(path)                      # :41-42
+
+
+def gif_writer_save(imp, path):
+    """`GifWriter.save(ImagePlus, String)`, GifWriter.java:19-30 — `IJ.saveAs`'s gif arm.
+
+    `jpeg_writer_save`'s arrangement, its reason and its three guards; ij1's two statics
+    differ only in the extension and in `quality`. The refusal that comes back names
+    `ij.plugin.GifWriter` because the arm both committed specimens take is
+    `AnimatedGifEncoder2` and not `ImageIO` — see `_OTHER_FORMATS`.
+    """
+    if imp is None:                                               # :20-21
+        imp = IJ.get_image()
+    if path is None or len(path) == 0:                            # :22-23
+        path = SaveDialog.get_path(imp, ".gif")
+    if path is None:                                              # :24-25
+        return None
+    return FileSaver(imp).save_as_gif(path)                       # :26-29
 
 
 # ---------------------------------------------------------------------------

@@ -253,6 +253,17 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the largest single move this table has had, and it is what a class whose rows span four
 #: absent collaborators costs.
 #:
+#: Moved by [#517](https://github.com/aseeber/PyFiji/issues/517), which took **three** out
+#: and put none in — 42 rows to 39, the second-largest retirement the asset has had after
+#: #516's five. One left by landing (`IJ.saveAs`) and two by re-filing
+#: (`ij.plugin.JpegWriter`, `ij.plugin.PNG_Writer`), and the re-filings are the first of
+#: their kind here. `git diff --numstat` reads **30 48** on the commit: 30 rows rewritten
+#: against 48 removed, because the three departures take 48 lines of reading with them while
+#: the 39 survivors are **not** all byte-identical — `name` moved for `ImagePlus.flatten`'s
+#: row the way a mechanism's reach moves when nothing about the mechanism changed and the
+#: labels behind it did. That asymmetry is the one to check on a re-derivation: a retirement
+#: alone writes `0 <n>`, and anything else means a survivor's reading moved too.
+#:
 #: Moved again by [#305](https://github.com/aseeber/PyFiji/issues/305), which added the
 #: sixteenth through nineteenth — `ij.gui.ImageWindow.close`, `ij.io.FileOpener`,
 #: `ImageJ.quit` and `IJ.selectWindow`, over six of `ij.plugin.Commands`' seven unbuilt rows.
@@ -591,7 +602,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: and this one empties a *group* — the four were one English phrase over two classes, and
 #: a group dissolving is neither a growth nor a replacement. `simple_commands.MENU_GAPS`'s
 #: third emptied line is the same event seen from the port.
-DIGEST = "d514128dc76d538c4456d2de4a42355f58d05b961f2c5ed577a0182ce9612b7a"
+DIGEST = "988f35be86ae38c83941cab1db19f6f86e6bf973151f74506fdd63dafca197b2"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -655,17 +666,26 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.plugin.GifWriter": frozenset({
         ("ij.io.FileSaver", "saveAsGif"),                     # dispatch, FileSaver.java:361
     }),
-    "ij.plugin.JpegWriter": frozenset({
-        ("ij.io.FileSaver", "saveAsJpeg"),                    # dispatch, FileSaver.java:391
-    }),
     # **Five nodes left together with [#494](https://github.com/aseeber/PyFiji/issues/494)** —
     # `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer`, `ij.plugin.FITS_Writer`,
     # `ij.io.TextEncoder` and `ij.io.ImageWriter` — because the six labels they gated now run.
     # `command_survey.MECHANISM_NAMES` lost the same five in the same commit, which is what the
     # `vocabulary` clause asks for in both directions, and its comment carries the reading.
-    "ij.plugin.PNG_Writer": frozenset({
-        ("ij.io.FileSaver", "saveAsPng"),                     # dispatch, FileSaver.java:448
-    }),
+    #
+    # **Two more left with [#517](https://github.com/aseeber/PyFiji/issues/517) and neither
+    # row ran.** `ij.plugin.JpegWriter` and `ij.plugin.PNG_Writer` were
+    # `("ij.io.FileSaver", "saveAsJpeg")` (`FileSaver.java:391`) and
+    # `("ij.io.FileSaver", "saveAsPng")` (`:448`) — the two substitute dispatch nodes this
+    # table used because ij1 reaches both classes through `IJ.runPlugIn`'s *string*, which a
+    # graph built from source cannot follow. Their labels re-filed onto `ImagePlus.flatten`,
+    # whose site was already here, so the names went and the rows did not. **This is the
+    # first time the vocabulary lost an entry to a re-filing rather than to a landing or a
+    # refutation**, and the two readings it leaves are worth separating: the *graph* reading
+    # was never wrong — both substitutes really were the only reachable node for their class
+    # — and what was wrong was one level up, in which statement of the writer the measured
+    # row stops at. A substitute node cannot catch that, because it is a stand-in for a class
+    # the walk cannot reach and not for the branch that decides whether the class is reached
+    # at all.
     # **A substitute node**, and the second entry of this table to need one. The mechanism is
     # `java.util.zip.ZipOutputStream`, which is the JDK's and has no node in ij1's class
     # graph; `GridBagLayout's column-growth pass` is the precedent and its comment carries
@@ -1186,15 +1206,20 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "AVI_Reader's RIFF demuxer": frozenset({
         ("ij.plugin.AVI_Reader", "openAndReadHeader"),       # AVI_Reader.java:307
     }),
-    # `File > Save`, #507. Two nodes, because `FileSaver.java:63` enters the first and the arm
-    # it takes is a tail call to the second (`IJ.java:2087-2089`), and a one-node set keyed on
-    # the dispatcher would be `ij.IJ.getDirectory`'s mistake above exactly: *one node, ten
-    # answers*. Here it is one node and sixteen, so the second is named to keep the reading
-    # about the arm `File > Save` actually takes rather than about the switch in front of it.
-    "IJ.saveAs": frozenset({
-        ("ij.IJ", "saveAs"),                                 # IJ.java:2078
-        ("ij.IJ", "saveAsTiff"),                             # IJ.java:2155
-    }),
+    # **`IJ.saveAs` was here for one ticket and is gone**, written in by #507 for `File > Save`
+    # and retired by landing at [#517](https://github.com/aseeber/PyFiji/issues/517). Its two
+    # nodes were `("ij.IJ", "saveAs")` (`IJ.java:2078`) and `("ij.IJ", "saveAsTiff")`
+    # (`:2155`), and the second was named because `FileSaver.java:63` enters the first and the
+    # arm it takes is a tail call to the second — a one-node set keyed on the dispatcher would
+    # have been `ij.IJ.getDirectory`'s mistake above exactly: *one node, sixteen answers*.
+    #
+    # **That two-node shape is what the landing honoured.** The entry's own comment in
+    # `command_survey.MECHANISM_NAMES` had argued that transcribing only the arm the row takes
+    # would name a dispatcher after a single outcome, so #517 built all sixteen arms and the
+    # re-entry under them, and the name went because every label behind it runs rather than
+    # because one did. `name` was 416/422 — the widest this asset has recorded — which is what
+    # a dispatcher's site over-reports, and the comment at `NARROW_REACH` says why that number
+    # was never evidence about the cost.
     # **`ResultsTable.saveAs` was here for one ticket and is gone**, retired by
     # [#516](https://github.com/aseeber/PyFiji/issues/516). Its site was
     # `("ij.measure.ResultsTable", "saveAs")` (`ResultsTable.java:1360`), and its comment here
@@ -1488,10 +1513,24 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # never here**, which is the neatest reading the pair gives: the one of the nine that
           # stayed broad is the one whose class PyFiji already held whole. Its two rows were
           # narrow about the *statements* in front of it and this tuple cannot see statements.
+          #
+          # **Three fell to two at [#517](https://github.com/aseeber/PyFiji/issues/517), and
+          # this is `NARROW`'s fourth way of losing a member.** `ij.plugin.JpegWriter` and
+          # `ij.plugin.PNG_Writer` did not become wide and were not built: their labels
+          # re-filed onto `ImagePlus.flatten`, so the names left `SITES` and these two left
+          # with them. The paragraph above added *a landing* to *a wider reading*; a re-filing
+          # is the third exit and the second that removes a member while the row behind it
+          # still refuses.
+          #
+          # **The durability sentence two paragraphs up survives this one intact and is now
+          # worth re-reading.** It predicted that a membership resting on a grep over a
+          # *string nothing else spells* would not be lost to a second caller, and it was
+          # right a second time: `IJ.runPlugIn("ij.plugin.PNG_Writer"` still has exactly one
+          # call site. Every way this tuple has lost a member is a way that has nothing to do
+          # with how many callers the member has — which is the honest reading of a narrowness
+          # pin and the reason it is a pin rather than a prediction.
           "FileSaver.saveAsZip's ZipOutputStream wrap",
           "ij.plugin.GifWriter",
-          "ij.plugin.JpegWriter",
-          "ij.plugin.PNG_Writer",
           # [#493](https://github.com/aseeber/PyFiji/issues/493)'s three, and they arrived the
           # way the entry above says a member should: the pin fired in the direction it exists
           # to fire in, on the commit that declared the mechanisms, and nobody typed them in

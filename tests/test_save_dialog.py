@@ -469,7 +469,7 @@ def test_where_all_eighteen_went():
     forgot to is red here because the union is still asserted against that number.
     """
     runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results...",
-            "Save XY Coordinates..."} | {
+            "Save XY Coordinates...", "Save"} | {
         writer.LABELS[arg] for arg in writer.BUILT_ARMS}
     unbuilt_arm = {"AVI... "}
     encoders = set(writer.MENU_GAPS)
@@ -482,15 +482,23 @@ def test_where_all_eighteen_went():
     # -- and found the bytes identical. So the eighteen's settlement is still *four run, one
     # is an unbuilt arm, ten name nine encoders, three name two others*, read historically;
     # read now it is eleven, one, four and two.
-    already_declared = {"Save", "Install... "}
-    assert len(runs) == 11 and len(encoders) == 4
+    # **`Save` crossed the same line at
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)** and crossed it by a *build*: the
+    # dispatcher #507 re-filed it onto is transcribed whole, so the twelfth of the eighteen
+    # runs and `already_declared` is down to the one row still waiting on a mechanism nobody
+    # has paid. Read now, the eighteen settle as twelve, one, four and one.
+    already_declared = {"Install... "}
+    assert len(runs) == 12 and len(encoders) == 4
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:
         factory, _arg = executer.COMMANDS[label]
         assert cs.is_built(factory, label), label
     assert avi_writer.BUILT_LABELS == () and set(avi_writer.MENU_ROWS) == unbuilt_arm
-    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 4
+    # Four labels on **three** names since #517, because `png` and `jpeg` stop at one
+    # statement. The count is of the names and not of the labels, which is what makes the
+    # line worth keeping where it is.
+    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 3
     for label in already_declared:
         assert cs.mechanism_named(executer.MECHANISM_GAPS[label]) is not None
 
