@@ -928,7 +928,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # in this ledger has: two of #517's retirements were *re-filings* onto a name the table
     # already held, so they freed no row at all. The two counts have come apart before (#508's
     # entry is the first); this is the first time they have come apart by two.
-    assert len(live) == 90
+    # **90 -> 87 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, three rows on two
+    # names and a tenth consecutive landing this class is not in. **The vocabulary below moves
+    # by two against this three**, which is the mirror image of the entry directly above and
+    # arrives two tickets later: there three names left and one row did, here two names left
+    # and three rows did, because `ij.gui.ImageRoi` was the one entry in the table serving two
+    # labels that was ever settled by *paying* it. So the pair #517/#519 bounds the
+    # relationship in both directions at once — neither delta constrains the other — and the
+    # ledger has now seen every combination: equal, name-heavy, and row-heavy.
+    assert len(live) == 87
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -979,7 +987,16 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # one movement the queue above cannot see -- the vocabulary falls and not one row leaves --
     # so this is the sharpest statement the two pins have ever made of being different
     # quantities, and the entry above says it from the other side.
-    assert len(declared) == 39
+    # **39 -> 37 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, both retired by
+    # building them, and they are the last two of the five
+    # [#493](https://github.com/aseeber/PyFiji/issues/493) produced when it dissolved
+    # `a displayed ResultsTable`. So that split is now wholly paid, and what it is worth
+    # recording is the **order**: the four #516 built and the one this ticket built looked
+    # identical from this table and from `mechanism_reach`'s six readings, and the last one
+    # paid turned out to be the smallest by an order of magnitude. A vocabulary entry carries
+    # a stopping point and never a size, which is the clause `mechanism_reach.DIGEST`'s ledger
+    # now carries too.
+    assert len(declared) == 37
 
 
 # ===========================================================================
@@ -1035,9 +1052,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # pair cannot see is the five new `def`s that raise nothing and the two more that
     # *delegate* to a refusal -- a pass-through door is invisible to a predicate that reads
     # bodies for `raise`, which `port_barrier`'s own ledger now names.
-    assert port_barrier.MODULES == 265
-    assert port_barrier.REFUSING_DEFS == 294
-    assert port_barrier.WHOLE_BODY_REFUSALS == 94
+    # **266/298/96 since [#519](https://github.com/aseeber/PyFiji/issues/519)**, and it is the
+    # first entry where **all three rise while rows start running**. One file arrives
+    # (`ij1/image_roi.py`) and it brings four refusing `def`s, two of them whole bodies —
+    # `draw` and `get_serialized_image`, which are Java2D and `FileSaver.serialize` — while
+    # three labels leave the queue. The two that are *not* whole bodies are the interesting
+    # half: both are ij1's own guards transcribed with their bodies named, and on every path
+    # either measured row takes **neither guard is true**. So `+4 refusing defs` does not mean
+    # four more things a row can hit, and nothing in these three numbers could say so.
+    assert port_barrier.MODULES == 266
+    assert port_barrier.REFUSING_DEFS == 298
+    assert port_barrier.WHOLE_BODY_REFUSALS == 96
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1096,7 +1121,20 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # declines three arms by name. The same arithmetic as the entry above in its smallest
     # possible case, and the second consecutive landing where the exposed row's own dispatch
     # cannot reach a single declining arm -- which is where *upper bound* stops being a hedge.
-    assert silent_arms.ROW_EXPOSURE == 164
+    # **164 -> 167 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, +3 against a
+    # queue that fell by 3 — the first time the two have moved by the same number in the same
+    # direction, and a coincidence rather than a law for the reason the whole ledger above
+    # says. All three labels sit on `overlay_commands.py`, whose `MENU_GAPS` still carries
+    # five, so each row joins the bound as its own entry leaves it.
+    #
+    # **And it is the first entry where the down-reading is not available.** The two before it
+    # could show the exposed row unable to reach a declining arm, because `Commands.run` and
+    # `SimpleCommands.run` dispatch one arm per argument. `overlay_commands`' five declining
+    # labels are not arms of a dispatch at all — they are `MENU_GAPS` entries refused at the
+    # row, and `OverlayCommands.run`'s ladder never sees them. So the exposure here is a
+    # *file* relation with no code path behind it, which is what this bound has always
+    # measured and what the two convenient entries above made easy to forget.
+    assert silent_arms.ROW_EXPOSURE == 167
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

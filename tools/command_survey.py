@@ -847,7 +847,19 @@ MECHANISM_NAMES = (
     # queue. **Four names on one landing is the most this table has retired at once** -- the
     # previous high was #378's two -- and none of the four is a retirement for naming
     # nothing, which is what the other four retirements in this table's history were.
-    ("OverlayCommands.listRois", r"OverlayCommands\.listRois"),
+    # **Retired by [#519](https://github.com/aseeber/PyFiji/issues/519)**, which built it:
+    #
+    #     ("OverlayCommands.listRois", r"OverlayCommands\.listRois")
+    #
+    # one row, `List Elements`. It was declared by #493 and paid eighteen tickets later, and
+    # the interval is the finding rather than the landing: #493 split it off
+    # `a displayed ResultsTable` on the reading that *"what is above `rt.show` is sixteen
+    # columns of ROI introspection this module has none of"*, and the columns cost **one
+    # `Roi` method and two `ResultsTable` statements**. So the split was right about the two
+    # rows being different and wrong about which half was the work — the window was 1,100
+    # lines and the columns were forty. A name declared for a reason that is true can still
+    # be declared at the wrong size, and nothing in this table records a size.
+    #
     # [#290](https://github.com/aseeber/PyFiji/issues/290), and **`ij.plugin.PlotsCanvas` was
     # very nearly a ninth entry beside it.** `Analyze ▸ Gels`' three plot rows want two things
     # — a line profile, and an `ImageCanvas` subclass whose `mousePressed` accumulates peak
@@ -904,7 +916,25 @@ MECHANISM_NAMES = (
     # Overlay` onto `ResultsTable.setDefaultHeadings`, which was already declared. One entry
     # for two rows is a bet that the two are waiting on the same thing, and this is the first
     # time in this table that the bet has been settled by building it.
-    ("ij.gui.ImageRoi", r"ij\.gui\.ImageRoi"),
+    #
+    # **Retired by [#519](https://github.com/aseeber/PyFiji/issues/519)**, which built it:
+    #
+    #     ("ij.gui.ImageRoi", r"ij\.gui\.ImageRoi")
+    #
+    # **and the surviving bet of #288's two was won.** `Add Image...` and
+    # `Image to Selection...` really were waiting on one thing, and they left together on one
+    # landing — which is the opposite outcome to `a displayed ResultsTable`'s, settled the
+    # same way one ticket earlier. So this table has now had both answers to the same
+    # question and they came from the same kind of evidence: pay the name and count the rows
+    # that move. Two entries of its history have been settled by building, one each way, and
+    # `ij.plugin.frame.RoiManager` below is the third outstanding bet.
+    #
+    # What paid it was **not** a `Roi` subclass. ADR 0007 §6 declines the subclass tree and
+    # its #152 addendum names `ImageRoi` first among the eleven it declines, so
+    # `ij1/image_roi.py` is a module of functions over three new fields on the one value
+    # object, keyed by `roi_decoder.SUBTYPE_IMAGE` — which is how `roi.type_as_string`'s five
+    # `instanceof` arms, `_delete_after_add`'s disjunct and both `_REFUSED_SUBTYPE` tables
+    # were already written.
     # Named for the method, which is `GenericDialog.addSlider`'s precedent and for the same
     # reason: `ij.ImagePlus` is a class PyFiji builds three thousand lines of, so naming it
     # would price the whole data model at one row. What is absent is the *canvas* the method

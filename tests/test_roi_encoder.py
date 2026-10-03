@@ -216,12 +216,57 @@ def test_each_refused_arm_names_the_ij1_method_whose_payload_was_discarded(case,
     on ":" and taking the last dotted part, which turns `RoiEncoder.java:214-222` into
     `java` — a substring every one of these messages contains, so six of the ten assertions
     were vacuous while reading as coverage.
+
+    **The verdict moved out of the shared template with
+    [#519](https://github.com/aseeber/PyFiji/issues/519)**, and this test is what made that
+    necessary rather than optional. Every message used to end *"PyFiji has not built it"*,
+    appended by `_refuse` to all five entries alike; that clause is **false** for
+    `SUBTYPE_IMAGE` now — `ij1/image_roi.py` exists and what is missing is
+    `FileSaver.serialize` — so the sentence each `_REFUSED_SUBTYPE` entry ends on is now
+    the entry's own.
+
+    **The literal here is trimmed by one word and not by the clause.** `roi_encoder`'s three
+    *other* refusal paths — the sub-pixel polygon copy, the point counters and the
+    `ShapeRoi` array — never went through that table and still end *"; PyFiji has not built
+    it"*, so this assertion has to hold for two spellings of one verdict. Dropping the
+    trailing `it` covers both and is exactly as strong: the word that stopped being true of
+    all five subtypes is `not`, and `not` is still asserted here. The entry that can no
+    longer say it is tested below, in both directions.
     """
     row = next(r for r in survey._rows() if r["case"] == case)
     with pytest.raises(roi_encoder.NotTranscribed) as exc:
         roi_encoder.save_as_byte_array(survey.build(row))
     assert names in str(exc.value)
-    assert "PyFiji has not built it" in str(exc.value)
+    assert "PyFiji has not built" in str(exc.value)
+
+
+def test_the_image_subtype_is_the_one_entry_that_cannot_say_pyfiji_has_not_built_it():
+    """`SUBTYPE_IMAGE`'s refusal, which the five-case sweep above has no row for.
+
+    [#519](https://github.com/aseeber/PyFiji/issues/519) built `ij.gui.ImageRoi` — as a
+    subtype on the one `Roi` and not as a subclass, which is ADR 0007 §6 — and the
+    encoder's refusal had to stop claiming the class was missing: `claim_audit`'s rule is
+    that a refusal naming a class the port has is a claim the code has retired, and it went
+    red on `roi_decoder`'s matching entry for exactly that.
+
+    What is missing is one call further out, and it is the *same* call from both directions:
+    `RoiEncoder.saveImageRoi` asks `ImageRoi.getSerializedImage` for the pixels, which is
+    `FileSaver.serialize` — a TIFF in a byte array — and `RoiDecoder.getImageRoi` reads one
+    back through `Opener.deserialize`, which is a `TiffDecoder` over a
+    `ByteArrayInputStream`. `ij1/file_saver.py` has no `serialize`.
+
+    So this is the entry that forced the verdict out of the shared template, and the
+    assertion is in both directions: it says what *is* built and does not say the old words.
+    """
+    subject, why = roi_encoder._REFUSED_SUBTYPE[roi_decoder.SUBTYPE_IMAGE]
+    assert "which PyFiji has built" in subject
+    assert "which PyFiji has not built" not in subject
+    assert "FileSaver.serialize" in why
+    assert "getSerializedImage" in why
+    # And the four others still carry the clause this one cannot.
+    for other in (roi_decoder.SUBTYPE_ARROW, roi_decoder.SUBTYPE_TEXT,
+                  roi_decoder.SUBTYPE_ELLIPSE, roi_decoder.SUBTYPE_ROTATED_RECT):
+        assert "which PyFiji has not built" in roi_encoder._REFUSED_SUBTYPE[other][0]
 
 
 def test_a_point_roi_is_refused_for_its_own_three_fields_and_not_for_its_geometry():

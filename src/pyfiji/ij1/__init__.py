@@ -228,6 +228,21 @@ exactly one module here:
                                             box `getBounds` reports, `:290-295`. The
                                             drawing, the double-headed flip and the
                                             outline width are named absences — #60)
+    image_roi.py         ij/gui/ImageRoi.java  (the ROI whose pixels are another image's.
+                                            **A module of functions and not a subclass**,
+                                            which is `oval_mask.py`'s ruling above applied
+                                            to a whole class rather than to one method:
+                                            ADR 0007 §6 declines the subclass tree and its
+                                            #152 addendum names `ImageRoi` first among the
+                                            eleven it declines, so the state is three fields
+                                            on the one `Roi` keyed by `SUBTYPE_IMAGE` and
+                                            the behaviour is here. `draw`, `setComposite`
+                                            and `makeZeroTransparent` are named absences —
+                                            Java2D and an alpha channel a `Plane` has not
+                                            got — and `getSerializedImage` is a fourth of a
+                                            different kind: `FileSaver.serialize`, the TIFF
+                                            in a byte array that `RoiDecoder` reads back
+                                            through `TiffDecoder.getTiffInfo` — #519)
     byte_processor.py    ij/process/ByteProcessor.java  (the LUT ramp, plus `copyBits` and
                                             `setPixels(int,FloatProcessor)` — the twelve
                                             lines where `Image Calculator`'s type coercion

@@ -2217,9 +2217,35 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: Named here because it is the first landing to add two on purpose, and the reason they are
 #: pass-throughs is in `file_saver.jpeg_writer_save`'s own docstring: one sentence per
 #: format, raised where the format is decided.
-MODULES = 265               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 294         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#519](https://github.com/aseeber/PyFiji/issues/519) moves all three and it is the
+#: first landing where every one of the three moves *up* while three labels start running.**
+#: `MODULES` 265 -> 266 is one file, `ij1/image_roi.py`; the other two are its four refusing
+#: `def`s, and the ledger is exact:
+#:
+#:     +1 def, +1 whole body   image_roi.draw                   ImageRoi.java:34-58, Java2D
+#:     +1 def, +1 whole body   image_roi.get_serialized_image   FileSaver.serialize
+#:     +1 def                  image_roi.set_zero_transparent   the `:97` guard's body
+#:     +1 def                  image_roi.get_processor          the `:136-137` else arm
+#:
+#: So `REFUSING_DEFS` is +4 and `WHOLE_BODY_REFUSALS` +2, and the two that are *not* whole
+#: bodies are the two that matter: both are ij1's own guards transcribed with their bodies
+#: named, and on every path either measured row takes, **neither guard is true**.
+#: `setZeroTransparent(false)` on a ROI whose flag is already false reaches nothing
+#: (`OverlayCommands.java:239`, `ImageRoi.java:97`), and `getProcessor` on a ROI built from
+#: a processor returns it at `:133-134`. A reader taking `+4 refusing defs` as *"four more
+#: things a row can hit"* would be wrong about half of them, which is the ledger above's
+#: lesson from the other direction: the `ImageReader` entry says a landing can add refusals
+#: while running a row, and this one says a refusal can be added at a line no row reaches.
+#:
+#: **The ratio is the finding worth recording.** Three rows left the mechanism queue and the
+#: port grew four refusals doing it — because `ImageRoi` is 151 lines of which the measured
+#: path is six. A port that had written `draw` as a no-op and `getSerializedImage` as
+#: `b""` would show `+0 refusing defs` for the same three rows and be strictly worse, and
+#: neither pin here can tell those two ports apart. `silent_arms`' `ROW_EXPOSURE` is the
+#: one that can, and it moved by the same landing.
+MODULES = 266               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 298         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

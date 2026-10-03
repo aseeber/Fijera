@@ -1722,7 +1722,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # landings. **The two counts are not the same quantity** and this is the clearest case of
     # that the block has: a name can leave while every row behind it stays, and a reader
     # taking `MECHANISM_NAMES`' delta as a count of rows freed would be out by two here.
-    assert sum(counts) == len(live) == 90, (
+    # **90 -> 87 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, three labels on
+    # two names — `Add Image...` and `Image to Selection...` together on `ij.gui.ImageRoi`,
+    # and `List Elements` on `OverlayCommands.listRois` — which is the **exact opposite** of
+    # the entry above and lands two tickets after it. There the vocabulary fell by three while
+    # the queue fell by one; here the queue falls by three while the vocabulary falls by two,
+    # and both moves were landings. So neither delta bounds the other in either direction, and
+    # the two tickets together are the proof: a name serving two rows frees two when it is
+    # paid, a re-filed name frees none, and nothing about the number of names says which
+    # happened. `docs/wayfinder/overlay-elements.md` carries the pair.
+    assert sum(counts) == len(live) == 87, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

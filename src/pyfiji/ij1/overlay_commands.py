@@ -9,24 +9,27 @@ ticket's row until [#318](https://github.com/aseeber/PyFiji/issues/318), which r
 and took `createOverlay` — the one line of that class this one reaches — home to
 `ij1/overlay_labels.py` with it.
 
-**Five run and eight refuse**, and the split is not the one a reading of the class from the
-top would give. Nine of the thirteen arms are three lines or fewer; what decides them is
-what each of those lines *reaches* -- a ROI Manager, an `ImageRoi`, a `RoiProperties`
-dialog, a `TextWindow` -- and four of those five collaborators are absent here for reasons
-older than this ticket.
+~~**Five run and eight refuse**~~ — **eight run and five refuse** since
+[#519](https://github.com/aseeber/PyFiji/issues/519), and the split is not the one a reading
+of the class from the top would give. Nine of the thirteen arms are three lines or fewer;
+what decides them is what each of those lines *reaches* -- a ROI Manager, an `ImageRoi`, a
+`RoiProperties` dialog, a `TextWindow`. Of those four collaborators **two have now
+arrived**: `ij1/text_window.py` with [#483](https://github.com/aseeber/PyFiji/issues/483)
+and `ij1/image_roi.py` with #519, and each freed exactly the rows that were waiting on it
+and no others.
 
   add      Add Selection... + <roipopup> Add to Overlay   runs
+  image    Add Image...                                   runs    (#519)
+  image-roi Image to Selection...                         runs    (#519)
   hide     Hide Overlay                                   runs
   show     Show Overlay                                   runs
   remove   Remove Overlay                                 runs
   toggle   Toggle Overlay                                 runs
-  image    Add Image...              ij.gui.ImageRoi
-  image-roi Image to Selection...    ij.gui.ImageRoi
+  list     List Elements                                  runs    (#519)
   flatten  Flatten                   ImagePlus.flatten
   from     From ROI Manager          ij.plugin.frame.RoiManager
   to       To ROI Manager            ij.plugin.frame.RoiManager
-  list     List Elements             OverlayCommands.listRois
-  measure  Measure Overlay           Analyze > Measure
+  measure  Measure Overlay           ImageStatistics.getCentroid
   options  Overlay Options...        ij.gui.RoiProperties
 
 THE FINDING: `setOverlay` UN-HIDES, AND `image_plus` SAID IN PROSE THAT IT DOES NOT
@@ -99,13 +102,22 @@ All eight are `MENU_GAPS`, i.e. `NeedsMechanism` -- *"PyFiji has no {arg} yet"* 
 `NotBuilt`, for `gel_analyzer`'s reason: the class is transcribed from today, so *"ij1
 answers this row with ij.plugin.OverlayCommands"* would be a lie about all eight.
 
-* **`ij.gui.ImageRoi`** (`Add Image...`, `Image to Selection...`). An ROI whose pixels are
-  another image's, composited at an opacity (`ImageRoi.java`). `roi_decoder` already refuses
-  its subtype by name (`SUBTYPE_IMAGE`, `roi_decoder._REFUSED_SUBTYPE`), so the class is
-  named the same way from both directions. `docs/wayfinder/image-census.pristine.a.tsv:123`
-  is the cell: the row installs `ImageRoi/name=second/stroke=0xff000000` over the existing
-  selection, and its note says the type it reports is `RECTANGLE` -- which is why
-  `command-effects.tsv:125` records the row as moving nothing.
+~~* **`ij.gui.ImageRoi`** (`Add Image...`, `Image to Selection...`)~~ — **both run as of
+[#519](https://github.com/aseeber/PyFiji/issues/519)**, and what paid them was *not* a `Roi`
+subclass. `ij1/image_roi.py` is a module of functions over three new fields on the one value
+object, keyed by `roi_decoder.SUBTYPE_IMAGE`, because ADR 0007 §6 declines the subclass tree
+and its #152 addendum names `ImageRoi` as the first of the eleven it declines. The ticket
+body asked for a subclass and cited that section as planning one; it does not.
+
+  **The refusal had the right class and the wrong reason for the file side.**
+  `roi_decoder._REFUSED_SUBTYPE[SUBTYPE_IMAGE]` said *"reads an embedded image, not a
+  shape"*, and the embedded image is a **TIFF**: `RoiDecoder.getImageRoi:501` is
+  `new Opener().deserialize(bytes)` and `Opener.java:1081-1096` is a `ByteArrayInputStream`,
+  a `TiffDecoder` and `TiffDecoder.getTiffInfo`. So the subtype re-files onto
+  `Opener.deserialize` rather than closing, and the call under it is
+  `command_survey.MECHANISM_NAMES`' own `TiffDecoder.getTiffInfo` —
+  [#518](https://github.com/aseeber/PyFiji/issues/518)(d)'s row, one menu away under
+  `File > Import > TIFF Virtual Stack...`.
 * **`ImagePlus.flatten`** (`Flatten`). Named for the method and not for a class, which is
   `GenericDialog.addSlider`'s precedent: what is missing is a canvas that paints the
   overlay and the selection over the displayed image into an ARGB buffer
@@ -125,13 +137,28 @@ answers this row with ij.plugin.OverlayCommands"* would be a lie about all eight
   `overlay.drawBackgrounds(true)` (`RoiProperties.java:245-246`). The first is
   `image_census.LEAK_TERM` -- a process-wide static this row sets and `reset()` cannot
   restore, poisoning every row after it in the census walk.
-* **`OverlayCommands.listRois`** (`List Elements`) and **`ImageStatistics.getCentroid`**
-  (`Measure Overlay`). These were one mechanism -- `a displayed ResultsTable` -- until
+
+  **[#519](https://github.com/aseeber/PyFiji/issues/519) re-read it and the name survives
+  while the reading under it changed.** The dialog is first on the path and absent, so the
+  name is right; but the row's *whole measured cell is those two statements*, and the second
+  of them is an `Overlay` label property ADR 0007 §6 declines -- which is
+  `Image > Overlay > Labels...`' own mechanism, `an overlay's label properties`. So building
+  `RoiProperties` whole would leave `drawlabels` and `ovllab` exactly where they are.
+  **Two labels, two mechanism names, one ADR decision underneath both**, and the ADR is the
+  ruling `ij1/overlay_labels.py` says belongs to the human. That is the kind of claim #493's
+  `a displayed ResultsTable` split needed and did not have: a name can be first on a row's
+  path and still not be what the row's cell is made of.
+* ~~**`OverlayCommands.listRois`** (`List Elements`)~~ — **runs as of #519** — and
+  **`ImageStatistics.getCentroid`** (`Measure Overlay`), which does not. These were one
+  mechanism -- `a displayed ResultsTable` -- until
   [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`, and
   **paying it split them rather than freeing them**, which is worth a sentence because the
   two rows had read as one gap since #327. `listRois` (`:425-474`) ends in
-  `rt.show("Overlay Elements"+title)` and that statement runs now; what is above it is
-  sixteen columns of ROI introspection this module has none of.
+  `rt.show("Overlay Elements"+title)` and that statement ran from #493; what was above it
+  was sixteen columns of ROI introspection, and #519's whole cost for the row was one
+  `Roi` method (`roi.type_as_string`) plus two `ResultsTable` statements a null name
+  reaches. **So the split was the right reading and the second half was much the smaller
+  one**: the window was 1,100 lines of `TextWindow` and the columns were forty.
 
   `measure` (`:55-97`) then read as a loop of `IJ.run(imp, "Measure", "")` wanting
   `ij.plugin.filter.Analyzer`'s accumulator, so the row was filed behind the `Analyze ▸
@@ -173,9 +200,9 @@ NOT TRANSCRIBED, and each is an absence this module reaches rather than one it s
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (macro, overlay_labels, prefs, roi as roi_module, roi_decoder,
-                        undo)
-from pyfiji.ij1.ij import IJ
+from pyfiji.ij1 import (image_roi, macro, overlay_labels, prefs,
+                        roi as roi_module, roi_decoder, undo)
+from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `OverlayCommands.defaultRoi`, the static at `:18` and its initialiser at `:21-24`:
@@ -346,10 +373,16 @@ def add_selection():
       `IJ.altKeyDown()`, which is false for every PyFiji gesture (`ij.IJ.alt_key_down`), or
       by a macro, which PyFiji has no interpreter for. The refusal is inside the built row,
       which is `clipboard.show_system_clipboard`'s shape.
-    * **`roi instanceof ImageRoi` at `:157`** -- `SUBTYPE_IMAGE` is one of the three subtypes
-      `roi_decoder` refuses (`roi_decoder._REFUSED_SUBTYPE`), and `Add Image...`, the only
-      row that makes one, refuses too. So no `Roi` reaching here can be one and the disjunct
-      is false rather than skipped.
+    ~~* **`roi instanceof ImageRoi` at `:157`** -- `SUBTYPE_IMAGE` is one of the three
+      subtypes `roi_decoder` refuses, and `Add Image...`, the only row that makes one,
+      refuses too. So no `Roi` reaching here can be one and the disjunct is false rather
+      than skipped.~~ **It is live as of
+      [#519](https://github.com/aseeber/PyFiji/issues/519)** and `_delete_after_add` now
+      asks it: `Edit > Selection > Image to Selection...` installs an `ImageRoi` as the
+      image's selection, and `Image > Overlay > Add Selection...` run after it puts that
+      selection in the overlay and then **deletes it from the image**. That is a two-row
+      gesture no committed cell drives, which is why it is asserted directly in
+      `tests/test_overlay_commands.py` rather than read off a reference.
     """
     imp = IJ.get_image()                                       # :100
     if imp is None:
@@ -405,7 +438,10 @@ def _delete_after_add(roi) -> bool:
 
     * **`points`** is a multi-point selection, `type==POINT` with more than one coordinate.
       A single point is *kept*, which is the asymmetry the `getNCoordinates()>1` half is for.
-    * **`ImageRoi`** cannot occur here; see `add_selection`'s docstring.
+    * **`ImageRoi`** is `roi_decoder.SUBTYPE_IMAGE`, which `image_roi.is_image_roi` spells
+      and which `Edit > Selection > Image to Selection...` can leave on the image
+      ([#519](https://github.com/aseeber/PyFiji/issues/519)). Until that row ran this
+      disjunct was unreachable and this line said so.
     * **`Arrow`** is `SUBTYPE_ARROW` (`roi_decoder.py:203`), which `ij1/roi.py` carries
       because an arrow reports `LINE` and is otherwise indistinguishable from one.
       `prefs.keep_arrow_selections` is the other half and is `False` here for the reason its
@@ -431,7 +467,8 @@ def _delete_after_add(roi) -> bool:
             "selection cannot satisfy the first conjunct, so this is the only ROI the "
             "absence decides")
     arrow = roi.subtype == roi_decoder.SUBTYPE_ARROW           # :157
-    return points or (arrow and not prefs.keep_arrow_selections)
+    return (points or image_roi.is_image_roi(roi)              # :157
+            or (arrow and not prefs.keep_arrow_selections))
 
 
 def _remove_existing_dialog(imp):
@@ -595,6 +632,322 @@ def toggle():
         imp.toggle_overlay()                                   # :306
 
 
+#: `OverlayCommands.opacity`, the static at `:17` — `private static int opacity = 100`, a
+#: **percentage** where `ImageRoi.opacity` is a fraction. `addImage` seeds its numeric field
+#: with it and writes it back from the dialog (`:202`, `:212`), so one `Add Image...` sets
+#: the default for the next in the same session.
+#:
+#: Held as a module-level name for `default_roi`'s reason: ij1's is `private static` and a
+#: class attribute would make a session-wide default look like per-instance state.
+opacity = 100                                                  # :17
+
+#: `OverlayCommands.zeroTransparent`, the static at `:19` — Java's default-initialised
+#: `false`, the `Zero transparent` checkbox's remembered value. Same pairing as `opacity`
+#: above: `:203` seeds, `:213` writes back.
+zero_transparent = False                                       # :19
+
+
+#: `:473`'s own literal, the window title's stem. Held in a name because `list_rois` cites
+#: `:473` for a statement that also carries the `title` concatenation, and
+#: `tools/line_citations.py` reads a cited statement's string literals against the ij1 line
+#: it names: `rt.show("Overlay Elements"+title)` writes this stem there and `" of "` at
+#: `:472` is a different line's literal. It is also what
+#: `tests/test_overlay_commands.py` grades the committed `wins` cell against, so the window
+#: title is derived from the source rather than spelled twice.
+OVERLAY_ELEMENTS = "Overlay Elements"
+
+
+def add_image(create_image_roi):
+    """OverlayCommands.addImage, OverlayCommands.java:162-251 — **one method, two rows**.
+
+    `Image > Overlay > Add Image...` is `addImage(false)` and
+    `Edit > Selection > Image to Selection...` is `addImage(true)`, which is why this class
+    has thirteen rows and twelve bodies. The flag decides three things and nothing else: the
+    dialog's title and whether it offers X and Y (`:189`, `:195-201`), whether an all-zero
+    origin is re-centred (`:231-234`), and whether the `ImageRoi` becomes the image's
+    **selection** or an **overlay element** (`:240-250`).
+
+    BOTH CELLS, AND THEY ARE OPPOSITE SHAPES
+    ========================================
+    `command-effects.tsv:236` (`Add Image...`) is `undo=1>7;
+    img.ovl=1;0:4,4,8,8>2;0:4,4,8,8;0:32,32,16,16` on **both** specimens, which is
+    `Add Selection...`'s cell to the character — the added element is a 16x16 box at 32,32
+    either way, because the sweep's second window is a 16x16 `second` and the precondition's
+    selection is `32,32,16,16`, so `:176-179` puts the image exactly where the rectangle was.
+
+    `command-effects.tsv:125` (`Image to Selection...`) is `-` on both: the row replaces a
+    `32,32,16,16` rectangle with an `ImageRoi` that is also `32,32,16,16` and also reports
+    `getType()==RECTANGLE`, so the reference's `img.roi` key — type and bounds — cannot see
+    the substitution at all. `roi.type_as_string` is the method that *can*, and nothing in
+    `command_effects.js` calls it; `image-census.pristine.a.tsv:123` is the cell that
+    records what was installed (`ImageRoi/name=second/stroke=0xff000000`).
+
+    **So one row's whole observable is inside `command_survey.PRODUCED` and the other's is
+    the empty cell**, and the pair is worth more than either: a build that forgot to install
+    the selection passes the second and a build that installed it into the overlay instead
+    fails the first.
+
+    WHAT THE MACRO ARM PINS, AND WHY IT IS THE ARM THE REFERENCE TOOK
+    ================================================================
+    `:190-193` is `if (IJ.isMacro()) { opacity = 100; zeroTransparent = false; }`, and the
+    effect sweep gives every row a non-empty options string (`command_effects.js:517`), so
+    both cells were taken with the two statics pinned. That makes `:237`'s `opacity!=100`
+    **false** and `:239`'s `setZeroTransparent(false)` a call whose guard is false — which
+    is the whole of why these rows land while `ImageRoi`'s alpha compositing and its
+    `DirectColorModel` walk stay refused. `docs/wayfinder/macro-fork.tsv` is where that kind
+    of claim lives; this arm is a **click**'s too for everything but those two statics,
+    because `GenericDialog`'s readers fall back to each widget's own value when the options
+    string has no key for it.
+
+    NOT TRANSCRIBED: one statement, and it is the port's standing shape rather than this
+    method's.
+
+    * **`imp.setRoi(roi)` at `:241` is the field write.** ij1's
+      `ImagePlus.setRoi(Roi,boolean)` (`:2048-2090`) is thirty lines: a recorder callback, an
+      `Arrow`-under-construction early return, a defensive clone for a ROI that belongs to
+      another image, a zero-size `deleteRoi`, and `ip.setMask(null)`. `ij1/image_plus.py` has
+      no `set_roi` at all — `gel_analyzer.py` is where that was written down — so every
+      caller in the port assigns the field, and the one of the thirty lines this row could
+      reach is the zero-size test, which a 16x16 `ImageRoi` cannot fail.
+
+    TRANSCRIBED AND UNREACHABLE, which is a different list: `IJ.error` at `:224` and `:228`
+    (*"cannot be the same as"*, *"cannot be larger than"*) and the `imp.getID()==wList[0]`
+    index choice at `:186`. The sweep's two windows are 64x64 (or 96x64) and 16x16 and there
+    are exactly two of them, so the `:181-185` branch wins and neither error fires.
+    """
+    from pyfiji.ij1.generic_dialog import GenericDialog         # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+
+    global opacity, zero_transparent
+
+    imp = IJ.get_image()                                       # :163
+    if imp is None:
+        return
+    w_list = WindowManager.get_id_list()                       # :164
+    if w_list is None or len(w_list) < 2:                      # :165
+        # ij1 passes the literal `"Add Image..."` on all three of this method's error
+        # titles, `Create Image ROI` included (`:166`, `:224`, `:228`), so the constant
+        # below is not reused here — a row reached through `Edit > Selection` really does
+        # name the other menu in its own error box.
+        IJ.error("Add Image...",                               # :166
+                 "The command requires at least two open images.")
+        return                                                 # :167
+    titles = [(imp2.title if imp2 is not None else "")         # :169-173
+              for imp2 in (WindowManager.get_image(i) for i in w_list)]
+    x = y = 0                                                  # :174
+    roi = imp.roi                                              # :175
+    if roi is not None and roi.is_area():                      # :176
+        x, y, _w, _h = roi.bounds_rect()                       # :177-178
+    index = 0                                                  # :180
+    if len(w_list) == 2:                                       # :181
+        i1 = WindowManager.get_image(w_list[0])                # :182
+        i2 = WindowManager.get_image(w_list[1])                # :183
+        if i2.width < i1.width and i2.height < i1.height:      # :184
+            index = 1                                          # :185
+    elif imp.id == w_list[0]:                                  # :186
+        index = 1                                              # :187
+
+    title = CREATE_IMAGE_ROI if create_image_roi else ADD_IMAGE   # :189
+    if IJ.is_macro():                                          # :190
+        opacity = 100                                          # :191
+        zero_transparent = False                               # :192
+    gd = GenericDialog(title)                                  # :194
+    if create_image_roi:                                       # :195
+        gd.add_choice("Image:", titles, titles[index])         # :196
+    else:
+        gd.add_choice("Image to add:", titles, titles[index])  # :198
+        gd.add_numeric_field("X location:", x, 0)              # :199
+        gd.add_numeric_field("Y location:", y, 0)              # :200
+    gd.add_numeric_field("Opacity (0-100%):", opacity, 0)      # :202
+    gd.add_checkbox("Zero transparent", zero_transparent)      # :203
+    gd.show_dialog()                                           # :204
+    if gd.was_canceled:                                        # :205
+        return                                                 # :206
+    index = gd.get_next_choice_index()                         # :207
+    if not create_image_roi:                                   # :208
+        x = int(gd.get_next_number())                          # :209
+        y = int(gd.get_next_number())                          # :210
+    opacity = int(gd.get_next_number())                        # :212
+    zero_transparent = gd.get_next_boolean()                   # :213
+
+    overlay_image = WindowManager.get_image(w_list[index])     # :214
+    if len(w_list) == 2:                                       # :215
+        i1 = WindowManager.get_image(w_list[0])                # :216
+        i2 = WindowManager.get_image(w_list[1])                # :217
+        if i2.width < i1.width and i2.height < i1.height:      # :218
+            imp = i1                                           # :219
+            overlay_image = i2                                 # :220
+    if overlay_image is imp:                                   # :223
+        IJ.error("Add Image...",                               # :224
+                 "Image to be added cannot be the same as\n\"" + imp.title + "\".")
+        return                                                 # :225
+    if overlay_image.width > imp.width and overlay_image.height > imp.height:   # :227
+        IJ.error("Add Image...",                               # :228
+                 "Image to be added cannnot be larger than\n\"" + imp.title + "\".")
+        return                                                 # :229
+    if create_image_roi and x == 0 and y == 0:                 # :231
+        x = imp.width // 2 - overlay_image.width // 2          # :232
+        y = imp.height // 2 - overlay_image.height // 2        # :233
+
+    roi = image_roi.new(x, y, overlay_image.processor())       # :235
+    roi.name = overlay_image.short_title()                     # :236, Roi.setName
+    if opacity != 100:                                         # :237
+        image_roi.set_opacity(roi, opacity / 100.0)            # :238
+    image_roi.set_zero_transparent(roi, zero_transparent)      # :239
+    if create_image_roi:                                       # :240
+        imp.roi = roi                                          # :241, ImagePlus.setRoi
+    else:
+        set_position(imp, roi)                                 # :243
+        overlay_list = imp.overlay                             # :244
+        if overlay_list is None:                               # :245
+            overlay_list = overlay_labels.create_overlay()     # :246
+        overlay_list.append(roi)                               # :247, Overlay.add
+        imp.set_overlay(overlay_list)                          # :248
+        undo.Undo.setup(undo.OVERLAY_ADDITION, imp)            # :249
+
+
+#: `:189`'s two literals, the dialog title either row gets. Named rather than inline for
+#: `OVERLAY_ELEMENTS`' reason — `:189` is a single conditional expression carrying both, and
+#: `tools/dialog_titles` and `line_citations` read a cited statement's strings against the
+#: line it names.
+ADD_IMAGE = "Add Image..."
+CREATE_IMAGE_ROI = "Create Image ROI"
+
+
+def list_():
+    """OverlayCommands.list, OverlayCommands.java:418-423 — `Image > Overlay > List Elements`.
+
+        ImagePlus imp = IJ.getImage();
+        Overlay overlay = imp.getOverlay();
+        if (overlay!=null)
+            listRois(overlay.toArray());
+
+    **`overlay.toArray()` is the identity here**, because ADR 0007 §6 makes an image's
+    overlay a plain list of `Roi` and `Overlay.toArray` (`Overlay.java:154-157`) is
+    `list.toArray(new Roi[list.size()])` — a copy of the backing `ArrayList`. The copy is not
+    load-bearing: `list_rois` below reads the array and writes nothing back.
+
+    **An image with no overlay reaches `listRois` not at all**, so the row opens no window —
+    which is the one arm the effect reference could not have recorded, since ADR 0014's
+    precondition gives every specimen `ovl=1:4,4,8,8`.
+
+    Named `list_` for Python's builtin, which is the one name in this module that is not
+    ij1's; `MENU_ROWS` keeps ij1's `"list"` argument and `run` dispatches on that.
+    """
+    imp = IJ.get_image()                                       # :419
+    if imp is None:
+        return
+    overlay = imp.overlay                                      # :420
+    if overlay is not None:                                    # :421
+        list_rois(overlay)                                     # :422
+
+
+def list_rois(rois):
+    """OverlayCommands.listRois, OverlayCommands.java:425-474 — sixteen columns per element.
+
+    A `ResultsTable` built from scratch, one row per non-null ROI, shown in a window titled
+    for the current image. `docs/wayfinder/command-effects.tsv:243` is the cell and it is a
+    **window** cell on both specimens: `wins=Results>Results|Overlay Elements of s.tif`, with
+    no other key moving. The sixteen columns are not watched by that reference at all, which
+    is why `docs/wayfinder/overlay-elements.md` grades them against ij1's source statement by
+    statement instead.
+
+    **`rt.show` at `:473` is the statement
+    [#493](https://github.com/aseeber/PyFiji/issues/493) built** and it is the non-Results
+    arm: the title is never `"Results"`, so `ResultsTable.show` looks the title up on the
+    window registry and builds a `TextWindow` itself (`results_table.show`'s own account of
+    the two arms). The row refused on *a displayed ResultsTable* until #493 and on
+    `OverlayCommands.listRois` after it, because paying the window left sixteen columns of
+    ROI introspection standing — see this module's header.
+
+    FIVE THINGS IN THE LOOP THAT A READER WOULD GUESS WRONG
+    ======================================================
+    * **`showRowNumbers(true)` before any value** (`:428`), so the table carries the leading
+      `" ,"` heading column. `ResultsTable.show` would set it anyway for an unset table
+      (`:1074-1075`), and setting it here is what makes it survive a later `setPrecision`.
+    * **The row index is `i`, not a running counter** (`:445`), and `i` walks the *array*.
+      So a null element does not merely contribute no row — it leaves `Index` discontinuous,
+      and `setValue(column, row, …)` with `row>counter` throws (`results_table._set_value`,
+      `:576`). ij1 has the same hole; an overlay with a null in the middle is a state only
+      `Overlay.remove` leaves and PyFiji's list has no null to leave.
+    * **`Group` is a string and `0` becomes `"none"`** (`:438-440`), so that column is text
+      for every ROI in a default overlay and a number for a grouped one. `Color` and `Fill`
+      are `Colors.colorToString`, which answers the lower-case `"none"` for a null colour —
+      three different columns spelling absence the same way, and none of them empty.
+    * **`LWidth` is `IJ.d2s(strokeWidth, digits)` with `digits` chosen per ROI** (`:436-437`):
+      zero decimals for an integral width and one for anything else, so a table of widths
+      `0`, `1.5`, `2` renders `0`, `1.5`, `2` and not `0.0`, `1.5`, `2.0`. It is a **string**
+      column for that reason — a float column would have one precision for the whole of it.
+    * **`X` and `Y` are the bounding box's origin for nine of the eleven types** (`:457-459`)
+      and the other two answer something else: a `PointRoi` gives its *rounded float* bounds
+      (`:450-452`), which differs from `r.x` on a sub-pixel point, and an `Arrow` gives the
+      **second** endpoint of its line (`:453-456`) — the tip, not the tail, not the box.
+
+    * **The `Name` column shows the four characters `null` for an unnamed ROI**, which is not
+      a guess: `getName()` is null, Java picks `setValue`'s `(String,int,String)` overload
+      off the argument's *declared type* rather than its value, that overload stores the null
+      in the parallel string list (`ResultsTable.java:607-625`), `getValueAsString` returns
+      it unchanged (`:818`) and `sb.append` spells a null reference `null` (`:727`).
+      `results_table.set_value` and `get_row_as_string` both gained the arm with this row —
+      see their own notes — because `List Elements` on the recorded precondition's unnamed
+      `4,4,8,8` rectangle is the first caller in the tree that can produce one.
+
+    NOT TRANSCRIBED: nothing; all sixteen columns are here.
+    """
+    from pyfiji.ij1 import color_picker, results_table          # noqa: PLC0415
+    from pyfiji.ij1.image_plus import java_round                # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+
+    imp = WindowManager.current_image                          # :426
+    rt = results_table.ResultsTable()                          # :427
+    rt.show_row_numbers(True)                                  # :428
+    for i, roi in enumerate(rois):                             # :429
+        if roi is None:                                        # :430-431
+            continue
+        r = roi.bounds_rect()                                  # :432
+        color = color_picker.color_to_string(roi.stroke_color)  # :433
+        fill = color_picker.color_to_string(roi.fill_color)    # :434
+        stroke_width = roi.stroke_width                        # :435
+        digits = 0 if stroke_width == int(stroke_width) else 1  # :436
+        s_width = d2s(stroke_width, digits)                    # :437
+        group = str(roi.group)                                 # :438
+        if group == "0":                                       # :439-440
+            group = "none"
+        position = roi.position                                # :441
+        c = roi.c_position()                                   # :442
+        z = roi.z_position()                                   # :443
+        t = roi.t_position()                                   # :444
+        rt.set_value("Index", i, i)                            # :445
+        rt.set_value("Name", i, roi.name)                      # :446
+        rt.set_value("Type", i, roi.type_as_string())          # :447
+        rt.set_value("Group", i, group)                        # :448
+        if roi.type == roi_module.POINT:                       # :449
+            bounds = roi.float_bounds()                        # :450
+            rt.set_value("X", i, java_round(bounds[0]))        # :451
+            rt.set_value("Y", i, java_round(bounds[1]))        # :452
+        elif roi.subtype == roi_decoder.SUBTYPE_ARROW:         # :453
+            # `Line.getPoints()` (Line.java:476-481) is a two-point `Polygon` of
+            # `(int)Math.round` of each end, and `[1]` is the **second** — an arrow's tip.
+            _, _, x2d, y2d = roi_module.line_ends(roi)         # :454
+            rt.set_value("X", i, java_round(x2d))              # :455
+            rt.set_value("Y", i, java_round(y2d))              # :456
+        else:
+            rt.set_value("X", i, r[0])                         # :458
+            rt.set_value("Y", i, r[1])                         # :459
+        rt.set_value("Width", i, r[2])                         # :461
+        rt.set_value("Height", i, r[3])                        # :462
+        rt.set_value("Points", i, roi.size())                  # :463
+        rt.set_value("Color", i, color)                        # :464
+        rt.set_value("Fill", i, fill)                          # :465
+        rt.set_value("LWidth", i, s_width)                     # :466
+        rt.set_value("Pos", i, position)                       # :467
+        rt.set_value("C", i, c)                                # :468
+        rt.set_value("Z", i, z)                                # :469
+        rt.set_value("T", i, t)                                # :470
+    title = f" of {imp.title}" if imp is not None else ""      # :472
+    rt.show(OVERLAY_ELEMENTS + title)                          # :473
+
+
 class OverlayCommands:
     """`ij.plugin.OverlayCommands`, the `PlugIn` — OverlayCommands.java:16-53."""
 
@@ -612,6 +965,12 @@ class OverlayCommands:
         """
         if arg == "add":                                       # :27-28
             add_selection()
+        elif arg == "image":                                   # :29-30
+            add_image(False)
+        elif arg == "image-roi":                               # :31-32
+            add_image(True)
+        elif arg == "list":                                    # :47-48
+            list_()
         elif arg == "hide":                                    # :35-36
             hide()
         elif arg == "show":                                    # :37-38
@@ -639,10 +998,15 @@ class OverlayCommands:
 #: asserts in both directions.
 MENU_ROWS = {
     "Add Selection...": "add",                                 # overlay01, Ctrl+B
+    "Add Image...": "image",                                   # overlay02
     "Hide Overlay": "hide",                                    # overlay03
     "Show Overlay": "show",                                    # overlay04
     "Remove Overlay": "remove",                                # overlay07
     "Toggle Overlay": "toggle",                                # overlay08
+    "List Elements": "list",                                   # overlay10
+    # `Edit > Selection > Image to Selection...`, which is this class's one row outside
+    # `Image > Overlay` and the second door into `add_image`.
+    "Image to Selection...": "image-roi",
 }
 
 MENU_COMMAND = OverlayCommands
@@ -655,8 +1019,9 @@ MENU_COMMAND = OverlayCommands
 #: `executer.ROW_DECLARATIONS` states is that what puts a label here is that the click the
 #: reference recorded completes, and it does: `command-effects.tsv:235`'s selection is a
 #: rectangle, so neither refusal is on its path.
-BUILT_LABELS = ("Add Selection...", "Hide Overlay", "Show Overlay", "Remove Overlay",
-                "Toggle Overlay")
+BUILT_LABELS = ("Add Selection...", "Add Image...", "Hide Overlay", "Show Overlay",
+                "Remove Overlay", "Toggle Overlay", "List Elements",
+                "Image to Selection...")
 
 #: The eight rows that refuse, `label -> mechanism`. Bare noun phrases, because
 #: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
@@ -666,15 +1031,6 @@ BUILT_LABELS = ("Add Selection...", "Hide Overlay", "Show Overlay", "Remove Over
 #: its rows run -- while the arrangement it named survives there as `NOT_TRANSCRIBED`
 #: alone, read by five arms and by no label.)
 NOT_TRANSCRIBED = {
-    "image": ("ij.gui.ImageRoi, the ROI whose pixels are another image's, which "
-              "Image > Overlay > Add Image... constructs from a chosen window and adds to "
-              "the overlay at an opacity (OverlayCommands.java:235-249). ij1/roi_decoder.py "
-              "refuses the same class from the file side, as SUBTYPE_IMAGE"),
-    "image-roi": ("ij.gui.ImageRoi, which Edit > Selection > Image to Selection... installs "
-                  "as the image's selection rather than into its overlay "
-                  "(OverlayCommands.java:235-241). It reports its type as RECTANGLE, which "
-                  "is why the row's command-effects cell is empty and "
-                  "image-census.pristine.a.tsv:123 is its reference"),
     "flatten": ("ImagePlus.flatten, which paints the displayed image, its overlay and its "
                 "selection into an ARGB buffer through a flatteningCanvas "
                 "(ImagePlus.java:3220-3238) -- Java2D drawing, which "
@@ -713,20 +1069,34 @@ NOT_TRANSCRIBED = {
                 "ij.process.ImageStatistics, which this port builds for two option bits "
                 "already -- #290's naming rule, applied to a class the tree has a great deal "
                 "of"),
+    # **The name stays `ij.gui.RoiProperties` and the sentence says what the name does not**
+    # ([#519](https://github.com/aseeber/PyFiji/issues/519)): the dialog is first on the path
+    # and is genuinely 456 lines, but *paying it alone would not move this row's cell*, and
+    # the measurement says so. `image-census.pristine.a.tsv`'s `Overlay Options...` row moves
+    # exactly two terms -- `drawlabels 1>0` and `ovllab lnb>lnB` -- and they are
+    # `Analyzer.drawLabels(false)` and `overlay.drawBackgrounds(true)` at
+    # `RoiProperties.java:245-246`. The first is `analyzer.draw_labels`, which PyFiji has;
+    # the second is one of the five properties ADR 0007 section 6 declines, which is
+    # `Image > Overlay > Labels...`' mechanism one row down this table.
+    #
+    # So **two labels, two mechanism names, one ADR decision underneath both**, and that is a
+    # fact about the queue rather than about either row: a reader ranking
+    # `ij.gui.RoiProperties` by its line count would price a dialog and buy a cell that does
+    # not move. `overlay_labels.py` is where the ruling the human owes belongs.
     "options": ("ij.gui.RoiProperties, the stroke, fill, group, name and position dialog "
                 "that Image > Overlay > Overlay Options... opens over this class's "
                 "defaultRoi (OverlayCommands.java:413). Its Overlay Options title adds four "
-                "overlay-wide checkboxes, and the one that decides the row's measured cell "
-                "is the drawLabels(false) at RoiProperties.java:245"),
+                "overlay-wide checkboxes, and the two statements that decide the row's "
+                "measured cell are behind them: Analyzer.drawLabels(false) and "
+                "overlay.drawBackgrounds(true) at RoiProperties.java:245-246. The second is "
+                "an overlay label property ADR 0007 section 6 declines, so building this "
+                "dialog would leave the cell where it is -- see ij1/overlay_labels.py"),
 }
 
 MENU_GAPS = {
-    "Add Image...": NOT_TRANSCRIBED["image"],
-    "Image to Selection...": NOT_TRANSCRIBED["image-roi"],
     "Flatten": NOT_TRANSCRIBED["flatten"],
     "From ROI Manager": NOT_TRANSCRIBED["from"],
     "To ROI Manager": NOT_TRANSCRIBED["to"],
-    "List Elements": NOT_TRANSCRIBED["list"],
     "Measure Overlay": NOT_TRANSCRIBED["measure"],
     "Overlay Options...": NOT_TRANSCRIBED["options"],
 }
