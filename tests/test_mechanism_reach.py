@@ -280,9 +280,23 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          # `Opener.openTable` (three callers) and `OverlayCommands.listRois`
                          # (two) are the controls and stay broad, so one commit produced both
                          # kinds out of one name.
-                         "Opener.openResultsTable",
-                         "ResultsTable.createTableFromImage",
-                         "ResultsTable.getTableAsImage",
+                         # **Three of this tuple left with
+                         # [#516](https://github.com/aseeber/PyFiji/issues/516)**, and it is
+                         # this tuple's first departure in the *first* direction: not a
+                         # widening, not a name written down carelessly, but three
+                         # mechanisms **built**. `Opener.openResultsTable`,
+                         # `ResultsTable.createTableFromImage` and
+                         # `ResultsTable.getTableAsImage` were #493's three, admitted on the
+                         # commit that declared them, and all three were paid in one ticket.
+                         #
+                         # So the tuple's claim -- that a narrow site set means one thing to
+                         # build -- has now been tested in the direction it was made, and it
+                         # held. What it still says nothing about is the converse:
+                         # `Opener.openTable`, a **control** this tuple excluded for having
+                         # three callers, was built in the same commit and by the same four
+                         # lines, while `OverlayCommands.listRois`, the other control, is
+                         # still queued. One ticket splits the controls, so broad does not
+                         # predict dear and this tuple never claimed it did.
                          # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s one**, and it is the first
                          # member whose narrowness is a property of the *substitute node*
                          # rather than of the mechanism. `the JVM's own property table` is
@@ -715,8 +729,18 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # from a tautology and no threshold can tell a reader which is which. A ticket that
     # *removed* a fifteen-hop line and added an eight-hop one has not made this row's
     # citations better or worse; it has changed the tree.
+    # **And fourteen is gone with [#516](https://github.com/aseeber/PyFiji/issues/516)**,
+    # which retired `ResultsTable.saveAs` -- so the far end of this report has moved twice in
+    # three tickets and for two different reasons: #508 built the fifteen-hop mechanism, and
+    # #516 found the fourteen-hop one was not a mechanism. The paragraph above says a ticket
+    # that moves this leader *"has not made this row's citations better or worse; it has
+    # changed the tree"*, and the second half of that is now too generous: #516 changed no
+    # ij1 code and no PyFiji arm that this row reaches. It changed which names the table is
+    # asked about, which means the longest path in this report is a property of the
+    # **vocabulary** and not of the walk -- the sharpest statement available of why a hop
+    # count is a citation and not a verdict.
     assert "ResultsTable." + "setDefaultHeadings" not in text
-    assert "  14   ResultsTable.saveAs" in text
+    assert "ResultsTable." + "saveAs" not in text
     assert "   8   ij.gui.Plot" in text
     assert "   9   ImageStatistics.getCentroid" in text
     assert "GenericDialog.addCheckboxGroup" not in text
@@ -1000,8 +1024,15 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
     # — the three facts go together, and they go together because paying a mechanism is what
     # this whole set was tracking the absence of. The two that remain are #493's, and they
     # are now the specimens the paragraph above describes.
-    assert gained_narrow == {"ResultsTable.createTableFromImage",
-                             "ResultsTable.getTableAsImage"}, (
+    # **Back to zero with [#516](https://github.com/aseeber/PyFiji/issues/516)**, and it is
+    # the first time this set has been empty since the shape was first measured. Both
+    # remaining specimens were #493's and both were *discharged* the way `ij.io.TextEncoder`
+    # was: `simple_commands.image_to_results` and `results_to_image` no longer refuse below a
+    # method `claim_audit.transcribes` calls built, because the methods they were short of
+    # are built. So the set has gone three -> two -> zero, every departure by discharge and
+    # none by a re-reading, and the equality is kept rather than dropped: a *new* specimen is
+    # still a finding, and with the set empty it is a finding the moment anything appears.
+    assert gained_narrow == set(), (
         "a NARROW mechanism gained a row, so it is not pinned to a single one any more")
     assert all(row["lost"] == [] for row in moved), \
         "a row stopped reaching a mechanism, which a strict subset of the old boundary cannot do"

@@ -468,12 +468,22 @@ def test_where_all_eighteen_went():
     ticket after a chooser does is re-partition #482's own eighteen, and a landing that
     forgot to is red here because the union is still asserted against that number.
     """
-    runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results..."} | {
+    runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results...",
+            "Save XY Coordinates..."} | {
         writer.LABELS[arg] for arg in writer.BUILT_ARMS}
     unbuilt_arm = {"AVI... "}
     encoders = set(writer.MENU_GAPS)
-    already_declared = {"Save", "Install... ", "Save XY Coordinates..."}
-    assert len(runs) == 10 and len(encoders) == 4
+    # **`Save XY Coordinates...` moved from `already_declared` into `runs` with
+    # [#516](https://github.com/aseeber/PyFiji/issues/516)**, so the eighteen now split
+    # 11 / 1 / 4 / 2 rather than 10 / 1 / 4 / 3. It is the first of the eighteen to cross
+    # that line *after* the chooser landed, and it crossed by refutation rather than by a
+    # build: #507 re-filed it onto `ResultsTable.saveAs` and #516 measured the file against
+    # the digest the cell is actually written in -- a four-byte SHA-256 prefix, not a CRC32
+    # -- and found the bytes identical. So the eighteen's settlement is still *four run, one
+    # is an unbuilt arm, ten name nine encoders, three name two others*, read historically;
+    # read now it is eleven, one, four and two.
+    already_declared = {"Save", "Install... "}
+    assert len(runs) == 11 and len(encoders) == 4
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:

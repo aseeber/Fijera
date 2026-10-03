@@ -615,57 +615,69 @@ def test_the_row_is_registered_at_the_props_entry_the_module_names():
     props = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij1"
              / "IJ_Props.txt").read_text(encoding="utf-8").splitlines()
     assert props[357] == 'tools01="Save XY Coordinates...",ij.plugin.XYCoordinates'
-    assert set(xy.MENU_GAPS) == {"Save XY Coordinates..."}
+    # `MENU_ROWS` and an empty `MENU_GAPS` as of #516 -- the row runs. Both halves asserted,
+    # because a module that merely *stopped* declaring the gap would read the same from the
+    # registry's side and would register nothing at all.
+    assert set(xy.MENU_ROWS) == {"Save XY Coordinates..."}
+    assert xy.MENU_GAPS == {} and xy.MENU_COMMAND is xy.XYCoordinates
 
 
-def test_the_class_door_and_the_row_door_agree_by_citation_now_that_neither_raises_here():
-    """`_refuse`'s contract, and what replaced it when this module stopped raising at all.
+def test_the_row_runs_and_the_only_door_that_still_raises_is_the_one_no_cell_took():
+    """**The settlement #516 reached, and it is the reverse of what this test asserted.**
 
-    **#482 deleted `_refuse` and there is nothing left in this file that raises.** The row
-    still refuses — the full-image door's gap is `addMessage:59`'s seven-line string — but the
-    raise happens one module over, at `generic_dialog`'s layout. So the two doors can no
-    longer be joined by a shared constant and are joined by citation instead, which is
-    weaker and is asserted rather than assumed: the row door's sentence names the mechanism
-    the class door actually reaches.
+    From #482 to #516 this module declared a `MENU_GAPS` entry and nothing in it raised:
+    `_refuse` was deleted with the chooser, the full-image door's wall was one module over in
+    `generic_dialog.layout`, and the row's sentence named `ResultsTable.saveAs`. #516
+    measured the bytes that sentence rested on and found them Fiji's own, so the entry is
+    gone and the row is registered to its real command.
+
+    **Two doors, and the test is that only one of them raises.** A click with a selection --
+    the arm `command-effects.tsv:366` and all 26 cases of `xy-coordinates-reference.tsv` were
+    taken on -- runs to the end. A click with none reaches `:59`'s seven-line `addMessage`,
+    which builds an `ij.gui.MultiLineLabel`, and `generic_dialog` refuses it at layout. That
+    second door is asserted below in
+    `test_the_dialog_this_row_builds_is_refused_at_layout_and_not_at_add_message`; what is
+    asserted here is that the module itself still raises nothing and that the registry no
+    longer says it does.
     """
     IJ.statuses.clear()
+    executer.register_menu_rows()
     executer.Executer("Save XY Coordinates...")._run_reporting()
-    assert IJ.statuses[-1] == "Not built yet: Save XY Coordinates..."
-    row_sentence = executer.MECHANISM_GAPS["Save XY Coordinates..."]
-    assert row_sentence == xy.NOT_TRANSCRIBED_SENTENCE
+    assert not any(st.startswith("Not built yet") for st in IJ.statuses), (
+        "the row is registered to XYCoordinates now, not to NeedsMechanism")
+    assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
+    assert not hasattr(xy, "NOT_TRANSCRIBED_SENTENCE")
     assert not hasattr(xy, "_refuse")
     assert "raise NotTranscribed" not in io.open(
         xy.__file__, encoding="utf-8", newline="").read()
-    assert not xy.NOT_TRANSCRIBED_SENTENCE.endswith(".")
 
 
-def test_the_sentence_names_exactly_one_declared_mechanism():
-    """`ResultsTable.saveAs` — **the third subject this one sentence has had, and the first
-    that is not a thing PyFiji has never written.**
+def test_the_name_this_rows_sentence_had_is_out_of_the_vocabulary_altogether():
+    """**Two names are gone from `command_survey.MECHANISM_NAMES` and this row wore both.**
 
-    The ruling has not changed and its subject has, twice. A sentence matching two entries of
-    `command_survey.MECHANISM_NAMES` makes the row's queue position depend on the order of
-    that tuple (`ij1/compiler.py`'s rule), so exactly one may be spelled the way the table
-    spells it. Until #482 that one was the chooser; #482 built it and the message label took
-    its place; [#507](https://github.com/aseeber/PyFiji/issues/507) drove the row and found
-    the label was a **click**'s wall on a cell taken from a macro, so the name is now the one
-    thing the measured arm actually disagrees with ij1 about.
+    `ij.gui.MultiLineLabel` was retired by
+    [#507](https://github.com/aseeber/PyFiji/issues/507) for naming nothing, and
+    `ResultsTable.saveAs` -- which replaced it on the same row, in the same ticket -- by
+    [#516](https://github.com/aseeber/PyFiji/issues/516) for naming an absence that was not
+    there. Asserted together because the pair is the finding: one sentence, three subjects,
+    and the row ran the whole time.
 
-    The arc is worth one line because each step narrowed the claim and the last step narrowed
-    it past the point where *absent* is the right word: a chooser PyFiji had no line of, then
-    a widget PyFiji had no line of, then a method PyFiji **has** and whose output is eleven
-    characters wrong. That is the only entry in the vocabulary of which that is true.
+    The arc read forwards: a chooser PyFiji had no line of (#482 built it), then a widget
+    PyFiji had no line of (#507 found it was a click's wall on a cell taken from a macro),
+    then a method PyFiji **has** and was said to render wrongly (#516 compared the bytes with
+    the digest the cell is actually written in and found them equal). Each step narrowed the
+    claim; the last one narrowed it to nothing.
+
+    Both halves matter and neither implies the other. A name can leave the vocabulary while
+    the row still refuses, and a row can run while the name stays for somebody else's sake --
+    so the second assertion is that no label anywhere is still filed under either.
     """
-    matched = [name for name, pattern in cs.MECHANISM_NAMES
-               if __import__("re").search(pattern, xy.NOT_TRANSCRIBED_SENTENCE)]
-    assert matched == ["ResultsTable" + ".saveAs"]
-    # The widget that used to be named here is not merely unspelled — it is out of the
-    # vocabulary altogether, so no wording of this sentence could file the row back there.
-    assert ("ij.gui." + "MultiLineLabel") not in [n for n, _p in cs.MECHANISM_NAMES]
-    for term in ("2811", "2800", "3339", "3328", "img.px"):
-        assert term in xy.NOT_TRANSCRIBED_SENTENCE, (
-            "the measurement is in the sentence, because there is no reference to cite: " +
-            term)
+    vocabulary = [n for n, _p in cs.MECHANISM_NAMES]
+    assert ("ij.gui." + "MultiLineLabel") not in vocabulary
+    assert ("ResultsTable" + ".saveAs") not in vocabulary
+    filed = {cs.mechanism_named(sentence)
+             for sentence in executer.MECHANISM_GAPS.values()}
+    assert ("ResultsTable" + ".saveAs") not in filed
 
 
 def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outside_save_as():
@@ -745,8 +757,12 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # now names what its own measured arm stops at, and the two are different: this row runs
     # to the end and writes a file that is not Fiji's, and `Save` never builds the dialog at
     # all because `FileSaver.java:53` is `if (!IJ.isMacro())`.
-    assert cs.mechanism_named(executer.MECHANISM_GAPS["Save XY Coordinates..."]) == (
-        "ResultsTable" + ".saveAs")
+    # **One of the three is no longer here at all**: #516 took `Save XY Coordinates...`
+    # out of `MECHANISM_GAPS` entirely, because the name #507 re-filed it under was measured
+    # and was not an absence. So the three #507 moved are two that still refuse and one that
+    # runs, which is the shape a re-filing has when the re-filing was the last step before
+    # the row was paid.
+    assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
     assert cs.mechanism_named(executer.MECHANISM_GAPS["Save"]) == "IJ" + ".saveAs"
     assert cs.mechanism_named(executer.MECHANISM_GAPS["Install... "]) == (
         "a menu bar that gains a row after the build")
@@ -812,47 +828,60 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     assert by_mechanism[ranked[1]] < by_mechanism["a non-image top-level window"] // 2
 
 
-def test_the_row_leaves_the_undischarged_queue_without_leaving_the_backlog():
-    """`NeedsMechanism` is inside `command_survey.BACKLOG` and outside
-    `destination_check.DISCHARGED_IN_PLACE`'s complement.
+def test_the_row_leaves_the_queue_and_the_backlog_together():
+    """The reverse of what stood here, and the reverse is the whole of #516.
 
-    So the row is answered — the ticket's own criterion — and still counted as work the
-    mechanism queue owns. #410's arrangement, unchanged.
+    `NeedsMechanism` is inside `command_survey.BACKLOG`, so a row filed there is *answered*
+    and still counted as work the mechanism queue owns -- #410's arrangement, and it held
+    for this row from #410 to #516. With the sentence retired the row is registered to
+    `XYCoordinates` itself and `is_built` says so, so it is out of both.
+
+    Asserted through the registry rather than through `MENU_ROWS`, because the declaration
+    and the registration are two different things and only the second is what a click meets.
     """
     assert "NeedsMechanism" in cs.BACKLOG
+    executer.register_menu_rows()
     entry = executer.COMMANDS.get("Save XY Coordinates...")
-    assert entry is not None and not cs.is_built(entry[0], "Save XY Coordinates...")
-    assert entry[0].__name__ == "NeedsMechanism"
+    assert entry is not None and entry[0] is xy.XYCoordinates
+    assert cs.is_built(entry[0], "Save XY Coordinates...")
 
 
 @pytest.mark.parametrize("which", ["a", "b"])
-def test_the_measured_door_runs_to_the_end_and_writes_a_file_that_is_not_fijis(which,
-                                                                               tmp_path):
-    """**The oracle for `NOT_TRANSCRIBED_SENTENCE`'s four figures**, and the measurement
-    [#507](https://github.com/aseeber/PyFiji/issues/507) re-filed this row on.
+def test_the_measured_door_writes_fijis_own_bytes_once_the_sweeps_own_preference_is_set(
+        which, tmp_path):
+    """**The oracle #516 replaced a refusal with, and the digest is the whole of it.**
 
-    Driven the way #502 drives a `MENU_GAPS` row: register the label to its real command,
-    stage an ADR 0014 specimen, set the thread's macro options to the string
-    `tools/command_effects.js:517` uses, and run. Both committed specimens carry
-    `roi=32,32,16,16`, so `XYCoordinates.java:28-31` sends both down
-    `saveSelectionCoordinates` — the door the reference took and the only one with a cell.
+    Driven the way #502 drives a row: register the label to its real command, stage an ADR
+    0014 specimen, set the thread's macro options to the string `tools/command_effects.js:517`
+    uses, and run. Both committed specimens carry `roi=32,32,16,16`, so
+    `XYCoordinates.java:28-31` sends both down `saveSelectionCoordinates` -- the door the
+    reference took and the only one with a cell.
 
-    **Two assertions and they say opposite things.** The door *runs*: no refusal, nothing
-    logged, no abort. And the file is not Fiji's: eleven bytes longer on both specimens,
-    which is the heading line exactly, and still a different CRC32 once that line is removed
-    even though the lengths then agree to the byte on both. So the residue is inside the 256
-    rows, over value columns three and five digits wide — and the coordinates are not in
-    doubt, because the staged specimen's `img.px` is Fiji's own.
+    **The digest this file is written in is a four-byte SHA-256 prefix, not a CRC32.**
+    `command_effects.js:695-705` is `dfile`, `:669` is `MessageDigest.getInstance("SHA-256")`
+    and `:670-677` is `hex8`. The test that stood here compared a `zlib.crc32` against those
+    eight characters and asserted they *differed*, which no pair of byte strings could have
+    falsified -- so a refusal rested for a ticket on an assertion that could not fail.
+    `command_survey.dstr` is the port's own reader of the same construction and is used here
+    so the two cannot drift.
 
-    Written as a test rather than left in prose because the sentence it guards carries four
-    numbers and there is no reference to cite: `xy-coordinates-reference.tsv` grades 260 cells
-    of both writers and not one byte of the file. If somebody fixes the rendering this test
-    fails, which is the direction that matters — a refusal whose reason has been discharged
-    is this repository's most common stale claim, and `tools/claim_audit.py` cannot see a
-    reason that is a digest.
+    **With `Prefs.dontSaveHeaders` set, the bytes are Fiji's exactly, on both specimens.**
+    Not the length, not the row count: `44123408` and `0f014fd6`, the cell's own digests.
+    Setting it is not a thumb on the scale -- it is reproducing the session the cell was
+    taken in. `Edit > Options > Input/Output...` is row 133 of the sweep's 424 and this row
+    is 365; `Options.java:162` is `Prefs.dontSaveHeaders = !gd.getNextBoolean()` and
+    `command_effects.js:505-512` records that every checkbox in that run read false. Nothing
+    in `reset()` puts it back, because `Prefs.java:578`'s loader for the bit is commented
+    out.
+
+    **And with it clear the port writes a heading line, which is also Fiji's.** The six
+    selection-door cases of `xy-coordinates-reference.tsv` were driven under `jjs` with no
+    Fiji and no preferences, and every one records `first=X,Y,Value` against `lines=21` for
+    a 5x4 rectangle. So both arms are asserted, and the pair is the finding: the port agrees
+    with a clean ij1 *and* with a contaminated one, and the eleven bytes were the difference
+    between the two sessions rather than between the two ports.
     """
-    import threading
-    import zlib
+    from pyfiji.ij1.results_table import ResultsTable
 
     directory = tmp_path / which
     directory.mkdir(parents=True, exist_ok=True)
@@ -860,34 +889,64 @@ def test_the_measured_door_runs_to_the_end_and_writes_a_file_that_is_not_fijis(w
     # The coordinates are Fiji's: the cell's own before-value for this specimen.
     assert cs.observable(["img.px"]) == (
         "img.px=d3ad2131" if which == "a" else "img.px=95e1f19c")
-    IJ.logs.clear()
-    macro.reset_abort()
-    executer.register_menu_rows()
-    executer.register("Save XY Coordinates...", xy.XYCoordinates, "")
-    threading.current_thread().name = "Run$_test_xy_coordinates"
-    macro.set_options("path=" + directory.as_posix() + "/o.tif",
-                      threading.current_thread())
-    try:
-        executer.run("Save XY Coordinates...")
-    finally:
-        macro.set_options(None, threading.current_thread())
-    assert IJ.logs == [] and macro.aborted() is False, (
-        "the door runs to the end; the widget it used to be filed under is below "
-        "show_dialog's macro return and is never reached")
+    size, digest = {"a": (2800, "44123408"), "b": (3328, "0f014fd6")}[which]
 
-    data = (directory / "o.tif").read_bytes()
-    heading, sep, body = data.partition(CRLF.encode("ascii"))
-    assert heading == b"X\tY\tValue" and sep, "both sides write a heading line"
-    size, crc = {"a": (2800, "44123408"), "b": (3328, "0f014fd6")}[which]
-    assert len(data) == size + len(heading) + len(sep), (
-        "eleven bytes longer than Fiji's, and the eleven are the heading line")
-    assert len(body) == size, "so the lengths agree once it is removed -- on both specimens"
-    assert "%08x" % (zlib.crc32(body) & 0xFFFFFFFF) != crc, (
-        "and the bytes still do not, which is what keeps this row refusing")
-    # The cell the row would have to reproduce, read off the reference rather than repeated.
+    def drive(headers):
+        """One run of the row, with `saveColumnHeaders` as the sweep's session left it.
+
+        Patched at the constructor rather than through `prefs`, because that is where ij1
+        reads it: `ResultsTable.java:70` is a field initialiser over `Prefs.dontSaveHeaders`,
+        so the preference is sampled once per table and a table built before the
+        `Input/Output...` row would still carry the old value. `saveSelectionCoordinates:153`
+        builds its table inside the call, so this row samples the live preference.
+        """
+        import threading
+        born = ResultsTable.__init__
+
+        def init(self, *a, **k):
+            born(self, *a, **k)
+            self.save_column_headers = headers
+        IJ.logs.clear()
+        macro.reset_abort()
+        executer.register_menu_rows()
+        threading.current_thread().name = "Run$_test_xy_coordinates"
+        macro.set_options("path=" + directory.as_posix() + "/o.tif",
+                          threading.current_thread())
+        ResultsTable.__init__ = init
+        try:
+            executer.run("Save XY Coordinates...")
+        finally:
+            ResultsTable.__init__ = born
+            macro.set_options(None, threading.current_thread())
+        assert IJ.logs == [] and macro.aborted() is False, (
+            "the door runs to the end on both arms")
+        return (directory / "o.tif").read_bytes()
+
+    # The sweep's session: `Input/Output...` ran 232 rows earlier and left the bit set.
+    contaminated = drive(False)
+    assert len(contaminated) == size, "the cell's length, to the byte"
+    assert cs.dstr(contaminated.decode("ascii")) == digest, (
+        "and its digest -- which is the comparison the retired refusal never made")
+    # The arithmetic that says ij1 wrote no heading, independently of the digest: the 16-bit
+    # specimen's rows are uniform at `XX\tYY\tVVVVV` + CRLF, and 256 x 13 is 3328 exactly.
+    if which == "b":
+        assert size == 256 * (2 + 1 + 2 + 1 + 5 + len(CRLF))
+        assert len(contaminated.split(CRLF.encode("ascii"))) == 257
+
+    # A clean ij1: `jjs`, no Fiji, no preferences -- and it writes the heading line.
+    clean = drive(True)
+    heading, sep, body = clean.partition(CRLF.encode("ascii"))
+    assert heading == b"X\tY\tValue" and sep
+    assert body == contaminated, "the heading is the only difference between the two arms"
+    assert len(clean) == size + len(heading) + len(sep) == size + 11
+    seldoor = {row["case"]: row for row in xcs.read_reference()}
+    assert seldoor["seltxt"]["first"].replace("\\t", "\t") == "X\tY\tValue"
+    assert seldoor["sel"]["first"] == "X,Y,Value" and seldoor["sel"]["lines"] == "21"
+
+    # The cell the row reproduces, read off the reference rather than repeated.
     cell = next(r for r in cs.effects()
                 if r["label"] == "Save XY Coordinates...")["after_" + which]
-    assert cell.startswith("files=o.tif:%d:%s;" % (size, crc))
+    assert cell.startswith("files=o.tif:%d:%s;" % (size, digest))
 
 
 def test_the_dialog_this_row_builds_is_refused_at_layout_and_not_at_add_message():

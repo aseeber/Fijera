@@ -784,7 +784,9 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # being built, two declared for the two labels that turned out not to be behind it. The
     # queue fell by one and the vocabulary rose by one on the same commit, which is the
     # paragraph above with the signs it predicted.
-    assert len(cs.MECHANISM_NAMES) == 47
+    # **47 -> 42 with [#516](https://github.com/aseeber/PyFiji/issues/516)**: four names
+    # built and one refuted. None of them this row's, for the second time.
+    assert len(cs.MECHANISM_NAMES) == 42
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

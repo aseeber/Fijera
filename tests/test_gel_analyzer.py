@@ -901,7 +901,36 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # are empty on both specimens, so there is no key to be unable to answer. Five rows landing
     # with no effect on this figure and one landing with one is the cleanest statement this pin
     # has that it measures the *cell* and not the row.
-    assert len(unanswerable) == 82, "built rows with an unanswerable key in their cell"
+    # **82 -> 86 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, four rows, and
+    # **all four are blind** -- so this is the fifth ticket every one of whose arrivals lands
+    # on both lists, after #351's four, #331's three, #335's three and #412's nine.
+    #
+    # What makes it the sharpest entry this pin has is the row that does **not** arrive. The
+    # ticket built five and `Results to Image` is absent, because every key its cell moves is
+    # inside `PRODUCED` -- it is an *image* in a *window*, which is the half of the serialiser
+    # this port has had since #51. The four that arrive are the four whose cells are
+    # `rtn`/`rthead`/`rt` or `wins`, and they arrive for **three different reasons**:
+    #
+    #   * `Image to Results` and `Results... ` are #327's case exactly -- a key the port could
+    #     answer and the serialiser has not been taught. The reason is no longer *no
+    #     `ResultsTable`*: `command_survey.precondition` does not seed the system table, so
+    #     every row's `rt=2` pre-state would compare against an empty one, and seeding it is a
+    #     change to all 424 rows. `tests/test_simple_commands.py` grades `Image to Results`'
+    #     three keys by hand on both specimens.
+    #   * `Table... `' whole cell is `wins`, which is refused by **ruling** (#326) and not by
+    #     absence -- the `Find Commands...` case, and the second row on this list whose entire
+    #     observable is one unanswerable key.
+    #   * `Save XY Coordinates...`' cell is `files`, which no `PRODUCED` key has ever covered,
+    #     and the row arrives here on the commit that **stopped it refusing**: #507 had filed
+    #     it behind `ResultsTable.saveAs` on a measurement taken with a `zlib.crc32` against a
+    #     four-byte SHA-256 prefix, and #516 ran the comparison the cell is written in and got
+    #     Fiji's own digests on both specimens. So a row can arrive on this list carrying the
+    #     strongest evidence in the ticket, which is the docstring's claim at its limit:
+    #     `tests/test_xy_coordinates.py` grades 2,800 bytes and `44123408` by hand.
+    #
+    # One ticket, four arrivals, three reasons, and a fifth row that is the only one here the
+    # serialiser can read whole. Read the split rather than the total.
+    assert len(unanswerable) == 86, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -989,6 +1018,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # the reading is in the docstring: what the row's answer turns on
                              # is a suffix the log line does **not** carry, and an absence has
                              # no key here at all.
+                             # **#516's four, and they are the only four of its five built rows that reach
+                             # this list** -- `Results to Image`'s whole cell is inside `PRODUCED`. The
+                             # reasons differ per row and the pin's own entry above has them; what the
+                             # four share is that none of their cells is about an *image*, which is the
+                             # only half of the serialiser this port has.
+                             "Image to Results",
                              "Images to Stack",
                              # **#509's one, and it is the ticket's landing row for this
                              # list.** `Insert...`'s whole cell is `dlg=MessageDialog[Stack
@@ -1095,6 +1130,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # list has of what it is measuring: not whether a row works, but
                              # whether anything it did reaches the serialiser.
                              "Results...",
+                             "Results... ",
+                             "Save XY Coordinates...",
                              "Selection...",
                              # **#433's one of nine, and the eight that are missing is the
                              # reading.** `ij.plugin.filter.Shadows` discharged nine rows and
@@ -1119,6 +1156,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # #494's second — see the note at `LUT...` above. The pair is
                              # adjacent in the submenu and not in this sorted list, which is
                              # why the argument lives in one place.
+                             "Table... ",
                              "Text Image...",
                              "Text Image... ", "Text Window...",
                              "Ultimate Points", "Voronoi", "Watershed",
@@ -1134,7 +1172,13 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # corrected by whoever moves the list.
         # **Fifty-eight as of [#509](https://github.com/aseeber/PyFiji/issues/509)**, retyped a
         # fifth time, and the arrival is `Insert...` — one `dlg=` term with nothing beside it.
-        "and fifty-eight with nothing answerable beside it")
+        # **Sixty-two as of [#516](https://github.com/aseeber/PyFiji/issues/516)**, retyped a
+        # sixth time, and four arrivals at once -- the largest this message has had to
+        # absorb. The paragraph above says nothing can check this number and that whoever
+        # moves the list corrects it; four at once is the first time that instruction has
+        # been worth more than one retyping, because a reader comparing 58 to a list of 62
+        # would have had to count to find out which.
+        "and sixty-two with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1223,6 +1267,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
         "Find Commands...", "JavaScript", "Line Width... ", "List Commands", "List Shortcuts",
         "Paste Control...", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+        # **#516's one**, and it is the first arrival on this list whose window is a *table*
+        # rather than a frame: `openTable`'s `rt.show(name)` takes `ResultsTable.show`'s
+        # non-Results arm, which builds a `TextWindow` of its own, so the row's whole
+        # observable is `wins=Results|o.tif`. The shape is the same and the path is new --
+        # #493's correction (*one path, one label*) holding for a path nobody had counted.
+        "Table... ",
         "Text Window..."]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
@@ -1247,8 +1297,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # finally has its canonical member, and the sentence above holds unchanged — it is any row
     # whose only observable is that table, and this instrument reads all four the same way,
     # which is not at all.
-    assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 4, (
-        "and four are the system results table read three ways")
+    # **Four to six with [#516](https://github.com/aseeber/PyFiji/issues/516)**, and the two
+    # that arrive are the first members of this shape that **read a file into** the table
+    # rather than writing, clearing or summarising one already there: `Results... ` is
+    # `Opener.openResultsTable("")` and `Image to Results` is `createTableFromImage`. The
+    # sentence this shape has carried through three movements -- *it is any row whose only
+    # observable is that table* -- holds a fourth time and is now paid for from both
+    # directions, which is as much as a shape of this kind can be asked to prove.
+    #
+    # The sixth member is the one worth naming beside them. `Table... ` is the same ticket's
+    # row, reads the same file through the same two statics, and is **not** here: its
+    # `show(name)` takes `ResultsTable.show`'s other arm, so its observable is `wins` and it
+    # is on the `("wins",)` list above instead. Two rows, one class, one call, two shapes --
+    # and what separates them is a string, which is why `openResultsTable` and `openTable`
+    # are two statics in ij1 and not one with an argument.
+    assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 6, (
+        "and six are the system results table read three ways")
 
 
 @pytest.mark.parametrize("which", ["a", "b"])

@@ -695,11 +695,23 @@ def test_a_refusal_row_still_says_not_built_yet_and_names_itself():
     [#428](https://github.com/aseeber/PyFiji/issues/428) built it**, which is this test's own
     shape working as intended and is worth a line rather than a silent substitution: a named
     row is a row a ticket can retire, and the suite says so by going red on the commit that
-    retires it. `Save XY Coordinates...` is its neighbour in the same submenu and is
-    [#408](https://github.com/aseeber/PyFiji/issues/408)'s — so the next ticket to take a row
-    out from under this assertion has one sentence to write and knows where.
+    retires it.
+
+    **It was `Save XY Coordinates...` until
+    [#516](https://github.com/aseeber/PyFiji/issues/516)**, and that substitution is the
+    second time this paragraph has been written and the first time the row left for a reason
+    other than being built: #516 measured the eleven bytes its refusal rested on, found them
+    to be a preference the sweep's own `Edit > Options > Input/Output...` row had left set
+    232 rows upstream, and retired the sentence. So the assertion caught a row leaving by
+    **refutation**, which is the case the previous paragraph did not imagine, and the
+    substitute is named for the same reason the last one was.
+
+    `Fonts...` is `Plugins > Utilities`' own and is
+    [#147](https://github.com/aseeber/PyFiji/issues/147)'s — a non-image top-level window
+    for `ij.plugin.Text` — so the next ticket to take a row out from under this assertion has
+    one sentence to write and knows where.
     """
-    label = "Save XY Coordinates..."
+    label = "Fonts..."
     assert not executer.is_built(executer.COMMANDS[label][0], label), (
         f"{label} is built now; point this test at another NotBuilt row and say which ticket "
         f"moved it")

@@ -753,10 +753,27 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     (SimpleCommands.java:24)"*, and the two spellings of that true sentence now answer
     differently for a reason rather than by accident.
 
-    **Named row: exempt, and the oracle is #153's.** `rows_in_view` finds `Results... ` by its
+    **Named row: exempt, and the oracle is #153's.** `rows_in_view` finds the label by its
     own `label` source and `gapped_rows` carries it. So the ticket's premise — that the cause
     was the prose — was wrong twice over: the class names inside a sentence are still
     unreadable, and reading them was never what this specimen needed.
+
+    **The label was `Results... ` until
+    [#516](https://github.com/aseeber/PyFiji/issues/516) built it**, and the substitution is
+    the specimen expiring in the one way a row-keyed exemption can: the row ran, so it left
+    `gapped_rows`, so the sentence that named it stopped being exempt and started being a
+    finding. That is the gate working — a claim about a row that no longer waits *is* stale
+    — and it is why the fixture now names a row whose own module is still eight arms short.
+    `Fonts...` is `SimpleCommands`' and waits on a non-image top-level window for
+    `ij.plugin.Text`.
+
+    **The class moved with it and for the same reason.** `ResultsTable` left
+    `owed_by_a_prose_ruling()` on that commit too — the four sentences that named it went
+    with the four statics — and the second half of this test needs a class the residue
+    still owes, because that is what makes *class alone* a finding at all. `Overlay` is
+    `ij1/overlay.py`'s, owed by `Image ▸ Overlay`'s own rulings, so the pairing (a gapped
+    row, a transcribed class the residue owes) is the same shape #171 measured. Nothing
+    about the ruling moved; the specimen did, twice, on one commit.
 
     **Class alone: still a finding, and that is the ruling and not the residue.** Both of #96's
     founding specimens are that shape, so requiring a row on `CLAIM` would silence the two
@@ -764,8 +781,8 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     `test_the_two_mechanism_claims_ninety_six_found_are_caught_by_the_rule` above, and this is
     the other end of the same clause.
     """
-    rt = "Results" + "Table"
-    named = f'"""A note.\n\n`Results... ` refuses at `{rt}`.\n"""\n'
+    rt = "Over" + "lay"
+    named = f'"""A note.\n\n`Fonts...` refuses at `{rt}`.\n"""\n'
     assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
         "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
         "an oracle #153 already built, not with a rule that reads prose")
@@ -1310,7 +1327,15 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     # them arrived as departures rather than as arrivals.
     assert ca.owed_by_a_prose_ruling() == frozenset({
         "GenericDialog." + "show_dialog",
-        "Results" + "Table", "IJ." + "getDirectory",
+        # **`Results` + `Table` LEFT with
+        # [#516](https://github.com/aseeber/PyFiji/issues/516)**, by the
+        # `Menus.getCommands` route above: the four `SimpleCommands` sentences that named
+        # it -- to say the singleton and the window are **built** and one static apiece is
+        # not -- are gone with the four statics, and nothing else in the tree owes the bare
+        # name. Second departure of the sixth shape, and its cleanest: `ResultsTable.show`
+        # below shows the alternative, a sixth-shape name that changed owner rather than
+        # leaving.
+        "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
         "Comm" + "ands",
@@ -1335,21 +1360,29 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # shape, opposite arguments.
         "ResultsTable." + "show",
         # **`ResultsTable.` + `saveAs` arrived with
-        # [#507](https://github.com/aseeber/PyFiji/issues/507), and it is a shape this set has
-        # not had: a method `ij1/results_table.py` transcribes, named in a refusal because its
-        # *output* disagrees with ij1's.** Every other entry here is a name the sentence owes
-        # because something is absent, missing a method, or built-and-therefore-named; this
-        # one is here because `Analyze ▸ Tools ▸ Save XY Coordinates...` runs its selection
-        # door to the end and writes 2,811 bytes where `command-effects.tsv:366` records
-        # 2,800 — eleven characters inside 256 rows whose coordinates reproduce Fiji's own
-        # `img.px`.
+        # [#507](https://github.com/aseeber/PyFiji/issues/507) and LEFT with
+        # [#516](https://github.com/aseeber/PyFiji/issues/516)**, one ticket later, and it is
+        # the shortest residency this set has had. It arrived as a shape nothing else here
+        # has: a method `ij1/results_table.py` transcribes, named in a refusal because its
+        # *output* was said to disagree with ij1's. The entry closed
         #
-        # So the name is unliftable for the ordinary reason — `transcribes` sees the class and
-        # the method and answers **True** for both — and the sentence has to keep it anyway,
-        # because a reader who trusts that answer would look for the gap somewhere else. That
-        # is this residue's whole purpose stated at its hardest case: the tool is right that
-        # PyFiji has `save_as`, and the ruling is right that the row waits on it.
-        "ResultsTable." + "saveAs",
+        #     the tool is right that PyFiji has `save_as`, and the ruling is right that the
+        #     row waits on it
+        #
+        # and the second half was false. #516 compared the file against the digest the cell
+        # is written in -- a four-byte SHA-256 prefix (`command_effects.js:669`, `:695-705`),
+        # where the test guarding the sentence had used a `zlib.crc32` -- and the bytes are
+        # Fiji's exactly on both specimens once `Prefs.dontSaveHeaders` is set the way the
+        # sweep's own `Edit > Options > Input/Output...` row, 232 rows upstream, left it.
+        #
+        # **So this residue has now admitted an entry on a false premise, and that is the
+        # most useful thing it has recorded about itself.** The entry was unliftable for the
+        # ordinary reason -- `transcribes` answers True for the class and the method -- and
+        # the clause that said *"a reader who trusts that answer would look for the gap
+        # somewhere else"* was exactly right about the mechanism and exactly wrong about
+        # where the gap was: there was no gap, and the residue's own un-liftability is what
+        # made the claim look examined. A name this tool cannot lift is a name nothing
+        # automatic will ever re-check.
         "ij.gui." + "Profile" + "Plot",
         # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
         # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can

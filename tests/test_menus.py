@@ -5847,7 +5847,30 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # **fifteen labels across four submenus** — `File ▸ Save`
                                   # and `Plugins ▸ Install...` were already on it, and this
                                   # is the first from `Analyze`.
-                                  - len(xy_coordinates.MENU_GAPS)
+                                  #
+                                  # **The term flipped to `MENU_ROWS` with
+                                  # [#516](https://github.com/aseeber/PyFiji/issues/516)**,
+                                  # and it is the **first** term of this expression to change
+                                  # which table it reads without changing what it subtracts.
+                                  # `MENU_GAPS` emptied and `MENU_ROWS` gained the one label,
+                                  # so the sum is identical and the destination is not: the
+                                  # row went from `NeedsMechanism` to `runs`. That is the
+                                  # property this expression is pinned for, stated for the
+                                  # first time by a term rather than by a comment —
+                                  # `new_plugin`'s pair above *split* across the two names and
+                                  # this one *moved* between them, which are the only two ways
+                                  # a class can cross and the second had never happened.
+                                  #
+                                  # The paragraph above is now history and one clause of it was
+                                  # wrong rather than stale: *"the mechanism named is still the
+                                  # chooser, because it is the gap neither door avoids"* was
+                                  # overturned by #507 (the chooser landed with #482 and the
+                                  # label was a click's wall), and the name it was re-filed
+                                  # under -- `ResultsTable.saveAs` -- was overturned by #516,
+                                  # which measured the file against the four-byte SHA-256
+                                  # prefix the cell is actually written in and found it Fiji's
+                                  # own on both specimens.
+                                  - len(xy_coordinates.MENU_ROWS)
                                   # **`- len(xy_writer.MENU_GAPS)` as of
                                   # [#450](https://github.com/aseeber/PyFiji/issues/450)**,
                                   # one row off `NotBuilt` and onto `NeedsMechanism` — the
@@ -6226,6 +6249,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # this subtraction and goes onto the additions, which is where a reader can see it.
     assert counted["runs"] == (RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS)
                                + len(simple_commands.BUILT_LABELS)
+                               # **`+ len(xy_coordinates.MENU_ROWS)` as of
+                               # [#516](https://github.com/aseeber/PyFiji/issues/516)**, one
+                               # row, and it is the first term added to this side by a ticket
+                               # that **built nothing for it**. Every `+` above is a ticket
+                               # that transcribed something; this row's two writers have been
+                               # here since #408 and its chooser since #482, and what moved
+                               # was the reading: #507 re-filed the refusal onto
+                               # `ResultsTable.saveAs` on an eleven-byte gap, and #516
+                               # compared the file against the four-byte SHA-256 prefix the
+                               # cell is written in -- `command_effects.js:669`, `:695-705`,
+                               # where the test had used a `zlib.crc32` -- and found the bytes
+                               # Fiji's own on both specimens.
+                               #
+                               # So the comment four paragraphs down is now literally true of
+                               # a plus term rather than only of `- UNBUILT_ARMS`: *nothing
+                               # moved; the count was wrong*. It was wrong in the **other**
+                               # direction this time -- a row claiming not to work -- which
+                               # ADR 0018 §5 does not cover and which no instrument in this
+                               # tree looks for.
+                               #
+                               # `MENU_ROWS` and not `BUILT_LABELS` because the module
+                               # declares one label, which is `executer.ROW_DECLARATIONS`'
+                               # rule: the second table is owed only by a module with more
+                               # than one row to split.
+                               + len(xy_coordinates.MENU_ROWS)
                                + THRESHOLDER_ROWS
                                + len(browser_launcher.BUILT_LABELS)
                                # **`MENU_ROWS` and not `BUILT_LABELS`, unlike the four terms
@@ -7544,7 +7592,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: four. A class emptying a group is in the ledger above; a class emptying a group by having
 #: its whole backlog presence land on one commit is not, and it is what a mechanism named at
 #: the wrong level costs when it is finally read right.
-BACKLOG_GROUPS = 45
+#: **45 -> 44 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, one group against
+#: five rows, and the arithmetic is the *opposite* of the entry above: #509 emptied three
+#: whole submenus at a tier with six rows, and this ticket's five land in four groups and
+#: empty exactly one. `Image > Transform @ invariant` loses `Results to Image`, its last
+#: backlog row. The other four each leave a group that survives on somebody else --
+#: `File > Import @ invariant` keeps `ij.plugin.URLOpener`'s rows, `Image > Transform @
+#: specimen-dependent` keeps `ij.plugin.StackReverser`'s, and `Analyze > Tools @
+#: specimen-dependent` keeps the rest of that submenu. So a ticket can take five rows out of
+#: the backlog and one line out of this count, which is the clearest statement this ledger has
+#: that a group is a property of the *submenu* and never of the ticket that empties it.
+BACKLOG_GROUPS = 44
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8474,7 +8532,13 @@ BACKLOG_GROUPS = 45
 #: never reaches; the two entries above found that by driving an arm, and this one found it
 #: by paying the mechanism and watching the row not move.
 #: `docs/wayfinder/import-rows.md` §4 is the reading.
-BACKLOG_ROWS = 138
+#: **138 -> 133 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, five rows
+#: across two classes: `SimpleCommands`' four (`Results... `, `Table... `,
+#: `Image to Results`, `Results to Image`) and `XYCoordinates`' one. Five is the equal-largest
+#: fall this pin has taken, and the half worth the line is that four of the five were one
+#: `MENU_GAPS` line -- *a live ResultsTable and its window* -- which was never one mechanism
+#: but four statics of two classes under one English phrase.
+BACKLOG_ROWS = 133
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8899,7 +8963,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # it is `Help > About Plugins @ invariant` -- `About This Submenu...` was that submenu's
     # only backlog row at that tier, so the row running empties the group. The hub stays the
     # hub by a smaller margin every ticket, which is what paying its mechanisms looks like.
-    assert len(groups) == 10, "14 before #147; #185 put one back via URLOpener"
+    # **10 -> 7 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, three groups
+    # against four rows, and it is the largest fall this hub has taken -- larger than #500's
+    # two. `File > Import @ invariant` loses `Results... ` and `Table... `;
+    # `Image > Transform` loses **both** its tiers, `Results to Image` at `invariant` and
+    # `Image to Results` at `specimen-dependent`. Only the second of those three empties from
+    # the backlog as a whole (`BACKLOG_GROUPS` 45 -> 44), which is this test's own distinction
+    # measured on one commit: a mechanism drains rows out of a class's groups, and whether a
+    # group then disappears is somebody else's rows' business.
+    assert len(groups) == 7, "14 before #147; #185 put one back via URLOpener"
+    # The hub is still the hub and by a wider margin than the fall suggests: seven groups
+    # against `ij.plugin.Selection`'s 24 rows in fewer. Asserted above by name for that reason.
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
     # `MENU_GAPS` as the identity on the right says it must: the three
     # `File > Show Folder` rows left the gap table by running. The hub is still the
@@ -8912,9 +8986,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # left the gap table by running. Seven consecutive landings have now each made the hub
     # narrower, and this is the first of the seven where the row left because the *sentence*
     # was wrong about its mechanism rather than because the mechanism was paid.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 12 == len(simple_commands.MENU_GAPS)
+    # **12 -> 8 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, four rows and
+    # the largest fall this hub has taken, still moving with `MENU_GAPS` as the identity on
+    # the right requires. Eight consecutive landings have now each made the hub narrower, and
+    # this is the first of the eight where the rows left in a *group*: `Results... `,
+    # `Table... `, `Image to Results` and `Results to Image` were one `MENU_GAPS` line --
+    # *a live ResultsTable and its window* -- and four statics of two classes under it.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 8 == len(simple_commands.MENU_GAPS)
     # The other four are registered and running, which is the half the backlog cannot show —
     # asserted here so the pair of numbers above is a partition of the 24 and not a shrinkage.
+    # The sixteen that run, which is the half the backlog cannot show -- asserted here so the
+    # pair of numbers above is a partition of the 24 and not a shrinkage. Twelve of the
+    # sixteen predate #516; the identity has held through every one of the eight landings.
     assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)
             == 24)
     # And that the sharing is symmetric, which is what makes `shares_with` usable as a queue:
@@ -9546,8 +9629,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `ij.plugin.StackInserter` keyed by class was already a one-row ticket that this landing
 #: discharges into nothing -- the submenu keeps no row either. Both of its halves leave with
 #: one of the two above rather than making a third.
-TICKETS = 47
-TICKETS_BY_CLASS = 27
+#: **47 -> 46 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, and `_BY_CLASS`
+#: 27 -> 26 against `_BY_SUBMENU` **unmoved at 20 for the twenty-fourth landing running**.
+#: The ticket that goes is `('class', 'ij.plugin.XYCoordinates')`, which *dissolves* rather
+#: than empties -- the class had one backlog row and now has none.
+#:
+#: `ij.plugin.SimpleCommands` keeps its class ticket through four rows landing, which is the
+#: pair worth reading beside it: one class loses its only row and one loses a third of
+#: twelve, on the same commit, and only the first moves this count. The unit is the class and
+#: not the work, which is #142's whole claim and the first time one commit has shown both
+#: sides of it.
+TICKETS = 46
+TICKETS_BY_CLASS = 26
 TICKETS_BY_SUBMENU = 20
 
 
@@ -9997,7 +10090,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # even the right name for a fourth — and still falls by one, because the arithmetic is
     # about which classes empty and never about what the rows were waiting on. Three tickets'
     # worth of readings, one number, and the number is the least informative of the three.
-    assert TICKETS - len(span_only) == 8, "computed, because writing it down went stale twice"
+    # **8 -> 7 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, and it is the
+    # **one-row-class** case this ledger has not recorded before: the gap falls by one because
+    # `ij.plugin.XYCoordinates` had exactly one backlog row, so its class-keyed ticket
+    # dissolves and the span-only key it would have had goes with it. `ij.plugin.
+    # SimpleCommands` loses four rows on the same commit and keeps both its ticket and its
+    # span, which is the entry above's arithmetic restated at its two extremes in one landing:
+    # four rows off a hub move this number by nothing, and one row off a one-row class moves
+    # it by one. The number is about which classes empty and never about how many rows ran.
+    assert TICKETS - len(span_only) == 7, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -10679,7 +10780,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # with them are `GelAnalyzer`'s four rows' pairings inside the group they shared, which is
     # why the pair count falls three times as fast as the key count: a group of four rows
     # carries six pairs of its own before any cross-group pairing is counted.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (45, 65)
+    # **(45, 65) -> (44, 41) with [#516](https://github.com/aseeber/PyFiji/issues/516)**,
+    # and the residual-pair fall of **twenty-four** is the largest this figure has recorded --
+    # larger than #500's twenty-three, which the entry for it called *"by far the largest
+    # movement this line has recorded"*. The cause is the same and is worth restating because
+    # the two tickets are nothing alike otherwise: `ij.plugin.SimpleCommands` is the backlog's
+    # hub, four of its twelve rows land, and a hub leaving a group costs the score the whole
+    # fan rather than one pair. Three of the hub's ten groups go (`File > Import @ invariant`
+    # and both tiers of `Image > Transform`) while only one of them empties from the backlog,
+    # so the key count falls by one and the coupling count by twenty-four.
+    #
+    # Read against #508's entry two paragraphs up -- a ticket whose own unit fell by one moved
+    # this number by three -- the pair is the sharpest statement in this comment of what the
+    # rival measures: #508 moved three pairs with no group emptying, and this one moves
+    # twenty-four with one. Neither number is about how much backlog is left.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (44, 41)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

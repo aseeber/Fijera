@@ -177,7 +177,7 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     matters past this class, because it is the metric #150 ranked all 38 mechanisms by.
     """
     gaps = simple_commands.MENU_GAPS
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (12, 12)
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (16, 8)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -195,8 +195,20 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     #: Nothing in the prediction arithmetic above covers that case — a row can leave this
     #: table because the ticket that filed it read one line wrong, and no upper bound on
     #: *paying* a mechanism can price that.
-    assert len(gaps) == 12
+    assert len(gaps) == 8
     assert not any("showMessage" in m for m in gaps.values())
+    #: **Eight, and the four that left are a fourth shape: a *group* dissolving.** The seven
+    #: #147 predicted, the three that needed a second mechanism and the one whose sentence
+    #: had named the wrong unit were all rows leaving one at a time. These four --
+    #: `Results... `, `Table... `, `Image to Results`, `Results to Image` -- left together on
+    #: [#516](https://github.com/aseeber/PyFiji/issues/516) because the thing they shared was
+    #: an English phrase (*a live ResultsTable and its window*) and not a stopping point:
+    #: four statics of two classes, each one a few dozen lines, under one name. So the upper
+    #: bound this test is about has a mirror image, and #516 is it -- a mechanism's rows-gated
+    #: figure over-counts what paying it frees, and a *group* of rows under one phrase
+    #: under-counts how many tickets it takes to free them, right up until somebody looks and
+    #: finds it takes one.
+    assert not any("ResultsTable" in m or "Opener." in m for m in gaps.values())
     assert set(simple_commands.MENU_ROWS) - set(simple_commands.MENU_GAPS) == set(
         simple_commands.MENU_ROWS), "a label cannot both run and refuse"
 
@@ -835,10 +847,15 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # Worth one line because it is the **only** way an entry has ever left this set:
         # not by the sentence being reworded, but by the gap it described being paid.
         # Named as the thing PyFiji **has** in order to say what is still missing over it.
-        # #327 built `analyzer.get_results_table`, so all four sentences say *a displayed*
+        # #327 built `analyzer.get_results_table`, so all four sentences said *a displayed*
         # ResultsTable, and `command_survey.MECHANISM_NAMES` tightened its pattern to
         # `displayed ResultsTable|system ResultsTable` for the same reason.
-        "ResultsTable",
+        #
+        # **`ResultsTable` was in this set and is not any more**, dropped by
+        # [#516](https://github.com/aseeber/PyFiji/issues/516) with the four sentences that
+        # named it. So it is the **second** way an entry has left this set and it is the same
+        # way as the first: the gap the sentence described was paid, not reworded. Two for
+        # two, which is weak evidence and is the direction the paragraph above hoped for.
         # #321's, and the **bare** name on purpose. `ij1/control_panel.py` transcribes the
         # class's `load()` down to `newPanel(root)`, so what `Open as Panel` waits on is the
         # window and not the class — which is what the reworded sentence says. The dotted
@@ -999,3 +1016,349 @@ def test_the_image_arms_two_error_messages_are_both_in_the_method_now():
     #: over a function's source text counts its prose, which is the self-hit shape
     #: `prose_pins` and `range_citations` each landed in from the other direction. The four
     #: message assertions above are what the Python side can be graded on without it.
+
+
+# ---------------------------------------------------------------------------
+# #516's four rows, against the cells a running Fiji recorded
+# ---------------------------------------------------------------------------
+# `Results... `, `Table... `, `Image to Results` and `Results to Image` were one
+# `MENU_GAPS` line -- *a live ResultsTable and its window* -- and are four statics of two
+# classes. What each of their cells can grade differs, and the four together are the clearest
+# statement this file has of what a `command-effects` cell *is*:
+#
+#     Results to Image   every key it moves is in `command_survey.PRODUCED`   whole cell
+#     Image to Results   `rtn`/`rthead`/`rt`, produced locally below           three keys
+#     Results...         the same three, over a file this tree cannot stage    none
+#     Table...           `wins` alone, and `wins` is refused by ruling         none
+#
+# So one row of the four is assertable through the serialiser, one through a local reader,
+# and two are not assertable at all -- for two *different* reasons, and neither reason is
+# that the row does not run. They are written down beside the tests rather than in a
+# findings doc because a reader arriving at a green file deserves to know which green.
+
+
+def observe_table():
+    """`command_effects.js:1603-1617`'s three table keys, computed off PyFiji.
+
+    The same six lines as `tests/test_analyzer.py:111-118` and deliberately not shared with
+    it: `command_survey.PRODUCED` does not answer these three, so every file that needs them
+    re-reads the JavaScript, and two copies that drift are two tests failing rather than one
+    helper quietly answering the wrong question for both.
+
+    **Why they are not in `PRODUCED`** -- the reason changed with
+    [#508](https://github.com/aseeber/PyFiji/issues/508) and the entry there still says the
+    old one. It is no longer *no `ResultsTable`*; it is that `command_survey.precondition`
+    does not seed the system table, so the reference's `rt=2` pre-state has nothing to
+    compare against and every row carrying one of these keys would fail at once. Seeding it
+    is a change to all 424 rows' pre-state and belongs to whichever ticket measures that.
+    """
+    from pyfiji.ij1 import analyzer
+
+    rt = analyzer.get_results_table()
+    if rt is None:
+        return {"rtn": "none", "rthead": "none", "rt": "none"}
+    body = "".join(rt.get_row_as_string(i) + "|" for i in range(rt.size()))
+    return {"rtn": str(rt.size()),
+            "rthead": rt.get_column_headings().replace("\t", ","),
+            "rt": cs.dstr(body)}
+
+
+def seed_system_table():
+    """The two-row table `command-effects.tsv`'s `rt=2` pre-state names, built ij1's way.
+
+    `tests/test_analyzer.py:95-108`'s fixture, repeated here for `observe_table`'s reason.
+    The `show` is what turns the row numbers on, which is where every cell's leading `" ,"`
+    comes from -- so a seed without it would make `rthead` disagree by two characters on
+    every row in this section.
+    """
+    from pyfiji.ij1 import analyzer
+    from pyfiji.ij1.results_table import ResultsTable
+
+    rt = ResultsTable()
+    rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
+    rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+    analyzer.set_results_table(rt)
+    rt.show("Results")
+    return rt
+
+
+@pytest.fixture
+def _clean_system_table():
+    """The accumulator is process-wide, exactly as ij1's is."""
+    from pyfiji.ij1 import analyzer
+
+    analyzer.set_results_table(None)
+    yield
+    analyzer.set_results_table(None)
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_results_to_image_reproduces_its_whole_cell_key_for_key(which, tmp_path,
+                                                               _clean_system_table):
+    """**The landing row, and the only one of #516's five whose every moved key is inside
+    `command_survey.PRODUCED`.**
+
+    `resultsToImage` (`SimpleCommands.java:177-186`) turns the two-row system table into a
+    2x2 32-bit image called `Results Table` and shows it, so the cell it moves is about
+    *images and windows* -- which is the half of the serialiser PyFiji has had since #51.
+    The row that writes the table is the one that cannot be graded, and the row that reads
+    it is the one that can; that inversion is `command-effects`' shape and not this row's.
+
+    `img.px=dfe352f9` is the assertion with pixels behind it: a `FloatProcessor` whose four
+    cells are 1, 2, 3, 4 in ij1's own column-then-row order, digested big-endian by
+    `command_survey.bytes_of`. Getting `getTableAsImage`'s two loops the other way round
+    gives the same width, height, depth and range and a different digest.
+
+    **The cell is invariant across specimens and that is the control.** The image comes out
+    of the precondition's *table*, which is identical on both passes, so a port deriving it
+    from the specimen instead would differ on `b` -- and the `img.*` keys asserted here are
+    the same ones that read `64x64x8` on `a` and `96x64x16` on `b` for every other row in
+    this file.
+    """
+    directory = tmp_path / which
+    directory.mkdir(parents=True, exist_ok=True)
+    cs.precondition(which, directory)
+    seed_system_table()
+    IJ.logs.clear()
+    macro.reset_abort()
+    executer.register_menu_rows()
+    threading.current_thread().name = "Run$_test_simple_commands"
+    macro.set_options("path=" + directory.as_posix() + "/o.tif",
+                      threading.current_thread())
+    try:
+        executer.run("Results to Image")
+    finally:
+        macro.set_options(None, threading.current_thread())
+    assert IJ.logs == [] and macro.aborted() is False
+
+    cell = ROWS["Results to Image"]["after_" + which]
+    keys = [part.partition("=")[0] for part in cell.split("; ")]
+    assert set(keys) <= cs.PRODUCED, (
+        "this row is here because every key it moves can be answered: " +
+        repr(sorted(set(keys) - cs.PRODUCED)))
+    assert cs.observable(keys) == cell
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_image_to_results_reproduces_its_three_table_keys(which, tmp_path,
+                                                          _clean_system_table, app):
+    """`createTableFromImage` over the precondition's own 16x16 selection, graded on the
+    digest `command-effects.tsv:224` records.
+
+    **Specimen-dependent in exactly one of the three keys**, which is what makes this a
+    strong assertion rather than a shape check: `rtn` is 16 and `rthead` is
+    `" , ,X32..X47"` on both passes and only `rt` moves (`ae781335` against `a78f49c0`). So
+    the table's *shape* is the selection's rectangle on both specimens and the digest is the
+    only thing carrying the pixels -- and the pixels are Fiji's, because `img.px` reproduces
+    `d3ad2131` and `95e1f19c` before the row runs.
+
+    **The two leading `" ,"` columns are two different things.** The first is
+    `show("Results")` turning row numbers on (`ResultsTable.java:1074-1075`); the second is
+    `addLabel(" ", "Y"+y)`'s heading at `:398`, which is `" "` because the two-argument
+    `addLabel` takes the heading it is given rather than naming the column `"Label"`. A port
+    that used the one-argument form would render `" ,Label,X32"` and fail on `rthead`
+    without touching a pixel.
+
+    **It needs a window, and that is the point.** `show("Results")`'s
+    `Analyzer.setResultsTable(this)` sits below `:1084`'s `if (tp==null) return`, so with no
+    `text_window.show_listener` installed the arm runs and the accumulator never moves --
+    PyFiji in exactly the state a headless ij1 is in. `app` plus the listener below is what
+    `tests/test_analyzer.py:374-400` established for the same statement.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.show_listener = lambda *a: TextWindow(*a)
+    directory = tmp_path / which
+    directory.mkdir(parents=True, exist_ok=True)
+    cs.precondition(which, directory)
+    assert cs.observable(["img.px"]) == (
+        "img.px=d3ad2131" if which == "a" else "img.px=95e1f19c")
+    seed_system_table()
+    IJ.logs.clear()
+    macro.reset_abort()
+    executer.register_menu_rows()
+    threading.current_thread().name = "Run$_test_simple_commands"
+    macro.set_options("path=" + directory.as_posix() + "/o.tif",
+                      threading.current_thread())
+    try:
+        executer.run("Image to Results")
+    finally:
+        macro.set_options(None, threading.current_thread())
+    assert IJ.logs == [] and macro.aborted() is False
+
+    seen = observe_table()
+    cell = ROWS["Image to Results"]["after_" + which]
+    assert seen["rtn"] == "16"
+    assert seen["rthead"] == " , ," + ",".join("X%d" % x for x in range(32, 48))
+    assert seen["rt"] == ("ae781335" if which == "a" else "a78f49c0")
+    for key, value in seen.items():
+        assert "%s=%s" % (key, value) in cell, key
+
+
+def test_the_nan_arm_is_unreachable_here_because_roi_contains_is_the_bounding_box():
+    """`createTableFromImage`'s fork at `ResultsTable.java:389`, and **the one place #516
+    found this port answering differently from ij1.**
+
+    ij1's non-rectangle arm walks the bounding rectangle and writes `Double.NaN` into every
+    cell `roi.contains(x,y)` rejects (`:400-401`), so an oval and its bounding rectangle give
+    tables of identical dimensions and headings that differ only in which cells are NaN.
+    `ij1/roi.py` transcribes `Roi.contains` -- the bounding box, `Roi.java:1525-1532` -- and
+    ADR 0007 section 6 has none of the subclasses that override it, so **a `Roi(type=OVAL)`
+    contains every point of its own box** and the `else` cannot fire.
+
+    Asserted as the divergence rather than papered over, and in the direction that will
+    catch it: an oval table here is bit for bit the rectangle's, and the day
+    `roi.contains` learns a shape this test fails rather than quietly starting to agree.
+    No committed cell reaches the arm -- both ADR 0014 specimens carry `roi=32,32,16,16` --
+    which is why this is a named divergence and not a refusal; the wrong answer is
+    `roi.contains`', and `maximum_finder` and the ROI popup have been taking it since #104.
+    """
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+    from pyfiji.ij1.results_table import ResultsTable
+    from pyfiji.ij1.roi import OVAL, Roi
+
+    arr = np.arange(64, dtype=np.uint8).reshape(8, 8)
+    imp = ImagePlus("t", ArrayPlanes(arr))
+    imp.roi = Roi(1, 1, 5, 5)
+    square = ResultsTable.create_table_from_image(imp)
+    imp.roi = Roi(1, 1, 5, 5, type=OVAL)
+    oval = ResultsTable.create_table_from_image(imp)
+    assert square.size() == oval.size() == 5
+    assert square.get_column_headings() == oval.get_column_headings()
+    rows = lambda rt: [rt.get_row_as_string(i) for i in range(rt.size())]   # noqa: E731
+    assert rows(oval) == rows(square), (
+        "the NaN arm is unreachable while Roi.contains is the bounding box")
+    for size in (5, 6, 8):
+        rejected = [(x, y) for y in range(1, 1 + size) for x in range(1, 1 + size)
+                    if not Roi(1, 1, size, size, type=OVAL).contains(x, y)]
+        assert rejected == [], size
+
+    # The two arms are different in ij1, which is what makes the paragraph above a
+    # divergence rather than a reading of the source.
+    rt_java = (IJ1SRC / "measure" / "ResultsTable.java").read_text(encoding="utf-8")
+    fork = rt_java[rt_java.index("createTableFromImage(ImagePlus"):
+                   rt_java.index("createTableFromImage(ImageProcessor")]
+    assert "Double.NaN" in fork and "roi.contains(x,y)" in fork
+
+
+def test_get_table_as_image_compacts_live_columns_rather_than_reshaping():
+    """`getTableAsImage`'s `col` array (`ResultsTable.java:367-373`) against the slot model
+    [#508](https://github.com/aseeber/PyFiji/issues/508) built.
+
+    `columnExists(int)` is a **null** test and not a heading test, so a table whose
+    `setDefaultHeadings` named slot 2 and never filled it yields an image with no column for
+    it -- the live columns are packed left, and the image is narrower than `lastColumn+1`.
+    That is the one behaviour of this method a reshape would get wrong, and it is invisible
+    on every table the four rows of #516 produce, because all of theirs are dense.
+
+    The two `null` arms (`:374`, `:377`) are asserted too, and they are not the same
+    emptiness: no live column, and no row.
+    """
+    from pyfiji.ij1.results_table import ResultsTable
+
+    dense = ResultsTable()
+    dense.increment_counter(); dense.add_value("A", 1); dense.add_value("B", 2)
+    dense.increment_counter(); dense.add_value("A", 3); dense.add_value("B", 4)
+    ip = dense.get_table_as_image()
+    assert ip.shape == (2, 2) and ip.dtype == np.float32
+    assert ip.tolist() == [[1.0, 2.0], [3.0, 4.0]]
+
+    # `setDefaultHeadings` writes thirty-eight heading strings and makes no column
+    # (`ResultsTable.java:858-863`), so filling `Mean` (slot 1) and `Max` (slot 5) leaves
+    # slots 0, 2, 3 and 4 named and null with `lastColumn` at 5.
+    holed = ResultsTable()
+    holed.set_default_headings()
+    holed.increment_counter()
+    holed.add_value("Mean", 7); holed.add_value("Max", 9)
+    assert holed.get_last_column() == 5, "the named-and-empty slots are really there"
+    assert holed.get_column_headings() == " \tMean\tMax"
+    holed_ip = holed.get_table_as_image()
+    assert holed_ip.shape == (1, 2) and holed_ip.tolist() == [[7.0, 9.0]], (
+        "two live columns packed left, not six -- a reshape over lastColumn+1 gives 1x6")
+
+    assert ResultsTable().get_table_as_image() is None, "no live column, :374"
+    empty = ResultsTable()
+    empty.get_free_column("A")
+    assert empty.get_table_as_image() is None, "no row, :377"
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_the_two_import_rows_run_and_land_on_the_two_different_arms_of_show(
+        which, tmp_path, _clean_system_table, app):
+    """`Results... ` and `Table... `, and **neither cell can be asserted** -- for two
+    different reasons, both of them about the harness rather than about the rows.
+
+    `Results... `' cell is `rtn=3; rthead= ,MM * ...; rt=1cb095a1`: `openResultsTable("")`
+    is handed the sweep's `path=<W>/o.tif` like every other row, so it reads a **TIFF** as a
+    table and ij1's header bytes arrive in a heading. Reproducing that needs the same 224
+    bytes, and `command_survey._write_other` stages a `tifffile` TIFF of the same 8x8 image
+    at 400 bytes and little-endian -- the same *content*, which is all any other row has
+    ever needed from it, and not the same file. So the cell is a reading of Fiji's encoder
+    and this tree has no TIFF writer (ADR 0012).
+
+    `Table... `'s cell is `wins=Results|o.tif` and nothing else, and `wins` is one of the
+    thirteen keys `command_survey.PRODUCED` refuses **by ruling** rather than by absence:
+    PyFiji has a non-image window list as of #326, it holds nothing the reference's launch
+    had, and answering the key would compare a name against one it can never equal.
+
+    What *is* asserted is the behaviour the two cells disagree about, which is the whole
+    reason `openResultsTable` and `openTable` are two statics: one forces `"Results"` and
+    lands on `show`'s singleton-panel arm, the other takes the file's name and builds a
+    window. The reference says the same thing by which keys each row moves -- `:51` moves the
+    table keys and not `wins`, `:52` moves `wins` and not the table keys -- so the assertion
+    below is read off the cells even though the cells cannot be reproduced.
+    """
+    from pyfiji.ij1 import opener, text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(*a):
+        win = TextWindow(*a)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    directory = tmp_path / which
+    directory.mkdir(parents=True, exist_ok=True)
+    cs.precondition(which, directory)
+    seed_system_table()
+    table = directory / "Results.csv"
+    table.write_text("A,B\n1,2\n3,4\n", encoding="ascii")
+
+    # What the two cells disagree about, read off the cells themselves.
+    assert "wins=" not in ROWS["Results... "]["after_" + which]
+    assert ROWS["Table... "]["after_" + which] == "wins=Results|o.tif"
+
+    # `openResultsTable` forces the title and the row numbers, so it lands on the Results arm.
+    IJ.logs.clear()
+    opener.open_results_table(str(table))
+    from pyfiji.ij1 import analyzer
+    assert IJ.logs == []
+    assert analyzer.get_results_table().size() == 2
+    assert analyzer.get_results_table().get_column_headings() == " \tA\tB"
+
+    # `openTable` takes the file's own name -- except for a leading `Results.`, which is
+    # exactly what this file is called, so it folds back onto the same window.
+    assert opener.get_name(str(table)) == "Results.csv"
+    other = directory / "t.csv"
+    other.write_text("A,B\n5,6\n", encoding="ascii")
+    before = len(built)
+    opener.open_table(str(other))
+    assert len(built) == before + 1 and built[-1].title == "t.csv"
+    assert analyzer.get_results_table().size() == 2, (
+        "a table shown under its own name is not the accumulator")
+
+    # And the rows themselves run, through `IJ.run`, with the sweep's own options string.
+    macro.reset_abort()
+    executer.register_menu_rows()
+    threading.current_thread().name = "Run$_test_simple_commands"
+    macro.set_options("path=" + table.as_posix(), threading.current_thread())
+    try:
+        IJ.logs.clear()
+        executer.run("Results... ")
+        executer.run("Table... ")
+    finally:
+        macro.set_options(None, threading.current_thread())
+    assert IJ.logs == [] and macro.aborted() is False
