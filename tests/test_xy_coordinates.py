@@ -745,11 +745,14 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
         roi_writer.MENU_ROWS) | set(measurements_writer.MENU_ROWS) == runs
     # `AVI... ` is the fifth module: registered, reached, and refusing inside `write_image`.
     assert set(avi_writer.MENU_ROWS) == {"AVI... "} and avi_writer.BUILT_LABELS == ()
-    # The four encoder rows that are left, on four names, none of them this one — and the
-    # many-to-one is gone with `ij.io.ImageWriter`, so the counts are equal where they used
-    # to be ten and nine.
+    # The four encoder rows that are left, none of them this one — on **three** names since
+    # [#517](https://github.com/aseeber/PyFiji/issues/517), which found that `png` and `jpeg`
+    # stop at the same statement two calls above either encoder. So the many-to-one that left
+    # with `ij.io.ImageWriter` came back on a different footing — there two arms wanted one
+    # missing class for opposite reasons, here two arms stop at one statement — and the counts
+    # are four and three where they were once ten and nine.
     encoders = {cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}
-    assert len(writer.MENU_GAPS) == 4 and len(encoders) == 4
+    assert len(writer.MENU_GAPS) == 4 and len(encoders) == 3
     assert None not in encoders
     # And the three that moved to names the table already had — **two of which moved again
     # with [#507](https://github.com/aseeber/PyFiji/issues/507)**, which drove both and found
@@ -762,8 +765,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # and was not an absence. So the three #507 moved are two that still refuse and one that
     # runs, which is the shape a re-filing has when the re-filing was the last step before
     # the row was paid.
+    # **And a second of the three left with
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, which built the dispatcher
+    # `Save` had been re-filed onto -- so of the three labels #507 moved, two now run and one
+    # still refuses, and the one that still refuses is the only one of the three whose
+    # re-filing named a mechanism nobody has paid.
     assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
-    assert cs.mechanism_named(executer.MECHANISM_GAPS["Save"]) == "IJ" + ".saveAs"
+    assert "Save" not in executer.MECHANISM_GAPS
     assert cs.mechanism_named(executer.MECHANISM_GAPS["Install... "]) == (
         "a menu bar that gains a row after the build")
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls

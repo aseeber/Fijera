@@ -183,13 +183,29 @@ ERROR_PREFIX = "Directory not found: "
 #: `IJ.saveAs(imp2, format, path)` at `:178` is the statement, and the ten formats the
 #: *Format:* choice offers are what makes it a mechanism rather than a call:
 #: `ij1/file_saver.py` builds `FileSaver`'s TIFF arm and names the rest.
+#: **Re-aimed by [#517](https://github.com/aseeber/PyFiji/issues/517), which built the
+#: statement this sentence used to lead with.** It opened *"IJ.saveAs(ImagePlus, String,
+#: String), the static StackWriter's write loop calls once per slice"* and closed *"so the
+#: loop is one transcribed statement away from nine encoders"* — and the statement is here
+#: now, all sixteen arms of it, so leading with it would be `ij.io.ImageWriter`'s defect in a
+#: dead sentence: a refusal naming a file with nothing missing in it.
+#:
+#: **The arithmetic in the old clause also stopped being true two tickets earlier.** Nine
+#: encoders were missing when #333 wrote it; #494 built six of them and #517 left four, and
+#: three of those four are not encoders — `GIF`, `JPEG` and `PNG` stop on `ImagePlus.flatten`
+#: because every arm of their writers branches on a visible overlay. So the loop is **zero**
+#: statements away from six of the ten formats and four refusals away from the rest, each by
+#: `file_saver`'s own sentence rather than by this module's.
 NOT_TRANSCRIBED_SENTENCE = (
-    "IJ.saveAs(ImagePlus, String, String), the static StackWriter's write loop calls once "
-    "per slice (StackWriter.java:178) -- the Format: choice offers ten "
-    f"({', '.join(CHOICES)}) and ij1/file_saver.py builds FileSaver's TIFF arm and names "
-    "the other nine, so the loop is one transcribed statement away from nine encoders. No "
-    "committed cell reaches it: the reference's folder does not exist, so :80's IJ.error "
-    "returns three statements earlier")
+    "ImagePlus.flatten and three encoder absences under it, which the static StackWriter's "
+    "write loop reaches through IJ.saveAs once per slice (StackWriter.java:178) -- the "
+    f"Format: choice offers ten ({', '.join(CHOICES)}), ij1/ij.py builds the dispatcher and "
+    "ij1/file_saver.py builds six of the ten arms, so six formats write and four refuse: "
+    "GIF, JPEG and PNG each branch on a visible overlay into flatten, and ZIP wants the "
+    "java.util.zip container FileSaver.saveAsZip puts around a whole TIFF -- one name here "
+    "and not two, so this sentence spells only the one three of the four stop at. No "
+    "committed cell reaches any of them: the "
+    "reference's folder does not exist, so :80's IJ.error returns three statements earlier")
 
 
 def _refuse():

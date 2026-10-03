@@ -19,6 +19,15 @@ in the way.
     PNG...           png    ij.plugin.PNG_Writer       javax.imageio
     ZIP...           zip    FileSaver.saveAsZip's …    java.util.zip
 
+**That last line was measured by [#517](https://github.com/aseeber/PyFiji/issues/517) and is
+right about one of the four.** `PNG...`, `Jpeg...` and `Gif...` each branch on the image
+having a visible overlay and each then call `ImagePlus.flatten`, and ADR 0014's precondition
+gives every specimen one — so three of the four measured cells were taken on an arm that
+*paints* before it encodes, and two of them re-filed off their writer's name onto the paint.
+The reading above was taken from ij1's class names rather than from its branches, which is the
+same mistake one line up that `ij.io.ImageWriter` is the standing example of.
+[`save-as-writers.md`](save-as-writers.md) is the measurement.
+
 Six labels left the queue, **five** names did — `Raw Data...` and `LUT...` shared
 `ij.io.ImageWriter` — so `command_survey`'s queue falls 126 → 120 and its
 `MECHANISM_NAMES` 48 → 43. `ij1/writer.py`'s `MENU_ROWS` goes from one row to seven and its

@@ -158,32 +158,49 @@ DIALOG_ARMS = {
 #: reader who found them disagreeing would have no way to tell which was stale.
 #:
 #: **Two arms shared one name until
-#: [#494](https://github.com/aseeber/PyFiji/issues/494).** `raw` and `lut` both stopped at
+#: [#494](https://github.com/aseeber/PyFiji/issues/494), and two share one again since
+#: [#517](https://github.com/aseeber/PyFiji/issues/517).** `raw` and `lut` both stopped at
 #: `ij.io.ImageWriter`, for opposite reasons — a header-less pixel write and a 768-byte
-#: palette — so the mechanism queue counted ten rows against nine names. Both are built and
-#: that collision is the only many-to-one this table ever had, so the mapping below is
-#: injective; `tests/test_writer.py` asserts that rather than the numeral, because
-#: injectivity is what the sentence claims.
+#: palette — so the mechanism queue counted ten rows against nine names. Both are built; the
+#: collision that replaced theirs is `png` and `jpeg` on `ImagePlus.flatten`, and it is a
+#: different kind of thing, so `tests/test_writer.py` no longer asserts injectivity. See
+#: below.
 #:
-#: **`zip` is the one entry whose name is not a class.** `java.util.zip.ZipOutputStream` is
-#: the JDK's, so `mechanism_reach.SITES` has no node in ij1's class graph to point at; the
-#: name is written for the effect — the wrap `saveAsZip` puts around a whole TIFF — and the
-#: substitute node is `FileSaver.saveAsZip` itself. `GridBagLayout's column-growth pass` is
-#: the precedent and that entry's comment carries the argument.
 #: **Ten fell to four with [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the
 #: line it drew is a property of the *output* rather than of the class: `raw`, `lut`, `text`,
 #: `bmp`, `pgm` and `fits` all write plain bytes, which a transcription can predict from ij1's
 #: source and a reference can grade byte for byte
-#: (`docs/wayfinder/plain-writers-reference.tsv`, 62 cases). The four below each have a
-#: **compression codec** between the pixels and the file — `javax.imageio`, a GIF LZW
-#: encoder, a JPEG encoder and `java.util.zip` — and the bytes those produce are a separate
-#: question from what ij1's source says. So `raw` and `lut` no longer share a name here and
-#: the queue counts four rows against four names.
+#: (`docs/wayfinder/plain-writers-reference.tsv`, 62 cases). The four left were called *the
+#: four with a compression codec between the pixels and the file*, and
+#: [#517](https://github.com/aseeber/PyFiji/issues/517) measured that sentence against the
+#: four arms and found it right about one of them.
+#:
+#: **Three of the four stop before any codec, on `ImagePlus.flatten`.** `png` and `jpeg` now
+#: carry that name and `gif` would too but for what is behind it; the argument and the three
+#: branch citations are in `file_saver._OTHER_FORMATS`, where the refusal is raised. The
+#: short form: every arm of all three writers flattens when the image has a visible overlay,
+#: and ADR 0014's precondition gives all three measured cells one.
+#:
+#: **So this table's names stopped being a property of the *output* and became one of the
+#: *arm*** — which is the shape #494's own sentence had, read one level in. Two of the four
+#: now share `ImagePlus.flatten`, so the mapping below is **no longer injective**, and the
+#: `raw`/`lut` collision #494 removed is back for a better reason: there, two arms wanted
+#: the same missing class for opposite purposes; here, two arms stop at the same statement.
+#: `tests/test_writer.py` asserts the pairing with `file_saver._OTHER_FORMATS` rather than
+#: injectivity.
+#:
+#: **`zip` is the one entry whose name is not a class, and the one still about bytes.**
+#: `java.util.zip.ZipOutputStream` is the JDK's, so `mechanism_reach.SITES` has no node in
+#: ij1's class graph to point at and the substitute node is `FileSaver.saveAsZip` itself
+#: (`GridBagLayout's column-growth pass` is the precedent). What #517 measured about it is
+#: in `file_saver._ZIP_MEASURED`: the entry's TIFF bytes are already reproduced exactly, and
+#: so is the archive's length on both specimens — it is the committed *digest* the row
+#: cannot reach, and that digest carries a wall clock.
 PATH_ARMS = {
     "gif": ("ij.plugin.GifWriter", ":359-363"),
-    "jpeg": ("ij.plugin.JpegWriter", ":388-393"),
+    "jpeg": ("ImagePlus.flatten", ":388-393"),
     "zip": ("FileSaver.saveAsZip's ZipOutputStream wrap", ":295-337"),
-    "png": ("ij.plugin.PNG_Writer", ":446-450"),
+    "png": ("ImagePlus.flatten", ":446-450"),
 }
 
 #: The six arguments [#494](https://github.com/aseeber/PyFiji/issues/494) built, with the

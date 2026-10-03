@@ -637,8 +637,15 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
     against asserts nothing.
     """
     saver = FileSaver(_image())
-    needles = {"save_as_gif": "GifWriter", "save_as_jpeg": "JpegWriter",
-               "save_as_png": "PNG_Writer", "save_as_zip": "ZipOutputStream"}
+    # **Two needles moved at [#517](https://github.com/aseeber/PyFiji/issues/517)**, which
+    # measured that `png` and `jpeg` stop two calls above their writers: every arm of both
+    # branches on the image having a visible overlay and then flattens, and ADR 0014's
+    # precondition gives every specimen one. So the sentence a caller with a path gets names
+    # the statement the measured cell stopped at rather than the class the method is named
+    # after -- and the two needles are now the same string, which is the finding.
+    needles = {"save_as_gif": "GifWriter", "save_as_jpeg": "flatten",
+               "save_as_png": "flatten", "save_as_zip": "ZipOutputStream"}
+    assert needles["save_as_png"] == needles["save_as_jpeg"]
     assert set(needles) | {"serialize"} == set(file_saver._OTHER_FORMATS), (
         "_OTHER_FORMATS moved and this list did not")
     for method, needle in needles.items():
@@ -650,14 +657,24 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
     assert file_saver._GENERATED == ("serialize",)
     with pytest.raises(NotTranscribed, match="name= line"):
         saver.serialize()
-    # `save()` is still refused whole, and two tickets have narrowed its sentence rather than
-    # paying it: #482 built the chooser under `saveAsTiff()`, and
+    # ~~`save()` is still refused whole, and two tickets have narrowed its sentence rather
+    # than paying it: #482 built the chooser under `saveAsTiff()`, and
     # [#507](https://github.com/aseeber/PyFiji/issues/507) took `:55`'s two-line `addMessage`
-    # out of it — `:53` is `if (!IJ.isMacro())`, so that prompt is not on the arm the effect
-    # reference drove at all. What is left is `IJ.saveAs` at `:63`, and it is now the whole
-    # sentence rather than the second half of one.
-    with pytest.raises(NotTranscribed, match="IJ.saveAs"):
+    # out of it. What is left is `IJ.saveAs` at `:63`.~~ — **paid by
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, which built the dispatcher and
+    # with it the whole method. Two tickets of narrowing and then a landing, which is the
+    # ordinary life of a sentence here.
+    #
+    # **What it refuses now is the arm #507 proved the reference never drove**: this image
+    # has no original `FileInfo`, so `:45`'s `validName` is false and the method takes `:68`'s
+    # `saveAsTiff()` -- the *dialog* arm, which reaches the chooser with nothing installed.
+    # So the refusal moved from a mechanism to a widget that is deliberately absent under
+    # test, and the assertion is that the sentence names the chooser rather than any encoder.
+    with pytest.raises(NotTranscribed, match="save_dialog") as raised:
         saver.save()
+    assert "IJ." + "saveAs" not in str(raised.value), (
+        "the dispatcher is built; a sentence still naming it would be an address to a file "
+        "with nothing missing in it")
 
 
 def test_a_virtual_stack_is_refused_at_both_ends():

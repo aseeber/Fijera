@@ -264,10 +264,27 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          # the one whose class PyFiji already held whole, because its two
                          # rows were narrow about the **statements** in front of it and this
                          # tuple cannot see statements.
+                         #
+                         # **Three fell to two at
+                         # [#517](https://github.com/aseeber/PyFiji/issues/517)**, by a
+                         # fourth route: `ij.plugin.JpegWriter` and `ij.plugin.PNG_Writer`
+                         # neither widened nor were built -- their labels **re-filed** onto
+                         # `ImagePlus.flatten`, so the names left `SITES` and these left with
+                         # them while both rows kept refusing. The entry above added *a
+                         # landing* to *a wider reading*; this is the third exit, and the
+                         # second that removes a member with the row still in the queue.
+                         #
+                         # **The durability sentence three entries up survives it and is
+                         # worth re-reading**: it predicted that a membership resting on a
+                         # grep over a string nothing else spells would not be lost to a
+                         # second caller, and it was right a second time --
+                         # `IJ.runPlugIn("ij.plugin.PNG_Writer"` still has exactly one call
+                         # site. **Every way this tuple has lost a member has had nothing to
+                         # do with how many callers the member has**, which is the honest
+                         # reading of a narrowness pin and the reason it is a pin rather than
+                         # a prediction.
                          "FileSaver.saveAsZip's ZipOutputStream wrap",
                          "ij.plugin.GifWriter",
-                         "ij.plugin.JpegWriter",
-                         "ij.plugin.PNG_Writer",
                          # **[#493](https://github.com/aseeber/PyFiji/issues/493)'s three**,
                          # and they are the entry above happening a second time with a
                          # different thing in front. There the broad name was a *dialog*;

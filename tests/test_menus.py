@@ -7602,7 +7602,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: specimen-dependent` keeps the rest of that submenu. So a ticket can take five rows out of
 #: the backlog and one line out of this count, which is the clearest statement this ledger has
 #: that a group is a property of the *submenu* and never of the ticket that empties it.
-BACKLOG_GROUPS = 44
+#: **44 -> 43 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, one group against
+#: **one** row, which is the entry above at its other extreme: there five rows emptied one
+#: group, here one row empties one. `File @ specimen-dependent` held `File > Save` and nothing
+#: else, so the row and the line go together -- the only shape in this ledger where the two
+#: counts move in lockstep, and the reason it is rare is that a backlog group usually survives
+#: on somebody else.
+BACKLOG_GROUPS = 43
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8538,7 +8544,13 @@ BACKLOG_GROUPS = 44
 #: fall this pin has taken, and the half worth the line is that four of the five were one
 #: `MENU_GAPS` line -- *a live ResultsTable and its window* -- which was never one mechanism
 #: but four statics of two classes under one English phrase.
-BACKLOG_ROWS = 133
+#: **133 -> 132 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, one row:
+#: `File > Save`, on a dispatcher built whole. It is the fourth of `ij.plugin.Commands`'
+#: seven #305 rows to leave -- and the one that took the class's last *specimen-dependent*
+#: backlog row with it, so `Commands` now spans two tiers where it spanned three and no
+#: ticket in the backlog spans three at all. `test_the_ticket_unit_is_computed_...` is where
+#: that stopped being a witness.
+BACKLOG_ROWS = 132
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9684,11 +9696,33 @@ def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
     assert over == {}, f"a ticket owing N references is N sessions, not one: {over}"
 
     # And that a class ticket really does carry every tier, which is the half of the rule that
-    # `class × tier` got wrong. `ij.plugin.Commands` holds rows at **three** — the strongest
-    # specimen available, since a two-tier class would also pass a rule that dropped only one.
+    # `class × tier` got wrong.
+    #
+    # ~~`ij.plugin.Commands` holds rows at **three** — the strongest specimen available, since
+    # a two-tier class would also pass a rule that dropped only one.~~ — **struck by
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, which built `File ▸ Save`:
+    # that was `Commands`' only specimen-dependent backlog row, so the class now spans two,
+    # and **no ticket in the backlog spans three at all**. The strongest specimen this
+    # assertion can have has gone, and it went to a landing rather than to a weakening.
+    #
+    # So the shape is kept and the number is derived: the witness is the widest ticket there
+    # is, named rather than hard-coded, and the three-tier case is asserted **absent** so that
+    # the day one returns this line goes red and the witness can be strengthened again. A
+    # pinned `== 2` would have passed quietly through that.
+    widest = max(queue.values(), key=lambda t: len(t["tiers"]))
+    assert len(widest["tiers"]) == 2, sorted(widest["tiers"])
+    assert not [t for t in queue.values() if len(t["tiers"]) > 2], (
+        "a ticket spans three tiers again; point this assertion at it, because a three-tier "
+        "class is a stronger witness than any two-tier one")
     commands_ticket = queue[(command_survey.TICKET_CLASS, "ij.plugin.Commands")]
-    assert len(commands_ticket["tiers"]) == 3, sorted(commands_ticket["tiers"])
-    assert command_survey.SPECIMEN_DEPENDENT in commands_ticket["tiers"]
+    assert len(commands_ticket["tiers"]) == 2, sorted(commands_ticket["tiers"])
+    assert command_survey.SPECIMEN_DEPENDENT not in commands_ticket["tiers"], (
+        "Save was the specimen-dependent one and it runs")
+    # The rule's second half still has a two-tier witness that *includes* the tier
+    # `Commands` lost, which is what keeps the clause from being tested only at the easy end.
+    spanning = [k for k, t in queue.items()
+                if command_survey.SPECIMEN_DEPENDENT in t["tiers"] and len(t["tiers"]) > 1]
+    assert spanning, "no ticket spans the specimen-dependent tier and another"
 
 
 def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
@@ -10794,7 +10828,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # this number by three -- the pair is the sharpest statement in this comment of what the
     # rival measures: #508 moved three pairs with no group emptying, and this one moves
     # twenty-four with one. Neither number is about how much backlog is left.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (44, 41)
+    # **(44, 41) -> (43, 38) with [#517](https://github.com/aseeber/PyFiji/issues/517)**, on
+    # **one** row -- `File > Save` -- and it is the inverse of the entry above. There a hub's
+    # four rows cost one key and twenty-four pairs; here a single row costs one key and three,
+    # because `File @ specimen-dependent` held **exactly that one backlog row** and empties
+    # with it. Measured rather than inferred: the bare `File` submenu keeps only its
+    # `invariant` and `(not measured)` groups afterwards.
+    #
+    # So this ledger now has both ends of the rival's range measured on adjacent tickets: one
+    # row can cost three pairs and four rows can cost twenty-four, and the ratio runs the
+    # opposite way to the row count. **The pair count is a property of where the row sat, not
+    # of how many rows left** -- the thing this comment has been saying from four directions,
+    # now said from the smallest movement available.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (43, 38)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -10995,8 +11041,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # separates the two numbers is `ij.plugin.StackInserter`, which this rival also keyed by
     # submenu -- so the three keys it loses are the three groups that emptied, and the one
     # residual pair is the `Analyze > Gels` group's internal pairing going with it.
+    # **(47, 9) -> (46, 7) with [#517](https://github.com/aseeber/PyFiji/issues/517)**, one
+    # key and two pairs against the first rival's one and three. The key is the same
+    # `File @ specimen-dependent` group emptying; the pair counts differ because this rival
+    # keys `ij.plugin.Commands` by **class** -- `Commands` is in `spanning` -- so `Save`'s
+    # pairings with `Quit` and the two other `Commands` rows were already inside one key here
+    # and are not residual at all. One row leaving moves the two rivals by different amounts
+    # for the first time in this comment, and the difference is exactly the hybrid's own rule
+    # doing what it was chosen to do.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (47, 9)
+                 else (r["submenu"], r["tier"])) == (46, 7)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

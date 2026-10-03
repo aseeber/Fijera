@@ -922,7 +922,13 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # again, this time because one entry retired and one was declared on the same commit.
     # **96 -> 91 with [#516](https://github.com/aseeber/PyFiji/issues/516)**: four rows
     # built out of one `MENU_GAPS` group and a fifth whose refusal was measured and refuted.
-    assert len(live) == 91
+    # **91 -> 90 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, one row
+    # (`File > Save`) on a built dispatcher -- and the ninth consecutive landing this class is
+    # not in. **The vocabulary below moves by three against this one**, which no earlier entry
+    # in this ledger has: two of #517's retirements were *re-filings* onto a name the table
+    # already held, so they freed no row at all. The two counts have come apart before (#508's
+    # entry is the first); this is the first time they have come apart by two.
+    assert len(live) == 90
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -967,7 +973,13 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # grows when work is discharged is doing the job the entry above claims for it.
     # **47 -> 42 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, four names
     # retired by building them and one by refutation.
-    assert len(declared) == 42
+    # **42 -> 39 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, and the first
+    # purely negative movement this figure has had: one name retired by building it and two by
+    # **re-filing** onto `ImagePlus.flatten`, which was already declared. A re-filing is the
+    # one movement the queue above cannot see -- the vocabulary falls and not one row leaves --
+    # so this is the sharpest statement the two pins have ever made of being different
+    # quantities, and the entry above says it from the other side.
+    assert len(declared) == 39
 
 
 # ===========================================================================
@@ -1017,9 +1029,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # that makes two rows run while adding refusing `def`s is not a contradiction** — the
     # ten uncompressed readers that ran the row are what make the six compressed ones worth
     # naming — and that ledger entry is the clearest case this pair has.
+    # **[#517](https://github.com/aseeber/PyFiji/issues/517) is the complement again and in
+    # its simplest form**: `MODULES` unmoved because no file arrived, and both refusal pins
+    # down by exactly one, on the one `def` that stopped refusing (`FileSaver.save`). What the
+    # pair cannot see is the five new `def`s that raise nothing and the two more that
+    # *delegate* to a refusal -- a pass-through door is invisible to a predicate that reads
+    # bodies for `raise`, which `port_barrier`'s own ledger now names.
     assert port_barrier.MODULES == 265
-    assert port_barrier.REFUSING_DEFS == 295
-    assert port_barrier.WHOLE_BODY_REFUSALS == 95
+    assert port_barrier.REFUSING_DEFS == 294
+    assert port_barrier.WHOLE_BODY_REFUSALS == 94
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1073,7 +1091,12 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # refusal. This test's own subject -- a pin that moves by the rows that started running
     # -- is exactly what that arithmetic is, and #516 is the first landing where the two
     # halves can be read off one line each.
-    assert silent_arms.ROW_EXPOSURE == 163
+    # **163 -> 164 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, +1 against a
+    # queue that fell by 1: `File > Save` started running on `commands.py`, which still
+    # declines three arms by name. The same arithmetic as the entry above in its smallest
+    # possible case, and the second consecutive landing where the exposed row's own dispatch
+    # cannot reach a single declining arm -- which is where *upper bound* stops being a hedge.
+    assert silent_arms.ROW_EXPOSURE == 164
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

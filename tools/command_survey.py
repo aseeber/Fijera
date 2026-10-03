@@ -752,8 +752,8 @@ MECHANISM_NAMES = (
     # `ij.plugin.FITS_Writer`, `ij.io.TextEncoder` and `ij.io.ImageWriter` all write bytes a
     # transcription can predict from ij1's source, and
     # `docs/wayfinder/plain-writers-reference.tsv` graded all six labels' files byte for byte —
-    # 681 cells, 681 agreeing. The four that stay each have a **compression codec** between the
-    # pixels and the file.
+    # 681 cells, 681 agreeing. The four that stayed were said to each have a **compression
+    # codec** between the pixels and the file, and the paragraph below is #517 measuring that.
     #
     # `ij.io.ImageWriter` is the one that is worth a second sentence, because it was never the
     # gap. The class has been transcribed whole since #89 — `Raw Data...` and `LUT...` waited on
@@ -763,11 +763,32 @@ MECHANISM_NAMES = (
     # the second time this table has carried a name whose class was already here: a broad
     # mechanism is often a narrow one wearing the name of the thing in front of it.
     #
-    # Each remaining entry is spelled as a **class** because that is what each row waits on:
-    # PyFiji has no line of any of these four.
+    # **Four fell to two with [#517](https://github.com/aseeber/PyFiji/issues/517)**, and the
+    # two that went were retired for the same reason `ij.io.ImageWriter` is discussed above:
+    # the row was not waiting on the class the name spelled. `ij.plugin.PNG_Writer` and
+    # `ij.plugin.JpegWriter` are gone because **neither row reaches its writer's encoder on
+    # the arm anything measured**: `PNG_Writer.java:59-60` and `JpegWriter.java:49`+`:59`
+    # both branch on the image having a visible overlay and both then call
+    # `ImagePlus.flatten`, which ADR 0014's precondition guarantees by giving every specimen
+    # `ovl=1:4,4,8,8`. Both labels now name `ImagePlus.flatten`, which was already in this
+    # table with two labels of its own — so this is a retirement *into* an existing name,
+    # the first this table has had, and the queue's 4 against that name is now the whole of
+    # what `Image > Overlay > Flatten` landing would turn green.
+    #
+    # The sentence those two entries replaced said the four remaining writers each had *a
+    # compression codec between the pixels and the file*. That was a reading of ij1's class
+    # names, not of its branches, and it priced two rows at a JDK encoder question neither
+    # of them asks.
+    #
+    # `ij.plugin.GifWriter` **stays, and its sentence is sharper for the same drive.** The
+    # GIF row flattens too (`GifWriter.java:89`, once per slice), but behind the flatten is
+    # ij1's own code rather than the JDK's: both committed specimens are stacks, so
+    # `:45-46`'s `nSlices==1` is false, the row takes `AnimatedGifEncoder2` — ij1's LZW, in
+    # the same file — with `ImageConverter.convertRGBtoIndexedColor(256)`'s median cut in
+    # front of it, and `javax.imageio` is on the arm the row does *not* take. So this name
+    # is the one of the four the old sentence was right about, and it is right about it for
+    # a reason the old sentence had backwards.
     ("ij.plugin.GifWriter", r"ij\.plugin\.GifWriter"),
-    ("ij.plugin.JpegWriter", r"ij\.plugin\.JpegWriter"),
-    ("ij.plugin.PNG_Writer", r"ij\.plugin\.PNG_Writer"),
     # **The one of the nine that is not a class, and the only entry in this table named for a
     # JDK type.** `FileSaver.saveAsZip:295-337` wraps its own TIFF write in a
     # `java.util.zip.ZipOutputStream`; `java.util.zip` is not ij1, so
@@ -1258,19 +1279,27 @@ MECHANISM_NAMES = (
     # the same evidence that removed it, read under the opposite rule, and `ij1/avi_reader.py`
     # has carried the sentence as a non-live refusal the whole time.
     ("AVI_Reader's RIFF demuxer", r"RIFF demuxer"),
-    # `IJ.saveAs` is `File > Save`'s, and it is the second entry here named for a method of
-    # `ij.IJ` (`IJ.selectWindow` below is the first). Named for the method and not for the
-    # class for `GenericDialog.addSlider`'s reason: `ij1/ij.py` is thousands of lines of
-    # `ij.IJ` and the class in this column would price all of it at one row.
+    # **`IJ.saveAs` stood here for one ticket and was retired by landing**, written in by
+    # #507 for `File > Save` and built by [#517](https://github.com/aseeber/PyFiji/issues/517).
+    # It was the second entry named for a method of `ij.IJ` (`IJ.selectWindow` below is the
+    # first and is still here), named that way for `GenericDialog.addSlider`'s reason:
+    # `ij1/ij.py` is thousands of lines of `ij.IJ` and the class in this column would price
+    # all of it at one row.
     #
-    # **What makes it a mechanism rather than one missing statement** is its shape:
-    # `IJ.java:2078-2150` is sixteen arms on a lowercased format string, three of which return
-    # into an encoder and thirteen of which rewrite the argument into a *menu label* and
-    # re-enter the command table through `run(imp, format, "save="+path)`. So the class that
-    # dispatches `File > Save` dispatches back into the thing that called it, and a
-    # transcription of the one arm this row takes would be a dispatcher named after a single
-    # outcome -- `ij.io.ImageWriter`'s mistake above, which this table has already made once.
-    ("IJ.saveAs", r"IJ\.saveAs"),
+    # **What made it a mechanism rather than one missing statement was its shape**, and that
+    # reading held up: `IJ.java:2078-2150` is sixteen arms on a lowercased format string,
+    # three of which return into an encoder and thirteen of which rewrite the argument into a
+    # *menu label* and re-enter the command table through `run(imp, format, "save="+path)`.
+    # The comment closed by saying that a transcription of the one arm the row takes *"would
+    # be a dispatcher named after a single outcome"* -- so #517 built all sixteen, and the
+    # re-entry with them, which is why `ij1/executer.run_with_options` exists. **That clause
+    # is the only one in this table's history to have been written as a warning and then
+    # honoured by the ticket that retired the entry**; the four entries whose comments say
+    # landing them moves nothing are the opposite case, and the paragraph above says what to
+    # do with those.
+    #
+    # The arm `command-effects.tsv:69` takes is the first, `:2087-2089`, into
+    # `IJ.saveAsTiff`, and the row now reproduces its whole cell on both specimens.
     # **`ResultsTable.saveAs` stood here for one ticket and is the shortest-lived entry this
     # table has ever had**, written in by #507 and taken out by
     # [#516](https://github.com/aseeber/PyFiji/issues/516). It was
@@ -4746,6 +4775,20 @@ def precondition(which, directory):
 
     directory = pathlib.Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
+
+    # **Staged before `prefs.reset()`, and the order is load-bearing since
+    # [#517](https://github.com/aseeber/PyFiji/issues/517).** The two writers below are now
+    # PyFiji's own `FileSaver`, and `getDescriptionString` reads `prefs.options` — so staging
+    # *after* the load would leave that key in the read log and the next `prefs.load()` any
+    # caller made would raise `PrefsLoadedTooLate`. `reset()` clears the log, so writing first
+    # costs nothing and keeps that guard at full strength rather than carving an exemption
+    # into it. `tests/test_import_url.py` is what found it, three files away and on a
+    # preference no row of this function reads.
+    arr, labels, display_range = specimen_planes(which)
+    path = directory / "s.tif"
+    _write_specimen(path, arr, labels, display_range)
+    _write_other(directory / "o.tif")
+
     cwd = os.getcwd()
     os.chdir(ROOT / "build")                    # so the sample cache is `build/samples`
     prefs.reset()
@@ -4813,10 +4856,6 @@ def precondition(which, directory):
     second = ImagePlus("second", np.zeros((16, 16), np.uint8))
     second.show()
 
-    arr, labels, display_range = specimen_planes(which)
-    path = directory / "s.tif"
-    _write_specimen(path, arr, labels, display_range)
-    _write_other(directory / "o.tif")
     imp = _reopen(path)
     imp.title = "s.tif"
     imp.show()
@@ -4907,26 +4946,51 @@ def _undo_name(what):
 
 
 def _write_specimen(path, arr, labels, display_range=None):
-    """The specimen as an ij1-style TIFF stack, through tifffile.
+    """The specimen as an ij1-style TIFF stack, through **PyFiji's own `FileSaver`**.
 
-    `FileSaver.saveAsTiffStack` is what Fiji used, and PyFiji has no writer — ADR 0012
-    bought a reader. So this writes the same *content* with tifffile's ImageJ mode: one
-    IFD per slice, `images=N` in the description, and the labels in private tag 50839
-    where `opener.read_header` looks for them. The bytes on disk are not Fiji's; the
-    pixels, the labels and the dimensions that come back out are, and the digests are
-    what proves it.
+    `command_effects.js:1964` is `new FileSaver(imp).saveAsTiffStack(p.file)`, and this is
+    now the same call: the specimen is built as an `ImagePlus`, given the reference's own
+    slice labels and — for B — its display range, and written by
+    `ij1/file_saver.save_as_tiff_stack`. **The file on disk is Fiji's, byte for byte**:
+    72,223 bytes digesting `249b9eb4` for A and 199,075 digesting `2a05a415` for B, which
+    are `command-effects.tsv:69`'s own pre-state values for `s.tif`.
 
-    `display_range` becomes `min=`/`max=` in the description, which is where
-    `FileSaver.getDescriptionString` puts an ImagePlus's range and where
-    `FileOpener.setCalibration` reads it back (`:453-461`). Without it B reopens
-    autoscaled — see `specimen_planes`.
+    **This went through `tifffile` until
+    [#517](https://github.com/aseeber/PyFiji/issues/517), and the sentence that put it there
+    had stopped being true two tickets after it was written.** It read *"`FileSaver`
+    `.saveAsTiffStack` is what Fiji used, and PyFiji has no writer — ADR 0012 bought a
+    reader"*, so it wrote the same *content* in tifffile's ImageJ mode and said in as many
+    words that *"the bytes on disk are not Fiji's"*. [#89](
+    https://github.com/aseeber/PyFiji/issues/89) built the TIFF arm and [#494](
+    https://github.com/aseeber/PyFiji/issues/494) the six beside it; by then the claim was
+    false and nothing re-asked it, because a docstring is not an oracle.
+
+    **What it cost is every `files=` key in the reference.** A row whose cell records a
+    file's length and digest could not be graded while the file it started from was a
+    third party's — 400 little-endian bytes where Fiji's `o.tif` is 224 big-endian ones,
+    and 72,832 where its `s.tif` is 72,223. `files` is not in `PRODUCED` and a whole-cell
+    comparison therefore never asked; the rows that *write* were the ones paying for it.
+    `File ▸ Save` is the first to be graded on it, and
+    `tests/test_commands.py::test_save_writes_fijis_own_bytes_on_both_specimens` is where.
+
+    `display_range` reaches `FileSaver.getDescriptionString`'s `min=`/`max=` lines through
+    `ImagePlus.setDisplayRange`, which is where `FileOpener.setCalibration` reads it back
+    (`:453-461`). Without it B reopens autoscaled — see `specimen_planes`.
     """
-    import tifffile
+    on_path()
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus
 
-    metadata = {"Labels": labels, "axes": "ZYX"}
+    # `buildSpecimenA`/`B` name the image `"s"` (`command_effects.js:1932`, `:1952`) and
+    # `precondition` retitles the *reopened* one to `s.tif`. The title is in the file only
+    # through `FileSaver.name`, which both path arms leave null, so this would agree either
+    # way — written as ij1 wrote it so that a reader checking the mirror finds it.
+    imp = ImagePlus.from_array("s", arr)
+    imp.slice_labels = list(labels)
     if display_range is not None:
-        metadata["min"], metadata["max"] = display_range
-    tifffile.imwrite(str(path), arr, imagej=True, metadata=metadata)
+        imp.set_display_range(*display_range)              # :1955
+    if not FileSaver(imp).save_as_tiff_stack(str(path)):   # :1964
+        raise RuntimeError(f"could not save specimen {path}")   # :1965
 
 
 def _write_other(path):
@@ -4935,8 +4999,11 @@ def _write_other(path):
     `command_effects.js:2177` copies it into `W` beside `s.tif` on every reset, and
     `:1973-1979` is what built it: an 8x8 `ByteProcessor` whose (x, y) holds `x*8+y`, saved
     once and specimen-independent on purpose — *"`File > Open...` opening this must be the
-    same operation on both passes"*. Written through `tifffile` here for `_write_specimen`'s
-    reason: PyFiji has no TIFF writer, and what has to match is the content.
+    same operation on both passes"*. Written through PyFiji's own `FileSaver` here for
+    `_write_specimen`'s reason, and it is the cheapest proof that the two encoders agree:
+    **224 bytes digesting `ff14f723`**, which is the value `command-effects.tsv` carries for
+    `o.tif` in the pre-state of every row that lists the directory. 64 pixels and an
+    eleven-tag IFD, so a disagreement anywhere in the header shows up here first.
 
     **This was missing until [#334](https://github.com/aseeber/PyFiji/issues/334)**, and it
     was invisible until a row read the directory rather than a file in it. `File > Open Next`
@@ -4945,13 +5012,16 @@ def _write_other(path):
     — one arm short of the `YesNoCancelDialog` both reference specimens recorded. Every row
     before it took the working directory as a *place* and this one takes it as a *listing*.
     """
-    import tifffile
+    on_path()
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus
 
     arr = np.zeros((8, 8), np.uint8)
     for x in range(8):
         for y in range(8):
             arr[y, x] = x * 8 + y                  # command_effects.js:1976
-    tifffile.imwrite(str(path), arr, imagej=True)
+    if not FileSaver(ImagePlus.from_array("o", arr)).save_as_tiff(str(path)):   # :1977
+        raise RuntimeError(f"could not save {path}")
 
 
 def _reopen(path):

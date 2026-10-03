@@ -184,16 +184,33 @@ def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_u
     than to forbid the match.
     """
     assert stack_writer.NOT_TRANSCRIBED_SENTENCE not in executer.MECHANISM_GAPS.values()
-    assert "IJ.saveAs" in stack_writer.NOT_TRANSCRIBED_SENTENCE
     matched = [n for n, p in cs.MECHANISM_NAMES
                if re.search(p, stack_writer.NOT_TRANSCRIBED_SENTENCE)]
-    assert matched == ["IJ" + ".saveAs"], (
+    assert len(matched) == 1, (
         "one name and not two: a dead sentence matching two would still be ambiguous")
+    # **And the name it matches moved at
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, which is the third position this
+    # one string has held and the first time it moved because the sentence was *re-written*
+    # rather than because the table was. #333 wrote it naming an undeclared mechanism; #507
+    # declared that name and the sentence caught up without changing a character; #517 then
+    # **built** the statement it led with, so the sentence had to be re-aimed or it would have
+    # become a refusal naming a file with nothing missing in it — `ij.io.ImageWriter`'s defect,
+    # in the one place no oracle watches. Read off the module rather than spelled, because the
+    # point is that the two agree and not what either says.
+    assert matched[0] == cs.mechanism_named(stack_writer.NOT_TRANSCRIBED_SENTENCE)
+    assert matched[0] in {n for n, _ in cs.MECHANISM_NAMES}
     # And the thing that makes the match harmless, asserted rather than argued: no label
     # carries this string, so `live_refusals` cannot reach it however well the pattern fits.
     assert stack_writer.NOT_TRANSCRIBED_SENTENCE not in cs.live_refusals().values()
-    # The live row that *does* carry the name is `File > Save`, one submenu over.
-    assert cs.mechanism_named(executer.MECHANISM_GAPS["Save"]) == "IJ" + ".saveAs"
+    # ~~The live row that *does* carry the name is `File > Save`, one submenu over.~~ —
+    # **struck by #517, which is the whole of why the sentence moved**: no row carries that
+    # name any longer, because `File > Save` runs. The live rows that carry the name this
+    # sentence now matches are `PNG...` and `Jpeg...`, two submenus over, and they are read
+    # out of the queue rather than spelled.
+    assert "Save" not in executer.MECHANISM_GAPS
+    carriers = {label for label, sentence in cs.live_refusals().items()
+                if cs.mechanism_named(sentence) == matched[0]}
+    assert len(carriers) >= 2 and "Save" not in carriers
 
 
 def test_only_the_refusing_module_declares_no_running_row():
@@ -305,9 +322,16 @@ def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
     #
     # **Six more left at [#494](https://github.com/aseeber/PyFiji/issues/494)**, which built
     # the writers behind the six rows whose output is plain bytes, so the split is now seven
-    # and four. The wall this section is named for did not move: the four that are left stop
-    # at a **compression codec** rather than at a chooser, which is the line #494 drew and
-    # which is a property of the output rather than of this submenu.
+    # and four. The wall this section is named for did not move: the four that are left were
+    # said to stop at a **compression codec** rather than at a chooser, which is the line #494
+    # drew and which is a property of the output rather than of this submenu.
+    #
+    # **[#517](https://github.com/aseeber/PyFiji/issues/517) measured that line and kept the
+    # count.** Three of the four stop earlier than a codec — on `ImagePlus.flatten`, because
+    # every arm of their writers branches on the image having a visible overlay and ADR 0014's
+    # precondition gives every specimen one — so two of the four re-filed onto a name the
+    # vocabulary already had. Still four gaps and still seven rows: what moved is which
+    # mechanism each gap names, which this file's split is deliberately blind to.
     assert set(writer.MENU_ROWS) == {"Tiff...", "Raw Data...", "LUT...", "Text Image...",
                                      "BMP...", "PGM...", "FITS..."}
     assert len(writer.MENU_GAPS) == 4 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)

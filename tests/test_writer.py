@@ -424,12 +424,23 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
         assert name is not None, label
         named.add(name)
         assert not sentence.endswith(".")
-    # **Four rows, four names, and the many-to-one is gone.** Until #494 this read *ten rows,
-    # nine names*, because `raw` and `lut` both stopped at `ij.io.ImageWriter` for opposite
-    # reasons. Both of those arms are built, so the one collision this table ever had left
-    # with them and the mapping is now injective. Asserted as injectivity rather than as the
-    # numeral 4 twice, which is the property the sentence above actually claims.
-    assert len(named) == len(writer.MENU_GAPS)
+    # ~~**Four rows, four names, and the many-to-one is gone.** Until #494 this read *ten
+    # rows, nine names*, because `raw` and `lut` both stopped at `ij.io.ImageWriter` for
+    # opposite reasons. Both of those arms are built, so the one collision this table ever had
+    # left with them and the mapping is now injective.~~ — **struck by
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**: four rows, **three** names,
+    # because `png` and `jpeg` both stop on one statement. Injectivity lasted one ticket and
+    # was never the property worth pinning; what it stood in for is that every gap names
+    # *something*, which the loop above asserts per label.
+    #
+    # **The two collisions are different in kind and the difference is the finding.**
+    # `raw`/`lut` wanted the same missing *class* for opposite purposes, which is a sign the
+    # name was too coarse. `png`/`jpeg` stop at the same *statement*, which is a sign the name
+    # is right and the two rows really are one mechanism's. A pin that could not tell those
+    # apart would have read #494 as progress and this as a regression.
+    assert len(named) == 3 < len(writer.MENU_GAPS)
+    assert (cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["png"]])
+            == cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["jpeg"]]))
     assert not {n for n in named if "ImageWriter" in n}, (
         "ij.io.ImageWriter was transcribed whole by #89; no row waits on it")
 

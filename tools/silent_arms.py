@@ -1345,7 +1345,29 @@ POPULATION_FLOOR = 412
 #: module and cannot count the dispatch, which is what `ROW_EXPOSURE`'s docstring means by
 #: an upper bound, and these four are the cleanest example it has: four rows added to a
 #: blind spot none of them can reach into.
-ROW_EXPOSURE = 163
+#:
+#: **164 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, +1 against a queue that
+#: fell by **1**, and the entry above's arithmetic read out in its simplest possible case.
+#: One label started running — `File ▸ Save` — and it sits on `commands.py`, a module that
+#: still declines `quit`, `tab` and `startup` by name, so the row joins the bound the moment
+#: its own `MENU_GAPS` entry leaves.
+#:
+#:     Save               commands.py          module declines 3 arms by name   +1
+#:
+#: **The down-reading the entry above made for `simple_commands.py` is available here too and
+#: is the same shape**: `Commands.run`'s chain (`:18-47`) reaches exactly one arm per
+#: argument, so no path from `save` touches `quit`, `tab` or `startup`, and the row is
+#: exposed to a blind spot it cannot reach into. Two consecutive entries where the bound rose
+#: by rows whose own dispatch forbids the exposure is the point at which *upper bound* stops
+#: being a hedge in this tool's docstring and starts being the thing it most often measures.
+#:
+#: **What it would take to read the bound down for real is one query this tool does not
+#: have**: whether the module's dispatch can reach a declining arm *from the label's own
+#: argument*. That is a per-arm reading where everything here is per-module, and it is the
+#: same wall `commands.BUILT_LABELS`' own comment hits from the other side — *"a per-label
+#: declaration is not a per-arm one"*. Named rather than built, because an instrument that
+#: guessed at the dispatch would turn an honest upper bound into a wrong exact one.
+ROW_EXPOSURE = 164
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
