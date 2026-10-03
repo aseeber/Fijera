@@ -11,7 +11,7 @@ Its own javadoc claims three commands (`:13-14`). It answers **twenty arguments*
 menu reaches all twenty-four rows: `arg.startsWith("showdir")` (`:55-56`) is one arm serving
 seven of them.
 
-TWELVE ROWS RUN AND TWELVE REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
+SIXTEEN ROWS RUN AND EIGHT REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
 ================================================================================
 Every arm here is short — the longest is 44 lines and most are under ten. What decides
 whether a row runs is not the arm; it is **what the arm reaches for**, and eight of the
@@ -21,8 +21,7 @@ twenty arms reach straight out of this class into a mechanism ADR 0014 counts se
        5  nothing PyFiji lacks                              rename, set, remove, reset, about
        7  `Desktop.open` — `ij1/outside.py`, built by #158   every `showdir*`
        4  `IJ.runMacroFile` — the macro language             display, invert, search, measure
-       3  a live `ResultsTable` and its window               import, table, itor
-       1  `ResultsTable.getTableAsImage` alone               rtoi
+       4  four statics of two classes, built by #516         import, table, itor, rtoi
        3  a non-image top-level window                       fonts, interactive, opencp
        1  the toolbar's macro-tool slots                     magic
 
@@ -59,7 +58,7 @@ where both have been paid.
 
 **Other mechanisms are refused, never built here** — ADR 0014's own projection separates
 *"~60 command tickets plus ~20 mechanisms"*, and #142's addendum makes a class ticket refuse
-by naming a mechanism ticket instead. So `MENU_GAPS` below carries sixteen entries and every
+by naming a mechanism ticket instead. So `MENU_GAPS` below carries eight entries and every
 one of them names what a user is waiting on rather than the class they are looking at, which
 is `executer.NeedsMechanism`'s whole reason for existing.
 
@@ -150,7 +149,8 @@ from __future__ import annotations
 
 import pathlib
 
-from pyfiji.ij1 import browser_launcher, generic_dialog, image_plus, outside, undo
+from pyfiji.ij1 import (browser_launcher, generic_dialog, image_plus, opener,
+                        outside, results_table, undo)
 from pyfiji.ij1.ij import IJ, URL2, get_directory
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -179,15 +179,27 @@ search_arg = None
 NOT_TRANSCRIBED = {
     "search": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:Search') "
                "(SimpleCommands.java:116)"),
-    # Both of these said *"... and a displayed ResultsTable"* until
+    # **`import` and `table` are gone**, removed by
+    # [#516](https://github.com/aseeber/PyFiji/issues/516), which built both statics into
+    # `ij1/opener.py`. Their sentences were
+    #
+    #     Opener.openResultsTable (SimpleCommands.java:24)
+    #     Opener.openTable (SimpleCommands.java:26)
+    #
+    # and they said *"... and a displayed ResultsTable"* until
     # [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`, which
-    # made the second conjunct of each a claim about a thing PyFiji has. What is left is one
-    # static apiece, and the two are not the same one: `openResultsTable` forces the title to
-    # `"Results"` and the row numbers on (`Opener.java:1260-1261`) while `openTable` takes the
-    # file's own name and folds only a leading `Results.` back to `Results`
-    # (`Opener.java:1278-1280`) -- so they land on the two different arms of `show`.
-    "import": "Opener.openResultsTable (SimpleCommands.java:24)",
-    "table": "Opener.openTable (SimpleCommands.java:26)",
+    # made the second conjunct of each a claim about a thing PyFiji has. What was left was
+    # one static apiece, and the two were never the same one: `openResultsTable` forces the
+    # title to `"Results"` and the row numbers on (`Opener.java:1260-1261`) while `openTable`
+    # takes the file's own name and folds only a leading `Results.` back to `Results`
+    # (`Opener.java:1280-1282`) -- so they land on the two different arms of `show`, and the
+    # cells say so: `command-effects.tsv:51` moves `rtn`/`rthead`/`rt` and not `wins`, and
+    # `:52` moves `wins` and nothing else.
+    #
+    # The statement under both of them was the same one and it was *not* named here:
+    # `ResultsTable.open`'s empty-path arm (`ResultsTable.java:1203-1209`), the chooser
+    # [#482](https://github.com/aseeber/PyFiji/issues/482) built and that method's docstring
+    # had carried as *window-side* ever since.
     # **`about` was here and its mechanism was built rather than refuted**, removed by
     # [#509](https://github.com/aseeber/PyFiji/issues/509). Its sentence was
     #
@@ -221,11 +233,23 @@ NOT_TRANSCRIBED = {
     # `IJ.getTextPanel` opens -- so what is left is the one static above it, and the two rows
     # are down to one named method each. `rtoi`'s sentence never named the window, because
     # `SimpleCommands.resultsToImage:183-185` shows an *image* and never a table.
-    "itor": ("ResultsTable.createTableFromImage, the one static between an image and the "
-             "table this row hands to show(\"Results\") (SimpleCommands.java:172-174)"),
-    "rtoi": ("ResultsTable.getTableAsImage, the one method between a system "
-             "ResultsTable -- which analyzer.get_results_table() has been since #327 "
-             "-- and the image this row shows (SimpleCommands.java:178-185)"),
+    # **`itor` and `rtoi` are gone too**, removed by the same ticket, which built
+    # `ResultsTable.createTableFromImage` and `ResultsTable.getTableAsImage`. Their
+    # sentences were
+    #
+    #     ResultsTable.createTableFromImage, the one static between an image and the
+    #     table this row hands to show("Results") (SimpleCommands.java:172-174)
+    #
+    #     ResultsTable.getTableAsImage, the one method between a system ResultsTable --
+    #     which analyzer.get_results_table() has been since #327 -- and the image this
+    #     row shows (SimpleCommands.java:178-185)
+    #
+    # and both counted down correctly over four tickets: #327 took *a system ResultsTable*
+    # out of each, #493 took *a displayed ResultsTable* out of `itor`'s, and what was left
+    # each time was one method. **Four entries of this table left on one ticket, which is
+    # the most it has ever lost at once**, and the four are not one mechanism: two statics
+    # of `ij.measure.ResultsTable`, two of `ij.io.Opener`, and one shared chooser under
+    # both of the second pair.
     "display": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:ShowAllLuts') "
                 "(SimpleCommands.java:44)"),
     # `"missing"` is **gone** as of
@@ -315,9 +339,9 @@ class SimpleCommands:
         if arg == "search":                                    # :21-22
             self.search()
         elif arg == "import":                                  # :23-24
-            self.refuse("import")
+            opener.open_results_table("")
         elif arg == "table":                                   # :25-26
-            self.refuse("table")
+            opener.open_table("")
         elif arg == "rename":                                  # :27-28
             self.rename()
         elif arg == "reset":                                   # :29-30
@@ -733,16 +757,28 @@ class SimpleCommands:
             if (rt!=null)
                 rt.show("Results");
 
-        `ij1/results_table.py` is a **format**: it reads and writes the table's text and has
-        no `createTableFromImage`, no system-table singleton and no window. The cell is
-        `rtn`/`rthead`/`rt` — three of the thirteen keys `PRODUCED` cannot answer — so this
-        row cannot be asserted even if the arm were written.
+        **Three statements and no error arm**: `createTableFromImage` answers None only for
+        a null image, and `IJ.getImage()` has already raised for that — so `:173`'s guard is
+        ij1 defending a static against a caller this row is not.
 
         Specimen-dependent, and the reference proves the interesting half: the two cells
         differ only in the `rt` digest, so the *shape* of the table is the ROI's rectangle
-        (16 rows, columns `X32`..`X47`) on both specimens and only the values change.
+        (16 rows, columns `X32`..`X47`) on both specimens and only the values change. The
+        second `" ,"` of the cell's `rthead` is `addLabel(" ", "Y"+y)`'s heading and the
+        first is `show("Results")` turning row numbers on — two different columns that
+        render as the same two characters, which is why the cell reads `" , ,X32"`.
+
+        **The cell is still not whole-cell assertable through `command_survey.snapshot`**:
+        `rtn`, `rthead` and `rt` are three of the thirteen keys `PRODUCED` cannot answer,
+        and the reason is no longer *no `ResultsTable`* — it is that `precondition` does not
+        seed the system table, so every row's `rt=2` pre-state would compare against an
+        empty one. `tests/test_simple_commands.py` computes the three the way
+        `tests/test_analyzer.py:111-118` does, off `command_effects.js:1603-1617`.
         """
-        self.refuse("itor")                                         # :172
+        rt = results_table.ResultsTable.create_table_from_image(
+            IJ.get_image())                                         # :172
+        if rt is not None:                                          # :173
+            rt.show("Results")                                      # :174
 
     def results_to_image(self):
         """resultsToImage, SimpleCommands.java:177-186 — the reverse, and its error arm is
@@ -765,16 +801,34 @@ class SimpleCommands:
         every claim about a row a live gap table carries (`claim_audit.py:965-966`), which is
         this row exactly.
 
-        What is actually left is the second half of ij1's guard and then the image:
-        `rt.size()==0` is answerable, and `getTableAsImage` is not. So the arm still refuses,
-        one method later than it used to, and the error arm is *reachable* rather than
-        hypothetical — a table that really is empty gets ij1's own `IJ.error`.
+        What was left after that ticket was the second half of ij1's guard and then the
+        image, and [#516](https://github.com/aseeber/PyFiji/issues/516) built
+        `getTableAsImage`. Both arms run now, and the error arm is the one PyFiji takes by
+        default rather than the one it cannot leave: a table that really is empty gets ij1's
+        own `IJ.error`, which records, logs and aborts a running macro.
+
+        **`getTableAsImage` can answer None on a non-empty table** (`:183-184`), which is
+        the third outcome and the one neither guard covers: `rt.size()` counts rows and
+        `:374`'s test counts *live columns*, so a table with two rows and no column at all
+        passes `:179` and returns here with nothing. `results_table.get_table_as_image` has
+        the reading.
 
         The reference measured the *success* arm — a 2x2 32-bit image titled `Results Table`,
-        from the two-row table the precondition leaves in front — which is the arm that needs
-        `getTableAsImage` as well as the singleton.
+        from the two-row table the precondition leaves in front. Its whole cell is inside
+        `command_survey.PRODUCED`, which makes this the one row of the five in #516 that can
+        be asserted key for key through the serialiser rather than through a local one.
         """
-        self.refuse("rtoi")                                         # :178
+        from pyfiji.ij1 import analyzer
+
+        rt = analyzer.get_results_table()                           # :178
+        if rt is None or rt.size() == 0:                            # :179-182
+            IJ.error("Results to Image", "The Results table is empty")
+            return
+        ip = rt.get_table_as_image()                                # :183
+        if ip is None:                                              # :184
+            return
+        image_plus.ImagePlus("Results Table",
+                             image_plus.ArrayPlanes(ip)).show()     # :185
 
     def show_missing_plugins_message(self):
         """showMissingPluginsMessage, SimpleCommands.java:194-200 — macOS Path Randomization.
@@ -1099,7 +1153,7 @@ PATH_RANDOMIZATION_MESSAGE = (
     "ImageJ folder and then copy it back. More information is at\n \n"
     + URL2 + "/docs/install/osx.html#randomization")
 
-#: The twelve rows a click **runs**, `label -> argument`. Arguments come from
+#: The sixteen rows a click **runs**, `label -> argument`. Arguments come from
 #: `IJ_Props.txt` except `rename`, which `Menus.addMenuBar` installs by hand
 #: (`menus.py:3276`) and which the ROI popup also carries (`popup03`).
 MENU_ROWS = {
@@ -1130,15 +1184,23 @@ MENU_ROWS = {
     # label left `MENU_GAPS` for `MENU_ROWS`. Its cell is empty on both specimens
     # (`command-effects.tsv:424`), which is what a notice that moves no watched key records.
     "About This Submenu...": "about",         # IJ_Props.txt about01
+    # [#516](https://github.com/aseeber/PyFiji/issues/516) — the four rows that were *a live
+    # ResultsTable and its window*. The two `File ▸ Import` labels carry a **trailing
+    # space**, which is `IJ_Props.txt`'s and not a typo: `import06` and `import07` spell it,
+    # and a lookup without it finds nothing.
+    "Results... ": "import",                  # IJ_Props.txt import06
+    "Table... ": "table",                     # IJ_Props.txt import07
+    "Image to Results": "itor",               # IJ_Props.txt transform10
+    "Results to Image": "rtoi",               # IJ_Props.txt transform11
 }
 
 MENU_COMMAND = SimpleCommands
 
-#: All eleven of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: All sixteen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
-#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The thirteen labels
+#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The eight labels
 #: this class does not run are not in `MENU_ROWS` at all — they are `MENU_GAPS`, registered
 #: as `NeedsMechanism` by `executer.register_menu_rows` — so this tuple has nothing to
 #: exclude. Which is the shape #141 wanted: the split between running and refusing is drawn
@@ -1154,12 +1216,13 @@ MENU_COMMAND = SimpleCommands
 #: screen, exactly as ADR 0017 says the menu's own length is.
 BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp",
-                "About This Submenu...")
+                "About This Submenu...",
+                "Results... ", "Table... ", "Image to Results", "Results to Image")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
 #:
-#: **Twenty at once when #147 wrote this, sixteen now**, against one before that ticket.
+#: **Twenty at once when #147 wrote this, eight now**, against one before that ticket.
 #: `MECHANISM_GAPS` held a single entry (`writer.py`'s `Tiff...`), so #147 was the first ticket
 #: to use the table at the scale ADR 0014 predicted for it — and the twenty carried **fourteen
 #: distinct sentences**, which is the prediction's other half: *"the queue behind a mechanism
@@ -1172,7 +1235,7 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
 #: `IJ.getDirectory` arm, and a row waiting on two mechanisms counts once in a table keyed by
 #: label. So a mechanism's rows-gated figure is an **upper** bound on what paying it frees, and
 #: #150's ranking metric is the same figure. The correction is one line and the table is where
-#: it is visible: three of these sixteen entries did not exist an hour ago.
+#: it is visible: three of what were then sixteen entries did not exist an hour ago.
 #:
 #: Read every count off the table, never off this sentence —
 #: `tests/test_simple_commands.py` derives all three.
@@ -1187,11 +1250,14 @@ MENU_GAPS = {
     "Invert LUTs": NOT_TRANSCRIBED["invert"],
     "Search...": NOT_TRANSCRIBED["search"],
     "Measure Stack...": NOT_TRANSCRIBED["measure"],
-    # A live ResultsTable and its window, four rows.
-    "Results... ": NOT_TRANSCRIBED["import"],       # the trailing space is IJ_Props.txt's
-    "Table... ": NOT_TRANSCRIBED["table"],          # import07, likewise
-    "Image to Results": NOT_TRANSCRIBED["itor"],
-    "Results to Image": NOT_TRANSCRIBED["rtoi"],
+    # **A live ResultsTable and its window held four rows here and holds none**, emptied by
+    # [#516](https://github.com/aseeber/PyFiji/issues/516) — `Results... `, `Table... `,
+    # `Image to Results` and `Results to Image`. It is the **third** line of this table to
+    # empty rather than shrink (`File ▸ Show Folder` and `About This Submenu...` are the
+    # other two) and the largest of the three, and the way it emptied is worth the sentence:
+    # it was never one mechanism. It was four statics of two classes under one English
+    # phrase, which is what a group keyed by *what a user is waiting for* looks like when
+    # the wait turns out to have four causes.
     # One non-image top-level window each.
     "Fonts...": NOT_TRANSCRIBED["fonts"],
     "Interactive Interpreter...": NOT_TRANSCRIBED["interactive"],

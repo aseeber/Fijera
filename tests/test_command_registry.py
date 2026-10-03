@@ -1701,7 +1701,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # one names a call the row reaches **before** the class that was built, because building
     # the lower half is what proved the upper half was where it stopped. A refusal sentence
     # is evidence about the sentence, and that is now true in both directions.
-    assert sum(counts) == len(live) == 96, (
+    # **96 -> 91 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, and the five
+    # labels left by two routes that this block has not seen combined before: four of them
+    # (`Results... `, `Table... `, `Image to Results`, `Results to Image`) were four
+    # *different* names under one English phrase and all four were built in one ticket,
+    # while the fifth (`Save XY Coordinates...`) left because the name it had carried for
+    # one ticket was measured and was not an absence. So the queue lost a whole group and a
+    # single refuted row on the same commit, and the two are worth telling apart: the first
+    # is the queue working, the second is the queue having been wrong.
+    assert sum(counts) == len(live) == 91, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1964,16 +1972,50 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # So a file leaves this set without any sentence being rewritten — the rows simply stopped
     # being rows in the queue. `SimpleCommands.java` stays, on twelve other sentences.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
-                       "AVI_Reader.java", "Prefs.java",
+                       "AVI_Reader.java",
                        "Editor.java", "TextPanel.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
-                       "ResultsTable.java",
                        "ByteStatistics.java", "ShortStatistics.java",
                        "FloatStatistics.java", "ImageStatistics.java",
                        "Hotkeys.java", "Menus.java",
+                       # **[#516](https://github.com/aseeber/PyFiji/issues/516) is two out
+                       # and none in**, from five rows leaving the queue across three
+                       # files:
+                       #
+                       # `Opener.java` **stays**, and that is the finding rather than the
+                       # omission: `Results... ` and `Table... ` cited it and both rows
+                       # run, but `File > Open Next`'s sentence cites
+                       # `NextImageOpener.java` *and* this file, so the set cannot see the
+                       # two departures at all. A membership set under-reports every exit
+                       # that is not the last one, which is the price of keying it on files
+                       # rather than on sentences -- stated here because this is the first
+                       # commit where two rows left a file and the set did not move.
+                       #
+                       # `ResultsTable.java` **leaves** by two routes at once, which no file
+                       # here has done before: `Image to Results` and `Results to Image` ran
+                       # (the #352 route), and `Save XY Coordinates...` turned out never to
+                       # have been waiting (the #507 route). One file, two kinds of exit,
+                       # one commit.
+                       #
+                       # `Prefs.java` **leaves**, and the paragraph above that welcomed it
+                       # is the one worth re-reading. It arrived because `Save XY
+                       # Coordinates...`' sentence cited `Prefs.java:578` -- a line that is
+                       # *commented out* -- to argue that **both sides write the heading
+                       # line**, and it earned its place on the grounds that *"without it
+                       # the eleven-byte residue has two explanations instead of one"*.
+                       # There were two explanations, the sentence picked the wrong one, and
+                       # the citation was the thing that made the wrong one look settled:
+                       # `:578` is commented out, so `dontSaveHeaders` is **not** loaded
+                       # from the file -- and that is exactly why `Edit > Options >
+                       # Input/Output...`, 232 rows earlier in the same sweep, could set it
+                       # and nothing in `reset()` could put it back. The citation was right
+                       # about the line and backwards about what it implied. So this set has
+                       # now seen a file arrive for a citation that was itself the defect,
+                       # which is the sharpest thing it has said about its own rule.
+
                        # [#318](https://github.com/aseeber/PyFiji/issues/318)'s two, from one
                        # sentence -- see the paragraph above the count. `Overlay.java` is the
                        # first file here named for a **field declaration** rather than for a

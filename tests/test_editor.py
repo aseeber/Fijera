@@ -920,7 +920,9 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # the row reaches *before* the class that was built; every earlier re-filing in this
     # ledger named a statement further down the same walk. The vocabulary below is unmoved
     # again, this time because one entry retired and one was declared on the same commit.
-    assert len(live) == 96
+    # **96 -> 91 with [#516](https://github.com/aseeber/PyFiji/issues/516)**: four rows
+    # built out of one `MENU_GAPS` group and a fifth whose refusal was measured and refuted.
+    assert len(live) == 91
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -963,7 +965,9 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # rows hid three stopping points and nothing was built; here a name right about one row
     # out of three was hiding two, and paying it is what exposed them. A vocabulary that
     # grows when work is discharged is doing the job the entry above claims for it.
-    assert len(declared) == 47
+    # **47 -> 42 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, four names
+    # retired by building them and one by refutation.
+    assert len(declared) == 42
 
 
 # ===========================================================================
@@ -1062,7 +1066,14 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # module that still declines four other arguments. Two consecutive landings have now
     # produced that shape after the #509 ledger called it rare; both were single-row modules
     # whose whole docstring was about one absence.
-    assert silent_arms.ROW_EXPOSURE == 159
+    # **159 -> 163 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, +4 against
+    # a queue that fell by 5: the four `SimpleCommands` rows that started running sit on a
+    # module that still declines eight arms by name, and the fifth (`Save XY
+    # Coordinates...`) adds nothing because its module's last named absence left with its
+    # refusal. This test's own subject -- a pin that moves by the rows that started running
+    # -- is exactly what that arithmetic is, and #516 is the first landing where the two
+    # halves can be read off one line each.
+    assert silent_arms.ROW_EXPOSURE == 163
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

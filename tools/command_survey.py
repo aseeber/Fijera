@@ -812,10 +812,20 @@ MECHANISM_NAMES = (
     # Measure` on `ResultsTable.setDefaultHeadings` below -- the very row #327's tightening was
     # made to keep separate, arriving at it from the other side -- and `List Elements` is
     # `OverlayCommands.listRois`, its own sixteen columns.
-    ("ResultsTable.createTableFromImage", r"ResultsTable\.createTableFromImage"),
-    ("ResultsTable.getTableAsImage", r"ResultsTable\.getTableAsImage"),
-    ("Opener.openResultsTable", r"Opener\.openResultsTable"),
-    ("Opener.openTable", r"Opener\.openTable"),
+    # **All four of those are gone**, retired by
+    # [#516](https://github.com/aseeber/PyFiji/issues/516), which built them:
+    #
+    #     ("ResultsTable.createTableFromImage", r"ResultsTable\.createTableFromImage")
+    #     ("ResultsTable.getTableAsImage",      r"ResultsTable\.getTableAsImage")
+    #     ("Opener.openResultsTable",           r"Opener\.openResultsTable")
+    #     ("Opener.openTable",                  r"Opener\.openTable")
+    #
+    # one row each, four rows in total, and they left together because the paragraph above
+    # was right about them: they were never one mechanism, and splitting *a live ResultsTable
+    # and its window* into four names is what made each of them a day's work instead of a
+    # queue. **Four names on one landing is the most this table has retired at once** -- the
+    # previous high was #378's two -- and none of the four is a retirement for naming
+    # nothing, which is what the other four retirements in this table's history were.
     ("OverlayCommands.listRois", r"OverlayCommands\.listRois"),
     # [#290](https://github.com/aseeber/PyFiji/issues/290), and **`ij.plugin.PlotsCanvas` was
     # very nearly a ninth entry beside it.** `Analyze ▸ Gels`' three plot rows want two things
@@ -1261,18 +1271,28 @@ MECHANISM_NAMES = (
     # transcription of the one arm this row takes would be a dispatcher named after a single
     # outcome -- `ij.io.ImageWriter`'s mistake above, which this table has already made once.
     ("IJ.saveAs", r"IJ\.saveAs"),
-    # `ResultsTable.saveAs` is `Analyze > Tools > Save XY Coordinates...`'s, and it is the
-    # **third** name in this table whose class `src/pyfiji/ij1/` already has whole --
-    # `ij.io.ImageWriter` and `ij.gui.GenericDialog`'s three widget methods are the others --
-    # but it is the first whose gap is a *disagreement* rather than an absence.
-    # `ij1/results_table.save_as` exists and writes a file; it is not the file ij1 writes.
+    # **`ResultsTable.saveAs` stood here for one ticket and is the shortest-lived entry this
+    # table has ever had**, written in by #507 and taken out by
+    # [#516](https://github.com/aseeber/PyFiji/issues/516). It was
+    # `Analyze > Tools > Save XY Coordinates...`'s, it was the only entry whose gap was a
+    # claimed *disagreement* rather than an absence, and its comment closed by saying what
+    # would settle it: *"a --compare over the written bytes is what would settle it and no
+    # instrument in this tree does that for any row"*. #516 did it, and the disagreement was
+    # not there. `ij1/results_table.save_as` writes `44123408` and `0f014fd6` -- the cell's
+    # own digests, on both specimens -- once the heading line is suppressed, and the heading
+    # line is there because `Edit > Options > Input/Output...` is **row 133 of the same
+    # sweep** and this row is 365: `Options.java:162` sets `Prefs.dontSaveHeaders` from a
+    # checkbox that read false (`command_effects.js:505-512`), and `Prefs.java:578`'s loader
+    # for that bit is commented out, so nothing in `reset()` can put it back.
     #
-    # That makes it the narrowest entry here and the sentence carries the whole measurement
-    # rather than a citation, because there is nothing to cite: `xy-coordinates-reference.tsv`
-    # grades 260 cells of both writers and not one byte of the file, so the eleven characters
-    # are the first evidence of their own existence. A `--compare` over the written bytes is
-    # what would settle it and no instrument in this tree does that for any row.
-    ("ResultsTable.saveAs", r"ResultsTable\.saveAs"),
+    # **The lesson is one notch below #507's and is about this table's evidence rather than
+    # its rule.** #507's finding was that a name whose own comment says landing it moves
+    # nothing is a name to re-drive. This one is that a name resting on a *measured
+    # disagreement* is only as good as the comparison that measured it: the test guarding
+    # this entry compared a `zlib.crc32` against a four-byte SHA-256 prefix
+    # (`command_effects.js:669`, `:695-705`) and asserted they differed, which no pair of
+    # bytes could have falsified. A refusal whose reason is a digest is exactly what
+    # `claim_audit` cannot read, and this is the first time that gap has cost a name.
     # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308), and it is
     # the entry the row above should be read beside: **the same dialog refuses twice and the
     # two refusals are on two arms of one click.** `Printer.pageSetup` reads the current image

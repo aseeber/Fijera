@@ -1318,7 +1318,34 @@ POPULATION_FLOOR = 412
 #: bound counts *rows at risk*, not absences, and a library module is invisible to it however
 #: much it declines. `port_barrier`'s `REFUSING_DEFS` is the instrument that sees those four
 #: and it rose by exactly them.
-ROW_EXPOSURE = 159
+#: **163 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, +4 against a queue that
+#: fell by **5**, and it is the first entry in this ledger where the arithmetic is readable
+#: in one line: four of the five labels that started running are on `simple_commands.py`, a
+#: module that still declines eight arms by name, so each of them joins the bound the moment
+#: its own `MENU_GAPS` entry leaves. The fifth is `Save XY Coordinates...` and it adds
+#: nothing, because `xy_coordinates.py` has no live block marker left -- the retirement of
+#: `ResultsTable.saveAs` took the module's last named-absence site with it, which is `raw.py`'s
+#: shape at #510 and `stack_inserter`'s at #509 for the third time in four landings. The #509
+#: entry called that shape *"rare"*; three in four is the point at which the prediction has
+#: to be read as refuted rather than watched, and the reason is the one that entry already
+#: named -- this port has a lot of single-absence modules, and a landing that pays the
+#: absence deletes the sentence with the raise.
+#:
+#:     Results...         simple_commands.py   module declines 8 arms by name   +1
+#:     Table...           simple_commands.py   the same module                  +1
+#:     Image to Results   simple_commands.py   the same module                  +1
+#:     Results to Image   simple_commands.py   the same module                  +1
+#:     Save XY Coord...   xy_coordinates.py    module carries none any more      0
+#:
+#: **What the four are exposed to is worth naming, because this bound is an upper one and
+#: here it can be read down.** The eight arms `simple_commands.py` still declines are
+#: `display`, `invert`, `search`, `measure`, `fonts`, `interactive`, `opencp` and `magic`,
+#: and `run`'s chain (`:21-61`) reaches exactly one of them per argument -- so no path from
+#: `import`, `table`, `itor` or `rtoi` touches a declining arm at all. The bound counts the
+#: module and cannot count the dispatch, which is what `ROW_EXPOSURE`'s docstring means by
+#: an upper bound, and these four are the cleanest example it has: four rows added to a
+#: blind spot none of them can reach into.
+ROW_EXPOSURE = 163
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

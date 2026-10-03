@@ -192,6 +192,8 @@ import pathlib
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
+import numpy as np
+
 from . import prefs
 from .float_processor import java_int
 
@@ -888,6 +890,150 @@ class ResultsTable:
         if col == COLUMN_NOT_FOUND or self._columns[col] is None:     # :310-311
             raise ValueError(f'"{column}" column not found')
         return list(self._columns[col][:self.counter])
+
+    # ------------------------------------------------- the image pair, :364-419
+
+    def get_table_as_image(self):
+        """`getTableAsImage()`, `:364-382` — the table's live cells as a `FloatProcessor`.
+
+        `Image ▸ Transform ▸ Results to Image` is its only caller in the 1.54p tree
+        (`SimpleCommands.java:183`), and ADR 0007 is why the return is a plain `float32`
+        array here rather than a processor object: a plane *is* the processor in this port,
+        and `ImagePlus(title, ArrayPlanes(...))` is what `:185` does with it.
+
+        **`col` is a compaction and it is the whole reason this is not a reshape.** `:367-373`
+        walks `0..lastColumn` and records the index of each slot that `columnExists` — which
+        is a *null* test (`:426`) and not a heading test — so a table whose measurement word
+        filled slots 0, 1, 4 and 5 yields a four-wide image whose columns are those four in
+        order, and the two named-and-empty slots between them contribute no column at all.
+        That is the slot model [#508](https://github.com/aseeber/PyFiji/issues/508) built,
+        read from the one method that has to flatten it.
+
+        **Two `null` arms, and they are not the same emptiness** (`:374`, `:376`): no live
+        column, and no row. A table with headings and no rows takes the second, so
+        `resultsToImage`'s own `rt.size()==0` guard at `SimpleCommands.java:179` is not the
+        only thing standing between that row and a zero-height image.
+
+        `getValueAsDouble` at `:380` rather than `getValue`, so a cell of a named-and-empty
+        slot would raise — unreachable here, because `col` only holds slots that exist.
+        The `(float)` narrowing at `:380` is the array's `float32` dtype.
+        """
+        columns = 0                                          # :366
+        col = [0] * (self._last_column + 1)                  # :367
+        for i in range(self._last_column + 1):               # :368-373
+            if self.column_exists(i):
+                col[columns] = i
+                columns += 1
+        if columns == 0:                                     # :374
+            return None
+        rows = self.size()                                   # :375
+        if rows == 0:                                        # :376
+            return None
+        fp = np.zeros((rows, columns), dtype=np.float32)     # :377
+        for x in range(columns):                             # :378-380
+            for y in range(rows):
+                fp[y, x] = np.float32(self.get_value_as_double(col[x], y))
+        return fp
+
+    @staticmethod
+    def create_table_from_image(imp):
+        """`createTableFromImage(ImagePlus)`, `:386-406` — `Image ▸ Transform ▸ Image to
+        Results`' half of the pair above.
+
+        **The fork at `:391` is between a rectangle and everything else, and the two arms
+        differ in one cell apiece rather than in shape.** A null selection or a
+        `Roi.RECTANGLE` hands the processor to the overload below; anything else walks the
+        same bounding rectangle and writes `Double.NaN` into every cell `roi.contains(x,y)`
+        says is outside it (`:401-402`). So an oval selection and its bounding rectangle
+        produce tables of **identical dimensions**, and what tells them apart is NaN.
+
+        **`imp.getProcessor()` at `:390` is where ij1 keeps the rectangle**: `:975-979` of
+        `ImagePlus` calls `ip.setRoi(roi.getBounds())` for a selection and `resetRoi()`
+        without one, and `:394` then reads it back as `ip.getRoi()`. PyFiji has no
+        processor-level ROI (`image_plus.processor`'s *NOT TRANSCRIBED* list says so, and
+        ADR 0007's #154 addendum is the ruling), so the rectangle is taken from `imp.roi`
+        here and passed down explicitly. **Same rectangle, named one object earlier** — and
+        it is named rather than inferred because the overload below is public and a caller
+        who has only a plane has no ROI to read it off.
+
+        The label column is `" "`, not `"Label"` (`:397`), because `addLabel(String,String)`
+        is the two-argument form and takes the heading it is given — which is what puts the
+        second `" ,"` in `command-effects.tsv:224`'s `rthead` for this row, the first being
+        `show("Results")`'s row numbers.
+
+        **AND THE NaN ARM CANNOT FIRE IN THIS PORT, WHICH IS `roi.contains`'s GAP AND NOT
+        THIS METHOD'S.** `:399`'s test is `roi.contains(x,y)`, and `ij1/roi.py:815-840`
+        transcribes `Roi.contains` — *the bounding box*, `Roi.java:1525-1532` — while ij1
+        gets its shape from the subclass overrides (`OvalRoi.java:321`, `PolygonRoi.java`),
+        which ADR 0007 section 6 does not have. So a `Roi(type=OVAL)` answers True at every
+        point of its own box here and the `else` at `:401-402` is unreachable: measured, on
+        a 5x5, 6x6 and 8x8 oval, 0 rejected points out of 25, 36 and 64.
+
+        Transcribed rather than refused, and the reason is that the gap belongs one module
+        over: `roi.contains` is already the bounding box for every caller it has
+        (`maximum_finder` filters its maxima on it, and `#104`'s ROI popup gates on it), its
+        own docstring says so, and a refusal raised *here* would make `Image to Results`
+        decline a selection ij1 runs while the same wrong answer stayed silent in the two
+        callers that already take it. Nothing measured reaches the arm — both ADR 0014
+        specimens carry `roi=32,32,16,16`, a rectangle, so the cell is the overload below —
+        and `tests/test_simple_commands.py` asserts the divergence in the direction that
+        matters: the day `roi.contains` grows a shape, the oval table gains NaN and that
+        test fails.
+        """
+        from .image_processor import pixel_values
+        from .roi import RECTANGLE
+
+        if imp is None:                                      # :387-388
+            return None
+        roi = imp.roi                                        # :389
+        plane = imp.processor()                              # :390
+        rect = None if roi is None else roi.bounds_rect()
+        if roi is None or roi.type == RECTANGLE:             # :391-392
+            return ResultsTable.create_table_from_processor(plane, rect)
+        rt = ResultsTable()                                  # :393
+        x0, y0, width, height = rect                         # :394
+        values = pixel_values(plane)
+        for y in range(y0, y0 + height):                     # :395-403
+            rt.increment_counter()                           # :396
+            rt.add_label(" ", f"Y{y}")                       # :397
+            for x in range(x0, x0 + width):                  # :398-402
+                if roi.contains(x, y):                       # :399-400
+                    rt.add_value(f"X{x}", float(values[y, x]))
+                else:                                        # :401-402
+                    rt.add_value(f"X{x}", float("nan"))
+        return rt                                            # :405
+
+    @staticmethod
+    def create_table_from_processor(plane, rect=None):
+        """`createTableFromImage(ImageProcessor)`, `:409-419` — the rectangle arm, and the
+        overload a caller who has only pixels can reach.
+
+        `rect` is ij1's `ip.getRoi()` (`:411`), supplied by the caller for the reason the
+        method above states: this port has no processor-level ROI. `None` is ij1's
+        `resetRoi` state — the whole plane — which is the arm `Image to Results` takes
+        with no selection.
+
+        One row per image row, labelled `Y<y>` with the image's own `y`, and one column per
+        image column headed `X<x>` with the image's own `x`. Both coordinates are absolute
+        and not offsets into the rectangle, so a 16x16 selection at 32,32 gives sixteen rows
+        labelled `Y32`..`Y47` across sixteen columns `X32`..`X47` — which is
+        `command-effects.tsv:224` exactly, on both specimens.
+        """
+        from .image_processor import pixel_values
+
+        rt = ResultsTable()                                  # :410
+        values = pixel_values(plane)
+        if rect is None:                                     # :411, the resetRoi state
+            height, width = values.shape
+            x0 = y0 = 0
+        else:
+            x0, y0, width, height = rect
+        for y in range(y0, y0 + height):                     # :412-417
+            rt.increment_counter()                           # :413
+            rt.add_label(" ", f"Y{y}")                       # :414
+            for x in range(x0, x0 + width):                  # :415-416
+                rt.add_value(f"X{x}", float(values[y, x]))
+        return rt                                            # :418
 
     # -------------------------------------------------------------- values
 
@@ -1773,9 +1919,27 @@ class ResultsTable:
           * **`-Double.MAX_VALUE` is the not-a-number sentinel** (`:1285-1287`), so a cell
             that really holds it is stored as a string.
 
-        `OpenDialog` for an empty path (`:1203-1210`) is window-side.
+        **The empty-path arm is live as of #516** (`:1203-1210`). It had been named here as
+        *window-side* since the chooser did not exist; `ij1/open_dialog.py` has built it
+        since [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the statement
+        `File ▸ Import ▸ Results... ` reaches, because `SimpleCommands.java:24` passes `""`
+        and `Opener.openResultsTable` passes it straight through. Under a macro's `path=`
+        key no dialog is shown (`OpenDialog.java:37-45`), which is the only reason that row
+        has a cell at all.
+
+        **A cancel is `None` and not an exception** (`:1206-1207`), so `openResultsTable`'s
+        `rt!=null` guard is the cancel path and not only the unreadable-file path.
         """
+        from .open_dialog import OpenDialog
+
         line_separator = "\n"                                # :1202
+        if path is None or str(path) == "":                  # :1203-1209
+            od = OpenDialog("Open Table", "")                # :1204
+            directory = od.get_directory()                   # :1205
+            name = od.get_file_name()                        # :1206
+            if name is None:                                 # :1207-1208
+                return None
+            path = directory + name                          # :1209
         path = str(path)
         text = open_as_string(path)                          # :1211
         if text is None:                                     # :1212-1213

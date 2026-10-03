@@ -1031,6 +1031,90 @@ def get_dir(path):
     return ""                                             # :1135
 
 
+def open_results_table(path):
+    """`Opener.openResultsTable(String)`, `Opener.java:1256-1266` — static, void, and
+    `File ▸ Import ▸ Results... `'s whole arm (`SimpleCommands.java:24` passes `""`).
+
+    Three statements under a `catch`, and the two in the middle are what separate this from
+    `open_table` below:
+
+        rt.showRowNumbers(true);                                       :1260
+        rt.show("Results");                                            :1261
+
+    **The title is forced and so is the row-number column**, so this door always lands on
+    `ResultsTable.show`'s *Results* arm — the singleton panel `IJ.getTextPanel` opens — and
+    always grows the leading `" ,"` in the rendered headings. `open_table` forces neither,
+    which is why the two statics are two and not one with an argument.
+
+    `showRowNumbers(true)` here is **not** redundant with `show`'s own `:1074-1075`: that one
+    is guarded on `showRowNumbersSet`, and `ResultsTable.open` has already set the flag at
+    `:1277` from whether the *path* contains `"Results"`. So a table opened from
+    `o.tif` arrives with the flag set and row numbers *off*, and this line is the only thing
+    that turns them back on.
+
+    **The catch is `IOException` and the message is the exception's**, `:1263-1264`.
+    `IJ.error` records and logs here and aborts a running macro, which is ij1's behaviour
+    for this call and not a substitution — `ij1/results_table.open2` is the same catch one
+    class down and the two do not share it, because ij1's do not.
+    """
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.results_table import ResultsTable
+
+    try:
+        rt = ResultsTable.open(path)                      # :1258
+        if rt is not None:                                # :1259
+            rt.show_row_numbers(True)                     # :1260
+            rt.show("Results")                            # :1261
+    except OSError as e:                                  # :1263-1264
+        IJ.error("Open Results", str(e))
+
+
+def open_table(path):
+    """`Opener.openTable(String)`, `Opener.java:1269-1290` — `File ▸ Import ▸ Table... `.
+
+    The same two reads as `open_results_table` with a different name on the window, and the
+    name is the whole of the difference a user sees: `show(name)` with anything but
+    `"Results"` takes `ResultsTable.show`'s *other* arm, which looks the title up on the
+    window registry and builds a `TextWindow` itself rather than appending into the
+    singleton panel. That is why `command-effects.tsv:52` moves `wins` and nothing else
+    while `:51` moves `rtn`, `rthead` and `rt` and not `wins`: one row makes a window and
+    the other writes into one that is already there.
+
+    **`Results.` folds back to `Results` and nothing else does** (`:1280-1282`). The test is
+    `startsWith`, not an equality against `"Results.csv"`, so `Results.anything` opens into
+    the system panel — and a file called `MyResults.csv` does not, because `getName` has
+    already stripped the directory and the prefix test is anchored.
+
+    **This static shows its own `OpenDialog` and `ResultsTable.open` shows another one**
+    (`:1272`, against `ResultsTable.java:1204`). They are two different dialogs with two
+    different titles, and only one of them can be reached on a given call: an empty path
+    takes this one and then passes a non-empty path down. `open_results_table` above has no
+    dialog of its own and therefore always reaches the other.
+    """
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.open_dialog import OpenDialog
+    from pyfiji.ij1.results_table import ResultsTable
+
+    name = ""                                             # :1270
+    if path is None or str(path) == "":                   # :1271-1278
+        od = OpenDialog("Open Table...")                  # :1272
+        directory = od.get_directory()                    # :1273
+        name = od.get_file_name()                         # :1274
+        if name is None:                                  # :1275-1276
+            return
+        path = directory + name                           # :1278
+    else:
+        name = get_name(str(path))                        # :1280
+        if name.startswith("Results."):                   # :1281-1282
+            name = "Results"
+    try:
+        rt = ResultsTable.open(path)                      # :1285
+        if rt is not None:                                # :1286
+            rt.show(name)                                 # :1287
+    except OSError as e:                                  # :1288-1289
+        IJ.error("Open Table", str(e))
+
+
 def looks_extensionless(s: str) -> bool:
     """*"no extension"* by the last dot — **six lines that appear twice in ij1**.
 
