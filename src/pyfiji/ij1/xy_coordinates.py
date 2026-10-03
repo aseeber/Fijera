@@ -181,20 +181,45 @@ DARK_GRAY = (64, 64, 64)
 #: row for an unrelated reason. ADR 0018 §2 — *a row that under-performs silently is worse
 #: than one that refuses* — is why the entry stays rather than the row being released, and it
 #: is #502's own argument for keeping `Edit ▸ Options ▸ Roi Defaults...` refused.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ResultsTable.saveAs (ResultsTable.java:1360-1393), which saveSelectionCoordinates:171 "
-    "writes this row's whole file through and PyFiji's does not reproduce byte for byte. "
-    "Measured: executer.run on either ADR 0014 specimen with the effect reference's own "
-    "options string runs the selection door to the end -- no refusal, IJ.logs empty, "
-    "macro.aborted() false -- and writes 2811 bytes where command-effects.tsv:366 records "
-    "2800, and 3339 where it records 3328. Both sides write the heading line, because "
-    ":1378's guard is the field saveColumnHeaders (:70) and Prefs.java:578's loader for "
-    "dontSaveHeaders is commented out, so it is !false on every install; so the residue is "
-    "eleven characters inside the 256 rows on each specimen, over value columns three and "
-    "five digits wide. The coordinates are not in doubt -- the staged specimen's img.px "
-    "reproduces Fiji's own d3ad2131 and 95e1f19c -- so what disagrees is the rendering. "
-    "Nothing in this tree compares these bytes: xy-coordinates-reference.tsv grades cells "
-    "and not the file")
+#: **RETIRED BY [#516](https://github.com/aseeber/PyFiji/issues/516), which measured the
+#: eleven bytes and found them to be the session the cell was taken in rather than this
+#: port.** The sentence that stood here was
+#:
+#:     ResultsTable.saveAs (ResultsTable.java:1360-1393), which saveSelectionCoordinates:171
+#:     writes this row's whole file through and PyFiji's does not reproduce byte for byte.
+#:     ... Both sides write the heading line ... so the residue is eleven characters inside
+#:     the 256 rows on each specimen, over value columns three and five digits wide.
+#:
+#: Three of those clauses were wrong and the fourth could not have been right, and the way
+#: they failed is worth more than the row:
+#:
+#:   * **The digest was never compared.** `command-effects.tsv`'s `files=` term is
+#:     `dfile` (`command_effects.js:695-705`), a **SHA-256 truncated to four bytes**
+#:     (`:669`, `hex8` at `:670-677`). The test guarding the sentence compared a
+#:     `zlib.crc32` against it, so its *"and the bytes still do not agree"* assertion was
+#:     true of two different functions and could not have failed. One `hashlib.sha256`
+#:     and the port's output is `44123408` and `0f014fd6` — **Fiji's own, byte for byte,
+#:     on both specimens** — the moment the heading line is not written.
+#:   * **ij1 wrote no heading line, and arithmetic alone says so.** The 16-bit specimen's
+#:     256 rows are uniform (`"XX	YY	VVVVV"` + CRLF = 13 bytes), and 256 x 13 = 3328,
+#:     which is the whole of what the cell records. There is no room in it for a heading.
+#:   * **And a clean ij1 *does* write one**, so the port's heading is right too:
+#:     `xy-coordinates-reference.tsv`'s six selection-door cases were driven under `jjs`
+#:     with no Fiji and no preferences and every one records `first=X,Y,Value` (or
+#:     `X,Y,Red,Green,Blue`) and `lines=21` against a 5x4 rectangle. The two readings are
+#:     only compatible if the *session* differed, which is the finding.
+#:   * **The session differed, and the sweep is what differed it.**
+#:     `Edit > Options > Input/Output...` is row 133 of the 424 and this row is 365.
+#:     `Options.java:162` is `Prefs.dontSaveHeaders = !gd.getNextBoolean()`, and
+#:     `command_effects.js:505-512` records that **every checkbox of every dialog in that
+#:     run read false** -- so that row set `dontSaveHeaders` true for the remaining 290.
+#:     `reset()` cannot put it back: `restorePrefs()` restores `Prefs.ijPrefs` and
+#:     `Prefs.java:578`'s loader for this bit is **commented out**, so it is not among the
+#:     41 booleans even the `Prefs.loadOptions()` repair #174 proposed would re-derive.
+#:
+#: So the row runs, and what the cell grades is a Fiji whose preferences one of its own
+#: earlier rows had moved. `docs/wayfinder/xy-coordinates-rows.md` section 8 is the whole
+#: account; `tests/test_xy_coordinates.py` asserts the match in both directions.
 
 
 #: **`_refuse` was deleted by #482 and its absence is the finding.** It existed so that the
@@ -578,10 +603,31 @@ class XYCoordinates:
 #: `tools01="Save XY Coordinates...",ij.plugin.XYCoordinates`, so the label reaches the menu
 #: through the props table `menus.py` already reads and this file adds no item to it.
 #:
-#: **`MENU_GAPS` and no `MENU_ROWS`**: the row does not run, so there is nothing for
-#: `BUILT_LABELS` to be a subset of. Everything below the chooser is `write_coordinates` and
-#: `write_selection_coordinates`, which a caller reaches directly — the shape
-#: `avi_writer.MENU_GAPS` states, one submenu over.
-MENU_GAPS = {
-    "Save XY Coordinates...": NOT_TRANSCRIBED_SENTENCE,            # IJ_Props.txt tools01
+#: **`MENU_ROWS` and an empty `MENU_GAPS` as of
+#: [#516](https://github.com/aseeber/PyFiji/issues/516)**, which is the reverse of what this
+#: paragraph said for eight tickets. The row **runs**, on the arm every cell of every
+#: reference in this tree was taken on, and it writes Fiji's own bytes — see the retired
+#: sentence above for the measurement and for why the eleven bytes were the sweep's session
+#: rather than this port's rendering.
+#:
+#: **One label, so no `BUILT_LABELS`** (`executer.ROW_DECLARATIONS`: the declaration is owed
+#: by a module whose `MENU_ROWS` holds more than one).
+#:
+#: **What still cannot be clicked is the other door, and it is not this row's mechanism.**
+#: `XYCoordinates.java:59`'s seven-line `addMessage` builds an `ij.gui.MultiLineLabel`, which
+#: `ij1/generic_dialog.layout` refuses — so a click with **no** selection stops there. A
+#: click *with* one never reaches that dialog (`:28` sends it to the other door), and every
+#: committed cell and all 26 reference cases carry a selection or a macro's options, both of
+#: which return above layout. [#507](https://github.com/aseeber/PyFiji/issues/507) is the
+#: ruling that a row is read on the arm it was measured on, and
+#: `tests/test_xy_coordinates.py` asserts the clicked door still raises.
+MENU_ROWS = {
+    "Save XY Coordinates...": "",                                  # IJ_Props.txt tools01
 }
+
+MENU_COMMAND = XYCoordinates
+
+#: Empty, and declared rather than deleted: `executer.register_menu_rows` reads it with
+#: `getattr(..., None) or {}` either way, and a module that spells it is a module whose
+#: queue position is a statement rather than an absence.
+MENU_GAPS: dict[str, str] = {}

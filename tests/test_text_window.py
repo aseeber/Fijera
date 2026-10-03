@@ -753,8 +753,19 @@ def test_the_freed_row_is_the_only_one_of_the_five_whose_content_had_a_reference
 #: is `None` for it and the new stopping point for the other six — four of which are
 #: `MECHANISM_NAMES` entries #493 had to declare, because the one name had been standing in
 #: front of six different things.
+#: **Four of the seven have since RUN, on
+#: [#516](https://github.com/aseeber/PyFiji/issues/516)**, which built all four statics in
+#: one ticket. They keep their entries and answer `None` for `List Commands`' reason: this
+#: table records *where each label went when the one name dissolved*, and a label that has
+#: since been paid still went there. What the test below reads off it is which of the seven
+#: are live refusals now, so the four changed value rather than leaving -- and the value
+#: they changed to is the one that says the queue worked.
+#:
+#: Three of the seven are left and they are the three #493's split could not have predicted
+#: from the sentence alone: `List Elements`' sixteen columns, `Measure Overlay`'s centroid
+#: (which the label reached by a guard, not by the table), and `Overlay Options...`.
 WENT_TO = {
-    "Image to Results": "ResultsTable.createTableFromImage",
+    "Image to Results": None,
     "List Commands": None,
     "List Elements": "OverlayCommands.listRois",
     # ~~`ResultsTable.setDefaultHeadings`~~ until
@@ -765,9 +776,9 @@ WENT_TO = {
     # moves a second time without moving at all, and both of its wrong names were *"it needs
     # what the row next door needs"*.
     "Measure Overlay": "ImageStatistics.getCentroid",
-    "Results to Image": "ResultsTable.getTableAsImage",
-    "Results... ": "Opener.openResultsTable",
-    "Table... ": "Opener.openTable",
+    "Results to Image": None,
+    "Results... ": None,
+    "Table... ": None,
 }
 
 
@@ -790,16 +801,27 @@ def test_the_other_entrys_seven_labels_each_went_where_this_table_says():
     assert [label for label, sentence in live.items()
             if cs.mechanism_named(sentence) == TABLE_MECHANISM] == []
 
-    # One of the seven runs; the other six each refuse on the name this table gives.
-    assert [label for label, went in WENT_TO.items() if went is None] == ["List Commands"]
+    # **Five of the seven run and the other two each refuse on the name this table gives.**
+    # It was one and six until [#516](https://github.com/aseeber/PyFiji/issues/516), and the
+    # four that crossed are the whole of that ticket: `Results... `, `Table... `,
+    # `Image to Results` and `Results to Image`. So #493's split -- one name standing in
+    # front of six things -- has had four of the six paid by #516 on one commit, which is
+    # the strongest evidence available that the split was real work and not a renaming: a
+    # name nobody could have ranked became four methods somebody could.
+    assert sorted(label for label, went in WENT_TO.items() if went is None) == [
+        "Image to Results", "List Commands", "Results to Image", "Results... ",
+        "Table... "]
     for label, went in WENT_TO.items():
         if went is None:
             assert label not in live, label
         else:
             assert cs.mechanism_named(live[label]) == went, label
 
-    # Four of the six names are #493's own and two were already declared, which is the whole
-    # of why the alphabet grew while the queue shrank.
+    # Two names are left of the six, and the sentence this comment used to carry -- *four of
+    # the six names are #493's own and two were already declared, which is the whole of why
+    # the alphabet grew while the queue shrank* -- is now the first half of a complete arc:
+    # the alphabet grew by four on #493 and shrank by four on #516, on the same four names,
+    # with the rows running in between.
     declared = {name for name, _ in cs.MECHANISM_NAMES}
     assert set(WENT_TO.values()) - {None} <= declared
 
@@ -1118,10 +1140,19 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the three new classes the barrier walk cannot reach a raise from — two constructors,
     # `FileOpener._image`, `ImportDialog.guess_format`, and `ImageReader`'s `_dtype`,
     # `eof_error` and the two `_show_progress` overloads.
-    assert census["built"] == 734, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **734 -> 737 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, +3, and the
+    # three are exactly the methods it added that the barrier walk cannot reach a raise
+    # from: `ResultsTable.get_table_as_image`, `create_table_from_image` and
+    # `create_table_from_processor`. `Opener.open_results_table` and `open_table` are module
+    # functions rather than methods of a transcribed class, so this census -- which is keyed
+    # on `(class, method)` -- cannot see them at all. That is worth the line because it is
+    # the first landing where the methods built and the methods counted here differ by a
+    # *shape* rather than by a refusal: two of the five statics #516 built are statics of a
+    # class ij1 has and PyFiji models as a module, and no pin in this tree watches those.
+    assert census["built"] == 737, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
-                                    "and 734 at #510")
+                                    "734 at #510, and 737 at #516")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1192,11 +1223,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # matter are at opposite ends: `AVI_Reader's RIFF demuxer` comes in at `name = 2/422`,
     # the same two rows the retired entry had, and `IJ.saveAs` at `416/422`, the widest
     # `name` in the asset — one ticket produced both extremes.
-    assert len(by) == 47, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **47 -> 42 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, 30 rows out,
+    # 0 in, every one of the 252 survivors byte-identical, and it is the largest subtraction
+    # this asset has had -- larger than #494's five, and from the same cause read one level
+    # down. #494 retired five names whose rows ran; this retires four whose rows ran **and**
+    # a fifth whose row had never been waiting. So the fifth is a shape this list has not
+    # recorded: not a growth, not a subtraction on a landing, not a dispatcher coming apart,
+    # not a re-filing -- a name removed because the measurement under it was taken with the
+    # wrong function. `ResultsTable.saveAs` was declared by #507 on a `zlib.crc32` compared
+    # against a four-byte SHA-256 prefix, and #516 ran the comparison the cell is actually
+    # written in.
+    assert len(by) == 42, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
-                           "47 at #508 (one retired by landing, two declared)")
+                           "47 at #508 (one retired by landing, two declared), "
+                           "and 42 at #516 (four retired by landing, one refuted)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1211,14 +1253,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # reading the retired dispatcher had), so one ticket added one of each, which is
     # the paragraph above's distinction holding a second time: whether an entry is
     # flat is a property of where its site sits, not of the mechanism's size.
-    assert len(flat) == 13, "sealed still discriminates on 31 of the 44"
+    # **13 -> 10 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, and the three
+    # that leave are the three witnesses this test used to name below:
+    # `ResultsTable.createTableFromImage`, `ResultsTable.getTableAsImage` and
+    # `Opener.openResultsTable`, each at `(1, 421)` on both readings. So the entries this
+    # assertion was best witnessed by are the entries a landing removed, and the figure
+    # survives with a different population rather than with the same one re-counted -- which
+    # is #494's shape (four of its five retirements were flat) a second time and at the same
+    # ratio. What the two have in common is the cause: an entry is flat when its site is
+    # reached at a single dispatcher or has a single caller, and that is also what makes it
+    # cheap to build.
+    assert len(flat) == 10, "sealed still discriminates on 32 of the 42"
     assert by[MECHANISM]["sealed"] == (362, 60)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
-    # The three that seal nothing, named so the `flat` figure above has a witness.
-    for name in ("ResultsTable.createTableFromImage", "ResultsTable.getTableAsImage",
-                 "Opener.openResultsTable"):
-        assert by[name]["sealed"] == by[name]["guarded"] == (1, 421), name
+    # The three witnesses are gone with their mechanisms, so the remaining flat entries are
+    # named instead -- the `flat` figure above needs a witness whichever way the set moves.
+    for name in ("ij.plugin.PNG_Writer", "ij.plugin.JpegWriter", "ij.plugin.GifWriter"):
+        assert by[name]["sealed"] == by[name]["guarded"], name
 
 
 def test_java_split_drops_the_trailing_field_a_str_split_keeps():

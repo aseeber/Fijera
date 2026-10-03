@@ -570,7 +570,28 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: other five readings are the retired entry's unchanged, which is the expected shape: the
 #: two sites sit in the same strongly-connected component and the four wide readings cannot
 #: tell them apart.
-DIGEST = "3b09451e3e9c8871203971c685c1d5dd8a4adf35dc2eb6e95f8f7d4850395074"
+#: **Moved again by [#516](https://github.com/aseeber/PyFiji/issues/516), and this is the
+#: largest single retirement the table has had: 47 mechanisms to 42, 30 rows out, 0 in, and
+#: every one of the 252 survivors byte-identical.** `git diff --numstat` reads `0 30`, which
+#: is the cleanest possible shape for a landing: five names left, nothing was re-filed, and
+#: nothing about ij1 moved under the walk.
+#:
+#: The five are `ResultsTable.createTableFromImage`, `ResultsTable.getTableAsImage`,
+#: `Opener.openResultsTable`, `Opener.openTable` — four of #493's five, built — and
+#: `ResultsTable.saveAs`, which was never an absence. **Four built and one refuted on one
+#: ticket**, and the asset cannot tell those two kinds of exit apart: both are a name
+#: disappearing with its six rows. What tells them apart is `command_survey`'s own comment,
+#: which says of each why it left, and the distinction matters because the refuted one is
+#: the only mechanism this table has ever carried whose site the port **called on every run
+#: of the label**. Its own `SITES` comment said so and ranked it anyway.
+#:
+#: Read against the three readings above, it is the fourth shape: #493 built one and the
+#: asset grew (a name hiding stopping points), #494 built five and it only shrank (names
+#: hiding nothing), #510 built one and replaced it one notch up (a name in the wrong place),
+#: and this one empties a *group* — the four were one English phrase over two classes, and
+#: a group dissolving is neither a growth nor a replacement. `simple_commands.MENU_GAPS`'s
+#: third emptied line is the same event seen from the port.
+DIGEST = "d514128dc76d538c4456d2de4a42355f58d05b961f2c5ed577a0182ce9612b7a"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -674,18 +695,14 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # to say *"the window, however you get there"*. That shape is the evidence the split was
     # real: a mechanism whose site set is one method is one thing to build, and a mechanism
     # whose site set is a constructor plus the method that calls it was a *path*.
-    "ResultsTable.createTableFromImage": frozenset({
-        ("ij.measure.ResultsTable", "createTableFromImage"),  # ResultsTable.java:386,409
-    }),
-    "ResultsTable.getTableAsImage": frozenset({
-        ("ij.measure.ResultsTable", "getTableAsImage"),       # ResultsTable.java:364
-    }),
-    "Opener.openResultsTable": frozenset({
-        ("ij.io.Opener", "openResultsTable"),                 # Opener.java:1256
-    }),
-    "Opener.openTable": frozenset({
-        ("ij.io.Opener", "openTable"),                        # Opener.java:1269
-    }),
+    # **Four of the five are gone**, retired with their names by
+    # [#516](https://github.com/aseeber/PyFiji/issues/516), which built all four methods:
+    # `ResultsTable.createTableFromImage` (`ResultsTable.java:386,409`),
+    # `ResultsTable.getTableAsImage` (`:364`), `Opener.openResultsTable` (`Opener.java:1256`)
+    # and `Opener.openTable` (`:1269`). `OverlayCommands.listRois` below is the one that
+    # stayed, and the split reads correctly from this distance: the four that were single
+    # methods of two classes PyFiji already held whole were four days' work between them, and
+    # the one that is sixteen columns of its own is still a mechanism.
     "OverlayCommands.listRois": frozenset({
         ("ij.plugin.OverlayCommands", "listRois"),            # OverlayCommands.java:425
     }),
@@ -1178,16 +1195,16 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.IJ", "saveAs"),                                 # IJ.java:2078
         ("ij.IJ", "saveAsTiff"),                             # IJ.java:2155
     }),
-    # `Analyze > Tools > Save XY Coordinates...`, #507, and **the narrowest entry in this
-    # table**: one method, and `src/pyfiji/ij1/results_table.py` has it. The gap is eleven
-    # characters of its output, so the `sealed` and `guarded` readings here are about a method
-    # the port *reaches* -- the only entry for which that is true -- and whoever reads this
-    # row's columns should expect them to say nothing useful. It is sited anyway because #290's
-    # rule is that a declared name with no site is a mechanism the ranking is blind to, and a
-    # blind spot over a one-label entry is still a blind spot.
-    "ResultsTable.saveAs": frozenset({
-        ("ij.measure.ResultsTable", "saveAs"),               # ResultsTable.java:1360
-    }),
+    # **`ResultsTable.saveAs` was here for one ticket and is gone**, retired by
+    # [#516](https://github.com/aseeber/PyFiji/issues/516). Its site was
+    # `("ij.measure.ResultsTable", "saveAs")` (`ResultsTable.java:1360`), and its comment here
+    # said the quiet part: it was *"the only entry for which"* the port already reached the
+    # sited method, and *"whoever reads this row's columns should expect them to say nothing
+    # useful"*. That is this asset describing an entry that should not have been in it -- a
+    # mechanism whose site the port calls on every run of the row is not an absence at all --
+    # and it survived a ticket only because the eleven bytes were read as a disagreement.
+    # They were the sweep's own `Edit > Options > Input/Output...` row, 232 rows upstream,
+    # leaving `Prefs.dontSaveHeaders` set behind it.
     # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308). **Both
     # overloads are one site**, for `IJ.selectWindow`'s reason — the walk is keyed on the
     # method name, and the no-argument form at `GenericDialog.java:1121-1123` is a call to the
@@ -1503,9 +1520,18 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # `list()` and `RoiManager.java:1036`. Both stay broad, so the split that retired
           # `a displayed ResultsTable` produced narrow and broad mechanisms in one commit, and
           # the tuple says which by measurement rather than by family resemblance.
-          "Opener.openResultsTable",
-          "ResultsTable.createTableFromImage",
-          "ResultsTable.getTableAsImage",
+          # **All three are gone**, with their mechanisms, on
+          # [#516](https://github.com/aseeber/PyFiji/issues/516). They were
+          # `Opener.openResultsTable`, `ResultsTable.createTableFromImage` and
+          # `ResultsTable.getTableAsImage`, and they are the first members of this tuple to
+          # leave because the mechanism was **built** rather than because the reading moved.
+          # The paragraph above predicted the shape and not the exit: it argued that a narrow
+          # site set means one thing to build, and all three were built in one ticket while
+          # `Opener.openTable` and `OverlayCommands.listRois` -- the two controls, broad by
+          # the same grep -- did not both go with them. `openTable` did; `listRois` is still
+          # queued. So the tuple's claim survives in the direction it was made (narrow
+          # predicts cheap) and says nothing in the other (broad does not predict dear), and
+          # one ticket is not enough to call either way.
           # [#500](https://github.com/aseeber/PyFiji/issues/500)'s one, and it is the first
           # member whose narrowness is a property of the *substitute* rather than of the
           # mechanism. `the JVM's own property table` is sited on

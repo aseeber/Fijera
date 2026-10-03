@@ -334,6 +334,83 @@ and then under the literal key `path`, so a `path=` naming a file hands back
 constructor and `showDialog` then `dispose()`s instead of `setVisible(true)`. One renamed
 thread per case suppresses both.
 
+## 7b. The eleven bytes were the sweep's own session, and the row runs
+
+[#516](https://github.com/aseeber/PyFiji/issues/516). Section 7 above is history as of that
+ticket: the chooser landed with
+[#482](https://github.com/aseeber/PyFiji/issues/482), the `MultiLineLabel` ruling was
+overturned by [#507](https://github.com/aseeber/PyFiji/issues/507), the row was re-filed
+onto `ResultsTable.saveAs`, and that name is now retired too. **`Analyze ▸ Tools ▸ Save XY
+Coordinates...` runs**, and `ij1/xy_coordinates.py` declares `MENU_ROWS` with an empty
+`MENU_GAPS`.
+
+#507 drove the selection door and measured a file **eleven bytes longer** than
+`command-effects.tsv:366` records, on both specimens — 2,811 against 2,800 and 3,339 against
+3,328 — and concluded that the rendering of the 256 rows disagreed with ij1's. Four things
+were wrong with that reading and the first one made the other three invisible.
+
+**The digest was never compared.** `command_effects.js:695-705` is `dfile`, which runs
+`MessageDigest.getInstance("SHA-256")` (`:669`) and takes the first four bytes through
+`hex8` (`:670-677`). The test guarding the refusal computed a `zlib.crc32` and asserted it
+**differed** from those eight characters. No pair of byte strings could have falsified that,
+so a refusal stood for a ticket on an assertion that could not fail. `command_survey.dstr`
+is the port's own reader of the same construction and had been in the tree the whole time.
+
+**ij1 wrote no heading line, and arithmetic alone says so.** The 16-bit specimen's 256 rows
+are uniform — `"XX\tYY\tVVVVV"` plus CRLF, 13 bytes — and 256 × 13 = 3,328, which is the
+whole of what the cell records. There is no room in it for a heading, and the 8-bit
+specimen's 2,800 decomposes the same way (256 × 8 plus 752 digits).
+
+**A clean ij1 *does* write one, so the port's heading is right as well.** The six
+selection-door cases of `docs/wayfinder/xy-coordinates-reference.tsv` were driven under
+`jjs` with no Fiji and no preferences, and every one records `first=X,Y,Value` (or
+`X,Y,Red,Green,Blue`) against `lines=21` for a 5×4 rectangle. Both readings are true, so the
+difference is not between the two ports — it is between two **sessions**.
+
+**The session that differs is the sweep's own, and the row that differed it is row 133.**
+`Edit ▸ Options ▸ Input/Output...` is row 133 of `command-effects.tsv`'s 424 and this row is
+365 — the file's order is the drive order, which `tools/command_effects.js`'s own `#185`
+note fixes by naming `Overlay Options...` as *"row 245 of 424 … so 178 rows inherit it"*.
+`Options.java:162` is
+
+    Prefs.dontSaveHeaders = !gd.getNextBoolean();
+
+and the same file's `:505-512` records the pathology that makes it fire: `getNextBoolean`
+reads `cb.getState()` and discards it, answering `isMatch(options, key+" ")` against an
+options string that is only `path=<W>/o.tif`, so **every checkbox of every dialog in that
+run read false**. `!false` is `true`. Nothing in `reset()` can put it back:
+`restorePrefs()` restores `Prefs.ijPrefs`, and `Prefs.java:578`'s loader for this bit is
+**commented out**, so it is not among the 41 booleans that even the `Prefs.loadOptions()`
+repair [#174](https://github.com/aseeber/PyFiji/issues/174) proposed would re-derive. The
+290 rows after 133 were all measured with it set; this is the first one where that is
+visible.
+
+With it set, `ij1/results_table.save_as` writes **2,800 bytes digesting `44123408`** and
+**3,328 digesting `0f014fd6`** — the cell's own values, byte for byte, on both specimens.
+
+### What this says about the queue's evidence
+
+[#507](https://github.com/aseeber/PyFiji/issues/507)'s lesson was that *a name whose own
+comment says landing it moves nothing is a name to re-drive*. This one is a notch below it
+and is about evidence rather than rules: **a name resting on a measured disagreement is only
+as good as the comparison that measured it.** `ResultsTable.saveAs` was the only entry in
+`command_survey.MECHANISM_NAMES` whose gap was a claimed disagreement rather than an
+absence, the only one whose site the port *called on every run of the row*, and its own
+`mechanism_reach.SITES` comment said as much — *"whoever reads this row's columns should
+expect them to say nothing useful"*. It was ranked anyway. A refusal whose reason is a
+digest is exactly what `tools/claim_audit.py` cannot read, and this is the first time that
+blind spot has cost a name.
+
+The citation in the refusal is worth one more line, because it was not decoration and it was
+not wrong. The sentence cited `Prefs.java:578` to argue that *both sides write the heading
+line*, on the grounds that the loader being commented out leaves `dontSaveHeaders` false.
+That is true of a **fresh process** and it is precisely why the leak is permanent: a bit
+that is never loaded from the file is a bit nothing can restore once a row has set it. The
+citation was right about the line and backwards about what it implied, which is a sharper
+failure than an absent citation would have been — `tests/test_command_registry.py`'s
+file-membership set had welcomed `Prefs.java` for exactly that sentence and now records the
+departure.
+
 ## 8. What the reference is
 
 26 cases over 8 specimens. A case is a specimen, a selection, a value for `IJ.macroRunning`

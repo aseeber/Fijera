@@ -389,7 +389,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # has lost that way, after #378's two — and declares `ij.gui.Plot` and
     # `ImageStatistics.getCentroid` for the two labels that did not run on it. Still none of
     # this submenu's three, for the sixth time.
-    assert len(cs.MECHANISM_NAMES) == 47
+    # **47 -> 42 with [#516](https://github.com/aseeber/PyFiji/issues/516)**, the largest
+    # single movement this pin has ever had and the first that is negative by more than
+    # one: four names retired by **building** them (`ResultsTable.createTableFromImage`,
+    # `ResultsTable.getTableAsImage`, `Opener.openResultsTable`, `Opener.openTable`) and a
+    # fifth, `ResultsTable.saveAs`, retired for naming an absence that was measured and was
+    # not there. Still none of this submenu's three, for the seventh time -- and the seventh
+    # is the one that makes the claim worth re-reading, because this is the first ticket
+    # that could plausibly have touched them: all five names are `ij.measure.ResultsTable`
+    # and `ij.io.Opener`, and `Analyze > Tools` is where the Results table lives. It did not,
+    # because what these three wait on is a `PlugInFrame` window and not a table.
+    assert len(cs.MECHANISM_NAMES) == 42
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
