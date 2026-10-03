@@ -1174,7 +1174,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the class is named to explain an arm ij1 **skips**. That is the furthest this pin's
     # *"a mention is authored by whatever a module has to explain"* has been pushed, and it is
     # why the count is a census of prose and not of calls.
-    assert interpreter_hits == 41
+    # **`interpreter_hits` 41 -> 42 with
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and the module is
+    # `ij1/executer.py`, which had **never** named the class before this landing -- a file
+    # whose whole subject is running commands, silent about the interpreter for its entire
+    # history. What made it speak is `run_with_options`' transcription of `IJ.java:310-331`:
+    # two of that method's statements are the interpreter's (`macroInterpreter = null` at
+    # `:330`, and `testAbort`'s throw at `:329` which `IJ.abort` guards on
+    # `Interpreter.isBatchMode()`), and neither can be written down without naming it.
+    #
+    # So this is the entry above's shape for the third time and at its clearest: the mention
+    # arrives with a statement the module has to **explain rather than execute**. The port
+    # does not have an interpreter and never reaches either statement; what it has is a
+    # transcription honest enough to say which two lines it is not running and why they
+    # cannot fire here.
+    assert interpreter_hits == 42
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1343,7 +1357,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # one package in this tally where the recorder appears for a reason that is neither a
     # window closing nor a dialog recording, but a method pair existing **only** to differ
     # about recording (`Raw.open` against `ImportDialog.openImage`).
-    assert (before, before_interp) == (50, 36)
+    # **`before_interp` 36 -> 37 with
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, `before` holding at 50, so the
+    # gap **narrows** to 13 for the first time in this ledger. Every earlier entry widened it
+    # or held it, and the asymmetry had a reason: the recorder is named by any module that
+    # records, and the interpreter only by a module that has to explain an arm a macro
+    # decides. `ij1/executer.py` is the first module to need the second without needing the
+    # first -- it names the interpreter twice over `IJ.java:329-330` and has nothing to
+    # record -- so the narrowing is this tally's own rule meeting the one kind of module it
+    # had not seen rather than a drift in it.
+    assert (before, before_interp) == (50, 37)
     assert recorder_hits > interpreter_hits
 
 

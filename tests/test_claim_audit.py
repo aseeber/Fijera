@@ -25,6 +25,7 @@ failure mode and it is not the one people expect.
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 import pytest
@@ -365,6 +366,12 @@ def test_a_method_claim_needs_the_method_and_not_just_the_class():
     assert not ca.transcribes("SaveDialog", "jSaveDispatchThread")
 
 
+#: `Class.method` as a mechanism name spells it, for the derivation in the test below.
+#: Built from parts so that this file is not its own first hit for a name-shaped string --
+#: `tools/redaction_sweep.py`'s rule, applied to a pattern rather than to a word.
+_CLASS_METHOD = re.compile(r"^([A-Za-z_][\w.]*)\." + r"([a-z]\w*)$")
+
+
 def test_a_live_mechanism_is_never_a_finding_however_transcribed_it_is():
     """The escape hatch, and the reason it is not an allowlist.
 
@@ -380,14 +387,42 @@ def test_a_live_mechanism_is_never_a_finding_however_transcribed_it_is():
     # *and* no row waits on, which is the case the rule falls silent for by itself. The
     # replacement is `ij.io.ImageWriter`, which two rows still wait on and which this port
     # has no module for; the assertion is the same one, made where it still bites.
+    # **The specimen moved a second time at
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and for the opposite reason to
+    # the first: `File > Save` was the live refusal naming `FileSaver.save`, and that method
+    # is now **built**, so the row left `MECHANISM_GAPS` entirely. The class half of the
+    # argument is unchanged and is asserted where it still bites — `PNG...`'s sentence names
+    # a `FileSaver` method and `FileSaver` is a module this port has — read off the live table
+    # rather than spelled, because which label carries it is exactly what keeps moving.
     from pyfiji.ij1 import executer as ex
-    assert ex.MECHANISM_GAPS["Save"] in live, (
-        "the sentence itself is the exemption, and `File > Save`'s names FileSaver.save")
+    assert "Save" not in ex.MECHANISM_GAPS, (
+        "File > Save runs; the exemption needs a row that still refuses")
+    carrier = next(label for label, sentence in ex.MECHANISM_GAPS.items()
+                   if "FileSaver.saveAs" in sentence)
+    assert ex.MECHANISM_GAPS[carrier] in live, (
+        "the sentence itself is the exemption, and this one names a FileSaver method")
     assert ca.transcribes("FileSaver", None), (
         "a class PyFiji has, still named by a live refusal — which is the case the "
-        "exemption exists for; the *method* it names, FileSaver.save, is the half that is "
-        "not transcribed, and that is the #95 narrowing this whole file turns on")
-    assert not ca.transcribes("FileSaver", "save")
+        "exemption exists for, and the #95 narrowing this whole file turns on")
+    assert ca.transcribes("FileSaver", "save"), (
+        "and the method the old specimen named is now built, which is why it moved")
+    # **The method half of the specimen has run out of the tree**, and that is a measurement
+    # rather than a gap in this test. `transcribes(cls, method)` is false only for a
+    # *whole-body* refusal, and across all 85 live mechanisms there is now **no**
+    # `Class.method` name whose class this port has and whose method is one — derived here
+    # rather than asserted of `FileSaver`, so the day one comes back this line says so by
+    # going red in the direction that matters. `FileSaver.saveAsPng` is not it: the method
+    # exists and its dialog arm runs, and only its path arm raises.
+    assert ca.transcribes("FileSaver", "saveAsPng"), (
+        "a method with a running arm is transcribed even where a row waits inside it")
+    pairs = [name for name in live
+             if (m := _CLASS_METHOD.match(name))
+             and ca.transcribes(m.group(1).split(".")[-1], None)
+             and not ca.transcribes(m.group(1).split(".")[-1], m.group(2))]
+    assert pairs == [], (
+        f"a live mechanism names an untranscribed method of a transcribed class again: "
+        f"{pairs}. That is the specimen this test lost at #517; point the assertions above "
+        f"at it rather than deleting this line")
     assert "ij.io." + "SaveDialog" not in live
     assert "PlugInFilterRunner" not in live, (
         "#106 built the runner and re-pointed all five rows; if this fails the tree has "

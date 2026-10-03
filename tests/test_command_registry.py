@@ -1604,12 +1604,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # is the argument and #495's two wrong refusal sentences are the precedent it generalises.
     #
     # **The line the ticket drew is a property of the output and not of the class.** Ten
-    # encoder entries arrived with #482 and four remain: `ij.plugin.GifWriter`,
-    # `ij.plugin.JpegWriter`, `ij.plugin.PNG_Writer` and
-    # `FileSaver.saveAsZip's ZipOutputStream wrap`, each with a **compression codec** between
-    # the pixels and the file. The six that left write bytes a transcription can predict from
-    # ij1's source, which is why one reference could grade all six at once —
+    # encoder entries arrived with #482 and four remained, each said to have a **compression
+    # codec** between the pixels and the file. The six that left write bytes a transcription
+    # can predict from ij1's source, which is why one reference could grade all six at once —
     # `docs/wayfinder/plain-writers-reference.tsv`, 681 cells over 62 cases, 681 agreeing.
+    #
+    # **[#517](https://github.com/aseeber/PyFiji/issues/517) measured the other half of that
+    # line and two of the four encoder entries went.** Read at the branch rather than at the
+    # class name, three of the four stop on `ImagePlus.flatten` before any codec, so two of
+    # them re-filed onto that name — the first entries this vocabulary has retired by
+    # **re-filing** rather than by a landing or a refutation. The rows did not move; only
+    # which mechanism they name did, which is the same blindness this block's own first
+    # paragraph is about, found from the other direction.
     #
     # **120 -> 119 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, and
     # `len(MECHANISM_NAMES)` unmoved at 43: `ij.plugin.frame.PlugInDialog` is the fourth of
@@ -1709,7 +1715,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # one ticket was measured and was not an absence. So the queue lost a whole group and a
     # single refuted row on the same commit, and the two are worth telling apart: the first
     # is the queue working, the second is the queue having been wrong.
-    assert sum(counts) == len(live) == 91, (
+    # **91 -> 90 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, one label
+    # (`File ▸ Save`) on a built dispatcher — and the smallest movement this block records
+    # against the largest movement its *vocabulary* has had in the same commit: three names
+    # left and the queue fell by one, because the other two were re-filings rather than
+    # landings. **The two counts are not the same quantity** and this is the clearest case of
+    # that the block has: a name can leave while every row behind it stays, and a reader
+    # taking `MECHANISM_NAMES`' delta as a count of rows freed would be out by two here.
+    assert sum(counts) == len(live) == 90, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

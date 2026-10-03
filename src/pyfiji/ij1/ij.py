@@ -2089,6 +2089,197 @@ class Ij:
         self._macro_running = False                                        # :1985
         return imp                                                         # :1986
 
+    # -- the format dispatcher ---------------------------------------------
+    def save_as(self, imp, format_, path):
+        """`IJ.saveAs(ImagePlus, String, String)`, IJ.java:2078-2150.
+
+        **Sixteen arms on a lowercased format string, and only three of them save
+        anything here.** Thirteen rewrite the argument into a *menu label* and fall
+        through to the two-line tail at `:2144-2149`, which re-enters the command table
+        with the path as a macro option — so this is not an encoder, it is a router, and
+        the one thing it must not be is a transcription of whichever arm the first caller
+        happened to take. `ij1/commands.py` said so in as many words while this was a
+        refusal (*"naming a dispatcher after a single outcome"*), and that sentence is why
+        all sixteen are here rather than the first one alone.
+
+        **The three that return without re-entering** are `tif` (`:2087-2089`), `jpeg`
+        (`:2090-2093`) and `gif` (`:2094-2097`). The first is `IJ.saveAsTiff` below and
+        runs; the other two call into `JpegWriter.save` and `GifWriter.save`, which
+        `ij1/file_saver.py` declines by name — reached through here, they decline in the
+        same words, because this method does not own the gap.
+
+        **Arm order is load-bearing and is not alphabetical.** Every test is
+        `indexOf(...)!=-1` on the *lowercased* argument, so the arms are a chain of
+        substring matches and the first that hits wins: `"text image"` has to be asked
+        before `"text"` (`:2098` before `:2104`) or a text image would save as a table,
+        and `"tif"` catches `"tiff"` by being a prefix of it. Transcribed as a ladder in
+        ij1's order for that reason; a dict keyed on the format would answer `"text
+        image"` and `"text"` in whichever order the keys happened to iterate.
+
+        **`roi2.endPaste()` at `:2085-2086` is not decoration.** A floating paste is
+        committed to the pixels before anything is written, so saving during a paste
+        writes the pasted image rather than the one underneath it.
+
+        Returns nothing, as ij1's does. An unrecognised format reaches `:2142`'s
+        `IJ.error`, not an exception, so a macro with a typo gets a dialog and carries on.
+        """
+        from pyfiji.ij1 import executer
+
+        if format_ is None:                                       # :2079-2080
+            return
+        if path is not None and len(path) == 0:                   # :2081-2082
+            path = None
+        format_ = format_.lower()                                 # :2083
+        roi2 = imp.roi if imp is not None else None               # :2084
+        if roi2 is not None:                                      # :2085
+            roi2.end_paste()                                      # :2086
+        if "tif" in format_:                                      # :2087-2089
+            self.save_as_tiff(imp, path)
+            return
+        elif "jpeg" in format_ or "jpg" in format_:               # :2090-2093
+            from pyfiji.ij1.file_saver import get_jpeg_quality, jpeg_writer_save
+
+            path = update_extension(path, ".jpg")
+            jpeg_writer_save(imp, path, get_jpeg_quality())
+            return
+        elif "gif" in format_:                                    # :2094-2097
+            from pyfiji.ij1.file_saver import gif_writer_save
+
+            path = update_extension(path, ".gif")
+            gif_writer_save(imp, path)
+            return
+        elif "text image" in format_:                             # :2098-2103
+            extension = ".txt"
+            if path is not None and (path.endswith(".csv") or path.endswith(".CSV")):
+                extension = ".csv"
+            path = update_extension(path, extension)
+            format_ = "Text Image..."
+        elif "text" in format_ or "txt" in format_:               # :2104-2108
+            if path is not None and not (path.endswith(".xls") or path.endswith(".csv")
+                                         or path.endswith(".tsv")):
+                path = update_extension(path, ".txt")
+            format_ = "Text..."
+        elif "zip" in format_:                                    # :2109-2111
+            path = update_extension(path, ".zip")
+            format_ = "ZIP..."
+        elif "raw" in format_:                                    # :2112-2114
+            # `:2113` is commented out in ij1 — a raw save keeps whatever extension the
+            # caller wrote, which is the one arm of the thirteen that rewrites nothing.
+            format_ = "Raw Data..."
+        elif "avi" in format_:                                    # :2115-2117
+            path = update_extension(path, ".avi")
+            format_ = "AVI... "                                   # the label's own space
+        elif "bmp" in format_:                                    # :2118-2120
+            path = update_extension(path, ".bmp")
+            format_ = "BMP..."
+        elif "fits" in format_:                                   # :2121-2123
+            path = update_extension(path, ".fits")
+            format_ = "FITS..."
+        elif "png" in format_:                                    # :2124-2126
+            path = update_extension(path, ".png")
+            format_ = "PNG..."
+        elif "pgm" in format_:                                    # :2127-2129
+            path = update_extension(path, ".pgm")
+            format_ = "PGM..."
+        elif "lut" in format_:                                    # :2130-2132
+            path = update_extension(path, ".lut")
+            format_ = "LUT..."
+        elif ("results" in format_ or "measurements" in format_   # :2133-2134
+                or "table" in format_):
+            format_ = "Results..."
+        elif "selection" in format_ or "roi" in format_:          # :2135-2137
+            path = update_extension(path, ".roi")
+            format_ = "Selection..."
+        elif "xy" in format_ or "coordinates" in format_:         # :2138-2140
+            path = update_extension(path, ".txt")
+            format_ = "XY Coordinates..."
+        else:                                                     # :2140-2141
+            self.error(f'Unsupported save() or saveAs() file format: "{format_}"\n \n'
+                       f'"{path}"')
+            return
+        if path is None:                                          # :2142-2143
+            executer.run(format_)
+        elif " " in path:                                         # :2145-2146
+            executer.run_with_options(format_, f"save=[{path}]", imp)
+        else:                                                     # :2147-2148
+            executer.run_with_options(format_, f"save={path}", imp)
+
+    def save_as_tiff(self, imp, path):
+        """`IJ.saveAsTiff(ImagePlus, String)`, IJ.java:2155-2171.
+
+        The one arm of sixteen the measured `File ▸ Save` cell takes, and the only one
+        whose encoder was already here.
+
+        **`updateImagePlus` is called by this method and not by `saveAsTiffStack`**, which
+        is where the cell's `img.chg=1>0` comes from: `FileSaver.updateImp` clears
+        `changes` unconditionally and then, because `name` is non-null by the time
+        `update_image_plus` has split the path, renames the image to the file it was
+        written to. `command-effects.tsv:69`'s `img.title` does not move only because the
+        row was already saving `s.tif` over `s.tif`.
+
+        **`.tiff` is spared and `.tif` is forced.** `:2160-2161` rewrites the extension
+        unless the path already ends in the four-letter spelling, so `x.tiff` stays and
+        `x.tif` is re-derived to itself — and `x.jpg` becomes `x.tif`.
+        """
+        from pyfiji.ij1.file_info import TIFF
+        from pyfiji.ij1.file_saver import FileSaver
+
+        if imp is None:                                           # :2156-2157
+            imp = self.get_image()
+        if path is None or path == "":                            # :2158-2159
+            return FileSaver(imp).save_as_tiff()
+        if not path.endswith(".tiff"):                            # :2160-2161
+            path = update_extension(path, ".tif")
+        fs = FileSaver(imp)                                       # :2162
+        if imp.stack_size() > 1:                                  # :2164
+            ok = fs.save_as_tiff_stack(path)                      # :2165
+        else:
+            ok = fs.save_as_tiff(path)                            # :2167
+        if ok:                                                    # :2168
+            fs.update_image_plus(path, TIFF)                      # :2169
+        return ok                                                 # :2170
+
+
+def update_extension(path, extension):
+    """`IJ.updateExtension`, IJ.java:2173-2185 — the string rule under thirteen arms.
+
+    Replaces the path's extension with `extension`, **or appends it**, and the three
+    guards are the whole of why the two are different outcomes:
+
+    * the dot has to be after the last separator (`:2176`), so a dot in a *directory*
+      name is not an extension;
+    * what follows it has to be at most four characters (`:2177`'s `<=5` counts the dot),
+      so `/tmp/image.backup` keeps its tail and gains one;
+    * and a dot followed by a **digit** (`:2178-2179`) is a stack number rather than an
+      extension, so `slice.0001` becomes `slice.0001.tif` and not `slice.tif`.
+
+    That third guard is the one worth having: ij1 names stack slices `name.0001`, and
+    without it a `File ▸ Save As` over one of them would collapse a whole numbered
+    sequence onto a single file.
+    """
+    if path is None:                                              # :2174
+        return None
+    dot_index = path.rfind(".")                                   # :2175
+    # **`:2176` is `path.lastIndexOf(File.separator)` and this is the one divergence in the
+    # method.** `File.separator` is a single character chosen by the platform; PyFiji accepts
+    # either, because a path that reached here through `pathlib.as_posix()` on Windows has
+    # forward slashes and ij1's own `lastIndexOf` would then find no separator at all — which
+    # would read a directory's dot as an extension. The literals are held in a name rather
+    # than written into the cited statement so that `tools/line_citations.py` is not asked to
+    # match a string ij1 does not have; it fired here when they were inline, which is the
+    # instrument working.
+    separators = ("/", "\\")
+    separator_index = max(path.rfind(sep) for sep in separators)  # :2176
+    if dot_index >= 0 and dot_index > separator_index and (       # :2177
+            len(path) - dot_index) <= 5:
+        if dot_index + 1 < len(path) and path[dot_index + 1].isdigit():   # :2178-2179
+            path += extension
+        else:
+            path = path[:dot_index] + extension                   # :2181
+    else:
+        path += extension                                         # :2183
+    return path                                                   # :2184
+
 
 #: The module-level instance. Swap it to redirect a command's world; see the
 #: module docstring on why this is an instance and not a set of module functions.

@@ -2200,9 +2200,26 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: can see. That row re-filed from `ij.io.FileOpener` to `TiffDecoder.getTiffInfo` — a
 #: mechanism one call *above* the class this ticket built — and from here it is the same
 #: `def` raising the same way. `command_survey`'s queue is what moved, by two labels.
+#: **[#517](https://github.com/aseeber/PyFiji/issues/517) is `-1` and `-1` on one `def`**, and
+#: it is the cleanest reading either pin has had: `file_saver.FileSaver.save` was a whole-body
+#: refusal and is now `File ▸ Save`'s thirteen statements, so it leaves both counts at once
+#: and nothing else moves. `MODULES` is unmoved at 265 because the ticket added no file — the
+#: dispatcher went into `ij.py`, the re-entry into `executer.py` and the two writer statics
+#: into `file_saver.py`, all beside what was already there.
+#:
+#: **What that `-1`/`-1` hides is five new `def`s that raise nothing**, which is the shape
+#: this file's ledger above says to distrust the other way round: `Ij.save_as`,
+#: `Ij.save_as_tiff`, `update_extension`, `executer.run_with_options` and `Roi.end_paste` are
+#: all transcriptions, and `file_saver.jpeg_writer_save`/`gif_writer_save` are two more that
+#: *delegate* to a refusal rather than raising one. A `def` that calls a refusing method is
+#: invisible to both pins by construction — they read bodies for `raise`, not call graphs —
+#: so a port could grow a whole layer of pass-through doors without either number moving.
+#: Named here because it is the first landing to add two on purpose, and the reason they are
+#: pass-throughs is in `file_saver.jpeg_writer_save`'s own docstring: one sentence per
+#: format, raised where the format is decided.
 MODULES = 265               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 294         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

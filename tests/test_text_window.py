@@ -1096,11 +1096,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # splitting one class's three methods across both columns; this is the same fallback
     # moving two methods of a class the landing did not touch, which is what makes this
     # census a candidate set and not a verdict.
-    assert census["refuses"] == 739, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **739 -> 740 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, and it is the
+    # artefact side again rather than a new refusal: `FileSaver.save` stopped raising, so the
+    # method itself leaves this column -- and `Commands.save`, `Ij.save_as` and
+    # `Ij.save_as_tiff` arrive in it, because each can reach a raise through the four
+    # `FileSaver` path arms that still refuse. A net `+1` from a landing that removed the only
+    # whole-body refusal it touched is exactly what this census is pinned to make visible, and
+    # it is the second entry here where the figure moves in the direction opposite to the work.
+    assert census["refuses"] == 740, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
-                                      "and 739 at #510")
+                                      "739 at #510, and 740 at #517")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1149,10 +1156,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the first landing where the methods built and the methods counted here differ by a
     # *shape* rather than by a refusal: two of the five statics #516 built are statics of a
     # class ij1 has and PyFiji models as a module, and no pin in this tree watches those.
-    assert census["built"] == 737, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **737 -> 738 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, and the pair
+    # reads cleanly for once: `+1 built` and `+1 refuses` on the same landing, with no method
+    # in both columns. `Roi.end_paste` is the arrival here -- a transcription that reaches no
+    # raise at all -- while `FileSaver.save` left `refuses` and three callers joined it.
+    #
+    # **Five of this ticket's seven new methods are invisible to both figures**, because the
+    # census is keyed on `(class, method)` against ij1's own classes: `Ij.save_as`,
+    # `Ij.save_as_tiff` and `executer.run_with_options` resolve, but `update_extension`,
+    # `jpeg_writer_save` and `gif_writer_save` are **module functions** where ij1 has statics
+    # of a class, which is the blind spot `#516`'s entry found with `Opener`'s two and is now
+    # the second landing in a row to walk into it.
+    assert census["built"] == 738, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
-                                    "734 at #510, and 737 at #516")
+                                    "734 at #510, 737 at #516, and 738 at #517")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1233,12 +1251,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # wrong function. `ResultsTable.saveAs` was declared by #507 on a `zlib.crc32` compared
     # against a four-byte SHA-256 prefix, and #516 ran the comparison the cell is actually
     # written in.
-    assert len(by) == 42, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **42 -> 39 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, 30 rows out and
+    # 0 in -- and `git diff --numstat` reads `30 48` rather than `0 48`, which is the one
+    # number here worth stopping at. Three names left, taking 48 lines with them; the 39
+    # survivors are **not** all byte-identical, because `ImagePlus.flatten`'s own `name`
+    # reading moved when two labels re-filed onto it. Every earlier subtraction in this ledger
+    # left its survivors untouched, so this is the first where the asset records a *re-filing*
+    # as well as a departure -- and the way to tell the two apart on a re-derivation is
+    # exactly that first column.
+    assert len(by) == 39, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
                            "47 at #508 (one retired by landing, two declared), "
-                           "and 42 at #516 (four retired by landing, one refuted)")
+                           "42 at #516 (four retired by landing, one refuted), "
+                           "and 39 at #517 (one retired by landing, two re-filed)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1263,13 +1290,39 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # ratio. What the two have in common is the cause: an entry is flat when its site is
     # reached at a single dispatcher or has a single caller, and that is also what makes it
     # cheap to build.
-    assert len(flat) == 10, "sealed still discriminates on 32 of the 42"
-    assert by[MECHANISM]["sealed"] == (362, 60)
+    # **10 -> 8 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, and the two that
+    # leave are `ij.plugin.JpegWriter` and `ij.plugin.PNG_Writer` -- flat because each site
+    # was a single dispatching method, which is the paragraph above's rule exactly. But they
+    # did **not** leave by being cheap to build, which is what that paragraph predicts a flat
+    # entry does: their labels re-filed onto `ImagePlus.flatten` and both rows still refuse.
+    # So flatness travelling with cheapness is a correlation this ledger has now seen broken
+    # once, and the reason is the one `NARROW`'s own entry gives: a site that stands in for a
+    # class the walk cannot reach says nothing about the *branch* that decides whether the
+    # class is reached.
+    assert len(flat) == 8, "sealed still discriminates on 31 of the 39"
+    # **`sealed` moves (362, 60) -> (356, 66) with
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
+    # not touched by the ticket -- which is the reading the pair exists to make possible. Six
+    # rows crossed from *reaches* to *does not* because `sealed` closes the walk at the port's
+    # own refusals, and #517 moved where four of those are raised: `FileSaver.save` stopped
+    # refusing while `Ij.save_as`, `Ij.save_as_tiff` and `Commands.save` started being able
+    # to. A boundary that moves is supposed to move this column, and six rows is what one
+    # landing in `ij.io.FileSaver`'s callers costs a window class on the far side of the tree.
+    assert by[MECHANISM]["sealed"] == (356, 66)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are
     # named instead -- the `flat` figure above needs a witness whichever way the set moves.
-    for name in ("ij.plugin.PNG_Writer", "ij.plugin.JpegWriter", "ij.plugin.GifWriter"):
+    #
+    # **Two of the three replacements went the same way at
+    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, which is the second time in two
+    # tickets that this assertion's named witnesses were the entries the next landing removed.
+    # Twice is where a hand-written witness list stops being worth re-writing: the witnesses
+    # are now **derived** from the flat set itself, with the one survivor named so that the
+    # derivation cannot quietly become a tautology over an empty set.
+    assert "ij.plugin.GifWriter" in flat, "the one of the three still here"
+    assert len(flat) >= 2, "a derived witness list needs something in it"
+    for name in flat:
         assert by[name]["sealed"] == by[name]["guarded"], name
 
 

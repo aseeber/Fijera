@@ -786,7 +786,13 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # paragraph above with the signs it predicted.
     # **47 -> 42 with [#516](https://github.com/aseeber/PyFiji/issues/516)**: four names
     # built and one refuted. None of them this row's, for the second time.
-    assert len(cs.MECHANISM_NAMES) == 42
+    # **42 -> 39 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, the sixth shape
+    # and the first that is purely negative: one name built, two **re-filed** onto a name the
+    # table already held. None of them this row's, for the third time. A re-filing is the one
+    # movement this figure has that the queue cannot see at all -- the vocabulary fell by two
+    # while not one row left -- which is the strongest form of the paragraph above's point
+    # that this is a vocabulary and not a ledger.
+    assert len(cs.MECHANISM_NAMES) == 39
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

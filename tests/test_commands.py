@@ -38,6 +38,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import commands, executer, file_saver, menus       # noqa: E402
+from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
@@ -62,7 +63,6 @@ ROWS = {r["label"]: r for r in cs.effects()}
 #: `test_the_seven_gap_labels_are_the_command_tables_own` derives the same pairing out of
 #: `menus.get_commands()` and fails if this and the table come apart.
 GAPS = {
-    "Save": "save",
     "Quit": "quit",
     "Put Behind [tab]": "tab",
     "Startup Macros...": "startup",
@@ -73,7 +73,8 @@ GAPS = {
 #: asserted rather than split by hand. `Close` and `Close All` are
 #: [#501](https://github.com/aseeber/PyFiji/issues/501)'s and `Revert` is
 #: [#510](https://github.com/aseeber/PyFiji/issues/510)'s.
-LANDED = {"Close": "close", "Close All": "close-all", "Revert": "revert"}
+LANDED = {"Close": "close", "Close All": "close-all", "Revert": "revert",
+          "Save": "save"}
 
 
 # ---------------------------------------------------------------------------
@@ -91,7 +92,7 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
     equals = set(re.findall(r'cmd\.equals\("([^"]+)"\)', RUN_BODY))
     assert len(equals) == 11, "ij1's own count of equality arms"
     built = set(commands.MENU_ROWS.values())
-    assert built == {"undo", "open", "new", "close", "close-all", "revert"}
+    assert built == {"undo", "open", "new", "close", "close-all", "revert", "save"}
     # `ij` is the one argument with no menu row, so it is in neither table and in the chain.
     assert equals == built | set(commands.NOT_TRANSCRIBED) | {"ij"}
     assert "ij" not in commands.NOT_TRANSCRIBED, (
@@ -237,17 +238,19 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         assert len(matched) == 1, (label, matched)
         named[label] = matched[0]
     assert named == {
-        "Save": "IJ.saveAs",
         "Quit": "ImageJ.quit",
         "Put Behind [tab]": "IJ.selectWindow",
         "Startup Macros...": "a non-image top-level window",
     }
-    # **Two of these five are `ij.IJ` methods now**, which no other module's gap table has,
-    # and they are the two ends of this class's reach: `IJ.selectWindow` is a window the port
-    # cannot raise and `IJ.saveAs` is a dispatcher that re-enters the command table. Worth the
-    # line because `mechanism_named` takes the first matching pattern and the two patterns
-    # share a prefix — `IJ\.selectWindow` and `IJ\.saveAs` are disjoint only because neither
-    # sentence spells the other, which `tests/test_command_registry.py` asserts over the tree.
+    # ~~**Two of these five are `ij.IJ` methods now**, and they are the two ends of this
+    # class's reach: `IJ.selectWindow` is a window the port cannot raise and `IJ.saveAs` is a
+    # dispatcher that re-enters the command table. Worth the line because `mechanism_named`
+    # takes the first matching pattern and the two patterns share a prefix — `IJ\.selectWindow`
+    # and `IJ\.saveAs` are disjoint only because neither sentence spells the other.~~ —
+    # **struck by [#517](https://github.com/aseeber/PyFiji/issues/517)**, which built the
+    # dispatcher. One `ij.IJ` method left, so the prefix collision this paragraph was watching
+    # cannot happen here any more; `tests/test_command_registry.py` still asserts the
+    # disjointness over the whole tree, which is where it belonged.
     # Four names for four rows now — `Revert`'s `ij.io.FileOpener` left with
     # [#510](https://github.com/aseeber/PyFiji/issues/510), which built the class and is the
     # fourth entry `MECHANISM_NAMES` has retired for being paid. ~~*"Six names for seven rows,
@@ -257,14 +260,15 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     # `ImageWindow.java:426`'s leading disjunct is `ij==null`. So this class no longer has two
     # rows sharing a name, and the one property that made sharing interesting was wrong.
     #
-    # **`Save`'s name moved at [#482](https://github.com/aseeber/PyFiji/issues/482)**: the
-    # chooser it used to spell is built, and what the row waits on now is the newline in
-    # `FileSaver.java:55`'s `addMessage`. The count of distinct names is asserted outright
-    # beside the subtraction, because the subtraction was never about which two names this
-    # class happened to be filed under.
-    assert len(set(named.values())) == 4
-    assert len(set(named.values()) - {"IJ.saveAs",
-                                      "a non-image top-level window"}) == 2
+    # **`Save`'s name moved twice and then went.** #482 built the chooser it used to spell,
+    # #507 re-aimed it off the dialog and onto `IJ.saveAs`, and
+    # [#517](https://github.com/aseeber/PyFiji/issues/517) built that — the fifth entry
+    # `MECHANISM_NAMES` has retired for being paid and the second of this class's seven to go
+    # that way. Three names for three rows, and the count is asserted outright beside the
+    # subtraction because the subtraction was never about which names this class happened to
+    # be filed under.
+    assert len(set(named.values())) == 3
+    assert len(set(named.values()) - {"a non-image top-level window"}) == 2
     # And the two that landed are in neither table, which is the other direction of the same
     # partition: a row cannot both run and name a mechanism.
     for label in LANDED:
@@ -409,27 +413,159 @@ def test_save_s_measured_cell_took_the_arm_that_needs_no_dialog():
         (was, now), = changed
         assert was.split(":")[0] == now.split(":")[0] == "s.tif", "in place, same name"
         assert int(now.split(":")[1]) > int(was.split(":")[1]), "and it grew"
-    # PyFiji's own end of the same sentence: the class refuses by naming the dialog, and it
-    # did so before this ticket — the row was `NotBuilt` while the reason was already written.
-    # Unbound, because `FileSaver.save` raises before it reads anything off `self` and giving
-    # it a real image would be staging a precondition the method never consults.
+    # PyFiji's own end of the same sentence, and **it is a registration rather than a
+    # refusal since [#517](https://github.com/aseeber/PyFiji/issues/517)**. The loop above is
+    # what the landing rested on: *"a save that opened a dialog or made a window would have
+    # moved more than the files on disk and the changes flag"* is this test asserting, on
+    # both specimens, that no dialog was shown — because `FileSaver.java:53` is
+    # `if (!IJ.isMacro())` and `executer.run` sets `macroRunning` (`IJ.java:324-327`). The
+    # cell and the refusal sat in the same file disagreeing with each other for three
+    # tickets, #507 read the disagreement, and this is where it ends.
+    executer.register_menu_rows()
+    factory, arg = executer.COMMANDS["Save"]
+    assert factory is commands.Commands and arg == "save"
+    assert cs.is_built(factory, "Save")
+    assert "Save" not in commands.MENU_GAPS and "Save" not in executer.MECHANISM_GAPS
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_save_writes_fijis_own_bytes_on_both_specimens(which, tmp_path):
+    """**[#517](https://github.com/aseeber/PyFiji/issues/517)'s landing, and the first row in
+    this tree graded on a `files=` key.**
+
+    The cell above is read for *shape*; this reads it for bytes. `cs.precondition` stages the
+    working directory, `executer.run("Save")` drives the row the way `command_effects.js`
+    drove it, and both halves of `command-effects.tsv:69` come back: the file's length and
+    its four-byte SHA-256 prefix, and `img.chg=1>0`.
+
+    **What made that possible is not this row.** `files` is not in `command_survey.PRODUCED`,
+    so no whole-cell comparison has ever asked about a file's bytes, and until this ticket it
+    could not have: `_write_specimen` staged `s.tif` through `tifffile` on the strength of a
+    docstring saying *"PyFiji has no writer"*, which stopped being true at
+    [#89](https://github.com/aseeber/PyFiji/issues/89) and was never re-asked. The staged file
+    was 72,832 bytes where Fiji's is 72,223. Both `o.tif` and `s.tif` now come off PyFiji's
+    own `TiffEncoder` and are Fiji's byte for byte, and the pre-state assertion below is what
+    holds that — **a `Save` graded against a specimen nobody else wrote would be grading one
+    encoder against itself.**
+
+    The digest is `command_survey.dstr`'s construction read off the file's raw bytes rather
+    than a string, so `hex8(sha256(...))` is spelled here once; `dstr` itself takes `str`,
+    and a `.decode()` would throw on a TIFF.
+    """
+    import hashlib
+
+    directory = tmp_path / which
+    cs.precondition(which, directory)
+
+    def listing():
+        out = []
+        for path in sorted(directory.iterdir()):
+            raw = path.read_bytes()
+            out.append(f"{path.name}:{len(raw)}:"
+                       f"{cs.hex8(hashlib.sha256(raw).digest())}")
+        return ";".join(out)
+
+    cell = ROWS["Save"]["obs_" + which]
+    moved = dict(part.split("=", 1) for part in cell.split("; "))
+    before, after = moved["files"].split(">")
+
+    # The pre-state, which is the half this ticket had to buy first.
+    assert listing() == before, (
+        "the staged directory is Fiji's own, o.tif and s.tif both, or the grade below is "
+        "PyFiji's encoder against PyFiji's encoder")
+
+    from pyfiji.ij1.window_manager import WindowManager
+    imp = WindowManager.current_image
+    assert imp.changes is True, "the precondition armed the flag the cell watches"
+
+    IJ.logs.clear()
+    executer.register_menu_rows()
+    executer.run("Save")
+
+    assert IJ.logs == [], "the row runs to the end with no error"
+    assert listing() == after, "every file in the directory, length and digest"
+    assert imp.changes is False                                    # `img.chg=1>0`
+    # In place: the image is still called what it was, which is the cell's own silence about
+    # `img.title` and is `FileSaver.updateImp:695` renaming it to the name it already had.
+    assert imp.title == "s.tif"
+
+
+def test_the_clicked_arm_of_save_still_meets_the_dialog_the_measured_arm_skipped(tmp_path):
+    """The other half of #507's reading, now that the measured half runs.
+
+    `FileSaver.java:53` is `if (!IJ.isMacro())`, so the overwrite prompt is reached by a
+    *click* and not by `executer.run`. Both arms driven on one staged specimen, because the
+    finding is the fork and either arm alone would read as a property of the row.
+
+    The clicked arm stops in `generic_dialog.layout` on the two-line message at `:55` — an
+    `ij.gui.MultiLineLabel`, which is the absence `#167` named and `#507` found the real
+    scope of. That is a refusal the row no longer carries, because no door a PyFiji user has
+    reaches it: `executer` runs every command with `macroRunning` set.
+    """
+    directory = tmp_path / "a"
+    cs.precondition("a", directory)
+    from pyfiji.ij1.window_manager import WindowManager
+    imp = WindowManager.current_image
+
+    # The clicked arm: nothing has set `macroRunning`, so `:53`'s guard is true.
+    assert IJ.is_macro() is False
     with pytest.raises(NotTranscribed) as raised:
-        file_saver.FileSaver.save(None)
-    # **#482 built the chooser and this sentence narrowed rather than went green**, which is
-    # the sharper version of what the paragraph above says: the row is nearly free on the
-    # measured arm, and what is left on it is `IJ.saveAs` at `:63`, the arm every stack takes.
-    #
-    # ~~`:55`'s two-line `addMessage` — an `ij.gui.MultiLineLabel`~~ — **struck by
-    # [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the loop above is what
-    # should have struck it three tickets earlier: *"a save that opened a dialog or made a
-    # window would have moved more than the files on disk and the changes flag"* is this
-    # test already asserting, on both specimens, that **no dialog was shown** — because
-    # `FileSaver.java:53` is `if (!IJ.isMacro())` and `IJ.run` sets `macroRunning`
-    # (`IJ.java:324-327`). The cell and the refusal were in the same file disagreeing with
-    # each other, and the cell was right.
-    assert "MultiLineLabel" not in str(raised.value)
-    assert "IJ.saveAs" in str(raised.value)
-    assert "IJ.isMacro()" in str(raised.value)
+        file_saver.FileSaver(imp).save()
+    assert "MultiLineLabel" in str(raised.value)
+    assert imp.changes is True, "and it wrote nothing"
+
+    # The measured arm: the same call inside the bracket `executer.run` sets.
+    IJ.set_macro_running(True)
+    try:
+        assert file_saver.FileSaver(imp).save() is True
+    finally:
+        IJ.set_macro_running(False)
+    assert imp.changes is False
+
+
+def test_the_stack_arm_and_the_single_image_arm_reach_the_same_save(tmp_path):
+    """`Commands.save`'s fork (`Commands.java:61-66`) is `setIgnoreFlush` and nothing else.
+
+    Both arms call `new FileSaver(imp).save()`. PyFiji has no `ImagePlus.flush` to suppress,
+    so the guard is transcribed as a comment and this is the assertion that keeps it from
+    looking load-bearing: a one-slice image and a stack, saved through the same row, both
+    land in `FileSaver.save` and both clear the changes flag.
+
+    Re-derived from ij1 rather than asserted from the port, so the day `flush` arrives the
+    two readings are still side by side.
+    """
+    body = "\n".join(JAVA.splitlines()[57:69])            # Commands.java:58-69
+    assert body.count("new FileSaver(imp).save()") == 2, "both arms, one method"
+    assert "setIgnoreFlush" in body and body.count("setIgnoreFlush") == 2
+
+    import numpy as np
+
+    from pyfiji.ij1 import opener
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.window_manager import WindowManager
+
+    directory = tmp_path / "s"
+    directory.mkdir(parents=True)
+    for name, arr in (("one.tif", np.arange(64, dtype=np.uint8).reshape(8, 8)),
+                      ("many.tif", np.arange(192, dtype=np.uint8).reshape(3, 8, 8))):
+        path = directory / name
+        saver = file_saver.FileSaver(ImagePlus.from_array(name, arr))
+        assert (saver.save_as_tiff_stack(str(path)) if arr.ndim == 3
+                else saver.save_as_tiff(str(path)))
+        before = path.stat().st_size
+        reopened = opener.open_image(str(path))
+        reopened.title = name
+        reopened.changes = True
+        assert (reopened.stack_size() > 1) == (arr.ndim == 3), "one arm each"
+        WindowManager.reset()
+        WindowManager.set_current_image(reopened)
+        IJ.set_macro_running(True)
+        try:
+            commands.Commands().run("save")
+        finally:
+            IJ.set_macro_running(False)
+        assert reopened.changes is False, "both arms reached FileSaver.save"
+        assert path.stat().st_size >= before, "and both of them wrote"
 
 
 def test_quit_is_the_one_row_of_the_class_the_reference_could_not_run():
