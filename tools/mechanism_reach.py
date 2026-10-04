@@ -619,7 +619,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: records where a gap is and has no term at all for how big it is**, which is why the
 #: ranking this file feeds has to be read beside the mechanism's own ticket and never
 #: instead of it.
-DIGEST = "967c0b6086c30dd427b6581c613b81c2e8a1fdf241e4ac14c0eb96a214b28576"
+DIGEST = "8f3a0de59fdec1758f41b1f8f3d75a974a24825d3382cfeec623fc21a447cb27"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1159,8 +1159,20 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # is `Plugins > Install...`, which is still `NotBuilt` and belongs to
     # [#339](https://github.com/aseeber/PyFiji/issues/339), so this site is narrow today and is
     # expected to answer a second row the day that ticket is taken.
-    "a menu bar that gains a row after the build": frozenset({
-        ("ij.Menus", "installPlugin"),                        # Menus.java:1479
+    #
+    # **[#515](https://github.com/aseeber/PyFiji/issues/515) built the first door and the
+    # entry kept the second**, which is why this set is now one member rather than two.
+    # `ui/main_window` became the tree's peer, so `Menus.installPlugin`'s `menu.add(item)`
+    # draws a row that binds its key and reaches `Executer`, and the two rows seeded on it
+    # run. `updateImageJMenus` is untouched by that — it builds a *different* `MenuBar`, and
+    # `menus.showing` asks object identity, so the rebuild is model-only by construction —
+    # so the name went with the rows that left and this set re-keys onto the half that
+    # stayed. The two rows under it are `Help > Refresh Menus` and, as the paragraph above
+    # predicted in as many words, `Plugins > Install...`: *"this site is narrow today and is
+    # expected to answer a second row the day that ticket is taken"*. #339 took it, #482 and
+    # #500 moved its refusal statement twice without moving the mechanism, and the second
+    # row arrived here exactly where the comment said it would.
+    "a menu bar rebuilt and replaced after the build": frozenset({
         ("ij.Menus", "updateImageJMenus"),                    # Menus.java:1705
     }),
     # `Plugins > Shortcuts > Remove Shortcut...`, same ticket. **One method with one caller

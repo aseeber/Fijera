@@ -1162,12 +1162,30 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # beside it (`built`, unmoved at 730) is the figure to read when asking whether the port
     # got more finished: a new method lands in `refuses` by default under a name-resolving
     # walk, so `+1` here is the *arrival* of a method and not the arrival of a gap.
-    assert census["refuses"] == 750, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **750 -> 752 with [#515](https://github.com/aseeber/PyFiji/issues/515)**, +2, both on
+    # `ij.plugin.Hotkeys` — and for the first time in this ledger the two sit on opposite
+    # sides of the distinction every entry above has had to draw one at a time.
+    #
+    # `Hotkeys.install_hotkey` refuses **truly**: its three `IJ.showMessage` arms
+    # (`Hotkeys.java:74`, `:77`, `:80`) reach `IJ.show_message`'s `ij!=null` fork, which is
+    # `a modal message box` and a live entry in the mechanism queue. They are also arms this
+    # landing *created access to* — all three need a successful install in front of them, so
+    # before #515 they were unreachable and this method did not exist to be counted.
+    #
+    # `Hotkeys._resolve_by_name` refuses by the **name fallback**, the artefact the #510,
+    # #517, #519 and #518 entries above record: its only calls are `get_next_string`, four
+    # `get`s and `IJ.error`, and none of those raises `NotTranscribed`.
+    #
+    # So one commit, one class, two methods, one real gap and one artefact — which is the
+    # pair the four entries above had to be read *across* to see. `built` is unmoved at 730
+    # beside it, for the reason those entries give: a new method lands in `refuses` by
+    # default under a name-resolving walk.
+    assert census["refuses"] == 752, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
-                                      "739 at #510, 740 at #517, 749 at #519, and 750 at "
-                                      "#518")
+                                      "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
+                                      "and 752 at #515")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the

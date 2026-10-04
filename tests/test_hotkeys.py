@@ -60,6 +60,11 @@ from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 #: is indistinguishable from a module declaring one.
 RETIRED_MECHANISM = "a displayed " + "ResultsTable"
 
+#: The mechanism both `Add Shortcut` rows refused on until
+#: [#515](https://github.com/aseeber/PyFiji/issues/515) retired it. Spelled in halves for
+#: `RETIRED_MECHANISM`'s reason, which is the same reason and the same three tools.
+RETIRED_MENU_MECHANISM = "a menu bar that " + "gains a row after the build"
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 #: The team's own `IJ_Prefs.txt`, committed by [#75](https://github.com/aseeber/PyFiji/issues/75)
@@ -524,7 +529,8 @@ def test_the_gap_labels_are_the_command_tables_own():
     table = menus.get_commands()
     for label, arg in GAPS.items():
         assert table[label] == f'ij.plugin.Hotkeys("{arg}")', label
-    assert set(GAPS) - set(hotkeys.MENU_GAPS) == {"List Commands"}
+    assert set(GAPS) - set(hotkeys.MENU_GAPS) == {
+        "List Commands", "Add Shortcut... ", "Add Shortcut by Name... "}
     assert set(hotkeys.MENU_GAPS) < set(GAPS)
     assert [label for label in GAPS if label.endswith(" ")] == [
         "Add Shortcut... ", "Add Shortcut by Name... "]
@@ -541,6 +547,12 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     It was four sentences and three names until
     [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`; what left
     is `a displayed ResultsTable`, and it left the alphabet as well as this list.
+
+    **One sentence and one name since
+    [#515](https://github.com/aseeber/PyFiji/issues/515)**, which built the live menu bar and
+    took the two `Add Shortcut` rows with it. They were the pair #306 declared as *one
+    mechanism twice over* and they left as a pair, so the assertion below went from two names
+    to one without ever being two-rows-one-name for a commit in between.
     """
     names = []
     for label, sentence in hotkeys.MENU_GAPS.items():
@@ -548,13 +560,13 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
                 if re.search(pattern, sentence)]
         assert len(hits) == 1, (label, hits)
         names.append(hits[0])
-    assert sorted(set(names)) == ["Menus.uninstallPlugin",
-                                  "a menu bar that gains a row after the build"]
-    assert RETIRED_MECHANISM not in {name for name, _ in cs.MECHANISM_NAMES}
-    # The two install rows share one name and one sentence, which is the module's own claim:
-    # they differ only in how their dialog asks for a command.
-    assert (hotkeys.MENU_GAPS["Add Shortcut... "]
-            is hotkeys.MENU_GAPS["Add Shortcut by Name... "])
+    assert sorted(set(names)) == ["Menus.uninstallPlugin"]
+    for retired in (RETIRED_MECHANISM, RETIRED_MENU_MECHANISM):
+        assert retired not in {name for name, _ in cs.MECHANISM_NAMES}
+    # The two install rows shared one name and one sentence, which was the module's own
+    # claim: they differ only in how their dialog asks for a command. #515 built both at
+    # once for exactly that reason, so neither is in the table at all now.
+    assert not {"Add Shortcut... ", "Add Shortcut by Name... "} & set(hotkeys.MENU_GAPS)
 
 
 def test_the_two_new_mechanisms_are_named_for_what_pyfiji_lacks_and_not_for_what_it_has():
@@ -574,7 +586,10 @@ def test_the_two_new_mechanisms_are_named_for_what_pyfiji_lacks_and_not_for_what
     assert not ca.transcribes("Menus", "uninstallPlugin")
     assert hasattr(menus, "install_plugin") and not hasattr(menus, "uninstall_plugin")
     assert "Menus.uninstallPlugin" in hotkeys.MENU_GAPS["Remove Shortcut..."]
-    assert "menu bar that gains a row" in hotkeys.MENU_GAPS["Add Shortcut... "]
+    # The install half of this pair is gone and the half that made the pair worth asserting
+    # is what is left: `transcribes` says the port has `installPlugin`, and the row that
+    # waited on it now runs, which is the direction this test was written to watch.
+    assert "Add Shortcut... " not in hotkeys.MENU_GAPS
 
 
 @pytest.mark.parametrize("starred", sorted(DELEGATED))

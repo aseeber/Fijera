@@ -35,9 +35,22 @@ What does not exist is anywhere for the result to go. `menus.reset_menu_bar`'s o
 docstring is the witness, and it was written before this row had a ticket: it says the
 block is *"what makes a **second** `add_menu_bar` in one process safe, which PyFiji needs
 and a JVM gets for free"*. PyFiji can rebuild the model as often as it likes. What it
-cannot do is show the rebuilt bar, because `ui/main_window._build_menus` walks
-`menus.menu_bar()` once and `executer.register_menu_rows()` registers once, both before
-any click.
+cannot do is show the rebuilt bar.
+
+**And that is still true after [#515](https://github.com/aseeber/PyFiji/issues/515), which
+built the half this row does not use.** That ticket made `ui/main_window` the tree's peer,
+so `Menus.installPlugin`'s `menu.add(item)` now draws a row, binds its accelerator and
+reaches the command — `Plugins ▸ Shortcuts ▸ Add Shortcut...` runs. It changes nothing
+here, and the reason is structural rather than a shortfall: `menus.set_menu_bar_peer`
+records *which `MenuBar` object* the peer was installed over and `menus.showing` asks
+identity, exactly as AWT asks `peer != null` of a component. `updateImageJMenus` builds a
+**different** `MenuBar` (`:1707-1708`), so every `add` inside the rebuild is model-only, by
+the same rule that makes every `add` inside the first `addMenuBar` model-only. What is
+missing is the statement after it — ij1's `ij.setMenuBar(mbar)` at `Menus.java:271-273`,
+the adoption — plus a ruling on which of `_build_menus`' eight mechanisms re-run when the
+bar is replaced, since `Menus.updateImageJMenus` calls none of them and Fiji's measured
+answer is that **105 commands and 126 leaves disappear** until the next restart
+(`docs/wayfinder/the-menu-census.md` §5).
 
 So a `Refresh Menus` that called `menus.add_menu_bar()` and returned would be a **false
 green** of the exact kind this repo exists to refuse: every statement would execute, the
@@ -126,6 +139,16 @@ SILENT_ON_BOTH_SPECIMENS = True
 #: `hotkeys.MENU_GAPS`' `Add Shortcut...` and `Add Shortcut by Name...` — so this ticket
 #: adds a third row to a name and no name to the vocabulary.
 #:
+#: **That stopped being true at [#515](https://github.com/aseeber/PyFiji/issues/515), and
+#: the two halves came apart in the direction this module's own docstring predicted.** The
+#: name was `a menu bar that gains a row after the build` and it was chosen, in
+#: `command_survey.MECHANISM_NAMES`' own words, for *the widest form of that mechanism
+#: rather than the narrowest* — a judgement #315 recorded and #515 collected on. #515 built
+#: the narrow form: `ui/main_window` is now the tree's peer and `Menus.installPlugin`'s
+#: `menu.add(item)` draws. The wide form is untouched, so the name retired with its two
+#: rows and this one re-files onto a name for the rebuild alone. **A re-file frees no row**,
+#: which is why it is recorded here rather than claimed as progress.
+#:
 #: One sentence naming one mechanism, `java_properties.NOT_TRANSCRIBED_SENTENCE`'s rule:
 #: the argument lives in this module's docstring and never in the refusal, because
 #: `tests/test_command_registry.py` requires exactly one `MECHANISM_NAMES` pattern to
@@ -142,15 +165,18 @@ SILENT_ON_BOTH_SPECIMENS = True
 #: five into that tool's residue as things a prose ruling owes. `UPDATE_IMAGEJ_MENUS` is the
 #: list, one screen above, and it is graded from both ends.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a menu bar that gains a row after the build — and this row is that absence at its "
-    "widest, because Menus.updateImageJMenus (Menus.java:1705-1714) does not add a row "
-    "to the built bar, it builds a second bar over a rescanned plugins directory and "
-    "replaces every row. Five of its six statements are answered in this module's "
-    "UPDATE_IMAGEJ_MENUS and the model would genuinely be rebuilt; what no part of PyFiji "
-    "can do is show the result, because ui/main_window._build_menus walks the bar once and "
-    "executer.register_menu_rows() registers once, both before any click. So a version of "
-    "this row that ran every statement would report success having changed nothing a click "
-    "can reach")
+    "a menu bar rebuilt and replaced after the build, which is "
+    "Menus.updateImageJMenus (Menus.java:1705-1714) and is not the row-level mechanism "
+    "#515 built: that ticket made ui/main_window the tree's peer, so a row added to the "
+    "bar that is showing now draws and binds its key, while :1707-1708 adds no row to it "
+    "at all — it builds a second bar over a rescanned plugins directory and the frame "
+    "adopts the whole of it. menus.set_menu_bar_peer binds the peer to one MenuBar "
+    "object and menus.showing asks identity, so every add inside a rebuild is model-only "
+    "by construction, which is the answer AWT gives for an unpeered menu and the reason "
+    "this gap survived the row-level one intact. Five of the six statements are answered "
+    "in this module's UPDATE_IMAGEJ_MENUS and the model is genuinely rebuilt, so a "
+    "version of this row that ran every statement would report success having changed "
+    "nothing a click can reach")
 
 
 def _refuse():

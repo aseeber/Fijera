@@ -770,10 +770,17 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # `Save` had been re-filed onto -- so of the three labels #507 moved, two now run and one
     # still refuses, and the one that still refuses is the only one of the three whose
     # re-filing named a mechanism nobody has paid.
+    # **And the third was re-filed a second time by
+    # [#515](https://github.com/aseeber/PyFiji/issues/515)** — without moving. That ticket
+    # built the row-level half of the name `Install... ` had been filed under and the name
+    # retired, so this row carries the half `PluginInstaller.java:97` is actually on. The
+    # statement it refuses at is still `:86`, where #482 put it and #500 left it, so three
+    # tickets have now re-read this row's refusal and none has moved it. A label can be
+    # re-filed by a ticket that never touches its class.
     assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
     assert "Save" not in executer.MECHANISM_GAPS
     assert cs.mechanism_named(executer.MECHANISM_GAPS["Install... "]) == (
-        "a menu bar that gains a row after the build")
+        "a menu bar rebuilt and replaced after the build")
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
     # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
     # ticket was counting and not of `MECHANISM_GAPS` as a whole: `a non-image top-level

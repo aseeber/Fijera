@@ -184,9 +184,17 @@ NAMED_ARM_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm != "cho
 #: The mechanism this row waits on. One sentence naming one mechanism,
 #: `imagej_updater.NOT_TRANSCRIBED_SENTENCE`'s rule: `tests/test_command_registry.py`
 #: requires exactly one `command_survey.MECHANISM_NAMES` pattern to match a live refusal, and
-#: `a menu bar that gains a row after the build` is a declared name — so `:97` is **referred
-#: to and never spelled the way that table spells it**, or this row would file under a
-#: mechanism whose arrival would leave it refusing.
+#: `a menu bar rebuilt and replaced after the build` is a declared name — so `:97` is
+#: **referred to and never spelled the way that table spells it**, or this row would file
+#: under a mechanism whose arrival would leave it refusing.
+#:
+#: **The name it files under changed at
+#: [#515](https://github.com/aseeber/PyFiji/issues/515) and the row did not move.** It read
+#: `a menu bar that gains a row after the build`, a name over both of ij1's run-time writers
+#: of a menu row; #515 built one of the two and the name retired, so this sentence now
+#: carries the half `:97` is actually on. Nothing else about the row is different: the
+#: refusal is still at `:86`, still on the `Menus.getPlugInsPath()` read, and still one
+#: absence where #482 found two.
 #:
 #: The census is referred to and not stated, which is #319's lesson at one remove: the name is
 #: what `--check` grades, and a number beside it would be graded by nothing.
@@ -199,7 +207,8 @@ NAMED_ARM_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm != "cho
 #: at. So this row's gap was never behind the chooser at all — it was beside it, and one
 #: statement answers both arms of the fork.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a menu bar that gains a row after the build, which PluginInstaller.install reaches at "
+    "a menu bar rebuilt and replaced after the build, which PluginInstaller.install "
+    "reaches at "
     "PluginInstaller.java:97 — and this row refuses at :86, the chooser statement, because "
     "its second argument is the Menus.getPlugInsPath() read that :67 and :76 refuse at too. "
     "#482 built the chooser itself and left this: the destination fork at :61-91 sends every "
@@ -212,7 +221,8 @@ NOT_TRANSCRIBED_SENTENCE = (
 #: `writer.py`'s split is the precedent — the row door says one sentence and the class door
 #: says what the caller's argument actually reached.
 DIRECTORY_ARM_SENTENCE = (
-    "a menu bar that gains a row after the build, which PluginInstaller.install reaches at "
+    "a menu bar rebuilt and replaced after the build, which PluginInstaller.install "
+    "reaches at "
     "PluginInstaller.java:97 — and this arm refuses at the statement that reads "
     "Menus.getPlugInsPath() rather than below the mkdir under it (:67, :76), because "
     "tools/write_census.py:281 counts those two writes and nothing here can reach the "
