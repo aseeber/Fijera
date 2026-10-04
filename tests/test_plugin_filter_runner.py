@@ -341,7 +341,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
     from pyfiji.ij1 import fractal_box_counter, line_graph_analyzer, unsharp_mask
     from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
-    from pyfiji.ij1 import particle_analyzer, printer
+    from pyfiji.ij1 import image_properties, particle_analyzer, printer
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -434,7 +434,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         fft_filter.MENU_ROWS) | set(line_graph_analyzer.MENU_ROWS) | set(
         writer.MENU_ROWS) | set(roi_writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
         avi_writer.MENU_ROWS) | set(printer.MENU_ROWS) | set(
-        particle_analyzer.MENU_ROWS), (
+        particle_analyzer.MENU_ROWS) | set(image_properties.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -462,7 +462,14 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "Particles..., the first rows to arrive in this union with no transcription "
         "behind them at all: both classes were here and both rows were MENU_GAPS entries "
         "on a layout pass their measured arm never reaches, so what put them in front of "
-        "is_filter is a *re-classification*, which is a cause this union had not had")
+        "is_filter is a *re-classification*, which is a cause this union had not had, "
+        "and #525's one -- Properties..., the first row here that arrives because a "
+        "*widget* landed: ImageProperties was a MENU_GAPS entry on GenericDialog."
+        "addToSameRow and its setup had been returning DOES_ALL+NO_CHANGES all along, so "
+        "nothing about this class moved except which of executer's two tables holds its "
+        "label. What the runner buys it is the type gate and one call, and the two filters "
+        "whose flag word #525 *did* fix -- ScaleDialog and Calibrator -- are not here, "
+        "because both rows still refuse inside their dialogs")
     # **[#502](https://github.com/aseeber/PyFiji/issues/502)'s two are the first here that
     # `is_filter` was always right about and nobody could ask.** `Printer` and
     # `ParticleAnalyzer` have had `setup` methods in this tree since #308 and #301; what kept
@@ -688,7 +695,22 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # because the mechanism was **refuted**: `a processor-level threshold` named a field ADR
     # 0007 put elsewhere, and `ImageMath.java:179` latches the read so ij1 takes it from the
     # image's own processor too. `is_filter` has said `ImageMath` is a filter since #95.
-    assert len(filters) == 89
+    #
+    # **90 as of [#525](https://github.com/aseeber/PyFiji/issues/525)**, one row —
+    # `Properties...`, `ij.plugin.filter.ImageProperties` — the **third** to arrive because a
+    # mechanism was paid and the first whose mechanism was a *widget* rather than a reading:
+    # `GenericDialog.addToSameRow` was built, so the class's `MENU_GAPS` entry became a
+    # `MENU_ROWS` one and nothing else about it moved. `is_filter` has said this class is a
+    # filter since #319, and its `setup` has returned `DOES_ALL+NO_CHANGES` since then too.
+    #
+    # The other two filters #525 touched are **not** here and the reason is worth keeping:
+    # `ScaleDialog` and `Calibrator` each had a `setup` returning `0` where ij1 returns a real
+    # flag word, so each would have been refused by `check_image_plus` before its own dialog
+    # could refuse it. Both numbers are fixed and both rows still register as
+    # `NeedsMechanism`, so a fixed flag word moved this count by nothing — which is the shape
+    # of a defect that the queue cannot see, and `tests/test_plugin_filter_flags.py` is where
+    # it is now visible.
+    assert len(filters) == 90
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

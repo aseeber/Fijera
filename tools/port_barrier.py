@@ -2264,9 +2264,38 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: shape — `measure` is a built row with one guarded raise in it, `add_selection`'s third
 #: sibling — and `MODULES` holds at 266 because both rows were built inside files that
 #: already existed.
+#: **[#525](https://github.com/aseeber/PyFiji/issues/525) is `0`, `0` and `-1`**, and the two
+#: that do not move are the entry. Two rows left the mechanism queue —
+#: `Edit ▸ Selection ▸ Enlarge...` and `Image ▸ Properties...` — and the ledger is a swap:
+#:
+#:     -1 def, -1 whole body   generic_dialog.GenericDialog.add_to_same_row   built
+#:     +1 def, +0 whole body   roi_enlarger.RoiEnlarger.dialog_item_changed   the `:102` arm
+#:
+#: `REFUSING_DEFS` holding at 299 across a landing of two rows is the shape #518's entry
+#: described from the other side: there a row left the queue and moved neither pin, and here
+#: two rows leave while one refusal is paid and one is *written*. The written one is
+#: `specify_roi.SpecifyROI.dialog_item_changed`'s twin — a listener whose `e != null` branch
+#: is refused by name rather than written as dead code — so building a row can add a refusal
+#: at a line **no PyFiji dialog can reach**, because nothing in `ui/` calls
+#: `generic_dialog.notify_listeners` at all.
+#:
+#: **The whole-body `-1` is #314's entry closing**, 1,650 lines up: that one recorded
+#: `add_to_same_row` arriving as *"a `def` that is an address — #363's shape"*, in a shared
+#: module backing no row, and noted that `roi_enlarger.MENU_GAPS` was where the row said so.
+#: Both halves retire together. **`generic_dialog` keeps the other whole-body refusal of that
+#: pair** (`add_text_areas`, #301's entry above), and the two are now a worked example of a
+#: distinction neither pin can draw: one of the two `def`s was ten statements of
+#: `GridBagConstraints` arithmetic inside a class this port had already transcribed, and the
+#: other is a `java.awt.TextArea` with no row in `docs/wayfinder/awt-peer-metrics.tsv`. They
+#: were the same shape here for 211 tickets.
+#:
+#: `MODULES` holds at 266 because the ticket added no file, and the three new `def`s it did
+#: add — `roi_enlarger.rescaled_field`, `roi_enlarger.RoiEnlarger.update_warning` and
+#: `generic_dialog.column_count` — raise nothing, so they are invisible to all three pins.
+#: #517's entry above is the standing note on that blind spot.
 MODULES = 266               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 299         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

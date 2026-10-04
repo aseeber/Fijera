@@ -111,18 +111,20 @@ unconditionally here, because PyFiji has no `Recorder` to gate on and a table no
 fills makes the macro branch dead; the preview **thread** — `addDialogListener`,
 `notifyListeners`, `addPreviewCheckbox`, `previewRunning`, `dispose` and
 `finalizeRecording` are all built as of #106, and what is not is the background thread
-`PlugInFilterRunner` would start (named there); `addToSameRow` (`:1095`) and therefore every
-`c.insets.left` mutation that only it can observe — **a method with a raise in it since
-[#314](https://github.com/aseeber/PyFiji/issues/314)** rather than an absent name, because
-`RoiEnlarger.showDialog:69` calls it and a click has to be told why; `MultiLineLabel`, for an
+`PlugInFilterRunner` would start (named there); ~~*"`addToSameRow` (`:1095`) and therefore
+every `c.insets.left` mutation that only it can observe"*~~ — built by
+[#525](https://github.com/aseeber/PyFiji/issues/525), which is also what made `arrange_grid`
+count its columns instead of assuming two; `MultiLineLabel`, for an
 `addMessage` whose text has a newline (`:794-795`) — a `Canvas` whose height is its own
 line count rather than a peer's, and **an absence of `layout`, not of `add_message`**: the
 text is stored, and the refusal falls where the height is wanted, so a dialog that is built
 and disposed without ever being measured is not refused for a geometry nobody asks for
 (#167, which gave the case three call sites through `IJ.showMessageWithCancel`);
-sliders, radio buttons, text areas, checkbox groups,
-image panels, `addButton` and `addImageChoice`; `enableYesNoCancel`'s
-`No` button (`:1522-1525`); `setEchoChar`; `Prefs.getGuiScale()`'s font derivation
+sliders, radio buttons, text areas,
+image panels, `addButton` and `addImageChoice` (~~*"checkbox groups"*~~ and
+~~*"`enableYesNoCancel`'s `No` button (`:1522-1525`)"*~~ were in this list until #378 built
+both, and the strike is #525's: a list of absences nobody re-reads becomes a list of
+lies); `setEchoChar`; `Prefs.getGuiScale()`'s font derivation
 (`:1555-1559`), which ADR 0001 puts out of reach; and the `Interpreter` fallbacks in `getNextNumber`, `getNextString` and
 `getNextChoiceIndex`, which read a macro *variable* where a literal was expected and
 have nothing to read from.
@@ -767,7 +769,47 @@ class Cell:
 #: How many columns ij1's `GenericDialog` uses for a label-and-field dialog. Not a
 #: `GridBagLayout` limit — `GridBagLayout` has no fixed column count — but the shape
 #: every `add*` here builds: `gridx=0` for the label, `RELATIVE` for the field.
+#:
+#: ~~A constant from #37 to [#525](https://github.com/aseeber/PyFiji/issues/525)~~, when
+#: `addToSameRow` arrived and a dialog could have more: `Image ▸ Properties...` lays out
+#: *label, field, label, field* on one row and wants **four**. `column_count` below is the
+#: derivation and this is now the *floor* it starts from rather than the answer — kept
+#: because `GridBagLayout`'s own first pass counts a `REMAINDER` cell as one column and
+#: then stretches it, so a dialog of nothing but messages would derive **one** where ij1
+#: lays it out in the two every `add*` pair establishes. Nothing in this tree is that
+#: dialog today; the floor is what makes the derivation safe to read as *at least this*.
 NCOLUMNS = 2
+
+
+def column_count(cells):
+    """How many columns these cells need — `GridBagLayout.GetLayoutInfo`'s first pass.
+
+    AWT resolves `RELATIVE`/`REMAINDER` in two passes and this is the first of them: walk
+    each row left to right, give a `REMAINDER` cell **one** column for the purpose of
+    counting, and take the widest row. The second pass — `arrange_grid`'s `spans` — then
+    stretches each `REMAINDER` cell to the count this returned.
+
+    The two passes cannot be one, and `Image ▸ Properties...` is why: its *Note: c\\*z\\*t
+    must equal 17* message is a `REMAINDER` cell on a row of its own, and its
+    `Pixel_width:` row is four single-column cells. Counting the message as *the rest of
+    the row* before the count existed would have made it 1 and then made the four-cell row
+    overflow a one-column grid.
+
+    Floored at `NCOLUMNS` — see that constant for the one shape the derivation alone would
+    get wrong, and `tests/test_generic_dialog_layout.py` for the assertion that no dialog
+    in this tree is that shape.
+    """
+    by_row = {}
+    for cell in cells:
+        by_row.setdefault(cell.gridy, []).append(cell)
+    n = NCOLUMNS
+    for gridy in sorted(by_row):
+        nxt = 0
+        for cell in by_row[gridy]:
+            col = nxt if cell.gridx == RELATIVE else cell.gridx
+            nxt = col + (1 if cell.gridwidth == REMAINDER else cell.gridwidth)
+        n = max(n, nxt)
+    return n
 
 
 def arrange_grid(cells, measure):
@@ -872,17 +914,50 @@ def arrange_grid(cells, measure):
     is transcribed **whole** behind the refusal, which is what makes it the cheapest of them to
     turn green: no widget and no engine is missing, only this pass.
 
+    **The seventh arrived with [#525](https://github.com/aseeber/PyFiji/issues/525) and it is
+    the first on a row this project calls `runs`:**
+
+        Edit ▸ Selection ▸ Enlarge...        `roi_enlarger.RoiEnlarger.show_dialog` — a
+                                             `Enter negative number to shrink` message
+                                             spanning **three** columns, 231 px needed
+                                             against 199 at seven per character and 386
+                                             against 304 at twelve
+
+    It is also the first to overflow a grid of **three** columns rather than two, which is
+    what `addToSameRow` makes possible at all. Like the fifth it depends on the measurer —
+    a zero-width one lays it out at 52x102 — and unlike any of the six it sits behind a
+    label that `executer.is_built` answers **true** for.
+
+    **That is not a false green and #502 is the ruling.** That ticket re-classified
+    `File ▸ Page Setup...` and `Analyze ▸ Analyze Particles...` out of `MENU_GAPS` with the
+    words *"both rows were `MENU_GAPS` entries on a layout pass their measured arm never
+    reaches"*: under macro options `show_dialog` returns at `:1509-1512`, before
+    `_add_buttons` and before `layout`, so the arm every committed cell was measured on
+    never asks this question. `Enlarge...` reproduces `command-effects.tsv:118` whole and
+    its *picture* waits here, on a mechanism already in the queue with six rows.
+    `tests/test_selection_rows.py` pins all three measurers.
+
+    **`Image ▸ Properties...` is the control for that and lays out**, at 279x351 at seven
+    per character and 424x351 at twelve — over four columns, which is the widest grid
+    anything here has produced. It refuses under the *zero-width* measurer alone, at 39 px
+    against 38 on `setInsets(5, 20, 0)`'s `Global` checkbox, which is #302's one-pixel margin
+    on the one measurer that is not a reading of any real font. So the two rows one ticket
+    landed sit on opposite sides of this raise and under opposite measurers, which is the
+    sharpest available statement that the verdict is a property of the **text metric** and
+    not of the dialog.
+
     So the raise below is not a hypothetical guard any more, and closing it is a ticket
     rather than a line: it needs a **measured** dialog geometry, and no committed reference
     has one — `docs/wayfinder/dialog-position.md` measures dialogs that all have fields,
     and it measures none that overflow. `tests/test_fft.py` asserts the first two rows
-    against it, `tests/test_profiler.py` the third under all three measurers and
-    `tests/test_printer.py` the fifth under all three, in the direction that fails when
-    somebody fixes any of them.
+    against it, `tests/test_profiler.py` the third under all three measurers,
+    `tests/test_printer.py` the fifth under all three and `tests/test_selection_rows.py` the
+    seventh, in the direction that fails when somebody fixes any of them.
 
     Returns `(client_width, client_height)`, with each cell's `x/y/w/h` filled in.
     """
     # -- resolve the column of every cell (GridBagConstraints.RELATIVE) ---------
+    ncolumns = column_count(cells)
     rows = {}
     for cell in cells:
         rows.setdefault(cell.gridy, []).append(cell)
@@ -892,7 +967,7 @@ def arrange_grid(cells, measure):
         nxt = 0
         for cell in rows[gridy]:
             col = nxt if cell.gridx == RELATIVE else cell.gridx
-            span = (NCOLUMNS - col) if cell.gridwidth == REMAINDER else cell.gridwidth
+            span = (ncolumns - col) if cell.gridwidth == REMAINDER else cell.gridwidth
             cols[id(cell)] = col
             spans[id(cell)] = span
             nxt = col + span
@@ -900,7 +975,7 @@ def arrange_grid(cells, measure):
     sizes = {id(cell): cell.preferred_size(measure) for cell in cells}
 
     # -- column widths: single-column cells only ------------------------------
-    col_w = [0] * NCOLUMNS
+    col_w = [0] * ncolumns
     for cell in cells:
         if spans[id(cell)] == 1:
             w = sizes[id(cell)][0] + cell.insets[1] + cell.insets[3]
@@ -916,16 +991,19 @@ def arrange_grid(cells, measure):
                     f"give {have}px; GridBagLayout's column-growth pass is not "
                     "transcribed because no measured ij1 dialog reaches it")
 
-    # The accumulation is unobservable at two columns, because `col_x[0]` is 0 and so
-    # `col_x[1] = col_x[0] + col_w[0]` and `col_x[1] = col_w[0]` agree. A mutation to
-    # the latter survives the suite and **cannot** be killed from any dialog ij1's
-    # `add*` calls can build, since they only ever produce two columns. Kept in the
-    # accumulating form because it is the rule rather than a value that happens to
-    # match — `CONTEXT.md`'s twelfth caution asks which of the two a line is, and this
-    # one pins the rule; the coincidence is recorded here rather than left to look
-    # like coverage.
-    col_x = [0] * NCOLUMNS
-    for i in range(1, NCOLUMNS):
+    # ~~*"The accumulation is unobservable at two columns, because `col_x[0]` is 0 and so
+    # `col_x[1] = col_x[0] + col_w[0]` and `col_x[1] = col_w[0]` agree. A mutation to the
+    # latter survives the suite and cannot be killed from any dialog ij1's `add*` calls can
+    # build, since they only ever produce two columns."*~~ — the line was kept in the
+    # accumulating form because it is the rule rather than a value that happens to match,
+    # and [#525](https://github.com/aseeber/PyFiji/issues/525) is where keeping it paid:
+    # `Image ▸ Properties...` produces **four**, so `col_x[2]` is the first coordinate in
+    # this project's history that the two spellings disagree about and the mutant now dies.
+    # `CONTEXT.md`'s twelfth caution asks which of the two a line is; this one was the rule
+    # for 488 tickets with nothing able to tell, and the record of that is left here rather
+    # than deleted now that something can.
+    col_x = [0] * ncolumns
+    for i in range(1, ncolumns):
         col_x[i] = col_x[i - 1] + col_w[i - 1]
 
     # -- row heights, then place --------------------------------------------
@@ -1359,7 +1437,9 @@ class GenericDialog:
             self._gridy += 1                                         # :278
             row_insets = (self._insets(5, 0, 5, 0) if not self.string_field  # :279-282
                           else self._insets(0, 0, 5, 0))
-        self._insets_now = row_insets
+        # `:303`'s `c.insets.left = 0` is what the *next* same-row component inherits, so
+        # the carried insets take the field's left and not the label's.
+        self._insets_now = (row_insets[0], 0, row_insets[2], row_insets[3])   # :303
         self.same_row = False                                        # :276
         self.cells.append(Cell(
             "Label", gridx=label_gridx, gridy=self._gridy, gridwidth=1, anchor=EAST,
@@ -1606,9 +1686,16 @@ class GenericDialog:
                 self._save_label(cb, labels[i1])                     # :671-672
                 i1 += 1
         self._gridy += 1                                             # :682
+        row_insets = self._insets(10, 0, 0, 0)                       # :685
+        self._insets_now = row_insets
+        # `:687` — **one of the three `addToSameRow = false` statements that stand in a
+        # method with no same-row arm at all.** A group always starts a row of its own, so
+        # `addToSameRow()` in front of one is silently discarded rather than honoured;
+        # `addRadioButtonGroup` (`:699`) and `addTextAreas` (`:856`) are the other two.
+        self.same_row = False                                        # :687
         self.cells.append(Cell(
             "Panel", gridx=0, gridy=self._gridy, gridwidth=2, anchor=WEST,
-            insets=self._insets(10, 0, 0, 0),                        # :685
+            insets=row_insets,
             grid=(rows, columns, 6, 0),                              # :635
             children=panel_children))
         return self.cells[-1]
@@ -1756,63 +1843,60 @@ class GenericDialog:
             self.preview_checkbox.text = (PREVIEW_RUNNING if is_running
                                           else self.preview_label)   # :1678
 
-    #: What `add_to_same_row` refuses with, spelled once so the row that waits on it
-    #: (`ij1/roi_enlarger.py`'s `MENU_GAPS`) and the method below cannot drift apart.
-    #: `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addToSameRow`.
+    #: ~~`SAME_ROW_ABSENT` stood here from
+    #: [#314](https://github.com/aseeber/PyFiji/issues/314) to
+    #: [#525](https://github.com/aseeber/PyFiji/issues/525)~~, spelled once so that
+    #: `roi_enlarger.MENU_GAPS` and `image_properties.MENU_GAPS` could take it by reference
+    #: rather than copy it. Both are `MENU_ROWS` now and the constant is deleted rather than
+    #: kept struck, because `tests/test_command_registry.py`'s dead-vocabulary rule reads
+    #: **live** refusal sentences and a constant nothing raises is exactly what it is for.
     #:
-    #: **The wording is constrained and the constraint is worth recording.** That table's
-    #: patterns have to stay disjoint over every live refusal
-    #: (`tests/test_command_registry.py`), and a first draft of this sentence named the
-    #: neighbouring layout mechanism as its precedent — in that mechanism's own words, which
-    #: `mechanism_named` then matched first and filed this row under it. The precedent is
-    #: real and belongs in `arrange_grid`'s prose and in `roi_enlarger`'s docstring, where
-    #: nothing greps for it. A refusal's sentence may not quote another refusal's name.
-    SAME_ROW_ABSENT = (
-        "ij.gui.GenericDialog.addToSameRow (GenericDialog.java:1095-1098), which puts the "
-        "next component beside the previous one instead of on a row of its own. It is two "
-        "assignments here and fifteen readers there -- every add* method branches on the "
-        "first flag (:161, :175, :266, :274, :546, :742, :797, :935, :1037, :1044) and "
-        "showDialog reads the second to give the button row gridwidth REMAINDER rather "
-        "than 2 (:1551) -- and the arms differ in gridx, in gridy, and in whether the row's "
-        "insets are recomputed at all. arrange_grid refuses an unmeasured layout by name "
-        "rather than inventing one, and no dialog this repository has measured puts two "
-        "components on one row")
-
+    #: One thing it recorded outlives it and is kept here: that comment said *"a refusal's
+    #: sentence may not quote another refusal's name"*, because a first draft of the sentence
+    #: named the neighbouring layout mechanism in that mechanism's own words and
+    #: `mechanism_named` then matched the neighbour first and filed this row under it. The
+    #: rule still binds `TEXT_AREAS_ABSENT` and `SLIDER_ABSENT` below, which is why each of
+    #: them *describes* the `java.awt.Panel` it nests in rather than naming it.
     def add_to_same_row(self):
-        """addToSameRow, GenericDialog.java:1095-1098 — **a refusal, not a stub.**
+        """addToSameRow, GenericDialog.java:1095-1098 — two booleans, **built since #525.**
 
             public void addToSameRow() {
                 addToSameRow = true;
                 addToSameRowCalled = true;
             }
 
-        Two booleans, and the module docstring has listed them as absent since #37. The
-        heading above says *refusal* and not `tools/silent_arms.py`'s own two-word idiom on
-        purpose: that sweep's question is whether a docstring naming something absent also
-        says which arm the code takes instead, and inside a scope where every path raises
-        there is no other arm — the raise **is** what the reader gets. #195 measured that
-        population empty and this method would have been the first member of it.
+        ~~*"A refusal, not a stub. A no-op would be the wrong stub and that is the whole
+        reason for the raise: the flags decide geometry, not behaviour, and nothing in this
+        repository could say the picture was wrong — `docs/wayfinder/awt-peer-metrics.tsv`
+        sizes components and `arrange_grid` places them, and neither has ever seen a dialog
+        with two components on one row."*~~ —
+        [#525](https://github.com/aseeber/PyFiji/issues/525). The argument was right about
+        what a *no-op* would have been and it priced the alternative wrong: the arms are not
+        an unmeasured layout, they are ten statements of `GridBagConstraints` arithmetic in
+        this very class, and the only thing `arrange_grid` was missing is that it counted
+        its columns with a constant. Both halves are now transcribed and the three rows the
+        peers really do gate — `addSlider`, `addTextAreas`, `addPanel` — are untouched by
+        this, which is what separates a *geometry* this module can compute from a *peer*
+        only the desktop can measure.
 
-        What makes this a method rather than nothing at all is that a row now reaches it:
-        `RoiEnlarger.showDialog:69` calls it between the *Enlarge by* field and the units
-        label, so a click on `Edit ▸ Selection ▸ Enlarge...` arrives here and has to be told
-        why rather than raising `AttributeError` out of the registry.
-
-        **A no-op would be the wrong stub and that is the whole reason for the raise.** The
-        flags decide geometry, not behaviour: ignoring them lays *Enlarge Selection* out
-        with the units label on its own row and the button row two columns wide instead of
-        spanning, and nothing in this repository could say the picture was wrong —
-        `docs/wayfinder/awt-peer-metrics.tsv` sizes components and `arrange_grid` places
-        them, and neither has ever seen a dialog with two components on one row. So the
-        false green would be a dialog that draws.
+        **The first flag is one-shot and the second is never cleared**, which is the whole
+        difference between them. Five `add*` methods have a same-row arm and each clears
+        `addToSameRow` inside it (`:177`, `:276`, `:549`, `:744`, `:799`, plus `:938` and
+        `:1046` in the two that still refuse); three with no such arm clear it anyway
+        (`:687`, `:699`, `:856`), and `showDialog` clears it at `:1508` before either
+        branch. `addToSameRowCalled` is written here and read once, at `:1551`, where it
+        gives the button row `gridwidth = REMAINDER` instead of 2 — so a dialog that called
+        this **once, anywhere** has a different button row for the rest of its life, and
+        that is why the two flags are two fields here rather than one.
         """
-        raise NotTranscribed(f"PyFiji has no {self.SAME_ROW_ABSENT}")
+        self.same_row = True                                         # :1096
+        self.same_row_called = True                                  # :1097
 
     #: What `add_text_areas` refuses with, spelled once so the row that waits on it
     #: (`ij1/calibrator.py`'s `MENU_GAPS`) and the method below cannot drift apart.
     #: `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addTextAreas`.
     #:
-    #: **The wording obeys `SAME_ROW_ABSENT`'s constraint above**, and here that costs a
+    #: **The wording obeys the disjointness rule recorded above**, and here that costs a
     #: real sentence: the `java.awt.Panel` this method wraps its two areas in is the *other*
     #: widget mechanism `Analyze ▸ Set Scale...` waits on, and naming it in that mechanism's
     #: own spelling would file this row under it. `mechanism_named` takes the first pattern
@@ -1834,16 +1918,25 @@ class GenericDialog:
     def add_text_areas(self, text1, text2, rows, columns):
         """addTextAreas, GenericDialog.java:828-858 — **a refusal, not a stub.**
 
-        `add_to_same_row` above is the nearer relative of the two refusals in this class
-        and the heading is deliberately its wording: inside a scope where every path
-        raises there is no second arm to name, so `tools/silent_arms.py`'s own idiom would
-        be the wrong marker here.
+        The heading says *refusal* and not `tools/silent_arms.py`'s own two-word idiom on
+        purpose: that sweep's question is whether a docstring naming something absent also
+        says which arm the code takes instead, and inside a scope where every path raises
+        there is no other arm — the raise **is** what the reader gets.
 
-        **The two are not the same shape underneath, though.** `addToSameRow` is two
-        booleans fifteen other methods read, so its absence is a *geometry* PyFiji cannot
-        predict. This one is a widget PyFiji has never measured — `java.awt.TextArea` is
-        in no row of `docs/wayfinder/awt-peer-metrics.tsv` — nested inside a container
-        `arrange_grid` has no cell kind for. Either half alone would be enough.
+        **`add_to_same_row` above used to be the nearer relative and
+        [#525](https://github.com/aseeber/PyFiji/issues/525) separated them**, which is the
+        line this class is now cut along. That one was two booleans whose absence read as a
+        *geometry* PyFiji could not predict, and the prediction turned out to be ten
+        statements of this file's own arithmetic. This one is a widget PyFiji has never
+        measured — `java.awt.TextArea` is in no row of
+        `docs/wayfinder/awt-peer-metrics.tsv` — nested inside a container `arrange_grid`
+        has no cell kind for. Either half alone would be enough, and **neither half is a
+        reading of ij1**: the only instrument that puts a row in
+        `docs/wayfinder/awt-peer-metrics.tsv` is `tools/awt_dialog_peers.js`, which
+        constructs the peer under the bundled JRE and asks Windows how big it came out.
+        `tools/fiji_locks.py --census` files it under *neither* lock, so the measurement is
+        available to anyone at this machine — it is a JVM run that nobody has made, not a
+        line of Java anybody can transcribe.
 
         `:829`'s `if (textArea1!=null) return;` is transcribed as far as a refusal can
         transcribe anything: the guard makes a second call a silent no-op, so a class that
@@ -1888,7 +1981,7 @@ class GenericDialog:
     #: two sentences"* before #355 measured it and found four over **three**, so the pair
     #: has now been wrong about the smaller number twice in a row.
     #:
-    #: **The wording obeys `SAME_ROW_ABSENT`'s constraint**, as `TEXT_AREAS_ABSENT` does:
+    #: **The wording obeys the same disjointness rule**, as `TEXT_AREAS_ABSENT` does:
     #: `addSlider` also wraps its scrollbar and its text field in a `java.awt.Panel`, which
     #: is the mechanism `Analyze ▸ Set Scale...` waits on and whose spelling would swallow
     #: this row if it appeared here. `mechanism_named` takes the first pattern that matches
@@ -2106,11 +2199,26 @@ class GenericDialog:
         Two things worth keeping straight. **The order is Windows'** — OK, then No,
         then Cancel, then Help (`:1533-1538`); every other platform reverses it, and
         ADR 0001 pins this arm. And `gridwidth` is `addToSameRowCalled ? REMAINDER :
-        2` (`:1551`), so this dialog's panel spans **2** and not `REMAINDER`. The
-        distinction is invisible here — a 2-column grid makes them the same span —
-        and `REMAINDER` really does appear on **four** rows of the Import-Image-Sequence
+        2` (`:1551`).
+
+        ~~*"so this dialog's panel spans **2** and not `REMAINDER`. The distinction is
+        invisible here — a 2-column grid makes them the same span"*~~ — true of every
+        dialog measured before [#525](https://github.com/aseeber/PyFiji/issues/525) and
+        false of the two it built. `addToSameRowCalled` is set by *any* call to
+        `addToSameRow` and never cleared, so `Image ▸ Properties...` — which calls it three
+        times, none of them near the buttons — gets a **four**-column grid and a button row
+        spanning all four, where `2` would have left the row ending under the first unit
+        field. `REMAINDER` also appears on **four** rows of the Import-Image-Sequence
         dialog: `add_string_field` puts it on `Dir:` and `Filter:`, and `add_message` on
         both hints.
+
+        `:1545-1549` is the *other* flag, and it is the one no row reaches: a dialog that
+        ends with a bare `addToSameRow()` puts its buttons beside the last component
+        instead of under them. `showDialog:1508` clears the flag three statements earlier
+        on every path, so the only way to arrive here with it set is to write the flag
+        between those two lines — which is to say, never. Transcribed because the `else`
+        arm's `gridy++` is what every measured dialog takes and the pair reads as a
+        coin-toss without it.
 
         **Help is what `helpURL != null` decides** (`:1528`), and it lands *last* on
         this platform. The measured Import dialog's row is 156 px against the
@@ -2127,14 +2235,19 @@ class GenericDialog:
         carries a bar this plugin drew, so the same row builds a two-button dialog and a
         three-button one depending on what is on screen.
         """
-        self._gridy += 1                                            # :1548
+        if self.same_row:                                            # :1545-1546
+            gridx = RELATIVE
+        else:                                                        # :1547-1549
+            gridx = 0
+            self._gridy += 1                                         # :1548
         labels = [self.ok_label]                                     # :1533-1538
         if self.no_label is not None:                                # :1522-1525
             labels.append(self.no_label)
         labels.append(CANCEL_LABEL)
         if self.help_url is not None:                                # :1528, :1537
             labels.append(HELP_LABEL)
-        panel = Cell("Panel", gridx=0, gridy=self._gridy, gridwidth=2,
+        panel = Cell("Panel", gridx=gridx, gridy=self._gridy,
+                     gridwidth=REMAINDER if self.same_row_called else 2,   # :1551
                      anchor=EAST, insets=(15, 0, 0, 0),             # :1550-1552
                      hgap=BUTTON_HGAP, align=CENTER,                # :1516
                      children=[Cell("Button", 0, 0, 1, WEST, (0, 0, 0, 0), text=s)
@@ -2212,6 +2325,13 @@ class GenericDialog:
         depends on where the reset is.
         """
         self.show_dialog_called = True                               # :1507
+        # `:1508`, and it is **above** the macro branch rather than inside the showing one:
+        # a dialog whose last `add*` was preceded by `addToSameRow()` that nothing consumed
+        # leaves the flag set, and ij1 clears it here so the button row at `:1545` reads
+        # `false`. Observable from the macro arm too, where nothing is laid out at all,
+        # because the object outlives `showDialog` — `PlugInFilterRunner`'s preview keeps
+        # it and `dispose` reads its fields again.
+        self.same_row = False                                        # :1508
         if self.macro:                                               # :1509-1512
             self.dispose()                                           # :1510
             return

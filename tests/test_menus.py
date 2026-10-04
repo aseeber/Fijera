@@ -3269,20 +3269,30 @@ BATCH_ROWS_340 = (len(batch_measure.MENU_GAPS)
 #: submenu term at all. That is what makes the four rows four strangers — the ticket's own
 #: finding, and the reason nothing about one of them predicts another.
 #:
-#: **The one refusal is the row with the least arithmetic behind it**, which is the term's
-#: second finding and the one a reader should distrust a line-count reading over.
+#: ~~*"The one refusal is the row with the least arithmetic behind it ...
 #: `ij.plugin.Straightener` is 260 lines and runs; `ij.plugin.RoiEnlarger` is 277 and is the
 #: gap, because its measured click never reaches the eight lines that decide its cell —
 #: `showDialog:69` asks for `GenericDialog.addToSameRow` first. One name to the mechanism
-#: vocabulary, where #340's four rows cost two and #331's four cost none.
-SELECTION_ROWS_314 = (len(roi_enlarger.MENU_GAPS)
+#: vocabulary."*~~ — [#525](https://github.com/aseeber/PyFiji/issues/525) built the widget
+#: and this term became **4 of 4 running**, the first of the seven submenu terms to come out
+#: whole. The name it cost the vocabulary left with it.
+#:
+#: **So the term loses its `_RUN` partner and keeps its shape**, which is the thing to get
+#: right rather than tidy: `SELECTION_ROWS_314` is still four `len()`s over four files, and
+#: the one that changed is `roi_enlarger`'s — `MENU_GAPS` to `MENU_ROWS`. A term rewritten as
+#: a literal `4` would have stopped noticing a fifth row arriving in this submenu, which is
+#: what every `len()` in this block is for.
+SELECTION_ROWS_314 = (len(roi_enlarger.MENU_ROWS)
                       + len(roi_scaler.MENU_ROWS)
                       + len(specify_roi.MENU_ROWS)
                       + len(straightener.MENU_ROWS))
 
-#: The three of those four that run, spelled as the same three `len()`s so that a label
-#: moving out of the gap changes this and not `SELECTION_ROWS_314`.
-SELECTION_ROWS_314_RUN = (len(roi_scaler.MENU_ROWS)
+#: ~~The three of those four that run~~ — all four, since #525, and the constant stays
+#: because `counted["runs"]` is what reads it: the four `len()`s are now the same four, so
+#: a label leaving `MENU_ROWS` for a gap table moves this and `SELECTION_ROWS_314` together
+#: where it used to move only one of them.
+SELECTION_ROWS_314_RUN = (len(roi_enlarger.MENU_ROWS)
+                          + len(roi_scaler.MENU_ROWS)
                           + len(specify_roi.MENU_ROWS)
                           + len(straightener.MENU_ROWS))
 
@@ -4993,7 +5003,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `Image ▸ Show Info...` are different classes that happen
                                   # to share a submenu, which is what the submenu x tier
                                   # ticket unit is for.
-                                  - len(image_properties.MENU_GAPS)
+                                  #
+                                  # **The first of the two spells `MENU_ROWS` as of
+                                  # [#525](https://github.com/aseeber/PyFiji/issues/525)**,
+                                  # which built `GenericDialog.addToSameRow` and moved
+                                  # `Properties...` to `runs`. The term stays a subtraction
+                                  # of the same size and the row is added back under `runs`
+                                  # below, so this line is where #319's pair stops being a
+                                  # pair: two modules of one row each, and now two *buckets*
+                                  # as well.
+                                  - len(image_properties.MENU_ROWS)
                                   - len(image_info.MENU_GAPS)
                                   # [#380](https://github.com/aseeber/PyFiji/issues/380)'s
                                   # three, and they are one module of three rows — the
@@ -7214,6 +7233,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # arm of — `images_to_stack`'s reason exactly — and what the
                                # module refuses now is nothing: #509 deleted its last raise.
                                + len(stack_inserter.MENU_ROWS)
+                               # **`+ len(image_properties.MENU_ROWS)` as of
+                               # [#525](https://github.com/aseeber/PyFiji/issues/525)**, one
+                               # row, and its pair `Edit ▸ Selection ▸ Enlarge...` has **no
+                               # term of its own**: `SELECTION_ROWS_314_RUN` above went three
+                               # to four when `roi_enlarger` moved from `MENU_GAPS` to
+                               # `MENU_ROWS`, so one of the two rows this ticket landed is
+                               # invisible in this arithmetic and the other needs a line.
+                               # That is #352's finding from the opposite side — there a row
+                               # crossing inside an already-counted *class* was invisible,
+                               # here it is a row crossing inside an already-counted
+                               # *submenu term*.
+                               #
+                               # `UNBUILT_ARMS` is untouched: `Menus.java:174` registers the
+                               # bare class name, so there is no argument to have an unbuilt
+                               # arm of, and what the class still refuses — `textValueChanged`
+                               # and the `Global` checkbox's three statements — it refuses
+                               # **inside a built row**, which is `Add Selection...`'s point
+                               # for the umpteenth time.
+                               + len(image_properties.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8590,7 +8628,22 @@ BACKLOG_GROUPS = 42
 #: `BACKLOG_GROUPS` does not move: `Plugins ▸ Shortcuts @ invariant` still holds
 #: `Remove Shortcut...`, which waits on `Menus.uninstallPlugin` and was never the install
 #: row's other half.
-BACKLOG_ROWS = 125
+#: **125 -> 123 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, two rows:
+#: `Edit > Selection > Enlarge...` and `Image > Properties...`. Two rows, two labels, two
+#: classes, **one mechanism** — `GenericDialog.addToSameRow`, built — which is #515's shape
+#: one level up: there the pair shared a class and a method, here they share only a widget of
+#: a third class neither of them is. So the strongest form of *"these two will land
+#: together"* is not shared code at all; it is a shared refusal **sentence**, which is what
+#: `generic_dialog`'s constant was and why both modules took it by reference rather than
+#: copying its words.
+#:
+#: `BACKLOG_GROUPS` does not move, and the reason is different for each row:
+#: `Image @ invariant` keeps `Show Info...`, and `Edit > Selection @ invariant` keeps the
+#: **twenty** `ij.plugin.Selection` rows that were never this ticket's. The second one is the
+#: interesting half, because `TICKETS_BY_SUBMENU` *does* fall — a backlog group is keyed by
+#: submenu and tier alone, where a ticket key sends a `spanning` class to its own key first.
+#: The same twenty rows therefore keep the group alive and keep the submenu ticket empty.
+BACKLOG_ROWS = 123
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9706,9 +9759,24 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: twelve, on the same commit, and only the first moves this count. The unit is the class and
 #: not the work, which is #142's whole claim and the first time one commit has shown both
 #: sides of it.
-TICKETS = 46
+#: **46 -> 45 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, and this time it
+#: is `_BY_SUBMENU` that moves — 20 -> 19, its **second** movement in twenty-five landings —
+#: while `_BY_CLASS` holds at 26. Two rows left the backlog and they were in two different
+#: ticket keys: `Image > Properties...` out of `Image @ invariant`, which keeps `Show
+#: Info...`, and `Edit > Selection > Enlarge...` out of `Edit > Selection @ invariant`,
+#: which had **nothing else**.
+#:
+#: **And `BACKLOG_GROUPS` does not move with it**, which is the pair this ledger has been
+#: waiting for. #482's entry above said a submenu ticket empties when *"its rows were the
+#: whole of a submenu's backlog at a tier"*; here the submenu's backlog at that tier is
+#: twenty-one rows and twenty of them are `ij.plugin.Selection`, which `ticket_key` sends to
+#: its own class key because the class is in `spanning`. So the **group** survives on rows
+#: the **ticket** never contained. A reader taking `BACKLOG_GROUPS` as an upper bound on
+#: `TICKETS_BY_SUBMENU` would be right about the number and wrong about why, and this is the
+#: first landing where the two come apart in that direction.
+TICKETS = 45
 TICKETS_BY_CLASS = 26
-TICKETS_BY_SUBMENU = 20
+TICKETS_BY_SUBMENU = 19
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -10295,7 +10363,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # these rivals disagree about**, and six rows landing produced two of them, so this entry
     # buys nothing and that is the finding: the rivals separate on *re-keying*, never on
     # emptying.
-    assert len(span_only) == 39
+    #
+    # **39 -> 38 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one key, against
+    # a chosen rule that also falls by one — so this clause buys nothing again, for the
+    # *emptying* reason the entry above names rather than the re-keying one. Two rows left and
+    # only one of them touches either rule: `Image > Properties...` falls out of an
+    # `Image @ invariant` key that `Show Info...` keeps, and
+    # `Edit > Selection > Enlarge...` empties `Edit > Selection @ invariant` under **both**
+    # rules at once, because `ij.plugin.RoiEnlarger` has one row and spans nothing. A class
+    # that never spanned and never measured is invisible to the question these rivals
+    # disagree about in the sharpest possible way: it was keyed by submenu under either.
+    assert len(span_only) == 38
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -11145,8 +11223,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # losing a row — is absent here, and the agreement is evidence about the event rather
     # than about the rules: these two numbers coincide whenever the landing is on a class
     # that sits in one submenu, which is most of them.
+    # **(45, 6) -> (44, 6) with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one
+    # key and **no** pair, against the first rival's one and no pair — the two rivals agreeing
+    # a second time running, and for the same reason as the entry above: neither
+    # `ij.plugin.RoiEnlarger` nor `ij.plugin.filter.ImageProperties` is in `spanning`, so both
+    # rivals key both rows by submenu exactly as the chosen rule does.
+    #
+    # The residual *pair* count holding at 6 is the half worth stating. `Enlarge...` empties
+    # `Edit > Selection @ invariant` under every rule here, so it contributes no pairing
+    # anywhere; `Properties...` leaves `Image @ invariant` with `Show Info...` alone, and a
+    # key of one row has no internal pairs. **A landing can take a key out and change no
+    # pairing at all**, which the entries above have shown for the chosen rule and not yet
+    # for this one.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (45, 6)
+                 else (r["submenu"], r["tier"])) == (44, 6)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

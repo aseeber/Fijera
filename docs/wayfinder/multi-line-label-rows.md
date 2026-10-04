@@ -248,6 +248,29 @@ their filings are *unverified* rather than wrong: whether `addPanel` and `addTex
 are fixed, and fixing them belongs to whoever pays those mechanisms. What is settled is that
 nobody can claim the eleven were checked — three of them were not, and now the tree says so.
 
+### All three defects are fixed as of [#525](https://github.com/aseeber/PyFiji/issues/525)
+
+The paragraph above is the ticket that found them and this is the one that paid them. All
+three of #507's readings held, and the third was the sharpest:
+
+* `scale_dialog.py` returns `DOES_ALL + NO_CHANGES` and `calibrator.py` returns
+  `DOES_ALL - DOES_RGB + NO_CHANGES`, both imported from `ij1/plugin_filter.py`.
+  `tests/test_plugin_filter_flags.py` is the derivation that would have caught them: it
+  parses every `setup(String, ImagePlus)` out of the pinned ij1 tree, folds the ones whose
+  `return` is a constant flag word, folds the port's side in the port's own namespace, and
+  compares. Ten pairs fold on both sides today and the two defects were two of them.
+* `ImageProperties.run` now takes `PlugInFilterRunner`'s signature. #507 could only see that
+  from a probe; #525 landed the row, so a click reaches the runner and the suite reaches the
+  call.
+
+**`addToSameRow` is also paid**, so the two rows filed against it — `Enlarge...` and
+`Properties...` — both run, and the table above loses two of its eleven. The other nine
+stand, and the re-reading this section asked for is now available for the one row whose
+filing the defect was hiding: with its flag word right, `Set Scale...` reaches its dialog and
+stops at `gd.addPanel` exactly where `batch_converter.PANEL_ABSENT` says, and `Calibrate...`
+reaches `gd.addTextAreas` at `showDialog:98`. **Both filings were correct**, which is worth
+recording because the honest position for one ticket was that nobody knew.
+
 ---
 
 ## 7. What the ruling cost, counted where it is counted
