@@ -560,10 +560,20 @@ def test_add_text_areas_refuses_rather_than_drawing_an_unmeasured_widget():
     assert "addTextAreas" in str(caught.value)
 
 
-def test_the_two_refusals_of_the_dialog_are_the_two_widget_kinds_it_cannot_place():
-    """`add_to_same_row` is about *where* a component goes and `add_text_areas` about *what*
-    it is; #314's entry in `port_barrier` is where the pair is argued."""
-    assert "addToSameRow" in GenericDialog.SAME_ROW_ABSENT
+def test_the_dialogs_surviving_refusal_is_the_widget_kind_and_not_the_placement():
+    """~~*"The two refusals of the dialog are the two widget kinds it cannot place.
+    `add_to_same_row` is about* where *a component goes and `add_text_areas` about* what *it
+    is; #314's entry in `port_barrier` is where the pair is argued."*~~ —
+    [#525](https://github.com/aseeber/PyFiji/issues/525) built the first of the two, and the
+    pair coming apart is what settled the argument: *where* was `GridBagConstraints`
+    arithmetic inside `ij.gui.GenericDialog`, and *what* is a `java.awt.TextArea` with no
+    row in `docs/wayfinder/awt-peer-metrics.tsv`. Only the second needs a measurement.
+
+    The last assertion is the one the disjointness rule needs and it is now stronger than it
+    was: a retired name is one `command_survey.mechanism_named` has no pattern for at all,
+    so a sentence quoting it would file the row under nothing.
+    """
+    assert not hasattr(GenericDialog, "SAME_ROW_ABSENT")
     assert "addTextAreas" in GenericDialog.TEXT_AREAS_ABSENT
     assert "addToSameRow" not in GenericDialog.TEXT_AREAS_ABSENT
 

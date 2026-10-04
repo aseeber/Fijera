@@ -419,7 +419,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # for the tenth time, and this one could not have touched them under any reading either:
     # the two names are `Image > Overlay` and `Process > Math`, and what these three wait on
     # is a `PlugInFrame` window.
-    assert len(cs.MECHANISM_NAMES) == 35
+    # **35 -> 34 with [#525](https://github.com/aseeber/PyFiji/issues/525)**:
+    # `GenericDialog.addToSameRow` retired by **building** it, two labels at once. Still none
+    # of this submenu's three, for the **eleventh** time, and this is the first entry in the
+    # streak where the reason is not *a different menu*: `ij.gui.GenericDialog` is the class
+    # `Curve Fitting...` and `ROI Manager...` would both eventually reach, and what stops
+    # them is a `PlugInFrame` window that is nowhere near a dialog widget. The streak has
+    # survived a name leaving from the very class these three would meet.
+    assert len(cs.MECHANISM_NAMES) == 34
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

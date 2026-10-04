@@ -1,9 +1,10 @@
 """TRANSCRIPTION — ij/plugin/RoiEnlarger.java, `Edit ▸ Selection ▸ Enlarge...`.
 
-277 lines, one row, and **the row refuses three statements into its dialog** while the
-arithmetic its measured cell grades is built and driven from
-`tests/test_roi_enlarger.py`. For [#314](https://github.com/aseeber/PyFiji/issues/314);
-findings in `docs/wayfinder/selection-rows.md`.
+277 lines, one row, and **the row runs** as of
+[#525](https://github.com/aseeber/PyFiji/issues/525) — it refused three statements into its
+dialog from [#314](https://github.com/aseeber/PyFiji/issues/314) until then, while the
+arithmetic its measured cell grades was built and driven from `tests/test_roi_enlarger.py`.
+Findings in `docs/wayfinder/selection-rows.md`.
 
     Edit ▸ Selection ▸ Enlarge...    ij.plugin.RoiEnlarger    IJ_Props.txt:87 selection18
 
@@ -27,22 +28,28 @@ both dispatch a rectangle or an oval to the same eight lines before they reach i
 `255` in the name is a range, not a route: `run:35` picks `enlarge255` for any distance
 under 256 because `toEDM` writes a byte.
 
-WHY THE ROW REFUSES, AND WHY IT IS NOT THE ARITHMETIC
-=====================================================
+WHY THE ROW USED TO REFUSE, AND WHAT PAYING IT COST
+===================================================
 `showDialog:69` is `gd.addToSameRow()` — the units label goes *beside* the *Enlarge by*
-field rather than under it — and `ij1/generic_dialog.py` has named `addToSameRow` as an
-absence since #37. It is two booleans in ij1 and fifteen readers, and what they decide is
-`gridx`, `gridy`, whether the row's insets are recomputed, and whether the button row spans
-(`GenericDialog.java:1551`). PyFiji's `arrange_grid` is measured against real AWT dialogs
-and **no dialog this repository has measured puts two components on one row**, so a
-transcription of the flags would be a layout with nothing behind it that still draws.
-`generic_dialog.SAME_ROW_ABSENT` is the sentence and `MENU_GAPS` below is where the row
-says it.
+field rather than under it — and `ij1/generic_dialog.py` named `addToSameRow` as an absence
+from #37 to #525. The argument that kept it there was this: *"PyFiji's `arrange_grid` is
+measured against real AWT dialogs and no dialog this repository has measured puts two
+components on one row, so a transcription of the flags would be a layout with nothing
+behind it that still draws."*
 
-**The refusal is at `:69` and the first three statements of that dialog are built**, which
-is what makes the queue's promise real here: `new GenericDialog`, `addNumericField`, and
-the `getDecimalPlaces` arithmetic that decides how many decimals the field shows are all
-transcribed below the raise.
+**That was right about the picture and wrong about the price.** The flags decide `gridx`,
+`gridy`, whether the row's insets are recomputed, and whether the button row spans
+(`GenericDialog.java:1551`), and all four are arithmetic *inside `GenericDialog`* — ten
+statements of `GridBagConstraints`, not a peer. What `arrange_grid` was actually missing
+was one constant: it counted two columns because that is all any dialog had ever needed,
+and this one needs three. `generic_dialog.column_count` is that derivation, and the
+measured dialogs it was written against all still come out at two.
+
+**What stays unmeasured is the picture, and it is said rather than assumed.** No committed
+reference has a drawn *Enlarge Selection*, so the three-column geometry below is ij1's
+rules applied to peers this project has measured and is not itself graded against a
+screenshot. The cell that *is* graded is the one at the top of this docstring, and it is
+the whole of what the row does.
 
 WHAT THE CELL'S TWO PREFERENCE KEYS ARE, AND WHICH WRITE THEY RECORD
 ====================================================================
@@ -77,18 +84,24 @@ the arm rather than at the row, because the row's measured cell is a rectangle a
 none of them.
 
 NOT TRANSCRIBED, each named where it is: `dialogItemChanged`'s live half (`:102-116`) —
-the *Pixel units* checkbox rewriting the numeric field through `TextField.setText` and
-`updateWarning` rewriting a `MultiLineLabel`, both of which want widgets a disposed macro
-dialog never built; `Recorder.recordCall` (`:42`), which is ij1's macro recorder and PyFiji
-has none; and `roi.getStroke()`/`setStroke` (`:168-169`, `:247-248`), which are
-`java.awt.BasicStroke` where PyFiji's `Roi` carries a width.
+`NO_EVENT_SOURCE` below, because the branch is guarded on `e.getSource()` and PyFiji
+delivers no event with a source; its *arithmetic* is `rescaled_field`, lifted out and
+tested on its own, so what is missing is the delivery and not the conversion;
+`Recorder.recordCall` (`:42`), which is ij1's macro recorder and PyFiji has none; and
+`roi.getStroke()`/`setStroke` (`:168-169`, `:247-248`), which are `java.awt.BasicStroke`
+where PyFiji's `Roi` carries a width.
+
+`updateWarning` (`:120-125`) is **transcribed** and is reachable only on a calibrated image
+whose x and y scales differ. Such an image also reaches `:80`'s `addMessage(" \\n ")`, whose
+newline makes it an `ij.gui.MultiLineLabel` — so the dialog stores its text and then cannot
+be laid out, which is `generic_dialog.layout`'s existing refusal and not a second one here.
 """
 from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import generic_dialog, prefs, roi as roi_module
-from pyfiji.ij1.ij import IJ
+from pyfiji.ij1 import generic_dialog, macro, prefs, roi as roi_module
+from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.image_plus import java_round_to_int
 from pyfiji.ij1.roi import OVAL, RECTANGLE
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -114,6 +127,53 @@ DISTANCE_MAP_ABSENT = (
     "Roi does not have. Below them the arm still wants a processor-level threshold and "
     "ij.plugin.filter.ThresholdToSelection, twice each. Only a selection that is neither a "
     "rectangle nor an oval, or any selection shrunk rather than grown, reaches it")
+
+
+#: `java.awt.Color.RED` — (255,0,0), the colour of the two-line warning at `:80`. Spelled
+#: here rather than taken from `generic_dialog.DARK_GRAY`'s neighbourhood because that
+#: module names the one colour *it* has a caller for, and this is the only row in the tree
+#: that asks for red.
+RED = (255, 0, 0)
+
+#: What `dialog_item_changed`'s live branch refuses with. **Not a `MENU_GAPS` entry**:
+#: `Enlarge...` runs, and declaring a mechanism here would put a name in
+#: `command_survey.MECHANISM_NAMES`' queue with no row behind it —
+#: `specify_roi.NO_EVENT_SOURCE`'s rule, and the sentence is deliberately its sibling
+#: rather than a second spelling of the same fact: the two refuse the same absence at two
+#: different widgets, and `mechanism_named` never sees either.
+NO_EVENT_SOURCE = (
+    "a dialog event with a source. RoiEnlarger.dialogItemChanged:102-116 is one branch "
+    "guarded on e.getSource()==usePixelsCbx, and it rewrites the Enlarge by field between "
+    "pixels and calibrated units when the box is ticked. ij.gui.GenericDialog delivers that "
+    "event from AWT's own itemStateChanged (GenericDialog.java:1808-1827); "
+    "generic_dialog.notify_listeners is transcribed and has no caller in ui/, so no PyFiji "
+    "dialog produces an event at all and the only listener call there is is "
+    "finalize_recording's, with None. rescaled_field below is the arithmetic the branch "
+    "would run, tested on its own")
+
+
+def rescaled_field(pixel_width: float, number: float, use_pixels: bool):
+    """`dialogItemChanged:103-112`'s arithmetic, without the event — `(text, decimals)`.
+
+    Lifted out of the branch `NO_EVENT_SOURCE` refuses, for the reason
+    `image_properties.duplicate_pixel_width` is lifted out of `textValueChanged`: the
+    conversion is a fact about the dialog and the delivery is a fact about the toolkit, and
+    only the second is missing. **The two directions are not inverses of each other in what
+    they print**: going to pixels divides and always shows `0` decimals, going to units
+    multiplies and asks `get_decimal_places` — so ticking the box and unticking it leaves
+    the field reading `15` where it started at `15.000`, on a pixel width of 0.001.
+
+    `IJ.d2s(n, 0)` is what makes the first direction whole, and it rounds rather than
+    truncating, so a distance of 15 units at a pixel width of 0.4 comes back as `38` and
+    not `37`.
+    """
+    decimal_places = 0                                            # :104
+    if use_pixels:                                                # :105
+        number /= pixel_width                                     # :106
+    else:                                                         # :107
+        number *= pixel_width                                     # :108
+        decimal_places = get_decimal_places(pixel_width, number)   # :109
+    return d2s(number, decimal_places), decimal_places             # :112
 
 
 def get_decimal_places(pixel_width: float, number: float) -> int:
@@ -350,7 +410,7 @@ class RoiEnlarger:
         # the whole `Recorder` bracket out. `enlarge_imp` above is the method it names.
 
     def show_dialog(self, imp, pixels: float):
-        """showDialog, RoiEnlarger.java:54-95 — **built to `:68` and refused at `:69`.**
+        """showDialog, RoiEnlarger.java:54-95 — **built whole since #525.**
 
         The six lines above the raise are the ones that decide what the field says, and
         they are a fork on the calibration rather than on the preference:
@@ -393,32 +453,126 @@ class RoiEnlarger:
         gd.add_numeric_field("Enlarge by", n, decimal_places)     # :67
         # `:68` — the trailing spaces are ij1's and are part of the label's width.
         units = (self.cal.get_units() + "       ") if scaled and not use_pixels else "pixels "
-        gd.add_to_same_row()                                      # :69, and it raises
-        # Below the raise, and left unwritten rather than written dead: the remaining eleven
-        # statements are `addMessage`, `getMessage`, an `addCheckbox` under `if (scaled)`,
-        # two `setInsets`, `addDialogListener`, `showDialog` and the four readers at
-        # `:88-94`. Every one of them is a call `ij1/generic_dialog.py` already has, which is
-        # what makes `addToSameRow` the whole of this row's shortfall.
-        #
-        # The line below cannot run and is not a placeholder: it names the invariant this
-        # method depends on, so a future `add_to_same_row` that returns instead of raising
-        # fails here rather than laying the dialog out one component short.
-        raise AssertionError(                                     # pragma: no cover
-            f"GenericDialog.add_to_same_row returned instead of raising, so the units "
-            f"label {units!r} has nowhere to go -- see roi_enlarger's docstring")
+        gd.add_to_same_row()                                      # :69
+        # `:70`'s own comment is *"just in case of a newline character, which would make it
+        # a MultiLineLabel"* — ij1 defending against exactly the absence `GenericDialog.layout`
+        # names, from the caller's side, four years before this port existed. A unit string
+        # with a newline in it is the only way `cal.getUnits()` could reach that branch, and
+        # this statement is what stops it.
+        gd.add_message(units.replace("\n", " "))                  # :70
+        self.units_label = gd.get_message()                       # :71
+        if scaled:                                                # :72
+            gd.set_insets(0, 20, 0)                               # :73
+            gd.add_checkbox("Pixel units", use_pixels)            # :74
+        gd.set_insets(10, 0, 0)                                   # :76
+        gd.add_message("Enter negative number to shrink",         # :77
+                       None, generic_dialog.DARK_GRAY)
+        if _xy_scale_different:                                   # :78
+            gd.set_insets(5, 0, 0)                                # :79
+            # `" \n "` — two spaces around a newline, which is a `MultiLineLabel` by
+            # `GenericDialog.java:793-794` and therefore a dialog `layout` refuses. So an
+            # image whose x and y scales differ reaches this row and cannot be *drawn*,
+            # while the macro arm — which never lays anything out — runs it to the end.
+            # The refusal is `generic_dialog`'s existing one and is not re-declared here.
+            gd.add_message(" \n ", None, RED)                     # :80
+        gd.add_dialog_listener(self)                              # :82
+        if _xy_scale_different and macro.get_options() is None:   # :83
+            self.update_warning(gd)                               # :84
+        gd.show_dialog()                                          # :85
+        if gd.was_canceled:                                       # :86
+            return float("nan")                                   # :87
+        n = gd.get_next_number()                                  # :88
+        if scaled:                                                # :89
+            use_pixels = gd.get_next_boolean()                    # :90
+        # `:91` — **the division is the one that is not the identity on a scaled image**:
+        # the field holds a distance in the calibration's units unless *Pixel units* is
+        # ticked, and `run:35` wants pixels. On both of ADR 0014's specimens `pixelWidth`
+        # is 1.0 and `usePixels` is the preference's `false`, so the whole of it is
+        # `15.0 / 1.0`.
+        pixels = n if use_pixels else n / pixel_width             # :91
+        self.default_distance = pixels                            # :92
+        self.default_use_pixels = use_pixels                      # :93
+        return pixels                                             # :94
+
+    def dialog_item_changed(self, gd, e):
+        """dialogItemChanged, RoiEnlarger.java:97-118 — the live field rewriter.
+
+        **Both readers run on every call and only the rewrite is conditional**, which is
+        ij1's own comment at `:101`: *"getNextBoolean also needed for macro recorded"*. The
+        counters have to be walked whether or not the event came from the checkbox, because
+        `GenericDialog.dispose` runs this once with a null event (`:1580`) and a listener
+        that read nothing would leave `nfIndex` at 0 for `showDialog:88`.
+
+        `getCheckboxes()` is `null` on an uncalibrated image — there is no *Pixel units* box
+        to add — so `:98-99` is a null test and not a convenience, and
+        `generic_dialog.get_checkboxes` returns `None` for exactly this caller.
+
+        **`:102-116` is refused by name rather than written as dead code**, which is
+        `ij1/specify_roi.py`'s treatment of the same shape: the branch is guarded on
+        `e.getSource()` and PyFiji produces no event with a source at all, so writing it
+        would be writing thirteen statements nothing can execute and nothing can grade.
+        `NO_EVENT_SOURCE` below is the sentence; `rescaled_field` above the class is the
+        arithmetic inside the branch, lifted out and tested on its own, which is what
+        `image_properties.duplicate_pixel_width` does with the same problem.
+
+        Returns `not gd.invalid_number`, so a field holding `"abc"` disables OK. ij1 writes
+        `!gd.invalidNumber()`, whose method *clears* the flag as it reads it; PyFiji reads
+        the attribute and leaves it set, which is this package's standing treatment of that
+        pair (`maximum_finder.dialog_item_changed:714` and eleven other call sites).
+        """
+        checkboxes = gd.get_checkboxes()                          # :98
+        _use_pixels_cbx = None if checkboxes is None else checkboxes[0]   # :99
+        _n = gd.get_next_number()                                 # :100
+        if self.cal.scaled():                                     # :101
+            gd.get_next_boolean()
+        if e is not None:                                         # :102
+            raise NotTranscribed(f"PyFiji has no {NO_EVENT_SOURCE}")
+        return not gd.invalid_number                              # :117
+
+    def update_warning(self, gd):
+        """updateWarning, RoiEnlarger.java:120-125 — the two-line red label's text.
+
+            MultiLineLabel warningLabel = (MultiLineLabel)gd.getMessage();
+            boolean showWarning = !usePixelsCbx.getState();
+            warningLabel.setText(showWarning ? "WARNING: ..." : " \\n ");
+
+        **Unreachable except on a calibrated image whose x and y scales differ**, which
+        neither of ADR 0014's specimens is, and on such an image the dialog cannot be laid
+        out at all — both strings this writes contain a newline, so `GenericDialog.layout`
+        refuses them as `ij.gui.MultiLineLabel`s. Transcribed rather than refused for two
+        reasons: the text is *stored* whether or not anything measures it, exactly as
+        `add_message` stores it (#167's split), and `show_dialog:84` calls this before
+        `showDialog` so a reader following that path would otherwise find a hole.
+
+        `gd.getMessage()` is the **last** message added, which is `:80`'s — the cast at
+        `:122` is ij1 asserting that, and it holds only because `:78`'s guard puts that
+        `addMessage` last on both paths that reach here.
+        """
+        use_pixels_cbx = gd.get_checkboxes()[0]                   # :121
+        warning_label = gd.get_message()                          # :122
+        show_warning = not use_pixels_cbx.state                   # :123
+        warning_label.text = (                                    # :124
+            "WARNING: x & y scales differ\nConversion to pixels uses x scale"
+            if show_warning else " \n ")
 
 
 # ---------------------------------------------------------------------------
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one row, and it names a mechanism rather than running.
+#: The one row, and it **runs** as of [#525](https://github.com/aseeber/PyFiji/issues/525).
 #:
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which `_register_module` reads as a module that
-#: registers a refusal and no command — `ij1/fft.py` declares both kinds and this one has
-#: only gaps. `RoiEnlarger` above is therefore constructed by `tests/test_roi_enlarger.py`
-#: and by nothing else until the mechanism lands, which is the day this dict empties and the
-#: two lines that replace it are `MENU_ROWS = {"Enlarge...": ""}` and `MENU_COMMAND`.
-MENU_GAPS = {
-    "Enlarge...": generic_dialog.GenericDialog.SAME_ROW_ABSENT,   # IJ_Props.txt:87
+#: ~~*"No `MENU_ROWS` and no `MENU_COMMAND` ... `RoiEnlarger` above is therefore constructed
+#: by `tests/test_roi_enlarger.py` and by nothing else until the mechanism lands, which is
+#: the day this dict empties and the two lines that replace it are
+#: `MENU_ROWS = {"Enlarge...": ""}` and `MENU_COMMAND`."*~~ — this is that day, and the two
+#: lines are the two the comment predicted, spelling for spelling.
+#:
+#: **No `BUILT_LABELS`**, which is `executer.is_built`'s `built is None` fallthrough: the
+#: declaration exists to separate the built labels of a module that registers several, and
+#: this module registers one.
+MENU_ROWS = {
+    "Enlarge...": "",                                             # IJ_Props.txt:87
 }
+
+MENU_COMMAND = RoiEnlarger

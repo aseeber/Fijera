@@ -1763,7 +1763,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # re-filed onto `a menu bar rebuilt and replaced after the build`: one entry out, one
     # entry in, `MECHANISM_NAMES` flat. Every other movement this block records has the two
     # numbers falling or rising together.
-    assert sum(counts) == len(live) == 83, (
+    #
+    # **83 -> 81 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, two labels on
+    # one name — `Edit ▸ Selection ▸ Enlarge...` and `Image ▸ Properties...`, both on
+    # `GenericDialog.addToSameRow`, both landing. Ordinary arithmetic, and the entry is here
+    # for what the *name* did rather than for the count: it left because a ticket re-read its
+    # own refusal sentence and found the sentence had priced an **arithmetic** as a
+    # **measurement**. The flags are ten statements of `GridBagConstraints` inside
+    # `ij.gui.GenericDialog`, a class this port already held two thousand lines of; what was
+    # really missing was `arrange_grid` counting its columns with a constant.
+    #
+    # So this is the third way a name can leave — after *paid* and *named nothing* — and it
+    # is neither: the name was real, the rows did wait on it, and it was **mis-priced**. The
+    # distinction a reader of this number wants is the one #518's entry drew: work done
+    # versus a sentence that was wrong. This is a third column, *work that was cheaper than
+    # its own refusal said*, and the only general test for it is whether the absent lines can
+    # be cited in ij1. For `addSlider`, `addTextAreas` and `addPanel`, still queued one
+    # mechanism over, they cannot — what is missing there is a **peer size** no reading of
+    # ij1 produces.
+    assert sum(counts) == len(live) == 81, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

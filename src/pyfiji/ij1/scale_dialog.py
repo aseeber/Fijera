@@ -73,6 +73,7 @@ import math
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import d2s
 from pyfiji.ij1.image_plus import java_double_string
+from pyfiji.ij1.plugin_filter import DOES_ALL, NO_CHANGES
 from pyfiji.ij1.roi import LINE, RECTANGLE
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -330,13 +331,38 @@ class ScaleDialog:
         that its statics survive; this class has none, which makes the call a habit rather
         than a requirement here. `ij1/ij.py` has no `register` and needs none — ADR 0019's
         provenance model keeps one module object per ij1 class for the process's life.
+
+        **This line said `return 0` from #302 to
+        [#525](https://github.com/aseeber/PyFiji/issues/525)**, with `:21` as its comment and
+        the Java three lines above it in this very docstring — a transcription of a statement
+        the method does not contain, carrying the citation of the one it does. It cost the
+        row more than a number: `0` clears `NO_IMAGE_REQUIRED`, so
+        `PlugInFilterRunner.check_image_plus:252` asks for a type bit, finds none set, and
+        calls `wrong_type` — and `wrong_type` builds its message out of the same flags, so
+        the box names **no** accepted type at all. The row therefore stopped at the runner
+        and never reached the `addPanel` its `MENU_GAPS` entry names. See
+        `tests/test_plugin_filter_flags.py` for the derivation that would have caught it.
         """
         self.imp = imp                                            # :19
         # `:20` — `IJ.register`, a class-loader pin with nothing to pin on this class.
-        return 0                                                  # :21, the flag word
+        return DOES_ALL + NO_CHANGES                              # :21
 
-    def run(self, ip):
+    def run(self, plane=None, *, roi=None, mask=None, snapshot=None):
         """ScaleDialog.run, ScaleDialog.java:24-120 — **the row, and it stops at `:71`.**
+
+        **The signature is `PlugInFilterRunner._call`'s and it was `run(self, ip)` until
+        [#525](https://github.com/aseeber/PyFiji/issues/525)**, which is the second half of
+        the defect that ticket fixed one method up. With `setup` returning `0` the runner
+        refused this row at its type gate and the call was never made; with the flag word
+        right the call *is* made, and `run(self, ip)` would have turned it into
+        `ScaleDialog.run() got an unexpected keyword argument 'roi'` — a `TypeError` that
+        `Executer.run`'s `catch (Throwable)` files as a log line. #518 found that shape on
+        `ij.plugin.filter.Analyzer` after landing the row; here both halves are fixed on the
+        same commit, so the row stops where its `MENU_GAPS` entry says it does and
+        `tests/test_analyze_rows.py` is what measures that rather than assuming it.
+
+        None of the four parameters is read: `NO_CHANGES` is set and this class writes a
+        calibration, never a pixel.
 
         `:29`'s `boolean global1 = imp.getGlobalCalibration()!=null;` is transcribed as the
         constant `False`, which is `straightener.py:30-37`'s reading of a test whose subject

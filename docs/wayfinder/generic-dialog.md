@@ -114,6 +114,14 @@ Import-Image-Sequence dialog and no row of this one** — so it belongs to
 grid, `REMAINDER` from `gridx=0` spans the same two columns) and load-bearing there, where
 it sits on *field* rows at column 1 and decides whether the field widens its column.
 
+**And the parenthesis above stopped being true with
+[#525](https://github.com/aseeber/PyFiji/issues/525)**: *"in a two-column grid, `REMAINDER`
+from `gridx=0` spans the same two columns"* holds only while the grid is two columns wide.
+`Image ▸ Properties...` calls `addToSameRow` three times and so needs **four**, and its
+button row takes the `REMAINDER` arm of `:1551` — the first dialog in this project to take
+either. `generic_dialog.column_count` is the derivation; [`same-row.md`](same-row.md) is the
+reading.
+
 ## Modality
 
 ADR 0009 left this open as *"where the AWT-to-Qt difference will be sharpest"*. It is
@@ -297,11 +305,14 @@ measured position is `1149,301` — an x that is exactly `(2560-262)//2` on the 
 desktop origin and a y that is not the screen centre, so the *rule* is unmeasured~~ —
 **settled by [#42](https://github.com/aseeber/PyFiji/issues/42): the vertical divisor is
 `4`, not `2`, so `301` is `(1392-187)/4` and the y was never trying to be the centre. See
-[`dialog-position.md`](dialog-position.md)**; `addToSameRow`, and therefore every `c.insets.left` mutation only it can observe;
+[`dialog-position.md`](dialog-position.md)**; ~~`addToSameRow`, and therefore every
+`c.insets.left` mutation only it can observe~~ — **built by
+[#525](https://github.com/aseeber/PyFiji/issues/525)**, together with the column count
+`arrange_grid` had been assuming; see [`same-row.md`](same-row.md);
 `MultiLineLabel`, for an `addMessage` whose text has a newline — a `Canvas` whose height is
-its own line count rather than a peer's; `enableYesNoCancel`'s `No` button; `setEchoChar`;
-sliders, radio buttons, text areas, checkbox groups, image panels, `addButton`,
-`addImageChoice`.
+its own line count rather than a peer's; ~~`enableYesNoCancel`'s `No` button~~ (#378);
+`setEchoChar`; sliders, radio buttons, text areas, ~~checkbox groups~~ (#378), image panels,
+`addButton`, `addImageChoice`.
 
 **`addPreviewCheckbox` and the listener chain left this list in
 [#106](https://github.com/aseeber/PyFiji/issues/106).** `addPreviewCheckbox` (both overloads,

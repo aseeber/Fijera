@@ -953,7 +953,17 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # not that less work was done: the retired name had been a bet (#315's *"the widest form
     # of that mechanism rather than the narrowest"*), and the bet came apart rather than
     # being paid whole.
-    assert len(live) == 83
+    # **83 -> 81 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, two rows on
+    # **one** name and a thirteenth consecutive landing this class is not in. **The
+    # vocabulary below falls by one**, which is the equal-in-proportion case: one name out,
+    # the two rows it served out with it, nothing re-filed. What is new is *why* the name
+    # was payable at all — #314's refusal sentence had priced an arithmetic as a
+    # measurement, and the ten statements it called unmeasurable were inside
+    # `ij.gui.GenericDialog`, a class this port already held two thousand lines of. So a
+    # fifth case joins the four above: **rows and vocabulary both fall, and the work was
+    # smaller than the entry claimed.** Nothing in either number says that either, and the
+    # only general test is whether the absent lines can be *cited* in ij1.
+    assert len(live) == 81
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1021,7 +1031,14 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # somebody read one statement of ij1 without the `if` above it, and nothing re-reads a
     # mechanism's prose once it is declared. `ImageMath.java:179` is a latch; that was true
     # from #307 and it took a ticket asking *is this faithful?* to look.
-    assert len(declared) == 35
+    # **35 -> 34 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one retired by
+    # building it (`GenericDialog.addToSameRow`, two labels at once). A fifth way of leaving,
+    # and it is the fourth one's neighbour: that entry was in the table because somebody read
+    # one statement of ij1 without the `if` above it, and this one was in it because somebody
+    # read a *consequence* (a layout nothing had measured) without asking where the lines
+    # that produce it live. Both are failures to re-read a mechanism's own prose, and this
+    # table has now lost an entry to each.
+    assert len(declared) == 34
 
 
 # ===========================================================================
@@ -1092,7 +1109,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # table lookup inside a `def` that keeps refusing for two other args. A row can leave the
     # mechanism queue and move this pin by zero.
     assert port_barrier.REFUSING_DEFS == 299
-    assert port_barrier.WHOLE_BODY_REFUSALS == 96
+    # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
+    # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
+    # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
+    # as a *branch* refusal. Two rows started running and the middle pin moved by zero, which
+    # is the #518 entry above from the other side: there a row left the queue adding nothing,
+    # here two rows left the queue and the port swapped one refusal for another.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 95
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1168,7 +1191,16 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # same `overlay_commands.py` file relation the last three entries record — and the other
     # row moved it by zero, because `image_math.py` names no absence in the shape that tool
     # reads and so none of its nineteen rows is in that population at all.
-    assert silent_arms.ROW_EXPOSURE == 168
+    # **168 -> 170 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, two rows,
+    # **rising on a landing** — and honestly so. `Enlarge...` and `Properties...` left
+    # `MENU_GAPS`, so `exposure['declared']` fell 66 -> 64 while `exposure['rows']` held at
+    # 234: each crossed from the *declared* half of a named-absence module to the undeclared
+    # half, and both modules still decline things their now-running rows can walk into
+    # (`roi_enlarger`'s distance-map routes, `image_properties`' `setGlobalCalibration`).
+    # With #515's zero this bounds the pin in both directions: a row leaving the queue can
+    # move it by 0 or by +1, and neither is progress or regression. **It does not track the
+    # queue**, which this ledger has now had to say three different ways.
+    assert silent_arms.ROW_EXPOSURE == 170
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

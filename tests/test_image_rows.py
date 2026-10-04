@@ -30,6 +30,7 @@ from pyfiji.ij1 import (analyzer, generic_dialog, gui, image_info, image_propert
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NeedsMechanism
 from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.plugin_filter import DOES_ALL, NO_CHANGES
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -77,35 +78,41 @@ def specimen_b():
 # --------------------------------------------------------------------------- the two rows
 
 
-def test_both_rows_are_registered_and_both_of_them_refuse():
-    """The ticket's criterion, asserted where a test can see it rather than only in
-    `destination_check`: each label is in the registry, under `NeedsMechanism`."""
-    for label in ("Properties...", "Show Info..."):
-        assert label in COMMANDS, label
-        assert COMMANDS[label][0] is NeedsMechanism, label
-        assert label in MECHANISM_GAPS, label
+def test_one_row_runs_now_and_the_other_still_refuses():
+    """~~*"The ticket's criterion ... each label is in the registry, under
+    `NeedsMechanism`"*~~ — half of it, since
+    [#525](https://github.com/aseeber/PyFiji/issues/525) built `GenericDialog.addToSameRow`
+    and `Properties...` became a `MENU_ROWS` entry. Both halves are still asserted, because
+    the pair is what this file is about: two rows of one menu that stopped for two unrelated
+    reasons, and only one of the two reasons has been paid."""
+    assert COMMANDS["Properties..."][0] is image_properties.ImageProperties
+    assert "Properties..." not in MECHANISM_GAPS
+    assert COMMANDS["Show Info..."][0] is NeedsMechanism
+    assert "Show Info..." in MECHANISM_GAPS
 
 
-def test_the_two_rows_name_two_different_mechanisms_and_neither_is_new():
-    """§0's table. Two rows, two stopping points, and **no new vocabulary** — which is the
-    ticket's whole shape: one row stops on the widget `Edit ▸ Selection ▸ Enlarge...` already
-    waits on, and the other on the window twenty-five labels already wait on."""
-    named = {label: MECHANISM_GAPS[label] for label in ("Properties...", "Show Info...")}
-    assert "addToSameRow" in named["Properties..."]
-    assert "non-image top-level window" in named["Show Info..."]
-    assert named["Properties..."] != named["Show Info..."]
-    # The first is `generic_dialog`'s own constant and not a second spelling of it, which is
-    # what keeps the row and the widget from drifting apart.
-    assert named["Properties..."] is GenericDialog.SAME_ROW_ABSENT
-    assert named["Show Info..."] is image_info.NOT_TRANSCRIBED_SENTENCE
+def test_the_row_that_still_refuses_names_the_window_and_not_the_widget():
+    """§0's table, with one line of it struck. The ticket's shape was **no new vocabulary** —
+    one row stopping on the widget `Edit ▸ Selection ▸ Enlarge...` already waited on, the
+    other on the window twenty-five labels already wait on — and that is exactly why the
+    first half could be paid by a ticket about neither row: the two labels on
+    `addToSameRow` were `Enlarge...` and this one, and they landed together."""
+    assert "non-image top-level window" in MECHANISM_GAPS["Show Info..."]
+    assert MECHANISM_GAPS["Show Info..."] is image_info.NOT_TRANSCRIBED_SENTENCE
+    assert not hasattr(GenericDialog, "SAME_ROW_ABSENT"), \
+        "the constant was deleted rather than kept struck -- dead vocabulary"
 
 
-def test_neither_refusal_sentence_quotes_the_other_mechanisms_name():
-    """#314's rule, which `command_survey.mechanism_named` enforces by first-match-wins. Both
-    sentences had a chance to break it: `ImageProperties`' dialog also calls `addMessage`, and
-    `ImageInfo`'s census names eight absences, any one of which could have been spelled in the
-    sentence instead of referred to."""
-    assert "non-image top-level window" not in MECHANISM_GAPS["Properties..."]
+def test_the_surviving_refusal_sentence_quotes_no_other_mechanisms_name():
+    """#314's rule, which `command_survey.mechanism_named` enforces by first-match-wins.
+    `ImageInfo`'s census names eight absences, any one of which could have been spelled in
+    the sentence instead of referred to.
+
+    `addToSameRow` stays in the forbidden list after #525 built it, and that is deliberate:
+    the rule is about *spelling another mechanism's name*, and a name that has retired is one
+    `mechanism_named` no longer has a pattern for — so a sentence mentioning it would now
+    file the row under nothing at all, which is worse than filing it under the wrong entry.
+    """
     for forbidden in ("addToSameRow", "addPanel", "MultiLineLabel", "displayed ResultsTable",
                       "ij.macro.Interpreter", "ij.io.FileOpener", "ij.gui.RoiProperties"):
         assert forbidden not in MECHANISM_GAPS["Show Info..."], forbidden
@@ -493,19 +500,69 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
 # ------------------------------------------------- Properties...: where the click stops
 
 
-def test_the_row_stops_on_the_seventh_dialog_call_and_the_widget_raises_it():
-    """§3. The raise comes out of `generic_dialog.add_to_same_row` rather than from this
-    module, which is the only arrangement in which the row and the widget cannot drift."""
-    plugin = image_properties.ImageProperties()
-    assert plugin.setup("", specimen_a()) == DOES_ALL + NO_CHANGES
-    with pytest.raises(NotTranscribed) as caught:
-        plugin.run()
-    assert str(caught.value) == f"PyFiji has no {GenericDialog.SAME_ROW_ABSENT}"
+@pytest.mark.parametrize("specimen", ["a", "b"])
+def test_the_row_runs_end_to_end_and_reproduces_its_empty_cell(specimen, monkeypatch):
+    """§3, and ~~*"the row stops on the seventh dialog call"*~~ — #525 built the widget.
+
+    `command-effects.tsv:165` records `after=-` and `obs=-` on both specimens, which is an
+    **invariance** and not a row that stopped: every write `apply_properties` makes writes
+    the value that was already there. That was asserted through `apply_properties` alone
+    before the widget landed; this drives the whole class, so the nineteen dialog calls, the
+    thirteen reads and the fixed point are one assertion.
+
+    **Driven through `executer.run` and not through the plugin**, which is #518's rule and
+    this class's own history: `ImageProperties.run` took `(self, ip=None)` where
+    `PlugInFilterRunner._call` passes `run(plane, roi=…, mask=…, snapshot=…)`, so every click
+    would have raised a `TypeError` into `Executer.run`'s `catch (Throwable)` and become a
+    log line. #507 measured exactly that from a probe and could not land it, because the
+    class was `MENU_GAPS`-only and no click reached the runner. A test that constructs the
+    plugin and calls `run` is not a test that the row runs.
+    """
+    import threading
+
+    from pyfiji.ij1 import executer
+    from pyfiji.ij1.window_manager import WindowManager
+
+    imp = specimen_a() if specimen == "a" else specimen_b()
+    before = imp.calibration.copy()
+    # **An empty cell cannot tell a working row from a row that returned at statement one**,
+    # which is this file's own §3 warning, so the fixed point is witnessed as well as
+    # asserted: the answers list `apply_properties` was handed is the dialog's thirteen
+    # reads, and a row that stopped anywhere above `:116` never produces one.
+    seen = []
+    real = image_properties.apply_properties
+    monkeypatch.setattr(image_properties, "apply_properties",
+                        lambda *a, **k: (seen.append(a[3]), real(*a, **k))[1])
+    WindowManager.set_temp_current_image(imp)
+    saved = threading.current_thread().name
+    threading.current_thread().name = "Run$_test_image_rows"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    # `IJ.logs` is module state and this file writes into it from `apply_properties`' own
+    # `IJ.error` arm, so the emptiness below is about *this* drive and not about the file.
+    IJ.logs.clear()
+    try:
+        executer.run("Properties...")
+    finally:
+        macro.set_options(None)
+        threading.current_thread().name = saved
+        WindowManager.set_temp_current_image(None)
+    assert IJ.logs == [], "Executer.run swallows a TypeError into the log"
+    assert len(seen) == 1 and len(seen[0]) == 13
+    assert seen[0][:3] == [1.0, float(imp.stack_size()), 1.0]
+    assert imp.calibration == before
+    assert (imp.n_channels, imp.n_slices, imp.n_frames) == (1, imp.stack_size(), 1)
 
 
-def test_the_six_calls_above_the_refusal_all_land():
-    """The finding §3 rests on: PyFiji builds every widget this dialog asks for and still
-    cannot place them. Driven by counting what the dialog holds when the raise arrives."""
+def test_the_nineteen_dialog_calls_all_land_and_the_last_three_ride_their_own_rows():
+    """~~*"PyFiji builds every widget this dialog asks for and still cannot place them"*~~ —
+    #525, and this is what *place* turned out to mean: four columns rather than two.
+
+    Three `addToSameRow` calls put the unit boxes beside pixel width, height and depth, so
+    the dialog's widest row is label, field, label, field — and
+    `generic_dialog.column_count` derives 4 where the constant it replaced said 2. The
+    button row is the other half: `addToSameRowCalled` is never cleared, so it takes
+    `GenericDialog.java:1551`'s `REMAINDER` arm for the first time in this tree.
+    """
     gd = GenericDialog("s.tif")
     gd.add_numeric_field("Channels (c):", 1, 0)
     gd.add_numeric_field("Slices (z):", 17, 0)
@@ -514,9 +571,55 @@ def test_the_six_calls_above_the_refusal_all_land():
     gd.add_message("Note: c*z*t must equal 17", None, generic_dialog.DARK_GRAY)
     gd.set_insets(15, 0, 0)
     gd.add_numeric_field("Pixel_width:", 1.0, 4, 9, None)
+    gd.add_to_same_row()
+    gd.add_string_field("_", "pixel", 5)
     assert len(gd.get_numeric_fields()) == 4
-    with pytest.raises(NotTranscribed):
-        gd.add_to_same_row()
+    assert generic_dialog.column_count(gd.cells) == 4
+    # The `"_"` label becomes `""` under the flag (`GenericDialog.java:266-267`), so the
+    # unit field rides beside the width field with no label of its own.
+    assert gd.cells[-2].text == ""
+    assert gd.cells[-1].gridy == gd.cells[-3].gridy
+    gd._add_buttons()
+    assert gd.cells[-1].gridwidth == generic_dialog.REMAINDER
+
+
+def test_properties_is_the_control_for_the_column_growth_raise_and_lays_out():
+    """`Enlarge...`, the other row #525 landed, reaches `arrange_grid`'s raise under both
+    text measurers. This one does not, and it refuses under the **zero-width** measurer
+    alone — so the two sit on opposite sides of that raise under opposite measurers, which
+    is the sharpest statement available that the verdict is a property of the text metric.
+
+    The zero-width overflow is 39 px against 38 on `setInsets(5, 20, 0)`'s `Global`
+    checkbox: #302's one-pixel margin, on the one measurer that is not a reading of any real
+    font. Pinned in the direction that fails when somebody fixes the growth pass.
+    """
+    def dialog():
+        gd = GenericDialog("s.tif")
+        gd.add_numeric_field("Channels (c):", 1, 0)
+        gd.add_numeric_field("Slices (z):", 17, 0)
+        gd.add_numeric_field("Frames (t):", 1, 0)
+        gd.set_insets(0, 5, 0)
+        gd.add_message("Note: c*z*t must equal 17", None, generic_dialog.DARK_GRAY)
+        gd.set_insets(15, 0, 0)
+        for label in ("Pixel_width:", "Pixel_height:", "Voxel_depth:"):
+            gd.add_numeric_field(label, 1.0, 4, 9, None)
+            gd.add_to_same_row()
+            gd.add_string_field("_", "pixel", 5)
+        gd.set_insets(10, 0, 5)
+        gd.add_string_field("Frame interval:", "0 sec")
+        gd.add_string_field("Origin (pixels):", "0,0,0")
+        gd.set_insets(5, 20, 0)
+        gd.add_checkbox("Invert Y coordinates", False)
+        gd.add_checkbox("Global", False)
+        gd._add_buttons()
+        return gd
+
+    assert dialog().layout(lambda s, font=None: 7 * len(s)) == (279, 351)
+    assert dialog().layout(lambda s, font=None: 12 * len(s)) == (424, 351)
+    assert generic_dialog.column_count(dialog().cells) == 4
+    with pytest.raises(NotTranscribed) as caught:
+        dialog().layout(lambda s, font=None: 0)
+    assert "needs 39px where they give 38px" in str(caught.value)
 
 
 def test_the_message_is_one_line_so_it_is_not_the_mechanism_the_neighbour_stops_on():
@@ -528,14 +631,25 @@ def test_the_message_is_one_line_so_it_is_not_the_mechanism_the_neighbour_stops_
     assert note == "Note: c*z*t must equal 17"
 
 
-def test_the_pending_state_is_everything_the_refusal_happened_with():
-    """`scale_dialog.ScaleDialog.pending`'s contract: the refusal has to happen with the state
-    ij1 would have, and a test cannot otherwise see that it did."""
+def test_the_pending_state_is_everything_the_dialog_was_seeded_with():
+    """`scale_dialog.ScaleDialog.pending`'s contract — ~~*"the refusal has to happen with the
+    state ij1 would have"*~~ and, since #525, the seeds a dialog nobody can draw was filled
+    from. The tuple outlived the refusal it was written for because it is still the only way
+    a test can read `digits_for`, `unit_fields`, `interval_string` and `origin_string`
+    together, in the state the row computed them in."""
+    import threading
+
     plugin = image_properties.ImageProperties()
     imp = specimen_a()
     plugin.setup("", imp)
-    with pytest.raises(NotTranscribed):
+    saved = threading.current_thread().name
+    threading.current_thread().name = "Run$_test_image_rows"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
         plugin.run()
+    finally:
+        macro.set_options(None)
+        threading.current_thread().name = saved
     (stack_size, channels, slices, frames, digits, xunit, interval, origin,
      unit_index, units_per_cm, cal_orig, global1, legacy, project) = plugin.pending
     assert (stack_size, channels, slices, frames) == (17, 1, 17, 1)
@@ -1022,31 +1136,48 @@ def test_each_of_the_three_counts_is_clamped_up_to_one():
 def test_the_macro_rewrite_replaces_the_threads_options_and_not_a_local():
     """`:39-45`. `Macro.setOptions` replaces the thread's entry, so `depth=` reaches
     `Slices (z):` and the rewrite outlives this method."""
+    import threading
+
+    saved = threading.current_thread().name
+    threading.current_thread().name = "Run$_test_image_rows"
     macro.set_options("path=/tmp/o.tif depth=17 interval=0.5")
     try:
         plugin = image_properties.ImageProperties()
         plugin.setup("", specimen_a())
-        with pytest.raises(NotTranscribed):
-            plugin.run()
+        plugin.run()
         options = macro.get_options()
         assert " slices=17" in options and " frame=0.5" in options
         assert "depth=" not in options and "interval=" not in options
     finally:
         macro.set_options(None)
+        threading.current_thread().name = saved
 
 
 def test_a_unit_key_in_the_options_takes_the_legacy_arm():
     """`:43-44`, which is the only reader of the original options string — the rewrite above
-    is tested against `options2` and this against `options`."""
+    is tested against `options2` and this against `options`.
+
+    **The legacy arm adds a field**, so it is the one case where the thirteen reads become
+    fourteen: `addStringField("Unit of length:", …)` at `:73` and `getNextString` at `:132`.
+    Driving the row rather than stopping at the seeds is what asserts the pair stays matched
+    — a rewrite that added the widget and not the read would shift every later string answer
+    by one, silently.
+    """
+    import threading
+
+    saved = threading.current_thread().name
+    threading.current_thread().name = "Run$_test_image_rows"
     macro.set_options("path=/tmp/o.tif unit=mm")
     try:
+        imp = specimen_a()
         plugin = image_properties.ImageProperties()
-        plugin.setup("", specimen_a())
-        with pytest.raises(NotTranscribed):
-            plugin.run()
+        plugin.setup("", imp)
+        plugin.run()
         assert plugin.pending[12] is True
+        assert imp.calibration.get_unit() == "mm"
     finally:
         macro.set_options(None)
+        threading.current_thread().name = saved
 
 
 # ------------------------------------------------------------ Calibration's three new methods
@@ -1119,13 +1250,22 @@ def test_set_time_unit_is_the_third_rule_of_three_and_does_no_sanitising():
 # ------------------------------------------------------------------------- the module pair
 
 
-def test_neither_module_declares_a_row_that_runs():
-    """Both are `MENU_GAPS`-only modules — `thread_lister` and `roi_enlarger` are the
-    precedent, and `executer._register_module` returns early for them."""
-    for module in (image_properties, image_info):
-        assert not hasattr(module, "MENU_ROWS")
-        assert not hasattr(module, "MENU_COMMAND")
-        assert len(module.MENU_GAPS) == 1
+def test_one_module_declares_a_row_that_runs_and_the_other_still_does_not():
+    """~~*"Neither module declares a row that runs. Both are `MENU_GAPS`-only modules —
+    `thread_lister` and `roi_enlarger` are the precedent"*~~ — and #525 moved **both** of
+    that sentence's examples at once, since `roi_enlarger` was the other row on the widget
+    `image_properties` waited for. `thread_lister` is the precedent that is left.
+
+    `executer._register_module`'s early return is what the two shapes are about, so the
+    assertion is on the declarations rather than on the registry: a module with `MENU_ROWS`
+    and `MENU_GAPS` for the *same* label is the invariant that forbids both.
+    """
+    assert set(image_properties.MENU_ROWS) == {"Properties..."}
+    assert image_properties.MENU_COMMAND is image_properties.ImageProperties
+    assert not hasattr(image_properties, "MENU_GAPS")
+    assert not hasattr(image_info, "MENU_ROWS")
+    assert not hasattr(image_info, "MENU_COMMAND")
+    assert len(image_info.MENU_GAPS) == 1
 
 
 def test_the_analyzer_and_the_two_modules_agree_about_where_update_y_lives():

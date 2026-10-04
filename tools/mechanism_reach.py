@@ -619,7 +619,18 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: records where a gap is and has no term at all for how big it is**, which is why the
 #: ranking this file feeds has to be read beside the mechanism's own ticket and never
 #: instead of it.
-DIGEST = "8f3a0de59fdec1758f41b1f8f3d75a974a24825d3382cfeec623fc21a447cb27"
+#:
+#: **[#525](https://github.com/aseeber/PyFiji/issues/525) is the smallest of these and the
+#: first where the departing entry's own measurement argued against it**: 34 mechanisms from
+#: 35, 6 rows out, 0 in, every survivor byte-identical, `git diff --numstat` reading `0 6`.
+#: One name left — `GenericDialog.addToSameRow`, built — and the comment that left with it
+#: had counted ten call sites in the pinned tree and read them as evidence of *narrowness*.
+#: They were also, every one of them, calls into `ij.gui.GenericDialog`, which is to say
+#: into a class this port had two thousand lines of. The reading this table cannot make is
+#: therefore sharper than *"how big is the gap"*: it cannot say whether the gap is on **our
+#: side of a seam or theirs**, and a one-member node on a method of a class the port already
+#: builds is the shape where that question is worth asking before a ticket is written.
+DIGEST = "0539b283b5f0ddf331e5e3b4cd7c3d736dbef89f928be08ed160efde4eba57a9"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1309,27 +1320,29 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "java.awt.print.PrinterJob": frozenset({
         ("ij.plugin.filter.Printer", "print"),                # Printer.java:69,83
     }),
-    # `Edit > Selection > Enlarge...`, [#314](https://github.com/aseeber/PyFiji/issues/314).
-    # **The other of the two names about where a widget goes, and the one with a real node**,
-    # which is worth saying beside the growth pass fifty lines up: that entry had to borrow
-    # `GenericDialog.addCheckbox` because `java.awt.GridBagLayout` is not ij1, and this one
-    # names the ij1 method that *is* the absence.
+    # ~~`GenericDialog.addToSameRow`~~ stood here from
+    # [#314](https://github.com/aseeber/PyFiji/issues/314) to
+    # [#525](https://github.com/aseeber/PyFiji/issues/525), a one-member node on
+    # `("ij.gui.GenericDialog", "addToSameRow")`. It left with its
+    # `command_survey.MECHANISM_NAMES` entry in the same commit, which is what the
+    # `vocabulary` clause below asks for in both directions.
     #
-    # Narrow by construction, like `enableYesNoCancel`: `addToSameRow` has **ten** call sites
-    # in the whole pinned tree outside `GenericDialog` itself, over six files, and exactly one
-    # of them is in a class that backs a row -- `RoiEnlarger.java:69`. The other nine are
-    # `PlotDialog` (3), `ImageProperties` (3), `RoiProperties`, `Functions` and
-    # `ResultsTableMacros`; `ij.gui.RoiProperties` is the one of those five that a backlog row
-    # already waits on, under `ij.gui.RoiProperties` above, so a walk that finds this call has
-    # found a dialog that really wants the flag and the population it can widen to is six.
-    "GenericDialog.addToSameRow": frozenset({
-        ("ij.gui.GenericDialog", "addToSameRow"),             # GenericDialog.java:1095
-    }),
+    # **Its own comment measured the thing that made it cheap to pay and read it the other
+    # way.** It said the flag has *"ten call sites in the whole pinned tree outside
+    # `GenericDialog` itself, over six files, and exactly one of them is in a class that
+    # backs a row"* -- offered as evidence that the node was *narrow*, i.e. that a walk
+    # finding this call had found a dialog that really wants the flag. True, and the same
+    # ten calls are the reason the mechanism was never a peer: every one of them is a call
+    # **into `ij.gui.GenericDialog`**, so the whole of what any of those six files needs is
+    # inside the one class this port had already transcribed. A site set records where a
+    # gap is; it cannot say whether the gap is a measurement or an arithmetic, and that is
+    # the question #525 found this entry had never been asked.
+    #
     # `Analyze > Calibrate...`, [#301](https://github.com/aseeber/PyFiji/issues/301). A real
-    # ij1 method, like `addToSameRow` above and unlike the growth pass it sits near in
+    # ij1 method, like `addToSameRow` was and unlike the growth pass it sits near in
     # `command_survey.MECHANISM_NAMES`.
     #
-    # **Narrow, and narrower than `addToSameRow`**: `grep -rn addTextAreas ij/` answers with
+    # **Narrow, and narrower than `addToSameRow` was**: `grep -rn addTextAreas ij/` answers with
     # the declaration at `GenericDialog.java:828`, `getNextText`'s two reads, and **three**
     # call sites — `Calibrator.java:98`, `Editor`'s macro-options dialog and
     # `ij.plugin.frame.Fitter`. One of the three is in a class that backs a menu row, which

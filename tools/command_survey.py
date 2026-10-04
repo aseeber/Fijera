@@ -1577,34 +1577,40 @@ MECHANISM_NAMES = (
     # *"this dialog would refuse twice over"* is the same shape, and #324's *"this entry's row
     # will not run the day this mechanism lands"* is the property both of these entries have.
     ("ij.gui.NonBlockingGenericDialog", r"NonBlockingGenericDialog"),
-    # [#314](https://github.com/aseeber/PyFiji/issues/314)'s **one**, over one of
-    # `Edit > Selection @ invariant`'s four rows -- and the reason it is only one is the
-    # ticket's finding: the other three are four distinct ij1 classes and none of the four
-    # stops in the same place. `Scale... ` and `Specify...` run, `Straighten...` is measured
-    # reaching a type guard and is therefore built, and this is the fourth.
+    # ~~`GenericDialog.addToSameRow`~~ was here from
+    # [#314](https://github.com/aseeber/PyFiji/issues/314) to
+    # [#525](https://github.com/aseeber/PyFiji/issues/525), and it is the **sixth** entry
+    # retired for being paid in full -- after `ij.io.SaveDialog`, `IJ.getDirectory's unbuilt
+    # arms`, `ij.gui.ImageWindow.close`, `ij.io.FileOpener` and `a processor-level threshold`.
+    # Both its labels ran in the same commit, `Edit > Selection > Enlarge...` and
+    # `Image > Properties...`, and neither re-filed.
     #
-    # **Named for the method, which is `GenericDialog.addSlider`'s precedent and for its
-    # reason**: `ij.gui.GenericDialog` is a class `ij1/generic_dialog.py` builds two thousand
-    # lines of, so naming the class would price the whole dialog at one row. `addToSameRow` is
-    # two assignments there and fifteen readers, and what they decide is where a component
-    # goes.
+    # **It is the first entry retired for being paid whose own sentence said why it could
+    # not be**, and the sentence is worth keeping because the shape of the error is general.
+    # It said: *"`arrange_grid` is measured against real AWT dialogs -- none of which, in
+    # this repository, puts two components on one row. That is why the answer is a refusal
+    # and not fifteen small branches: a layout nothing has seen still draws, and a dialog
+    # that draws wrongly is the false green ADR 0012 forbids."* Every clause of that is
+    # true. What it got wrong is **which** of the two tables a reader has to be able to
+    # check: the sentence priced the flags as an unmeasured *geometry*, and they are ten
+    # statements of `GridBagConstraints` arithmetic inside `ij.gui.GenericDialog` itself --
+    # citable, line for line, in a file this port already held two thousand lines of. The
+    # one thing that really was missing was `arrange_grid` counting its columns with a
+    # constant, and `generic_dialog.column_count` is the fix.
     #
-    # **The pair to read this against is `GridBagLayout's column-growth pass`**, because they
-    # are the two entries here named for *where a widget goes* rather than for a widget. That
-    # one is the width a spanning cell needs; this one is `gridx = RELATIVE` instead of
-    # `gridx = 0; gridy++`, plus a row whose insets are not recomputed, plus
-    # `showDialog:1551`'s button row spanning where it otherwise would not. Four geometry
-    # consequences, and `arrange_grid` is measured against real AWT dialogs -- none of which,
-    # in this repository, puts two components on one row. That is why the answer is a refusal
-    # and not fifteen small branches: a layout nothing has seen still draws, and a dialog that
-    # draws wrongly is the false green ADR 0012 forbids.
+    # **That makes the pair this entry was always read against come apart**, and the split
+    # is the ticket's finding. `GridBagLayout's column-growth pass` is still here, and it has
+    # to be: it distributes width among columns by a rule that lives in
+    # `java.awt.GridBagLayout` and nowhere in ij1, so there is no source to transcribe and
+    # six measured dialogs reach it. This one only ever looked like that because it sat next
+    # to it. **A mechanism named for a geometry is worth re-reading as a mechanism named for
+    # arithmetic**, and the test is whether the lines can be cited in ij1 -- for the three
+    # widget entries below (`addSlider`, `addTextAreas`, `addPanel`) they cannot, because
+    # what is absent there is a *peer size* that only `tools/awt_dialog_peers.js` can
+    # produce. Those three stay, and #525 is the ticket that drew the line between them.
     #
-    # **`mechanism_reach.SITES` has a node for it** -- `ij.gui.GenericDialog.addToSameRow` is
-    # a real ij1 method, where that pair's other half has to borrow `addCheckbox` because
-    # `java.awt.GridBagLayout` is not in ij1's class graph -- and #290's rule is what makes
-    # the node mandatory rather than tidy: a name here with no site there is a mechanism the
-    # ranking is blind to.
-    ("GenericDialog.addToSameRow", r"addToSameRow"),
+    # Its `mechanism_reach.SITES` node went with it in the same commit, which is what that
+    # tool's `vocabulary` clause asks for in both directions.
     # [#301](https://github.com/aseeber/PyFiji/issues/301)'s **two**, over two of
     # `Analyze @ invariant`'s four rows. **All four of that ticket's rows stop inside
     # `ij.gui.GenericDialog`**, on four different `add*` calls, and two of the four were

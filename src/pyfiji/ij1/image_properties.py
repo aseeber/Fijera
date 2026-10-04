@@ -15,21 +15,28 @@ is this ticket's neighbour one menu over.
 off `docs/wayfinder/command-effects.tsv`, the pinned 1.54p tree under `build/ij1src/`, and
 this package's own source.
 
-WHERE THE CLICK STOPS, AND WHY IT IS THE SEVENTH CALL AND NOT THE FIRST
-======================================================================
-`showDialog` makes nineteen calls on its `GenericDialog`. The first six land:
+WHERE THE CLICK USED TO STOP, AND WHAT THE SEVENTH CALL COST
+============================================================
+`showDialog` makes nineteen calls on its `GenericDialog`, and from
+[#319](https://github.com/aseeber/PyFiji/issues/319) to
+[#525](https://github.com/aseeber/PyFiji/issues/525) the first six landed and the seventh
+refused:
 
     :66-68   addNumericField("Channels (c):" / "Slices (z):" / "Frames (t):", n, 0)
     :69      setInsets(0, 5, 0)
     :70      addMessage("Note: c*z*t must equal N", null, Color.darkGray)
     :71      setInsets(15, 0, 0)
     :75      addNumericField("Pixel_width:", cal.pixelWidth, digits, 9, null)
-    :76      addToSameRow()                                            <-- the refusal
+    :76      addToSameRow()                                            <-- the wall, until #525
 
-`generic_dialog.GenericDialog.add_to_same_row` raises, and `MENU_GAPS` below carries that
-method's own `SAME_ROW_ABSENT` sentence rather than a second spelling of it. So `show_dialog`
-reaches the refusal by making the call ij1 makes, which is `roi_enlarger.show_dialog`'s
-arrangement and the only one in which the row and the widget cannot drift apart.
+**All nineteen land now**, and the other twelve were calls this package already had — which
+is what that arrangement was for: the row named the widget's own sentence rather than a copy,
+so when the widget landed there was one place to look and nothing to reconcile.
+
+**This dialog is the one that made `generic_dialog.arrange_grid` count its columns.** Three
+of its rows are *label, field, label, field* — each of pixel width, height and depth with its
+unit box beside it — so it is the first dialog in this tree that needs **four** columns, and
+the first whose button row takes `GenericDialog.java:1551`'s `REMAINDER` arm.
 
 **The message at `:70` is one line, which is why it is not `ij.gui.MultiLineLabel`.**
 `addMessage` builds a `MultiLineLabel` only for text containing a newline
@@ -41,15 +48,18 @@ THE PAIR WITH `ScaleDialog`, WHICH IS THE READING RATHER THAN A COINCIDENCE
 ==========================================================================
 Both classes are `ij.plugin.filter`, both write an `ij.measure.Calibration` out of a
 `GenericDialog`, both end with the same four statements — `setGlobalCalibration`, a repaint
-fork, `FileOpener.setShowConflictMessage`, a `Recorder` block — and **neither can draw**:
+fork, `FileOpener.setShowConflictMessage`, a `Recorder` block — and until #525 neither could
+draw:
 
     ScaleDialog       7 dialog calls, stops on the 5th   addPanel        (a component)
     ImageProperties  19 dialog calls, stops on the 7th   addToSameRow    (a flag)
 
-So the two are not one mechanism appearing twice. `addPanel` is a component `arrange_grid`
-has no cell kind for; `addToSameRow` is two booleans fifteen `add*` methods branch on. A
-reading that filed both under *"the dialog is unbuilt"* would have missed that PyFiji builds
-every widget `ImageProperties` asks for and still cannot place them.
+So the two are not one mechanism appearing twice, and **#525 is what cashed that reading**:
+one of the two rows runs and the other does not. `addPanel` is a component `arrange_grid`
+has no cell kind for, and its contents are widgets `BatchConverter` and `ScaleDialog`
+construct themselves; `addToSameRow` was two booleans this class's own layout engine could
+branch on. A reading that filed both under *"the dialog is unbuilt"* would have priced them
+alike and been wrong by one ticket.
 
 WHAT THE MEASURED CELL PROVES, AND WHAT IT DOES NOT
 ===================================================
@@ -738,10 +748,23 @@ class ImageProperties:
 
     def __init__(self):
         self.imp = None
-        #: What `show_dialog` had computed when it stopped — `scale_dialog.ScaleDialog`'s
-        #: `pending`, for the same reason: the refusal has to happen with the state ij1 would
-        #: have, and a test cannot otherwise see that it did.
+        #: What `show_dialog` had computed by the time it built its dialog —
+        #: `scale_dialog.ScaleDialog`'s `pending`, and it outlived the refusal it was written
+        #: for ([#525](https://github.com/aseeber/PyFiji/issues/525)): the seeds are still the
+        #: half of this dialog a test can grade without laying anything out, and
+        #: `tests/test_image_rows.py` reads them off here.
         self.pending = None
+        #: `:24`'s three `TextField` references and `:22-23`'s four saved values — all seven
+        #: read by `textValueChanged` alone, which has no event to arrive on here. Set by
+        #: `show_dialog` because a reader of that method has to be able to find them; `None`
+        #: until it runs, which is ij1's own initial state for all seven.
+        self.pixel_width_field = None                                 # :24
+        self.pixel_height_field = None                                # :24
+        self.pixel_depth_field = None                                 # :24
+        self.cal_unit = None                                          # :22
+        self.cal_pixel_width = None                                   # :23
+        self.cal_pixel_height = None                                  # :23
+        self.cal_pixel_depth = None                                   # :23
 
     def setup(self, arg, imp):
         """setup, ImageProperties.java:27-30 — stash the image, take both flags.
@@ -752,24 +775,44 @@ class ImageProperties:
         self.imp = imp                                                # :28
         return DOES_ALL + NO_CHANGES                                  # :29
 
-    def run(self, ip=None):
+    def run(self, plane=None, *, roi=None, mask=None, snapshot=None):
         """run(ImageProcessor), ImageProperties.java:32-34 — `showDialog(imp)` and nothing else.
 
-        The processor is never touched, which is what `NO_CHANGES` above declares.
+        The processor is never touched, which is what `NO_CHANGES` above declares, so all
+        four parameters are read by nothing and the method returns `None`.
+
+        **The signature is `PlugInFilterRunner`'s and it used to be `run(self, ip=None)`**,
+        which [#507](https://github.com/aseeber/PyFiji/issues/507) measured as
+        `ImageProperties.run() got an unexpected keyword argument 'roi'` by *registering* the
+        class a probe had to register itself — this module declared `MENU_GAPS` only, so no
+        click ever reached the runner and nothing in the suite could see it. #518 found the
+        identical defect on `ij.plugin.filter.Analyzer` the expensive way, by landing a row
+        whose every click became an `IJ.logs` entry inside `Executer.run`'s `catch
+        (Throwable)`. Fixed here **with** the landing rather than after it, which is why
+        `tests/test_image_rows.py` drives `executer.run` and not `plugin.run`: a test that
+        constructs the plugin and calls `run` is not a test that the row runs.
         """
         self.show_dialog(self.imp)                                    # :33
 
     def show_dialog(self, imp):
-        """showDialog, ImageProperties.java:36-223 — **built to `:75` and refused at `:76`.**
+        """showDialog, ImageProperties.java:36-223 — **whole since #525**, less the recorder.
 
-        The raise comes out of `generic_dialog.GenericDialog.add_to_same_row` rather than from
-        here, which is `roi_enlarger.show_dialog`'s arrangement: `MENU_GAPS` carries that
-        method's own sentence, so the row and the widget cannot drift apart.
+        ~~*"Built to `:75` and refused at `:76`. The raise comes out of
+        `generic_dialog.GenericDialog.add_to_same_row` ... `MENU_GAPS` carries that method's
+        own sentence, so the row and the widget cannot drift apart."*~~ —
+        [#525](https://github.com/aseeber/PyFiji/issues/525) built `addToSameRow`, and this
+        method is what it cost: nineteen dialog calls, of which the seventh was the wall and
+        the other eighteen were calls `ij1/generic_dialog.py` already had.
 
-        Everything above the raise is computed, because the seeds are the part of this dialog
-        a test can grade — `digits_for`, `unit_fields`, `interval_string` and `origin_string`
-        are each their own function for that reason, and `pending` is what a test reads them
-        back off.
+        **This dialog is the one that made `arrange_grid` count its columns.** Three of its
+        rows are *label, field, label, field* — `Pixel_width:` with its unit box beside it,
+        and the same for height and depth — so it needs **four** columns where every dialog
+        measured before it needed two, and `addToSameRowCalled` gives its button row
+        `REMAINDER` rather than `2` for the first time anywhere.
+
+        The seeds stay their own functions and `pending` stays filled, because they are still
+        the half of this dialog a test can grade without laying anything out — `digits_for`,
+        `unit_fields`, `interval_string` and `origin_string`.
 
         **The macro rewrite at `:39-45` happens before anything else, and it rewrites the
         caller's options rather than a local.** `Macro.setOptions` replaces the thread's entry,
@@ -803,7 +846,7 @@ class ImageProperties:
         frames = imp.n_frames                                         # :53
         global1 = False                                               # :54 — see the docstring
         digits = digits_for(cal)                                      # :56
-        xunit, _yunit_text, _zunit_text = unit_fields(cal)            # :57-59, :80, :83
+        xunit, yunit_text, zunit_text = unit_fields(cal)              # :57-59, :80, :83
         project = composite_projection(imp)                           # :60-64, dead in ij1
         # The refusal has to happen with the state ij1 would have, and every term of it is
         # here: the four the dialog below would have shown, the two `getNewScale` reads from
@@ -826,20 +869,70 @@ class ImageProperties:
         field_width = 9                                               # :74
         gd.add_numeric_field("Pixel_width:", cal.pixel_width,         # :75
                              digits, field_width, None)
-        gd.add_to_same_row()                                          # :76, and it raises
-        # Below the raise, and left unwritten rather than written dead: the remaining twelve
-        # dialog statements are the `addStringField("_", …, 5)` at `:77`, the height and depth
-        # pairs at `:78-83`, two `setInsets`, the frame-interval and origin fields at `:87`
-        # and `:95`, and the two `addCheckbox` calls at `:97-98`. Every one is a call
-        # `ij1/generic_dialog.py` already has, which is what makes `addToSameRow` the whole of
-        # this row's shortfall — and `apply_properties` above is everything past `showDialog`.
+        gd.add_to_same_row()                                          # :76
+        gd.add_string_field("_", xunit, 5)                            # :77
+        gd.add_numeric_field("Pixel_height:", cal.pixel_height,       # :78
+                             digits, field_width, None)
+        gd.add_to_same_row()                                          # :79
+        gd.add_string_field("_", yunit_text, 5)                      # :80
+        gd.add_numeric_field("Voxel_depth:", cal.pixel_depth,         # :81
+                             digits, field_width, None)
+        gd.add_to_same_row()                                          # :82
+        gd.add_string_field("_", zunit_text, 5)                      # :83
+        gd.set_insets(10, 0, 5)                                       # :84
+        gd.add_string_field("Frame interval:", interval_string(cal))  # :85-87
+        gd.add_string_field("Origin (pixels):",                       # :88-95
+                            origin_string(cal, imp.n_slices))
+        gd.set_insets(5, 20, 0)                                       # :96
+        gd.add_checkbox("Invert Y coordinates", cal.get_invert_y())   # :97
+        gd.add_checkbox("Global", global1)                            # :98
+        # `:99-111` hang a `TextListener` on all six numeric fields and all four string ones
+        # and keep three of the numeric ones in `pixelWidthField`/`pixelHeightField`/
+        # `pixelDepthField`. The listener is `textValueChanged`, which the class docstring
+        # names as unreachable here — `generic_dialog.notify_listeners` has no caller in
+        # `ui/` — so the three references are the whole of what a transcription can keep,
+        # and they are kept because a reader of that method has to be able to find them.
+        nfields = gd.get_numeric_fields()                             # :99
+        if nfields is not None:                                       # :100
+            self.pixel_width_field = nfields[3]                       # :101
+            self.pixel_height_field = nfields[4]                      # :102
+            self.pixel_depth_field = nfields[5]                       # :103
+        # `:112-115` — the four values `textValueChanged` compares against to decide whether
+        # the user has moved a field. Stored for the same reason.
+        self.cal_unit = cal.get_unit()                                # :112
+        self.cal_pixel_width = cal.pixel_width                        # :113
+        self.cal_pixel_height = cal.pixel_height                      # :114
+        self.cal_pixel_depth = cal.pixel_depth                        # :115
+        gd.show_dialog()                                              # :116
+        if gd.was_canceled:                                           # :117
+            return                                                    # :118
+        # **The thirteen reads in ij1's own order** — fourteen under `legacy_macro`, which is
+        # the one arm that adds a widget — and the order is `apply_properties`' contract and
+        # the reason its `answers` is positional rather than named. `getNextNumber` and
+        # `getNextString` walk two independent cursors, so the interleaving here is a fact
+        # about the *dialog's* field order and not about the sequence of calls: moving one
+        # `addStringField` above another silently swaps two answers, and a named mapping
+        # would hide that rather than break on it.
         #
-        # The line below cannot run and is not a placeholder: it names the invariant this
-        # method depends on, so a future `add_to_same_row` that returns instead of raising
-        # fails here rather than laying the dialog out three components short.
-        raise AssertionError(                                         # pragma: no cover
-            "GenericDialog.add_to_same_row returned instead of raising, so the unit field "
-            f"for {xunit!r} has nowhere to go -- see image_properties' docstring")
+        # `setSmartRecording` (`:171`, `:183`, `:185`) is not here: it gates `Recorder`, which
+        # `generic_dialog`'s docstring rules out whole, and it has no effect on any value read.
+        answers = [gd.get_next_number(), gd.get_next_number(),        # :119, :121
+                   gd.get_next_number()]                              # :123
+        if legacy_macro:                                              # :131
+            answers.append(gd.get_next_string())                      # :132
+        answers += [gd.get_next_number(), gd.get_next_string(),       # :133-134
+                    gd.get_next_number(), gd.get_next_string(),       # :135-136
+                    gd.get_next_number(), gd.get_next_string(),       # :137-138
+                    gd.get_next_string(),                             # :172
+                    gd.get_next_string(),                             # :184
+                    gd.get_next_boolean(),                            # :193
+                    gd.get_next_boolean()]                            # :194
+        # `:205-221`'s recorder block is the only consumer of the three flags this returns,
+        # and `IJ.recording()` is permanently false here — `generic_dialog`'s `Recorder`
+        # bracket. Returned by `apply_properties` rather than dropped there, so the day a
+        # `Recorder` arrives the values are already in hand.
+        apply_properties(imp, cal, cal_orig, answers,                 # :119-203
+                         global1=global1, legacy_macro=legacy_macro)
 
     def text_value_changed(self, event):
         """textValueChanged, ImageProperties.java:294-356 — the live field rewriter.
@@ -868,11 +961,20 @@ class ImageProperties:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one label this class answers, and it is a `MENU_GAPS` entry rather than a `MENU_ROWS`
-#: one: `MENU_ROWS` is the table of labels a click *runs*, and this one stops on the seventh
-#: call of its dialog. The value is `generic_dialog`'s own constant rather than a second
-#: spelling of it — `roi_enlarger.MENU_GAPS` is the other row on this mechanism and takes it
-#: the same way.
-MENU_GAPS = {
-    "Properties...": GenericDialog.SAME_ROW_ABSENT,   # Menus.java:174
+#: The one label this class answers, and it **runs** as of
+#: [#525](https://github.com/aseeber/PyFiji/issues/525).
+#:
+#: ~~*"a `MENU_GAPS` entry rather than a `MENU_ROWS` one: `MENU_ROWS` is the table of labels a
+#: click runs, and this one stops on the seventh call of its dialog. The value is
+#: `generic_dialog`'s own constant rather than a second spelling of it."*~~ — the borrowing
+#: is what made the swap one line: `roi_enlarger` was the other row on that constant and the
+#: two moved together, in the same commit, because neither had a sentence of its own to
+#: reconcile.
+#:
+#: **No `BUILT_LABELS`** — `executer.is_built`'s `built is None` fallthrough, for a module
+#: that registers one label.
+MENU_ROWS = {
+    "Properties...": "",                              # Menus.java:174
 }
+
+MENU_COMMAND = ImageProperties
