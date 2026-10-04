@@ -1437,7 +1437,32 @@ POPULATION_FLOOR = 412
 #: second half of that — a row leaving the queue and joining no blind spot. This is the
 #: first half: a row leaving the queue out of a module that is in the population and moving
 #: nothing, because it was on the declared side of it the whole time.
-ROW_EXPOSURE = 168
+#:
+#: **168 -> 170 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, +2 against a
+#: queue that fell by 2 — and it is the entry above, run backwards on the same arithmetic.
+#: `Edit ▸ Selection ▸ Enlarge...` and `Image ▸ Properties...` left `MENU_GAPS`, so
+#: `exposure['declared']` went 66 -> 64 while `exposure['rows']` held at **234**: both rows
+#: stayed on a named-absence module and simply crossed from the declared half to the
+#: undeclared one.
+#:
+#:     Enlarge...       roi_enlarger.py       still declines DISTANCE_MAP_ABSENT   +1
+#:     Properties...    image_properties.py   still declines GLOBAL_CALIBRATION_ABSENT, +1
+#:                                            setSmartRecording, the Recorder block
+#:
+#: **And here the rise is the honest reading rather than a measurement artefact**, which the
+#: #518 entry above warns is not always true. Both modules really do still name absences
+#: their now-running rows can walk into: `roi_enlarger`'s distance-map routes are reached by
+#: any selection that is not a rectangle or an oval, and `image_properties`'
+#: `setGlobalCalibration` is reached by ticking *Global*. A row that runs is not a row with
+#: no refusal in front of it, and this pin going **up** on a landing is what that sentence
+#: looks like as a number.
+#:
+#: The pair #515 and #525 therefore bound the relationship in both directions: a row can
+#: leave the queue and move this by 0 (declared side, module stays), or by +1 (declared
+#: side, and the row now sits undeclared on a module that still declines something). Neither
+#: is a regression and neither is progress. **This pin is not about the queue**, and it has
+#: now been written down three different ways.
+ROW_EXPOSURE = 170
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -277,6 +277,11 @@ and never reads it is exactly the kind that goes stale when a release moves.
   neither needs any new widget — `roi_enlarger`'s note is the reading, and
   `docs/wayfinder/awt-peer-metrics.tsv` plus `arrange_grid` are what would have to grow a notion
   of two components in one row.
+  **Paid by [#525](https://github.com/aseeber/PyFiji/issues/525), and the second half of that
+  sentence is where it was wrong.** `awt-peer-metrics.tsv` did not have to grow at all: the
+  components in a same-row are the ones it already measures, and what `arrange_grid` was
+  missing was the *column count*, which it had been taking from a constant. Both rows run.
+  See [`same-row.md`](same-row.md).
 - **`ImagePlus.setGlobalCalibration` is named and not built** (`image_properties.GLOBAL_CALIBRATION_ABSENT`),
   and with it `WindowManager.repaintImageWindows` and `FileOpener.setShowConflictMessage`. All
   three sit behind the *Global* checkbox of both this row and `Set Scale...`, so whichever ticket

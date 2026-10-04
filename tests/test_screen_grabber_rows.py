@@ -806,7 +806,16 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # vocabulary can also fall because a word was wrong. None of them this row's, for the
     # fifth time, and the fifth consecutive ticket to move the figure without touching
     # `java.awt.Robot`.
-    assert len(cs.MECHANISM_NAMES) == 35
+    # **35 -> 34 with [#525](https://github.com/aseeber/PyFiji/issues/525)**: one name built
+    # (`GenericDialog.addToSameRow`, two labels at once), which is the simplest shape again --
+    # but a *ninth* reading, because what made it payable was a re-read of its own refusal
+    # sentence rather than new work: #314 had priced ten statements of `GridBagConstraints`
+    # inside `ij.gui.GenericDialog` as an unmeasured layout. So a vocabulary can fall because
+    # a word was wrong (the eighth shape) **or** because a word was right about the gap and
+    # wrong about which side of the seam it was on. None of them this row's, for the sixth
+    # time, and the sixth consecutive ticket to move the figure without touching
+    # `java.awt.Robot`.
+    assert len(cs.MECHANISM_NAMES) == 34
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

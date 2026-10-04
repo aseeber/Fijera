@@ -78,6 +78,7 @@ from pyfiji.ij1 import curve_fitter
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import d2s
 from pyfiji.ij1.measurements import MAX_STANDARDS
+from pyfiji.ij1.plugin_filter import DOES_ALL, DOES_RGB, NO_CHANGES
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Calibrator.java:19-22` — the four choice labels this class owns, as opposed to the
@@ -259,13 +260,36 @@ class Calibrator:
         self.pending = None
 
     def setup(self, arg, imp):
-        """Calibrator.setup, Calibrator.java:48-51 — two statements and a flag word."""
-        self.imp = imp                                            # :49
-        return 0                                                  # :50
+        """Calibrator.setup, Calibrator.java:48-51 — two statements and a flag word.
 
-    def run(self, ip):
+            this.imp = imp;
+            return DOES_ALL-DOES_RGB+NO_CHANGES;
+
+        **`DOES_ALL-DOES_RGB` and not a sum of the four**, which is ij1's own idiom for
+        *everything except* and the reason `plugin_filter.DOES_ALL` is a sum rather than a
+        mask: subtracting a bit that is set is the same as clearing it only because no bit
+        appears twice.
+
+        The line said `return 0` from #301 to
+        [#525](https://github.com/aseeber/PyFiji/issues/525), with `:50` as its comment —
+        a flag word nobody had transcribed wearing the citation of the one that was there.
+        A zero clears `NO_IMAGE_REQUIRED` *and* every type bit, so the row stopped inside
+        `PlugInFilterRunner.check_image_plus` with a *wrong type* message naming no type,
+        rather than at the `addTextAreas` its `MENU_GAPS` entry names.
+        `tests/test_plugin_filter_flags.py` is the derivation that would have caught it.
+        """
+        self.imp = imp                                            # :49
+        return DOES_ALL - DOES_RGB + NO_CHANGES                   # :50
+
+    def run(self, plane=None, *, roi=None, mask=None, snapshot=None):
         """Calibrator.run, Calibrator.java:53-67 — **the row, and `show_dialog` is all of
         it.**
+
+        The signature is `PlugInFilterRunner._call`'s, for the reason
+        `scale_dialog.ScaleDialog.run` carries in full: it was `run(self, ip)` until
+        [#525](https://github.com/aseeber/PyFiji/issues/525), and a `setup` returning `0` is
+        what kept that from being observable — the runner refused the row at its type gate
+        and never made the call. None of the four parameters is read.
 
             global1 = imp.getGlobalCalibration()!=null;
             if (!showDialog(imp)) return;

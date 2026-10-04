@@ -1256,10 +1256,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # number is wrong and neither is about the ticket: the census is a candidate set keyed on
     # ij1's class names, and a port that models a class as a module is invisible to it going
     # in while its function names are load-bearing coming out.
-    assert census["built"] == 730, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **730 -> 732 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, `+2`, and both
+    # arrivals are flips rather than new methods: `GenericDialog.addToSameRow` was built, and
+    # `ImageProperties.showDialog` stopped reaching a raise through it. Every other method the
+    # ticket touched was already on one side or the other.
+    #
+    # **And three of its new functions are invisible here for the same reason the last three
+    # entries record.** `generic_dialog.column_count`, `roi_enlarger.rescaled_field` and
+    # `roi_enlarger.update_warning` -- the first two module functions where ij1 has a private
+    # method and a static, the third a real method of a class ij1 has, so only the third is
+    # even a candidate. This census is keyed on `(class, method)`; a port that models a class
+    # member as a module function is invisible to it going in.
+    assert census["built"] == 732, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
-                                    "734 at #510, 737 at #516, 738 at #517, and 730 at #519")
+                                    "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
+                                    "and 732 at #525")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1355,7 +1367,19 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # survivors are untouched exactly as the #516 entry describes and unlike #517's. Three
     # consecutive subtractions with three different first columns (`0 30`, `30 48`, `0 12`)
     # is what makes that column readable as a signal rather than as noise.
-    assert len(by) == 35, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **35 -> 34 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, 6 rows out, 0
+    # in, every one of the 204 survivors byte-identical, and `git diff --numstat` reads
+    # `0 6` -- the #519 shape at its smallest. One name left, retired by **landing**, and the
+    # first column is `0` again, so the three-way reading the entry above records now has a
+    # fourth instance on its simplest side.
+    #
+    # **What that entry's own comment had measured is the thing to read it against.**
+    # `GenericDialog.addToSameRow` carried a count of ten call sites over six files, offered
+    # as evidence of *narrowness* -- and every one of the ten was a call **into**
+    # `ij.gui.GenericDialog`, a class this port already held two thousand lines of. A site
+    # set records where a gap is; it cannot say whether the gap is on our side of a seam or
+    # theirs, and no column here was ever going to.
+    assert len(by) == 34, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1363,7 +1387,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "42 at #516 (four retired by landing, one refuted), "
                            "39 at #517 (one retired by landing, two re-filed), "
                            "37 at #519 (two retired by landing), "
-                           "and 35 at #518 (one retired by landing, one refuted)")
+                           "35 at #518 (one retired by landing, one refuted), "
+                           "and 34 at #525 (one retired by landing)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

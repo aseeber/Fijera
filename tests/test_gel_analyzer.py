@@ -987,7 +987,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `tests/test_live_menu_bar.py` asserts the cell as the invariance it is and the install
     # against the model beside it. An unanswerable cell is not an unevidenced row; an
     # **empty** one need not be either.
-    assert len(unanswerable) == 90, "built rows with an unanswerable key in their cell"
+    # **90 -> 91 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one arrival out
+    # of two rows that started running, and the split is the same one the three entries above
+    # found a **fourth** time: `Enlarge...` lands because its cell carries `prefs`, which no
+    # `PRODUCED` key covers, and `Properties...` stays off because its cell is `-` on both
+    # specimens.
+    #
+    # **It is `Save XY Coordinates...`' shape and not `Add Shortcut... `'s**, which is the
+    # distinction the entry above drew. `prefs` is unanswerable in the `files` sense — the
+    # harness reads `IJ_Prefs.txt`'s key count and a digest of the file, which is a *shape*
+    # this port's session-scoped `prefs` (ADR 0011) has no counterpart for rather than a
+    # serialiser that has not been taught. And the row is not unevidenced: the cell's two
+    # keys are the two `RoiEnlarger.run:33-34` writes, and
+    # `tests/test_selection_rows.py::test_enlarge_reproduces_its_whole_committed_cell_on_both
+    # _specimens` compares both against `prefs.get`. An unanswerable cell is not an
+    # unevidenced row, for the fifth time.
+    assert len(unanswerable) == 91, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the

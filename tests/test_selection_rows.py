@@ -159,34 +159,40 @@ def test_the_four_rows_are_four_classes_and_none_of_them_is_ij_plugin_Selection(
     assert "ij.plugin.Selection" not in set(mine.values())
 
 
-def test_three_of_the_four_run_and_the_fourth_names_a_mechanism():
-    """`executer.is_built` per label, which is #141's predicate and not a class test."""
+def test_all_four_run_and_the_fourth_stopped_naming_a_mechanism():
+    """`executer.is_built` per label, which is #141's predicate and not a class test.
+
+    ~~*"three of the four run and the fourth names a mechanism"*~~ — #314 wrote that and
+    [#525](https://github.com/aseeber/PyFiji/issues/525) paid it, so this submenu is the
+    first of the ticket's four to come out whole. The second assertion is the one that
+    matters to the queue: a label in `MECHANISM_GAPS` is `NeedsMechanism` whatever its
+    module says, and `register_menu_rows` reads that table before it reaches `NotBuilt`.
+    """
     verdicts = {}
     for label in LABELS:
         factory, _arg = executer.COMMANDS[label]
         verdicts[label] = executer.is_built(factory, label)
-    assert verdicts == {ENLARGE: False, SCALE: True, SPECIFY: True, STRAIGHTEN: True}
-    assert executer.MECHANISM_GAPS[ENLARGE] == \
-        generic_dialog.GenericDialog.SAME_ROW_ABSENT
-    assert cs.mechanism_named(executer.MECHANISM_GAPS[ENLARGE]) == \
-        "GenericDialog.addToSameRow"
+    assert verdicts == {ENLARGE: True, SCALE: True, SPECIFY: True, STRAIGHTEN: True}
+    assert ENLARGE not in executer.MECHANISM_GAPS
+    assert "GenericDialog.addToSameRow" not in dict(cs.MECHANISM_NAMES), \
+        "a name with no live refusal behind it is dead vocabulary"
 
 
-def test_the_three_labels_that_run_carry_no_argument_and_the_props_file_says_so():
+def test_all_four_labels_carry_no_argument_and_the_props_file_says_so():
     """`IJ_Props.txt` gives all four a bare class name, so `run("")` is the live path.
 
     Worth asserting rather than assuming: `ij.plugin.Selection`'s twenty rows *all* carry
     an argument, so a reader who had just left that class would expect one here.
 
-    **`Enlarge...` is excluded and not forgotten.** `register` stores `(factory, argument)`
+    ~~*"`Enlarge...` is excluded and not forgotten: `register` stores `(factory, argument)`
     for a row and `(NeedsMechanism, sentence)` for a gap, so the second slot of a refused
     label is its mechanism's prose and comparing it to `""` asks the wrong question of the
-    right tuple.
+    right tuple."*~~ — #525, and the exclusion going away is the whole of what landed: the
+    second slot is `""` now because the first is `RoiEnlarger`.
     """
-    for label in (SCALE, SPECIFY, STRAIGHTEN):
+    for label in LABELS:
         assert executer.COMMANDS[label][1] == ""
-    assert executer.COMMANDS[ENLARGE][0] is executer.NeedsMechanism
-    assert executer.COMMANDS[ENLARGE][1] is executer.MECHANISM_GAPS[ENLARGE]
+    assert executer.COMMANDS[ENLARGE][0] is roi_enlarger.RoiEnlarger
     assert SCALE.endswith(" "), "IJ_Props.txt:84 spells the label with a trailing space"
 
 
@@ -445,16 +451,65 @@ def test_straighten_is_built_even_though_its_measured_click_throws():
 
 
 # ===========================================================================
-# 5. Enlarge... — a refusal at the dialog, over arithmetic that checks out
+# 5. Enlarge... — the whole cell, on both specimens
 # ===========================================================================
 
-def test_enlarge_refuses_at_the_dialog_and_names_the_layout_flag(staged):
-    """The click reaches `showDialog:69` and stops. Three statements of that dialog run
-    first, which is what makes the queue's *green the day it lands* promise real here."""
-    with pytest.raises(NotTranscribed) as caught:
-        roi_enlarger.RoiEnlarger().run("")
-    assert "addToSameRow" in str(caught.value)
-    assert "GenericDialog.java:1095-1098" in str(caught.value)
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_enlarge_reproduces_its_whole_committed_cell_on_both_specimens(staged, request):
+    """`command-effects.tsv:118`, the row driven end to end — #150's landing rule.
+
+    The cell is two keys and they are **both** sides of the row: the selection the dialog's
+    answer grew, and the two preference keys `run:33-34` wrote on the way past. Identical on
+    both specimens, because the precondition's rectangle and the preference's 15 are the
+    same whatever the image is.
+
+    ~~*"the arithmetic behind the refused dialog"*~~ — the test below this one calls
+    `enlarge255` directly and was the whole of what #314 could grade. This one is the click,
+    and the difference is everything between `RoiEnlarger.run:22` and `:39`: the two guards,
+    the dialog, `getNextNumber` reading its own default text back off the field, and the
+    division at `showDialog:91`.
+    """
+    which = request.node.callspec.params["staged"]
+    drive(ENLARGE)
+    assert cs.roi_string(staged.roi) == cell("img.roi", ENLARGE, which).split(">")[-1]
+    assert cs.roi_string(staged.roi) == "0:17,17,46,46"
+    assert prefs.get(prefs.ENLARGER_DISTANCE) == 15.0
+    assert prefs.get(prefs.ENLARGER_PIXELS) is False
+    assert cell("prefs", ENLARGE, which).endswith(
+        "(+.enlarger.distance=15.0,+.enlarger.pixels=false)")
+
+
+def test_enlarge_leaves_restore_selection_able_to_undo_it(staged):
+    """`Roi.setPreviousRoi(roi)` at `:38`, which `enlarge_imp` — the shape a recorded macro
+    replays — does **not** do. The click and the macro call differ here and nowhere a cell
+    could see, which is why it is asserted rather than left to the cell."""
+    drive(ENLARGE)
+    assert roi_module.previous_roi is not None
+    assert roi_module.previous_roi.bounds_rect() == (32, 32, 16, 16)
+
+
+def test_enlarges_dialog_reads_its_own_default_text_back_rather_than_the_preference():
+    """`getNextNumber:1203-1205` — the field's text is unchanged, so the **stored float**
+    comes back and nothing is re-parsed.
+
+    Load-bearing on a calibrated image and invisible on these specimens: `getDecimalPlaces`
+    would print `15.000` at a pixel width of 0.001 and the default-comparison arm is what
+    keeps the answer `15.0` rather than `d2s`'s rounding of it.
+    """
+    threading.current_thread().name = "Run$_test_selection_rows"
+    # **Before the constructor, not before `show_dialog`**: `GenericDialog.__init__` reads
+    # `Macro.getOptions()` once (`:117-118`) and a dialog built with none is a *showing*
+    # dialog for the rest of its life, whatever the thread's options say later.
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
+        gd = generic_dialog.GenericDialog("Enlarge Selection")
+        gd.add_numeric_field("Enlarge by", 15.0, 0)
+        gd.add_to_same_row()
+        gd.add_message("pixels ")
+        gd.show_dialog()
+        assert gd.get_next_number() == 15.0
+    finally:
+        macro.set_options(None)
 
 
 def test_enlarge_reproduces_the_committed_selection_through_its_own_static(staged):
@@ -552,21 +607,84 @@ def test_enlarges_two_keys_are_read_per_click_and_roi_scalers_two_are_not():
 # 6. The layout flag itself
 # ===========================================================================
 
-def test_add_to_same_row_is_a_named_refusal_and_not_an_attribute_error():
-    """A no-op stub would lay *Enlarge Selection* out one component short and still draw,
-    which is the false green the raise exists to prevent."""
+def test_add_to_same_row_sets_two_flags_and_only_one_of_them_is_cleared():
+    """`:1096-1097`, and the asymmetry is the whole of the pair.
+
+    ~~*"A no-op stub would lay Enlarge Selection out one component short and still draw,
+    which is the false green the raise exists to prevent."*~~ — #314's reason for refusing,
+    and #525's answer to it is that the stub was never the alternative: the arms are ij1's
+    own `GridBagConstraints` arithmetic. What a no-op would still have got wrong is both
+    halves below, so they are asserted together.
+    """
     gd = generic_dialog.GenericDialog("Enlarge Selection")
     gd.add_numeric_field("Enlarge by", 15, 0)
-    with pytest.raises(NotTranscribed):
+    gd.add_to_same_row()
+    assert (gd.same_row, gd.same_row_called) == (True, True)
+    gd.add_message("pixels ")                     # the first flag's one consumer
+    assert (gd.same_row, gd.same_row_called) == (False, True)
+    assert gd.cells[-1].gridy == gd.cells[-2].gridy, "the message rides the field's row"
+    assert gd.cells[-1].gridx == generic_dialog.RELATIVE
+
+
+def test_enlarges_picture_reaches_the_column_growth_pass_under_both_text_measurers():
+    """The seventh row to reach `arrange_grid`'s raise, and the first on a label that *runs*.
+
+    **#502 is the ruling that makes those two compatible.** Under macro options
+    `GenericDialog.show_dialog` returns at `:1509-1512`, before `_add_buttons` and before
+    `layout`, so the arm `command_effects.js` measured every cell on never asks this
+    question — which is exactly what that ticket said when it moved `Page Setup...` and
+    `Analyze Particles...` out of `MENU_GAPS`: *"both rows were `MENU_GAPS` entries on a
+    layout pass their measured arm never reaches"*. The cell at `command-effects.tsv:118` is
+    reproduced; the picture waits on a mechanism already in the queue with six rows.
+
+    Pinned under all three measurers, in the direction that fails when somebody fixes the
+    growth pass — `tests/test_printer.py`'s arrangement. The zero-width one lays it out,
+    which is the fifth row's signature and the opposite of the third, fourth and sixth.
+    """
+    def dialog():
+        gd = generic_dialog.GenericDialog("Enlarge Selection")
+        gd.add_numeric_field("Enlarge by", 15, 0)
         gd.add_to_same_row()
+        gd.add_message("pixels ")
+        gd.set_insets(10, 0, 0)
+        gd.add_message("Enter negative number to shrink", None, generic_dialog.DARK_GRAY)
+        gd._add_buttons()
+        return gd
+
+    for per_char, need, have in ((7, 231, 199), (12, 386, 304)):
+        with pytest.raises(NotTranscribed) as caught:
+            dialog().layout(lambda s, font=None, n=per_char: n * len(s))
+        assert f"needs {need}px where they give {have}px" in str(caught.value), per_char
+        assert "spanning 3 columns" in str(caught.value), "three, which is what addToSameRow buys"
+    assert dialog().layout(lambda s, font=None: 0) == (52, 102)
 
 
-def test_the_mechanism_has_a_site_in_ij1s_class_graph():
-    """#290's rule: a name in `MECHANISM_NAMES` with no site in `mechanism_reach.SITES` is
-    a mechanism the ranking is blind to — and this one has a real ij1 method to point at,
-    unlike the growth pass, which has to borrow `addCheckbox`."""
+def test_enlarges_dialog_needs_three_columns_where_every_dialog_before_it_needed_two():
+    """`column_count`, which is the one thing `arrange_grid` was missing.
+
+    *Enlarge by*, its field and the units message are three cells on one row, so a layout
+    that had kept `NCOLUMNS = 2` would have given the message `gridwidth = REMAINDER` of a
+    grid it had already filled. The button row is still `2` here and not `REMAINDER`,
+    because `addToSameRowCalled` widens it and the span is read off the derived count —
+    `Image ▸ Properties...` is where those two come apart.
+    """
+    gd = generic_dialog.GenericDialog("Enlarge Selection")
+    gd.add_numeric_field("Enlarge by", 15, 0)
+    gd.add_to_same_row()
+    gd.add_message("pixels ")
+    gd.set_insets(10, 0, 0)
+    gd.add_message("Enter negative number to shrink", None, generic_dialog.DARK_GRAY)
+    assert generic_dialog.column_count(gd.cells) == 3
+    gd._add_buttons()
+    assert gd.cells[-1].gridwidth == generic_dialog.REMAINDER
+    assert generic_dialog.column_count(gd.cells) == 3
+
+
+def test_the_mechanism_left_the_vocabulary_in_both_tables_at_once():
+    """#290's rule in the retiring direction, which `mechanism_reach`'s `vocabulary` clause
+    asks for in both: a name in `MECHANISM_NAMES` with no site is a mechanism the ranking is
+    blind to, and a site with no name is a node nothing can reach."""
     import mechanism_reach
 
-    assert ("ij.gui.GenericDialog", "addToSameRow") in \
-        mechanism_reach.SITES["GenericDialog.addToSameRow"]
-    assert "GenericDialog.addToSameRow" in dict(cs.MECHANISM_NAMES)
+    assert "GenericDialog.addToSameRow" not in mechanism_reach.SITES
+    assert "GenericDialog.addToSameRow" not in dict(cs.MECHANISM_NAMES)

@@ -81,9 +81,16 @@ one: paying `a non-image top-level window` is a prerequisite for paying
 like an omission. `roi_manager.NOT_TRANSCRIBED_SENTENCE` does not contain the string
 `ij.plugin.frame.RoiManager`. `MECHANISM_NAMES`' patterns are asserted disjoint over every live
 refusal and `mechanism_named` takes the first that matches, so a sentence quoting the class
-would be filed under the entry its own two customers use. `generic_dialog.SAME_ROW_ABSENT` and
+would be filed under the entry its own two customers use. ~~`generic_dialog.SAME_ROW_ABSENT`~~
+(deleted by [#525](https://github.com/aseeber/PyFiji/issues/525), which built the widget; the
+rule it recorded survives in `generic_dialog.add_to_same_row`'s comment) and
 `ij1/calibrator.py` state the same rule from the other side: a refusal's sentence may not quote
 another refusal's name.
+
+**And a retired name sharpens it rather than relaxing it.** `mechanism_named` has no pattern
+for `addToSameRow` any more, so a refusal sentence quoting it today would be filed under
+*nothing at all* — which is worse than being filed under a neighbour, because a row with no
+mechanism is a row the queue cannot rank.
 
 ## 3. `Fitter` has no `instance` field, and a committed document said every one of them does
 
