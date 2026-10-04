@@ -943,7 +943,17 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # **refuted**. So this ledger's three combinations (equal, name-heavy, row-heavy) turn
     # out not to be the only axis: a ticket can move both counts by the same amount and have
     # done half as much work as that suggests, and nothing in either number says so.
-    assert len(live) == 85
+    # **85 -> 83 with [#515](https://github.com/aseeber/PyFiji/issues/515)**, two rows on
+    # **one** name and a twelfth consecutive landing this class is not in. **The vocabulary
+    # below does not move at all**, which is the one combination this ledger had not seen.
+    # The name those two rows carried covered four labels across two of ij1's run-time
+    # writers of a menu row; #515 built one of the two, so the name retired and the other
+    # two labels re-filed onto a name spelled for the half that stayed — one entry out, one
+    # entry in. The fourth case is therefore *rows fall, vocabulary flat*, and the reason is
+    # not that less work was done: the retired name had been a bet (#315's *"the widest form
+    # of that mechanism rather than the narrowest"*), and the bet came apart rather than
+    # being paid whole.
+    assert len(live) == 83
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():

@@ -1207,15 +1207,33 @@ MECHANISM_NAMES = (
     # share the first, because the two labels differ only in how their dialog asks for a
     # command and converge on the same `Menus.installPlugin` call (`Hotkeys.java:71`).
     #
-    # **The first entry is named for an effect and not for a method, and it is the only one
-    # here whose ij1 method PyFiji has already transcribed.** `menus.install_plugin` does
+    # **The first entry was named for an effect and not for a method, and it was the only one
+    # here whose ij1 method PyFiji had already transcribed.** `menus.install_plugin` does
     # every write `Menus.installPlugin` does, including `menu.add(item)` at `:1520`; what
-    # PyFiji cannot do is *show* the result, because `ui/main_window._build_menus` walks the
-    # tree once and `executer.register_menu_rows` registers once, both before any click. So
-    # the gap is neither the class nor the method but the moment: ij1's `Menu` is the widget
-    # and PyFiji's is a model something already read. Naming `Menus.installPlugin` would
-    # price a function this project ships and Fiji's own `*recent commands` row uses.
-    ("a menu bar that gains a row after the build", r"menu bar that gains a row"),
+    # PyFiji could not do was *show* the result, because `ui/main_window._build_menus` walked
+    # the tree once and `executer.register_menu_rows` registered once, both before any click.
+    # So the gap was neither the class nor the method but the moment: ij1's `Menu` is the
+    # widget and PyFiji's was a model something already read. Naming `Menus.installPlugin`
+    # would have priced a function this project ships and Fiji's own `*recent commands` row
+    # uses.
+    #
+    # ~~`a menu bar that gains a row after the build`~~ was that entry from #306 until
+    # [#515](https://github.com/aseeber/PyFiji/issues/515), and it is the **fifth** retired
+    # for being paid -- after `ij.io.SaveDialog`, `IJ.getDirectory's unbuilt arms`,
+    # `ij.gui.ImageWindow.close` and `ij.io.FileOpener`. It is also the first retirement in
+    # which the name itself is what came apart, and the entry had **written down the clause
+    # that did it**: #315 added `Help > Refresh Menus` here on the argument that this name
+    # *"names the widest form of that mechanism rather than the narrowest"*, three rows under
+    # one word because one of them replaces every row where the other two add one.
+    #
+    # #515 built the narrow form and the wide one stood. `ui/main_window` is now the tree's
+    # peer (`menus.set_menu_bar_peer`) and `Menu.add` on a showing menu draws the row, binds
+    # its accelerator and reaches `Executer` -- so `Add Shortcut... ` and `Add Shortcut by
+    # Name... ` run, and `Refresh Menus` and `Install... ` re-file onto the entry below,
+    # which is the wide half spelled on its own. **Four rows, two green and two moved, and
+    # the vocabulary is the same size afterwards**: a widest-form name is a bet that the
+    # narrow case will not be paid first, and this is that bet losing.
+    ("a menu bar rebuilt and replaced after the build", r"menu bar rebuilt and replaced"),
     # The second is `Remove Shortcut...`'s, and the pair is worth reading together: they are
     # the two doors ij1 has to a post-build menu and they are **not** halves of one thing.
     # `uninstallPlugin` never touches a menu at all -- it removes one element from
@@ -2381,15 +2399,24 @@ def pyfiji_tree():
     return _PYFIJI
 
 
-#: The two methods every `triggered.connect` in `ui/main_window.py` lands in — the sink
-#: `_triggering` installs. There are exactly **three** connect sites and they target these two:
-#: `_connect_command`'s, which is conditional and is where
+#: The methods every `triggered.connect` in `ui/main_window.py` lands in — the sink
+#: `_triggering` installs. `_connect_command`'s is conditional and is where
 #: [#198](https://github.com/aseeber/PyFiji/issues/198)'s 126 inert rows came from, and the two
-#: popups', which connect *unconditionally* and so cannot be inert by construction.
-#: `tests/test_menus.py` asserts the three, because a fourth destination would make this oracle
-#: silently incomplete: a row wired somewhere else would read as inert, and a false positive is
-#: how a ratchet gets turned off.
-TRIGGER_SINKS = ("_run", "_run_popup_row")
+#: popups' connect *unconditionally* and so cannot be inert by construction.
+#: `tests/test_menus.py` asserts the count, because a destination missing from here would make
+#: this oracle silently incomplete: a row wired somewhere else would read as inert, and a false
+#: positive is how a ratchet gets turned off.
+#:
+#: **Two sinks over three sites until [#515](https://github.com/aseeber/PyFiji/issues/515),
+#: three over four since**, and the new one is the first that is not a *surface*. `add_item`
+#: is the live bar's peer — a row that arrives after `_build_menus` has walked the tree — and
+#: it connects **unconditionally**, like the popups and for a sharper reason: ij1 attaches the
+#: listener at `Menus.java:1521` and writes the command table at `:1522`, one statement later,
+#: so there is nothing to ask `answers` about yet. `_run_added` is `_run` plus the
+#: `register_menu_rows()` that closes that gap. **No row of the measured inventory reaches it**
+#: — every one of those is drawn by the walk — so this entry widens the oracle without widening
+#: what it reads, which is the only shape that can be added here safely.
+TRIGGER_SINKS = ("_run", "_run_popup_row", "_run_added")
 
 
 @contextlib.contextmanager
@@ -3059,7 +3086,7 @@ def inert_rows(ours):
 
     `silent` in `pane_pyfiji` is a claim about the **command layer**: `executer.answers` said
     no. This is a claim about the **widget**: the command layer said yes and triggering the row
-    reached neither of `TRIGGER_SINKS`. The two live on either side of a `QAction` and nothing
+    reached none of `TRIGGER_SINKS`. The two live on either side of a `QAction` and nothing
     here compared them, so **126** rows were enabled, labelled and inert while this pane
     reported zero silent rows and was right to.
 

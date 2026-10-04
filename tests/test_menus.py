@@ -3709,20 +3709,29 @@ def test_the_item_state_only_row_is_exempt_and_the_exemption_is_load_bearing(cap
 def test_the_trigger_oracle_covers_every_wire_ui_makes():
     """`TRIGGER_SINKS` is complete, asserted against `ui/main_window.py` itself.
 
-    The oracle is *"triggering this row reached one of two methods"*, and it is only sound
-    while those two are where every `triggered.connect` in `ui/` lands. A third destination
+    The oracle is *"triggering this row reached one of these methods"*, and it is only sound
+    while they are where every `triggered.connect` in `ui/` lands. An undeclared destination
     would make a correctly-wired row read as **inert** — a false positive, which is how a
-    ratchet gets turned off rather than fixed. So the count is pinned: three connect sites,
-    two sinks.
+    ratchet gets turned off rather than fixed. So the count is pinned: four connect sites,
+    three sinks.
 
-    Two of the three connect **unconditionally** (the image popup's and the ROI popup's), which
-    is why neither popup surface could ever have had this defect and why #198's 126 were all on
-    the bar.
+    Three of the four connect **unconditionally** (the image popup's, the ROI popup's and the
+    live bar's), which is why neither popup surface could ever have had this defect and why
+    #198's 126 were all on the bar.
+
+    **It was three sites and two sinks until
+    [#515](https://github.com/aseeber/PyFiji/issues/515)**, which added `add_item` — the peer
+    half of the menu tree, where a row that arrives *after* `_build_menus` gets its `QAction`.
+    That one is unconditional for a sharper reason than the popups': ij1 attaches the listener
+    at `Menus.java:1521` and writes `pluginsTable` at `:1522`, so at wire time there is
+    nothing for `answers` to answer. **No row of the measured inventory reaches it** — every
+    one of those is drawn by the walk — so the oracle got wider without what it reads getting
+    wider, and this test is what says so.
     """
     source = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ui"
               / "main_window.py").read_text(encoding="utf-8")
     sites = [ln for ln in source.splitlines() if "triggered.connect" in ln]
-    assert len(sites) == 3, sites
+    assert len(sites) == 4, sites
     for sink in command_survey.TRIGGER_SINKS:
         assert f"self.{sink}(" in source, sink
     assert source.count("self._run_popup_row(") == 2, "the two popups, wired unconditionally"
@@ -8570,7 +8579,18 @@ BACKLOG_GROUPS = 42
 #: `a processor-level threshold` was **refuted**. This pin cannot tell them apart and neither
 #: can the queue; what distinguishes them is whether anything new was transcribed, and only
 #: `port_barrier` saw even half of that (`+1 def` for the first, `0` for the second).
-BACKLOG_ROWS = 127
+#: **127 -> 125 with [#515](https://github.com/aseeber/PyFiji/issues/515)**, two rows:
+#: `Plugins > Shortcuts > Add Shortcut... ` and `Add Shortcut by Name... `. Two rows, two
+#: labels, **one class and one method** — `Hotkeys.installHotkey`, where `byName` is the
+#: whole difference — which is the first departure in this ledger where the pair was
+#: declared as one mechanism *in advance* and left because that declaration was right. #306
+#: wrote the two labels one sentence because they *"converge on the same
+#: `Menus.installPlugin` call"*; a reading that was wrong about that would have landed one
+#: and left the other, and the ledger would be recording a fall of one.
+#: `BACKLOG_GROUPS` does not move: `Plugins ▸ Shortcuts @ invariant` still holds
+#: `Remove Shortcut...`, which waits on `Menus.uninstallPlugin` and was never the install
+#: row's other half.
+BACKLOG_ROWS = 125
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

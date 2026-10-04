@@ -206,6 +206,15 @@ class MainWindow(QWidget):
         #: is where that is held.
         self._popup = None
         self._popup_parent = None
+        #: `ij1.menus.Menu` -> the `QMenu` drawing it, by object identity
+        #: ([#515](https://github.com/aseeber/PyFiji/issues/515)). Filled by the walk in
+        #: `_build_menus` and `_fill`, and read by `add_item`/`remove_item`, which are this
+        #: window's half of `java.awt.MenuComponent`'s peer — see `menus.set_menu_bar_peer`.
+        #: Keyed by `id()` rather than by the object, which is the same key for a class
+        #: with the default `__hash__` and says out loud which one is meant: the question
+        #: is identity, because a rebuild makes a second `Menu` with the same label and
+        #: `menus.showing` draws the same distinction on the same objects.
+        self._qmenus = {}
         self._build_menus()
         v.addWidget(self.menubar)
 
@@ -504,7 +513,17 @@ class MainWindow(QWidget):
             self.menubar.addMenu(m)
             m.setFont(self.menu_font)
             m.setStyle(self.menu_style)
+            self._qmenus[id(menu)] = m
             self._fill(m, menu)
+        # **`ij.setMenuBar(mbar)`, and the tree stops being a model nobody is watching.**
+        # ij1 runs it inside `addMenuBar` itself (`Menus.java:271-273`), before
+        # `installPopupMenu` and the bridge; PyFiji runs it here, after the walk, because
+        # the walk *is* the peer creation and there is nothing to notify until it has
+        # happened. The difference is observable only to a mechanism that adds a row above
+        # this line and then reads the widget back, and none of the eight does — each of
+        # them writes the tree and returns, which is what makes the walk below them
+        # sufficient. See `menus.set_menu_bar_peer`, `add_item` and `remove_item`.
+        menus.set_menu_bar_peer(self)                        # Menus.java:271
 
     def _fill(self, qmenu, menu):
         """One `ij1.menus.Menu` rendered into one `QMenu`, recursing into submenus.
@@ -546,6 +565,7 @@ class MainWindow(QWidget):
                 qmenu.addMenu(sub)
                 sub.setFont(self.menu_font)
                 sub.setStyle(self.menu_style)
+                self._qmenus[id(item)] = sub
                 self._fill(sub, item)
                 continue
             act = self._add_row(qmenu, item)
@@ -599,6 +619,146 @@ class MainWindow(QWidget):
                 # the one row it is asked about most — #68's trap, one layer out.
                 marked.add(qt_label(item.label))
         qmenu.marked = frozenset(marked)
+
+    # -- the live bar: `java.awt.MenuPeer`, #515 ---------------------------
+    def add_item(self, menu, item, index):
+        """One row appearing on a menu that is already drawn — `MenuPeer.addItem`.
+
+        Called from `menus.Menu.add` and `menus.Menu.insert` through
+        `menus._item_added`, and only for a menu whose root is the bar this window walked
+        (`menus.showing`). ij1's two run-time callers are `Menus.installPlugin`
+        (`Menus.java:1520`), which is `Plugins ▸ Shortcuts ▸ Add Shortcut...` and Fiji's own
+        `*recent commands`, and `SearchBarHacker.nullShortcut`'s re-insert, which is the
+        other half of `remove_item` below.
+
+        **The three shapes are `_fill`'s three and they are built the same way**, so a row
+        that arrives at run time is indistinguishable from one the walk drew: a separator,
+        a submenu — which registers in `_qmenus` so its own rows can arrive later — and a
+        leaf, which gets its `QAction`, its accelerator through `_add_row` and its
+        `setData(command)`.
+
+        **The listener goes on unconditionally, and that is `Menus.java:1521`.** `_fill`
+        asks `executer.answers(label)` first because the bar is walked *after*
+        `register_menu_rows`, so the answer is already final; here it is not, and the
+        reason is one statement of ij1's: `installPlugin` adds the row at `:1520` and only
+        writes `pluginsTable` at `:1522`, so at the moment this runs the command table does
+        not yet know the label. ij1 has no such ordering problem because it resolves at
+        *click* time — `Executer.runCommand` reads `Menus.getCommands()` when the click
+        arrives — and `_run_added` below is PyFiji asking the same question at the same
+        moment.
+
+        **The mark is not extended to these rows** ([ADR 0021](../../../docs/adr/0021-unbuilt-row-mark.md)).
+        `executer.owes_a_ticket` would be asked one statement too early for the same
+        reason, and the answer would be `False` anyway: a row with no command-table entry
+        takes `else_branch`, which ADR 0021 §4 does not mark. `qmenu.marked` is PyFiji's
+        own overlay over a *measured inventory* and a run-time row is in no inventory, so
+        leaving it unmarked is the honest reading rather than a shortfall — and
+        `tests/test_live_menu_bar.py` asserts it rather than leaving it to be noticed.
+        """
+        # **The one state this guard is for, named rather than left blank.** `showing` has
+        # already said the menu's root is on the peered bar, so a missing entry can only
+        # mean a *top-level* menu that joined that bar after the walk — and ij1 has no such
+        # caller: `MenuBar.add` is reached only from `Menus.getMenu`, which runs inside
+        # `addMenuBar`. Nothing is notified for it here, because a notification with no
+        # caller is code no test can tell from its absence;
+        # `tests/test_live_menu_bar.py`'s parallel-index walk is what says `_qmenus` covers
+        # every menu the peered bar reaches, on the bare tree and on an install's.
+        qmenu = self._qmenus.get(id(menu))
+        if qmenu is None:
+            return None
+        if item.separator:
+            act = qmenu.addSeparator()
+        elif isinstance(item, menus.Menu):
+            sub = Ij1Menu(qt_label(item.label), self, parent_menu=qmenu)
+            act = qmenu.addMenu(sub)
+            sub.setFont(self.menu_font)
+            sub.setStyle(self.menu_style)
+            self._qmenus[id(item)] = sub
+            self._fill(sub, item)
+        else:
+            act = self._add_row(qmenu, item)
+            command = item.action_command or item.label
+            act.setData(command)
+            act.triggered.connect(                               # Menus.java:1521
+                lambda _checked=False, l=command: self._run_added(l))
+        self._place(qmenu, act, index)
+        return act
+
+    def remove_item(self, menu, item, index):
+        """One row disappearing from a menu that is already drawn — `MenuPeer.delItem`.
+
+        Reached from `menus.Menu.remove`, from the move inside `menus.Menu.add` and from
+        `PopupMenu.remove_all`. ij1's live caller is `SearchBarHacker.nullShortcut`, which
+        removes a row and re-inserts it at the same index precisely because AWT will not
+        repaint an accelerator that was deleted in place (`fiji_hooks.null_shortcut`) — so
+        the pair has to work in this order or `Plugins ▸ Utilities ▸ Find Commands...`
+        would come back drawing a `Ctrl+L` it no longer owns.
+
+        `item` is accepted and read once, to drop a removed submenu out of `_qmenus`. AWT's
+        shape is `delItem(int)` and takes no component; the argument is here because the
+        model has already dropped the row by the time this runs, so a caller that wanted to
+        say *which* row left could not recover it.
+
+        **`_qmenus` is keyed by `id()` and cannot collide, by construction rather than by
+        luck.** Every key in it is a `Menu` reachable from the peered `MenuBar`, so none of
+        them is garbage and no id is reused underneath one; the single way an entry could
+        outlive its object is this method, and it pops the entry in the same statement that
+        drops the widget. A submenu's *children* would survive that pop — but no ij1 path
+        removes a submenu from a built menu at all (`Menu.remove`'s callers are
+        `MacroInstaller.resetMenu` and `SearchBarHacker.nullShortcut`, both on leaf rows),
+        so the case is named here rather than guarded against.
+        """
+        qmenu = self._qmenus.get(id(menu))
+        if qmenu is None:
+            return None
+        actions = qmenu.actions()
+        if not 0 <= index < len(actions):
+            return None
+        act = actions[index]
+        qmenu.removeAction(act)
+        self._qmenus.pop(id(item), None)
+        return act
+
+    def _place(self, qmenu, act, index):
+        """Move a freshly appended `QAction` to the index the model put it at.
+
+        `Menu.add` appends and `Menu.insert` does not, and Qt has no *add at index*: both
+        `addAction` and `addMenu` go on the end. So the insert case is an append followed
+        by a move, which is also how `java.awt.Menu.insert` does it — that method removes
+        every item from `index` on, adds the new one, and adds the removed ones back.
+
+        **The two index spaces are the same one**, which is what makes this a lookup rather
+        than a search: `_fill` contributes exactly one `QAction` per `menus.Menu` item — a
+        separator, a submenu's `menuAction`, or a row — so `qmenu.actions()[i]` draws
+        `menu.items[i]`. `tests/test_live_menu_bar.py` asserts that over the whole tree
+        and over an install's larger one, because it is an invariant of `_fill` rather
+        than of Qt.
+        """
+        actions = qmenu.actions()
+        if index >= len(actions) - 1:
+            return
+        before = actions[index]
+        qmenu.removeAction(act)
+        qmenu.insertAction(before, act)
+
+    def _run_added(self, label):
+        """A click on a row that appeared after the bar was walked.
+
+        One statement more than `_run`, and it is the statement ij1 does not need:
+        `executer.register_menu_rows()` re-derives the registry from
+        `Menus.getCommands()`, which is where `Menus.installPlugin` wrote this row's entry
+        at `Menus.java:1522` — one statement *after* the `menu.add` that drew it. ij1 reads
+        that table inside `Executer.runCommand` when the click arrives and so has nothing
+        to re-derive; PyFiji reads it once at startup, and `register_menu_rows` is the
+        function that exists to be called again (its own docstring: *"callable more than
+        once … registering only into gaps is what makes a second call safe"*).
+
+        Guarded by that function and not by this one: every branch of it tests
+        `label in COMMANDS`, so a second click costs one walk of the command table and
+        changes nothing.
+        """
+        executer.register_menu_rows()
+        executer.do_command(label)
 
     # -- the image canvas's right-click popup (#72) ------------------------
     def image_popup(self):

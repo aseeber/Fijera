@@ -107,6 +107,11 @@ fell by exactly its own eighteen and by nothing else.
 | **`ij.gui.MultiLineLabel`** (2) | `Save`, `Save XY Coordinates...` | a `GenericDialog` message with a newline in it, refused at layout |
 | **`a menu bar that gains a row after the build`** (1) | `Install... ` | `:86`'s *second argument* is `Menus.getPlugInsPath()` |
 
+That last name was **retired by [#515](https://github.com/aseeber/PyFiji/issues/515)**, which
+built the row-level half of it; `Install... ` re-filed onto `a menu bar rebuilt and replaced
+after the build` and did not move. The row of the table is left as #482 wrote it, because it
+is a record of where that ticket's eighteen went.
+
 Three of those five destinations needed no new vocabulary. The nine encoder names are new:
 `ij.plugin.GifWriter`, `ij.plugin.JpegWriter`, `ij.plugin.BMP_Writer`, `ij.plugin.PNG_Writer`,
 `ij.plugin.PNM_Writer`, `ij.plugin.FITS_Writer`, `ij.io.TextEncoder`, `ij.io.ImageWriter`

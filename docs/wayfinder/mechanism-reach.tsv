@@ -83,12 +83,12 @@ a listener registry	method	422	0	422
 a listener registry	guarded	421	1	422
 a listener registry	partial	398	24	422
 a listener registry	sealed	333	89	422
-a menu bar that gains a row after the build	name	83	339	422
-a menu bar that gains a row after the build	class	422	0	422
-a menu bar that gains a row after the build	method	422	0	422
-a menu bar that gains a row after the build	guarded	421	1	422
-a menu bar that gains a row after the build	partial	397	25	422
-a menu bar that gains a row after the build	sealed	330	92	422
+a menu bar rebuilt and replaced after the build	name	83	339	422
+a menu bar rebuilt and replaced after the build	class	422	0	422
+a menu bar rebuilt and replaced after the build	method	422	0	422
+a menu bar rebuilt and replaced after the build	guarded	421	1	422
+a menu bar rebuilt and replaced after the build	partial	397	25	422
+a menu bar rebuilt and replaced after the build	sealed	330	92	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
 a modal message box	method	422	0	422

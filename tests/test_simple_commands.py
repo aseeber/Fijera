@@ -259,8 +259,20 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
     assert 'arg.startsWith("showdir")' in JAVA
     # And two of the nineteen reach no menu row, which is why they are transcribed as
     # refusals rather than dropped — see the module docstring's last section.
-    rows = {arg for _, arg in executer.COMMANDS.values() if isinstance(arg, str)}
-    assert {"install", "missing"} & rows == set(), "neither is a registered argument"
+    #
+    # **Scoped to this class's own registrations as of
+    # [#515](https://github.com/aseeber/PyFiji/issues/515), and the widening was a false
+    # positive waiting to happen.** It read every argument string in the registry, which was
+    # the same set while `install` and `missing` were words only `SimpleCommands` used;
+    # #515 landed `Plugins ▸ Shortcuts ▸ Add Shortcut... `, whose entry is
+    # `ij.plugin.Hotkeys("install")`, and the unscoped version went red for a row in another
+    # submenu backed by another class. An argument is a string **per class** — `split_entry`
+    # reads it off that class's own table entry — so the question has to be asked of the
+    # factory as well as of the word.
+    rows = {arg for factory, arg in executer.COMMANDS.values()
+            if isinstance(arg, str) and factory is simple_commands.MENU_COMMAND}
+    assert {"install", "missing"} & rows == set(), (
+        "neither is an argument this class is registered at")
 
 
 # ---------------------------------------------------------------------------

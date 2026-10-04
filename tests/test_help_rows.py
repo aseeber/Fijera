@@ -104,7 +104,7 @@ def test_the_two_rows_name_two_different_mechanisms_and_one_of_them_is_new():
     mechanisms, and only one of them arrives with the ticket."""
     named = {label: cs.mechanism_named(MECHANISM_GAPS[label])
              for label in ("Refresh Menus", "About ImageJ...")}
-    assert named["Refresh Menus"] == "a menu bar that gains a row after the build"
+    assert named["Refresh Menus"] == "a menu bar rebuilt and replaced after the build"
     assert named["About ImageJ..."] == "an unmeasured Java2D advance"
     assert named["Refresh Menus"] != named["About ImageJ..."]
 
@@ -141,6 +141,19 @@ def test_the_menu_bar_mechanism_gained_a_third_row_and_its_two_siblings_are_shor
     """The other half: `Refresh Menus` joins a name that had carried two rows since #158,
     and the two it joins are `Plugins > Shortcuts`' own.
 
+    **The two siblings left at [#515](https://github.com/aseeber/PyFiji/issues/515) and the
+    name left with them**, so this list is two rather than four and the name it is read
+    under is `a menu bar rebuilt and replaced after the build`. That ticket built the
+    *row-level* half — `ui/main_window` is the tree's peer, so `Menus.installPlugin`'s
+    `menu.add(item)` draws — and the two rows that reached ij1 through that method ran.
+    Neither of the two left here does: `updateImageJMenus` builds a second `MenuBar`
+    (`Menus.java:1707-1708`) and `menus.showing` asks object identity, so a rebuild is
+    model-only by construction.
+
+    The test name is kept, strikethrough and all: ~~*gained a third row*~~ is what this
+    assertion was written to watch and it has now watched the row count go the other way,
+    which is the whole reason it asserts the list whole.
+
     **A fourth arrived with [#482](https://github.com/aseeber/PyFiji/issues/482)**, and it
     arrived by a route none of the three took: `Plugins ▸ Install... ` was filed under
     `ij.io.SaveDialog` and #339 had argued at length that it must *not* be filed here, because
@@ -154,9 +167,8 @@ def test_the_menu_bar_mechanism_gained_a_third_row_and_its_two_siblings_are_shor
     live = cs.live_refusals()
     on_it = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence)
-                   == "a menu bar that gains a row after the build")
-    assert on_it == ["Add Shortcut by Name... ", "Add Shortcut... ", "Install... ",
-                     "Refresh Menus"]
+                   == "a menu bar rebuilt and replaced after the build")
+    assert on_it == ["Install... ", "Refresh Menus"]
 
 
 # ------------------------------------------- 2. one class, two rows, two vocabularies
@@ -199,12 +211,12 @@ def test_run_takes_the_menus_arm_and_refuses_and_any_other_arm_points_at_the_rul
     """Both doors of this module, and they must not say the same thing."""
     with pytest.raises(NotTranscribed) as menus:
         imagej_updater.run(imagej_updater.MENUS_ARG)
-    assert "menu bar that gains a row" in str(menus.value)
+    assert "menu bar rebuilt and replaced" in str(menus.value)
 
     with pytest.raises(NotTranscribed) as other:
         imagej_updater.run("")
     assert "NO_FAITHFUL_FORM" in str(other.value)
-    assert "menu bar that gains a row" not in str(other.value)
+    assert "menu bar rebuilt and replaced" not in str(other.value)
 
 
 def test_both_arms_of_update_menus_refuse_at_the_call_they_share():

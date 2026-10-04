@@ -129,7 +129,8 @@ def test_the_row_refuses_by_a_mechanism_the_survey_declares_and_is_the_registrys
     sentence = plugin_installer.MENU_GAPS[LABEL]
     assert executer.MECHANISM_GAPS[LABEL] is sentence
     assert sentence is plugin_installer.NOT_TRANSCRIBED_SENTENCE
-    assert cs.mechanism_named(sentence) == "a menu bar that gains a row after the build"
+    assert cs.mechanism_named(sentence) == ("a menu bar rebuilt and replaced "
+                                            "after the build")
 
 
 def test_the_sentence_names_exactly_one_declared_mechanism_and_it_is_the_one_behind_it():
@@ -145,11 +146,18 @@ def test_the_sentence_names_exactly_one_declared_mechanism_and_it_is_the_one_beh
     second argument — the identical read `:67` and `:76` refuse at on the arms that skip the
     chooser. #482 built the chooser and the row did not move, so the name it must spell is
     now the one it was careful not to, and the count is still the assertion.
+
+    **The name changed again at [#515](https://github.com/aseeber/PyFiji/issues/515) and the
+    row still did not move.** That ticket built the half of the old name this row never
+    reached — a row arriving on a bar that is already drawn — and the name retired with the
+    two rows that did reach it, so the half `:97` is on got spelled on its own. Three
+    tickets have now re-read this row's refusal and none of them has moved the statement it
+    refuses at, which is `:86` and has been since #339.
     """
     sentence = plugin_installer.NOT_TRANSCRIBED_SENTENCE
     matched = [name for name, pattern in cs.MECHANISM_NAMES
                if cs.re.search(pattern, sentence)]
-    assert matched == ["a menu bar that gains a row after the build"], matched
+    assert matched == ["a menu bar rebuilt and replaced after the build"], matched
     assert "Menus.getPlugInsPath()" in sentence, (
         "the argument is the gap, and a reader who came for it should not have to open the "
         "module to find out which half of :86 is missing")
