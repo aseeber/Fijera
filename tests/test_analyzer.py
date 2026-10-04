@@ -467,6 +467,41 @@ def test_the_gap_table_is_empty_and_measure_is_the_command_tables_own():
     assert executer.is_built(analyzer.Analyzer, "Measure")
 
 
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_measure_runs_through_the_registry_and_not_only_by_hand(which, tmp_path):
+    """**The row raised on every click from #508 to
+    [#518](https://github.com/aseeber/PyFiji/issues/518)**, and nothing in this file could
+    see it.
+
+    `PlugInFilterRunner._call` invokes `run(plane, roi=…, mask=…, snapshot=…)`
+    (`plugin_filter_runner.py:733-734`); `Analyzer.run` took one positional; the `TypeError`
+    landed in `Executer.run`'s `catch (Throwable)` and became a log entry. So `--pane tier`
+    partitioned the row as `runs`, the cell test above reproduced
+    `command-effects.tsv:347` exactly, and a click did nothing at all — because the cell
+    test calls `a.run(imp.processor())`, which is the one door that worked.
+
+    **The registry is the assertion here and the processor is not**, which is why this test
+    exists beside that one rather than inside it: the two differ in nothing but the door,
+    and the door is what was broken. `IJ.logs` is read as well, because the failure mode
+    this guards against is a *swallowed* exception rather than a raised one — a build that
+    regressed the signature would leave this assertion's table empty **and** leave an
+    `Exception` report in the log, and only the second says why.
+
+    Found from `ij.plugin.OverlayCommands`: `measure:86` is `IJ.run(imp, "Measure", "")`,
+    the first caller in this tree to reach this row through the command table.
+    """
+    from pyfiji.ij1.ij import IJ as _IJ
+
+    cs.precondition(which, tmp_path / which)
+    before = len(_IJ.logs)
+    executer.run("Measure")
+    assert [entry for entry in _IJ.logs[before:]
+            if entry.startswith("Exception")] == [], "Executer.run swallowed something"
+    rt = analyzer.get_results_table()
+    assert rt.size() == 1, "one row, through the runner"
+    assert rt.get_column_headings() == " \tArea\tMean\tMin\tMax"
+
+
 def test_set_measurements_is_an_unbuilt_arm_of_this_class():
     """What `Set Measurements...` is since
     [#502](https://github.com/aseeber/PyFiji/issues/502), in the three facts that separate

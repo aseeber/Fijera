@@ -422,24 +422,44 @@ def test_the_alt_key_arm_is_unreachable_from_a_gesture_and_measured_anyway():
 
 
 def test_the_statistics_options_refuse_on_the_word_and_not_on_the_class():
-    """`image_statistics`' header, asserted: the eight missing bits are eight methods.
+    """`image_statistics`' header, asserted: the missing bits are a method apiece.
 
-    `MIN_MAX` and `MODE` are implemented and everything else refuses by name. The refusal
-    is on the *option word*, so `Analyze ▸ Measure` will pay for `fitEllipse` and its
-    siblings when it arrives and this row pays for none of them.
+    `MIN_MAX`, `MODE` and `CENTROID` are implemented and everything else refuses by name.
+    The refusal is on the *option word*, so `Analyze ▸ Measure` will pay for `fitEllipse` and
+    its siblings when it arrives and this row pays for none of them.
+
+    **`CENTROID` moved from the refusing side to the implemented one with
+    [#518](https://github.com/aseeber/PyFiji/issues/518)** and is asserted in *both*
+    directions here, because the thing worth defending is the shape rather than either list:
+    a bit that is implemented answers, and the seven that are not still share one sentence.
+    `Image ▸ Overlay ▸ Measure Overlay` is what bought it, for one guard
+    (`OverlayCommands.java:83`).
+
+    `a processor-level threshold` is still the `LIMIT` sentence's opening words and is **no
+    longer a `command_survey.MECHANISM_NAMES` entry** — #518 retired that too, from
+    `ij.plugin.filter.ImageMath`'s side, where the latch at `ImageMath.java:179` made the
+    read a read of the image's threshold. The wording here is unchanged and is right about a
+    bare `Plane`, which is this function's subject: `image_statistics.NOT_TRANSCRIBED`'s own
+    note on `_limit_to_threshold` is where the two sides are reconciled.
     """
     plane = ces._plane_of("spike8")
     assert image_statistics.get_statistics(plane, measurements.MIN_MAX).pixel_count == 768
     assert image_statistics.get_statistics(
         plane, measurements.MIN_MAX | measurements.MODE).mode == 200
+    # 8x8 spike8 is 32x24 (768 px), so the whole-plane centroid is ((0+31)/2)+0.5 = 16.0 and
+    # ((0+23)/2)+0.5 = 12.0 — the box's centre, which is what the base and byte overrides
+    # both compute when no threshold narrows them.
+    centred = image_statistics.get_statistics(plane, measurements.CENTROID)
+    assert (centred.x_centroid, centred.y_centroid) == (16.0, 12.0)
     for bit, word in ((measurements.LIMIT, "a processor-level threshold"),
                       (measurements.ELLIPSE, "shape and moment options"),
                       (measurements.MEDIAN, "shape and moment options"),
-                      (measurements.CENTROID, "shape and moment options"),
+                      (measurements.CENTER_OF_MASS, "shape and moment options"),
                       (measurements.AREA_FRACTION, "shape and moment options")):
         with pytest.raises(NotTranscribed) as caught:
             image_statistics.get_statistics(plane, measurements.MIN_MAX | bit)
         assert word in str(caught.value)
+    assert "getCentroid" not in image_statistics.NOT_TRANSCRIBED["options"]
     # **The calibration clause was `cal=object()` until
     # [#409](https://github.com/aseeber/PyFiji/issues/409), and a sentinel was enough
     # because the guard was `cal is not None`.** It is the table now, not the object:

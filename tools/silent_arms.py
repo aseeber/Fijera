@@ -1393,7 +1393,35 @@ POPULATION_FLOOR = 412
 #: is a *file* relation, and two of the last three entries happened to also have a dispatch
 #: that could be read down. Treating that as the general case is what would make the number
 #: look wrong the first time it was not.
-ROW_EXPOSURE = 167
+#:
+#: **168 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, +1 against a queue that
+#: fell by **2**, and the one row is `overlay_commands.py` again:
+#:
+#:     Measure Overlay          overlay_commands.py   module declines 4 labels   +1
+#:
+#: The queue's *other* row, `Process ▸ Math ▸ NaN Background`, moved this number by **zero**,
+#: and that is the entry worth having. `image_math.py` names no absence in the shape this
+#: tool reads — its refusals live in a `NOT_TRANSCRIBED` dict and a `MENU_GAPS` table, not in
+#: a docstring heading — so none of its **nineteen** rows is in this population at all,
+#: before or after. A row can leave the mechanism queue and join no blind spot, which every
+#: entry above this one happens not to have an example of.
+#:
+#: **And the ticket measured what putting one there costs, by accident and then on purpose.**
+#: `image_math.ImageMath._set_background_to_nan` was first written with a stock
+#: *not transcribed: nothing* heading over a sentence naming `resetMinAndMax` — a call the
+#: module makes live. That one heading made `image_math.py` a named-absence module and put
+#: all nineteen of its rows into the bound: **167 -> 185 for a sentence about something that
+#: is present**. The heading came back out and the sentence stayed, as a plain paragraph,
+#: with the measurement written into its own docstring.
+#:
+#: That is the first number this ledger carries for the *sensitivity* of the bound rather
+#: than for its value, and it is large: one docstring heading in a nineteen-row module is
+#: worth eighteen times one row of real movement. A reader watching this number for progress
+#: has to know that, because an 18-point rise and an 18-row regression are the same figure.
+#: It is also the second half of #195's own finding arriving from the other side — that
+#: ticket found a *stock* heading saying nothing, and this one found a stock heading saying
+#: something false.
+ROW_EXPOSURE = 168
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -1490,7 +1518,18 @@ GATED = {
 #: number move it. Pinning a reader's aid by `path:line` costs exactly this maintenance and
 #: buys the assertion below, which walks the candidate all the way down; the #426 entry above
 #: records the other way such a pin dies, which is the site being improved out of existence.
-ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:115",
+#:
+#: **`:115` -> `:127` with [#518](https://github.com/aseeber/PyFiji/issues/518)**, the same
+#: bullet a second time and twelve lines this time: that ticket paid `CENTROID` and added a
+#: paragraph to the same header about the option word being the price. **Two moves, both
+#: from a header paragraph above the bullet, and neither from anything about the bullet** —
+#: which is the maintenance the entry above priced, now with a second data point and a
+#: direction. The sentence this aid points at has not changed since it was written; what
+#: changes is how much prose sits above it, and that grows with every ticket that touches
+#: the module. A pin by `path:line` into a file whose header is a ledger will move on most
+#: landings in that file, and the assertion below is worth it only because it walks the
+#: candidate all the way down rather than matching the line's text.
+ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:127",
                      "src/pyfiji/ij1/maximum_finder.py:175")
 
 #: Sites whose item text the boundary rules could not separate, pinned by file with the shape

@@ -775,13 +775,17 @@ WENT_TO = {
     # nothing in #493's split or in `mechanism_reach`'s readings could have said so.
     "List Elements": None,
     # ~~`ResultsTable.setDefaultHeadings`~~ until
-    # [#508](https://github.com/aseeber/PyFiji/issues/508) built it. The row did **not** run on
-    # it: `OverlayCommands.java:83` guards the `IJ.run(imp, "Measure", "")` this filing was
-    # read off, and on the recorded precondition the selection and the single overlay element
-    # are disjoint rectangles, so the guard is false and the drive never happens. So the label
-    # moves a second time without moving at all, and both of its wrong names were *"it needs
-    # what the row next door needs"*.
-    "Measure Overlay": "ImageStatistics.getCentroid",
+    # [#508](https://github.com/aseeber/PyFiji/issues/508), then
+    # ~~`ImageStatistics.getCentroid`~~ until
+    # [#518](https://github.com/aseeber/PyFiji/issues/518) built **that** and the row ran.
+    # Neither of the first two names was wrong about ij1 and both were wrong about this row,
+    # in the same way: *"it needs what the row next door needs"*, where the row next door is
+    # `Analyze > Measure`. `OverlayCommands.java:83` guards the `IJ.run(imp, "Measure", "")`
+    # both filings were read off, and on the recorded precondition the selection and the
+    # single overlay element are disjoint rectangles, so the guard is false and the drive
+    # never happens. The third name was taken from the **guard** rather than from the call
+    # under it, and it moved the row on the first try.
+    "Measure Overlay": None,
     "Results to Image": None,
     "Results... ": None,
     "Table... ": None,
@@ -807,22 +811,30 @@ def test_the_other_entrys_seven_labels_each_went_where_this_table_says():
     assert [label for label, sentence in live.items()
             if cs.mechanism_named(sentence) == TABLE_MECHANISM] == []
 
-    # **Six of the seven run and the last refuses on the name this table gives.**
+    # **All seven run**, and the table's value column is now empty.
     # It was one and six until [#516](https://github.com/aseeber/PyFiji/issues/516), five and
-    # two after it, and **six and one** since
-    # [#519](https://github.com/aseeber/PyFiji/issues/519) paid `OverlayCommands.listRois`.
-    # So #493's split -- one name standing in front of six things -- has had **all six**
-    # paid, over three tickets, and the one row still refusing (`Measure Overlay`) is the one
-    # that was never waiting on the window at all.
+    # two after it, six and one since [#519](https://github.com/aseeber/PyFiji/issues/519)
+    # paid `OverlayCommands.listRois`, and **seven and none** since
+    # [#518](https://github.com/aseeber/PyFiji/issues/518) paid
+    # `ImageStatistics.getCentroid`. So #493's split -- one name standing in front of six
+    # things -- has had all six paid over three tickets, and the seventh row, the one that
+    # was never waiting on the window at all, took a fourth.
     #
     # That completes the strongest claim this file can make and reverses half of #483's
     # prediction with evidence rather than with argument: *"necessary for all seven and
     # sufficient for none"* was right that the window freed almost nothing on the day, and
     # wrong that the rest was six comparable gaps. One of the six was 1,100 lines of
-    # `TextWindow`'s callers, four were a static apiece, and the last was forty lines.
+    # `TextWindow`'s callers, four were a static apiece, the sixth was forty lines, and the
+    # seventh was never one of the six — it was four overrides of a coordinate sum, two menus
+    # away, behind a guard that has been false on this precondition the whole time.
+    #
+    # **The empty value column is the assertion now**, and it is a stronger one than any
+    # entry: a table of seven labels that each used to name a mechanism and now name none is
+    # a prediction fully spent, where a table with one row left could always have been read
+    # as one more ticket's work.
     assert sorted(label for label, went in WENT_TO.items() if went is None) == [
-        "Image to Results", "List Commands", "List Elements", "Results to Image",
-        "Results... ", "Table... "]
+        "Image to Results", "List Commands", "List Elements", "Measure Overlay",
+        "Results to Image", "Results... ", "Table... "]
     for label, went in WENT_TO.items():
         if went is None:
             assert label not in live, label
@@ -1136,11 +1148,26 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # can, and the two sets are disjoint. That is the third consecutive landing to walk into
     # the module-function blind spot the #516 and #517 entries name, and the first where the
     # blind spot and the fallback fire in opposite directions on the same file.
-    assert census["refuses"] == 749, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **749 -> 750 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, +1, and the
+    # one method is `ImageMath._set_background_to_nan` — **a method that raises nothing**.
+    # It is twenty transcribed statements with no `raise` in them, and the census files it
+    # `refuses` because 283 refusals sit behind it through the name fallback: its nearest are
+    # `setup` (`ij1/clipboard.py:124`), `Filler.setup`, `color_value`, `mask_of`,
+    # `setup_dialog` and `get_processor`, none of which this method calls.
+    #
+    # So the entries above have now recorded the fallback moving a method the landing *did
+    # not write* (#519's nine), a method the landing **unwrote** (#517's `FileSaver.save`),
+    # and here a method the landing wrote **with nothing wrong in it**. That is the full set
+    # of ways this column can move without a refusal being added, and it is why the total
+    # beside it (`built`, unmoved at 730) is the figure to read when asking whether the port
+    # got more finished: a new method lands in `refuses` by default under a name-resolving
+    # walk, so `+1` here is the *arrival* of a method and not the arrival of a gap.
+    assert census["refuses"] == 750, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
-                                      "739 at #510, 740 at #517, and 749 at #519")
+                                      "739 at #510, 740 at #517, 749 at #519, and 750 at "
+                                      "#518")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1310,14 +1337,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # survivors are untouched exactly as the #516 entry describes and unlike #517's. Three
     # consecutive subtractions with three different first columns (`0 30`, `30 48`, `0 12`)
     # is what makes that column readable as a signal rather than as noise.
-    assert len(by) == 37, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 35, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
                            "47 at #508 (one retired by landing, two declared), "
                            "42 at #516 (four retired by landing, one refuted), "
                            "39 at #517 (one retired by landing, two re-filed), "
-                           "and 37 at #519 (two retired by landing)")
+                           "37 at #519 (two retired by landing), "
+                           "and 35 at #518 (one retired by landing, one refuted)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

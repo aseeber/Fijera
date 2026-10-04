@@ -1,10 +1,12 @@
 """TRANSCRIPTION — ij/process/ImageStatistics.java and four of its five subclasses.
 
 `ByteStatistics`, `ShortStatistics`, `FloatStatistics`, `ColorStatistics` and
-`StackStatistics`, restricted to **the measurement options `MIN_MAX` and `MODE` reach**
-plus everything the four constructors do unconditionally. Findings:
+`StackStatistics`, restricted to **the measurement options `MIN_MAX`, `MODE` and `CENTROID`
+reach** plus everything the four constructors do unconditionally. Findings:
 `docs/wayfinder/contrast-enhancer-rows.md`
-([#358](https://github.com/aseeber/PyFiji/issues/358)).
+([#358](https://github.com/aseeber/PyFiji/issues/358)) and
+`docs/wayfinder/measure-overlay.md`
+([#518](https://github.com/aseeber/PyFiji/issues/518)).
 
 THIS CLASS WAS NAMED BY FIVE MODULES BEFORE IT WAS WRITTEN, AND NONE OF THEM COULD BUILD IT
 ===========================================================================================
@@ -28,6 +30,14 @@ ticket needs is one bit. `ContrastEnhancer` calls
 `AREA_FRACTION` is a separate method per subclass and none of it is on this
 path, so it is **named below rather than stubbed**. That is the difference between the
 class and the option word, and it is why five readings from callers all over-priced it.
+
+**`CENTROID` has since been bought on its own and that is the reading arriving a second
+time** ([#518](https://github.com/aseeber/PyFiji/issues/518)). A sixth caller wanted exactly
+one of those eight bits — `OverlayCommands.measure:81` is
+`ImageStatistics.getStatistics(ip, Measurements.CENTROID, null)` — and what the bit cost was
+four overrides of one method whose arithmetic is a coordinate sum, against the seven that
+still wait on the headings. The option word is the price and the class never was; the
+difference is now measured twice rather than argued once.
 
 `LIMIT` was in that list and is no longer, on one of the two paths.
 [#392](https://github.com/aseeber/PyFiji/issues/392) built `Image ▸ Stacks ▸ Statistics`,
@@ -98,12 +108,14 @@ what clip them. `ip.getMinThreshold()` has no parameter at all: it is only read 
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **Every option but `MIN_MAX` and `MODE`.** `fitEllipse`, `getCentroid`,
+  * **Every option but `MIN_MAX`, `MODE` and `CENTROID`.** `fitEllipse`,
     `calculateMoments`, `calculateMedian`, `calculateAreaFraction` and
     `saveThreshold`/`getCalibratedStatistics`/`getCalibratedMinAndMax` are a method per
     subclass and are what `Analyze ▸ Measure` will need; `NOT_TRANSCRIBED` below names
     them as one mechanism, because they arrive together with the results table that reads
     them (`analyzer.py`'s `NOT_TRANSCRIBED["measure"]` is the floor under that).
+    `getCentroid` was the eighth name in that sentence until #518 built it, and its four
+    overrides are the section above `stack_statistics`.
   * **`ij.measure.Calibration`'s `cTable`.** Every constructor branches on
     `cal.getCTable()!=null` and takes a different arithmetic. `get_statistics` refuses a
     calibrated call by name rather than ignoring the argument, because ignoring it would
@@ -154,16 +166,25 @@ FLOAT_MAX = float(np.finfo(np.float32).max)
 
 #: The options this module implements. Everything else is one named mechanism, because the
 #: methods behind those bits arrive together with the results table that reads them.
-IMPLEMENTED = MIN_MAX | MODE
+#:
+#: **`CENTROID` joined them with
+#: [#518](https://github.com/aseeber/PyFiji/issues/518)** and it is the first of the eight
+#: shape and moment bits to be paid. It is paid alone rather than with the other seven
+#: because it is the only one of the eight a row waits on: `OverlayCommands.measure:81` asks
+#: for `Measurements.CENTROID` and nothing else, and `:83` spends the answer on a
+#: containment test that decides whether `Image ▸ Overlay ▸ Measure Overlay` measures a given
+#: element at all. The seven that stay are still one sentence (`NOT_TRANSCRIBED["options"]`),
+#: because they still arrive together with the headings that name their columns.
+IMPLEMENTED = MIN_MAX | MODE | CENTROID
 
 NOT_TRANSCRIBED = {
     "options": (
-        "ij.process.ImageStatistics' shape and moment options -- fitEllipse, getCentroid, "
+        "ij.process.ImageStatistics' shape and moment options -- fitEllipse, "
         "calculateMoments, calculateMedian and calculateAreaFraction, one override per "
-        "subclass, behind the ELLIPSE, SHAPE_DESCRIPTORS, CENTROID, CENTER_OF_MASS, "
+        "subclass, behind the ELLIPSE, SHAPE_DESCRIPTORS, CENTER_OF_MASS, "
         "SKEWNESS, KURTOSIS, MEDIAN and AREA_FRACTION bits. ij.plugin.ContrastEnhancer "
         "asks for MIN_MAX and nothing else (ContrastEnhancer.java:112, :119), and the "
-        "eight that are missing arrive with ResultsTable.setDefaultHeadings, which is the "
+        "seven that are missing arrive with ResultsTable.setDefaultHeadings, which is the "
         "method that writes their column names and the floor under Analyze > Measure "
         "-- analyzer.NOT_TRANSCRIBED['measure'] is where that is argued. The window those "
         "columns would be shown in is no longer part of the sentence: #493 built "
@@ -245,6 +266,11 @@ class ImageStatistics:
         self.median = 0.0                               # :25
         self.std_dev = 0.0                              # :26
         self.umean = 0.0                                # :35
+        #: `:29-30`, and the one pair of fields outside `MIN_MAX|MODE` this module fills.
+        #: `getCentroid` is the only writer here; `fitEllipse` writes them too (`:248-249`)
+        #: and is one of the seven options still named below.
+        self.x_centroid = 0.0                           # :29
+        self.y_centroid = 0.0                           # :30
         self.hist_min = 0.0                             # :55
         self.hist_max = 0.0                             # :56
         self.max_count = 0                              # :58
@@ -530,15 +556,16 @@ def get_statistics(plane, m_options: int = MIN_MAX, cal=None, rect=None,
     colour image is a `ByteProcessor` with an `IndexColorModel` and its `getBitDepth()` is
     8, which is what `ByteStatistics`' own guard at `:17-18` tests.
 
-    Any option outside `MIN_MAX|MODE` refuses by name; see `NOT_TRANSCRIBED`. The refusal
-    is on the *option word* rather than on the class, which is the whole finding of this
-    module's header: the eight missing bits are eight methods per subclass and the bit
-    this row needs is one.
+    Any option outside `MIN_MAX|MODE|CENTROID` refuses by name; see `NOT_TRANSCRIBED`. The
+    refusal is on the *option word* rather than on the class, which is the whole finding of
+    this module's header: the missing bits are a method per subclass each, and the bit a
+    given row needs is usually one. `CENTROID` is the second bit to be bought that way and
+    the first of the eight shape and moment options — see `IMPLEMENTED`.
     """
     unimplemented = m_options & ~IMPLEMENTED
     if unimplemented & LIMIT:
         _refuse("limit")
-    if unimplemented & (ELLIPSE | SHAPE_DESCRIPTORS | CENTROID | CENTER_OF_MASS
+    if unimplemented & (ELLIPSE | SHAPE_DESCRIPTORS | CENTER_OF_MASS
                         | SKEWNESS | KURTOSIS | MEDIAN | AREA_FRACTION):
         _refuse("options")
     t = plane.image_type
@@ -574,6 +601,12 @@ def _byte_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
             st.max = math.nan
         else:
             st._get_raw_min_and_max(0, 255)              # :44
+    # `:46-49` is `if (ELLIPSE|SHAPE_DESCRIPTORS) fitEllipse(...); else if (CENTROID) ...`,
+    # and the first arm cannot be reached: `get_statistics` above refuses both bits by name
+    # before any constructor runs. So the `else if` is spelled as the plain test it reduces
+    # to, which is `_short_statistics`' and `_float_statistics`' arrangement below.
+    if m_options & CENTROID:                             # :48-49
+        _get_centroid_byte(st, plane, rect, mask, cal, 0, 255)
     return st
 
 
@@ -595,6 +628,10 @@ def _color_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
     st._get_raw_statistics(0, 255)                       # :25
     if m_options & MIN_MAX:                              # :26
         st._get_raw_min_and_max(0, 255)                  # :27
+    # `:28-31` — and this is the one of the four that calls the **base** `getCentroid`, with
+    # no threshold pair at all (`ImageStatistics.java:187`).
+    if m_options & CENTROID:                             # :30-31
+        _get_centroid(st, plane, rect, mask, cal)
     return st
 
 
@@ -682,6 +719,10 @@ def _short_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
     st._calculate_std_dev(float(total), acc, acc2)       # :119
     if m_options & MODE:                                 # :46-47
         _get_mode_from_bins(st)                          # :124-134
+    # `:48-51` — and `max_threshold` here is the **clamped** one, which is what makes this
+    # path's `limit` flag true. See `_get_centroid_short`.
+    if m_options & CENTROID:                             # :50-51
+        _get_centroid_short(st, plane, rect, mask, cal, min_threshold, max_threshold)
     return st
 
 
@@ -775,6 +816,9 @@ def _float_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
     st._calculate_std_dev(float(st.pixel_count), acc, acc2)          # :117
     if m_options & MODE:                                             # :35-36
         _get_float_mode(st)                                          # :120-133
+    if m_options & CENTROID:                                         # :39-40
+        _get_centroid_float(st, plane, rect, mask, cal,
+                            min_threshold, max_threshold)
     return st
 
 
@@ -798,6 +842,177 @@ def _get_float_mode(st: ImageStatistics) -> None:
     st.dmode = st.hist_min + st.mode * st.bin_size
     if st.bin_size != 1.0:
         st.dmode += st.bin_size / 2.0
+
+
+# ---------------------------------------------------------------------------
+# ImageStatistics.getCentroid, four overrides ([#518](https://github.com/aseeber/PyFiji/
+# issues/518)) — the FIRST of the eight shape and moment options this module fills, and the
+# only one of the eight that reads no pixel on three of its four paths.
+#
+# **The four differ in one term and the term is the threshold test.** The base
+# (`ImageStatistics.java:187-207`, which `ColorStatistics` calls at `:31`) has none at all;
+# `Byte` and `Short` compute a `limit` flag and skip the test when it is false; `Float` has
+# no flag and tests every pixel unconditionally. Everything else — the absolute `x`/`y`
+# accumulation, the `+0.5`, the calibration pair — is the same four statements in all four.
+#
+# So on the option word this port reaches them with (no `LIMIT`, so `minThreshold`/
+# `maxThreshold` are the type's full range), **three of the four never look at a pixel**: the
+# byte path's `limit` is `0>0 || 255<255`, false; the base path has no test; and the float
+# path's `-Float.MAX_VALUE <= v <= Float.MAX_VALUE` excludes NaN and both infinities and
+# nothing else. The 16-bit path is the exception and it is not an obvious one — see
+# `_get_centroid_short`.
+# ---------------------------------------------------------------------------
+
+def _centroid_grid(plane, rect, mask):
+    """`ry/rh/rx/rw` and the mask, as the four loops read them.
+
+    ij1 walks `y` from `ry` to `ry+rh` and `x` from `rx` to `rx+rw` and accumulates the
+    **absolute** coordinates, so the sums are of image coordinates and not of offsets into
+    the box. `mi = my*rw` indexes the mask row-major over that same rectangle, which is
+    `image_processor.set_roi_mask`'s `(rh, rw)` shape — the one `get_histogram` above takes.
+
+    Returns `(xs, ys, keep)`, all `(rh, rw)`. `keep` is the mask with its zero entries
+    dropped, or all-true where there is none: `mask==null` is the whole box, which is the
+    state `ImagePlus.getProcessor` leaves a fresh read in (`ImagePlus.java:972-975` sets the
+    *rectangle* and nothing else, and `ImageProcessor.setRoi(int,int,int,int)` keeps a mask
+    only while the sizes still match, `ImageProcessor.java:878-879`). So a **non-rectangular** overlay element measured
+    through `OverlayCommands.measure` has its bounding box's centroid and not its shape's —
+    ij1's own behaviour on that path, kept.
+    """
+    from pyfiji.ij1 import image_processor
+
+    rx, ry, rw, rh = image_processor.set_roi(plane, rect)
+    ys, xs = np.mgrid[ry:ry + rh, rx:rx + rw]
+    if mask is None:
+        keep = np.ones((rh, rw), dtype=bool)
+    else:
+        box = np.asarray(image_processor.set_roi_mask(plane, rect, mask))
+        keep = (box != 0) if box.shape == (rh, rw) else np.ones((rh, rw), dtype=bool)
+    return xs, ys, keep
+
+
+def _finish_centroid(st: ImageStatistics, xs, ys, keep, cal) -> None:
+    """The four statements every override ends with — `ImageStatistics.java:201-206` and the
+    same four at `ByteStatistics.java:115-120`, `ShortStatistics.java:163-168` and
+    `FloatStatistics.java:192-197`.
+
+        xCentroid = xsum/count+0.5;
+        yCentroid = ysum/count+0.5;
+        if (cal!=null) { xCentroid = cal.getX(xCentroid); yCentroid = cal.getY(yCentroid, height); }
+
+    **`count` is 0 on an empty selection and the division is not guarded**, so both come out
+    `NaN` — `_div`'s case, and the one this module already carries for `mean`. Nothing above
+    repairs it and `OverlayCommands.measure` then asks `roi0.contains((int)NaN, (int)NaN)`,
+    which is `contains(0, 0)` in Java because `(int)NaN` is 0.
+
+    **The sums are taken with `int64` and then widened**, not accumulated one `double` add at
+    a time as Java does. That is exact rather than close: every term is a non-negative
+    integer coordinate, so the running total is an integer throughout and a `double` holds it
+    without loss up to 2**53 — a 64-bit sum of image coordinates cannot reach that. The
+    reason `_get_raw_statistics` above *does* loop is that its terms are `i*count` and
+    `i*i*count` in `double`, where the order decides the last bit; here there is no such
+    term.
+
+    `cal.getY` is the **two-argument** overload, as every one of the four writes it, so the
+    *Invert Y Coordinates* bit is consulted — `get_y_with_height`, which `_setup` takes for
+    `roi_y` one method up and for the same reason.
+    """
+    count = int(keep.sum())
+    xsum = float(np.asarray(xs, dtype=np.int64)[keep].sum())
+    ysum = float(np.asarray(ys, dtype=np.int64)[keep].sum())
+    st.x_centroid = _div(xsum, float(count)) + 0.5
+    st.y_centroid = _div(ysum, float(count)) + 0.5
+    if cal is not None:
+        st.x_centroid = cal.get_x(st.x_centroid)
+        st.y_centroid = cal.get_y_with_height(st.y_centroid, st.height)
+
+
+def _get_centroid(st: ImageStatistics, plane, rect, mask, cal) -> None:
+    """`ImageStatistics.getCentroid(ImageProcessor)`, `:187-207` — the base, and the one
+    `ColorStatistics` calls (`ColorStatistics.java:31`).
+
+    **It reads `ip.getMaskArray()` and nothing else**, so an RGB image's centroid is the
+    centroid of the *selection's shape*, with no reference to any pixel value. That is why
+    there is no threshold pair in the signature: the three subclasses that take one take it
+    to implement the `LIMIT` bit, and the base never had one to implement.
+    """
+    xs, ys, keep = _centroid_grid(plane, rect, mask)              # :188-200
+    _finish_centroid(st, xs, ys, keep, cal)                      # :201-206
+
+
+def _get_centroid_byte(st: ImageStatistics, plane, rect, mask, cal,
+                       min_threshold: int, max_threshold: int) -> None:
+    """`ByteStatistics.getCentroid(ip, minThreshold, maxThreshold)`, `:88-121`.
+
+        boolean limit = minThreshold>0 || maxThreshold<255;
+
+    **The flag is computed from the pair and not from the `LIMIT` bit**, which is a
+    distinction with no difference on the byte path: the pair is `(0, 255)` whenever `LIMIT`
+    is clear (`ByteStatistics.java:24-26`) and `(0, 255)` makes both disjuncts false. So the
+    `else` arm at `:106-110` — count the mask and nothing else — is the only one this port
+    reaches, and it is the base method's loop spelled a second time.
+
+    The thresholded arm is transcribed rather than dropped because the pair is a parameter
+    here: `get_statistics` refuses the `LIMIT` bit by name on a `Plane`, but
+    `_limit_to_threshold`'s three `StackStatistics` callers are handed an `ImagePlus` and do
+    read a threshold, and a fourth caller on that side would arrive here with a real pair.
+    """
+    xs, ys, keep = _centroid_grid(plane, rect, mask)              # :89-98
+    limit = min_threshold > 0 or max_threshold < 255              # :91
+    if limit:                                                     # :99-105
+        box = np.asarray(plane.pixels, dtype=np.int64)
+        v = box[ys, xs] & 255                                     # :100
+        keep = keep & (v >= min_threshold) & (v <= max_threshold)  # :101
+    _finish_centroid(st, xs, ys, keep, cal)                      # :115-120
+
+
+def _get_centroid_short(st: ImageStatistics, plane, rect, mask, cal,
+                        min_threshold: int, max_threshold: int) -> None:
+    """`ShortStatistics.getCentroid(ip, minThreshold, maxThreshold)`, `:136-169`.
+
+        boolean limit = minThreshold>0 || maxThreshold<65535;
+
+    **This is the one of the four whose `limit` is true on the option word this port uses,
+    and the reason is the histogram's length rather than any threshold.** `ShortStatistics`'
+    constructor sets `maxThreshold=65535` with `LIMIT` clear (`:26-28`) and then clamps it at
+    `:38-39`:
+
+        if (maxThreshold>hist.length-1) maxThreshold = hist.length-1;
+
+    `hist` is `getHistogram2()`'s `max(brightest+1, 256)` array on any roi under 250000
+    pixels, so `maxThreshold` comes out as the **brightest pixel in the selection** (or 255),
+    which is below 65535 for every real 16-bit image. The flag is therefore true, the
+    thresholded arm runs, and `v>=0 && v<=brightest` admits every pixel in the box by
+    construction — so the answer is the base method's and the path is not.
+
+    That matters for a reader rather than for a number, and it is why the arm is spelled out:
+    a transcription that read `limit` as *"the LIMIT bit was set"* would take the other
+    branch here and still agree on every specimen.
+    """
+    xs, ys, keep = _centroid_grid(plane, rect, mask)              # :137-146
+    limit = min_threshold > 0 or max_threshold < 65535            # :139
+    if limit:                                                     # :147-153
+        box = np.asarray(plane.pixels, dtype=np.int64)
+        v = box[ys, xs] & 0xFFFF                                  # :148
+        keep = keep & (v >= min_threshold) & (v <= max_threshold)  # :149
+    _finish_centroid(st, xs, ys, keep, cal)                      # :163-168
+
+
+def _get_centroid_float(st: ImageStatistics, plane, rect, mask, cal,
+                        min_threshold: float, max_threshold: float) -> None:
+    """`FloatStatistics.getCentroid(ip, minThreshold, maxThreshold)`, `:172-198`.
+
+    **No `limit` flag.** The float override tests `v>=minThreshold && v<=maxThreshold` on
+    every pixel whatever the pair is, and with the pair at `±Float.MAX_VALUE` that test is
+    still not vacuous: `NaN` fails the first comparison and `±Infinity` fails one of the two,
+    exactly as `_float_statistics`' own scan does (`FLOAT_MAX`'s note). So a float selection
+    full of NaN has `count==0` and a `NaN` centroid, where the same selection on an 8-bit
+    image has the box's centre.
+    """
+    xs, ys, keep = _centroid_grid(plane, rect, mask)              # :173-181
+    v = np.asarray(plane.pixels, dtype=np.float64)[ys, xs]        # :182
+    keep = keep & (v >= min_threshold) & (v <= max_threshold)     # :183
+    _finish_centroid(st, xs, ys, keep, cal)                      # :192-197
 
 
 # ---------------------------------------------------------------------------

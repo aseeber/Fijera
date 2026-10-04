@@ -143,9 +143,11 @@ def test_this_class_owns_fourteen_rows_over_thirteen_labels_and_none_answers_not
     declared = set(overlay_commands.MENU_ROWS) | set(overlay_commands.MENU_GAPS)
     assert declared == labels
     # Five and eight from #288 to [#519](https://github.com/aseeber/PyFiji/issues/519),
-    # which built `ij1/image_roi.py` and `listRois` and moved three labels across.
-    assert len(overlay_commands.MENU_ROWS) == 8
-    assert len(overlay_commands.MENU_GAPS) == 5
+    # which built `ij1/image_roi.py` and `listRois` and moved three labels across; nine and
+    # four since [#518](https://github.com/aseeber/PyFiji/issues/518) built
+    # `ImageStatistics.getCentroid` and moved `Measure Overlay`.
+    assert len(overlay_commands.MENU_ROWS) == 9
+    assert len(overlay_commands.MENU_GAPS) == 4
     for label in declared:
         factory, _entry = executer.COMMANDS[label]
         assert factory.__name__ != "NotBuilt", label
@@ -193,6 +195,11 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
     so the centroid-containment guard is false. The row waits on the guard's **input**,
     which is `ImageStatistics.getCentroid`. Two tickets, two names, one row, and both
     wrong readings were *"it needs what the row next door needs"*.
+
+    **[#518](https://github.com/aseeber/PyFiji/issues/518) built that and the row ran**, so
+    the third name was the right one and the two before it were not. What is asserted below
+    is the shape rather than the history: four names over five rows became three over four,
+    and `ij.plugin.frame.RoiManager` is still the one entry serving two.
     """
     named = {}
     for label, sentence in overlay_commands.MENU_GAPS.items():
@@ -204,15 +211,14 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
         "Flatten": "ImagePlus.flatten",
         "From ROI Manager": "ij.plugin.frame.RoiManager",
         "To ROI Manager": "ij.plugin.frame.RoiManager",
-        "Measure Overlay": "ImageStatistics.getCentroid",
         "Overlay Options...": "ij.gui.RoiProperties",
     }
     # ~~Six distinct names over eight rows, and exactly two names serve two rows each~~ —
-    # **four over five, and exactly one name serves two rows**
-    # ([#519](https://github.com/aseeber/PyFiji/issues/519)). Asserted as the shape rather
+    # ~~four over five~~ — **three over four, and exactly one name serves two rows**
+    # ([#518](https://github.com/aseeber/PyFiji/issues/518)). Asserted as the shape rather
     # than as the total, because a ticket that retired one name and declared another would
     # leave the total right and the roster wrong.
-    assert len(set(named.values())) == 4
+    assert len(set(named.values())) == 3
     shared = {name for name in named.values()
               if list(named.values()).count(name) > 1}
     assert shared == {"ij.plugin.frame.RoiManager"}
@@ -232,18 +238,18 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
     declared = {name for name, _pattern in cs.MECHANISM_NAMES}
     assert "ij.gui.ImageRoi" not in declared
     assert "OverlayCommands.listRois" not in declared
-    for label in ("Add Image...", "Image to Selection...", "List Elements"):
+    assert "ImageStatistics.getCentroid" not in declared
+    for label in ("Add Image...", "Image to Selection...", "List Elements",
+                  "Measure Overlay"):
         assert label in overlay_commands.MENU_ROWS, label
         assert label not in overlay_commands.MENU_GAPS, label
     # ~~And `Measure Overlay`'s name is one `Analyze ▸ Measure` already carried, so the
-    # split cost the alphabet one entry and not two.~~ **`Measure` is not in the gap table
-    # at all as of [#508](https://github.com/aseeber/PyFiji/issues/508)** — it runs — so the
-    # borrowed name is gone and this row carries one of its own. Asserted the other way
-    # round, because that is the fact worth defending now: the two labels are a menu apart
-    # and a *class* apart, and the readings that made them one gap were reading a call site
-    # rather than the guard above it.
+    # split cost the alphabet one entry and not two.~~ **Neither label is in the gap table
+    # any more**: `Measure` left with #508 and `Measure Overlay` with #518, and the pair that
+    # three tickets tried to file as one gap turned out to be two rows that both run and
+    # never did need the same thing.
     assert "Measure" not in executer.MECHANISM_GAPS
-    assert named["Measure Overlay"] == "ImageStatistics.getCentroid"
+    assert "Measure Overlay" not in executer.MECHANISM_GAPS
 
 
 # ---------------------------------------------------------------------------
@@ -595,6 +601,208 @@ def test_an_image_roi_in_the_selection_is_deleted_after_being_added_to_the_overl
     executer.run("Add Selection...")
     assert imp.roi is None, "OverlayCommands.java:157-158, the ImageRoi disjunct"
     assert overlay_commands.image_roi.is_image_roi(imp.overlay[-1])
+
+
+# ---------------------------------------------------------------------------
+# 3b. `Measure Overlay`, whose whole cell is one guard answering false (#518)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_measure_overlay_reproduces_the_empty_cell_on_both_specimens(staged):
+    """**#150's landing rule for `Image > Overlay > Measure Overlay`**, both specimens
+    ([#518](https://github.com/aseeber/PyFiji/issues/518)).
+
+    `command-effects.tsv:246` is `-` on both, so there is no key list to compare and the
+    comparison that *is* available is stronger: every one of `command_survey.PRODUCED`'s keys
+    is read before and after and all of them must agree. A whole-cell `cs.observable(keys)`
+    call on an empty cell compares nothing at all (`cell_keys("-")` is `[]`), which is the
+    shape a reader should be suspicious of — so the snapshot pair is spelled out instead.
+
+    **What would break it is precisely the plausible wrong build.** A `measure` that
+    measured every overlay element rather than only the contained ones appends a row to the
+    system table, and a `measure` that forgot `:89`'s `imp.setRoi(roi1)` leaves the
+    `4,4,8,8` element as the image's selection. The first moves nothing `PRODUCED` watches —
+    `rt`, `rtn` and `rthead` are outside it, the standing gap `command_survey.precondition`
+    records — and the second moves `img.roi`. So the snapshot catches the restore and the
+    assertion below catches the measurement, and neither alone is the row.
+
+    Driven through `executer.run_with_options`, which is `IJ.run(label, options)` and the
+    door the reference used: `ms_a=0` and `ms_b=1` in that same row are the evidence, since
+    a run that had taken `:90`'s `!IJ.isMacro()` arm would have slept three seconds.
+    """
+    from pyfiji.ij1 import analyzer                                # noqa: PLC0415
+
+    which, _ = staged
+    cell = ROWS["Measure Overlay"]["after_a" if which == "a" else "after_b"]
+    assert cell == "-" and cs.cell_keys(cell) == [], "nothing the reference watches moved"
+    before = cs.snapshot()
+    counter = analyzer.get_results_table()
+    rows_before = 0 if counter is None else counter.counter
+    executer.run_with_options("Measure Overlay", "")
+    assert cs.snapshot() == before, "every key of PRODUCED, including img.roi"
+    counter = analyzer.get_results_table()
+    assert (0 if counter is None else counter.counter) == rows_before, \
+        "OverlayCommands.java:83 rejected the element, so :86 never ran"
+
+
+@pytest.mark.parametrize("staged", ["a"], indirect=True)
+def test_the_centroid_is_what_decides_the_row_and_it_is_eight_and_eight(staged):
+    """`:81`'s statistics and `:83`'s test, taken apart — the two statements #518 bought.
+
+    The arithmetic is `ByteStatistics.getCentroid`'s and is checkable by hand: the element
+    spans `x=4..11`, so `xsum` is `60` per row over eight rows, `480/64` is `7.5`, and the
+    `+0.5` at `:115` makes it `8.0`. `roi0` is `32,32,16,16`, so `contains(8, 8)` is false
+    and the loop skips the measurement — which is the whole of the recorded `-`.
+
+    **The option word is `CENTROID` alone** and that is asserted too, because it is the
+    reason the row cost four methods rather than the eight-bit sentence
+    `image_statistics.NOT_TRANSCRIBED["options"]` still carries for the other seven.
+    """
+    from pyfiji.ij1 import image_statistics, measurements          # noqa: PLC0415
+
+    imp = WindowManager.current_image
+    element = imp.overlay[0]
+    assert element.bounds_rect() == (4, 4, 8, 8)
+    stats = image_statistics.get_statistics(
+        imp.processor(), measurements.CENTROID, None, element.bounds_rect(), None)
+    assert (stats.x_centroid, stats.y_centroid) == (8.0, 8.0)
+    assert imp.roi.bounds_rect() == (32, 32, 16, 16)
+    assert imp.roi.is_area(), "OverlayCommands.java:66-67, so roi0 survives"
+    assert not imp.roi.contains(8, 8), "OverlayCommands.java:83"
+    # The seven that are still one sentence, and the one that is not.
+    assert image_statistics.IMPLEMENTED & measurements.CENTROID
+    with pytest.raises(NotTranscribed):
+        image_statistics.get_statistics(imp.processor(), measurements.CENTER_OF_MASS)
+
+
+@pytest.mark.parametrize("staged", ["a"], indirect=True)
+def test_an_element_whose_centroid_is_inside_the_selection_is_measured_and_filled(staged):
+    """The arm the reference never took, driven by moving the element onto the selection.
+
+    `empty_cells.py:1094` records that **no cell exists for it**: *"an overlay element whose
+    centroid falls inside the ROI … reaches :86 and appends a row, moving rt, rtn and
+    rthead. No cell exists for it."* So this is asserted against ij1's own statements —
+    the `Color.cyan` fill at `:85` and the `IJ.run(imp, "Measure", "")` at `:86` — rather
+    than read off a reference, which is `test_an_image_roi_in_the_selection…`'s shape two
+    tests up.
+
+    **`:86` is the three-argument `IJ.run` that six modules of this tree still call absent**,
+    and `executer.run_with_options(label, options, imp)` is it
+    ([#517](https://github.com/aseeber/PyFiji/issues/517)). That is the second half of this
+    ticket's finding: the arm the queue had priced as unreachable had been buildable for two
+    tickets and nothing had asked.
+
+    The fill goes on the **clone** (`:70`), not on the overlay's own element, so the overlay
+    is unchanged afterwards — which is why `:92-93` has to walk the overlay and clear fills
+    that the clone-painting put nowhere. ij1's own slack, transcribed.
+    """
+    from pyfiji.ij1 import analyzer                                # noqa: PLC0415
+
+    imp = WindowManager.current_image
+    element = imp.overlay[0]
+    # Put the element inside the selection rather than beside it: 34,34,8,8 has centroid
+    # 38.0/38.0, which `32,32,16,16` contains.
+    element.x, element.y = 34, 34
+    assert imp.roi.contains(38, 38)
+    before = analyzer.get_results_table()
+    rows_before = 0 if before is None else before.counter
+    executer.run_with_options("Measure Overlay", "")
+    after = analyzer.get_results_table()
+    assert after is not None and after.counter == rows_before + 1, \
+        "OverlayCommands.java:86, through the three-argument IJ.run"
+    assert imp.roi.bounds_rect() == (32, 32, 16, 16), ":89 put roi1 back"
+    assert imp.overlay[0].fill_color is None, "the cyan went on the clone at :70"
+
+
+@pytest.mark.parametrize("staged", ["a"], indirect=True)
+def test_the_three_second_flash_is_behind_ij_is_macro_and_clears_every_fill(staged):
+    """`:90-94`, the arm `ms_a=0` proves the reference did not take.
+
+        if (roi0!=null && !IJ.isMacro() && !isPoints) {
+            IJ.wait(3000);
+            for (int i=0; i<overlay.size(); i++) overlay.get(i).setFillColor(null);
+            imp.draw();
+        }
+
+    **The click door is `Executer(label).run()` and `executer.run(label)` is not one**, which
+    this test had to find out: the module-level `run` is `IJ.run(String)` and sets
+    `macroRunning` for the duration (`executer.run`'s own docstring, `IJ.java:324-327`), so
+    both of this file's usual drivers take the *macro* arm here. The synchronous core is what
+    a click reaches through `do_command`, and it sets nothing.
+
+    `IJ.wait` is replaced, because the statement under test is three seconds long and the
+    thing worth asserting is that it was reached, not that the clock advanced. A fill colour
+    is put on the overlay's element first so that `:92-93` has something to clear; nothing in
+    this port can otherwise produce one, which is `measure`'s own note about painting the
+    clone.
+    """
+    imp = WindowManager.current_image
+    imp.overlay[0].set_fill_color(overlay_commands.CYAN)
+    waited = []
+    saved = IJ.wait
+    try:
+        IJ.wait = waited.append
+        executer.Executer("Measure Overlay").run()
+    finally:
+        IJ.wait = saved
+    assert waited == [overlay_commands.FLASH_MILLIS] == [3000], "IJ.java's own 3000 at :91"
+    assert imp.overlay[0].fill_color is None, ":92-93"
+    # And the macro door does not reach it, which is the reference's arm.
+    imp.overlay[0].set_fill_color(overlay_commands.CYAN)
+    waited.clear()
+    try:
+        IJ.wait = waited.append
+        executer.run_with_options("Measure Overlay", "")
+    finally:
+        IJ.wait = saved
+    assert waited == [], "IJ.isMacro() is true inside IJ.run"
+    assert imp.overlay[0].fill_color == overlay_commands.CYAN, "so :92-93 never ran"
+
+
+@pytest.mark.parametrize("staged", ["a"], indirect=True)
+def test_a_point_element_refuses_in_two_different_places_depending_on_the_selection(staged):
+    """`:71-75`, the one refusal left inside this row — and the **other** one it uncovers.
+
+    The guard at `:71` has two conjuncts, so a point overlay element answers differently
+    depending on whether there is an area selection, and both answers are refusals of
+    different things:
+
+      * **with** the precondition's rectangle, `:73`'s `PointRoi.crop` — this module's own
+        `NOT_TRANSCRIBED["points"]`;
+      * **without** it, `roi0` is null, the `else` at `:76` runs, `stats` stays null, `:83`'s
+        first disjunct is true and `:86` measures — straight into `Analyzer.measure`'s own
+        point arm (`Analyzer.java:265-268`), which refuses `ij.gui.PointRoi` for a different
+        set of six methods.
+
+    So the row has **no** path on which a point element is measured, and the two sentences
+    that say so are a menu apart and name different absences. Worth asserting rather than
+    collapsing: a reader who saw only the first would expect the second case to work, and
+    this is the first test in the tree that reaches `Analyzer`'s point refusal through
+    another class's row.
+    """
+    from pyfiji.ij1 import roi as roi_module                       # noqa: PLC0415
+
+    imp = WindowManager.current_image
+    imp.overlay[0].type = roi_module.POINT
+    with pytest.raises(NotTranscribed) as caught:
+        executer.run_with_options("Measure Overlay", "")
+    assert "PointRoi.crop" in str(caught.value)
+
+    imp.roi = None
+    with pytest.raises(NotTranscribed) as caught:
+        executer.run_with_options("Measure Overlay", "")
+    assert "ij.gui.PointRoi" in str(caught.value)
+    assert "Analyzer.measurePoint" in str(caught.value), "the other class's sentence"
+
+
+@pytest.mark.parametrize("staged", ["a"], indirect=True)
+def test_measure_overlay_says_overlay_required_with_no_overlay(staged):
+    """`:60-63` — the one `IJ.error` of this arm, and `:64` onwards never runs."""
+    imp = WindowManager.current_image
+    imp.set_overlay(None)
+    IJ.get_error_message()                                 # the drain, so this reads ours
+    executer.run_with_options("Measure Overlay", "")
+    assert IJ.get_error_message() == "Overlay required"
 
 
 @pytest.mark.parametrize("staged", ["a"], indirect=True)

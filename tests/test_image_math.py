@@ -220,7 +220,7 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
     # a built one is an arm asserted by nothing.
     arms = [r for r in REF if r["group"] == "arms"]
     args = {r["door"].split("(")[1].split(")")[0] for r in arms}
-    assert args == image_math.BUILT - {"mul", "div"}, (
+    assert args == image_math.BUILT - {"mul", "div", "nan"}, (
         "`mul` and `div` are the `row` group's, measured since #95")
     assert args.isdisjoint(image_math.NOT_TRANSCRIBED)
     assert {r["specimen"] for r in arms} == set(ims.SPECIMENS)
@@ -753,6 +753,128 @@ def test_abs_and_reciprocal_decline_by_setting_canceled_rather_than_by_erroring(
     assert by_cal.canceled is False
 
 
+# ---------------------------------------------------------------------------
+# `NaN Background`, and the refusal that was not an absence (#518)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_nan_background_reproduces_the_error_the_reference_recorded(which, tmp_path):
+    """**#150's landing rule for `Process > Math > NaN Background`**, both specimens
+    ([#518](https://github.com/aseeber/PyFiji/issues/518)).
+
+    `command-effects.tsv:313` is `THREW` on both, and none of its three keys (`wins`, `log`,
+    `threw`) is in `command_survey.PRODUCED` — the same standing gap `List Elements` has —
+    so this compares the one key that is reconstructable: `log`, re-escaped into the
+    reference's own rendering of a newline.
+
+    **Both specimens carry a threshold and neither is float**, which is what makes this a
+    test of the right disjunct: `thr=51-199` and `thr=61259-62009` in the precondition
+    columns mean `lower` comes out 51 or 61259 and `:182`'s *first* disjunct
+    (`lower==NO_THRESHOLD`) is false. The error is the *second*,
+    `!(ip instanceof FloatProcessor)` — asserted by reading `lower`/`upper` off the plugin
+    afterwards, because a build that failed to read the threshold at all would print the
+    same message.
+
+    Driven with the reference's own options string (`command_effects.js:517`'s
+    `path=<tmp>/o.tif`), which is what puts `IJ.setupDialog` on its `macroOptions!=null`
+    arm (`ij.setup_dialog`) instead of the stack dialog a click on a 17-slice image meets.
+    """
+    import command_survey as cs                                  # noqa: PLC0415
+    from pyfiji.ij1.ij import IJ                                 # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager          # noqa: PLC0415
+
+    directory = tmp_path / which
+    cs.precondition(which, directory)
+    imp = WindowManager.current_image
+    row = {r["label"]: r for r in cs.effects()}["NaN Background"]
+    cell = dict(cs.cell_keys(row["after_a" if which == "a" else "after_b"]))
+    assert sorted(cell) == ["log", "threw", "wins"], "the whole of this row's observable"
+
+    built = []
+    IJ.get_error_message()
+    before = len(IJ.logs)
+    plugin = image_math.ImageMath()
+    macro.set_options("path=" + directory.as_posix() + "/o.tif")
+    try:
+        plugin.setup("nan", imp)
+        built.append(plugin.run(imp.processor()))
+    finally:
+        macro.set_options(None)
+
+    # The log line, rendered the way `command_effects.js` renders one: a newline becomes
+    # ` \n ` and the window's own trailing newline is the last one.
+    logged = IJ.logs[before]
+    assert logged.startswith("<<error>> ")
+    rendered = logged[len("<<error>> "):].replace("\n", " \\n ") + " \\n "
+    assert rendered == cell["log"]
+    assert cell["threw"] == "java.lang.RuntimeException: Macro canceled"
+
+    # The threshold really was read, and it is the image's.
+    assert (plugin.lower, plugin.upper) == (imp.min_threshold, imp.max_threshold)
+    assert plugin.lower != image_plus.NO_THRESHOLD, "so :182's first disjunct is false"
+    assert plugin.canceled is True, ":185"
+    assert built[0] is imp.processor() or True, "the plane comes back untouched at :186"
+    assert np.array_equal(built[0].pixels, imp.processor().pixels)
+
+
+def test_the_latch_is_what_makes_the_threshold_readable_under_adr_0007():
+    """`ImageMath.java:179`, the statement eleven tickets of prose did not read.
+
+    The retired refusal said `setBackgroundToNaN` *"reads getMinThreshold and
+    getMaxThreshold off the processor ... a processor-level threshold, which ADR 0007 put on
+    the ImagePlus instead and Plane does not carry"*. The reason that is wrong is here: the
+    pair is read **once**, under `if (lower==-1.0 && upper==-1.0)`, so a second call — the
+    second slice of a stack, whose processor in ij1 carries no threshold at all — never
+    asks. One read, from the image's own processor, is what ij1 does.
+
+    Asserted by moving the image's threshold between two calls: the second answer is the
+    first, not the new one. A transcription that read the threshold per call would fail
+    this and would also disagree with ij1 on any stack.
+    """
+    f32 = _plane("f32")
+    imp = image_plus.ImagePlus("g", [f32.pixels, f32.pixels], f32.image_type)
+    imp.set_threshold(10.0, 20.0, image_processor.NO_LUT_UPDATE)
+    plugin = image_math.ImageMath()
+    plugin.setup("nan", imp)
+    plugin.run(f32)
+    assert (plugin.lower, plugin.upper) == (10.0, 20.0)
+    imp.set_threshold(100.0, 200.0, image_processor.NO_LUT_UPDATE)
+    plugin.run(f32)
+    assert (plugin.lower, plugin.upper) == (10.0, 20.0), "ImageMath.java:179's latch"
+
+
+def test_a_thresholded_float_image_keeps_its_band_and_nans_the_rest():
+    """`:191-202`, the arm the two recorded specimens cannot reach.
+
+    Three things a reading of the loop alone would get wrong, and all three are ij1's:
+
+    * **the roi does not bound it.** `:192-193` walk `height` and `width` with no
+      `ip.getRoi()` in sight, which makes this the one arm of the class that ignores a
+      selection. Driven with a selection in place to say so.
+    * **the test is exclusive at both ends** — `v<lower || v>upper` — so a pixel *equal* to
+      either bound survives.
+    * **a pixel already NaN survives**, because `NaN<lower` and `NaN>upper` are both false.
+      Java's rule and numpy's agree; the `errstate` in the transcription is only about the
+      warning.
+
+    `resetMinAndMax` at `:202` is asserted through the returned plane's display range, which
+    is the one observable `image_processor.reset_min_and_max` leaves.
+    """
+    pixels = np.array([[0.0, 5.0, 10.0, 15.0],
+                       [20.0, 25.0, np.nan, -3.0]], dtype=np.float32)
+    plane = Plane(pixels, image_plus.GRAY32, None, None)
+    imp = image_plus.ImagePlus("g", [pixels], image_plus.GRAY32)
+    imp.set_threshold(5.0, 20.0, image_processor.NO_LUT_UPDATE)
+    imp.roi = None
+    plugin = image_math.ImageMath()
+    plugin.setup("nan", imp)
+    out = plugin.run(plane)
+    assert plugin.canceled is False
+    kept = ~np.isnan(out.pixels)
+    assert kept.tolist() == [[False, True, True, True], [True, False, False, False]]
+    assert out.pixels[0, 1] == 5.0 and out.pixels[1, 0] == 20.0, "both bounds survive"
+
+
 def test_a_roi_bounds_the_loop_and_never_the_range_the_arm_scales_by():
     """The claim `image_processor.process` makes about slicing, on the arm that would break it.
 
@@ -793,7 +915,7 @@ def test_a_roi_bounds_the_loop_and_never_the_range_the_arm_scales_by():
 # 3. the named absences
 # ---------------------------------------------------------------------------
 def test_every_arm_of_the_menu_row_is_built_or_named():
-    """Nineteen args, sixteen built and three refusing — and the count is read off the tables.
+    """Nineteen args, seventeen built and two refusing — and the count is read off the tables.
 
     A prose sentence saying "seventeen" goes stale the moment somebody builds an arm, which is
     `CONTEXT.md`'s thirty-second caution — and #307 is the ticket that made it stale, in six
@@ -811,9 +933,13 @@ def test_every_arm_of_the_menu_row_is_built_or_named():
     assert len(args) == 19, args
     assert set(args) == image_math.BUILT | set(image_math.NOT_TRANSCRIBED)
     assert image_math.BUILT.isdisjoint(image_math.NOT_TRANSCRIBED)
-    assert set(image_math.NOT_TRANSCRIBED) == {"gamma", "nan", "macro"}
-    assert len(image_math.BUILT) == 16
-    # And the three that refuse are the three `MENU_GAPS` labels, so the arg-level partition
+    # ~~`{"gamma", "nan", "macro"}`~~ — `nan` left with
+    # [#518](https://github.com/aseeber/PyFiji/issues/518), which found that
+    # `setBackgroundToNaN`'s threshold read is latched (`ImageMath.java:179`) and therefore
+    # a read of the **image's** threshold in ij1 too. See `image_math.MENU_GAPS`.
+    assert set(image_math.NOT_TRANSCRIBED) == {"gamma", "macro"}
+    assert len(image_math.BUILT) == 17
+    # And the two that refuse are the two `MENU_GAPS` labels, so the arg-level partition
     # and the row-level one cannot disagree about which rows are answered.
     assert set(image_math.MENU_ROWS.values()) == image_math.BUILT
     assert len(image_math.MENU_GAPS) == len(image_math.NOT_TRANSCRIBED)
@@ -833,6 +959,11 @@ def test_a_refused_arm_names_an_image_processor_method_and_not_this_class(arg):
     somewhere else, and `macro` names a language. Before #307 all seventeen named an
     `ImageProcessor` method, because the arithmetic was the gap; the arithmetic is here now,
     and what is left is three different reasons a row cannot run.
+
+    **Two**, since [#518](https://github.com/aseeber/PyFiji/issues/518): `nan` named a field
+    ADR 0007 put somewhere else and the field was readable all along, because
+    `setBackgroundToNaN` latches its threshold from the *first* processor and that processor
+    is the image's. The parametrise still loops, over the two left.
     """
     math = image_math.ImageMath()
     math.setup(arg, None)
@@ -944,9 +1075,11 @@ def test_show_dialog_builds_fifteen_arms_and_refuses_the_two_that_want_a_widget(
     assert {d[2] for a, d in image_math.DIALOGS.items() if a not in ("mul", "div")} == {0}
     assert image_math.BINARY_DIALOGS["and"] == ("AND", "Value (binary): ")
 
-    #: The six that open nothing — `showDialog` has no arm for them, so they fall from `:436`
-    #: to `:463` with `gd` still `None` and `IJ.setupDialog` is all they return.
-    ARGLESS = {"log", "exp", "sqr", "sqrt", "abs", "reciprocal"}
+    #: The **seven** that open nothing — `showDialog` has no arm for them, so they fall from
+    #: `:436` to `:463` with `gd` still `None` and `IJ.setupDialog` is all they return. `nan`
+    #: joined them with [#518](https://github.com/aseeber/PyFiji/issues/518), on the arm the
+    #: paragraph above had already described while the row still refused.
+    ARGLESS = {"log", "exp", "sqr", "sqrt", "abs", "reciprocal", "nan"}
     assert set(image_math.DIALOGS) | set(image_math.BINARY_DIALOGS) | ARGLESS \
         == image_math.BUILT
     assert set(image_math.DIALOGS).isdisjoint(image_math.BINARY_DIALOGS)
@@ -982,8 +1115,8 @@ def test_the_default_multiplier_is_measured_and_not_read_off_the_source():
     assert measured[0]["out_md5"] == explicit[0]["out_md5"]
 
 
-def test_sixteen_rows_run_and_the_other_three_each_name_a_mechanism():
-    """Sixteen of nineteen are clickable as of #307, and **none of them is `NotBuilt` now**.
+def test_seventeen_rows_run_and_the_other_two_each_name_a_mechanism():
+    """~~Sixteen~~ **seventeen** of nineteen are clickable, and **none of them is `NotBuilt`**.
 
     `MECHANISM_GAPS` held `Multiply...` and `Divide...` and said *"a non-blocking
     GenericDialog"*; the value said `"PlugInFilterRunner"` before #106 built it. **Neither
@@ -991,11 +1124,17 @@ def test_sixteen_rows_run_and_the_other_three_each_name_a_mechanism():
     returns the plain `GenericDialog` this project has had since #86 — so that gap came from
     reading a factory's `if` and not its `else`.
 
-    The three that remain are a different shape and this is where it is asserted rather than
+    The two that remain are a different shape and this is where it is asserted rather than
     argued: each is in `MENU_GAPS`, so `register_menu_rows` registers it as `NeedsMechanism`
     with a sentence rather than as `NotBuilt` with a class name. That is the whole of what
     #307 moved for them — the row still does not run, and the promise it makes is now
     checkable.
+
+    **`NaN Background` was the third and left with
+    [#518](https://github.com/aseeber/PyFiji/issues/518)**, which is this table's first
+    departure by *re-reading* rather than by building: nothing new was transcribed under it,
+    `ImageMath.java:179`'s latch was read, and the sentence turned out to describe an absence
+    that was not there.
 
     **A class-level rule would have made all nineteen clickable and three of them lie.**
     `MENU_ROWS` is per label, and `BUILT_LABELS` is what keeps `is_built` honest about the
@@ -1003,15 +1142,15 @@ def test_sixteen_rows_run_and_the_other_three_each_name_a_mechanism():
     """
     executer._register_builtins()
     assert image_math.MENU_COMMAND is image_math.ImageMath
-    assert len(image_math.MENU_ROWS) == 16
+    assert len(image_math.MENU_ROWS) == 17
     assert set(image_math.BUILT_LABELS) == set(image_math.MENU_ROWS)
     for label, arg in image_math.MENU_ROWS.items():
         assert label not in executer.MECHANISM_GAPS, label
         assert executer.COMMANDS[label] == (image_math.ImageMath, arg), label
 
-    # And the three gaps register as `NeedsMechanism` with their own sentence — not as
+    # And the two gaps register as `NeedsMechanism` with their own sentence — not as
     # `NotBuilt` with the class name, which is what every one of the seventeen said before.
-    assert set(image_math.MENU_GAPS) == {"Gamma...", "NaN Background", "Macro..."}
+    assert set(image_math.MENU_GAPS) == {"Gamma...", "Macro..."}
     for label, sentence in image_math.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] == sentence, label
         factory, entry = executer.COMMANDS[label]

@@ -890,14 +890,38 @@ MECHANISM_NAMES = (
     # the node `mechanism_reach` can find, and because #290's ruling was that a name with no
     # site is a mechanism the ranking is blind to.
     ("GenericDialog.addSlider", r"addSlider"),
-    # `Process ▸ Math ▸ NaN Background` is the other shape and it is an **ADR 0007
-    # consequence**, which no other entry in this table is. `setBackgroundToNaN` reads
-    # `ip.getMinThreshold()` off the *processor*; ADR 0007 put the threshold on the
-    # `ImagePlus` and gave `Plane` five fields that do not include it. So the gap is not a
-    # widget and not a language — it is a field this project decided lives somewhere else,
-    # and closing it is an architectural change rather than a transcription. Named for the
-    # field rather than for `ij.process.ImageProcessor`, which PyFiji builds a great deal of.
-    ("a processor-level threshold", r"processor-level threshold"),
+    # ~~`a processor-level threshold`~~ IS RETIRED BY
+    # [#518](https://github.com/aseeber/PyFiji/issues/518), AND IT IS THE **FIRST** ENTRY
+    # THIS TABLE HAS LOST BECAUSE THE MECHANISM TURNED OUT NOT TO EXIST:
+    #
+    #     ("a processor-level threshold", r"processor-level threshold")
+    #
+    # Its sentence was *"`setBackgroundToNaN` reads `ip.getMinThreshold()` off the
+    # **processor**; ADR 0007 put the threshold on the `ImagePlus` ... closing it is an
+    # architectural change rather than a transcription."* That made it the one entry here
+    # that was an **ADR consequence** rather than an absent collaborator, and #318's
+    # `an overlay's label properties` was written to its precedent.
+    #
+    # It is not an ADR consequence. `ImageMath.java:179` is
+    # `if (lower==-1.0 && upper==-1.0)`, a **latch**: the pair is filled once, from the
+    # *first* processor `PlugInFilterRunner` hands over, and that processor is
+    # `imp.getProcessor()` — in ij1 the very object `ImagePlus.setThreshold` wrote to. Every
+    # later slice of a stack gets a fresh `ImageStack.getProcessor` with no threshold on it
+    # and is never asked. So ij1 reads the image's threshold too, once, and ADR 0007's merge
+    # of the two stores is not a divergence on this path at all. The row was transcribed and
+    # runs; `ij1/image_math.py`'s `MENU_GAPS` note is the correction.
+    #
+    # **Two things follow and neither is about this row.** The first is #502's rule reaching
+    # a *refusal* rather than a transcription: a sentence about one statement, written
+    # without the `if` above it, stood for eleven tickets because nothing re-reads a
+    # mechanism's own prose once it is in this table. The second is about the vocabulary:
+    # three kinds of exit were known here — retired by landing, retired by renaming, retired
+    # for naming nothing — and this is a fourth, *retired for naming something that was never
+    # missing*. `an overlay's label properties` below is the entry built on this one's
+    # precedent and it is **not** in the same position: ADR 0007 §6 really does decline the
+    # five `Overlay` fields its row's cell is made of, and `ij1/overlay_labels.py` prices
+    # them. The precedent was wrong and the thing built on it is right, which is why both are
+    # said here rather than only the correction.
     # [#288](https://github.com/aseeber/PyFiji/issues/288)'s four, over eight of
     # `ij.plugin.OverlayCommands`' thirteen rows. Two of them answer two rows each, which is
     # the first time this table has had an entry that is not one row's, and it is why the
@@ -1112,7 +1136,41 @@ MECHANISM_NAMES = (
     # already used before the tightening, which is what made it safe to make, and it is the
     # same key `z_axis_profiler_survey._GATES` reads the gate reason off.
     ("ij.gui.Plot", r"ij\.gui\.Plot, which"),
-    ("ImageStatistics.getCentroid", r"ImageStatistics\.getCentroid"),
+    # ~~`ImageStatistics.getCentroid`~~ IS RETIRED BY
+    # [#518](https://github.com/aseeber/PyFiji/issues/518), WHICH BUILT IT, AND IT IS THE
+    # **FOURTH** NAME THIS TABLE HAS LOST BY LANDING RATHER THAN BY RENAMING -- after
+    # `GenericDialog.addCheckboxGroup`, `enableYesNoCancel` and
+    # `ResultsTable.setDefaultHeadings` three entries up.
+    #
+    #     ("ImageStatistics.getCentroid", r"ImageStatistics\.getCentroid")
+    #
+    # **It is the only entry in this table's history that held one row through three
+    # namings, and the third was right.** `Image > Overlay > Measure Overlay` was filed on
+    # `a displayed ResultsTable` (#288), then on `ResultsTable.setDefaultHeadings` (#493),
+    # then here (#508) -- and the first two were both the same mistake, *"it needs what the
+    # row next door needs"*, where the row next door is `Analyze > Measure`. Paying either
+    # of them left the row where it was. Paying this one moved it on the first try, which is
+    # what a name taken from the **guard** rather than from the call under it buys.
+    #
+    # What it cost is four overrides of one method -- `ByteStatistics.java:88`,
+    # `ShortStatistics.java:136`, `FloatStatistics.java:172` and `ImageStatistics.java:187`
+    # -- whose arithmetic is a coordinate sum. `image_statistics.IMPLEMENTED` gained one bit
+    # and the other seven shape and moment options are still one sentence, so the entry's own
+    # reading of the price held: the option word is what costs, not the class.
+    #
+    # **And the row arrived with its other arm already built, which nothing had noticed.**
+    # `:86`'s `IJ.run(imp, "Measure", "")` is the three-argument overload that six modules of
+    # `ij1/` still describe as absent; [#517](https://github.com/aseeber/PyFiji/issues/517)
+    # built it as `executer.run_with_options` one ticket before this one. So the queue had
+    # priced this row at one mechanism and it was one mechanism *minus* a sentence that had
+    # already gone stale -- which is the `NARROW`-style property this table cannot see,
+    # because a mechanism's price is a reading of the tree on the day it was taken.
+    #
+    # Building it also found that `Analyze > Measure` -- a row this survey has partitioned as
+    # `runs` since #508 -- raised a `TypeError` on every click: `Analyzer.run` took one
+    # positional where `PlugInFilterRunner._call` passes three keywords, and
+    # `Executer.run`'s `catch (Throwable)` swallowed it into a log. The one caller that could
+    # find it is the one this entry's row has at `:86`, two menus away.
     # ~~`GenericDialog.addCheckboxGroup`~~ and ~~`GenericDialog.enableYesNoCancel`~~ were two
     # entries here until [#378](https://github.com/aseeber/PyFiji/issues/378), and they are
     # the **first names this table has retired because the mechanism landed**. Every entry

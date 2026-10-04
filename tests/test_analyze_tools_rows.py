@@ -412,7 +412,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # Still none of this submenu's three, for the ninth time -- and like the eighth it could
     # not have touched them: the two names are `Image > Overlay` and `Edit > Selection`, and
     # what these three wait on is a `PlugInFrame` window.
-    assert len(cs.MECHANISM_NAMES) == 37
+    # **37 -> 35 with [#518](https://github.com/aseeber/PyFiji/issues/518)**: one name
+    # retired by **building** it (`ImageStatistics.getCentroid`) and one by **refuting** it
+    # (`a processor-level threshold` -- `ImageMath.java:179` latches the read, so the
+    # threshold ij1 asks a processor for is the image's). Still none of this submenu's three,
+    # for the tenth time, and this one could not have touched them under any reading either:
+    # the two names are `Image > Overlay` and `Process > Math`, and what these three wait on
+    # is a `PlugInFrame` window.
+    assert len(cs.MECHANISM_NAMES) == 35
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -746,7 +746,7 @@ class Analyzer:
         else:                                                # :106-107
             return DOES_ALL + NO_CHANGES
 
-    def run(self, ip):
+    def run(self, ip, roi=None, mask=None, snapshot=None):
         """`run(ImageProcessor)`, `:110-117` — the `Measure` arm and nothing else.
 
         Its three statements are `measure()`, then `displayResults()` unless the selection
@@ -760,6 +760,27 @@ class Analyzer:
         `displayResults` only ever writes the last — so a ten-point selection would show
         one row of ten. The port's `measure` refuses on the point arm before this test is
         reached; the test is transcribed because it is the reason the two arms differ.
+
+        **THE THREE KEYWORDS ARE `PlugInFilterRunner`'S CONTRACT AND #508 DID NOT HAVE
+        THEM**, which made `Analyze ▸ Measure` a row that *ran* in every census and raised
+        on every click ([#518](https://github.com/aseeber/PyFiji/issues/518)).
+        `PlugInFilterRunner._call` invokes `run(plane, roi=…, mask=…, snapshot=…)`
+        (`plugin_filter_runner.py:733-734`), this signature took one positional, and the
+        `TypeError` landed in `Executer.run`'s `catch (Throwable)` — so a click logged an
+        exception report and moved nothing. #508's own cell test calls `a.run(imp.processor())`
+        directly, which is the one path that worked.
+
+        It was found from two menus away: `OverlayCommands.measure:86` is
+        `IJ.run(imp, "Measure", "")`, the first caller in this tree to reach this row
+        through the registry rather than by constructing the filter.
+
+        **All three arguments are ignored and are named rather than starred out.**
+        `NO_CHANGES` is in the flags (`:106-107`), so the runner writes nothing back and
+        `_call` accepts a `None` return; and `measure()` reads the selection off
+        `self.imp` exactly as ij1's does (`:266`, `Analyzer.java:282`'s
+        `imp.getStatistics`), so the rectangle and mask the runner computed are a second
+        reading of the same thing rather than an input. Spelling them keeps the next reader
+        from concluding the filter is roi-blind.
         """
         self.measure()                                       # :111
         roi = None if self.imp is None else self.imp.roi     # :112

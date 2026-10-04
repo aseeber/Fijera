@@ -7608,7 +7608,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: else, so the row and the line go together -- the only shape in this ledger where the two
 #: counts move in lockstep, and the reason it is rare is that a backlog group usually survives
 #: on somebody else.
-BACKLOG_GROUPS = 43
+#: **43 -> 42 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one group against
+#: **two** rows, and it is the #517 shape again from the other class:
+#: `Process > Math @ invariant` held `NaN Background` and nothing else, so that row and the
+#: line go together, while `Measure Overlay` leaves `Image > Overlay @ invariant` with four
+#: rows still in it. Two rows, one group, and which of the two emptied anything is a fact
+#: about where they sat rather than about what either one needed.
+BACKLOG_GROUPS = 42
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8557,7 +8563,14 @@ BACKLOG_GROUPS = 43
 #: not arise, and the two fall by the same three for once. The two names behind them are the
 #: last of #493's five, so the whole of `a displayed ResultsTable`'s dissolution is now paid
 #: and `ij.plugin.OverlayCommands` is down to its last two backlog rows.
-BACKLOG_ROWS = 129
+#: **129 -> 127 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, two rows:
+#: `Image > Overlay > Measure Overlay` and `Process > Math > NaN Background`. Two rows, two
+#: labels, two classes and -- for the first time in this ledger -- two *kinds* of departure:
+#: the first left because `ImageStatistics.getCentroid` was built, the second because
+#: `a processor-level threshold` was **refuted**. This pin cannot tell them apart and neither
+#: can the queue; what distinguishes them is whether anything new was transcribed, and only
+#: `port_barrier` saw even half of that (`+1 def` for the first, `0` for the second).
+BACKLOG_ROWS = 127
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9033,9 +9046,24 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # partner is exactly one named group.
     assert computed[("File > Save As", "specimen-dependent")]["shares_with"] == [], (
         "the eleven `Writer` rows and four others are that submenu's alone at that tier")
-    assert (computed[("Process > Math", "specimen-dependent")]["shares_with"]
-            == [("Process > Math", "invariant")]), (
-        "`ImageMath` backs both, and #145 built the two arms that left")
+    # ~~`("Process > Math", "specimen-dependent")` -> `[("Process > Math", "invariant")]`,
+    # because `ImageMath` backed both tiers.~~ **Spent by
+    # [#518](https://github.com/aseeber/PyFiji/issues/518)**, which built `NaN Background`
+    # and emptied `Process > Math @ invariant` outright — so that group no longer exists and
+    # the specimen's class now backs one group alone. This is #426's lesson on a second
+    # instrument: *a reader's aid pinned to one site dies the first time somebody improves
+    # that site*, and the replacement is chosen to be harder to spend **and** strictly
+    # stronger.
+    #
+    # `File > New @ invariant` pairs with `Plugins > New  @ invariant` — a **cross-submenu**
+    # partner, where the retired specimen's was the same submenu at the other tier. That
+    # matters for what the assertion discriminates: a same-submenu pair survives a mutation
+    # that computed sharing from the submenu name alone, and this one does not. The class
+    # behind it is `ij.plugin.NewPlugin`, whose rows sit under two different top-level menus
+    # by `IJ_Props.txt`'s own arrangement, so emptying it needs a landing in both places.
+    assert (computed[("File > New", "invariant")]["shares_with"]
+            == [("Plugins > New ", "invariant")]), (
+        "`NewPlugin` backs rows under two different top-level menus")
 
 
 #: The queue under the unit #142 measured and chose, and the split between its two kinds.
@@ -10862,7 +10890,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # emptying and this moves it by two the same way, on three times the rows -- so even the
     # *direction* of the ratio to rows is not stable, which the entry above had only shown
     # for its magnitude.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (43, 36)
+    # **(43, 36) -> (42, 35) with [#518](https://github.com/aseeber/PyFiji/issues/518)**, on
+    # **two** rows, and both numbers move by one — which is the shape this ledger has the
+    # fewest entries for. `NaN Background` was `ij.plugin.filter.ImageMath`'s only row in
+    # `Process > Math @ invariant`, so that group empties (key count -1) and the class's one
+    # pairing with it goes (pair count -1); `Measure Overlay` sat in
+    # `Image > Overlay @ invariant`, which still holds four backlog rows, so it costs
+    # neither.
+    #
+    # So two rows moved the pair count by one, where #508's three rows moved it by three and
+    # #517's one row moved it by three. **The ratio to rows has now been measured at 3:1,
+    # 1:1 and 1:2** across four adjacent tickets, which is as close to a demonstration that
+    # it is not a ratio at all as this ledger can get without a counter-example in the other
+    # direction.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (42, 35)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -11071,8 +11112,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # and are not residual at all. One row leaving moves the two rivals by different amounts
     # for the first time in this comment, and the difference is exactly the hybrid's own rule
     # doing what it was chosen to do.
+    # **(46, 7) -> (45, 6) with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one
+    # key and one pair, against the first rival's one and one — the two rivals agreeing on
+    # both numbers for the first time since #509. The key is `Process > Math @ invariant`
+    # emptying, and they agree because `ij.plugin.filter.ImageMath` is **not** in `spanning`:
+    # all nineteen of its rows are in one submenu, so this rival keys it by submenu exactly
+    # as the chosen rule does and there is nothing for the hybrid's class rule to do.
+    # `Measure Overlay` moves neither number for either rival, because
+    # `ij.plugin.OverlayCommands` keeps four rows in the group it leaves.
+    #
+    # So the one event that separated the two rivals two tickets ago — a class in `spanning`
+    # losing a row — is absent here, and the agreement is evidence about the event rather
+    # than about the rules: these two numbers coincide whenever the landing is on a class
+    # that sits in one submenu, which is most of them.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (46, 7)
+                 else (r["submenu"], r["tier"])) == (45, 6)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
