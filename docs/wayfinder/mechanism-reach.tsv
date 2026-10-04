@@ -53,12 +53,6 @@ ImagePlus.flatten	method	422	0	422
 ImagePlus.flatten	guarded	421	1	422
 ImagePlus.flatten	partial	397	25	422
 ImagePlus.flatten	sealed	330	92	422
-ImageStatistics.getCentroid	name	79	343	422
-ImageStatistics.getCentroid	class	422	0	422
-ImageStatistics.getCentroid	method	422	0	422
-ImageStatistics.getCentroid	guarded	421	1	422
-ImageStatistics.getCentroid	partial	0	422	422
-ImageStatistics.getCentroid	sealed	333	89	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422
@@ -107,12 +101,6 @@ a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
 a non-image top-level window	sealed	356	66	422
-a processor-level threshold	name	278	144	422
-a processor-level threshold	class	422	0	422
-a processor-level threshold	method	422	0	422
-a processor-level threshold	guarded	421	1	422
-a processor-level threshold	partial	397	25	422
-a processor-level threshold	sealed	336	86	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422

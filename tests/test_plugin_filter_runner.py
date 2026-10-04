@@ -667,11 +667,28 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # first member of this union to arrive because its mechanism was **paid**. The three
     # before it arrived because a mechanism entry was measured away; `is_filter` has said this
     # class is a filter since #327 either way, and what moved again is which of its labels the
-    # registry reaches. **This is also the union's first row whose `run(ip)` the runner
+    # registry reaches. ~~**This is also the union's first row whose `run(ip)` the runner
     # actually calls to completion**: `setup` returns `DOES_ALL+NO_CHANGES` where the class's
     # other three arms return `DONE`, so the signature question the entry two paragraphs up
-    # raises is answered here by a row that goes through it.
-    assert len(filters) == 88
+    # raises is answered here by a row that goes through it.~~
+    #
+    # **STRUCK BY [#518](https://github.com/aseeber/PyFiji/issues/518): the runner did not
+    # call it to completion and had never done so.** `_call` passes
+    # `run(plane, roi=…, mask=…, snapshot=…)` and `Analyzer.run` took one positional, so every
+    # click raised a `TypeError` into `Executer.run`'s `catch (Throwable)` and became a log
+    # entry. The first half of the struck sentence is right — the flags really do send this
+    # row through the runner where the other three arms return `DONE` — and the second half
+    # was a reading of the flags rather than of a run. **The signature question two paragraphs
+    # up is exactly what it walked into**, which is why that paragraph is the one to read
+    # beside this correction: it asks whether a class's `run` can be *called*, this entry
+    # answered yes from the flags, and nothing called it until a row in another menu did.
+    #
+    # **89 as of #518**, one row — `NaN Background`, `ij.plugin.filter.ImageMath` — and it is
+    # the second member to arrive because its mechanism was retired, but the first to arrive
+    # because the mechanism was **refuted**: `a processor-level threshold` named a field ADR
+    # 0007 put elsewhere, and `ImageMath.java:179` latches the read so ij1 takes it from the
+    # image's own processor too. `is_filter` has said `ImageMath` is a filter since #95.
+    assert len(filters) == 89
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

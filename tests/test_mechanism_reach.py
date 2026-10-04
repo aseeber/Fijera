@@ -756,10 +756,25 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # asked about, which means the longest path in this report is a property of the
     # **vocabulary** and not of the walk -- the sharpest statement available of why a hop
     # count is a citation and not a verdict.
+    # **And `ImageStatistics.getCentroid`'s nine-hop line is gone with
+    # [#518](https://github.com/aseeber/PyFiji/issues/518)**, which built it — so of the two
+    # names #508 put into this report, one has left by being paid and one (`ij.gui.Plot`) is
+    # still here. The paragraph above calls the two of them *"paths no `File ▸ Save As ▸
+    # Tiff...` click goes near"*, and that is exactly why their departures are uninformative
+    # about this row: the report lost a line and the row's citations are unchanged.
+    #
+    # **What moved this time is neither end.** The far end is fourteen hops, through
+    # `GenericDialog.addPanel` and `GenericDialog.addTextAreas`, and it was fourteen before
+    # this ticket too — neither retired name was the leader, so for the first time in four
+    # tickets a `SITES` subtraction leaves the leader where it is. That is the control this
+    # line never had: the three entries above each watched the far end move and concluded
+    # something about *why*, and a subtraction that moves it not at all is what separates
+    # "the vocabulary decides the leader" from "any subtraction moves the leader".
     assert "ResultsTable." + "setDefaultHeadings" not in text
     assert "ResultsTable." + "saveAs" not in text
+    assert "ImageStatistics." + "getCentroid" not in text
     assert "   8   ij.gui.Plot" in text
-    assert "   9   ImageStatistics.getCentroid" in text
+    assert "  14   GenericDialog." + "addPanel" in text, "the far end, unmoved by #518"
     assert "GenericDialog.addCheckboxGroup" not in text
 
 

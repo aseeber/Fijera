@@ -798,7 +798,15 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # None of them this row's, for the fourth time, and this is the fourth consecutive ticket
     # to move the figure without touching `java.awt.Robot`, which is as strong as the
     # independence claim here can get.
-    assert len(cs.MECHANISM_NAMES) == 37
+    # **37 -> 35 with [#518](https://github.com/aseeber/PyFiji/issues/518)**: one name built
+    # (`ImageStatistics.getCentroid`) and one **refuted** (`a processor-level threshold`,
+    # whose row needed nothing -- `ImageMath.java:179` latches the threshold read, so ij1
+    # takes it from the image's own processor too). That second one is an eighth shape for
+    # this line and the first subtraction that is neither a payment nor a re-filing: a
+    # vocabulary can also fall because a word was wrong. None of them this row's, for the
+    # fifth time, and the fifth consecutive ticket to move the figure without touching
+    # `java.awt.Robot`.
+    assert len(cs.MECHANISM_NAMES) == 35
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

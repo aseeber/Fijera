@@ -936,7 +936,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # labels that was ever settled by *paying* it. So the pair #517/#519 bounds the
     # relationship in both directions at once — neither delta constrains the other — and the
     # ledger has now seen every combination: equal, name-heavy, and row-heavy.
-    assert len(live) == 87
+    # **87 -> 85 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, two rows on two
+    # names and an eleventh consecutive landing this class is not in. **The vocabulary below
+    # moves by two against this two**, which is the equal case again — but for the first time
+    # the two rows left for *different kinds of reason*: one name was built and one was
+    # **refuted**. So this ledger's three combinations (equal, name-heavy, row-heavy) turn
+    # out not to be the only axis: a ticket can move both counts by the same amount and have
+    # done half as much work as that suggests, and nothing in either number says so.
+    assert len(live) == 85
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -996,7 +1003,15 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # paid turned out to be the smallest by an order of magnitude. A vocabulary entry carries
     # a stopping point and never a size, which is the clause `mechanism_reach.DIGEST`'s ledger
     # now carries too.
-    assert len(declared) == 37
+    # **37 -> 35 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one retired by
+    # building it (`ImageStatistics.getCentroid`) and one **refuted**
+    # (`a processor-level threshold`). The second is a fourth way this table has lost an
+    # entry — beside built, re-scoped and naming-nothing — and it is the one that says
+    # something about the table rather than about the tree: a name can be in it because
+    # somebody read one statement of ij1 without the `if` above it, and nothing re-reads a
+    # mechanism's prose once it is declared. `ImageMath.java:179` is a latch; that was true
+    # from #307 and it took a ticket asking *is this faithful?* to look.
+    assert len(declared) == 35
 
 
 # ===========================================================================
@@ -1061,7 +1076,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # either measured row takes **neither guard is true**. So `+4 refusing defs` does not mean
     # four more things a row can hit, and nothing in these three numbers could say so.
     assert port_barrier.MODULES == 266
-    assert port_barrier.REFUSING_DEFS == 298
+    # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
+    # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
+    # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
+    # table lookup inside a `def` that keeps refusing for two other args. A row can leave the
+    # mechanism queue and move this pin by zero.
+    assert port_barrier.REFUSING_DEFS == 299
     assert port_barrier.WHOLE_BODY_REFUSALS == 96
 
 
@@ -1134,7 +1154,11 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # row, and `OverlayCommands.run`'s ladder never sees them. So the exposure here is a
     # *file* relation with no code path behind it, which is what this bound has always
     # measured and what the two convenient entries above made easy to forget.
-    assert silent_arms.ROW_EXPOSURE == 167
+    # **167 -> 168 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one row, the
+    # same `overlay_commands.py` file relation the last three entries record — and the other
+    # row moved it by zero, because `image_math.py` names no absence in the shape that tool
+    # reads and so none of its nineteen rows is in that population at all.
+    assert silent_arms.ROW_EXPOSURE == 168
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -9,14 +9,24 @@ ticket's row until [#318](https://github.com/aseeber/PyFiji/issues/318), which r
 and took `createOverlay` — the one line of that class this one reaches — home to
 `ij1/overlay_labels.py` with it.
 
-~~**Five run and eight refuse**~~ — **eight run and five refuse** since
-[#519](https://github.com/aseeber/PyFiji/issues/519), and the split is not the one a reading
-of the class from the top would give. Nine of the thirteen arms are three lines or fewer;
-what decides them is what each of those lines *reaches* -- a ROI Manager, an `ImageRoi`, a
-`RoiProperties` dialog, a `TextWindow`. Of those four collaborators **two have now
-arrived**: `ij1/text_window.py` with [#483](https://github.com/aseeber/PyFiji/issues/483)
-and `ij1/image_roi.py` with #519, and each freed exactly the rows that were waiting on it
-and no others.
+~~**Five run and eight refuse**~~ ~~**eight run and five refuse**~~ — **nine run and four
+refuse** since [#518](https://github.com/aseeber/PyFiji/issues/518), and the split is not the
+one a reading of the class from the top would give. Nine of the thirteen arms are three lines
+or fewer; what decides them is what each of those lines *reaches* -- a ROI Manager, an
+`ImageRoi`, a `RoiProperties` dialog, a `TextWindow`, a centroid. Of those five collaborators
+**three have now arrived**: `ij1/text_window.py` with
+[#483](https://github.com/aseeber/PyFiji/issues/483), `ij1/image_roi.py` with #519 and
+`image_statistics._get_centroid*` with #518, and each freed exactly the rows that were
+waiting on it and no others.
+
+**`Measure Overlay` is the one of the nine whose arrival cost less than its sentence said,
+and the reason is a date.** Its refusal named `ImageStatistics.getCentroid` and read `:86`'s
+`IJ.run(imp, "Measure", "")` as the arm behind the guard -- true when it was written, and
+[#517](https://github.com/aseeber/PyFiji/issues/517) had built the three-argument `IJ.run`
+(`executer.run_with_options`) one ticket earlier without anything here noticing. So the row
+arrived with **both** arms buildable where the queue had priced one, and the six modules of
+this tree that still say *"PyFiji has no three-argument `IJ.run`"* are each a sentence that
+stopped being true on the same day. `docs/wayfinder/measure-overlay.md` §3 lists them.
 
   add      Add Selection... + <roipopup> Add to Overlay   runs
   image    Add Image...                                   runs    (#519)
@@ -26,10 +36,10 @@ and no others.
   remove   Remove Overlay                                 runs
   toggle   Toggle Overlay                                 runs
   list     List Elements                                  runs    (#519)
+  measure  Measure Overlay                                runs    (#518)
   flatten  Flatten                   ImagePlus.flatten
   from     From ROI Manager          ij.plugin.frame.RoiManager
   to       To ROI Manager            ij.plugin.frame.RoiManager
-  measure  Measure Overlay           ImageStatistics.getCentroid
   options  Overlay Options...        ij.gui.RoiProperties
 
 THE FINDING: `setOverlay` UN-HIDES, AND `image_plus` SAID IN PROSE THAT IT DOES NOT
@@ -98,9 +108,9 @@ the selection.
 
 WHAT EACH REFUSAL NAMES, AND WHY NONE OF THEM IS `NotBuilt`
 ===========================================================
-All eight are `MENU_GAPS`, i.e. `NeedsMechanism` -- *"PyFiji has no {arg} yet"* -- and not
+All four are `MENU_GAPS`, i.e. `NeedsMechanism` -- *"PyFiji has no {arg} yet"* -- and not
 `NotBuilt`, for `gel_analyzer`'s reason: the class is transcribed from today, so *"ij1
-answers this row with ij.plugin.OverlayCommands"* would be a lie about all eight.
+answers this row with ij.plugin.OverlayCommands"* would be a lie about all four.
 
 ~~* **`ij.gui.ImageRoi`** (`Add Image...`, `Image to Selection...`)~~ — **both run as of
 [#519](https://github.com/aseeber/PyFiji/issues/519)**, and what paid them was *not* a `Roi`
@@ -149,8 +159,8 @@ body asked for a subclass and cited that section as planning one; it does not.
   `a displayed ResultsTable` split needed and did not have: a name can be first on a row's
   path and still not be what the row's cell is made of.
 * ~~**`OverlayCommands.listRois`** (`List Elements`)~~ — **runs as of #519** — and
-  **`ImageStatistics.getCentroid`** (`Measure Overlay`), which does not. These were one
-  mechanism -- `a displayed ResultsTable` -- until
+  ~~**`ImageStatistics.getCentroid`** (`Measure Overlay`)~~ — **runs as of #518**. These were
+  one mechanism -- `a displayed ResultsTable` -- until
   [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`, and
   **paying it split them rather than freeing them**, which is worth a sentence because the
   two rows had read as one gap since #327. `listRois` (`:425-474`) ends in
@@ -168,15 +178,21 @@ body asked for a subclass and cited that section as planning one; it does not.
   all**: `roi=32,32,16,16` is an area selection, so `roi0` survives `:66-67`; the one
   overlay element is `4,4,8,8`, whose centroid is inside itself and outside `roi0`; and
   `:83`'s `roi0.contains((int)stats.xCentroid,(int)stats.yCentroid)` is therefore false.
-  The guard is the row, and the guard's input is `ImageStatistics.getCentroid` -- the one
-  statement of this arm PyFiji cannot evaluate, which is why that is the name now.
+  The guard is the row, and the guard's input was `ImageStatistics.getCentroid` -- the one
+  statement of this arm PyFiji could not evaluate, which is why that was the name.
   `empty_cells.py:1094` had the disjoint-rectangle reading before the name did.
+
+  **#518 built the four overrides and the reading held to the digit.** `x_centroid` and
+  `y_centroid` come out `8.0` and `8.0` for the `4,4,8,8` element -- `(4+11)*8/2 = 60` per
+  row, `60*8/64 = 7.5`, `+0.5` -- and `roi0.contains(8, 8)` on `32,32,16,16` is false. The
+  row runs, moves nothing, and reproduces `command-effects.tsv:246` on both specimens.
 
   Both rows' recorded cells are window cells:
   `wins=Results>Results|Overlay Elements of s.tif` for the first
   (`command-effects.tsv:243`) and `-` for the second (`empty_cells.py:1077`) -- and the
-  second's `-` is now explained by the mechanism it is filed under rather than by a row one
-  menu away.
+  second's `-` is a row that *ran* and had nothing to show, which is the hardest kind of cell
+  to be wrong about cheaply: a build that measured every element would move `rt`, `rtn` and
+  `rthead`, and the cell would catch it.
 
 NOT TRANSCRIBED, and each is an absence this module reaches rather than one it skips:
 
@@ -196,7 +212,12 @@ NOT TRANSCRIBED, and each is an absence this module reaches rather than one it s
   `getStroke()==null` (`Roi.java:2112-2129`), so `:127` and `:403` read the field.
 * **`RoiProperties` inside `add_selection`** (`:138-146`). The alt arm; see the reading
   above.
-* **`imp.draw()`** at `measure`'s `:95` -- inside a refused row.
+* **`PointRoi.crop`** in `measure` (`:73`) -- `NOT_TRANSCRIBED["points"]`, inside the built
+  row and behind a guard that needs an overlay element which is a point set. That is the
+  third refusal this module keeps *inside* a row that runs, after `add_selection`'s
+  `RoiProperties` and `_delete_after_add`'s composite gate.
+* **`imp.draw()`** at `measure`'s `:95` -- made now rather than skipped, and it moves nothing
+  because `ui/canvas.py` paints no overlay.
 """
 from __future__ import annotations
 
@@ -948,17 +969,162 @@ def list_rois(rois):
     rt.show(OVERLAY_ELEMENTS + title)                          # :473
 
 
+#: `java.awt.Color.cyan`, which `measure` paints a *measured* overlay element with at `:85`.
+#: `(0, 255, 255)` is `java.awt.Color`'s own static and this port spells a colour as an RGB
+#: triple (`image_roi.BLACK`'s arrangement); there is no `ij.util.Colors` here and this is the
+#: only site in the class that names a literal colour.
+CYAN = (0, 255, 255)
+
+#: `IJ.wait(3000)` at `:92` — three seconds of the cyan fill being visible before `:93-94`
+#: takes it off again. A constant rather than a literal because it is the whole of what the
+#: `!IJ.isMacro()` arm costs, and because `docs/wayfinder/measure-overlay.md` reads the
+#: reference's `ms_a=0` as the evidence that the recorded run did **not** take it.
+FLASH_MILLIS = 3000
+
+
+def _java_int(value) -> int:
+    """`(int)` on one `double` — `float_processor.java_int`'s scalar door.
+
+    That function takes and returns arrays, because every other caller in this tree is a
+    pixel loop; `measure` casts two scalars and needs the same three arms, NaN to zero most
+    of all.
+    """
+    from pyfiji.ij1 import float_processor                     # noqa: PLC0415
+
+    return int(float_processor.java_int(value))
+
+
+def measure():
+    """OverlayCommands.measure, OverlayCommands.java:55-97 — `Image > Overlay > Measure
+    Overlay`, and **a row whose whole cell is a guard answering false**
+    ([#518](https://github.com/aseeber/PyFiji/issues/518)).
+
+    `docs/wayfinder/command-effects.tsv:246` is `-` on both specimens with `ms_a=0` and
+    `ms_b=1`, and both halves of that are load-bearing:
+
+      * `-` is `:83`'s containment test rejecting the overlay's only element. `roi0` is the
+        precondition's `32,32,16,16` rectangle, which `isArea()` so it survives `:66-67`; the
+        one overlay element is `4,4,8,8`, whose `CENTROID` statistics come out
+        `xCentroid=yCentroid=8.0`; and `roi0.contains(8,8)` is false because the two
+        rectangles are disjoint by construction. So `IJ.run(imp,"Measure","")` at `:86` never
+        runs and `rt`/`rtn`/`rthead` never move.
+      * **`ms=0` is the evidence that `IJ.isMacro()` was true in the recorded run**, which is
+        the only thing that keeps `:92`'s `IJ.wait(3000)` out of the cell. A run that reached
+        it could not have come back in a millisecond. `macro_fork` files this row `no fork
+        site` because no arm of it changes a watched key; that verdict and this reading agree
+        and are about different questions.
+
+        **The click door is not `executer.run`.** That function is `IJ.run(String)` and sets
+        `macroRunning` for its duration (`IJ.java:324-327`), so both of this tree's usual
+        drivers take `:91`'s macro arm. `Executer(label).run()` is the synchronous core a
+        click reaches through `do_command`, and it sets nothing — which is what
+        `tests/test_overlay_commands.py` drives the flash arm with.
+
+    [#508](https://github.com/aseeber/PyFiji/issues/508) built `Analyze ▸ Measure` and
+    **this row did not move**, because the guard above is upstream of it — which is how the
+    row came to be filed on `ImageStatistics.getCentroid` rather than on the measurement.
+    #518 built those four overrides (`image_statistics._get_centroid*`) and the guard is now
+    evaluated rather than refused.
+
+    THE MEASURING ARM IS BUILT TOO, AND IT IS NOT THE ARM THE REFERENCE TOOK
+    =======================================================================
+    `:86`'s `IJ.run(imp, "Measure", "")` is the **three-argument** `IJ.run(ImagePlus, String,
+    String)`, which six modules of this tree still name as absent and which
+    [#517](https://github.com/aseeber/PyFiji/issues/517) built as
+    `executer.run_with_options(label, options, imp)`. So an overlay element whose centroid
+    *does* fall inside the selection appends a row here, exactly as ij1 does — asserted in
+    `tests/test_overlay_commands.py` by moving the element rather than by finding a reference
+    cell, because `empty_cells.py:1094` records that **no cell exists for that arm**.
+
+    NOT TRANSCRIBED, and both are behind ij1's own guards:
+
+    * **`PointRoi.crop(roi0)`** at `:73`, the point arm. Reached only when an overlay element
+      is a `PointRoi` *and* there is an area selection; ADR 0007 §6 declines the subclass tree
+      and `ij1/roi.py` has the `POINT` type constant and no `crop`. The precondition's one
+      element is a rectangle, so the disjunct is false rather than skipped — `add_selection`'s
+      `_delete_after_add` is the same shape one method up.
+    * **`imp.draw()`** at `:95`. `image_plus.draw` exists and is a repaint request;
+      `ui/canvas.py` paints no overlay at all (`overlay_labels.py`'s reading), so the
+      statement is made and there is nothing on a screen for it to move.
+
+    **`ImageStatistics.getStatistics(ip, CENTROID, null)` is not
+    `ImagePlus.getStatistics(CENTROID)`**, and the two differ in both arguments this port
+    passes explicitly. ij1's call hands over `null` for the calibration where
+    `image_plus.get_statistics` hands over the image's, and it reads the mask off the
+    processor — which `ImagePlus.getProcessor` has just left **null**, because
+    `ip.setRoi(Rectangle)` keeps a mask only while the sizes still match
+    (`ImageProcessor.java:878-879`). So the rectangle here is the element's bounds and the
+    mask is `None`, which is why a non-rectangular overlay element is measured by its
+    *bounding box* on this path. `_centroid_grid`'s docstring is the other end of the same
+    sentence.
+    """
+    from pyfiji.ij1 import executer, image_statistics, measurements    # noqa: PLC0415
+
+    imp = IJ.get_image()                                       # :56
+    if imp is None:                                            # :57-58
+        return
+    overlay = imp.overlay                                      # :59
+    if overlay is None:                                        # :60-63
+        IJ.error("Overlay required")                           # :61
+        return                                                 # :62
+    roi0 = imp.roi                                             # :64
+    roi1 = roi0                                                # :65
+    if roi0 is not None and not roi0.is_area():                # :66-67
+        roi0 = None
+    is_points = False                                          # :68
+    for i in range(len(overlay)):                              # :69, overlay.size()
+        roi = overlay[i].clone()                               # :70, overlay.get(i)
+        if roi0 is not None and roi.type == roi_module.POINT:  # :71
+            # `:72-75`. `isPoints` is set before the raise because a reader should see which
+            # statement of ij1's the walk stopped at, not the one before it.
+            is_points = True                                   # :72
+            raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['points']} yet")  # :73
+        imp.roi = roi                                          # :77, imp.setRoi(roi)
+        stats = None                                           # :78
+        if roi0 is not None:                                   # :79
+            # `:80`'s `imp.getProcessor()`, whose own `:972-975` sets the processor's
+            # rectangle to the selection's bounds **when the selection is an area** and
+            # resets it to the whole plane when it is not. Spelled here because `Plane`
+            # carries no rectangle and `image_plus.processor` names that as untranscribed.
+            rect = roi.bounds_rect() if roi.is_area() else None
+            stats = image_statistics.get_statistics(           # :81
+                imp.processor(), measurements.CENTROID, None, rect, None)
+        # `(int)stats.xCentroid` is Java's narrowing cast and not Python's `int()`: an
+        # overlay element that clips to nothing gives `count==0`, a NaN centroid, and
+        # `(int)NaN == 0` where `int(float("nan"))` raises. `float_processor.java_int` is
+        # that cast and the arm is reachable — an element wholly outside the image.
+        if stats is None or roi0.contains(_java_int(stats.x_centroid),  # :83
+                                          _java_int(stats.y_centroid)):
+            if stats is not None:                              # :84
+                roi.set_fill_color(CYAN)                       # :85
+            executer.run_with_options("Measure", "", imp)      # :86
+    imp.roi = roi1                                             # :90
+    if roi0 is not None and not IJ.is_macro() and not is_points:       # :91
+        IJ.wait(FLASH_MILLIS)                                  # :92
+        for element in overlay:                                # :93-94
+            element.set_fill_color(None)
+        imp.draw()                                             # :95
+
+
 class OverlayCommands:
     """`ij.plugin.OverlayCommands`, the `PlugIn` — OverlayCommands.java:16-53."""
 
     def run(self, arg):
-        """OverlayCommands.run, OverlayCommands.java:26-53 — thirteen arms, five built.
+        """OverlayCommands.run, OverlayCommands.java:26-53 — thirteen arms, nine built.
 
         **The ladder has no `else`**, so an argument none of the thirteen matches does
         nothing at all in ij1 -- the shape `clipboard.Clipboard.run` found on `spaste`. Here
         the terminal raise names it, because every unbuilt argument refuses at the row
         (`MENU_GAPS`) and so cannot reach this method: a fourteenth argument arriving here
         would be a registry defect and not an ij1 behaviour.
+
+        **The count in the first line has been wrong once** and is derived rather than
+        counted now: `test_the_built_arms_are_the_ladders_arms_minus_MENU_GAPS` reads the
+        ladder out of the pinned source and compares it with `MENU_ROWS` and `MENU_GAPS`. It
+        said *five* from #288 until [#518](https://github.com/aseeber/PyFiji/issues/518),
+        and #493 and #519 had each added arms without moving it -- a number in a docstring
+        with nothing deriving it, which is `CLAUDE.md`'s own warning arriving inside this
+        module.
 
         `image` and `image-roi` are two arms into one method (`addImage(false)` and
         `addImage(true)`), which is why the class has thirteen rows and twelve bodies.
@@ -979,11 +1145,13 @@ class OverlayCommands:
             remove()
         elif arg == "toggle":                                  # :41-42
             toggle()
+        elif arg == "measure":                                 # :49-50
+            measure()
         else:
             raise NotTranscribed(
                 f"ij.plugin.OverlayCommands has no built arm for {arg!r}. ij1's ladder "
                 f"(OverlayCommands.java:26-53) tests thirteen arguments and PyFiji builds "
-                f"five; the other eight refuse at the row rather than here, so this raise "
+                f"nine; the other four refuse at the row rather than here, so this raise "
                 f"is reachable only from an argument ij1 has no arm for either -- and ij1's "
                 f"ladder has no else, so its answer to one is silence")
 
@@ -1003,7 +1171,11 @@ MENU_ROWS = {
     "Show Overlay": "show",                                    # overlay04
     "Remove Overlay": "remove",                                # overlay07
     "Toggle Overlay": "toggle",                                # overlay08
-    "List Elements": "list",                                   # overlay10
+    # `overlay09` and not `overlay10`, which is `Flatten[F]`. #519 wrote the wrong key here
+    # and nothing could tell: the comment is a pointer into `IJ_Props.txt` and the dict's own
+    # keys are the labels, so a mis-pointed comment changes no behaviour and no test.
+    "List Elements": "list",                                   # overlay09
+    "Measure Overlay": "measure",                              # overlay12
     # `Edit > Selection > Image to Selection...`, which is this class's one row outside
     # `Image > Overlay` and the second door into `add_image`.
     "Image to Selection...": "image-roi",
@@ -1020,7 +1192,7 @@ MENU_COMMAND = OverlayCommands
 #: reference recorded completes, and it does: `command-effects.tsv:235`'s selection is a
 #: rectangle, so neither refusal is on its path.
 BUILT_LABELS = ("Add Selection...", "Add Image...", "Hide Overlay", "Show Overlay",
-                "Remove Overlay", "Toggle Overlay", "List Elements",
+                "Remove Overlay", "Toggle Overlay", "List Elements", "Measure Overlay",
                 "Image to Selection...")
 
 #: The eight rows that refuse, `label -> mechanism`. Bare noun phrases, because
@@ -1058,17 +1230,26 @@ NOT_TRANSCRIBED = {
              "(OverlayCommands.java:425-474). The window it shows them in is built: "
              "rt.show(\"Overlay Elements\"+title) at :473 is ResultsTable.show's non-Results "
              "arm, which #493 landed"),
-    "measure": ("ImageStatistics.getCentroid, the CENTROID option's method and the one "
-                "statement of this arm that decides whether a given overlay element is "
-                "measured at all: :81 asks for it over the whole processor and :83 tests "
-                "whether the area selection contains the centroid it answers "
-                "(OverlayCommands.java:76-89). Four overrides, one per subclass "
-                "(ByteStatistics.java:88, ShortStatistics.java:136, FloatStatistics.java:172 "
-                "and ImageStatistics.java:187), and image_statistics.get_statistics declines "
-                "the bit by name today. Named for the method rather than for "
-                "ij.process.ImageStatistics, which this port builds for two option bits "
-                "already -- #290's naming rule, applied to a class the tree has a great deal "
-                "of"),
+    # ~~`measure`~~ named `ImageStatistics.getCentroid` from
+    # [#508](https://github.com/aseeber/PyFiji/issues/508) until
+    # [#518](https://github.com/aseeber/PyFiji/issues/518) built it. The four overrides are
+    # `image_statistics._get_centroid`, `_get_centroid_byte`, `_get_centroid_short` and
+    # `_get_centroid_float`, and the sentence's own reading survived the landing exactly:
+    # `:83` is the whole of the row's cell, the centroid is its input, and the row's measured
+    # `-` is that guard answering false. The one thing it did not say is what the *other* arm
+    # costs, and the answer is nothing -- `:86`'s three-argument `IJ.run` was built by #517
+    # two tickets earlier, so paying the centroid paid the arm the reference never took as
+    # well.
+    #
+    # **What replaced it is not this row's mechanism**: `points` below is inside the built
+    # row, behind a guard ij1's own precondition makes false, which is
+    # `add_selection`'s `RoiProperties` arrangement and not a `MENU_GAPS` entry.
+    "points": ("PointRoi.crop, which measure() calls at OverlayCommands.java:73 to clip an "
+               "overlay point set to the area selection before measuring it "
+               "(PointRoi.java:990-999). ADR 0007 section 6 declines the Roi subclass "
+               "tree, so ij1/roi.py has the POINT type constant and no crop; the arm is "
+               "reached only by an overlay element that is a point set with an area "
+               "selection in place, which no recorded precondition has"),
     # **The name stays `ij.gui.RoiProperties` and the sentence says what the name does not**
     # ([#519](https://github.com/aseeber/PyFiji/issues/519)): the dialog is first on the path
     # and is genuinely 456 lines, but *paying it alone would not move this row's cell*, and
@@ -1097,6 +1278,5 @@ MENU_GAPS = {
     "Flatten": NOT_TRANSCRIBED["flatten"],
     "From ROI Manager": NOT_TRANSCRIBED["from"],
     "To ROI Manager": NOT_TRANSCRIBED["to"],
-    "Measure Overlay": NOT_TRANSCRIBED["measure"],
     "Overlay Options...": NOT_TRANSCRIBED["options"],
 }

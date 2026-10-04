@@ -957,7 +957,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `Find Commands...` shape with a window that actually opens. An unanswerable cell is not
     # an unevidenced row, and this is the clearest single-ticket demonstration of it the list
     # has: three rows, three readings, one of them this list cannot see.
-    assert len(unanswerable) == 88, "built rows with an unanswerable key in their cell"
+    # **88 -> 89 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one arrival of
+    # two rows that started running, and the pair repeats the split the entry above found on
+    # one class: `NaN Background` lands here because its whole cell is `wins`, `log` and
+    # `threw` and none of the three is in `PRODUCED`, while `Measure Overlay` stays off
+    # because its cell is `-` and an empty cell names no key at all.
+    #
+    # **The two unanswerable keys are not equally unanswerable, and this is the first row
+    # where that shows.** `wins` is a registry `command_survey.snapshot` could answer and
+    # does not; `log` and `threw` are the *harness's* record of a JVM-side exception and of
+    # ij1's Log window, and PyFiji's equivalents (`IJ.logs`, `macro.abort`) are a different
+    # shape rather than an unimplemented one. So this row would stay on this list even if
+    # `wins` landed in `PRODUCED` tomorrow -- `tests/test_image_math.py` grades it by
+    # re-escaping `IJ.logs`' last line into the reference's own rendering of a newline, which
+    # is the `Table... ` reading applied to a channel the serialiser is not for.
+    assert len(unanswerable) == 89, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -1136,6 +1150,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # which of two such rows lands here is decided by which notice
                              # call PyFiji can speak rather than by anything in the cell.
                              "Montage to Stack...",
+                             # **#518's one**, and it takes this list's commonest shape
+                             # (`log`, `threw`, `wins`) from a row whose *mechanism was
+                             # refuted* rather than built — the first on this list to arrive
+                             # that way. `Montage to Stack...` above is the entry to read it
+                             # against: both are ij1 answering with a notice rather than
+                             # doing the thing. What is new is the **channel**, and it is
+                             # why this row would stay blind under every widening anybody
+                             # has proposed for `PRODUCED`: `wins` is a registry the
+                             # serialiser could answer and does not, where `threw` is the
+                             # harness's record of a JVM-side exception and `log` is ij1's
+                             # Log window — PyFiji's `macro.abort` and `IJ.logs` are a
+                             # different shape rather than an unimplemented one, which is
+                             # why `tests/test_image_math.py` grades the row by re-escaping
+                             # `IJ.logs`' last line instead.
+                             "NaN Background",
                              "Open", "Options...", "Outline",
                              # **#330's one, and it is the third `("wins",)` cell here** --
                              # see the docstring's eighteenth reading. `Line Width... ` above
@@ -1216,7 +1245,10 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # a seventh time, and the arrival is `List Elements` -- one `wins` term with nothing
         # beside it, which is this list's commonest shape and its third from one window
         # class.
-        "and sixty-three with nothing answerable beside it")
+        # **Sixty-four as of [#518](https://github.com/aseeber/PyFiji/issues/518)**, retyped
+        # an eighth time, and the arrival is `NaN Background` -- `log`, `threw` and `wins`,
+        # the three-key shape counted below.
+        "and sixty-four with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1230,8 +1262,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # a transcription stopping somewhere. So the shape is not *PyFiji refused*, it is
     # *ij1 declined and said so*, and the two are indistinguishable to this instrument
     # because `log`, `threw` and `wins` are all outside the image either way.
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 31, (
-        "thirty-one of the fifty-seven are one shape — a window, a log line and a throw")
+    # **31 -> 32 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, and
+    # `NaN Background` arrives by the same route the entry above records — ij1's own guard,
+    # `ImageMath.java:182-186`'s *"Thresholded 32-bit float image required"* — but from a row
+    # whose mechanism was **refuted** rather than paid. So the shape now has three origins:
+    # a transcription stopping, ij1 declining on a row PyFiji built, and ij1 declining on a
+    # row PyFiji was wrong to think it could not build. This instrument cannot tell any of
+    # the three apart, which is the point of counting them.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 32, (
+        "thirty-two of the sixty-three are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,

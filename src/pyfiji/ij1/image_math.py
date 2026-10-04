@@ -207,23 +207,44 @@ NOT_TRANSCRIBED: dict[str, str] = {
               "0.0, 5.0, value, 0.02) on every install that is not headless "
               "(GenericDialog.java:887), and PyFiji's GenericDialog has no slider — so the "
               "row has no way to be given the one number it needs"),
-    "nan": ("ImageMath's nan arm (ImageMath.java:128-129) needs setBackgroundToNaN "
-            "(ImageMath.java:178-204), which reads getMinThreshold and getMaxThreshold off "
-            "the processor (ImageProcessor.java:792-799) — a processor-level threshold, "
-            "which ADR 0007 put on the ImagePlus instead and Plane does not carry"),
-    "macro": ("ImageMath's macro arm (ImageMath.java:136-137) needs applyMacro "
+    # ~~`nan`~~ named `a processor-level threshold` from
+    # [#307](https://github.com/aseeber/PyFiji/issues/307) until
+    # [#518](https://github.com/aseeber/PyFiji/issues/518), which **built the arm without
+    # moving ADR 0007**. The refusal read `setBackgroundToNaN` as asking a `Plane` for a
+    # field ADR 0007 put on the `ImagePlus`; what it missed is `:179`'s latch. `lower` and
+    # `upper` are instance fields filled **once**, from the *first* processor the runner
+    # hands over, which is `imp.getProcessor()` — in ij1 the very object
+    # `ImagePlus.setThreshold` wrote to. So ij1 reads the image's threshold too, once, and
+    # `image_plus.min_threshold` is that read under ADR 0007's merge.
+    #
+    # **That makes it the second entry of this table retired by reading a guard rather than
+    # by building a mechanism**, and the pair is worth holding together: `gamma` below is
+    # still a widget away and `macro` is still a language away, where this one was never
+    # anything but a sentence about where a field lives. Three different kinds of missing
+    # became two, and the one that went was the one that was not really missing.
+    "macro":("ImageMath's macro arm (ImageMath.java:136-137) needs applyMacro "
               "(ImageMath.java:230-397), which runs ij.macro.Interpreter over every pixel "
               "with v, x, y, z, w, h, d and a bound per iteration — the macro language, "
               "which PyFiji does not have"),
 }
 
-#: The sixteen args `run` answers, and `IJ_Props.txt`'s `math01` to `math19` less the three
+#: `IJ.error("NaN Backround", ...)`'s title at `:184` — **ij1's own misspelling**, one `g`
+#: short of the row's label, and `command-effects.tsv:313` carries it in both specimens'
+#: `log=` so it is a measured string rather than a typo to tidy.
+NAN_ERROR_TITLE = "NaN Backround"
+
+#: `:184`'s body, before the image's own `\n"title"` is appended. The colon is ij1's and the
+#: title that follows it is on a line of its own.
+NAN_ERROR_MESSAGE = "Thresholded 32-bit float image required:"
+
+#: The seventeen args `run` answers, and `IJ_Props.txt`'s `math01` to `math19` less the two
 #: above. Fourteen of them arrived with
 #: [#307](https://github.com/aseeber/PyFiji/issues/307), which is the ticket for the
-#: seventeen rows #95 left named; `mul` and `div` are #95's and #145's.
+#: seventeen rows #95 left named; `mul` and `div` are #95's and #145's, and `nan` is
+#: [#518](https://github.com/aseeber/PyFiji/issues/518)'s.
 BUILT: frozenset[str] = frozenset({
     "mul", "div", "add", "sub", "set", "and", "or", "xor", "min", "max",
-    "log", "exp", "sqr", "sqrt", "abs", "reciprocal"})
+    "log", "exp", "sqr", "sqrt", "abs", "reciprocal", "nan"})
 
 #: `showDialog`'s numeric arms and which instance field each fills — `:436-461`. `add`,
 #: `sub` and `set` share `addValue`, which is ij1's own arrangement and not a simplification:
@@ -290,6 +311,15 @@ class ImageMath:
         self.min_value = DEFAULT_MIN_VALUE                # :39
         self.max_value = DEFAULT_MAX_VALUE                # :40
         self.and_value = DEFAULT_AND_VALUE                # :41
+        #: `:16` — `private double lower=-1.0, upper=-1.0`, and **the pair is a latch rather
+        #: than a setting**: `setBackgroundToNaN` fills them from the image's threshold the
+        #: first time it runs and `:179`'s `lower==-1.0 && upper==-1.0` is false ever after.
+        #: That is what makes a 17-slice stack read one threshold and not seventeen, and it
+        #: is the whole of why this arm is buildable under ADR 0007 — see
+        #: `_set_background_to_nan`. ij1 has no other writer, so `-1.0` is not a sentinel a
+        #: dialog can restore.
+        self.lower = -1.0                                 # :16
+        self.upper = -1.0                                 # :16
         #: `:20` and `:21` — the dialog and the runner, both set by `showDialog` and read by
         #: `previewing()` and `dialogItemChanged`. `None` until then, which is the state
         #: `:462`'s `gd!=null` test is about: an arg in neither table leaves it null and
@@ -404,6 +434,8 @@ class ImageMath:
                 self.canceled = True                          # :118
                 return plane                                  # :119
             return self._reciprocal(plane, roi)
+        if arg == "nan":                                      # :128-129
+            return self._set_background_to_nan(plane)         # :129
         if arg == "abs":                                      # :130-135
             # **The predicate is `Calibration`'s and not `ShortProcessor`'s**, and the two
             # can disagree — see `image_processor.is_signed_16_bit`, which is the *other*
@@ -539,6 +571,110 @@ class ImageMath:
         pixels[y:y + h, x:x + w] = np.where(window == np.float32(0),
                                             np.float32("nan"), recip)     # :124
         return plane.like(pixels)
+
+    def _set_background_to_nan(self, plane):
+        """`setBackgroundToNaN(ImageProcessor)`, ImageMath.java:178-204 — ij1's own
+        *"Set non-thresholded pixels in a float image to NaN."*
+
+            if (lower==-1.0 && upper==-1.0) {
+                lower = ip.getMinThreshold();
+                upper = ip.getMaxThreshold();
+                if (lower==ImageProcessor.NO_THRESHOLD || !(ip instanceof FloatProcessor)) {
+                    String title = imp!=null?"\\n\\""+imp.getTitle()+"\\"":"";
+                    IJ.error("NaN Backround", "Thresholded 32-bit float image required:"+title);
+                    canceled = true;
+                    return;
+                }
+            }
+            if (!(ip instanceof FloatProcessor)) return;
+            ... for every pixel: if (v<lower || v>upper) pixels[...] = Float.NaN;
+            ip.resetMinAndMax();
+
+        THE ADR 0007 CONFLICT, AND WHY THIS ARM IS BUILDABLE WITHOUT TOUCHING IT
+        =======================================================================
+        [#518](https://github.com/aseeber/PyFiji/issues/518) was raised to ask whether
+        reading the **image's** threshold here is faithful to ij1's `ip.getMinThreshold()`,
+        and to refuse the arm by name if it is not. It is faithful, and the reason is
+        `:179`'s latch rather than anything about where the field lives:
+
+        * `lower`/`upper` are **instance** fields that this method fills **once**. A second
+          call finds them at something other than `-1.0` and never asks the processor again.
+          So across a whole stack ij1 reads exactly one threshold, from the processor the
+          runner handed it **first**.
+        * That first processor is `imp.getProcessor()` — `ImageMath`'s flags are
+          `DOES_ALL|SUPPORTS_MASKING|KEEP_PREVIEW|PARALLELIZE_STACKS` (`:11`) with no
+          `DOES_STACKS`, so `PlugInFilterRunner` starts from the current slice's processor,
+          which in ij1 *is* the one `ImagePlus.setThreshold` wrote to
+          (`ImagePlus.java:508-520`). Every later slice's processor is a fresh
+          `ImageStack.getProcessor`, carries no threshold at all, and is never asked.
+
+        So ij1's single read is a read of the image's threshold, and `image_plus`'s
+        `min_threshold`/`max_threshold` are that same pair under ADR 0007's merge. This is
+        `image_statistics._limit_to_threshold`'s ruling one class along and with the same
+        shape: **the plane cannot answer and the method is handed the image**, so there is
+        nothing to refuse. `image_statistics.get_statistics` still refuses the `LIMIT` bit,
+        because its subject really is a bare `Plane`.
+
+        **What would make it unfaithful is a caller this port does not have**: an
+        `ImageMath` whose `imp` is null, or one handed a processor thresholded apart from
+        its image. ij1's own `:183` already guards the first (`imp!=null`), and the second
+        is what ADR 0007 §4's #154 addendum says cannot exist here. `self.imp is None` below
+        therefore reads `NO_THRESHOLD`, which is the answer an unthresholded processor
+        gives, and takes ij1's error arm.
+
+        WHAT THE RECORDED CELL IS
+        =========================
+        `docs/wayfinder/command-effects.tsv:313` is `THREW` on both specimens, with
+
+            log=NaN Backround: Thresholded 32-bit float image required: \\n "s.tif" \\n ;
+            threw=java.lang.RuntimeException: Macro canceled
+
+        and the two specimens are an 8-bit and a 16-bit stack. **Both carry a threshold**
+        (`thr=51-199` and `thr=61259-62009`), so `lower` is 51 or 61259 and the first
+        disjunct of `:182` is false — it is the *second*, `!(ip instanceof FloatProcessor)`,
+        that fires. A build that read the threshold wrongly and still errored would pass a
+        shallower test; `tests/test_image_math.py` asserts the pair as well as the message.
+
+        **`NaN Backround` is ij1's spelling**, missing an `g`, and it is the dialog title
+        rather than the row's label. Kept, because the cell carries it.
+
+        **Every statement of `:178-204` is below**, the `ip.resetMinAndMax()` at `:202`
+        included -- it is `image_processor.reset_min_and_max`, the same call the `min`, `max`
+        and `abs` arms make. This method therefore carries **no** *not transcribed* heading,
+        and that is deliberate rather than an omission: `tools/silent_arms.py` reads such a
+        heading as a claim that something is absent, so one written over a method with
+        nothing missing would put this module's **nineteen** rows into that tool's blind-spot
+        population for the sake of a sentence naming a call that is here. Measured, not
+        guessed -- it moved `ROW_EXPOSURE` by 18 before the heading came back out.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        if self.lower == -1.0 and self.upper == -1.0:         # :179
+            # `ip.getMinThreshold()`/`getMaxThreshold()` (`ImageProcessor.java:792-799`),
+            # read off the `ImagePlus` under ADR 0007. See the docstring.
+            self.lower = (image_plus.NO_THRESHOLD if self.imp is None
+                          else self.imp.min_threshold)        # :180
+            self.upper = (image_plus.NO_THRESHOLD if self.imp is None
+                          else self.imp.max_threshold)        # :181
+            if (self.lower == image_plus.NO_THRESHOLD         # :182
+                    or plane.image_type != image_plus.GRAY32):
+                title = ("" if self.imp is None               # :183
+                         else "\n\"" + self.imp.title + "\"")
+                IJ.error(NAN_ERROR_TITLE, NAN_ERROR_MESSAGE + title)      # :184
+                self.canceled = True                          # :185
+                return plane                                  # :186
+        if plane.image_type != image_plus.GRAY32:             # :189-190
+            return plane
+        # `:191-201` — **the whole plane and not the roi**, unlike every other arm of this
+        # class: the loop runs `y` over `height` and `x` over `width` with no `ip.getRoi()`
+        # in sight, which is why a selection does not bound it. The comparison is `v<lower
+        # || v>upper` on a `double` widened from the `float` store, so a pixel already NaN
+        # fails both tests and survives -- Java's own NaN comparison rule, and numpy's.
+        pixels = plane.pixels.copy()
+        with np.errstate(invalid="ignore"):
+            outside = (pixels < self.lower) | (pixels > self.upper)       # :197
+        pixels[outside] = np.float32("nan")                   # :198
+        return image_processor.reset_min_and_max(plane.like(pixels))      # :202
 
     @staticmethod
     def _process(plane, op, value, roi):
@@ -785,12 +921,18 @@ class ImageMath:
 #: What is still refused is `IJ.setupDialog` **with a stack in front** (`ij.setup_dialog`), which
 #: `IJ.java:1256`'s `stackSize>1` guard keeps out of a single-plane click entirely.
 #:
-#: `BUILT_LABELS` below is all sixteen, and it is declared rather than defaulted because
+#: `BUILT_LABELS` below is all seventeen, and it is declared rather than defaulted because
 #: [#141](https://github.com/aseeber/PyFiji/issues/141) requires it of every module registered
 #: under more than one label.
+#:
+#: **`NaN Background` is in it and its recorded cell is `THREW`**, which is not a
+#: contradiction and is worth being explicit about: `executer.ROW_DECLARATIONS`' rule is that
+#: a label belongs here when the click the reference recorded **completes**, and this one
+#: completes by taking ij1's own error arm on a non-float image. The exception is ij1's
+#: `Macro canceled`, raised by a `canceled` flag three other arms of this class set too.
 BUILT_LABELS = ("Add...", "Subtract...", "Multiply...", "Divide...", "AND...", "OR...",
                 "XOR...", "Min...", "Max...", "Set...", "Log", "Exp", "Square",
-                "Square Root", "Abs", "Reciprocal")
+                "Square Root", "Abs", "Reciprocal", "NaN Background")
 
 MENU_ROWS = {
     "Add...": "add",                          # IJ_Props.txt math01
@@ -809,23 +951,30 @@ MENU_ROWS = {
     "Square Root": "sqrt",                    # math15
     "Abs": "abs",                             # math18
     "Reciprocal": "reciprocal",               # math16
+    "NaN Background": "nan",                  # math17
 }
 
-#: The three rows that stay in the backlog, each naming the mechanism it waits on rather than
+#: The two rows that stay in the backlog, each naming the mechanism it waits on rather than
 #: this class — `command_survey` buckets them `NeedsMechanism`, which
 #: `.claude/ralph/destination_check.py` counts as discharged and the mechanism queue counts as
 #: work. They do not leave `BACKLOG`: what moves is the promise the sentence makes.
 #:
-#: **They are three different kinds of missing, and that is the finding rather than the
-#: count.** `Gamma...` is missing an *input widget* — the arithmetic is one more arm of a
-#: switch that already has twelve, but `getGammaValue` is `gd.addSlider` and a row that cannot
-#: be given its number cannot run. `NaN Background` is missing a *field*: ij1 keeps the
-#: threshold on the `ImageProcessor` and ADR 0007 put it on the `ImagePlus`, so `ip
-#: .getMinThreshold()` has nowhere to read from. `Macro...` is missing a *language*.
-#: Only the third is the kind of gap the class's own size predicts.
+#: ~~**They are three different kinds of missing**~~ — **two**, and losing the third is the
+#: finding ([#518](https://github.com/aseeber/PyFiji/issues/518)). `Gamma...` is missing an
+#: *input widget*: the arithmetic is one more arm of a switch that already has twelve, but
+#: `getGammaValue` is `gd.addSlider` and a row that cannot be given its number cannot run.
+#: `Macro...` is missing a *language*. Only the second is the kind of gap the class's own
+#: size predicts.
+#:
+#: `NaN Background` was the third and was said to be missing a **field** — *"ij1 keeps the
+#: threshold on the `ImageProcessor` and ADR 0007 put it on the `ImagePlus`, so
+#: `ip.getMinThreshold()` has nowhere to read from"*. It had somewhere to read from all
+#: along: `setBackgroundToNaN` fills `lower`/`upper` once, from the first processor it is
+#: handed, and that processor is the image's. The sentence was a reading of one statement
+#: taken without the `if` above it, which is #502's rule arriving on a *refusal* that had
+#: stood since #307.
 MENU_GAPS = {
     "Gamma...": NOT_TRANSCRIBED["gamma"],     # math10
-    "NaN Background": NOT_TRANSCRIBED["nan"],  # math17
     "Macro...": NOT_TRANSCRIBED["macro"],     # math19
 }
 
