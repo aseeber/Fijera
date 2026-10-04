@@ -106,6 +106,59 @@ source, and the four headings above are that reading; measuring it would want
 `image_census`'s `ovllab` column ([#173](https://github.com/aseeber/PyFiji/issues/173)),
 which is a Fiji launch.
 
+THE ADR 0007 §6 RULING THIS ROW NEEDS, PRICED — AND IT IS THE HUMAN'S
+======================================================================
+[#519](https://github.com/aseeber/PyFiji/issues/519) was told not to take it and did not.
+What it did take is the measurement the ruling wants, because the ticket's own framing had
+the scope one row short.
+
+**The decision frees two labels, not one.** `Image > Overlay > Overlay Options...` was filed
+behind `ij.gui.RoiProperties` and still is — the 456-line dialog is first on its path — but
+its *whole measured cell* is two statements below the dialog:
+`image-census.pristine.a.tsv`'s `Overlay Options...` row moves `drawlabels 1>0` and
+`ovllab lnb>lnB`, which are `Analyzer.drawLabels(false)` and `overlay.drawBackgrounds(true)`
+at `RoiProperties.java:245-246`, inside an `if (overlay!=null)` that ADR 0014's precondition
+always satisfies. The first is `analyzer.draw_labels`, which PyFiji has. **The second is one
+of the five properties below.** So a ticket that built `RoiProperties` whole and left §6
+alone would move neither term of that row's cell, and a ticket that moves §6 puts both rows
+within reach. `overlay_commands.NOT_TRANSCRIBED["options"]` says the same thing from the
+other side.
+
+**What building them would involve**, counted rather than estimated:
+
+* **Five fields on an overlay** (`Overlay.java:15-19`): `label`, `drawNames`,
+  `drawBackgrounds`, `labelColor`, `labelFont`. ADR 0007 §6 made an image's overlay a plain
+  `list` of `Roi`, so they have nowhere to live — *a list has no attributes*. That is the
+  whole of the architectural cost and it is not a line count: it is whether `overlay` stops
+  being a builtin.
+* **Eight properties copied by `Overlay.create()`** (`:320-331`), which `overlay.duplicate`
+  reduces to a list copy and `create_overlay` below reduces to `[]`. Both reductions are
+  exact *today* and stop being exact the moment a property exists.
+* **Twelve methods of `Overlay.java` touch the five fields** — `create`, three setters named
+  for the flags, three `get*` for them, `getLabelColor`/`setLabelColor`,
+  `getLabelFont`/`setLabelFont` and `setLabelFontSize` — and PyFiji reaches one of the twelve
+  (`create`, through `duplicate`). A hand count off the pinned tree, so it goes stale the day
+  that file does; `tests/test_overlay_labels.py` derives it rather than trusting this line.
+* **No reader for the result.** `ui/canvas.py` paints no overlay at all
+  (`image_plus.py` records it), so the properties would arrive with nothing to draw them —
+  which is the honest reason to doubt the whole move, and is stated here rather than left
+  for the ruling to discover.
+
+**The two shapes a ruling could take**, both of which keep §6's argument that *"inventing
+half of one would be worse than saying so"*:
+
+1. **A `label_properties` object hung beside the list** — `ImagePlus.overlay` stays a list
+   and the five fields live on the image. Cheap, and it moves the properties off the thing
+   that owns them, which is the half-invention §6 refused.
+2. **An `Overlay` value object wrapping the list** — faithful, and it touches all ten of
+   `ij1/overlay.py`'s functions, `ij.plugin.Duplicator`'s nine call sites (`overlay.py`'s own
+   header counts them) and every `.overlay` read in `src/pyfiji/`, of which there were **90**
+   when this was written. That last is a hand count and will go stale; it is here as an order
+   of magnitude for the ruling and nothing computes on it.
+
+**Nothing here is a recommendation.** The row keeps refusing by its current name, `ADR 0007`
+is unamended, and the measurement above is what the ruling is owed.
+
 NOT TRANSCRIBED
 ===============
 

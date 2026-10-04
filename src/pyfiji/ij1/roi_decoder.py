@@ -224,21 +224,47 @@ PROMPT_BEFORE_DELETING = 4096
 #: read out of an older file scales its stroke where the bit would have said not to.
 SCALE_STROKE_WIDTH = 8192
 
-#: What each refused subtype is refused *as*, so the message names ij1's own class.
+#: What each refused subtype is refused *as*, and **what it is waiting on**, which were the
+#: same thing for all three until [#519](https://github.com/aseeber/PyFiji/issues/519). Two
+#: still name ij1's own class because PyFiji has neither; the third names a *call*, because
+#: the class arrived and the call did not. So the first element is a subject and no longer
+#: always a class name, and the sentence below reads `"this ROI is {subject}"` with the
+#: article inside it rather than `"is a {klass}"` — one word of template moved so that an
+#: entry can say something a bare class name cannot.
 _REFUSED_SUBTYPE = {
     SUBTYPE_ELLIPSE: (
-        "EllipseRoi",
+        "an EllipseRoi, which PyFiji has not built",
         "RoiDecoder.java:321-332 leaves the polygon arm early and builds it from "
         "four floats and an aspect ratio",
     ),
     SUBTYPE_ROTATED_RECT: (
-        "RotatedRectRoi",
+        "a RotatedRectRoi, which PyFiji has not built",
         "RoiDecoder.java:321-332 leaves the polygon arm early and builds it from "
         "four floats and a width",
     ),
+    # ~~`ImageRoi`, "reads an embedded image, not a shape"~~ — **re-filed by
+    # [#519](https://github.com/aseeber/PyFiji/issues/519), which built the class.** A
+    # refusal naming a class the port has is a claim the code has retired
+    # (`tools/claim_audit.py`'s rule), and `ij1/image_roi.py` is that class now.
+    #
+    # What stops the decode is one call further in, and it is **not** Java object
+    # serialisation as the method name suggests: `getImageRoi` (`:494-507`) hands the
+    # blob's `imageSize` bytes to `new Opener().deserialize(bytes)`, and
+    # `Opener.java:1081-1096` wraps them in a `ByteArrayInputStream`, builds a
+    # `TiffDecoder` over it and calls `getTiffInfo`, then opens `info[0]` through
+    # `FileOpener` — which #510 built. So the embedded image is a **TIFF in a byte array**
+    # and the gap is `TiffDecoder.getTiffInfo`, `command_survey.MECHANISM_NAMES`' own entry
+    # and [#518](https://github.com/aseeber/PyFiji/issues/518)(d)'s row.
+    #
+    # Named for `Opener.deserialize` and not for `TiffDecoder.getTiffInfo` because that is
+    # the call *this* method makes; the row one notch up is where the decoder lives, which
+    # is `ij1/file_opener.py`'s own re-filing shape from #510.
     SUBTYPE_IMAGE: (
-        "ImageRoi",
-        "RoiDecoder.java:370-371 reads an embedded image, not a shape",
+        "an ImageRoi, which PyFiji has built and cannot fill from a blob",
+        "RoiDecoder.getImageRoi (RoiDecoder.java:494-507) hands the embedded bytes to "
+        "Opener.deserialize (Opener.java:1081-1096), which is a TiffDecoder over a "
+        "ByteArrayInputStream and not Java serialisation -- so the pixels want "
+        "TiffDecoder.getTiffInfo, which ij1/opener.py has no writer for",
     ),
 }
 
@@ -501,8 +527,8 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
         )
 
     if subtype in _REFUSED_SUBTYPE:
-        klass, why = _REFUSED_SUBTYPE[subtype]
-        raise NotTranscribed(f"this ROI is a {klass}: {why}; PyFiji has not built it")
+        subject, why = _REFUSED_SUBTYPE[subtype]
+        raise NotTranscribed(f"this ROI is {subject}: {why}")
 
     sub_pixel_rect = is_sub_pixel_rect(version, sub_pixel, stored_type)
 

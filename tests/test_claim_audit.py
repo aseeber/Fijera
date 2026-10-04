@@ -1393,7 +1393,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # is not"* — and is now `List Elements`', which names the arm to say that the window
         # is **built** and the sixteen columns above it are not. The same name, the same
         # shape, opposite arguments.
-        "ResultsTable." + "show",
+        #
+        # **`ResultsTable.` + `show` LEFT with
+        # [#519](https://github.com/aseeber/PyFiji/issues/519)**, by the `Menus.getCommands`
+        # route exactly: `List Elements` runs, its sentence is gone, and nothing else in the
+        # tree owes the name. So a name that *changed owner* once still goes the same way the
+        # second time, which is the one thing the entry above could not say — the owner change
+        # bought it one ticket and did not change its kind.
+        #
+        # **And it did not leave alone: `Analyzer.` + `drawLabels` arrived on the same
+        # commit**, the sixth shape again and for the same argument one menu over.
+        # `overlay_commands.NOT_TRANSCRIBED["options"]` names it to say that **PyFiji has it**
+        # — `analyzer.draw_labels` — and that the statement beside it,
+        # `overlay.drawBackgrounds(true)` at `RoiProperties.java:246`, is one of ADR 0007
+        # §6's five. Without the name the sentence would read as if the whole cell were
+        # missing, when half of it is a call this port makes.
+        #
+        # One in, one out, both sixth shape, both in the same file, and the pair is the
+        # cleanest statement this set has of what it actually collects: **not absent methods,
+        # but methods a refusal has to name in order to be honest about where it stops.**
+        "Analyzer." + "drawLabels",
         # **`ResultsTable.` + `saveAs` arrived with
         # [#507](https://github.com/aseeber/PyFiji/issues/507) and LEFT with
         # [#516](https://github.com/aseeber/PyFiji/issues/516)**, one ticket later, and it is

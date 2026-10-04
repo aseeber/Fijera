@@ -87,10 +87,19 @@ def _clean(sample_row_state):
     `test_set_position_reads_the_default_rois_position_and_nothing_else` does. A leak would
     make the next test's `Add Selection...` position its ROI differently, which is the one
     field of the added ROI the reference cannot see.
+
+    **`opacity` and `zero_transparent` joined it with
+    [#519](https://github.com/aseeber/PyFiji/issues/519)** and they are statics a *shipped*
+    door writes: `add_image` reads them back out of its dialog on every run (`:212-213`). A
+    session really does carry one `Add Image...`'s opacity into the next, which is ij1's
+    behaviour and not something to isolate away in the module -- so the isolation is here,
+    where a leak would make a later test's dialog start somewhere the first test put it.
     """
-    saved = overlay_commands.default_roi
+    saved = (overlay_commands.default_roi, overlay_commands.opacity,
+             overlay_commands.zero_transparent)
     yield
-    overlay_commands.default_roi = saved
+    (overlay_commands.default_roi, overlay_commands.opacity,
+     overlay_commands.zero_transparent) = saved
 
 
 @pytest.fixture
@@ -133,8 +142,10 @@ def test_this_class_owns_fourteen_rows_over_thirteen_labels_and_none_answers_not
     assert "Add Selection..." in labels
     declared = set(overlay_commands.MENU_ROWS) | set(overlay_commands.MENU_GAPS)
     assert declared == labels
-    assert len(overlay_commands.MENU_ROWS) == 5
-    assert len(overlay_commands.MENU_GAPS) == 8
+    # Five and eight from #288 to [#519](https://github.com/aseeber/PyFiji/issues/519),
+    # which built `ij1/image_roi.py` and `listRois` and moved three labels across.
+    assert len(overlay_commands.MENU_ROWS) == 8
+    assert len(overlay_commands.MENU_GAPS) == 5
     for label in declared:
         factory, _entry = executer.COMMANDS[label]
         assert factory.__name__ != "NotBuilt", label
@@ -190,22 +201,40 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
         assert mechanism is not None, label
         named[label] = mechanism
     assert named == {
-        "Add Image...": "ij.gui.ImageRoi",
-        "Image to Selection...": "ij.gui.ImageRoi",
         "Flatten": "ImagePlus.flatten",
         "From ROI Manager": "ij.plugin.frame.RoiManager",
         "To ROI Manager": "ij.plugin.frame.RoiManager",
-        "List Elements": "OverlayCommands.listRois",
         "Measure Overlay": "ImageStatistics.getCentroid",
         "Overlay Options...": "ij.gui.RoiProperties",
     }
-    # Six distinct names over eight rows, and exactly two names serve two rows each — asserted
-    # as the shape rather than as the total, because a ticket that retired one name and
-    # declared another would leave the total right and the roster wrong.
-    assert len(set(named.values())) == 6
+    # ~~Six distinct names over eight rows, and exactly two names serve two rows each~~ —
+    # **four over five, and exactly one name serves two rows**
+    # ([#519](https://github.com/aseeber/PyFiji/issues/519)). Asserted as the shape rather
+    # than as the total, because a ticket that retired one name and declared another would
+    # leave the total right and the roster wrong.
+    assert len(set(named.values())) == 4
     shared = {name for name in named.values()
               if list(named.values()).count(name) > 1}
-    assert shared == {"ij.gui.ImageRoi", "ij.plugin.frame.RoiManager"}
+    assert shared == {"ij.plugin.frame.RoiManager"}
+    # **The class held two shared bets and both have now been settled by paying them, one
+    # each way**, which is the sharpest thing this test says and is a claim about *sharing*
+    # rather than about either pair:
+    #
+    #   * `a displayed ResultsTable` served `List Elements` and `Measure Overlay`. #493 built
+    #     the window and the pair **came apart** — two rows, two different methods under one
+    #     name, and neither ran that day.
+    #   * `ij.gui.ImageRoi` served `Add Image...` and `Image to Selection...`. #519 built the
+    #     class and the pair **left together** — one landing, two rows, no residue.
+    #
+    # So an entry serving two rows is a bet, and this class is the only place in the table
+    # where the bet has been settled twice with opposite results. `ij.plugin.frame.RoiManager`
+    # is the third and is still standing.
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "ij.gui.ImageRoi" not in declared
+    assert "OverlayCommands.listRois" not in declared
+    for label in ("Add Image...", "Image to Selection...", "List Elements"):
+        assert label in overlay_commands.MENU_ROWS, label
+        assert label not in overlay_commands.MENU_GAPS, label
     # ~~And `Measure Overlay`'s name is one `Analyze ▸ Measure` already carried, so the
     # split cost the alphabet one entry and not two.~~ **`Measure` is not in the gap table
     # at all as of [#508](https://github.com/aseeber/PyFiji/issues/508)** — it runs — so the
@@ -321,6 +350,251 @@ def test_remove_overlay_reproduces_both_of_fijis_cells(staged):
     executer.run("Remove Overlay")
     assert cs.observable(keys) == cell
     assert undo.Undo.what == undo.OVERLAY
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_add_image_reproduces_both_of_fijis_cells(staged):
+    """**#150's landing rule for `Image > Overlay > Add Image...`**, whole-cell, both
+    specimens ([#519](https://github.com/aseeber/PyFiji/issues/519)).
+
+    `undo=1>7; img.ovl=1;0:4,4,8,8>2;0:4,4,8,8;0:32,32,16,16` is
+    `command-effects.tsv:236` and it is **character for character `Add Selection...`'s**
+    (`:235`), because `command_survey.precondition`'s second window is a 16x16 `second` and
+    its selection is `32,32,16,16`: `OverlayCommands.java:176-179` puts the added image at
+    the selection's origin, so the element lands on the same four numbers an added rectangle
+    would. The `0:` is `getType()` and an `ImageRoi` reports `RECTANGLE` like any other.
+
+    **Both of this row's keys are inside `command_survey.PRODUCED`**, which no other
+    `ImageRoi` row can say — see the empty-cell test below — so this is the pair's whole
+    quantitative evidence and the second row is what stops it being satisfiable by adding to
+    the overlay unconditionally.
+
+    The options string is the sweep's own (`command_effects.js:517`), which is what puts
+    `addImage` on its macro arm: `:190-193` pins `opacity=100` and `zeroTransparent=false`,
+    so `image_roi.set_opacity` is not called and `set_zero_transparent`'s guard is false.
+    """
+    from pyfiji.ij1 import macro                                  # noqa: PLC0415
+
+    which, directory = staged
+    cell = ROWS["Add Image..."]["after_a" if which == "a" else "after_b"]
+    keys = [key for key, _ in cs.cell_keys(cell)]
+    assert keys == ["undo", "img.ovl"], "the whole of this row's observable"
+    macro.set_options(f"path={directory.as_posix()}/o.tif")
+    try:
+        executer.run("Add Image...")
+    finally:
+        macro.set_options(None)
+    assert cs.observable(keys) == cell
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_image_to_selection_installs_an_image_roi_the_reference_cannot_see(staged):
+    """`command-effects.tsv:125` is `-` on both specimens, and that is not *"nothing
+    happened"* ([#519](https://github.com/aseeber/PyFiji/issues/519)).
+
+    The row replaces the precondition's `32,32,16,16` rectangle with an `ImageRoi` at the
+    same origin and the same size — the added image is `second`, 16x16 — and an `ImageRoi`
+    reports `getType()==RECTANGLE`, so the reference's `img.roi` key, which is type and
+    bounds, is unmoved in every digit. **The empty cell is therefore satisfied by a row that
+    does nothing at all**, which is ADR 0014's fifteenth caution exactly, so the cell is
+    asserted *and* the substitution is asserted beside it off the one method that can see
+    it: `Roi.getTypeAsString` (`Roi.java:2352-2353`), which `command_effects.js` never calls.
+
+    **The second reference is `image-census.pristine.a.tsv`'s `roi` column**, which *can* see
+    it: that census records the selection's class name beside its box, so the row's after
+    value is `0:32,32,16,16/ImageRoi/name=second/pos=0/grp=0/stroke=0xff000000/fill=null/
+    sw=0/corner=0` where `command-effects` has `-`. Read out of the committed table rather
+    than retyped — the class name, the short title ij1 takes off the window (`:236`) and
+    `Color.black` (`ImageRoi.java:31`) are all graded against Fiji's own reading, and the
+    census's own note says why the effect reference is blind: *"installs an ImageRoi typed
+    RECTANGLE (ImageRoi.java:27-28), so roi0 is blind"*.
+
+    **This is the one row of the class with two committed references that disagree about
+    whether anything happened**, and both are right: one watches `getType()` and the other
+    watches `getClass().getSimpleName()`.
+    """
+    from pyfiji.ij1 import image_roi, macro, roi_decoder           # noqa: PLC0415
+
+    which, directory = staged
+    cell = ROWS["Image to Selection..."]["after_a" if which == "a" else "after_b"]
+    assert cell == "-", "both specimens record this row as moving nothing"
+    before = WindowManager.current_image.roi.bounds_rect()
+    macro.set_options(f"path={directory.as_posix()}/o.tif")
+    try:
+        executer.run("Image to Selection...")
+    finally:
+        macro.set_options(None)
+    roi = WindowManager.current_image.roi
+    # The effect reference's whole observable for this row: type and bounds, neither moved.
+    assert roi.bounds_rect() == before == (32, 32, 16, 16)
+    assert roi.type == roi_module.RECTANGLE
+    # And what the census could see, read out of its committed `roi` column. Specimen `a`
+    # only: the census was taken on one specimen and `cs.precondition` gives both the same
+    # 16x16 `second`, so the installed ROI is the same either way.
+    row = next(r for r in ic.tables()["pristine.a"]
+               if r["label"] == "Image to Selection...")
+    _before, census = row["roi"].split(">", 1)
+    fields = dict(part.split("=", 1) for part in census.split("/")[2:])
+    klass = census.split("/")[1]
+    assert klass == "ImageRoi"
+    assert image_roi.is_image_roi(roi)
+    assert roi.subtype == roi_decoder.SUBTYPE_IMAGE
+    assert roi.type_as_string() == "Image"
+    assert roi.name == fields["name"] == "second"
+    assert fields["stroke"] == "0xff000000"
+    assert roi.stroke_color == image_roi.BLACK
+    assert roi.fill_color is None and fields["fill"] == "null"
+    assert roi.position == int(fields["pos"]) == 0
+    assert roi.group == int(fields["grp"]) == 0
+    assert roi.stroke_width == float(fields["sw"]) == 0.0
+    assert roi.corner_diameter == int(fields["corner"]) == 0
+    assert (roi.processor.width, roi.processor.height) == (16, 16)
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_list_elements_opens_the_window_the_reference_recorded(app, staged):
+    """**#150's landing rule for `Image > Overlay > List Elements`**, both specimens
+    ([#519](https://github.com/aseeber/PyFiji/issues/519)).
+
+    The committed cell is `wins=Results>Results|Overlay Elements of s.tif`
+    (`command-effects.tsv:243`), and `wins` is **not** in `command_survey.PRODUCED` — it is
+    `getNonImageTitles()`, a registry the survey's own snapshot does not answer — so this
+    cannot be a whole-cell `cs.observable` comparison and is read through the registry
+    directly, which is `tests/test_text_window.py`'s shape and #516's for `Image to Results`.
+
+    The pre-state half of the cell is asserted too (`Results` before, two titles after),
+    because the recorded `wins` is a *transition*: a port that opened the window and failed
+    to register it would leave the registry empty and a port that registered without opening
+    would leave no panel, and only driving both halves separates them.
+
+    The listener is `ui/main_window._build_text_window` with the `show()` taken out, exactly
+    as `test_text_window.py` installs it — this suite puts no window on anybody's screen.
+
+    **`Results` is in the cell and is not `List Elements`' doing**: ADR 0014's precondition
+    records `rt=2`, a Results window the sweep's Fiji already had, which PyFiji has no state
+    for (`command_survey.precondition`'s own note). So the title this row *adds* is the
+    assertion and the one it inherits is spelled out of the cell rather than produced.
+    """
+    from pyfiji.ij1 import text_window                             # noqa: PLC0415
+    from pyfiji.ui.text_window import TextWindow                   # noqa: PLC0415
+
+    which, _directory = staged
+    cell = ROWS["List Elements"]["after_a" if which == "a" else "after_b"]
+    keys = [key for key, _ in cs.cell_keys(cell)]
+    assert keys == ["wins"], "the whole of this row's observable"
+    before, after = dict(cs.cell_keys(ROWS["List Elements"]
+                                      ["obs_a" if which == "a" else "obs_b"]))["wins"] \
+        .split(">", 1)
+    assert before == "Results" and after.endswith(f"|{overlay_commands.OVERLAY_ELEMENTS}"
+                                                  " of s.tif")
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
+        assert WindowManager.get_non_image_titles() == (), "no Results window here"
+        executer.run("List Elements")
+        gained = list(WindowManager.get_non_image_titles())
+        assert gained == [after.split("|", 1)[1]] == [
+            f"{overlay_commands.OVERLAY_ELEMENTS} of s.tif"]
+        assert len(built) == 1
+    finally:
+        for win in built:
+            win.close()
+
+
+@pytest.mark.parametrize("staged", ["a"], indirect=True)
+def test_list_rois_writes_the_sixteen_columns_ij1_writes(app, staged):
+    """The columns the committed cell cannot see, graded against `OverlayCommands.java`.
+
+    `command-effects.tsv` watches the *window*, not its contents, so the sixteen `setValue`
+    calls at `:445-470` have no cell at all. They are asserted here against three things that
+    are not this test's opinion: the heading order and spelling come out of the pinned
+    source, the `Type` string comes out of `Roi.getTypeAsString`, and the three absences
+    (`Color`, `Fill`, `Group`) come out of ij1's own two spellings of *none*.
+
+    **`Name` is the word `null` and that is ij1's**, not a transcription slip: `getName()` is
+    null for the precondition's unnamed `4,4,8,8` rectangle, Java picks
+    `setValue(String,int,String)` off the argument's declared type, `getValueAsString`
+    returns the stored null unchanged (`ResultsTable.java:818`) and `sb.append` spells a null
+    reference `null` (`:727`). `results_table.set_value` and `get_row_as_string` both gained
+    the arm for this row, because it is the first caller in the tree that can produce one.
+    """
+    from pyfiji.ij1 import text_window                             # noqa: PLC0415
+    from pyfiji.ui.text_window import TextWindow                   # noqa: PLC0415
+
+    source = _source("plugin/OverlayCommands.java")
+    body = _method(source, "public static void listRois(Roi[] rois)")
+    headings = [line.split('rt.setValue("', 1)[1].split('"', 1)[0]
+                for line in body.splitlines() if 'rt.setValue("' in line]
+    # `X` and `Y` are written on three mutually exclusive arms, so the source lists each
+    # three times; the table has one column of each. Order-preserving de-duplication, which
+    # is what the heading row is.
+    expected = list(dict.fromkeys(headings))
+    assert expected == ["Index", "Name", "Type", "Group", "X", "Y", "Width", "Height",
+                        "Points", "Color", "Fill", "LWidth", "Pos", "C", "Z", "T"]
+
+    built = []
+    text_window.show_listener = lambda *a: built.append(TextWindow(*a)) or built[-1]
+    try:
+        executer.run("List Elements")
+        panel = built[0].text_panel
+        assert panel.get_column_headings().split("\t")[1:] == expected
+        row = panel.get_line(0).split("\t")
+    finally:
+        for win in built:
+            win.close()
+    # `showRowNumbers(true)` at `:428`, so the row opens with its own number.
+    assert row[0] == "1"
+    assert dict(zip(expected, row[1:])) == {
+        "Index": "0", "Name": "null", "Type": "Rectangle", "Group": "none",
+        "X": "4", "Y": "4", "Width": "8", "Height": "8", "Points": "4",
+        "Color": "none", "Fill": "none", "LWidth": "0", "Pos": "0",
+        "C": "0", "Z": "0", "T": "0"}
+
+
+@pytest.mark.parametrize("staged", ["a"], indirect=True)
+def test_an_image_roi_in_the_selection_is_deleted_after_being_added_to_the_overlay(staged):
+    """`_delete_after_add`'s second disjunct is live as of
+    [#519](https://github.com/aseeber/PyFiji/issues/519), and nothing recorded drives it.
+
+        if (points || (roi instanceof ImageRoi) || (roi instanceof Arrow&&…) || brushRoi)
+            imp.deleteRoi();                                   // OverlayCommands.java:157-158
+
+    Until this ticket the module's docstring said the disjunct *"cannot occur here"*, because
+    `Add Image...` — the only row that makes an `ImageRoi` — refused. It no longer does, and
+    the gesture that reaches the line is **two rows**: `Image to Selection...` puts an
+    `ImageRoi` in the selection and `Add Selection...` then moves it into the overlay and
+    clears it from the image. No cell in `command-effects.tsv` drives two rows in sequence,
+    so this is asserted directly against ij1's statement rather than read off a reference —
+    and the control is the row's own normal behaviour, which keeps its rectangle.
+    """
+    from pyfiji.ij1 import macro                                  # noqa: PLC0415
+
+    _which, directory = staged
+    imp = WindowManager.current_image
+    # The control, on the precondition's plain rectangle: added, and still selected.
+    executer.run("Add Selection...")
+    assert imp.roi is not None, "a rectangle survives being added"
+
+    macro.set_options(f"path={directory.as_posix()}/o.tif")
+    try:
+        executer.run("Image to Selection...")
+    finally:
+        # **Cleared before the second `Add Selection...`**, and the reason is this class's
+        # own macro fork: `:137` is `IJ.altKeyDown() || (IJ.macroRunning() &&
+        # Macro.getOptions()!=null)`, so an options string left set would send the add down
+        # the `RoiProperties` arm it refuses on rather than down a click's.
+        macro.set_options(None)
+    assert overlay_commands.image_roi.is_image_roi(imp.roi)
+    executer.run("Add Selection...")
+    assert imp.roi is None, "OverlayCommands.java:157-158, the ImageRoi disjunct"
+    assert overlay_commands.image_roi.is_image_roi(imp.overlay[-1])
 
 
 @pytest.mark.parametrize("staged", ["a"], indirect=True)

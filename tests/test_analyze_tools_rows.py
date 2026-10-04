@@ -406,7 +406,13 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # that is purely negative. Still none of this submenu's three, for the eighth time, and
     # this one could not have touched them under any reading: all three names are
     # `File > Save` and `File > Save As`.
-    assert len(cs.MECHANISM_NAMES) == 39
+    # **39 -> 37 with [#519](https://github.com/aseeber/PyFiji/issues/519)**: `ij.gui.ImageRoi`
+    # and `OverlayCommands.listRois` both retired by **building** them, which takes the
+    # built-retirement count from three in this table's whole history to nine in four tickets.
+    # Still none of this submenu's three, for the ninth time -- and like the eighth it could
+    # not have touched them: the two names are `Image > Overlay` and `Edit > Selection`, and
+    # what these three wait on is a `PlugInFrame` window.
+    assert len(cs.MECHANISM_NAMES) == 37
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

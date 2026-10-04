@@ -1367,7 +1367,33 @@ POPULATION_FLOOR = 412
 #: same wall `commands.BUILT_LABELS`' own comment hits from the other side — *"a per-label
 #: declaration is not a per-arm one"*. Named rather than built, because an instrument that
 #: guessed at the dispatch would turn an honest upper bound into a wrong exact one.
-ROW_EXPOSURE = 164
+#:
+#: **167 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, +3 against a queue that
+#: fell by **3** — the first time the two have moved by the same number in the same
+#: direction, and the entries above are why that is a coincidence rather than a rule:
+#:
+#:     Add Image...             overlay_commands.py   module declines 5 labels   +1
+#:     Image to Selection...    overlay_commands.py   module declines 5 labels   +1
+#:     List Elements            overlay_commands.py   module declines 5 labels   +1
+#:
+#: All three sit on one module and the module's own `MENU_GAPS` still carries five labels, so
+#: each row joins the bound as its entry leaves it — three rows out of the queue and three
+#: into the blind spot, on the same file, in the same commit.
+#:
+#: **And here the down-reading the two entries above made is *not* available**, which is the
+#: first time. `Commands.run` and `SimpleCommands.run` reach one arm per argument, so a row
+#: could be shown unable to touch a declining arm. `overlay_commands`' five declining labels
+#: are not arms of a dispatch at all — they are `MENU_GAPS` entries, refused at the row by
+#: `executer`, and `OverlayCommands.run`'s ladder never sees them (its own terminal raise
+#: says so: *"the other five refuse at the row rather than here"*). So the exposure is
+#: structural: these three rows share a **file** with five refusals and share no code path
+#: with any of them, and no per-arm query would help because there is no arm.
+#:
+#: That is the sharpest statement of what this bound counts that the ledger has produced: it
+#: is a *file* relation, and two of the last three entries happened to also have a dispatch
+#: that could be read down. Treating that as the general case is what would make the number
+#: look wrong the first time it was not.
+ROW_EXPOSURE = 167
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -1476,7 +1502,15 @@ ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:115",
 #: `bounded` more permissive, so a real defect there would still be printed. What is lost is
 #: precision, not coverage. Building `_column_entry` is what would fix it, and the pin is what
 #: says whether anybody needs to.
-COLLIDING_ITEMS = {"src/pyfiji/ij1/__init__.py": 4}
+#:
+#: **4 -> 5 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, and it is the first
+#: movement this pin has had: one module arrives in that index (`image_roi.py`) and its entry
+#: carries the inline idiom, so the paragraph walk folds a fifth one into the table's single
+#: item. Nothing about the boundary rules changed and no new shape appeared -- which is what
+#: the pin is for, and is why it reads as a **5** here rather than as a finding. The answer to
+#: *does anybody need `_column_entry`* is now "it costs one line of this file per module added
+#: to a 59-entry hand-written index", which is the honest price and is still not urgent.
+COLLIDING_ITEMS = {"src/pyfiji/ij1/__init__.py": 5}
 
 #: A candidate the derivation cannot rule on, named with the reading that settles it, in the two
 #: directions `bullet_citations.RULED` uses: growing is a new uncorrected site, shrinking is a

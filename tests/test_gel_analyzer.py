@@ -942,7 +942,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # every row's observable and is its own measurement. So this entry records a blindness
     # that has stopped being necessary rather than one that is -- which the docstring's rule
     # does not distinguish, and should be read here rather than inferred from the total.
-    assert len(unanswerable) == 87, "built rows with an unanswerable key in their cell"
+    # **87 -> 88 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, one arrival of
+    # three rows that started running -- and the two that do **not** arrive are the point.
+    # `List Elements` lands here because its whole observable is `wins`, which is
+    # `getNonImageTitles()` and has never been in `PRODUCED`; `Add Image...` stays off because
+    # both its keys (`undo`, `img.ovl`) are inside it, and `Image to Selection...` stays off
+    # because its cell is `-` and an empty cell names no key at all.
+    #
+    # So one landing produced all three shapes this list distinguishes, on one class: a row
+    # the serialiser reads whole, a row whose cell is empty, and a row whose entire cell is
+    # one key the serialiser has never answered. **And the third is answered anyway** --
+    # `tests/test_overlay_commands.py` reads `WindowManager.get_non_image_titles()` directly
+    # and grades the transition the cell records, which is the `Table... ` and
+    # `Find Commands...` shape with a window that actually opens. An unanswerable cell is not
+    # an unevidenced row, and this is the clearest single-ticket demonstration of it the list
+    # has: three rows, three readings, one of them this list cannot see.
+    assert len(unanswerable) == 88, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -1088,7 +1103,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # widening a second time: it is not *every built window class
                              # adds a label*, it is **every built path to a window adds one**,
                              # and one class can be the end of several.
-                             "List Commands", "List Shortcuts",
+                             # **[#519](https://github.com/aseeber/PyFiji/issues/519)'s one,
+                             # and it is the *third* path to `ij.text.TextWindow` on this
+                             # list** — `CommandLister.showList` for `List Shortcuts`,
+                             # `ResultsTable.show`'s non-Results arm for `List Commands`, and
+                             # now `OverlayCommands.listRois`, which ends in that same arm.
+                             # So the widened sentence above holds a second time: one class,
+                             # three paths, three labels, and the class was built once.
+                             "List Commands", "List Elements", "List Shortcuts",
                              "Make Subset...", "Make Substack...",
                              # **#508's one**, and it is the first row here whose three
                              # unanswerable keys name state the port *has*. Every other blind
@@ -1190,7 +1212,11 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # moves the list corrects it; four at once is the first time that instruction has
         # been worth more than one retyping, because a reader comparing 58 to a list of 62
         # would have had to count to find out which.
-        "and sixty-two with nothing answerable beside it")
+        # **Sixty-three as of [#519](https://github.com/aseeber/PyFiji/issues/519)**, retyped
+        # a seventh time, and the arrival is `List Elements` -- one `wins` term with nothing
+        # beside it, which is this list's commonest shape and its third from one window
+        # class.
+        "and sixty-three with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1277,7 +1303,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `THREW`, so its shape is not `("wins",)`. A row can be blind for two different reasons
     # and only one of them is a window.
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
-        "Find Commands...", "JavaScript", "Line Width... ", "List Commands", "List Shortcuts",
+        "Find Commands...", "JavaScript", "Line Width... ", "List Commands",
+        # **[#519](https://github.com/aseeber/PyFiji/issues/519)'s one**, and it is the
+        # *third* path to `ij.text.TextWindow` on this list, after `CommandLister.showList`
+        # and `ResultsTable.show`'s non-Results arm reached from `openTable`:
+        # `OverlayCommands.listRois` ends in the same arm with a title of its own. One class,
+        # three paths, three labels, and the class was built once — which is #493's
+        # correction (*one path, one label*) holding for a fourth time and #495's (*one path,
+        # six labels*) still being the only counterexample to the count rather than to the
+        # rule.
+        "List Elements", "List Shortcuts",
         "Paste Control...", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
         # **#516's one**, and it is the first arrival on this list whose window is a *table*
         # rather than a frame: `openTable`'s `rt.show(name)` takes `ResultsTable.show`'s

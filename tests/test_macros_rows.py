@@ -1058,7 +1058,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # distinction between a raw open that is recorded and one that is not — so the sentence
     # is load-bearing for a *transcription decision* rather than for a gap, which no earlier
     # entry here is.
-    assert (recorder_hits, total) == (60, 265)
+    # **[#519](https://github.com/aseeber/PyFiji/issues/519) moves the denominator alone**
+    # (60/265 -> 60/266): `ij1/image_roi.py` arrives and names no recorder, because
+    # `ImageRoi.java` has none — 151 lines of pixels, an opacity and a composite, with
+    # nothing in ij1's own file that records or suspends. That is the plainest arrival this
+    # tally has had and it is worth one line for being plain: the ratio falls because a
+    # module exists, not because anything about recording changed, which is what a
+    # denominator is for and what the two previous entries' equal moves made easy to forget.
+    assert (recorder_hits, total) == (60, 266)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

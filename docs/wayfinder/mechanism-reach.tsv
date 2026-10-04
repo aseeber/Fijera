@@ -65,12 +65,6 @@ Menus.uninstallPlugin	method	7	415	422
 Menus.uninstallPlugin	guarded	1	421	422
 Menus.uninstallPlugin	partial	1	421	422
 Menus.uninstallPlugin	sealed	1	421	422
-OverlayCommands.listRois	name	14	408	422
-OverlayCommands.listRois	class	422	0	422
-OverlayCommands.listRois	method	422	0	422
-OverlayCommands.listRois	guarded	421	1	422
-OverlayCommands.listRois	partial	397	25	422
-OverlayCommands.listRois	sealed	331	91	422
 TiffDecoder.getTiffInfo	name	1	421	422
 TiffDecoder.getTiffInfo	class	422	0	422
 TiffDecoder.getTiffInfo	method	422	0	422
@@ -137,12 +131,6 @@ ij.gui.HistogramWindow	method	2	420	422
 ij.gui.HistogramWindow	guarded	2	420	422
 ij.gui.HistogramWindow	partial	2	420	422
 ij.gui.HistogramWindow	sealed	2	420	422
-ij.gui.ImageRoi	name	15	407	422
-ij.gui.ImageRoi	class	422	0	422
-ij.gui.ImageRoi	method	422	0	422
-ij.gui.ImageRoi	guarded	421	1	422
-ij.gui.ImageRoi	partial	397	25	422
-ij.gui.ImageRoi	sealed	330	92	422
 ij.gui.ImageWindow's replacing constructor	name	106	316	422
 ij.gui.ImageWindow's replacing constructor	class	422	0	422
 ij.gui.ImageWindow's replacing constructor	method	422	0	422

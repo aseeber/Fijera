@@ -722,7 +722,48 @@ class Roi:
     #: records what was asked for and no geometry depends on it yet. That is the honest
     #: split: the overlay carries ij1's value, and the drawing that would use it refuses
     #: by name.
+    #:
+    #: **`ImageRoi.java:15` declares a second `private double angle`** and
+    #: [#519](https://github.com/aseeber/PyFiji/issues/519) gave it this field rather than
+    #: a sixth one. Two classes, one field, and the merge is safe for the reason the value
+    #: object exists at all: a `Roi` carries `SUBTYPE_TEXT` or `SUBTYPE_IMAGE` and never
+    #: both, so no `Roi` has two angles to keep apart. The two setters differ and are
+    #: transcribed where they live — `TextRoi.setAngle` forces antialiasing,
+    #: `image_roi.set_angle` assigns and `image_roi.rotate` **adds**
+    #: (`ImageRoi.java:88-94`), which is ij1's only accumulating rotation.
     angle: float = 0.0
+
+    # -- what an ImageRoi carries, and #519 is what produced one ---------------
+    #
+    # `subtype` above said a decoded image ROI *is* one and `roi_decoder` refused it on the
+    # way in, so nothing here ever held the pixels. `Image > Overlay > Add Image...` and
+    # `Edit > Selection > Image to Selection...` **build** one
+    # (`OverlayCommands.java:235-239`), which is `text`/`text_font`'s arrival with #378 for
+    # the same reason: a field here because something now produces the value.
+
+    #: `ImageRoi.java:17`'s `private ImageProcessor ip` — an `image_processor.Plane` here.
+    #:
+    #: **ij1's `img` field (`:12`, a `java.awt.Image`) has no counterpart and needs none on
+    #: any path this port can take.** The constructor from an `ImageProcessor` sets *both*
+    #: (`:29-30`), `getProcessor` hands this one straight back whenever it is non-null
+    #: (`:133-134`), and the arm that rebuilds a processor out of `img` (`:136-137`) is
+    #: reachable only from the `BufferedImage` constructor, which nothing in PyFiji calls:
+    #: `RoiDecoder.getImageRoi` is the one caller in ij1 and it goes through the processor
+    #: form too (`RoiDecoder.java:502`). `img` is otherwise read by `draw` alone, which is
+    #: `image_roi`'s named Java2D absence.
+    processor: object | None = None
+    #: `ImageRoi.java:14`'s `private double opacity = 1.0`, in 0.0-1.0, written by
+    #: `setOpacity` (`:67-75`) and read by `getOpacity` (`:84-86`) and by
+    #: `RoiEncoder.saveImageRoi`. ij1 keeps the `AlphaComposite` beside it (`:13`); that is
+    #: a Java2D object `draw` installs on a `Graphics2D`, so the number is the state and
+    #: `image_roi.set_opacity` names the composite where it would build one.
+    opacity: float = 1.0
+    #: `ImageRoi.java:16`'s `private boolean zeroTransparent`, options bit `ZERO_TRANSPARENT`
+    #: in a `.roi` blob and the `Zero transparent` checkbox of `Add Image...`. Its setter is
+    #: not an assignment: `:97-100` rebuilds the pixels through `makeZeroTransparent` when
+    #: the value *changes*, which is why `image_roi.set_zero_transparent` is a function and
+    #: not this field.
+    zero_transparent: bool = False
 
     def update_wide_line(self, width):
         """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
@@ -872,6 +913,64 @@ class Roi:
         as the three line types a reader would guess.
         """
         return LINE <= self.type <= ANGLE
+
+    def type_as_string(self):
+        """`Roi.getTypeAsString()`, Roi.java:2333-2359 — the `Type` column of `List Elements`.
+
+        A `switch` over eleven type constants whose five interesting arms are
+        `instanceof` tests, and **every one of the five is a `subtype` here**: ij1 asks
+        `EllipseRoi`, `RotatedRectRoi`, `Arrow`, `TextRoi` and `ImageRoi`, and
+        `roi_decoder`'s subtype word carries exactly those five classes (`:202-206`). So
+        this method is the one place the ADR 0007 §6 value object and ij1's subclass tree
+        line up term for term, and it needs no `isinstance` at all.
+
+        **Two of the five arms are unreachable and are transcribed anyway.**
+        `SUBTYPE_ELLIPSE` and `SUBTYPE_ROTATED_RECT` are the two `roi_decoder`
+        `_REFUSED_SUBTYPE` entries that no decode can produce and no PyFiji gesture
+        builds, so no `Roi` in this port can reach the `"Ellipse"` or
+        `"Rotated Rectangle"` strings. Written out because the day one of them lands the
+        column is already right, and named here so nobody reads their presence as
+        evidence that a `Roi` can carry them.
+
+        **The `default` arm is where a rectangle, a text ROI and an image ROI meet**, and
+        that is why `Image > Overlay > Add Image...` and
+        `Edit > Selection > Image to Selection...` both record `RECTANGLE` in the effect
+        reference while this column would have said `Image`: `getType()` is 0 for all
+        three and only this method tells them apart.
+        """
+        from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+
+        if self.type == POLYGON:                                  # :2336
+            s = "Polygon"                                         # :2336
+            if self.subtype == roi_decoder.SUBTYPE_ELLIPSE:       # :2337
+                s = "Ellipse"                                     # :2337
+            if self.subtype == roi_decoder.SUBTYPE_ROTATED_RECT:  # :2338
+                s = "Rotated Rectangle"                           # :2338
+            return s                                              # :2339
+        if self.type == FREEROI:                                  # :2340
+            return "Freehand"                                     # :2340
+        if self.type == TRACED_ROI:                               # :2341
+            return "Traced"                                       # :2341
+        if self.type == POLYLINE:                                 # :2342
+            return "Polyline"                                     # :2342
+        if self.type == FREELINE:                                 # :2343
+            return "Freeline"                                     # :2343
+        if self.type == ANGLE:                                    # :2344
+            return "Angle"                                        # :2344
+        if self.type == LINE:                                     # :2345
+            return ("Arrow" if self.subtype == roi_decoder.SUBTYPE_ARROW
+                    else "Straight Line")                         # :2345
+        if self.type == OVAL:                                     # :2346
+            return "Oval"                                         # :2346
+        if self.type == COMPOSITE:                                # :2347
+            return "Composite"                                    # :2347
+        if self.type == POINT:                                    # :2348
+            return "Point"                                        # :2348
+        if self.subtype == roi_decoder.SUBTYPE_TEXT:              # :2350
+            return "Text"                                         # :2351
+        if self.subtype == roi_decoder.SUBTYPE_IMAGE:             # :2352
+            return "Image"                                        # :2353
+        return "Rectangle"                                        # :2355
 
     def size(self):
         """`Roi.size()`, Roi.java:2697-2699 — `getFloatPolygon().npoints`.
