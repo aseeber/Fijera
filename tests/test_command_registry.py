@@ -1746,7 +1746,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # commit. The distinction matters to a reader of this number: a queue that falls because
     # work was done and a queue that falls because a sentence was wrong are the same
     # arithmetic and opposite evidence about how much is left.
-    assert sum(counts) == len(live) == 85, (
+    #
+    # **83 with [#515](https://github.com/aseeber/PyFiji/issues/515)**, and the two that left
+    # are `Plugins ▸ Shortcuts`' `Add Shortcut... ` and `Add Shortcut by Name... ` — one
+    # class, one method, `Hotkeys.installHotkey`, where `byName` is the whole difference.
+    # They are the first pair in this block declared **one mechanism in advance** and leaving
+    # because the declaration was right: #306 gave the two labels one sentence on the grounds
+    # that they *"converge on the same `Menus.installPlugin` call"*, and a reading wrong about
+    # that would have landed one and left the other refusing.
+    #
+    # **The vocabulary does not fall with them**, which is new in this block too. The name
+    # they carried — `a menu bar that gains a row after the build` — covered **four** labels
+    # across two of ij1's run-time writers of a menu row, and #315 put the second there
+    # arguing it *"names the widest form of that mechanism rather than the narrowest"*. #515
+    # built the narrow half, so the name retired and `Refresh Menus` and `Install... `
+    # re-filed onto `a menu bar rebuilt and replaced after the build`: one entry out, one
+    # entry in, `MECHANISM_NAMES` flat. Every other movement this block records has the two
+    # numbers falling or rising together.
+    assert sum(counts) == len(live) == 83, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

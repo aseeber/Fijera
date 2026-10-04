@@ -37,6 +37,21 @@ rebuild* — because the mechanism named for the rebuild is exactly where the ro
 the chooser was paid. A reading that is right about the statement and wrong about the argument
 looks identical to a right one until somebody builds the thing it named.
 
+### 1b. Addendum, [#515](https://github.com/aseeber/PyFiji/issues/515): the name moved and the row did not
+
+The mechanism §1 argued this row must *not* be filed under, and §1a then filed it under, has
+been **retired**. `a menu bar that gains a row after the build` covered both of ij1's
+run-time writers of a menu row; #515 built one of them — `ui/main_window` is now the tree's
+peer, so `Menus.installPlugin`'s `menu.add(item)` draws — and the two `Plugins ▸ Shortcuts`
+rows that reached ij1 through it ran. The half `:97` is on got spelled on its own, as
+`a menu bar rebuilt and replaced after the build`, and this row carries that.
+
+**Nothing about the row changed.** Three tickets have now re-read its refusal — #482 moved
+the *reason* at `:86`, #500 left it there, #515 changed only the name of the thing behind
+`:97` — and none has moved the statement it stops at. §2's lesson survives all three
+intact: the walk reports that a path exists, and a row's gap is the first absence on the
+path a click takes.
+
 ## 2. What it corrects, and the shape of the mistake
 
 [#315](https://github.com/aseeber/PyFiji/issues/315) is the ticket that declared

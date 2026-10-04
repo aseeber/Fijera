@@ -245,7 +245,15 @@ same call. Six of the seven need only what is committed, because `SMALL_FONT` is
   boxes below the refusal, so no build turns on it today.
   `docs/adr/0004-lgpl-compliance.md` is where it would be decided, and
   `tests/test_help_rows.py` asserts the literal so that nobody decides it quietly instead.
-* **`a menu bar that gains a row after the build` now carries three rows**, and
+* ~~**`a menu bar that gains a row after the build` now carries three rows**, and
   [#339](https://github.com/aseeber/PyFiji/issues/339) will make it four through the second
   door this ticket declared. The mechanism itself is one ticket: a menu bar `ui/main_window`
-  can be asked to re-read.
+  can be asked to re-read.~~ **Done by
+  [#515](https://github.com/aseeber/PyFiji/issues/515) for half the name and not for this
+  row.** It did make four, and the ticket built the *other* three rows' half: a menu
+  `ui/main_window` is the peer of, so a row added at run time draws. `Refresh Menus` was
+  never one of those — `updateImageJMenus` builds a second `MenuBar` and `menus.showing`
+  asks identity — so the name retired and this row re-filed onto `a menu bar rebuilt and
+  replaced after the build`. What it owes is in `docs/wayfinder/live-menu-bar.md` §3 and is
+  two things rather than one: the adoption, and a ruling on which of `_build_menus`' eight
+  mechanisms re-run when the bar is replaced.

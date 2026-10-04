@@ -134,12 +134,43 @@ had: not a collaborator class, a guard, a callee, this project's architecture or
 widget, but a *moment* — nothing in `Hotkeys.java` or `Menus.java` is missing, and two
 rows wait on when PyFiji looks rather than on what it has.
 
-## 5. The eighth row, and what §1's reading was worth
+## 5. The eighth row
 
 [#338](https://github.com/aseeber/PyFiji/issues/338) took `List Shortcuts` and the submenu is
 answered end to end. `docs/wayfinder/command-lister-rows.md` is its note; the mechanism is *a
 non-image top-level window*, a **third** name the queue already had, so eight rows cost two
 new ones between them.
+
+## 6. The two install rows, and the name that did not survive them
+
+[#515](https://github.com/aseeber/PyFiji/issues/515), and
+`docs/wayfinder/live-menu-bar.md` is its note. §2 above said the gap was *"a **moment**"*
+and that is what got built: `ui/main_window` is now the tree's peer in
+`java.awt.MenuComponent`'s sense, so `Menus.installPlugin`'s `menu.add(item)` draws a row,
+binds its accelerator and reaches `Executer`. `Add Shortcut... ` and `Add Shortcut by
+Name... ` run.
+
+**They left as a pair, which is §2's claim about them being tested rather than restated.**
+#306 gave the two labels one sentence because they *"differ only in how their dialog asks
+for a command and converge on the same `Menus.installPlugin` call"*; a reading that was
+wrong about that would have landed one of them and left the other refusing. Neither
+`hotkeys.MENU_GAPS` entry survives.
+
+**`a menu bar that gains a row after the build` does not survive either**, and §4's count
+is now the thing to read against it. That name was retired whole: of its four labels these
+two ran, and `Help ▸ Refresh Menus` and `Plugins ▸ Install... ` re-filed onto `a menu bar
+rebuilt and replaced after the build`, which is `Menus.updateImageJMenus` alone.
+`mechanism_reach.SITES` lost `(ij.Menus, installPlugin)` with them.
+
+`Remove Shortcut...` is exactly where §2 put it and the live bar changed nothing about it
+— `uninstallPlugin` still touches only `Menus.pluginsPrefs` — except that the clause *"the
+menu it leaves alone is the one `Add Shortcut...` is waiting for"* has gone from its
+sentence, because nothing is waiting for that menu any more. What it waits on is a ruling
+on whether a session-scoped `pluginsPrefs` is faithful under
+[ADR 0007](../adr/0007-image-data-model.md) §7; `live-menu-bar.md` §4 states both sides and
+takes neither.
+
+## 7. What §1's reading was worth
 
 §1 above priced that row correctly and this is the check on it. The claim was that
 `Hotkeys.java:156` *"decides nothing"* and that a reader pricing `Add Shortcut...` off the

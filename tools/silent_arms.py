@@ -1421,6 +1421,22 @@ POPULATION_FLOOR = 412
 #: It is also the second half of #195's own finding arriving from the other side — that
 #: ticket found a *stock* heading saying nothing, and this one found a stock heading saying
 #: something false.
+#:
+#: **168 with [#515](https://github.com/aseeber/PyFiji/issues/515) — the first entry in this
+#: ledger where the pin does not move at all**, against a queue that fell by 2. Both rows
+#: that left are `ij1/hotkeys.py`'s, that module is and stays a named-absence module (its
+#: header still declines `removeHotkey`), and its row count is unchanged at seven. What
+#: moved is the *other* side of the same population: `exposure['rows']` went 236 -> 234 and
+#: `exposure['declared']` 68 -> 66, because a label leaving `MENU_GAPS` leaves the
+#: **declared** half, which this pin does not count.
+#:
+#: That is worth a line because every entry above it reads as though the bound tracks the
+#: queue, and it does not: it counts rows on a named-absence module that have *no* gap entry
+#: of their own, so a row with one can leave the queue without touching it, and a row with
+#: none can join the blind spot without leaving the queue. #518's entry above found the
+#: second half of that — a row leaving the queue and joining no blind spot. This is the
+#: first half: a row leaving the queue out of a module that is in the population and moving
+#: nothing, because it was on the declared side of it the whole time.
 ROW_EXPOSURE = 168
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin

@@ -187,6 +187,14 @@ def _fresh_menu_bar():
     After rather than before, so a test that wants to inspect the tree it built still can.
     """
     yield
+    # **And the live bar's peer**, [#515](https://github.com/aseeber/PyFiji/issues/515),
+    # which is the same argument as the tree's and one step worse: `menus._menu_bar_peer`
+    # is a reference to the `MainWindow` the test built, so leaving it set would let the
+    # *next* test's `menus.install_plugin` reach a window nothing else can see — and under
+    # `pytest-qt`'s teardown that window's C++ half may already be gone. Before
+    # `reset_menu_bar` rather than after, so the peer is dropped while the bar it was
+    # installed over still exists.
+    menus.set_menu_bar_peer(None)
     menus.reset_menu_bar()
     prefs.reset()
     # **And `ij.plugin.filter.Binary`'s three statics**, which is the same argument in the

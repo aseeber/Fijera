@@ -414,15 +414,20 @@ class Menu(MenuItem):
         twice.
         """
         if item.parent is not None:
-            item.parent.items.remove(item)
+            removed_from = item.parent
+            at = removed_from.items.index(item)
+            removed_from.items.remove(item)
+            _item_removed(removed_from, item, at)
         item.parent = self
         self.items.append(item)
+        _item_added(self, item, len(self.items) - 1)
         return item
 
     def insert(self, item, index):
         """`Menu.insert(item, index)` — what `addItemSorted` and `addOrdered` use."""
         item.parent = self
         self.items.insert(index, item)
+        _item_added(self, item, index)
         return item
 
     def add_separator(self):
@@ -435,6 +440,7 @@ class Menu(MenuItem):
         claim membership here. `MacroInstaller.resetMenu` is the only caller."""
         item = self.items.pop(index)
         item.parent = None
+        _item_removed(self, item, index)
         return item
 
     @property
@@ -472,9 +478,17 @@ class PopupMenu(Menu):
         """`java.awt.Menu.removeAll()`. Clears each item's `parent` for the reason
         `remove` does: AWT's `add` *moves*, so an item that still claimed membership here
         would be removed from this popup when it was added elsewhere."""
+        emptied = list(enumerate(self.items))
         for item in self.items:
             item.parent = None
         self.items.clear()
+        # `removeAll` on a realised menu deletes every peer, which AWT does by index from
+        # the end — the order matters to a reader that takes the index as live. ij1's one
+        # caller is `MacroInstaller.installPopupMenu`, and a `PopupMenu` is not on the bar,
+        # so nothing has ever been peered when this runs; it is spelled anyway, because an
+        # unpeered path that silently did nothing would hide the day one is.
+        for at, item in reversed(emptied):
+            _item_removed(self, item, at)
 
 
 class MenuBar:
@@ -612,6 +626,89 @@ LISTENER_IMAGEJ = "ij.ImageJ"
 #: `getJarFileForMenuEntry` gives — the error text does not, and is not built.
 _installing_jars = False
 _duplicate_command = False
+
+# -- `java.awt.MenuComponent.peer`, and the one thing ij1 gets from AWT for free ------
+#
+# [#515](https://github.com/aseeber/PyFiji/issues/515). In AWT a `Menu` is both the model
+# and the widget: `Menu.add(MenuItem)` writes the list **and**, if the menu has a peer,
+# calls `item.addNotify()` and `peer.addItem(item)`, so the row draws and binds its
+# accelerator the moment it is added. A `Menu` with no peer — one that has not been handed
+# to a showing `Frame` — only writes the list. That is the whole difference between
+# `Menus.addMenuBar`, where every `add` is model-only, and `Menus.installPlugin`, where the
+# identical statement puts a row on screen.
+#
+# PyFiji's `ui/main_window` walks the tree once and builds `QAction`s from it, so it was the
+# *reader* of a model rather than the peer **of** one, and a row added afterwards drew
+# nothing. These three names are that peer: `ui/main_window.MainWindow` installs itself
+# through `set_menu_bar_peer` once it has drawn the tree, and `Menu.add`, `Menu.insert`,
+# `Menu.remove` and `PopupMenu.remove_all` call it from the same statements AWT would.
+#
+# **The peer belongs to a particular `MenuBar` object, which is what makes a rebuild safe.**
+# `Menus.updateImageJMenus` builds a *second* bar (`:1707-1708`) out of fresh `Menu`
+# objects, and in AWT those have no peers until `ij.setMenuBar(mbar)` adopts them. So
+# `showing` asks whether a menu's root is the bar the peer was installed over, and every
+# `add` inside a rebuild is silently model-only — the same answer AWT gives, reached the
+# same way, and the reason this does not have to know what a rebuild is.
+_menu_bar_peer = None
+_peered_bar: MenuBar | None = None
+
+
+def set_menu_bar_peer(peer, bar=None) -> None:
+    """`java.awt.Frame.setMenuBar(mbar)`, as far as the tree is concerned.
+
+    `peer` is an object with `add_item(menu, item, index)` and
+    `remove_item(menu, item, index)`, or `None` for *nothing is showing this tree*.
+    `bar` defaults to the built bar, which is what `ui/main_window._build_menus` has just
+    walked; it is a parameter so a test can peer a bar it holds without going through
+    `menu_bar()`.
+
+    **`None` is a real state and the suite spends most of its time in it.** ij1 has the
+    same one — `IJ.init()` builds a bar on a JVM with no `ImageJ` frame — and
+    `tests/conftest.py` restores it after every test for `_fresh_menu_bar`'s reason: a peer
+    is a reference to a `MainWindow` that the next test has no business reaching.
+    """
+    global _menu_bar_peer, _peered_bar
+    _menu_bar_peer = peer
+    _peered_bar = None if peer is None else (menu_bar() if bar is None else bar)
+
+
+def menu_bar_peer():
+    """The installed peer, or `None`. `java.awt.MenuComponent.getPeer()`."""
+    return _menu_bar_peer
+
+
+def showing(menu) -> bool:
+    """Is this `Menu` part of the tree the peer was installed over?
+
+    AWT asks `peer != null` of the component itself. PyFiji's `MenuItem` has no peer field
+    — adding one would put a `__slots__` entry on every row in the tree for a question
+    three statements ask — so the same answer is derived from the `parent` chain: walk up to the
+    root `Menu` and ask whether the peered bar holds it. A top-level menu's `parent` is
+    `None` because `MenuBar.add` does not set one, which is AWT's own arrangement
+    (`MenuBar` is a `MenuComponent`, not a `MenuContainer` of `Menu.parent`'s kind).
+
+    Identity and not equality: two `Menu`s with the same label are two menus, and a rebuild
+    produces exactly that pair.
+    """
+    if _peered_bar is None:
+        return False
+    root = menu
+    while root.parent is not None:
+        root = root.parent
+    return any(m is root for m in _peered_bar.menus)
+
+
+def _item_added(menu, item, index) -> None:
+    """`MenuPeer.addItem` / `insertItem`, reached from `Menu.add` and `Menu.insert`."""
+    if _menu_bar_peer is not None and showing(menu):
+        _menu_bar_peer.add_item(menu, item, index)
+
+
+def _item_removed(menu, item, index) -> None:
+    """`MenuPeer.delItem`, reached from `Menu.remove`, `Menu.add`'s move and
+    `PopupMenu.remove_all`."""
+    if _menu_bar_peer is not None and showing(menu):
+        _menu_bar_peer.remove_item(menu, item, index)
 
 
 def menu_bar() -> MenuBar:

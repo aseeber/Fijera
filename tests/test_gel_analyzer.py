@@ -971,8 +971,25 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `wins` landed in `PRODUCED` tomorrow -- `tests/test_image_math.py` grades it by
     # re-escaping `IJ.logs`' last line into the reference's own rendering of a newline, which
     # is the `Table... ` reading applied to a channel the serialiser is not for.
-    assert len(unanswerable) == 89, "built rows with an unanswerable key in their cell"
-    assert sorted(blind) == ["Arrange Channels...", "Clear Results",
+    # **89 -> 90 with [#515](https://github.com/aseeber/PyFiji/issues/515)**, one arrival out
+    # of two rows that started running, and the split is the same one the two entries above
+    # found — `Add Shortcut by Name... ` lands because its whole cell is `wins`, `log` and
+    # `threw`, and `Add Shortcut... ` stays off because its cell is `-` on both specimens.
+    #
+    # **The row that stays off is the one this pin should be read against, and for a reason
+    # no entry above has.** `Add Shortcut... `'s cell is empty *and its row is not*: it
+    # installs a menu row, an accelerator, a command-table entry and a `Menus.pluginsPrefs`
+    # receipt, and the harness watches none of the four. So this list's silence about it is
+    # right by its own rule (an empty cell names no key) and is **not** the usual reading of
+    # that silence, which is *the serialiser read everything there was*. The receipt is
+    # watched by `tools/options_census.js`'s `shortcuts` term, which drives seven rows and
+    # not this one, so no committed reference anywhere recorded what the row wrote.
+    # `tests/test_live_menu_bar.py` asserts the cell as the invariance it is and the install
+    # against the model beside it. An unanswerable cell is not an unevidenced row; an
+    # **empty** one need not be either.
+    assert len(unanswerable) == 90, "built rows with an unanswerable key in their cell"
+    assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
+                             "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
                              # list has had, and the first ticket every one of whose rows
@@ -1248,7 +1265,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # **Sixty-four as of [#518](https://github.com/aseeber/PyFiji/issues/518)**, retyped
         # an eighth time, and the arrival is `NaN Background` -- `log`, `threw` and `wins`,
         # the three-key shape counted below.
-        "and sixty-four with nothing answerable beside it")
+        # **Sixty-five as of [#515](https://github.com/aseeber/PyFiji/issues/515)**, retyped a
+        # ninth time, and the arrival is `Add Shortcut by Name... ` -- `log`, `threw` and
+        # `wins` again, the same three-key shape as the entry above and from the same cause,
+        # an `IJ.error` with a title. It sorts to the **head** of this list, which is the
+        # first time an arrival has had to be inserted anywhere but the middle and is worth
+        # the half-line: a reader diffing this literal for the new name will not find it
+        # where every previous one went.
+        "and sixty-five with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1269,8 +1293,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # a transcription stopping, ij1 declining on a row PyFiji built, and ij1 declining on a
     # row PyFiji was wrong to think it could not build. This instrument cannot tell any of
     # the three apart, which is the point of counting them.
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 32, (
-        "thirty-two of the sixty-three are one shape — a window, a log line and a throw")
+    # **32 -> 33 with [#515](https://github.com/aseeber/PyFiji/issues/515)**, and
+    # `Add Shortcut by Name... ` arrives by the **first** of the three routes above and not
+    # the second: `IJ.error("Command not found:…")` at `Hotkeys.java:57` is ij1 declining,
+    # but it declines on an input the *harness* produced — under macro options
+    # `getNextString` returns `""`, so the three-probe ladder is being asked for a command
+    # with no name. A click supplies one and the row installs. So the shape has a fourth
+    # origin, and it is the only one that is an artefact of how the reference was driven
+    # rather than a fact about the row: `tests/test_live_menu_bar.py` drives the same method
+    # with a `command=` key and watches it install.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 33, (
+        "thirty-three of the sixty-five are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,

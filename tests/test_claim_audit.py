@@ -1374,7 +1374,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
         "Comm" + "ands",
-        "Menus." + "installPlugin",
+        # **`Menus.` + `installPlugin` LEFT with
+        # [#515](https://github.com/aseeber/PyFiji/issues/515)**, and it is the one
+        # departure in this set whose *presence here was the point of the mechanism it
+        # came from*. `command_survey.MECHANISM_NAMES` declared `a menu bar that gains a
+        # row after the build` as **named for an effect and not for a method ... the only
+        # one here whose ij1 method PyFiji has already transcribed** — which is exactly the
+        # predicate this set keys on, a ruling naming a method the port has. So the entry
+        # was not a blunt edge of the tool: it was the tool correctly reporting a sentence
+        # whose whole argument is *"the method is here and the moment is not"*, and it
+        # leaves the instant that stops being true.
+        #
+        # **Nothing replaces it, and the replacement's absence is the other half.** The
+        # re-filed sentences name `Menus.updateImageJMenus`, which `transcribes` answers
+        # **False** for — `ij1/menus.py` has no `update_imagej_menus` — so the new ruling is
+        # one this tool can resolve offline and never enters the residue. A mechanism named
+        # for a method the port lacks costs this set nothing; one named for an effect the
+        # port's own method cannot produce costs it an entry for as long as the effect is
+        # missing. Third departure, and the first with a successor sentence that pays no
+        # successor entry.
         # **`Menus.` + `getCommands` left with
         # [#493](https://github.com/aseeber/PyFiji/issues/493)**, and it is the **first
         # departure this set has recorded**: every entry above it is an arrival. `Plugins >
