@@ -1057,6 +1057,27 @@ class GenericDialog:
         self.show_dialog_called = False
         self.first_numeric_field = True  # :58
         self._gridy = -1                # `c.gridy++` before the first row
+        #: `addToSameRow` (`:65`) and `addToSameRowCalled` (`:66`) — the pair
+        #: `add_to_same_row` sets. The first is one-shot: every `add*` that has a
+        #: same-row arm clears it after taking that arm, and three methods with no
+        #: such arm clear it anyway (`:687`, `:699`, `:856`), as does `showDialog`
+        #: at `:1508`. The second is never cleared and is read once, by the button
+        #: row at `:1551`.
+        #:
+        #: **The field cannot take the method's name and that is ADR 0007 §2's
+        #: collapse refused rather than taken.** `was_oked`/`_was_oked` above is one
+        #: Python name over two ij1 members because nothing reads the field; here
+        #: both members are read by eleven methods between them and they mean
+        #: different things, so they get different names and the method keeps ij1's.
+        self.same_row = False                                        # :65
+        self.same_row_called = False                                 # :66
+        #: `c.insets` as the last `add*` left it. ij1 keeps one mutable
+        #: `GridBagConstraints` and every `Cell` here snapshots it instead
+        #: (`Cell`'s own docstring), which is the same information until
+        #: `addToSameRow` — whose arms do **not** reassign `c.insets` and so inherit
+        #: the previous row's. This is that inheritance, and it exists only because
+        #: of those arms.
+        self._insets_now = (0, 0, 0, 0)
         self.client_size = None
         #: `private boolean centerDialog = true` (`:78`) — the flag `showDialog`
         #: tests at `:1565` before calling `GUI.centerOnImageJScreen`. Measured true
@@ -1248,12 +1269,26 @@ class GenericDialog:
         text = label.replace("_", " ") if "_" in label else label   # :156-158
         field_label = self._make_label(text)
 
-        self._gridy += 1                                            # :165
-        row_insets = (self._insets(5, 0, 3, 0) if self.first_numeric_field  # :166-169
-                      else self._insets(0, 0, 3, 0))
+        if self.same_row:                                           # :161-164
+            # `c.gridx = RELATIVE; c.insets.left = 10;` — the row's *other* three
+            # insets are whatever the previous `add*` left, which is the whole reason
+            # `_insets_now` exists. ij1 then puts the left back to 0 at `:176` after
+            # the label is added, so the label carries 10 and the field carries 0.
+            label_gridx = RELATIVE
+            t, _l, b, r = self._insets_now
+            label_insets = (t, 10, b, r)                            # :163
+            row_insets = (t, 0, b, r)                               # :176
+        else:                                                       # :165-170
+            label_gridx = 0
+            self._gridy += 1                                        # :165
+            row_insets = (self._insets(5, 0, 3, 0) if self.first_numeric_field  # :166-169
+                          else self._insets(0, 0, 3, 0))
+            label_insets = row_insets
+        self._insets_now = row_insets
         self.cells.append(Cell(
-            "Label", gridx=0, gridy=self._gridy, gridwidth=1, anchor=EAST,
-            insets=row_insets, text=field_label))
+            "Label", gridx=label_gridx, gridy=self._gridy, gridwidth=1, anchor=EAST,
+            insets=label_insets, text=field_label))
+        self.same_row = False                                       # :175-178
 
         columns -= 2                                                # :184
         if columns < 1:
@@ -1307,13 +1342,27 @@ class GenericDialog:
         field, not on the one the Import dialog's hint points at. `ui/` installs it;
         see that module for the drop rule.
         """
+        # **`:266-267` is the only place in this class where the same-row flag changes a
+        # *string* rather than a position**: a label of exactly `"_"` becomes `""`, so a
+        # field riding beside another gets no label at all. `ImageProperties.showDialog`
+        # is the one caller that uses it, three times, for the unit field beside each of
+        # pixel width, height and depth.
+        if self.same_row and label == "_":                           # :266-267
+            label = ""
         text = label.replace("_", " ") if "_" in label else label    # :268-270
         field_label = self._make_label(text)
-        self._gridy += 1                                            # :278
-        row_insets = (self._insets(5, 0, 5, 0) if not self.string_field  # :279-282
-                      else self._insets(0, 0, 5, 0))
+        if self.same_row:                                            # :274-277
+            label_gridx = RELATIVE
+            row_insets = self._insets_now
+        else:                                                        # :278-283
+            label_gridx = 0
+            self._gridy += 1                                         # :278
+            row_insets = (self._insets(5, 0, 5, 0) if not self.string_field  # :279-282
+                          else self._insets(0, 0, 5, 0))
+        self._insets_now = row_insets
+        self.same_row = False                                        # :276
         self.cells.append(Cell(
-            "Label", gridx=0, gridy=self._gridy, gridwidth=1, anchor=EAST,
+            "Label", gridx=label_gridx, gridy=self._gridy, gridwidth=1, anchor=EAST,
             insets=row_insets, text=field_label))
         tf = Cell("TextField", gridx=RELATIVE, gridy=self._gridy,
                   gridwidth=1 if columns <= 8 else REMAINDER,        # :302
@@ -1477,11 +1526,19 @@ class GenericDialog:
         old placement refused all three on the arm where ij1 shows nothing at all. The
         component is still unbuilt and still named; what moved is where PyFiji notices.
         """
-        self._gridy += 1                                            # :801
+        if self.same_row:                                           # :797-799
+            gridx = RELATIVE
+            row_insets = self._insets_now
+        else:                                                       # :800-802
+            gridx = 0
+            self._gridy += 1                                        # :801
+            row_insets = self._insets(0 if text == "" else 10, 20, 0, 0)   # :802
+        self._insets_now = row_insets
+        self.same_row = False                                       # :799
         self.cells.append(Cell(
-            "Label", gridx=0, gridy=self._gridy, gridwidth=REMAINDER,  # :804
+            "Label", gridx=gridx, gridy=self._gridy, gridwidth=REMAINDER,  # :804
             anchor=WEST, fill=HORIZONTAL,                              # :805-806
-            insets=self._insets(0 if text == "" else 10, 20, 0, 0),     # :802
+            insets=row_insets,
             text=text, font=font, color=color))
         # `theLabel = new Label(text)` at `:797`, which `getMessage` returns. Assigned on
         # every call, so a dialog with two messages can only reach its second — the
@@ -1591,17 +1648,33 @@ class GenericDialog:
         affecting it. Its insets carry a **left of 20** (`:553-555`), which is the
         indent the three measured rows show at x=38.
 
-        `c.insets.left = 0` afterwards (`:562`) mutates the shared constraints for the
-        next `add*`. Every `add*` here assigns `c.insets` wholesale in its own
+        ~~*"`c.insets.left = 0` afterwards (`:562`) mutates the shared constraints for
+        the next `add*`. Every `add*` here assigns `c.insets` wholesale in its own
         not-same-row branch, so the write is only observable through `addToSameRow`,
-        which PyFiji does not have — named rather than reproduced.
+        which PyFiji does not have — named rather than reproduced."*~~ —
+        [#525](https://github.com/aseeber/PyFiji/issues/525) built `addToSameRow` and
+        so had to reproduce it, and in doing so found the line number wrong: it is
+        `:566`, three statements below the `add(cb, c)` the old sentence put it beside.
+        The reading was right and is now live — `_insets_now` carries the left of 0
+        forward, and the only readers are the same-row arms of the five `add*` methods
+        that have one.
         """
         text = label.replace("_", " ") if "_" in label else label    # :544-546
-        self._gridy += 1                                            # :552
-        cb = Cell("Checkbox", gridx=0, gridy=self._gridy, gridwidth=2,
-                  anchor=WEST,
-                  insets=(self._insets(15, 20, 0, 0) if not self.checkbox  # :553-555
-                          else self._insets(0, 20, 0, 0)),
+        if self.same_row:                                            # :546-549
+            gridx = RELATIVE
+            t, _l, b, r = self._insets_now
+            row_insets = (t, 10, b, r)                               # :548
+        else:                                                        # :550-556
+            gridx = 0
+            self._gridy += 1                                         # :551
+            row_insets = (self._insets(15, 20, 0, 0) if not self.checkbox  # :552-555
+                          else self._insets(0, 20, 0, 0))
+        # `c.insets.left = 0` at `:566` — ij1 mutates the shared constraints *after*
+        # adding the checkbox, so the next row inherits a left of 0 whichever arm ran.
+        self._insets_now = (row_insets[0], 0, row_insets[2], row_insets[3])   # :566
+        self.same_row = False                                        # :549
+        cb = Cell("Checkbox", gridx=gridx, gridy=self._gridy, gridwidth=2,
+                  anchor=WEST, insets=row_insets,
                   text=text, state=bool(default_value))
         self.cells.append(cb)
         self.checkbox.append(cb)
@@ -2000,11 +2073,18 @@ class GenericDialog:
         """
         text = label.replace("_", " ") if "_" in label else label
         field_label = self._make_label(text)
-        self._gridy += 1                                            # :746
-        row_insets = (self._insets(5, 0, 5, 0) if not self.choice     # :747-750
-                      else self._insets(0, 0, 5, 0))
+        if self.same_row:                                           # :742-744
+            label_gridx = RELATIVE
+            row_insets = self._insets_now
+        else:                                                       # :745-750
+            label_gridx = 0
+            self._gridy += 1                                        # :746
+            row_insets = (self._insets(5, 0, 5, 0) if not self.choice     # :747-750
+                          else self._insets(0, 0, 5, 0))
+        self._insets_now = row_insets
+        self.same_row = False                                       # :744
         self.cells.append(Cell(
-            "Label", gridx=0, gridy=self._gridy, gridwidth=1, anchor=EAST,
+            "Label", gridx=label_gridx, gridy=self._gridy, gridwidth=1, anchor=EAST,
             insets=row_insets, text=field_label))
         items = list(items)
         if default_item is not None and default_item in items:       # :764-765
