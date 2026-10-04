@@ -792,7 +792,13 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # movement this figure has that the queue cannot see at all -- the vocabulary fell by two
     # while not one row left -- which is the strongest form of the paragraph above's point
     # that this is a vocabulary and not a ledger.
-    assert len(cs.MECHANISM_NAMES) == 39
+    # **39 -> 37 with [#519](https://github.com/aseeber/PyFiji/issues/519)**: two names built,
+    # nothing declared and nothing re-filed, which is the seventh shape and the simplest one
+    # the line has -- a vocabulary falling by exactly the number of things that were paid.
+    # None of them this row's, for the fourth time, and this is the fourth consecutive ticket
+    # to move the figure without touching `java.awt.Robot`, which is as strong as the
+    # independence claim here can get.
+    assert len(cs.MECHANISM_NAMES) == 37
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

@@ -767,7 +767,13 @@ def test_the_freed_row_is_the_only_one_of_the_five_whose_content_had_a_reference
 WENT_TO = {
     "Image to Results": None,
     "List Commands": None,
-    "List Elements": "OverlayCommands.listRois",
+    # ~~`OverlayCommands.listRois`~~ until
+    # [#519](https://github.com/aseeber/PyFiji/issues/519) built it, and the row **ran** —
+    # unlike `Measure Overlay` below, which moved twice without moving. What was under the
+    # name turned out to be `Roi.getTypeAsString` and two `ResultsTable` statements a null
+    # ROI name reaches: smaller than the window above it by an order of magnitude, and
+    # nothing in #493's split or in `mechanism_reach`'s readings could have said so.
+    "List Elements": None,
     # ~~`ResultsTable.setDefaultHeadings`~~ until
     # [#508](https://github.com/aseeber/PyFiji/issues/508) built it. The row did **not** run on
     # it: `OverlayCommands.java:83` guards the `IJ.run(imp, "Measure", "")` this filing was
@@ -801,16 +807,22 @@ def test_the_other_entrys_seven_labels_each_went_where_this_table_says():
     assert [label for label, sentence in live.items()
             if cs.mechanism_named(sentence) == TABLE_MECHANISM] == []
 
-    # **Five of the seven run and the other two each refuse on the name this table gives.**
-    # It was one and six until [#516](https://github.com/aseeber/PyFiji/issues/516), and the
-    # four that crossed are the whole of that ticket: `Results... `, `Table... `,
-    # `Image to Results` and `Results to Image`. So #493's split -- one name standing in
-    # front of six things -- has had four of the six paid by #516 on one commit, which is
-    # the strongest evidence available that the split was real work and not a renaming: a
-    # name nobody could have ranked became four methods somebody could.
+    # **Six of the seven run and the last refuses on the name this table gives.**
+    # It was one and six until [#516](https://github.com/aseeber/PyFiji/issues/516), five and
+    # two after it, and **six and one** since
+    # [#519](https://github.com/aseeber/PyFiji/issues/519) paid `OverlayCommands.listRois`.
+    # So #493's split -- one name standing in front of six things -- has had **all six**
+    # paid, over three tickets, and the one row still refusing (`Measure Overlay`) is the one
+    # that was never waiting on the window at all.
+    #
+    # That completes the strongest claim this file can make and reverses half of #483's
+    # prediction with evidence rather than with argument: *"necessary for all seven and
+    # sufficient for none"* was right that the window freed almost nothing on the day, and
+    # wrong that the rest was six comparable gaps. One of the six was 1,100 lines of
+    # `TextWindow`'s callers, four were a static apiece, and the last was forty lines.
     assert sorted(label for label, went in WENT_TO.items() if went is None) == [
-        "Image to Results", "List Commands", "Results to Image", "Results... ",
-        "Table... "]
+        "Image to Results", "List Commands", "List Elements", "Results to Image",
+        "Results... ", "Table... "]
     for label, went in WENT_TO.items():
         if went is None:
             assert label not in live, label
@@ -1103,11 +1115,32 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `FileSaver` path arms that still refuse. A net `+1` from a landing that removed the only
     # whole-body refusal it touched is exactly what this census is pinned to make visible, and
     # it is the second entry here where the figure moves in the direction opposite to the work.
-    assert census["refuses"] == 740, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **740 -> 749 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, +9, and
+    # **not one of the nine is a method this ticket wrote.** They are
+    # `HyperStackReducer._reduce_overlay`, `Orthogonal_Views.create_processors` and its three
+    # view updaters, `Projector.do_one_projection_x`/`_y`/`_z`, and `Translator.setup` —
+    # four classes the landing did not touch, flipping `built -> refuses` together.
+    #
+    # The cause is the **name fallback** the #510 entry above introduced, at the largest
+    # scale it has reached. `ij1/image_roi.py` is a module of functions over a `Roi`
+    # (ADR 0007 §6 declines the subclass tree), and two of its function names already exist
+    # elsewhere in the tree: `get_processor` — called on an `ImageStack` at
+    # `orthogonal_views.py:318`, `projector.py:745` and `hyper_stack_reducer.py:393` — and
+    # `clone`, which `overlay.duplicate` calls on every ROI and which `Undo.save_overlay`
+    # reaches from `Translator.setup`. Both of `image_roi`'s can reach a raise, so the walk
+    # now routes nine unrelated methods through them.
+    #
+    # **And `image_roi`'s own four refusals are invisible here**, because this census is
+    # keyed on `(class, method)` against ij1's classes and `image_roi` is a module. So this
+    # landing adds four refusing `def`s the census cannot see and nine refusing *methods* it
+    # can, and the two sets are disjoint. That is the third consecutive landing to walk into
+    # the module-function blind spot the #516 and #517 entries name, and the first where the
+    # blind spot and the fallback fire in opposite directions on the same file.
+    assert census["refuses"] == 749, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
-                                      "739 at #510, and 740 at #517")
+                                      "739 at #510, 740 at #517, and 749 at #519")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1167,10 +1200,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `jpeg_writer_save` and `gif_writer_save` are **module functions** where ij1 has statics
     # of a class, which is the blind spot `#516`'s entry found with `Opener`'s two and is now
     # the second landing in a row to walk into it.
-    assert census["built"] == 738, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **738 -> 730 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, and the
+    # arithmetic is `-9 +1`: the nine flips the `refuses` entry above names, against one
+    # arrival, `Roi.type_as_string`. That one method is the whole of what this landing added
+    # to a *class* ij1 has — everything else went into `ij1/image_roi.py`, a module, which
+    # this census cannot see at all.
+    #
+    # So the pair reads as **eight methods lost and one gained on a landing that made three
+    # rows run**, which is as far from the work as these two figures have ever been. Neither
+    # number is wrong and neither is about the ticket: the census is a candidate set keyed on
+    # ij1's class names, and a port that models a class as a module is invisible to it going
+    # in while its function names are load-bearing coming out.
+    assert census["built"] == 730, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
-                                    "734 at #510, 737 at #516, and 738 at #517")
+                                    "734 at #510, 737 at #516, 738 at #517, and 730 at #519")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1259,13 +1303,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # left its survivors untouched, so this is the first where the asset records a *re-filing*
     # as well as a departure -- and the way to tell the two apart on a re-derivation is
     # exactly that first column.
-    assert len(by) == 39, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **39 -> 37 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, 12 rows out,
+    # 0 in, every one of the 222 survivors byte-identical, and `git diff --numstat` reads
+    # `0 12` -- the entry above's shape with the re-filing taken back out. Two names left,
+    # both retired by **landing**, and nothing re-filed onto a surviving entry, so the
+    # survivors are untouched exactly as the #516 entry describes and unlike #517's. Three
+    # consecutive subtractions with three different first columns (`0 30`, `30 48`, `0 12`)
+    # is what makes that column readable as a signal rather than as noise.
+    assert len(by) == 37, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
                            "47 at #508 (one retired by landing, two declared), "
                            "42 at #516 (four retired by landing, one refuted), "
-                           "and 39 at #517 (one retired by landing, two re-filed)")
+                           "39 at #517 (one retired by landing, two re-filed), "
+                           "and 37 at #519 (two retired by landing)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

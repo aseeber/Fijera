@@ -602,7 +602,24 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: and this one empties a *group* — the four were one English phrase over two classes, and
 #: a group dissolving is neither a growth nor a replacement. `simple_commands.MENU_GAPS`'s
 #: third emptied line is the same event seen from the port.
-DIGEST = "988f35be86ae38c83941cab1db19f6f86e6bf973151f74506fdd63dafca197b2"
+#:
+#: **[#519](https://github.com/aseeber/PyFiji/issues/519) is the same shape one size down and
+#: a fifth thing to read off it: 37 mechanisms from 39, 12 rows out, 0 in, every survivor
+#: byte-identical, `git diff --numstat` reading `0 12`.** Two names left, both built —
+#: `ij.gui.ImageRoi` and `OverlayCommands.listRois` — and they are the last two of #493's
+#: five-way split, so the group that #516 emptied is now empty in the stronger sense that
+#: *every* name it ever produced has been paid.
+#:
+#: What that adds is a reading about the split itself, and it is not flattering to this
+#: table. #493 separated `a displayed ResultsTable` into five names on the argument that each
+#: was a different stopping point, and it was right: the five rows did not move together.
+#: But the *order* the five were paid in ran from largest to smallest and nothing here could
+#: have predicted it — `listRois`' six readings looked exactly like the four #516 paid, and
+#: it turned out to be one `Roi` method and two `ResultsTable` statements. **A site set
+#: records where a gap is and has no term at all for how big it is**, which is why the
+#: ranking this file feeds has to be read beside the mechanism's own ticket and never
+#: instead of it.
+DIGEST = "ff746d4e416cb12eaa1172bd1155d858a707c1f62c83d118e08584af49eb4c89"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -719,13 +736,19 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # [#516](https://github.com/aseeber/PyFiji/issues/516), which built all four methods:
     # `ResultsTable.createTableFromImage` (`ResultsTable.java:386,409`),
     # `ResultsTable.getTableAsImage` (`:364`), `Opener.openResultsTable` (`Opener.java:1256`)
-    # and `Opener.openTable` (`:1269`). `OverlayCommands.listRois` below is the one that
-    # stayed, and the split reads correctly from this distance: the four that were single
-    # methods of two classes PyFiji already held whole were four days' work between them, and
-    # the one that is sixteen columns of its own is still a mechanism.
-    "OverlayCommands.listRois": frozenset({
-        ("ij.plugin.OverlayCommands", "listRois"),            # OverlayCommands.java:425
-    }),
+    # and `Opener.openTable` (`:1269`). `OverlayCommands.listRois` was the one that stayed,
+    # and the split read correctly from that distance: the four that were single methods of
+    # two classes PyFiji already held whole were four days' work between them, and the one
+    # that was sixteen columns of its own was still a mechanism.
+    #
+    # **All five are gone now.** [#519](https://github.com/aseeber/PyFiji/issues/519) retired
+    # the fifth, whose site was `("ij.plugin.OverlayCommands", "listRois")` — and the clause
+    # above is the thing it corrects: the sixteen columns were **not** a mechanism. They cost
+    # one `Roi` method and two `ResultsTable` statements, where the window under them had
+    # cost 1,100 lines of `TextWindow`. So the original five-way split was right about
+    # *which* rows were different and wrong about which of the five was the work, and a site
+    # set records the shape of a gap and never its size. That is the one reading this table
+    # cannot give and the only way to get it is to pay the name.
     # **[#500](https://github.com/aseeber/PyFiji/issues/500) retired
     # `IJ.getDirectory's unbuilt arms`, whose site was `("ij.IJ", "getDirectory")`**, and
     # replaced it with three. Two of the three are its own `else` arm and the class behind
@@ -913,9 +936,14 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # setters below it are what the dialog's opacity and zero-transparent fields reach
     # (`OverlayCommands.java:238-239`), and a walk that reached the class at all reached them,
     # so seeding on three would have said nothing the one says.
-    "ij.gui.ImageRoi": frozenset({
-        ("ij.gui.ImageRoi", "<init>"),                        # ImageRoi.java:20,27
-    }),
+    #
+    # **Retired by [#519](https://github.com/aseeber/PyFiji/issues/519)**, whose site was
+    # `("ij.gui.ImageRoi", "<init>")` — and the one-site seed was the right call for a reason
+    # that only shows now that the class is built: the constructor really is the whole of
+    # what both rows reach. `setOpacity` is never called on the sweep's macro arm (`:237`'s
+    # guard is false) and `setZeroTransparent`'s body is never entered (`:97`'s guard is
+    # false), so a three-site seed would have counted two methods no row of the 424 executes.
+    # A site set is a claim about *reach* and this one was exactly right about it.
     # `Image ▸ Overlay ▸ Flatten`, same ticket. **Both methods, and the second is not the
     # first's caller.** `flatten()` renders one plane into a new RGB `ImagePlus`;
     # `flattenStack()` walks the stack and writes back into the image it was given, and

@@ -8550,7 +8550,14 @@ BACKLOG_GROUPS = 43
 #: backlog row with it, so `Commands` now spans two tiers where it spanned three and no
 #: ticket in the backlog spans three at all. `test_the_ticket_unit_is_computed_...` is where
 #: that stopped being a witness.
-BACKLOG_ROWS = 132
+#: **132 -> 129 with [#519](https://github.com/aseeber/PyFiji/issues/519)**, three rows:
+#: `Image > Overlay > Add Image...`, `Edit > Selection > Image to Selection...` and
+#: `Image > Overlay > List Elements`. Three rows and three labels — this class has no row at
+#: two paths — so the unit split that has separated this pin from the queue five times does
+#: not arise, and the two fall by the same three for once. The two names behind them are the
+#: last of #493's five, so the whole of `a displayed ResultsTable`'s dissolution is now paid
+#: and `ij.plugin.OverlayCommands` is down to its last two backlog rows.
+BACKLOG_ROWS = 129
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10840,7 +10847,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # opposite way to the row count. **The pair count is a property of where the row sat, not
     # of how many rows left** -- the thing this comment has been saying from four directions,
     # now said from the smallest movement available.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (43, 38)
+    # **(43, 38) -> (43, 36) with [#519](https://github.com/aseeber/PyFiji/issues/519)**, on
+    # **three** rows -- and the key count does not move at all, which is a shape neither end
+    # of the measured range above has. Two of the three (`Add Image...`, `List Elements`) sat
+    # in `Image > Overlay @ invariant`, which still holds five backlog rows, so they cost
+    # nothing; the third (`Image to Selection...`) was `ij.plugin.OverlayCommands`' **only**
+    # row in `Edit > Selection @ invariant`, a group with sixteen other rows that does not
+    # empty. So the class's key set falls 3 -> 2 and the two pairs it loses are both pairings
+    # *with a group that is still there*.
+    #
+    # That is the rival's own claim stated as plainly as it can be: **the pair count can fall
+    # while nothing empties and while the backlog's own groups are untouched**, because what
+    # it measures is a class's spread across groups. #508 moved it by three with no group
+    # emptying and this moves it by two the same way, on three times the rows -- so even the
+    # *direction* of the ratio to rows is not stable, which the entry above had only shown
+    # for its magnitude.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (43, 36)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

@@ -248,6 +248,13 @@ DEFAULT_HEADINGS = (
 #: distinguished by a number no precision can be.
 AUTO_FORMAT = -32768
 
+#: What `java.lang.StringBuilder.append(String)` writes for a null — `appendNull()`'s four
+#: characters, in `AbstractStringBuilder`. Not an ij1 literal at all, which is why it is a
+#: name rather than a string in `get_row_as_string`'s cited statement: `:727` is a bare
+#: `sb.append(value)` and the word is the JDK's. `Image > Overlay > List Elements` on an
+#: unnamed ROI is what reaches it ([#519](https://github.com/aseeber/PyFiji/issues/519)).
+_NULL = "null"
+
 #: `:32`, `0x08B3` — the character `replaceQuotedCommas` puts where a quoted comma was, so
 #: that `String.split(",")` cannot see it. Arabic letter, chosen for being absent from any
 #: table ij1 expects to meet.
@@ -1113,6 +1120,22 @@ class ResultsTable:
         `column` may be a heading or an index; `value` may be a number or a string. Two of
         Java's four overloads collapse into each Python parameter, and the delegation is
         ij1's: the String-column forms look the column up and call the int ones.
+
+        **`None` IS A STRING HERE, AND THAT IS NOT A CONVENIENCE** —
+        [#519](https://github.com/aseeber/PyFiji/issues/519). Java picks the overload off
+        the *declared type of the argument expression* and not off its value, so
+        `setValue("Name", i, rois[i].getName())` reaches `setValue(String,int,String)` with
+        a null (`OverlayCommands.java:446`, the one caller in the tree that can pass one) —
+        NaN into the numeric column and a null into the parallel string list (`:607-625`).
+        A dispatch on `isinstance(value, str)` alone sends the same call to the *numeric*
+        arm, where `float(None)` raises; sending it there deliberately with `math.nan` would
+        be worse, because the two arms render differently — `_get_value_as_string`'s string
+        arm answers the stored null and `get_row_as_string` spells it `null`, where the
+        numeric arm answers `"NaN"`.
+
+        So this is the one input that tells Java's two `setValue` overloads apart, and until
+        `List Elements` landed nothing in PyFiji could produce it: every other caller passes
+        a literal number or a built string.
         """
         if isinstance(column, str):
             if column is None:                               # :557-558
@@ -1122,7 +1145,7 @@ class ResultsTable:
                 col = self.get_free_column(column)
         else:
             col = column
-        if isinstance(value, str):
+        if isinstance(value, str) or value is None:
             self._set_string_value(col, row, value)
         else:
             self._set_value(col, row, float(value))
@@ -1162,7 +1185,7 @@ class ResultsTable:
         if int(java_int(value)) != value and not math.isnan(value):   # :587
             self._decimal_places[column] = self.precision             # :588
 
-    def _set_string_value(self, column: int, row: int, value: str):
+    def _set_string_value(self, column: int, row: int, value: str | None):
         """`setValue(int,int,String)`, `:607-625`.
 
         NaN into the numeric column first (`:608`), then the string into a parallel list
@@ -1482,7 +1505,17 @@ class ResultsTable:
         wrapped in quotes instead, and so is an empty cell (`:723-726`). The second is
         gated on `quoteCommas`, which only `saveAs` turns on — so this method's answer
         depends on whether a save is in progress, which is ij1's design and is why
-        `_quote_commas` is a field here too."""
+        `_quote_commas` is a field here too.
+
+        **`sb.append(value)` at `:727` is `StringBuilder.append(String)` and a null appends
+        the four characters `null`** — `AbstractStringBuilder.append` tests for it and calls
+        `appendNull()`. `_get_value_as_string` hands one back whenever a string column holds
+        a null (`:818`, ij1's own `return string` with no null test), which until
+        [#519](https://github.com/aseeber/PyFiji/issues/519) nothing could store: the
+        `:723-726` quote-commas block already guarded on `value is not None`, so half of
+        this was anticipated and the append was not. An unnamed ROI listed by
+        `Image > Overlay > List Elements` is what produces one, and ij1's window really does
+        show the word `null` in its `Name` column for it."""
         if row < 0 or row >= self.counter:                   # :701-702
             raise ValueError(f"Row out of range: {row}")
         out = []
@@ -1504,7 +1537,7 @@ class ResultsTable:
             if self._quote_commas:                           # :723-726
                 if value is not None and ("," in value or value == ""):
                     value = f'"{value}"'
-            out.append(value)
+            out.append(_NULL if value is None else value)    # :727, appendNull()
             if i != last_column:
                 out.append(self.delimiter)
         return "".join(out)

@@ -237,6 +237,62 @@ def test_pyfijis_overlay_module_offers_no_accessor_for_any_of_the_five():
         assert not hasattr(overlay_module, name), name
 
 
+def test_the_adr_decision_gates_this_row_and_overlay_options_and_the_prose_counts_both():
+    """**The §6 ruling frees two labels, not one**
+    ([#519](https://github.com/aseeber/PyFiji/issues/519)) — derived, not asserted in prose.
+
+    `Image > Overlay > Overlay Options...` is filed behind `ij.gui.RoiProperties`, a 456-line
+    dialog that is genuinely first on its path. But its *whole measured cell* is two
+    statements below that dialog, and `image-census.pristine.a.tsv` is where they are: the
+    row moves `drawlabels` and `ovllab` and nothing else. Those are
+    `Analyzer.drawLabels(false)` and `overlay.drawBackgrounds(true)`
+    (`RoiProperties.java:245-246`), the first of which `analyzer.draw_labels` already is and
+    the second of which is one of the five this module refuses.
+
+    So building `RoiProperties` whole would leave both terms of that row's cell where they
+    are, and that is the fact the ruling is owed. Read off the committed census and the
+    pinned source rather than restated, because a prose claim that a mechanism is *not* the
+    binding one is exactly the kind nothing else in the tree would ever check.
+    """
+    import image_census as ic                                      # noqa: PLC0415
+
+    row = next(r for r in ic.tables()["pristine.a"]
+               if r["label"] == "Overlay Options...")
+    moved = tuple(row["moved"].split(","))
+    assert moved == (ic.LEAK_TERM, "ovllab"), "the row's whole measured observable"
+    assert row[ic.LEAK_TERM] == "1>0" and row["ovllab"] == "lnb/null/null>lnB/null/null"
+    assert row["note"].endswith("(RoiProperties.java:245-246)")
+
+    # The two statements the note names, off the pinned source, so the reading above is the
+    # file's and not this test's memory of it.
+    src = _lines("gui/RoiProperties.java")
+    assert src[244].strip() == "overlay.drawLabels(labels);"
+    assert src[245].strip() == "Analyzer.drawLabels(labels);"
+    assert src[246].strip() == "overlay.drawBackgrounds(true);"
+    # `overlay!=null` at `:236` is the guard, and ADR 0014's precondition always satisfies it.
+    assert src[236].strip() == "if (overlay!=null) {"
+
+    # One of the two is here and one is not, which is the split that makes the row
+    # unbuildable on the dialog alone.
+    assert hasattr(analyzer, "draw_labels")
+    assert not hasattr(overlay_module, "draw_backgrounds")
+
+    # And the twelve `Overlay.java` methods the prose prices the move at, derived.
+    import re                                                      # noqa: PLC0415
+
+    names = ("label", "drawNames", "drawBackgrounds", "labelColor", "labelFont")
+    pattern = re.compile(r"\b(" + "|".join(names) + r")\b")
+    methods, current = set(), None
+    for line in _lines("gui/Overlay.java")[1:]:
+        signature = re.match(r"\s*(public|private|protected)[\w\s\[\]<>,]*\s(\w+)\s*\(", line)
+        if signature:
+            current = signature.group(2)
+        if current and pattern.search(line):
+            methods.add(current)
+    assert len(methods) == 12, sorted(methods)
+    assert "create" in methods, "the one PyFiji reaches, through overlay.duplicate"
+
+
 def test_the_analyzer_static_and_a_fresh_overlays_flag_start_disagreeing():
     """`Analyzer.java:19` is `= true` and `Overlay.java:15` is a default `false`.
 

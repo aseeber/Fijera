@@ -145,33 +145,50 @@ _POLYGON_FAMILY = frozenset({POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE,
 
 #: What each refused arm is refused *as*, so the message names ij1's own method and the
 #: `roi_decoder` field that would have had to survive for it to be writable.
+#:
+#: **The subject carries its own verdict since
+#: [#519](https://github.com/aseeber/PyFiji/issues/519)**, which is `roi_decoder`'s
+#: `_REFUSED_SUBTYPE` moving the same word for the same reason: four of these five name a
+#: class PyFiji has not built and the fifth names one it now has, so a trailing *"PyFiji
+#: has not built it"* in the shared template would be false for exactly one entry. Moving
+#: it into the entries is the one change that lets that entry say what is true.
 _REFUSED_SUBTYPE = {
     roi_decoder.SUBTYPE_ARROW: (
-        "an Arrow",
+        "an Arrow, which PyFiji has not built",
         "RoiEncoder.java:214-222 writes the arrow's style and head size as single bytes "
         "and its double-headed and outline flags as options bits; roi_decoder reads all "
         "four to compute the arrowhead's envelope and keeps none of them",
     ),
     roi_decoder.SUBTYPE_TEXT: (
-        "a TextRoi",
+        "a TextRoi, which PyFiji has not built",
         "RoiEncoder.saveTextRoi (RoiEncoder.java:354-382) writes the font name, size, "
         "style, justification, angle and the text itself; roi_decoder reads them to "
         "re-measure the box and keeps none of them",
     ),
     roi_decoder.SUBTYPE_ELLIPSE: (
-        "an EllipseRoi",
+        "an EllipseRoi, which PyFiji has not built",
         "RoiEncoder.java:239-253 writes four floats and an aspect ratio, and "
         "roi_decoder refuses the subtype on the way in",
     ),
     roi_decoder.SUBTYPE_ROTATED_RECT: (
-        "a RotatedRectRoi",
+        "a RotatedRectRoi, which PyFiji has not built",
         "RoiEncoder.java:239-253 writes four floats and a width, and roi_decoder "
         "refuses the subtype on the way in",
     ),
+    # ~~an ImageRoi~~ -- **re-aimed by
+    # [#519](https://github.com/aseeber/PyFiji/issues/519), which built the class.** The
+    # ROI is writable here in every respect but its pixels: `saveImageRoi` asks
+    # `ImageRoi.getSerializedImage` for them, and that is `FileSaver.serialize` -- a TIFF
+    # into a byte array, the pair of `Opener.deserialize` and the one `FileSaver` door
+    # `ij1/file_saver.py` has no writer for. `image_roi.get_serialized_image` names the
+    # same absence from the class that owns the bytes, which is where a reader coming the
+    # other way arrives.
     roi_decoder.SUBTYPE_IMAGE: (
-        "an ImageRoi",
-        "RoiEncoder.saveImageRoi (RoiEncoder.java:384-401) writes a serialised image, "
-        "and roi_decoder refuses the subtype on the way in",
+        "an ImageRoi, which PyFiji has built and cannot serialise",
+        "RoiEncoder.saveImageRoi (RoiEncoder.java:384-401) writes the pixels through "
+        "ImageRoi.getSerializedImage, which is FileSaver.serialize -- a TIFF in a byte "
+        "array that ij1/file_saver.py has no writer for -- and roi_decoder refuses the "
+        "subtype on the way in for the matching reason",
     ),
 }
 
@@ -315,7 +332,7 @@ def _write(roi) -> bytes:
 
     if roi.subtype in _REFUSED_SUBTYPE:
         what, why = _REFUSED_SUBTYPE[roi.subtype]
-        raise NotTranscribed(f"this ROI is {what}: {why}; PyFiji has not built it")
+        raise NotTranscribed(f"this ROI is {what}: {why}")
     if roi.type == COMPOSITE:                                                # :115-118
         raise NotTranscribed(
             "this ROI is a ShapeRoi: RoiEncoder.saveShapeRoi (RoiEncoder.java:304-336) "
