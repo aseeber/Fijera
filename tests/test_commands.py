@@ -276,6 +276,61 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         assert label not in cs.live_refusals()
 
 
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_put_behinds_whole_cell_is_a_call_this_port_already_has(which, tmp_path):
+    """**#518(b), and the row still refuses** — but not for the reason its sentence gives.
+
+    `Put Behind [tab]`'s committed cell (`command-effects.tsv:414`) is **eighteen keys**, the
+    widest in this class: `front=s.tif>second`, `undo=1>0` and sixteen `img.*` terms that all
+    follow from the current image changing. The sentence it refuses with names
+    `WindowManager.setCurrentWindow` and ends *"ij1/window_manager holds that list's image
+    half and no windows"*.
+
+    Measured, **the image half is the whole cell**. `WindowManager.set_current_image` — which
+    `window_manager.py` has carried since #30 as *"setCurrentWindow, reduced to the image
+    half"* — reproduces all eighteen keys on both specimens, `undo=0` included, because
+    `Undo.reset()` at `WindowManager.java:48` is the statement that moves that key. Nothing
+    that is missing is in the cell.
+
+    **So what the row waits on is the walk and not the write**, and this test exists to hand
+    that to whoever takes it:
+
+      * `WindowManager.putBehind` (`:500-517`) has no transcription here at all — the backwards
+        index into `imageList`, and the `do/while` that skips a `HistogramWindow` or a
+        `PlotWindow`. PyFiji has neither class (`ij.gui.HistogramWindow` is a declared
+        mechanism of its own, two rows elsewhere), so the loop body's filter has nothing to
+        test and the walk is an index step.
+      * `IJ.selectWindow`'s timeout arm (`ij.py`) **raises** rather than calling
+        `set_current_image`, and its sentence is the one above. `ij1/ij.py` is where that
+        would change.
+      * `setCurrentWindow`'s own first statement is a guard this port cannot evaluate in full
+        — `win.isClosed()` and `win.getImagePlus()` are `ImageWindow` methods, and
+        `command_survey._Window` carries `closed` and `imp` as *fields*. A build has to
+        settle which of the three window implementations answers them.
+
+    Asserted with the row's refusal still in place, so this cannot be mistaken for a landing:
+    the cell is reproduced by hand and `executer.run` on the label still raises.
+    """
+    from pyfiji.ij1.window_manager import WindowManager            # noqa: PLC0415
+
+    cs.precondition(which, tmp_path / which)
+    cell = ROWS["Put Behind [tab]"]["after_a" if which == "a" else "after_b"]
+    keys = [key for key, _ in cs.cell_keys(cell)]
+    assert len(keys) == 18 and keys[0] == "front"
+    behind = [imp for imp in WindowManager.images
+              if imp is not WindowManager.current_image]
+    assert len(behind) == 1, "the precondition's second window, `second`"
+    WindowManager.set_current_image(behind[0])
+    assert cs.observable(keys) == cell, "every key of OverlayCommands' widest neighbour"
+
+    # And the row is still a gap, by the sentence this test re-reads rather than retires.
+    assert "Put Behind [tab]" in commands.MENU_GAPS
+    with pytest.raises(NotTranscribed) as caught:
+        executer.run("Put Behind [tab]")
+    assert "WindowManager.setCurrentWindow" in str(caught.value)
+    assert not hasattr(WindowManager, "put_behind"), "the half that really is absent"
+
+
 def test_no_row_of_this_class_is_still_unanswered():
     """The destination oracle's question, asked of this class alone.
 

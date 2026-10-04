@@ -1731,7 +1731,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the two tickets together are the proof: a name serving two rows frees two when it is
     # paid, a re-filed name frees none, and nothing about the number of names says which
     # happened. `docs/wayfinder/overlay-elements.md` carries the pair.
-    assert sum(counts) == len(live) == 87, (
+    # **87 -> 85 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, two labels on
+    # two names, and the pair is the first in this block where the two rows left for
+    # **different kinds of reason**. `Measure Overlay` left because
+    # `ImageStatistics.getCentroid` was built -- the ordinary way. `NaN Background` left
+    # because `a processor-level threshold` was **re-read**: nothing new was transcribed
+    # under it, `ImageMath.java:179`'s latch says the threshold is read once from the
+    # image's own processor, and ADR 0007's merge of the two stores was never a divergence on
+    # that path. So one row was paid and one was refuted, and the vocabulary fell by two
+    # either way.
+    #
+    # That makes #518 the **second** ticket to retire a name for naming nothing
+    # (`Save XY Coordinates...`'s was the first, #516) and the first to do both in one
+    # commit. The distinction matters to a reader of this number: a queue that falls because
+    # work was done and a queue that falls because a sentence was wrong are the same
+    # arithmetic and opposite evidence about how much is left.
+    assert sum(counts) == len(live) == 85, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1993,6 +2008,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # because each of them reaches `show` before it reaches the plotter its sentence named.
     # So a file leaves this set without any sentence being rewritten — the rows simply stopped
     # being rows in the queue. `SimpleCommands.java` stays, on twelve other sentences.
+    #
+    # **[#518](https://github.com/aseeber/PyFiji/issues/518) is four out and none in**, and
+    # the four are #508's four: `ByteStatistics.java`, `ShortStatistics.java`,
+    # `FloatStatistics.java` and `ImageStatistics.java` all **leave**, because the one
+    # sentence that cited them — `Measure Overlay`'s `ImageStatistics.getCentroid` — was
+    # paid. They arrived together out of one sentence and they leave together out of the
+    # same one, which is the only round trip this set has recorded and is what makes the
+    # #508 entry's reading checkable rather than only plausible: a citation of a *dispatch*
+    # behaves exactly like a citation of a path, arriving and departing as one.
+    #
+    # `ImageProcessor.java` **stays**, and that is worth a line because #518 also retired
+    # `a processor-level threshold`, whose sentence cited `ImageProcessor.java:792-799`.
+    # The file survives on `Edit ▸ Paste`'s and `Remove Outliers...`' sentences — this set's
+    # standing rule (*a file leaves when the last sentence citing it goes*) doing the
+    # ordinary thing, beside four files doing the unusual one on the same commit.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "AVI_Reader.java",
                        "Editor.java", "TextPanel.java",
@@ -2000,8 +2030,6 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
-                       "ByteStatistics.java", "ShortStatistics.java",
-                       "FloatStatistics.java", "ImageStatistics.java",
                        "Hotkeys.java", "Menus.java",
                        # **[#516](https://github.com/aseeber/PyFiji/issues/516) is two out
                        # and none in**, from five rows leaving the queue across three

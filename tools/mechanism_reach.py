@@ -619,7 +619,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: records where a gap is and has no term at all for how big it is**, which is why the
 #: ranking this file feeds has to be read beside the mechanism's own ticket and never
 #: instead of it.
-DIGEST = "ff746d4e416cb12eaa1172bd1155d858a707c1f62c83d118e08584af49eb4c89"
+DIGEST = "967c0b6086c30dd427b6581c613b81c2e8a1fdf241e4ac14c0eb96a214b28576"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -922,15 +922,24 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "GenericDialog.addSlider": frozenset({
         ("ij.gui.GenericDialog", "addSlider"),                # GenericDialog.java:869,887
     }),
-    # `Process ▸ Math ▸ NaN Background`, same ticket. **The two getters and not `setThreshold`**,
-    # which is the direction the row needs: `setBackgroundToNaN` never sets a threshold, it asks
-    # what one is, and a row that only ever *wrote* the field would not be blocked by its
-    # absence. `NO_THRESHOLD` is the sentinel the first of them returns and PyFiji has it
-    # already — on the `ImagePlus`, which is the whole of the gap.
-    "a processor-level threshold": frozenset({
-        ("ij.process.ImageProcessor", "getMinThreshold"),     # ImageProcessor.java:792
-        ("ij.process.ImageProcessor", "getMaxThreshold"),     # ImageProcessor.java:797
-    }),
+    # ~~`a processor-level threshold`~~ (`Process ▸ Math ▸ NaN Background`, #307) was here
+    # until [#518](https://github.com/aseeber/PyFiji/issues/518) **refuted** it. Its sites
+    # were
+    #
+    #     ("ij.process.ImageProcessor", "getMinThreshold"),     # ImageProcessor.java:792
+    #     ("ij.process.ImageProcessor", "getMaxThreshold"),     # ImageProcessor.java:797
+    #
+    # and the entry's own reading — *"the two getters and not `setThreshold`, which is the
+    # direction the row needs"* — was exactly right about the direction and could not see the
+    # statement above the call. `ImageMath.java:179` latches the pair, so the read happens
+    # once, from the processor `ImagePlus.setThreshold` wrote to, and `image_plus`'s field is
+    # that value under ADR 0007. The row runs.
+    #
+    # **This is the first site set retired for naming something that was not missing**, and
+    # the asset has now lost entries four ways: the class was built (`ij.io.SaveDialog`), the
+    # name was re-scoped, the name named nothing anybody refused on, and this. The fourth is
+    # the one a site set is structurally blind to: a seed is a pair of `(class, method)`
+    # nodes and says nothing about whether a caller can reach the value by another route.
     # `Image ▸ Overlay ▸ Add Image...` and `Edit ▸ Selection ▸ Image to Selection...`,
     # [#288](https://github.com/aseeber/PyFiji/issues/288). The constructor alone: the two
     # setters below it are what the dialog's opacity and zero-transparent fields reach
@@ -1082,33 +1091,30 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.gui.Plot": frozenset({
         ("ij.gui.Plot", "<init>"),                            # ZAxisProfiler.java:105
     }),
-    # `Image > Overlay > Measure Overlay`. **The site is the subclass override and not the
-    # `getStatistics` entry point**, which is the distinction `a processor-level threshold`
-    # draws one mechanism over: `ImageStatistics.getStatistics(ip, CENTROID, null)` is a
-    # dispatch every statistics caller in ij1 goes through, and seeding on it would report a
-    # mechanism reached by all of them. `getCentroid` has no caller outside the four
-    # constructors, so the walk reads the rows that actually need a centroid.
+    # ~~`ImageStatistics.getCentroid`~~ (`Image > Overlay > Measure Overlay`, #508) was here
+    # until [#518](https://github.com/aseeber/PyFiji/issues/518) **built it**. Its sites were
     #
-    # **FOUR SPELLINGS FOR ONE METHOD, AND SEEDING ONLY THE BASE CLASS READS ZERO.** The
-    # call is `getCentroid(ip, minThreshold, maxThreshold)` inside each subclass
-    # constructor — *unqualified* — so the graph resolves it to the class that owns the
-    # body, and three of the four own one. A seed on
-    # `("ij.process.ImageStatistics", "getCentroid")` alone is reached by **no row of the
-    # 422**, which is `IJ.selectWindow`'s overload note arriving by inheritance rather than
-    # by argument type and is why the overrides are written out. #508 found it by filing the
-    # entry one spelling short and watching `second-reading` rule the row out.
+    #     ("ij.process.ImageStatistics", "getCentroid"),        # ImageStatistics.java:187
+    #     ("ij.process.ByteStatistics", "getCentroid"),         # ByteStatistics.java:88
+    #     ("ij.process.ShortStatistics", "getCentroid"),        # ShortStatistics.java:136
+    #     ("ij.process.FloatStatistics", "getCentroid"),        # FloatStatistics.java:172
     #
-    # `ColorStatistics` is the fourth constructor and is **not** here: it calls the base
-    # class's one-argument `getCentroid(ip)` (`ColorStatistics.java:31`) and declares no
-    # override, so the base entry above is its spelling — and this tool fails on a site
-    # whose class declares no such method, which is how that was settled rather than
-    # guessed.
-    "ImageStatistics.getCentroid": frozenset({
-        ("ij.process.ImageStatistics", "getCentroid"),        # ImageStatistics.java:187
-        ("ij.process.ByteStatistics", "getCentroid"),         # ByteStatistics.java:88
-        ("ij.process.ShortStatistics", "getCentroid"),        # ShortStatistics.java:136
-        ("ij.process.FloatStatistics", "getCentroid"),        # FloatStatistics.java:172
-    }),
+    # and **the four-spelling finding is the part worth keeping**, because it is about this
+    # tool rather than about the row: the call is `getCentroid(ip, minThreshold,
+    # maxThreshold)` *unqualified* inside each subclass constructor, so the graph resolves
+    # it to the class that owns the body and three of the four own one. A seed on the base
+    # class alone was reached by **no row of the 422**. #508 found that by filing the entry
+    # one spelling short and watching `second-reading` rule the row out, and it is the one
+    # case this asset has of a site set being wrong by *inheritance* rather than by
+    # overload. `ColorStatistics` was correctly absent — it calls the base's one-argument
+    # form (`ColorStatistics.java:31`) and declares no override of its own.
+    #
+    # The transcription kept the shape: `ij1/image_statistics.py` has four module functions
+    # under one `CENTROID` bit, `_get_centroid` being the base that the colour path takes.
+    # So the entry was right about the dispatch being four things and the price was one
+    # coordinate sum written four times, which is what *"the site is the subclass override
+    # and not the `getStatistics` entry point"* bought: the reading was of a method with no
+    # caller outside the four constructors, and that stayed true all the way to the build.
     # `Analyze > Set Measurements...`, same ticket, and `GenericDialog.addSlider`'s shape:
     # named for the widget method because `ij.gui.GenericDialog` is a class PyFiji builds
     # most of. **Both overloads are one site**, for `IJ.selectWindow`'s reason — the

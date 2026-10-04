@@ -2243,8 +2243,29 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `b""` would show `+0 refusing defs` for the same three rows and be strictly worse, and
 #: neither pin here can tell those two ports apart. `silent_arms`' `ROW_EXPOSURE` is the
 #: one that can, and it moved by the same landing.
+#: **[#518](https://github.com/aseeber/PyFiji/issues/518) is `+1` on one pin and `0` on the
+#: other two, and the one that does not move is the finding.** Two rows left the mechanism
+#: queue — `Image ▸ Overlay ▸ Measure Overlay` and `Process ▸ Math ▸ NaN Background` — and
+#: the ledger is:
+#:
+#:     +1 def, +0 whole body   overlay_commands.measure      the `:73` PointRoi.crop arm
+#:     +0                      image_math.ImageMath.run      `nan` left NOT_TRANSCRIBED;
+#:                                                           `gamma` and `macro` still raise
+#:                                                           from the same `def`
+#:
+#: So a row can leave the queue and move **neither** pin, which no earlier entry here has
+#: said out loud: `NaN Background` was a `MENU_GAPS` label answered by a table lookup inside
+#: a `def` that keeps refusing for two other args, and `image_math._set_background_to_nan` is
+#: twenty transcribed statements that raise nothing at all. A reader watching these three
+#: numbers for *work landing* would have seen `+1 refusing def` and read it as the port
+#: getting one notch less finished.
+#:
+#: `WHOLE_BODY_REFUSALS` holding at 96 while `REFUSING_DEFS` goes to 299 is the ordinary
+#: shape — `measure` is a built row with one guarded raise in it, `add_selection`'s third
+#: sibling — and `MODULES` holds at 266 because both rows were built inside files that
+#: already existed.
 MODULES = 266               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 298         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 299         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
