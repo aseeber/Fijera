@@ -1101,7 +1101,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # unrelated reason — `src/pyfiji/raster_painter.py`, a Painter adapter with no recorder
     # in it — so the ratio rises on a numerator and a denominator that have nothing to do
     # with each other, which is the case the entries above could not produce.
-    assert (recorder_hits, total) == (63, 267)
+    # **64 of 268 with [#536](https://github.com/aseeber/PyFiji/issues/536)**, which is the
+    # entry above with the two terms **joined**: `src/pyfiji/ij1/non_blocking_generic_dialog.py`
+    # is the arriving module *and* the naming one, so this is the first move where a single
+    # file supplies both. The sentence it adds is `GenericDialog.java:1855-1856`'s
+    # `Recorder.resetCommandOptions()` — guarded by `this instanceof NonBlockingGenericDialog`,
+    # so it fires for **this subclass only** and for nothing else in ij1, which makes it the
+    # tenth kind of module here: one whose recorder sentence is about a statement no other
+    # class in the tree can reach. #145 measured that it is also the one difference between
+    # the two `GUI.newNonBlockingDialog` arms that could move a reference key, so the ratio
+    # rises on the single most consequential `Recorder` call this port has had to decline.
+    assert (recorder_hits, total) == (64, 268)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1424,7 +1434,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the first module in this tally to name the recorder from a statement a **built row
     # reaches**, rather than from one behind a refusal. The #510 reading holds in its widest
     # form yet: a row that finishes its work still has nothing to ask an interpreter.
-    assert (before, before_interp) == (53, 37)
+    # **`before` 53 -> 54 with [#536](https://github.com/aseeber/PyFiji/issues/536)**,
+    # `before_interp` holding at 37 for the **fourth** consecutive ticket, so the gap widens
+    # to **17**. The arrival is `ij1/non_blocking_generic_dialog.py`, and it holds the #510
+    # reading from a direction none of the three entries above reached: this module's one
+    # macro statement is `showDialog:24`'s `isMacro()`, which it transcribes and which is the
+    # **dialog's own options**, not the thread's — so a module that reads a macro flag twice
+    # in nine statements still owes the interpreter nothing, because what it asks is *were
+    # options set when this object was built*. The interpreter is named by a module that has
+    # to explain an arm a **running** macro decides, and neither of this class's two flags is
+    # that.
+    assert (before, before_interp) == (54, 37)
     assert recorder_hits > interpreter_hits
 
 

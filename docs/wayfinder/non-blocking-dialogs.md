@@ -1,4 +1,4 @@
-# The else-arm — #145's findings
+# The else-arm — #145's findings, and the arm #536 built
 
 [#145](https://github.com/aseeber/PyFiji/issues/145) lifted `Process ▸ Filters ▸ Gaussian
 Blur...`, `Process ▸ Math ▸ Multiply...` and `Process ▸ Math ▸ Divide...` out of
@@ -73,6 +73,19 @@ the subclass, it is the superclass ij1 itself hands back.
 **Both arms block the calling thread until OK or Cancel**, which is what makes the swap safe:
 a filter's `showDialog` resumes at the same statement with the same fields read. The
 difference is whether the *rest of the UI* stays live while it waits.
+
+> **[#536](https://github.com/aseeber/PyFiji/issues/536) built five of the six.** 1 is
+> `generic_dialog.GenericDialog.modal` and `ui/generic_dialog.run_modeless`; 2 is
+> `NonBlockingGenericDialog.add_to_window_menu`, called from `ui/generic_dialog._open` on the
+> GUI thread because that is the far side of ij1's `EventQueue.invokeLater`; 4 is
+> `window_activated`, of which **only `:99` is live** — `toFront()` at `:98` is guarded by
+> `e.getWindow() instanceof ImageWindow` and `GenericDialog` registers itself as a listener of
+> nothing but itself (`GenericDialog.java:123`), so the javadoc above the method describes
+> behaviour the method cannot produce. 5 is a sentence, because `IJ.protectStatusBar` has no
+> writer in this port. 3 is the one that is still refused, and it is now the **whole** of the
+> two-argument factory's refusal: `imp` is written by `GUI.java:289` alone, and
+> `ui/image_window.ImageWindow` has no `addWindowListener`. 6 stays absent with the rest of
+> `ij.plugin.frame.Recorder`.
 
 Numbers 2, 3 and 5 are **structurally unreachable from a filter**, which is stronger than "no
 cell records them": `imp` and `windowListener` are package-private fields of
@@ -210,3 +223,40 @@ committed, and the whole verification is `cs.precondition` plus `executer.run` p
 `cs.observable` — the instrument #49 built. That is the invariant tier's fan-out argument
 arriving on specimen-dependent rows: what fans out is not the *tier*, it is whether the row's
 evidence is already in the repository.
+
+## 9. What #536 found, and why it is the opposite of what #145 found
+
+#145's finding was *a gap named an `if` and nobody read the `else`*: three rows were waiting on
+a mechanism their own branch never reached. #536's is one statement further on and runs the
+other way — the two rows that really did reach `GUI.newNonBlockingDialog(String)` were stopped
+by the statement **after** it, and so is the third caller nobody had checked.
+
+| label | builds the dialog at | stops at | distance |
+| --- | --- | --- | --- |
+| `Process ▸ Batch ▸ Macro... ` | `BatchProcessor.java:124` | `:125`'s `addPanels`, reaching `gd.addPanel` at `:282` | 1 statement |
+| `Process ▸ Batch ▸ Virtual Stack...` | the same line | the same method at `:291`, because `:276` tests `virtualStack==null` | 1 statement |
+| `Edit ▸ Options ▸ Fonts...` | `Text.java:49` | `:55`'s `gd.addSlider("Size:", 9, 200, fontSize)` | 6 statements |
+
+`gd.showDialog()` is at `BatchProcessor.java:142` and `Text.java:70`. **So no menu row in ij1
+reaches `NonBlockingGenericDialog.showDialog` at all**, and the monitor, the `Window`-menu
+registration and the `windowActivated` that make this class what it is are unreachable from
+every label that waited on it. `tests/test_non_blocking_generic_dialog.py` counts those
+distances off `build/ij1src` rather than restating them.
+
+Three consequences, and the third is the one that outlives this ticket — [#291](https://github.com/aseeber/PyFiji/issues/291) is where `Fonts...` is grouped with the other seven unbuilt `Edit ▸ Options` rows:
+
+* The mechanism retired from `command_survey.MECHANISM_NAMES` **freeing no label** — the first
+  of the seven retirements in that table to do so. The queue is the same length; two labels
+  re-filed onto `GenericDialog.addPanel` and one did not move.
+* `Fonts...` stays filed under `a non-image top-level window` for `ij.plugin.Text`, and that is
+  still the right name: the port has no line of `ij.plugin.Text`. What #536 adds is where it
+  *would* stop if it had one, and that paying it costs `Colors.colors2`
+  (`roi_defaults_dialog.get_color_name` names it absent), `Colors.getColors`,
+  `Colors.colorToString2` and eight `TextRoi` statics before `addSlider` is even reached.
+* **`GenericDialog.addSlider` is the mechanism `Fonts...` is really behind**, and it needs a
+  measurement this repository does not have: `docs/wayfinder/awt-peer-metrics.tsv` has
+  `Button`, `Checkbox`, `Choice`, `Label`, `TextField` and `Panel`, and no `Scrollbar`.
+  `addSlider`'s widget is a `java.awt.Scrollbar` and a `TextField` inside a *nested*
+  `GridBagLayout` (`GenericDialog.java:1002-1016`), which is the pair `addTextAreas`' refusal
+  already says `arrange_grid` has never been shown. Taking that measurement is a JVM probe,
+  which is a ticket with a desktop on it.

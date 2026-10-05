@@ -820,7 +820,14 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # vocabulary than it found it**: `ImagePlus.flatten` retired by being built, and two
     # arrived for the three labels it gated that did not run — `Java2D's antialiased
     # coverage` and `an ImageIO encoder`. One out, two in.
-    assert len(cs.MECHANISM_NAMES) == 35
+    # **35 -> 34 with [#536](https://github.com/aseeber/PyFiji/issues/536)**, a **tenth**
+    # reading and the first where a name is paid in full and **no label leaves the queue**:
+    # `ij.gui.NonBlockingGenericDialog`'s two rows were waiting on it *and* on
+    # `GenericDialog.addPanel` one statement behind it, so they re-file and the queue holds.
+    # None of them this row's, for the seventh time, and the seventh consecutive ticket to
+    # move the figure without touching `java.awt.Robot` — which is now a longer streak than
+    # the vocabulary has ever gone between touching any single entry.
+    assert len(cs.MECHANISM_NAMES) == 34
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

@@ -145,12 +145,22 @@ def test_the_guard_has_three_conjuncts_and_each_one_decides_the_arm():
         # Bit set, no image and no window: still the else-arm, twice over.
         assert type(gui.new_non_blocking_dialog("T", None)) is generic_dialog.GenericDialog
         assert type(gui.new_non_blocking_dialog("T", imp)) is generic_dialog.GenericDialog
-        # All three conjuncts true: the arm PyFiji has not got, named rather than swapped.
+        # All three conjuncts true: the arm that still refuses, and **one statement of it now
+        # runs**. [#536](https://github.com/aseeber/PyFiji/issues/536) built
+        # `ij.gui.NonBlockingGenericDialog`, so `GUI.java:288`'s construction is real here and
+        # what is left is `:289`'s `gd.imp = imp` and the window listener `showDialog` would
+        # install from it. The refusal narrowed from *the class* to *one field*, which is why
+        # its sentence names a `WindowListener` where it used to name a dialog.
         imp.win = object()
         with pytest.raises(NotTranscribed) as exc:
             gui.new_non_blocking_dialog("T", imp)
         assert "NonBlockingGenericDialog" in str(exc.value)
+        assert "WindowListener" in str(exc.value), "the one statement that is left"
         assert "Non-blocking filter dialogs" in str(exc.value), "how to get back to the arm"
+        # And the class itself is no longer the thing that is missing.
+        from pyfiji.ij1 import non_blocking_generic_dialog as nbgd
+        made = nbgd.NonBlockingGenericDialog("T")
+        assert isinstance(made, generic_dialog.GenericDialog) and made.modal is False
     finally:
         prefs._session.pop(prefs.OPTIONS2.name, None)
 

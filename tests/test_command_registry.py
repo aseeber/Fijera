@@ -2299,7 +2299,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # So a queue keyed on the refusing class would point a reader at
                        # `BatchProcessor.java`'s 482 lines for a gap that is six lines of
                        # `ij/gui/GUI.java`, which is the argument this set was added to make.
-                       "GUI.java",
+                       #
+                       # **~~`GUI.java`~~ left at
+                       # [#536](https://github.com/aseeber/PyFiji/issues/536)**, the second
+                       # name this set has lost and the first to leave while **both** of its
+                       # rows stay in the queue. #406's departure (below) took its row with
+                       # it; this one is the rule that entry states, exercised: the six lines
+                       # of `GUI.java` were built, the two rows re-filed onto
+                       # `GenericDialog.addPanel` one statement later, and their new sentences
+                       # spell `BatchProcessor.addPanels` and bare `:282`/`:291`/`:306` — the
+                       # `Convert...` convention two lines up, arrived at from the other side.
+                       # So the argument this set was added to make is now made by its own
+                       # *counter*-example: a gap that really was six lines of another file is
+                       # paid, and what is left is the refusing class's own.
                        # **`LineWidthAdjuster.java` was thirty-five as of
                        # [#316](https://github.com/aseeber/PyFiji/issues/316) and is the first
                        # name this set has ever *lost***:
