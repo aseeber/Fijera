@@ -81,10 +81,23 @@ nothing did. Four behaviours are still four; three of them are still unevidenced
 
 **`Edit ▸ Paste Control...` was already a door to the *constant* and is not a caller of
 the *arm*.** `paste_controller.TRANSFER_MODES` item 3 selects `COPY_TRANSPARENT` into
-`Roi.pasteMode`, and the blit that would consume it is `ImagePlus.paste`, which refuses
+`Roi.pasteMode`, and the blit that would consume it is `ImagePlus.paste`, which refused
 under `a floating paste selection`. A mode a row can select and no row can execute is
 not evidence about the arithmetic, which is why that row's comment did not retire this
-refusal and this one does.
+refusal and `SurfacePlotter`'s did.
+
+**[#527](https://github.com/aseeber/PyFiji/issues/527) built the consumer and moved no
+tuple below, which is this paragraph's own rule holding in the harder direction.**
+`ImagePlus.paste`'s macro arm is `ip.copyBits(clipboard.getProcessor(), ..., pasteMode)`
+(`ImagePlus.java:2979`) with `pasteMode` read straight off `Roi.getCurrentPasteMode()`, so
+*Transparent-white* and a 16-, 32-bit or RGB image now meet `SHORT_REFUSED`,
+`FLOAT_REFUSED` and `COLOR_REFUSED` at run time instead of at a sentence. That is a mode a
+row can select **and** execute — but it still produces no evidence about the arithmetic,
+because what it would run is this module's `NotTranscribed` and not ij1's: no committed
+cell drives `Paste` with a mode other than `Blitter.COPY` (`command-effects.tsv:95` and
+`:96` are one row each and the second moves no key), so the eight cells are reachable and
+seven are still unmeasured. An arm is built when a row reaches it, and *reaches* has to
+mean a row whose answer somebody has written down.
 
 THE RECTANGLE IS ONE COPY OF FOUR IDENTICAL ONES
 ================================================

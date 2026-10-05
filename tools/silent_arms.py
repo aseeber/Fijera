@@ -1462,7 +1462,19 @@ POPULATION_FLOOR = 412
 #: side, and the row now sits undeclared on a module that still declines something). Neither
 #: is a regression and neither is progress. **This pin is not about the queue**, and it has
 #: now been written down three different ways.
-ROW_EXPOSURE = 170
+#:
+#: **[#527](https://github.com/aseeber/PyFiji/issues/527) is 170 -> 171 on one row, and it
+#: is the cleanest specimen of that sentence yet**: `Edit > Paste` left `MENU_GAPS` entirely
+#: — `ij1/clipboard.py`'s table is now empty — and the row landed on `ij1/clipboard.py`,
+#: which still names absences (`Recorder.recordCall`, `Clipboard.java:186`'s three-argument
+#: `IJ.run`). So the row crossed from the declared half to the undeclared half of a module
+#: that was always going to keep declining something, and `exposure['rows']` held while
+#: `declared` fell by one. #515 measured a `0` here and #525 a `+1`; both of those were rows
+#: whose module kept a `MENU_GAPS` entry beside them, and this is the first `+1` where the
+#: module's gap table emptied in the same commit — the strongest form of the finding,
+#: because the queue fell, the module's declared gaps fell to zero, and the blind spot still
+#: grew. A reader looking for a pin that tracks the queue has now been refused four times.
+ROW_EXPOSURE = 171
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -1527,10 +1539,25 @@ ROW_EXPOSURE = 170
 #: have named no call and slipped the gate. #426's entry is the argument against taking it --
 #: a gate that stops rejecting because a docstring was reworded is this tool going blind, and
 #: the sentence is more useful naming the method.
+#:
+#: **`corrected` went 1 -> 2 with [#527](https://github.com/aseeber/PyFiji/issues/527), and
+#: it is the first time this gate has been *reached for* rather than found.** The site is
+#: `image_plus.py`'s `processor()`, whose four-item `BLOCK_MARKER` list opened with
+#: `ip.setRoi(roi.getBounds())` and the reason *"PyFiji has no processor-level ROI"*.
+#: (Named by the constant rather than spelled, because this file is inside its own corpus
+#: and `tests/test_silent_arms.py` asserts that it cannot be its own hit — the trap #241
+#: and #235 both fell into, caught here by the suite rather than by review.)
+#: Building `ImagePlus.paste`'s non-rectangular arm made this module a live caller of
+#: `image_processor.set_roi`, so the sentence went stale in the one direction this tool
+#: exists to print -- and the fix is the strike rather than a deletion, because the
+#: statement really is still skipped and only the *reason* was wrong: the rectangle is a
+#: parameter in this port, not an absence. That is what the gate is for, and the entry
+#: beside it (#358's) was a candidate somebody noticed; this one is a candidate the tool
+#: printed and the ticket discharged in the same hour.
 GATED = {
     "bounded": 5,
     "subject": 10,
-    "corrected": 1,
+    "corrected": 2,
     "arity": 0,
 }
 
@@ -1605,6 +1632,15 @@ RULED: dict[str, tuple[int, str]] = {
            "column hole, and the live `add_value()` is the `addValue(String,double)` append "
            "the item says every door here uses -- Java overloads by type and this pair shares "
            "an arity, so no derivation available to this tool separates them (#195)"),
+    "src/pyfiji/ij1/image_plus.py": (
+        1, "the absence is `Roi.setImage(ImagePlus)` at ImagePlus.java:2963, which ij1's "
+           "`paste` calls on the CLIPBOARD's selection so the float `setLocation` can clip "
+           "against an image; PyFiji's `Roi` has no image field at all, so there is nothing "
+           "to transcribe it onto. The live `set_image()` is `ImagePlus.set_image`, a "
+           "method of a DIFFERENT ij1 class that happens to share the name -- the third "
+           "entry in this table and the first where the two are not overloads of one "
+           "method but homonyms across two, which is further than #195's rule can reach "
+           "and not nearer (#527)"),
 }
 
 

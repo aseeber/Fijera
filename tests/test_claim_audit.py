@@ -1474,10 +1474,32 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # five were *named because the row stopped there, on an arm nothing measures*. A
         # third: **named because the sentence was the best available and a better one does
         # not need the name.** The row still refuses and the class is still PyFiji's.
+        # **`Undo.` + `setup` LEFT WITH [#527](https://github.com/aseeber/PyFiji/issues/527)**,
+        # and it is a **fourth** departure cause: the sentence that named it was *replaced*,
+        # because the row stopped somewhere else. `Benchmark`'s refusal said
+        # `ImagePlus.paste`'s clicked arm is `roi.startPaste(clipboard)` **plus**
+        # `Undo.setup(PASTE)` -- the `ImagePlus` shape, naming a half PyFiji **has** so the
+        # arm is not described wrongly. #527 built the macro arm, `Benchmark.analyzeParticles`
+        # re-filed onto `IJ.setAutoThreshold` one statement down, and the new sentence has no
+        # reason to mention `Undo` at all.
+        #
+        # So the three causes on record -- *named because it works* (#493), *named because
+        # the row stopped there on an arm nothing measures* (#502) and *named because the
+        # sentence was the best available* (#392) -- gain a fourth: **named by a sentence the
+        # row outgrew.** The distinguishing test is that nothing about `Undo.setup` changed;
+        # the row moved. `Bench` + `mark.analyzeParticles` stays, because the replacement
+        # sentence still cites where the row stops.
+        #
+        # And the successor pays no entry, which is the set's own rule working: the new
+        # sentence names `IJ.setAutoThreshold`, `transcribes` answers **false** for it
+        # (`ij1/ij.py` has the class and not the method), so it is resolvable offline. #515's
+        # `Menus.installPlugin` was the first departure with a successor sentence and no
+        # successor entry; this is the second, and the two together say the shape is a habit
+        # of re-filing rather than a coincidence.
         "Thread" + "Lister.run",
         "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
         "Control" + "Panel", "Window" + "Manager",
-        "Undo." + "setup", "IJ." + "currentMemory",
+        "IJ." + "currentMemory",
         # #358's two -- and it is one now.
         "ij.process." + "Image" + "Statistics",
         # **#392's one, and it is the sixth shape arriving from a sentence that was *narrowed*

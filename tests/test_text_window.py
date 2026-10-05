@@ -1180,12 +1180,27 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # pair the four entries above had to be read *across* to see. `built` is unmoved at 730
     # beside it, for the reason those entries give: a new method lands in `refuses` by
     # default under a name-resolving walk.
-    assert census["refuses"] == 752, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **752 -> 754 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, +2, and the
+    # delta was **derived** rather than attributed: the same census run against the stashed
+    # tree says `arrived: [Clipboard.paste, ImagePlus.paste]`, `left: []`, `moved: []`. Two
+    # arrivals and nothing else, which is the cleanest shape this ledger has had — every
+    # entry above had to argue which of a landing's methods moved and why.
+    #
+    # Both are new methods and both land in `refuses`, and **only one of them refuses**:
+    # `ImagePlus.paste` carries the clicked arm's `raise NotTranscribed` truly, and
+    # `Clipboard.paste` is four lines with no `raise` in it at all — it is here because the
+    # walk follows `imp.paste()`. That is the ordinary name-resolving shape the #510, #517,
+    # #518 and #519 entries record, except that for once the resolution is **right**: the
+    # call really does reach the refusal, on the arm a click takes. So this is the first
+    # `+1`-by-call-graph in this ledger that is not an artefact, and the pair beside it is
+    # the test: `built` is unmoved at 732, because a landing that makes a row run can still
+    # add two methods to this column.
+    assert census["refuses"] == 754, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
-                                      "and 752 at #515")
+                                      "752 at #515 and 754 at #527")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the

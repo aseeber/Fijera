@@ -19,7 +19,7 @@ share is something else, and it is the finding:
 | `Control Panel...` | `ij.plugin.ControlPanel` | `newPanel(root)`, `:80-81` | refuses | a non-image top-level window |
 | `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
 | `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `the JVM's own property table` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then) |
-| `Benchmark` | `ij.plugin.Benchmark` | `imp.paste()`, `:97` | refuses | a floating paste selection |
+| `Benchmark` | `ij.plugin.Benchmark` | `IJ.setAutoThreshold(imp, "Default")`, `:98` | refuses | `IJ.setAutoThreshold` ([#527](https://github.com/aseeber/PyFiji/issues/527); `imp.paste()` at `:97` and a floating paste selection until then) |
 | `Monitor Events...` | `ij.plugin.EventListener` | `IJ.addEventListener`, `:15` | refuses | **a listener registry** |
 
 **Eight rows, seven refusals, one new mechanism name.** Read the figures off
@@ -248,7 +248,16 @@ Four of the seven land on **a non-image top-level window**, which
 whose pattern already spelled `ControlPanel` by name, from before any row reached it. Two more
 land on mechanisms other tickets declared: `IJ.getDirectory`'s unbuilt arms
 ([#158](https://github.com/aseeber/PyFiji/issues/158), and `the JVM's own property table`
-since [#500](https://github.com/aseeber/PyFiji/issues/500)) and a floating paste selection (#304).
+since [#500](https://github.com/aseeber/PyFiji/issues/500)) and a floating paste selection (#304)
+-- the second of which **expired in**
+[#527](https://github.com/aseeber/PyFiji/issues/527) and took its name with it. That ticket
+built `ImagePlus.paste`'s macro arm, which is the arm `command-effects.tsv:400` was driven
+through (`tools/command_effects.js` goes via `IJ.run`, and `IJ.java:324-327` sets
+`macroRunning`), so `:97` completes and `Benchmark` stops at `:98` on `IJ.setAutoThreshold`
+instead. The retired name was this submenu's one borrowed mechanism that nothing else in the
+tree still named, so retiring it cost `MECHANISM_NAMES` an entry and gained it one -- and
+**the mechanism itself is not built**: `ij1/image_plus.py` declines the clicked arm by name
+and a `do_command` click reaches the refusal.
 
 **The one new name is `a listener registry`, for `Monitor Events...`** — and that row is the
 one whose whole recorded observable PyFiji could otherwise produce: `command-effects.tsv:393`

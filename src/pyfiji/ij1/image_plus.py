@@ -68,12 +68,16 @@ show_listener = None
 #: is the accessor it reproduces; it was one of the fourteen keys PyFiji could not answer
 #: until this existed.
 #:
-#: **`ImagePlus.paste()` (`:2939-2992`) is NOT transcribed and the absence is the ruling.**
-#: Its clicked arm is `roi.startPaste(clipboard)` + `Undo.setup(PASTE)` (`:2987-2990`) — a
-#: *floating* selection the user drags and commits, which is a canvas mechanism PyFiji has
-#: not got and which `plugin_filter_runner`'s `roi.endPaste()` note names from the other
-#: side. `Edit > Paste` therefore refuses at the row (`clipboard.MENU_GAPS`) rather than
-#: half-running, so this method would have no door and no caller. See that gap's sentence.
+#: **`ImagePlus.paste()` (`:2939-2992`) is transcribed as of
+#: [#527](https://github.com/aseeber/PyFiji/issues/527), and it is one of its two arms.**
+#: The ruling this comment used to carry — *"`Edit > Paste` refuses at the row rather than
+#: half-running, so this method would have no door and no caller"* — was right about the
+#: clicked arm and wrong that the method had nothing to do: `:2970`'s `if (IJ.isMacro())`
+#: splits it in half, and `tools/command_effects.js` drives every row through `IJ.run`, so
+#: the arm `command-effects.tsv:95` measured is the **macro** one — a plain `copyBits` into
+#: the selection with no floating anything. The clicked arm is still absent and still raises
+#: by name inside `paste` below, which is `clipboard.BUILT_LABELS`' second rule (*a label is
+#: built when the click the reference recorded completes*) reaching a second row.
 clipboard = None
 
 
@@ -2015,8 +2019,15 @@ class ImagePlus:
         (`ByteProcessor.java:139-140`'s `baseCM!=null`).
 
         NOT TRANSCRIBED, and none of the four decides a pixel here:
-        `ip.setRoi(roi.getBounds())`/`resetRoi` (`:975-979`) — PyFiji has no
-        processor-level ROI and Image Calculator operates on whole planes;
+        ~~`ip.setRoi(roi.getBounds())`~~/`resetRoi` (`:975-979`) — struck by
+        [#527](https://github.com/aseeber/PyFiji/issues/527), which made this module a live
+        caller of `image_processor.set_roi`. The old reading, *"PyFiji has no processor-level
+        ROI"*, was never quite the claim: the rectangle is a **parameter** in this port where
+        ij1 stores it on the processor, so what `getProcessor` does not do is *carry* one,
+        and `paste`'s non-rectangular arm passes `roi.bounds_rect()` to the call that clips
+        it. The reason this method still skips the two lines is unchanged and is the other
+        half of the old sentence — Image Calculator operates on whole planes, and a `Plane`
+        has nowhere to put a roi;
         `setLineWidth` (`:980-981`), which is drawing; `setProgressBar` (`:982-983`); and
         the `Recorder.imageUpdated` call (`:986-989`), which needs a macro recorder.
         """
@@ -3148,10 +3159,12 @@ class ImagePlus:
 
     # -- the internal clipboard, ImagePlus.java:2882-3041 (#304) -------------
     #
-    # Four methods and one static, and the static is the whole subsystem: `Edit > Copy`,
-    # `Edit > Cut`, `File > New > Internal Clipboard` and `Reset... > Clipboard` all read or
-    # write `image_plus.clipboard` and nothing else does. `paste()` is deliberately absent —
-    # see the module-level `clipboard` global for why.
+    # Five methods and one static, and the static is the whole subsystem: `Edit > Copy`,
+    # `Edit > Cut`, `Edit > Paste`, `File > New > Internal Clipboard` and
+    # `Reset... > Clipboard` all read or write `image_plus.clipboard` and nothing else does.
+    # `paste()` was the fifth and was absent until
+    # [#527](https://github.com/aseeber/PyFiji/issues/527) — see the module-level
+    # `clipboard` global for which half of it that ticket built.
 
     def cut(self):
         """ImagePlus.cut, ImagePlus.java:2884-2886 — `copy(true)`, and nothing else."""
@@ -3245,6 +3258,204 @@ class ImagePlus:
         if not batch_mode:                                     # :2930-2933
             k = (clipboard.width * clipboard.height * bytes_per_pixel) // 1024
             IJ.show_status(f"{msg}: {k}k")
+
+    def paste(self):
+        """ImagePlus.paste(), ImagePlus.java:2939-2992 — **two arms, and the reference took
+        the first one.**
+
+            if (IJ.isMacro()) { ... ip.copyBits(clipboard.getProcessor(), ..., pasteMode); }
+            else if (roi!=null) { roi.startPaste(clipboard); Undo.setup(Undo.PASTE, this); }
+
+        `:2970`'s fork is the whole shape of this method, and which arm a reader thinks ran
+        decides what they believe the row's cell measured. `tools/command_effects.js` drives
+        every row through `IJ.run`, which sets `macroRunning` (`IJ.java:324-327`), so
+        `command-effects.tsv:95` is the **macro** arm — and the cell says so itself rather
+        than only by inference: its `pre` carries `undo=FILTER` on both specimens and its
+        `after` is `-`, where the clicked arm's `Undo.setup(Undo.PASTE, this)` at `:2989`
+        would have moved that term to `undo=PASTE`. An empty `after` is normally no evidence
+        at all (`command-effects.md:441-442`, *"`after=-` is never a passing grade"*); here
+        one absent **key** is a positive reading, because the other arm writes it
+        unconditionally.
+
+        WHY THE CELL IS EMPTY, WHICH IS A PROPERTY OF THE HARNESS AND NOT OF THE ROW
+        ===========================================================================
+        `reset()` fills the clipboard with `imp.copy(false)` of the very selection it then
+        leaves on the image (`command_effects.js:2232`, after `setRoi(32,32,16,16)` at
+        `:2210`). So `cr` and `r` are the same 16x16 rectangle, `:2956`'s
+        `cr.width!=r.width || cr.height!=r.height` is false, no new selection is created,
+        and `:2979` blits the identical bytes back to the rectangle they came from with
+        `pasteMode` still `Blitter.COPY` (`Roi.java:171`). Nothing moves — an *identity arm*,
+        which is how `docs/wayfinder/empty-cells.tsv:14` files it, and that row's `discharge`
+        column is the decomposition this method is graded by: a clipboard differing in
+        **content** moves the pixels, one differing in **size** takes `:2956`'s true arm and
+        moves the selection, and the clicked arm is the residue the cell cannot reach.
+
+        `:2942-2943`'s `cType`/`iType` are **dead locals** — assigned from `getType()` on both
+        images and read by nothing in the fifty lines below them. Named here rather than
+        written, which is `blitter._region`'s ruling for `xSrcBase`/`ySrcBase`: four copies of
+        one unread local are a thing a reader of the Java should be told about once.
+
+        THE SIZE TEST AT :2956 COMPARES SIZES AND NOT PLACES
+        ===================================================
+        `cr.width!=r.width || cr.height!=r.height` — so a selection **moved** since the copy,
+        but the same shape, pastes into where it is *now*, and the centring arm does not fire.
+        That is the difference between this method and the one a reader expects, and it is
+        what makes the reference's cell empty rather than merely unchanged: the harness never
+        moves the selection between the copy and the paste, so the two readings agree there
+        and disagree everywhere else.
+
+        The centring arm itself reads the **canvas**, not the image: `srcRect` is the visible
+        part at the current zoom (`:2959`), so where an off-screen paste lands depends on
+        where the user had scrolled to. With no window — every headless drive, and both of
+        `Benchmark`'s calls — `ic` is null and `srcRect` is the whole image, which is the only
+        arm this port can produce and the one both specimens take.
+
+        `xoffset`/`yoffset` (`:2977-2978`) are non-zero only for a clipboard whose stored
+        selection has a **negative** origin. `ImagePlus.copy` clones the source roi whole
+        (`:2913`) and a `Roi` is not clipped by being assigned to an image — only
+        `ImageProcessor.setRoi` intersects (`image_processor.set_roi`) — so the pair is
+        reachable and is asserted by construction in `tests/test_clipboard.py` rather than
+        argued to be dead.
+
+        THE NON-RECTANGULAR PATH IS A SNAPSHOT AND A MASKED RESTORE
+        ==========================================================
+        `:2975` and `:2980-2985` are `snapshot(); copyBits(...); setMask(m); setRoi(bounds);
+        reset(getMask())` — blit the whole bounding box, then put back every pixel whose mask
+        entry is zero. PyFiji has all three halves already and none of them on a `Plane`:
+        `image_processor.snapshot` returns the pixels beside the range side effect,
+        `image_processor.set_roi`/`set_roi_mask` are `setRoi(int,int,int,int)`'s two halves,
+        and `plugin_filter_runner._reset_outside_mask` is `reset(ImageProcessor)`. So this
+        arm is assembled from four calls where ij1 writes five statements, and the ordering
+        is ij1's: the mask is set **before** the rectangle, so a selection hanging off an
+        edge keeps the part of its mask that is still on the image.
+
+        **`roi.getMask()` is `plugin_filter_runner.mask_of`, which refuses the polygon
+        family.** A rectangle has no mask in ij1 either and an oval is built; a polygon,
+        freehand, traced or composite selection raises by `PolygonRoi.getMask()`'s name. That
+        refusal is reached through this method for the first time, and it is the right one —
+        what is missing is the rasteriser's arm, not anything about pasting. It is asked for
+        **before** the blit where ij1 asks at `:2981`, which is this method's one divergence
+        and is argued at the line: the call is pure in ij1 and raising in this port, so
+        keeping ij1's order would leave a refusing row with the bounding box already
+        written.
+
+        `ip.snapshot()` on a 16- or 32-bit plane **fixes the display range** as a side effect
+        (`image_processor.snapshot`), and ADR 0007 keeps the range on the image, so the arm
+        carries it back with `set_display_range` — `image_calculator._apply_range`'s reason,
+        applied to a method that takes no `resetMinAndMax`. `copy_bits`' own return carries
+        the range `ShortProcessor.setPixels(1, fp)` stores on the `MULTIPLY`/`DIVIDE`-from-32-bit
+        path, which `Edit > Paste Control...` can select and `Image > Calculator...` cannot.
+
+        `setRoi` IS AN ASSIGNMENT HERE, AND THE TWO STATEMENTS THAT COSTS ARE NAMED
+        ==========================================================================
+        `:2965` and `:2967` are `setRoi(Roi)` and `setRoi(int,int,int,int)`, and PyFiji has
+        neither method: the selection is the plain attribute `self.roi`, which is how
+        `revert` (`:2966`) and `slicer.py:741` already write it. Two observables of
+        `setRoi(Roi, true)` therefore do not happen on the centring arm — `draw()` at
+        `:2091-2092`, so ij1 repaints **twice** where this repaints once at `:2986`, and the
+        `bounds.width==0 && bounds.height==0` arm at `:2073-2076` that would `deleteRoi()`
+        instead, which no clipboard can reach because a crop is at least 1x1. Stated rather
+        than half-built: the day `ImagePlus.setRoi` is transcribed, these are two of its call
+        sites, and `tests/test_paste_controller.py` already counts repaints through
+        `imp.repaint_listener`, so the first is measurable the moment it exists.
+
+        NOT TRANSCRIBED: `paste(int,int)` and `paste(int,int,String)` (`:2996-3025`), the two
+        overloads that take a location — no row and no transcribed statement calls either.
+        And the clicked arm; see the raise, and the module global's comment.
+        """
+        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1 import roi as roi_module
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.plugin_filter_runner import _reset_outside_mask, mask_of
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if clipboard is None:                                  # :2940-2941
+            return
+        # `:2942-2943` — `cType`/`iType`. Dead locals; see the docstring.
+        w = clipboard.width                                    # :2944
+        h = clipboard.height                                   # :2945
+        c_roi = clipboard.roi                                  # :2946
+        r = None                                               # :2947
+        cr = None                                              # :2948
+        roi = self.roi                                         # :2949
+        if roi is not None:                                    # :2950-2951
+            r = roi.bounds_rect()
+        if c_roi is not None:                                  # :2952-2953
+            cr = c_roi.bounds_rect()
+        if cr is None:                                         # :2954-2955
+            cr = (0, 0, w, h)
+        if r is None or cr[2] != r[2] or cr[3] != r[3]:        # :2956
+            # `:2958` is `ImageCanvas ic = win!=null?ic = win.getCanvas():null` — an
+            # assignment to `ic` *inside* the conditional that initialises `ic`, which Java
+            # allows and which is a typo rather than a trick: the inner assignment is
+            # redundant with the outer one. Written here as the plain conditional it means.
+            # `self.get_canvas()` is the same two reads and is not used, because ij1 spells
+            # the window test at this line rather than calling its own accessor.
+            ic = self.win.get_canvas() if self.win is not None else None      # :2958
+            src_rect = (ic.get_src_rect() if ic is not None                   # :2959
+                        else (0, 0, self.width, self.height))
+            x_center = (self.width // 2 if w >= self.width                    # :2960
+                        else src_rect[0] + src_rect[2] // 2)
+            y_center = (self.height // 2 if h >= self.height                  # :2961
+                        else src_rect[1] + src_rect[3] // 2)
+            if c_roi is not None and c_roi.type != roi_module.RECTANGLE:      # :2962
+                # `:2963`'s `cRoi.setImage(this)` — NOT TRANSCRIBED, and it has no home:
+                # PyFiji's `Roi` carries no back-reference to an image (`ij1/roi.py`'s field
+                # list), which is the same absence `Roi.set_location`'s docstring records
+                # from the other side. ij1 sets it so the *float* `setLocation` can clip
+                # against the image; the integer one below does not read it.
+                c_roi.set_location(x_center - w // 2, y_center - h // 2)      # :2964
+                self.roi = c_roi                                             # :2965, setRoi
+            else:
+                self.roi = roi_module.Roi(x_center - w // 2,                 # :2967
+                                          y_center - h // 2, w, h)
+            roi = self.roi                                     # :2968
+        if IJ.is_macro():                                      # :2970
+            paste_mode = roi_module.get_current_paste_mode()   # :2972
+            non_rect = roi.type != roi_module.RECTANGLE        # :2973
+            # `:2981`'s `roi.getMask()`, **asked here rather than there**, and the move is
+            # the one divergence in this method. ij1 asks after the blit; the call is pure —
+            # `OvalRoi.getMask` rasterises from the roi's own width and height and ij1
+            # caches the answer — so the order is unobservable there and decisive here,
+            # because PyFiji's `mask_of` *raises* for the polygon family. Asking after
+            # `copyBits` would leave a refusing row with the whole bounding box already
+            # written into the image and nothing to put back.
+            mask = mask_of(self) if non_rect else None
+            ip = self.processor()                              # :2974
+            snapshot_pixels = None
+            if non_rect:                                       # :2975
+                ip, snapshot_pixels = image_processor.snapshot(ip)
+            r = roi.bounds_rect()                              # :2976
+            x_offset = -cr[0] if cr[0] < 0 else 0              # :2977
+            y_offset = -cr[1] if cr[1] < 0 else 0              # :2978
+            out = image_processor.copy_bits(ip, clipboard.processor(),       # :2979
+                                            r[0] + x_offset, r[1] + y_offset,
+                                            paste_mode)
+            if non_rect:                                       # :2980
+                # `:2981` is above, with the comment that says why.
+                # `:2982-2983`, in ij1's order: the mask is installed first and the
+                # rectangle's intersection then clips or drops it.
+                rect = image_processor.set_roi(out, r)
+                mask = image_processor.set_roi_mask(out, r, mask)
+                if mask is not None:                           # `reset(null)` returns
+                    out = _reset_outside_mask(out, snapshot_pixels, rect, mask)   # :2984
+            self.plane()[...] = out.pixels
+            if out.dmin is not None and out.dmax is not None:
+                # ADR 0007: ij1's `ip` *is* the range's home and this one is the image's
+                # own processor, so a `setMinAndMax` inside `copyBits` or `snapshot` is an
+                # effect on the image. `image_calculator._apply_range` is the precedent.
+                self.set_display_range(out.dmin, out.dmax)
+            self.update_and_draw()                             # :2986
+        elif roi is not None:                                  # :2987
+            raise NotTranscribed(
+                "PyFiji has no floating paste selection, which is ImagePlus.paste's "
+                "clicked arm (ImagePlus.java:2987-2990): roi.startPaste(clipboard) parks "
+                "the clipboard on the selection and snapshots the plane (Roi.java:1741), "
+                "ImageCanvas then draws the pasted pixels under a ROI the user drags, and "
+                "Roi.endPaste blits them in on the next action (:1770) -- the canvas "
+                "behaviour between the two is what is missing, not the three methods. The "
+                "macro arm above is built and is the arm command-effects.tsv:95 measured")
+        self.changes = True                                    # :2991
 
     def copy_to_system(self):
         """ImagePlus.copyToSystem, ImagePlus.java:3039-3041 — one line into the plugin.
@@ -3388,8 +3599,11 @@ class ImagePlus:
         save_roi = None                                            # :2311
         if self.roi is not None:                                   # :2312
             # `roi.endPaste()` (`:2313`) wants `Roi.getPasteMode` and the floating paste
-            # selection `ij1/clipboard.py` names; `trim_processor` below declines the same
-            # call for the same reason and its docstring is where that is argued.
+            # selection `Roi.startPaste` would park — which `paste` above declines by name
+            # and which `Edit > Paste` landing in #527 did **not** supply, because the arm
+            # it built blits through `copyBits` and parks nothing. `trim_processor` below
+            # declines the same call for the same reason and its docstring is where that
+            # is argued.
             save_roi = copy.copy(self.roi)                         # :2314
         self.trim_processor()                                      # :2316
         FileOpener(fi).revert_to_saved(self)                       # :2317

@@ -7661,7 +7661,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: line go together, while `Measure Overlay` leaves `Image > Overlay @ invariant` with four
 #: rows still in it. Two rows, one group, and which of the two emptied anything is a fact
 #: about where they sat rather than about what either one needed.
-BACKLOG_GROUPS = 42
+#: **42 -> 41 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one group against
+#: **one** row, which is #517's `File @ specimen-dependent` shape a third time:
+#: `Edit @ invariant` held `Edit > Paste` and nothing else, so the row and the line go
+#: together. Three entries in a row have now been of that shape where the ledger above calls
+#: it *rare*, and the reason it keeps happening at the top level of a menu is structural
+#: rather than coincidental: `Edit`'s other backlog rows all sit in its **submenus**
+#: (`Edit > Selection`, `Edit > Options`), which are separate keys, so the bare `Edit` group
+#: was one row deep from the day it was first counted. A group keyed by submenu is shallowest
+#: exactly where the menu has children.
+BACKLOG_GROUPS = 41
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8643,7 +8652,15 @@ BACKLOG_GROUPS = 42
 #: interesting half, because `TICKETS_BY_SUBMENU` *does* fall — a backlog group is keyed by
 #: submenu and tier alone, where a ticket key sends a `spanning` class to its own key first.
 #: The same twenty rows therefore keep the group alive and keep the submenu ticket empty.
-BACKLOG_ROWS = 123
+#:
+#: **123 -> 122 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one row —
+#: `Edit > Paste` — and `BACKLOG_GROUPS` falls with it, 45 -> 44, because `Edit @ invariant`
+#: held that row and nothing else. That is the shape #517's entry called *the one shape in
+#: this ledger where a row and a line go together*, arriving a second time two submenus over,
+#: and it is the first time this file has seen it twice: `Edit`'s other backlog rows are all
+#: in its **submenus** (`Edit > Selection`, `Edit > Options`), which are their own keys, so
+#: the top-level `Edit` group was one row deep from the day it was measured.
+BACKLOG_ROWS = 122
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9774,9 +9791,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: the **ticket** never contained. A reader taking `BACKLOG_GROUPS` as an upper bound on
 #: `TICKETS_BY_SUBMENU` would be right about the number and wrong about why, and this is the
 #: first landing where the two come apart in that direction.
-TICKETS = 45
+#:
+#: **45 -> 44 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, and this time the
+#: two do *not* come apart: `Edit > Paste` was the only backlog row of `Edit @ invariant` and
+#: `ij.plugin.Clipboard` is not in `spanning`, so the group, the submenu ticket and the
+#: backlog row all go together. Read against the entry above, the pair now has a specimen of
+#: each answer — one landing where a group outlived its ticket and one where neither did —
+#: and what separates them is whether the departing row's class is `spanning`, which is the
+#: only thing `ticket_key` consults.
+TICKETS = 44
 TICKETS_BY_CLASS = 26
-TICKETS_BY_SUBMENU = 19
+TICKETS_BY_SUBMENU = 18
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -10373,7 +10398,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # rules at once, because `ij.plugin.RoiEnlarger` has one row and spans nothing. A class
     # that never spanned and never measured is invisible to the question these rivals
     # disagree about in the sharpest possible way: it was keyed by submenu under either.
-    assert len(span_only) == 38
+    #
+    # **38 -> 37 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one key, against
+    # a chosen rule that also falls by one — the *emptying* case a fourth time, and the
+    # cleanest one this ledger has: `ij.plugin.Clipboard` had exactly one backlog row and
+    # `Edit @ invariant` held exactly that row, so the key empties under both rules for the
+    # same single reason and neither rule is asked anything. **Four consecutive entries have
+    # now bought nothing**, which is itself worth reading: the rivals separate on re-keying,
+    # and re-keying needs a `spanning` class to stop spanning while it still has rows —
+    # a shape no landing has produced since #508.
+    assert len(span_only) == 37
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -11001,7 +11035,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # 1:1 and 1:2** across four adjacent tickets, which is as close to a demonstration that
     # it is not a ratio at all as this ledger can get without a counter-example in the other
     # direction.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (42, 35)
+    # **(42, 35) -> (41, 35) with [#527](https://github.com/aseeber/PyFiji/issues/527)**, on
+    # **one** row, and this is the counter-example that entry said it lacked: the key count
+    # falls and the **pair count does not move at all**. `Edit > Paste` was
+    # `ij.plugin.Clipboard`'s only backlog row anywhere, so the class leaves the backlog
+    # entirely and `Edit @ invariant` empties with it — but a class with **one** key
+    # generates no pair at all (`score`'s inner loop is over ordered key *pairs*), so there
+    # was nothing here for it to take away.
+    #
+    # **A class with a single backlog row is visible to the key count and invisible to the
+    # pair count**, and that is the direction the ledger above says it has never measured:
+    # #508 moved the pairs by three with no key emptying, #517 by three on one row, #519 by
+    # two with the keys flat, #518 by one each. The set of measured ratios is now 3:1, 1:1,
+    # 1:2 and 1:0, with a specimen of the pair count holding while a group empties — which
+    # is the mirror of #519's finding and closes it from the other end.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (41, 35)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -11235,8 +11283,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # key of one row has no internal pairs. **A landing can take a key out and change no
     # pairing at all**, which the entries above have shown for the chosen rule and not yet
     # for this one.
+    # **(44, 6) -> (43, 6) with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one
+    # key and **no** pair, against the first rival's one and no pair — a third consecutive
+    # agreement, and the reason is the entry above's for a third time: `ij.plugin.Clipboard`
+    # is not in `spanning`, so every rule here keys its one row by submenu and the hybrid's
+    # class rule has nothing to do.
+    #
+    # Three in a row is enough to say what the pair of entries above was circling. The two
+    # rivals can only disagree when a `spanning` class loses a row, and the last landing of
+    # that shape was #517's. Everything since has been a one-submenu class, so these numbers
+    # have stopped being evidence about the rules and are evidence about the backlog's
+    # remaining shape — which is a reason to keep them rather than to retire them, since the
+    # day they come apart is the day a `spanning` class moves again.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (44, 6)
+                 else (r["submenu"], r["tier"])) == (43, 6)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
