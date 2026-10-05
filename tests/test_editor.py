@@ -963,7 +963,17 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # fifth case joins the four above: **rows and vocabulary both fall, and the work was
     # smaller than the entry claimed.** Nothing in either number says that either, and the
     # only general test is whether the absent lines can be *cited* in ij1.
-    assert len(live) == 81
+    # **81 -> 80 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one row on one
+    # name and a fourteenth consecutive landing this class is not in. **The vocabulary below
+    # is flat again** — #515's fourth case — but for the opposite reason to #515's: there a
+    # name came apart into the half that was built and the half that stayed, and here a name
+    # **retired while the mechanism it points at is still absent**. Its two labels were
+    # `Paste` and `Benchmark`; `ImagePlus.java:2970` forks on `IJ.isMacro()`, both committed
+    # cells were driven through `IJ.run`, so the arm they measured is the one with no
+    # floating selection in it. One label ran, the other re-filed one statement down, and
+    # nothing is left waiting on the canvas behaviour — which is not the same as its having
+    # been built, and `port_barrier` is the pin that still counts it.
+    assert len(live) == 80
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1108,7 +1118,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
     # table lookup inside a `def` that keeps refusing for two other args. A row can leave the
     # mechanism queue and move this pin by zero.
-    assert port_barrier.REFUSING_DEFS == 299
+    # **299 -> 300 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one def —
+    # `image_plus.ImagePlus.paste`'s clicked arm — against one row that started running and
+    # one module whose `MENU_GAPS` emptied. The refusal did not go anywhere, it moved
+    # **inwards**: from in front of `Edit ▸ Paste` to inside the method the row now reaches,
+    # where a `do_command` click still finds it. So this pin and the queue count disagree
+    # about whether anything is missing, and both are right — one counts rows blocked and
+    # the other counts refusals present.
+    assert port_barrier.REFUSING_DEFS == 300
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1200,7 +1217,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # With #515's zero this bounds the pin in both directions: a row leaving the queue can
     # move it by 0 or by +1, and neither is progress or regression. **It does not track the
     # queue**, which this ledger has now had to say three different ways.
-    assert silent_arms.ROW_EXPOSURE == 170
+    # **170 -> 171 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one row, and
+    # the sharpest specimen of that sentence so far: `Edit ▸ Paste` left `MENU_GAPS` and the
+    # table it left is now **empty**, so `exposure['declared']` fell while `exposure['rows']`
+    # held and the row landed on a module (`ij1/clipboard.py`) that still names
+    # `Recorder.recordCall` and `Clipboard.java:186`'s three-argument `IJ.run`. The queue
+    # fell, the module's declared gaps went to zero, and the blind spot grew anyway.
+    assert silent_arms.ROW_EXPOSURE == 171
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

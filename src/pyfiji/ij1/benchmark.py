@@ -2,12 +2,19 @@
 
 131 lines, one row, and it is the only row of `Plugins > Utilities` that moves pixels:
 14766 ms and 14566 ms on the two specimens (`command-effects.tsv:400`), 62 operations on a
-5000x5000 16-bit image. **Ten statements of it are transcribed and the eleventh is
-`imp.paste()`** (`:97`), which is `ij.ImagePlus.paste`'s floating selection — the mechanism
-[#304](https://github.com/aseeber/PyFiji/issues/304) declared for `Edit > Paste` and which
-`ij1/image_plus.py:71-76` has named as absent since. So
-[#321](https://github.com/aseeber/PyFiji/issues/321) files this row under **a floating paste
-selection** and adds no vocabulary.
+5000x5000 16-bit image. **Eleven statements of it are transcribed and the twelfth is
+`IJ.setAutoThreshold(imp, "Default")`** (`:98`).
+
+**It was ten and `imp.paste()`, and the re-file is
+[#527](https://github.com/aseeber/PyFiji/issues/527)'s rather than a correction of
+[#321](https://github.com/aseeber/PyFiji/issues/321).** That ticket read `:97` as
+`ij.ImagePlus.paste`'s floating selection — the mechanism
+[#304](https://github.com/aseeber/PyFiji/issues/304) declared for `Edit > Paste` — and was
+right about the arm a *click* takes. `ImagePlus.paste` forks at `:2970` on `IJ.isMacro()`,
+and both `command-effects.tsv:400` and `executer.run` drive this row with `macroRunning`
+set, so under the drive that graded it the paste completes and the row stops one statement
+later. The floating selection is still absent and this row can still reach it; what changed
+is which absence comes first. See `analyze_particles` for both arms.
 
 THE ARM ABOVE THE REFUSAL IS GRADED BY A COMMITTED DIGEST, AND IT AGREES TO THE BYTE
 ====================================================================================
@@ -58,8 +65,9 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   96x64x16 16-bit), so the row is filed under the arm both cells measured —
   `ij1/printer.py`'s ruling for a class whose two arms refuse in two places.
 * `:98`, `:100` — `IJ.setAutoThreshold(imp, "Default")`, twice. `ij1/auto_thresholder.py` and
-  `ij1/thresholder.py` exist and `IJ.setAutoThreshold` does not, so this is the *second*
-  absence on this row and it is one statement below the first.
+  `ij1/thresholder.py` exist and `IJ.setAutoThreshold` does not. It was the *second* absence
+  on this row when #321 wrote this list and is the **first** since #527, which is the only
+  entry here that has moved up.
 * `:99`, `:101` — `IJ.run(imp, "Gaussian Blur...", "sigma=10")` and
   `IJ.run(imp, "Analyze Particles...", "clear overlay composite")`. The blur is built
   (`ij1/gaussian_blur.py`); the particle analyser is `ij.plugin.filter.ParticleAnalyzer`,
@@ -142,11 +150,12 @@ RANDOM_SEED = 12345
 #: `profiler.NOT_TRANSCRIBED`'s rule — the four absences below it are in this module's
 #: docstring and not in the refusal.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a floating paste selection, which Benchmark.analyzeParticles asks for at :97 with "
-    "imp.paste() — ImagePlus.paste's clicked arm is roi.startPaste(clipboard) plus "
-    "Undo.setup(PASTE) (ImagePlus.java:2987-2990) and ij1/image_plus.py declines it by name; "
-    "this row reaches it ten statements in, after a 5000x5000 16-bit noise image whose "
-    "clipboard digest PyFiji reproduces byte for byte")
+    "IJ.setAutoThreshold, which Benchmark.analyzeParticles asks for at :98 with "
+    "IJ.setAutoThreshold(imp, \"Default\") — IJ.java:1492-1510 reads the roi onto the "
+    "processor and calls ip.setAutoThreshold(method) or setStackThreshold, and ij1/ij.py "
+    "has neither door; ij1/auto_thresholder.py and ij1/thresholder.py exist and the method "
+    "that would reach them does not. This row arrives eleven statements in, one past the "
+    "imp.paste() that #527 built")
 
 
 def _refuse():
@@ -210,16 +219,40 @@ class Benchmark:
             self.analyze_particles(imp)                                # :46
 
     def analyze_particles(self, imp):
-        """analyzeParticles, Benchmark.java:95-117 — and it stops on its second statement.
+        """analyzeParticles, Benchmark.java:95-117 — and it stops on its **third** statement.
 
         `showProgress` runs first (`:96`) and is transcribed, so a click's **first reported
         operation reaches the status bar and the progress bar** before the row refuses. That
         is deliberate rather than incidental: it is the one part of this row's observable
         PyFiji can produce, and `IJ.show_progress_index`'s negative-index arm was built by
-        this ticket because this is the caller that needs it.
+        #321 because this is the caller that needs it.
+
+        **`:97`'s `imp.paste()` ran in #321's reading of this method and does not stop it
+        any more**, and the two arms of `ImagePlus.paste`'s `:2970` fork are both visible
+        from here, one statement apart:
+
+        * Driven through `executer.run` — which sets `macroRunning` as `IJ.java:324-327`
+          does, and which is how `tools/command_effects.js` took `command-effects.tsv:400` —
+          the paste is a `copyBits` and this method goes on to `:98`, where it refuses by
+          `IJ.setAutoThreshold`.
+        * Driven as a *click* (`executer.do_command`, or a bare `Benchmark().run("")`),
+          `IJ.isMacro()` is false and `ImagePlus.paste` refuses by the floating selection
+          instead — which is where #321 filed the whole row.
+
+        So the mechanism this row waits on depends on how it is driven, and the declaration
+        follows the drive that produced its cell. `tests/test_utilities_rows.py` asserts both
+        arms rather than picking one.
+
+        **The paste itself moves nothing, and that is derivable rather than lucky.** `:44`'s
+        `imp.copy()` runs with no selection, so the clipboard is the whole plane and carries
+        no roi; `cr` is `(0,0,w,h)` and `r` is `None`, which takes `:2956`'s true arm, and
+        with no window `srcRect` is the whole image and `w>=width` so the new selection is
+        `(0,0,w,h)` exactly. `copyBits` then writes the plane back onto itself at the
+        origin.
         """
         self.show_progress("Particle analyzer")                        # :96
-        _refuse()                                                      # :97
+        imp.paste()                                                    # :97
+        _refuse()                                                      # :98
 
     def show_progress(self, msg):
         """showProgress, Benchmark.java:119-124 — the status line and the moving dot.

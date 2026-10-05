@@ -1,8 +1,10 @@
 """TRANSCRIPTION — ij/plugin/Clipboard.java, the six rows of `ij.plugin.Clipboard` (#304).
 
 `Edit > Copy`, `Edit > Cut`, `Edit > Copy to System`, `Edit > Paste`,
-`File > New > Internal Clipboard` and `File > New > System Clipboard`. Five run and one
-refuses, and which one refuses is this ticket's finding rather than its cost.
+`File > New > Internal Clipboard` and `File > New > System Clipboard`. Five ran and one
+refused, and which one refused was #304's finding rather than its cost.
+[#527](https://github.com/aseeber/PyFiji/issues/527) made it six, and the §below that said
+why the sixth could not run is kept with its correction rather than deleted.
 
 TWO CLIPBOARDS, AND FOUR OF THE SIX ROWS NEVER LEAVE THE PROCESS
 ================================================================
@@ -23,8 +25,8 @@ it publishes *itself* (`:106` hands `setContents` `this`), so its `getTransferDa
 against that: `copy_to_system` renders once, at copy time, and publishes fixed bytes.
 `system_clipboard` below is the seam that publishes them.
 
-EDIT > PASTE IS THE ROW THAT REFUSES, AND `macro-fork.tsv` SAYS IT CANNOT
-========================================================================
+EDIT > PASTE WAS THE ROW THAT REFUSED, AND IT REFUSED FOR HALF A REASON
+======================================================================
 `Clipboard.paste` (`:83-95`) is three arms, and the one a click with an image and a full
 clipboard reaches is `imp.paste()` — which forks (`ImagePlus.java:2970`):
 
@@ -34,9 +36,23 @@ clipboard reaches is `imp.paste()` — which forks (`ImagePlus.java:2970`):
 `startPaste` is a **floating** selection — the pasted pixels ride under a draggable ROI and
 are committed by `endPaste()` on the next action — and PyFiji has no such mechanism;
 `plugin_filter_runner` names the same absence from the other side at its `roi.endPaste()`
-line. So the row goes in `MENU_GAPS` and `ImagePlus.paste` is not transcribed: with the row
-refused it would have no door, and a method no door reaches is ADR 0014's fifteenth
-caution.
+line.
+
+#304 read that fork and filed the whole row under its lower arm: *"the row goes in
+`MENU_GAPS` and `ImagePlus.paste` is not transcribed: with the row refused it would have no
+door."* Every clause is true of the **clicked** arm and none of it is true of the other one,
+and the other one is the arm the reference measured — `tools/command_effects.js` drives
+every row through `IJ.run`, which sets `macroRunning` (`IJ.java:324-327`), so
+`command-effects.tsv:95` is `:2971-2986`: a `copyBits` into the selection with no floating
+anything. #527 built that arm, `Edit > Paste` runs, and the clicked arm raises by name
+*inside* `ImagePlus.paste` — which is this module's own `BUILT_LABELS` rule for
+`System Clipboard`, reaching a second row: **what puts a label there is that the click the
+reference recorded completes**, not that every arm of its method does.
+
+That is also the reason a *click* through `executer.do_command` still refuses where
+`executer.run` pastes, and the asymmetry is ij1's rather than this port's: `IJ.doCommand` is
+one line and sets nothing (`IJ.java:287-289`), so in Fiji too the menu item starts a
+floating paste and the macro does not.
 
 **And `docs/wayfinder/macro-fork.tsv:95` records `Paste` as `no fork site`, which is a
 positive claim** — `docs/wayfinder/the-macro-fork.md:291`, *"`no fork site` is a positive
@@ -51,6 +67,18 @@ discharge names **both** arms of that fork for this very row, so two committed a
 disagree about `Edit > Paste` and it took transcribing the row to make them meet.
 `tests/test_clipboard.py::test_the_macro_fork_verdict_for_paste_is_contradicted_by_the_source`
 pins the disagreement so that whichever side moves first is a finding.
+
+**#527 moved neither side and is the evidence the pin was waiting for.** That test's own
+reading was that correcting the verdict *"means widening `macro_fork`'s scan, which moves
+its verdict counts and is a different ticket"*; building the row needed no widening, and
+what it adds is that the fork is now live **in this port** — `ij1/image_plus.py` holds an
+`IJ.is_macro()` whose two arms `ij1/clipboard.py` still does not, so the asset's claim about
+`Clipboard.java` and the port's behaviour have come apart in the same direction the
+document predicted. The third committed asset, `clipboard-fidelity.tsv`'s `asserts` column
+for `paste`, said *"with the internal clipboard set the paste is a floating ROI the
+snapshot does not read"*, which is the same mistake in a third place, and #527 corrected it
+in `tools/clipboard_fidelity.py` because it is a claim about the recorded run rather than
+about the source.
 
 WHAT EACH ROW ASSERTS, AND IT IS #211'S COLUMN RATHER THAN THIS FILE'S OPINION
 =============================================================================
@@ -418,10 +446,12 @@ class Clipboard:
         (`ij.IJ.alt_key_down`), so neither rewrite fires today and the arm below that would
         catch `spaste` is the terminal raise.
 
-        `paste` reaches no arm here either, and for a different reason: its row is a
-        `MENU_GAPS` entry, so `executer` answers it with `NeedsMechanism` and this method is
-        never called with it. Naming it in the raise rather than adding an arm is
-        `commands.py`'s rule — *an argument with no branch raises rather than pretending*.
+        **`paste` is an arm as of [#527](https://github.com/aseeber/PyFiji/issues/527)** and
+        was named in the terminal raise before it, which was `commands.py`'s rule — *an
+        argument with no branch raises rather than pretending*. This ladder now answers
+        **all six** of ij1's arms, and the only string that still reaches the terminal raise
+        is `spaste` — which reaches no arm in ij1 either, so what is left here is ij1's own
+        dead end rather than PyFiji's gap.
         """
         if IJ.alt_key_down():                                  # :21
             if arg == "copy":                                  # :22-23
@@ -430,6 +460,8 @@ class Clipboard:
                 arg = "spaste"                                 # and the ladder has no arm
         if arg == "copy":                                      # :27-28
             self.copy(False)
+        elif arg == "paste":                                   # :29-30
+            self.paste()
         elif arg == "cut":                                     # :31-32
             self.copy(True)
         elif arg == "scopy":                                   # :33-34
@@ -441,10 +473,46 @@ class Clipboard:
         else:
             raise NotTranscribed(
                 f"ij.plugin.Clipboard has no built arm for {arg!r}. ij1's ladder "
-                f"(Clipboard.java:27-38) tests six arguments and PyFiji builds five: "
-                f"'paste' refuses at the row instead, because its clicked arm is a "
-                f"floating paste selection (ImagePlus.java:2987-2990). 'spaste' is ij1's "
-                f"own dead end -- :24-25 writes it and no arm reads it")
+                f"(Clipboard.java:27-38) tests six arguments and PyFiji builds all six "
+                f"since #527. 'spaste' is ij1's own dead end -- :24-25 writes it and no "
+                f"arm reads it -- and it is the only string that reaches this line")
+
+    @staticmethod
+    def paste():
+        """Clipboard.paste(), Clipboard.java:83-95 — **three arms and none of them an error.**
+
+            if (ImagePlus.getClipboard()==null)
+                showSystemClipboard();
+            else {
+                ImagePlus imp = WindowManager.getCurrentImage();
+                if (imp!=null) { imp.paste(); ... }
+                else showInternalClipboard();
+            }
+
+        Both fallbacks are rows of this same class, which is why this method is four lines
+        and not a guard: an empty internal clipboard sends `Edit > Paste` to
+        `File > New > System Clipboard` (`:85`) and a full one with **no image open** sends
+        it to `File > New > Internal Clipboard` (`:93`). So the row never says *"nothing to
+        paste"* — it opens a window instead, and which window depends on which of the two
+        clipboards is the one that is empty.
+
+        `:90-91`'s `Recorder.recordCall("imp.paste();")` is not transcribed; PyFiji has no
+        macro recorder (`ImagePlus.copy`'s closing note is the same absence).
+
+        `imp.paste()` at `:89` is where the fork lives — see the module docstring and
+        `ImagePlus.paste`. The reference reached `:89` on both specimens: its precondition
+        leaves a 16x16 clipboard and `s.tif` in front (`command_effects.js:2232`), so
+        neither fallback fires and both committed cells grade the third arm.
+        """
+        if image_plus.get_clipboard() is None:                 # :84
+            show_system_clipboard()                            # :85
+        else:
+            imp = WindowManager.current_image                  # :87
+            if imp is not None:                                # :88
+                imp.paste()                                    # :89
+                # `:90-91` — `Recorder.recordCall`. See the docstring.
+            else:
+                show_internal_clipboard()                      # :93
 
     @staticmethod
     def copy(cut):
@@ -470,13 +538,18 @@ class Clipboard:
             IJ.no_image()                                      # :58
 
 
-#: The five rows a click runs, `label -> argument`. The four `Edit` labels come from
+#: All six rows, `label -> argument`. The four `Edit` labels come from
 #: `Menus.java:142-145` (`menus.py:3225-3229`) and `Internal Clipboard` from `IJ_Props.txt`'s
 #: `new04`. `System Clipboard` is `new05`, whose props value is `"System Clipboard[V]"` — the
 #: `[V]` is the accelerator and `Menus` strips it, so the command-table key has no bracket.
+#:
+#: **`Paste` joined this table in [#527](https://github.com/aseeber/PyFiji/issues/527)** and
+#: is the last of the six; `MENU_GAPS` below is now empty, which is the shape this module was
+#: always going to end at and is why that name is kept rather than deleted.
 MENU_ROWS = {
     "Copy": "copy",                                            # Ctrl+C
     "Cut": "cut",                                              # Ctrl+X
+    "Paste": "paste",                                          # Ctrl+V
     "Copy to System": "scopy",
     "Internal Clipboard": "show",
     "System Clipboard": "showsys",                             # Ctrl+Shift+V
@@ -484,27 +557,37 @@ MENU_ROWS = {
 
 MENU_COMMAND = Clipboard
 
-#: All five of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph.
+#: All six of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph.
 #:
-#: Equal to `MENU_ROWS` for `gel_analyzer.BUILT_LABELS`' reason: the row this class does not
-#: run is not in `MENU_ROWS` at all, it is `MENU_GAPS`, so this tuple has nothing to exclude.
+#: Equal to `MENU_ROWS` for `gel_analyzer.BUILT_LABELS`' reason, and since #527 trivially so:
+#: `MENU_GAPS` is empty, so this tuple has nothing to exclude and no row to exclude it for.
 #:
-#: **`System Clipboard` carries a refusal inside it and is still built**, which is that same
+#: **Two of the six carry a refusal inside them and are still built**, which is that same
 #: declaration's second rule — *what puts a label here is that the click the reference
-#: recorded completes*. That rule needs one word of care on this row, because the reference's
-#: two halves recorded **different arms**: launch a's clipboard held text and launch b's held
-#: an image left by launch a's `Copy to System`. #211 and ADR 0014's clipboard addendum both
-#: rule that cell unassertable in either half — its input is the desktop — so the recorded
-#: click is not the test here and the ruling is the ticket's: the image arms are the row's
-#: purpose and they run, the text arm names the editor. Refusing the whole row would have
-#: withdrawn the arm #211 spent a ticket ruling on.
-BUILT_LABELS = ("Copy", "Cut", "Copy to System", "Internal Clipboard", "System Clipboard")
+#: recorded completes*.
+#:
+#: `System Clipboard` needs one word of care, because the reference's two halves recorded
+#: **different arms**: launch a's clipboard held text and launch b's held an image left by
+#: launch a's `Copy to System`. #211 and ADR 0014's clipboard addendum both rule that cell
+#: unassertable in either half — its input is the desktop — so the recorded click is not the
+#: test here and the ruling is the ticket's: the image arms are the row's purpose and they
+#: run, the text arm names the editor. Refusing the whole row would have withdrawn the arm
+#: #211 spent a ticket ruling on.
+#:
+#: `Paste` is the second and it is the cleaner case, because the arm that refuses is one ij1
+#: `if` away from the arm that runs and the reference says which it took. `ImagePlus.paste`'s
+#: `:2970` fork sends a macro-driven row to `copyBits` and a clicked one to a floating
+#: selection; `command-effects.tsv:95` was driven through `IJ.run` and so is the first.
+#: Under `executer.do_command` — the click — this row still raises, exactly as ij1 would
+#: start a floating paste there, so the refusal is *reachable* rather than vestigial and is
+#: counted by `port_barrier` as a refusing def.
+BUILT_LABELS = ("Copy", "Cut", "Paste", "Copy to System", "Internal Clipboard",
+                "System Clipboard")
 
-#: The one row that refuses, `label -> mechanism` — see the module docstring's second
-#: section. Phrased as a bare noun phrase because `NeedsMechanism.run` says *"PyFiji has no
-#: {arg} yet"* around it.
-MENU_GAPS = {
-    "Paste": ("floating paste selection for Roi.startPaste, which Edit > Paste's clicked "
-              "arm needs (ImagePlus.java:2987-2990) -- the pasted pixels ride under a "
-              "draggable ROI until endPaste commits them (Clipboard.java:83-95)"),
-}
+#: **Empty since [#527](https://github.com/aseeber/PyFiji/issues/527)**, and kept rather than
+#: deleted: `executer.ROW_DECLARATIONS` reads the name off every command module, and an
+#: absent table and an empty one say different things to a reader — the first that nobody has
+#: asked, the second that somebody asked and the answer is none. `Paste` was the only entry;
+#: its sentence named `a floating paste selection` and that mechanism is now declined inside
+#: `ImagePlus.paste` rather than in front of the row.
+MENU_GAPS = {}

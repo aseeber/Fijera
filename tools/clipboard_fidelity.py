@@ -222,8 +222,14 @@ RULINGS = {
     "paste": (
         "internal clipboard", (),
         "its own cell, which is `invariant` and empty -- an identity arm in `empty-cells.tsv` "
-        "(`Clipboard.java:84-89`), because with the internal clipboard set the paste is a "
-        "floating ROI the snapshot does not read.",
+        "(`Clipboard.java:84-89`), because the harness's reset() refills the clipboard with "
+        "imp.copy(false) of the very selection it leaves on the image, so :2979 blits "
+        "identical bytes back to the rectangle they came from. #527 corrected this sentence: "
+        "it read \"the paste is a floating ROI the snapshot does not read\", which names the "
+        "arm the recorded run did NOT take -- ImagePlus.java:2970 forks on IJ.isMacro() and "
+        "every row here is driven through IJ.run, so what was measured is the macro arm's "
+        "copyBits. A cell can be empty because nothing happened or because what happened was "
+        "the identity, and only the second is assertable; this row is the second.",
     ),
     "show": (
         "internal clipboard", (),

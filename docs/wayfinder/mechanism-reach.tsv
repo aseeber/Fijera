@@ -35,6 +35,12 @@ IJ.selectWindow	method	422	0	422
 IJ.selectWindow	guarded	421	1	422
 IJ.selectWindow	partial	397	25	422
 IJ.selectWindow	sealed	330	92	422
+IJ.setAutoThreshold	name	405	17	422
+IJ.setAutoThreshold	class	422	0	422
+IJ.setAutoThreshold	method	422	0	422
+IJ.setAutoThreshold	guarded	421	1	422
+IJ.setAutoThreshold	partial	397	25	422
+IJ.setAutoThreshold	sealed	330	92	422
 ImageJ.quit	name	174	248	422
 ImageJ.quit	class	422	0	422
 ImageJ.quit	method	10	412	422
@@ -65,12 +71,6 @@ Toolbar.repaintTool	method	422	0	422
 Toolbar.repaintTool	guarded	421	1	422
 Toolbar.repaintTool	partial	397	25	422
 Toolbar.repaintTool	sealed	330	92	422
-a floating paste selection	name	160	262	422
-a floating paste selection	class	422	0	422
-a floating paste selection	method	422	0	422
-a floating paste selection	guarded	421	1	422
-a floating paste selection	partial	397	25	422
-a floating paste selection	sealed	337	85	422
 a listener registry	name	420	2	422
 a listener registry	class	422	0	422
 a listener registry	method	422	0	422
