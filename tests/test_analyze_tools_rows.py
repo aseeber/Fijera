@@ -444,7 +444,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # vocabulary than it found it**: `ImagePlus.flatten` retired by being built, and two
     # arrived for the three labels it gated that did not run — `Java2D's antialiased
     # coverage` and `an ImageIO encoder`. One out, two in.
-    assert len(cs.MECHANISM_NAMES) == 35
+    # **35 -> 34 with [#536](https://github.com/aseeber/PyFiji/issues/536)**:
+    # `ij.gui.NonBlockingGenericDialog` retired by **building** it, and **no label freed** —
+    # both of its rows re-filed onto `GenericDialog.addPanel`, which this table already had.
+    # Still none of this submenu's three, for the **twelfth** time, and this entry is the
+    # #525 one sharpened: that name left the very class these three would eventually reach
+    # and this one left a *subclass* of it, and what stops `Curve Fitting...` and
+    # `ROI Manager...` is still a `PlugInFrame` window. Twelve consecutive names have now
+    # retired without touching them, four of those from inside `ij.gui`.
+    assert len(cs.MECHANISM_NAMES) == 34
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

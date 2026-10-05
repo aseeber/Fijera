@@ -14,8 +14,8 @@ because what the four rows have in common is not a class.
 | --- | --- | --- | --- | --- |
 | `Measure...` | `ij.plugin.BatchMeasure` | `batch01` | `IJ.getDirectory("Choose a Folder")`, `BatchMeasure.java:12` | `ij.io.DirectoryChooser` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory's unbuilt arms` until then, and **misfiled**: this title is not one of the fourteen, so the row was never waiting on an arm) |
 | `Convert...` | `ij.plugin.BatchConverter` | `batch02` | `gd.addPanel(p)`, `BatchConverter.java:132` | `GenericDialog.addPanel` |
-| `Macro... ` | `ij.plugin.BatchProcessor` | `batch03` | `GUI.newNonBlockingDialog("Batch Process")`, `BatchProcessor.java:124` | `ij.gui.NonBlockingGenericDialog` |
-| `Virtual Stack...` | `ij.plugin.BatchProcessor` | `batch04` | the same line | the same name |
+| `Macro... ` | `ij.plugin.BatchProcessor` | `batch03` | `gd.addPanel(p)`, `BatchProcessor.java:282` | `GenericDialog.addPanel` ([#536](https://github.com/aseeber/PyFiji/issues/536); `ij.gui.NonBlockingGenericDialog` at `:124` until then, and **paid**: that factory is built, so the row walks one statement further) |
+| `Virtual Stack...` | `ij.plugin.BatchProcessor` | `batch04` | the same method, at `:291` — `addPanels:276` sends this row past the first panel | the same name |
 
 Read the figures off `tools/command_survey.py --pane mechanism`; the table above is what each
 row's own module declares, and `tests/test_batch_rows.py` derives the tally from the registry
@@ -155,6 +155,15 @@ building this factory by returning a plain dialog would be
 `command_survey.MECHANISM_NAMES`' `GenericDialog.addSlider` rejected move, *transcribing the
 branch this machine does not take*, one factory over.
 
+> **[#536](https://github.com/aseeber/PyFiji/issues/536) built the else-arm instead.**
+> `ij1/non_blocking_generic_dialog.py` is the class and
+> `gui.new_non_blocking_dialog_without_image` is this factory, with **no headless arm written**
+> — for exactly the reason the paragraph above gives, applied to the other branch. So `:124`
+> runs here now, both rows walk to `:125`, and the mechanism retired from
+> `MECHANISM_NAMES` **without freeing a label**: the first such retirement in that table. The
+> cost of the whole class was four statements of constructor, because nothing that waited on
+> it ever reached `showDialog`.
+
 Everything above that line runs, which is why the refusal is placed there and not earlier.
 A click of either row reaches `:79` having already done four of ij1's nine statements:
 
@@ -263,13 +272,15 @@ by writing a row that calls the thing.
 
 ## 8. What is not done
 
-* **`ij.gui.NonBlockingGenericDialog` and `GenericDialog.addPanel` are both queued and neither
-  makes a row run on its own.** Both of these rows want the second after the first, and
-  `Convert...` wants a third — `GenericDialog.setOKLabel`, which `gel_analyzer.py:283` has
-  carried as an internal absence since #290 — and then `addTextAreas`, `getNextText` and
-  `getTextArea1` for the macro editor. #324's *"this entry's row will not run the day this
-  mechanism lands"* is true of all three names here, and is said in the table rather than left
-  to the queue's standing promise.
+* ~~**`ij.gui.NonBlockingGenericDialog` and `GenericDialog.addPanel` are both queued and
+  neither makes a row run on its own.**~~ The first was paid at
+  [#536](https://github.com/aseeber/PyFiji/issues/536) and the sentence held exactly: both
+  rows now want `GenericDialog.addPanel`, and `Convert...` wants a third after it —
+  `GenericDialog.setOKLabel`, which `gel_analyzer.py:283` has carried as an internal absence
+  since #290 — and then `addTextAreas`, `getNextText` and `getTextArea1` for the macro editor.
+  #324's *"this entry's row will not run the day this mechanism lands"* was true of all three
+  names here, and **has now been watched coming true** on one of them rather than only
+  predicted: a mechanism can be paid in full and move the queue by zero.
 * **`IJ.saveAs(ImagePlus,String,String)`** is `batch_converter.CONVERSION_ABSENT` — the write
   at the end of the conversion loop (`:91`). `ij1/file_saver.py` saves a TIFF and
   `ij1/writer.py` is `ij.plugin.filter.Writer`; the static that dispatches eleven format names

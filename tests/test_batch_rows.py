@@ -382,10 +382,20 @@ def test_the_stack_guard_is_the_only_arm_of_either_row_that_needs_an_image():
 # ===========================================================================
 
 def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
-    """**No two of the four rows stop at the same statement**, which is this ticket's finding.
+    """~~**No two of the four rows stop at the same statement**~~ — this ticket's finding, and
+    [#536](https://github.com/aseeber/PyFiji/issues/536) retired half of it.
+
+    Three of the four now stop at `GenericDialog.addPanel`, because the statement that used to
+    stop `Macro... ` and `Virtual Stack...` — `GUI.newNonBlockingDialog` at
+    `BatchProcessor.java:124` — **is built**, and `:125` is `addPanels(gd)`. The finding was
+    true of the port on the day it was written and was never true of ij1: what separated these
+    two rows from `Convert...` was one absent constructor, and the module docstring here said
+    so in as many words (*"One statement later, at `:125`, they would reach `addPanels` and
+    `gd.addPanel` exactly as `ij1/batch_converter.py` does"*).
 
     The names are derived from the refusal sentences rather than typed beside them, so a
-    reworded sentence moves this assertion rather than passing under it.
+    reworded sentence moves this assertion rather than passing under it — which is what caught
+    this one.
     """
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label]) for label in OWNED}
     #: **`IJ.getDirectory's unbuilt arms` until
@@ -397,7 +407,12 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     #: of the four rows stop at the same statement* — is unaffected by it.
     assert named["Measure..."] == "ij.io.DirectoryChooser"
     assert named["Convert..."] == "GenericDialog.addPanel"
-    assert named["Macro... "] == named["Virtual Stack..."] == "ij.gui.NonBlockingGenericDialog"
+    assert named["Macro... "] == named["Virtual Stack..."] == "GenericDialog.addPanel"
+    # Three of four on one name, one on another: **two** mechanisms over four rows where the
+    # ticket's title says three. The count a reader should take from this file is now that the
+    # four rows stop at three *statements* — `addPanel` at `:282` for `Macro... `, at `:291`
+    # for `Virtual Stack...` (which `addPanels:276` sends past the first panel), at `:132` for
+    # `Convert...` — and that a mechanism is coarser than a statement.
 
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items() if label not in OWNED}
@@ -418,9 +433,16 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     #: its table of fourteen. So the paragraph above reads one row further: the panel is
     #: shared, the non-blocking dialog is still this ticket's rows' alone, and the chooser
     #: has gone from shared to sole in the other direction from everything else here.
+    #: **And the third assertion inverted at
+    #: [#536](https://github.com/aseeber/PyFiji/issues/536)**, which is the sentence above
+    #: arriving at its end: *"the `NonBlockingGenericDialog` these two rows named is still
+    #: theirs alone"* was true until the name retired, and what these two rows hold now is a
+    #: name four labels share. A vocabulary entry earns its place once, keeps it while rows
+    #: name it, and leaves when the last of them walks past it — and this is the first time
+    #: this file has watched an entry do the third thing.
     assert named["Measure..."] not in elsewhere
     assert named["Convert..."] in elsewhere
-    assert named["Macro... "] not in elsewhere
+    assert named["Macro... "] in elsewhere
 
 
 @pytest.mark.parametrize("label", list(OWNED))
@@ -437,17 +459,24 @@ def test_each_refusal_matches_exactly_one_declared_mechanism(label):
     assert len(hits) == 1, (label, hits)
 
 
-def test_both_new_mechanisms_have_a_site_in_ij1s_class_graph():
+def test_the_surviving_mechanism_has_a_site_in_ij1s_class_graph_and_the_retired_one_has_none():
     """[#290](https://github.com/aseeber/PyFiji/issues/290)'s ruling, enforced by
     `tools/mechanism_reach.py`: a name here with no node there is a mechanism the ranking
     would be blind to. Asserted against the site table's keys, which that tool checks against
     `MECHANISM_NAMES` in both directions.
+
+    **Both directions is the clause that matters now.** `ij.gui.NonBlockingGenericDialog`
+    retired at [#536](https://github.com/aseeber/PyFiji/issues/536), and a site left behind
+    for it would make `mechanism_reach --check` red rather than merely stale — which is the
+    ratchet the two-way check exists to be. Its site was a single node,
+    `("ij.gui.NonBlockingGenericDialog", "<init>")`, and a mechanism priced at one constructor
+    is exactly the kind that frees nothing when it is paid.
     """
     import mechanism_reach
 
-    for name in ("GenericDialog.addPanel", "ij.gui.NonBlockingGenericDialog"):
-        assert name in mechanism_reach.SITES, name
-        assert mechanism_reach.SITES[name]
+    assert "GenericDialog.addPanel" in mechanism_reach.SITES
+    assert mechanism_reach.SITES["GenericDialog.addPanel"]
+    assert "ij.gui.NonBlockingGenericDialog" not in mechanism_reach.SITES
     assert set(mechanism_reach.SITES) == {name for name, _pattern in cs.MECHANISM_NAMES}
 
 

@@ -1259,13 +1259,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # now answers only the rectangles. A census keyed on `(class, method)` reads *a method
     # became able to refuse* and *a method started refusing everything* the same way, and
     # this is the first landing where the difference matters.
-    assert census["refuses"] == 764, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **764 -> 768 with [#536](https://github.com/aseeber/PyFiji/issues/536)**, `+4`, and all
+    # four are the *same* new class: `NonBlockingGenericDialog.<init>`, `show_dialog`,
+    # `dispose` and `dismissed`. None of them has a raise in it and none of them calls
+    # anything that refuses on purpose — they read `refuses` because the class **extends**
+    # `GenericDialog`, which has `add_slider` and `add_text_areas` in it, so every method
+    # that touches `self` touches a class with a refusal somewhere. This census has met its
+    # own coarseness through a *call* a dozen times and this is the first time through
+    # **inheritance**, which is the sharper case: there is no statement anywhere to narrow.
+    # No row reaches the class at all, which is the measurement in its module docstring.
+    assert census["refuses"] == 768, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
-                                      "752 at #515, 754 at #527, 756 at #529, 757 at #528 "
-                                      "and 764 at #526")
+                                      "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
+                                      "764 at #526 and 768 at #536")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1377,11 +1386,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # (`ImagePlus.display_argb` has a class, `raster_painter`'s whole class does not) are
     # invisible here for the blind spot the entries above record: this census is keyed on
     # `(class, method)` against ij1's tree, and `java.awt.Graphics2D` is not in it.
-    assert census["built"] == 735, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **735 -> 739 with [#536](https://github.com/aseeber/PyFiji/issues/536)**, `+4`:
+    # `GenericDialog.set_modal` and `get_title` — two statements each, both of them
+    # `java.awt.Dialog` members ij1 inherits rather than writes — plus
+    # `NonBlockingGenericDialog.add_to_window_menu` and `window_activated`, which resolve
+    # every call they make because the only thing each calls is a `WindowManager` method.
+    # Those two are the class's *only* methods that do not touch `self` as a dialog, which
+    # is exactly why they land here and the other four land in `refuses` above: this census
+    # separated one new class's six methods by what each of them reaches, and the line it
+    # drew is inheritance.
+    assert census["built"] == 739, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
-                                    "732 at #525, 733 at #528, and 735 at #526")
+                                    "732 at #525, 733 at #528, 735 at #526 and 739 at #536")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1502,7 +1520,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `ij.gui.GenericDialog`, a class this port already held two thousand lines of. A site
     # set records where a gap is; it cannot say whether the gap is on our side of a seam or
     # theirs, and no column here was ever going to.
-    assert len(by) == 35, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **35 -> 34 with [#536](https://github.com/aseeber/PyFiji/issues/536)**, 6 rows out, 0
+    # in, every one of the 204 survivors byte-identical, and `git diff --numstat` reads `0 6`
+    # -- the #525 shape exactly, down to the count, and for a reason that is its opposite.
+    # There one name left because both its labels **ran**; here one left because both its
+    # labels walked **past** it onto `GenericDialog.addPanel`, an entry already in the table.
+    # So two tickets have now produced the identical diff from a landing and from a
+    # re-filing, which is the strongest statement this ledger can make about what its own
+    # first column cannot see: `0 6` means *a name left and nothing re-filed onto a survivor
+    # whose reach changed*, and `GenericDialog.addPanel`'s six readings did not move because
+    # the labels that joined it were already reaching its site through the same class.
+    assert len(by) == 34, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1512,9 +1540,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "37 at #519 (two retired by landing), "
                            "35 at #518 (one retired by landing, one refuted), "
                            "34 at #525 (one retired by landing), "
-                           "and 35 at #526 (one retired by landing, two declared) -- the "
+                           "35 at #526 (one retired by landing, two declared) -- the "
                            "first landing in this list to leave the vocabulary LARGER, "
-                           "because the name it paid gated four labels and only one ran")
+                           "because the name it paid gated four labels and only one ran -- "
+                           "and 34 at #536 (one retired by landing, two re-filed onto an "
+                           "entry already here), the first landing in this list to free NO "
+                           "label at all")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

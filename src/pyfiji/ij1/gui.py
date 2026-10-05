@@ -61,14 +61,16 @@ when `target` is null (`:84`), and `ui/generic_dialog.py` makes that branch.
 
 `newNonBlockingDialog(String, ImagePlus)` is the second thing here, added by
 [#145](https://github.com/aseeber/PyFiji/issues/145) — a three-term guard whose
-else-arm is the dialog PyFiji already builds. See its own docstring.
+else-arm is the dialog PyFiji already builds. `newNonBlockingDialog(String)` is the
+third, added by [#536](https://github.com/aseeber/PyFiji/issues/536), and it is a
+different method with a different guard rather than a default argument. See each
+one's own docstring.
 
 NOT TRANSCRIBED, and each for its own reason: `scale`/`scalePopupMenu` (a
 `Prefs.getGuiScale()` of 1 on this install makes every one of them an early
-return), `fixScrollbar` (Windows-8 workaround), `newNonBlockingDialog(String)` —
-the one-argument overload, whose test is `GraphicsEnvironment.isHeadless()`,
-`showCompositeAdvisory` (needs composite images), `createBlankImage` (marked
-*Obsolete* in ij1 itself) and the `getScreenBounds` family (the composite above).
+return), `fixScrollbar` (Windows-8 workaround), `showCompositeAdvisory` (needs
+composite images), `createBlankImage` (marked *Obsolete* in ij1 itself) and the
+`getScreenBounds` family (the composite above).
 
 **The reason beside the one-argument overload used to read *"whose five callers
 are all tool-options dialogs PyFiji has no tools for"*, and it was wrong in both
@@ -79,10 +81,20 @@ tool options — `ArrowToolOptions:27`, `PointToolOptions:65`, `RectToolOptions:
 `BrushTool:257`, `OverlayBrushTool:203` — the sixth is `Text.java:49`'s `Fonts`
 dialog, and the seventh is `BatchProcessor.java:124`, a **menu row**:
 `Process ▸ Batch ▸ Macro... ` and `Process ▸ Batch ▸ Virtual Stack...` both stop
-there, and they are why `ij.gui.NonBlockingGenericDialog` is now a declared
+there, and they are why `ij.gui.NonBlockingGenericDialog` was a declared
 mechanism. A stated reason that has gone false is worse than no reason, which is
 `ij.get_directory`'s ruling on the `"plugins"` and `"macros"` arms; the difference
 is that there the fix was to build the arm and here it is to say what the arm is.
+
+**And "both stop there" was itself the next reason to go false**
+([#536](https://github.com/aseeber/PyFiji/issues/536)). They stop at `:124` only
+while this module has no one-argument overload; with one, each of the three
+callers that is a menu row walks straight past the constructor and stops on a
+different mechanism — `addPanels` at `BatchProcessor.java:125` for the two batch
+rows, `addSlider` at `Text.java:55` for `Fonts...`. The mechanism retired without
+freeing a single label it gated, which is the first entry of that kind in this
+tree's ledger, and `non_blocking_generic_dialog`'s module docstring is the
+statement-by-statement account.
 """
 
 
@@ -190,25 +202,72 @@ def new_non_blocking_dialog(title, imp):
     during `showDialog` (`GenericDialog.java:1854`); the subclass merely claims it
     earlier, and nothing here calls `getInstance()` in between.
 
-    Returns the dialog. **The non-blocking arm raises**, because a session that turns the
-    preference on has to be told that the row moved rather than get the wrong dialog
-    quietly — see `docs/wayfinder/non-blocking-dialogs.md`.
+    Returns the dialog. **The non-blocking arm now stops one statement in**, at `:289`'s
+    `gd.imp = imp` — [#536](https://github.com/aseeber/PyFiji/issues/536) built the class
+    this arm constructs, so what is left of the refusal is the single field that arm
+    writes and the window listener `showDialog` installs from it. The sentence is
+    `non_blocking_generic_dialog.IMAGE_LISTENER_ABSENT`, declared beside the statement it
+    names. ~~*"PyFiji builds the else-arm's plain GenericDialog"*~~ — true of the whole
+    subclass until #536, and now true of one statement of it. See
+    `docs/wayfinder/non-blocking-dialogs.md`.
     """
+    from pyfiji.ij1 import non_blocking_generic_dialog as nbgd
     from pyfiji.ij1 import generic_dialog, prefs
     from pyfiji.ij1.shortfall import NotTranscribed
 
     if (prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT)                    # :287
             and imp is not None
             and imp.win is not None):
-        raise NotTranscribed(                                        # :288-290
-            "Prefs.nonBlockingFilterDialogs is set, so GUI.newNonBlockingDialog returns "
-            "an ij.gui.NonBlockingGenericDialog (GUI.java:288-290) — a non-modal dialog "
-            "that substitutes a wait()/notify() monitor for AWT modality, registers "
-            "itself in the Window menu, and closes with the image. PyFiji builds the "
-            "else-arm's plain GenericDialog, which is what this install's "
-            "prefs.options2=2 selects; clear Edit > Options > Misc > "
-            "'Non-blocking filter dialogs' to take it")
+        gd = nbgd.NonBlockingGenericDialog(title)                    # :288
+        raise NotTranscribed(                                        # :289
+            f"PyFiji has no {nbgd.IMAGE_LISTENER_ABSENT}; the dialog GUI.java:288 builds "
+            f"is here and {gd.title!r} is the title it was built with, so clearing "
+            f"Edit > Options > Misc > 'Non-blocking filter dialogs' is what gets this "
+            f"row back to the plain GenericDialog the arm below returns")
     return generic_dialog.GenericDialog(title)                       # :292
+
+
+def new_non_blocking_dialog_without_image(title):
+    """`newNonBlockingDialog(String)`, GUI.java:273-278 — **the other overload.**
+
+        public static GenericDialog newNonBlockingDialog(String title) {
+            if (GraphicsEnvironment.isHeadless())
+                return new GenericDialog(title);
+            else
+                return new NonBlockingGenericDialog(title);
+        }
+
+    Named apart from `new_non_blocking_dialog` above because Python has no overloading and
+    the pair are different methods with different *guards*, which is `calibration
+    .get_c_value_int`'s rule: the two-argument one tests a preference and an image, and
+    this one tests nothing a PyFiji session can turn off. `GraphicsEnvironment.isHeadless()`
+    is false wherever ADR 0001's target runs — a desktop Fiji at `C:\\Utility\\Fiji.app` —
+    so **this overload always returns the subclass** and the if-arm is the one that cannot
+    be taken here, exactly inverting its sibling.
+
+    That inversion is the whole reason `ij.gui.NonBlockingGenericDialog` was a declared
+    mechanism: #145's two-argument reading found the else-arm was the arm this install
+    takes, and the one-argument overload has no else to fall into. Seven callers outside
+    `GUI.java` reach it (`gui.py`'s module docstring counts them); two are menu rows,
+    `Process ▸ Batch ▸ Macro... ` and `Process ▸ Batch ▸ Virtual Stack...`, and a third,
+    `Edit ▸ Options ▸ Fonts...`, reaches it through `ij.plugin.Text:49`.
+
+    **None of the three gets as far as showing it**, which
+    [#536](https://github.com/aseeber/PyFiji/issues/536) measured and
+    `non_blocking_generic_dialog`'s module docstring records statement by statement: the
+    two batch rows stop at `BatchProcessor.java:125`'s `addPanels` one statement later and
+    `Fonts...` at `Text.java:55`'s `addSlider` six statements later. So what this overload
+    buys those rows is the constructor, and what it buys a *session* is the whole class,
+    through the preference-gated sibling above.
+
+    No headless arm is written, because the test it would be guarded by has no answer
+    here: PyFiji is a Qt application and `QGuiApplication` is the thing that would decide
+    it. ADR 0001 pins the target to a desktop, and a branch on a condition this port
+    cannot evaluate would be a guess with an `if` in front of it.
+    """
+    from pyfiji.ij1 import non_blocking_generic_dialog as nbgd
+
+    return nbgd.NonBlockingGenericDialog(title)                      # :277
 
 
 #: `GUI.getMaxWindowBounds(Component)`'s answer for **the main window's screen**, supplied

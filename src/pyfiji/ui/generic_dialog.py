@@ -207,7 +207,11 @@ class Ij1Dialog(QDialog):
         self.gd = gd
         self.setWindowTitle(gd.title)
         self.setFont(ij_font(DIALOG_FONT_SIZE))
-        self.setModal(True)                     # `super(parent, title, true)`, :106
+        # `super(parent, title, true)` at `:106`, and `ij.gui.NonBlockingGenericDialog:17`
+        # is the one `setModal` call in ij1's whole tree. `ij1/generic_dialog.py` holds
+        # the bit because the widget is built once, here, from an object whose modality a
+        # constructor may already have cleared.
+        self.setModal(gd.modal)                 # :106, NonBlockingGenericDialog.java:17
         self._widgets = {}                      # id(cell) -> widget
         for cell in gd.cells:
             self._build(cell, self)
@@ -538,6 +542,25 @@ def run_modal(dlg):
     return dlg.exec()
 
 
+def run_modeless(dlg):
+    """`Dialog.setVisible(true)` for a dialog whose modality was cleared — **and it
+    returns with the window up.**
+
+    `exec()` and `show()` are the two halves of what AWT spells with one call and a
+    boolean: `java.awt.Dialog.setVisible(true)` starts a nested event pump and blocks when
+    the dialog is modal, and returns at once when it is not
+    (`ij.gui.NonBlockingGenericDialog:17` is what clears it). That difference is the whole
+    of what "non-blocking" means, and it is why `NonBlockingGenericDialog.showDialog`
+    has four statements after its `super.showDialog()` — in a modal dialog nothing could
+    run there.
+
+    Behind its own name for `run_modal`'s reason: `show()` puts a window on screen and
+    `tests/conftest.py` must not, so the suite substitutes this and still exercises the
+    emit, the registration, the monitor and the read-back.
+    """
+    return dlg.show()
+
+
 def _imagej_screen():
     """The screen `getScreenBounds(component)` reads, GUI.java:80-88.
 
@@ -603,6 +626,20 @@ def _open(payload):
     a command that is merely slow, which is the worst outcome available. Cancelling on
     the way out is what `Executer.run`'s handler would have done had the exception
     reached it.
+
+    **Two arms since #536, and they differ in where the Event is set.** The Event is this
+    hop's, not the dialog's: it says *the GUI thread is done with what `show_dialog`
+    asked for*. For a modal dialog that is dismissal, because `setVisible(true)` returns
+    there. For a non-modal one it is the *show*, because `setVisible(true)` returns there
+    — and the dismissal is a second, later event, which `ij.gui.NonBlockingGenericDialog`
+    waits for on a monitor of its own (`:46-48`). So the modeless arm sets the Event
+    immediately and connects `finished` to the monitor instead.
+
+    This arm is also the far side of ij1's `EventQueue.invokeLater` (`:26-33`): this
+    function runs on the GUI thread, so calling `add_to_window_menu` here is what puts the
+    `Window`-menu registration on the same queue the dismissal will arrive on, which is
+    the ordering that method's docstring says the hop is for. `connect` before `show`, for
+    the same reason.
     """
     gd, box = payload
     try:
@@ -611,10 +648,16 @@ def _open(payload):
         # then `setVisible(true)` (`:1560-1568`). Placing after the modal run would be
         # placing after the dialog has been dismissed.
         place(dlg, gd)
-        run_modal(dlg)
+        if gd.modal:
+            run_modal(dlg)
+            box["done"].set()
+        else:
+            dlg.finished.connect(lambda _code: gd.dismissed())  # :56-72's three notifies
+            run_modeless(dlg)
+            gd.add_to_window_menu()                             # :26-33, on this thread
+            box["done"].set()
     except Exception:
         gd.was_canceled = True
         gd.was_oked = False
-        raise
-    finally:
         box["done"].set()
+        raise

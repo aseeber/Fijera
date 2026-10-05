@@ -1101,7 +1101,17 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # vocabulary than it found it**: `ImagePlus.flatten` retired by being built, and two
     # arrived for the three labels it gated that did not run — `Java2D's antialiased
     # coverage` and `an ImageIO encoder`. One out, two in.
-    assert len(declared) == 35
+    # **35 -> 34 with [#536](https://github.com/aseeber/PyFiji/issues/536)**, one retired by
+    # building it (`ij.gui.NonBlockingGenericDialog`) and **nothing arriving**, because both
+    # of its labels re-filed onto `GenericDialog.addPanel`, which this table already had.
+    # That is a sixth distinct shape of departure and the one this ledger has been circling
+    # since #517: a name paid in full whose rows go to an **existing** entry, so the
+    # vocabulary falls, the queue holds, and `mechanism-reach.tsv` loses six rows and gains
+    # none. The #517 entry above calls a re-filing *"the one movement the queue cannot see"*;
+    # this is a landing and a re-filing in one commit, which neither pin can see **alone** —
+    # the queue reads *nothing happened* and this figure reads *a mechanism was paid*, and
+    # only the pair says what it was.
+    assert len(declared) == 34
 
 
 # ===========================================================================
@@ -1171,7 +1181,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # this pin by adding methods, classes or module functions; the first one that added an
     # **adapter** moved it on the first try. So the blind spot those four entries record is
     # about the *kind* of file a landing needs, which is decided by where the seam is.
-    assert port_barrier.MODULES == 267
+    # **267 -> 268 with [#536](https://github.com/aseeber/PyFiji/issues/536)** and the plainest
+    # move this pin has had: one `ij1/` file for one ij1 file,
+    # `non_blocking_generic_dialog.py` for `ij/gui/NonBlockingGenericDialog.java`. What makes
+    # it worth an entry is the pair below, which **both hold** — the new module's six `def`s
+    # raise nothing, so a file can arrive here and be invisible to the other two pins. Every
+    # earlier arrival in this ledger brought at least one raiser with it.
+    assert port_barrier.MODULES == 268
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1213,6 +1229,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # arm, whose whole body was a refusal naming `ImagePlus.flatten` and which is now
     # `imp = imp.flatten()`. So the net is arithmetic over two opposite movements, and
     # counting raisers and counting blocked rows have visibly parted.
+    # **300 holds with [#536](https://github.com/aseeber/PyFiji/issues/536)**, against a
+    # mechanism retired by being built. Nothing left because the refusal that named it did
+    # not go anywhere: `gui.new_non_blocking_dialog` still raises, on the one statement of
+    # the arm it could not pay (`GUI.java:289`'s `gd.imp = imp`) rather than on the class.
+    # Nothing arrived because the class the ticket built has no refusal in it. A mechanism
+    # can leave `MECHANISM_NAMES` and move this pin by zero in both directions at once,
+    # which is the #518 entry above with the causes swapped.
     assert port_barrier.REFUSING_DEFS == 300
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
@@ -1244,6 +1267,11 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # draws through, and `overlay_commands.flatten` raises inside an arm it otherwise runs.
     # A built row that refuses **by shape** adds raisers without adding whole-body refusals,
     # which is the first time these two pins have been seen parting for that reason.
+    # **92 holds with [#536](https://github.com/aseeber/PyFiji/issues/536)** for the entry
+    # above's reason, and the pair is the ticket's whole barrier story: `MODULES` moves and
+    # neither of these does. Read together they say a mechanism was paid without a raiser
+    # moving — which no single one of the three could say, and which is this trio's own
+    # argument for being three literals rather than one.
     assert port_barrier.WHOLE_BODY_REFUSALS == 92
 
 

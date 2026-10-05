@@ -1655,8 +1655,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # and the fourth is the mechanism's factory, which is the first entry here that
         # is a method of a class **neither** refusing nor missing: `ij.gui.GUI` is built
         # (`ij1/gui.py`), and what is absent is the overload this one reaches.
+        #
+        # **Two of the four left with [#536](https://github.com/aseeber/PyFiji/issues/536)
+        # and one arrived**, and the pair that left is the one the paragraph above singles
+        # out. `GUI.` + `newNonBlockingDialog` was *the first entry here that is a method of
+        # a class neither refusing nor missing*, admitted because the absent thing was an
+        # **overload** and this set keys on names rather than on signatures — and that is
+        # exactly the shape a ticket can discharge by writing the overload. It leaves with
+        # `Batch` + `Processor.showDialog`, because the two batch sentences were rewritten
+        # together: they now name `Batch` + `Processor.addPanels`, which arrives for
+        # `Batch` + `Converter.addPanels`' reason one line up — a method of the refusing
+        # class that the port does not have.
+        #
+        # So an overload-shaped entry is a **resolvable** one, and this set has now watched
+        # one resolve. The distinction it draws is between a sentence naming a method the
+        # port lacks (invisible here, judged offline) and a sentence naming one the port
+        # *has* under a name that hides a missing sibling — and the second kind is a debt
+        # with a landing at the end of it, where the fourth and sixth shapes above are not.
         "Batch" + "Measure.run", "Batch" + "Converter.addPanels",
-        "Batch" + "Processor.showDialog", "GUI." + "newNonBlockingDialog",
+        "Batch" + "Processor.addPanels",
         # #301's five, the largest arrival here -- see the docstring. Two are the refusing
         # class's own method, one is the fourth shape, and the last two are one sentence
         # naming a class PyFiji has to say what the absent window IS and what it is handed.

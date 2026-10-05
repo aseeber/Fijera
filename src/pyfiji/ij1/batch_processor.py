@@ -5,23 +5,30 @@
 is bare and `batch04` is `ij.plugin.BatchProcessor("stack")`, and `run`'s first statement is
 the test on it (`:66`). Everything after that is shared until the dialog.
 
-WHERE BOTH ROWS STOP, AND IT IS NOT WHERE THE SIBLING IN THIS SUBMENU STOPS
-==========================================================================
+WHERE BOTH ROWS STOP, AND IT IS WHERE THE SIBLING IN THIS SUBMENU STOPS AFTER ALL
+================================================================================
 `showDialog`'s second statement is `gd = GUI.newNonBlockingDialog("Batch Process")` (`:124`)
 — the **one-argument** overload, which is a different method from the two-argument one #145
 lifted three rows out of `MECHANISM_GAPS` on. That one branches on
 `Prefs.nonBlockingFilterDialogs` and its else-arm is the plain `GenericDialog` PyFiji builds
 (`GUI.java:286-293`). This one branches on `GraphicsEnvironment.isHeadless()` and its
 else-arm is `new NonBlockingGenericDialog(title)` (`GUI.java:273-278`) — so on a desktop
-there is no preference to point at and no arm PyFiji has.
+there is no preference to point at.
 
-**That is why these two rows do not wait on what `Convert...` waits on.** One statement
-later, at `:125`, they would reach `addPanels` and `gd.addPanel` exactly as
-`ij1/batch_converter.py` does, and one statement after that `addTextAreas` and `setOKLabel`,
-neither of which `ij1/generic_dialog.py` has either. `frame_commands`' *"this dialog would
-refuse twice over"* is the same shape. A refusal is placed at the first absence, and for
-these two the first absence is the object's class rather than any of its widgets.
-`docs/wayfinder/batch-rows.md` §4.
+**For six tickets that was where the refusal sat, and
+[#536](https://github.com/aseeber/PyFiji/issues/536) built the arm.**
+`gui.new_non_blocking_dialog_without_image` returns the subclass and
+`ij1/non_blocking_generic_dialog.py` is the class, so `:124` runs here now and the two rows
+walk one statement further — to `:125`'s `addPanels` and its `gd.addPanel`, which is
+**exactly what `Convert...` waits on** (`ij1/batch_converter.py`) and what this module's
+old text said they would reach if the constructor ever ran. The paragraph that stood here
+said these two rows *"do not wait on what `Convert...` waits on"*; it was true of the port
+and never of ij1, and the thing that made it true was one absent constructor.
+
+A refusal is placed at the first absence. For these two that absence is no longer the
+object's class but the first widget of the first panel that goes into it;
+`docs/wayfinder/batch-rows.md` §4 and `non_blocking_generic_dialog`'s module docstring are
+the two halves of the account.
 
 WHAT THE TWO COMMITTED CELLS DID, AND THEY DIFFER BY A CONJUNCT THAT IS DEAD IN THE SIBLING
 ==========================================================================================
@@ -120,16 +127,19 @@ STACK_ARG = "stack"
 #: `tests/test_command_registry.py`'s disjointness rule; the reading about the widgets behind
 #: it is in this module's docstring and never inside the refusal.
 _FACTORY = (
-    "ij.gui.NonBlockingGenericDialog, which BatchProcessor.showDialog:124 asks for through "
-    "the one-argument GUI.newNonBlockingDialog (GUI.java:273-278) -- an overload whose only "
-    "test is GraphicsEnvironment.isHeadless(), so a desktop takes the else and gets the "
-    "non-modal dialog rather than the plain one #145 found behind the two-argument "
-    "overload's preference; ij1/gui.py builds that other arm and this one has no arm to "
-    "build")
+    "GenericDialog.addPanel, which BatchProcessor.addPanels calls twice (:282, :291) to put "
+    "a java.awt.Panel of a Button and a 45-column TextField into the Batch Process dialog -- "
+    "showDialog reaches it as its third statement (:125), one past the dialog that statement "
+    "builds, so what stops this row is the first widget of the first panel and not the "
+    "object either panel goes into; addButtons (:306) is a third call of the same method and "
+    "this module's docstring lists what is further down than a refusal may be placed")
 NOT_TRANSCRIBED_SENTENCES = {
-    "Macro... ": _FACTORY + ", and the folder this row would batch is asked for inside it",
-    "Virtual Stack...": _FACTORY + ", and the stack this row would batch is already in hand "
-                                   "when it is asked for",
+    "Macro... ": _FACTORY + ", and the folder this row would batch is typed into the field "
+                            "of the first of the two panels",
+    "Virtual Stack...": _FACTORY + ", and this row builds neither of them for its input: "
+                                   "virtualStack is non-null, so addPanels:276 skips the "
+                                   "first panel and the stack it would batch is already in "
+                                   "hand",
 }
 
 

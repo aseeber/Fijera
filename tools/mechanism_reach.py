@@ -678,7 +678,22 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: directions** — which is a stronger argument for keeping six than either was alone, because
 #: a reader who had only #527's would have concluded that `name` is the volatile one and
 #: `sealed` the stable one, and this swap moves neither.
-DIGEST = "59a6179b753b8d8b7a8e674fe4a0f27af36020479cd14f18153b05b2a0e541c2"
+#:
+#: **[#536](https://github.com/aseeber/PyFiji/issues/536) is the first move of this asset
+#: that is not a swap**: `ij.gui.NonBlockingGenericDialog` leaves and nothing arrives, so the
+#: file goes 210 data rows to 204 and `git diff --numstat` reads `0 6` where the last two
+#: moves read `6 6`. The mechanism was paid in full and its two labels re-filed onto
+#: `GenericDialog.addPanel`, an entry already in the vocabulary — a departure with no
+#: arrival is what retiring a name costs this file, and it had not happened before because
+#: every earlier retirement here replaced one name with another.
+#:
+#: The six readings it took with it are tabulated in the retirement note in `SITES`, against
+#: `GenericDialog.addPanel`'s, which do not move. The short version is the third disagreement
+#: in three tickets about which reading is sensitive: `class`, `method` and `guarded` scored
+#: the two mechanisms **identically**, `partial` and `sealed` separated them by 3 rows and 2,
+#: and `name` separated them by 323 — because no row-backing class in ij1 writes the word
+#: `NonBlockingGenericDialog` at all. Three tickets, three different sensitive readings.
+DIGEST = "aaff56aa64ad45f19c7ed2eb193e9bcab1f9b5029b72eef6739bd30f1e53fddd"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -938,15 +953,41 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "GenericDialog.addPanel": frozenset({
         ("ij.gui.GenericDialog", "addPanel"),                 # GenericDialog.java:1036
     }),
-    # **The second does not over-report, and the reason is the overload.** The node is the
-    # dialog's own constructor rather than `GUI.newNonBlockingDialog`, which would have caught
-    # every caller of the *two-argument* factory — `GaussianBlur`, `ImageMath`, `Convolver`,
-    # `RankFilters` — whose rows #145 proved owe this nothing, because that overload's
-    # else-arm is the plain dialog. `<init>` is reached only from the arm that actually
-    # constructs one.
-    "ij.gui.NonBlockingGenericDialog": frozenset({
-        ("ij.gui.NonBlockingGenericDialog", "<init>"),        # NonBlockingGenericDialog.java:15
-    }),
+    # ~~`ij.gui.NonBlockingGenericDialog`~~ was the entry under this one until
+    # [#536](https://github.com/aseeber/PyFiji/issues/536), and its site was the single node
+    #
+    #     ("ij.gui.NonBlockingGenericDialog", "<init>"),   # NonBlockingGenericDialog.java:15
+    #
+    # chosen over `GUI.newNonBlockingDialog` because the factory node would have caught every
+    # caller of the *two-argument* overload — `GaussianBlur`, `ImageMath`, `Convolver`,
+    # `RankFilters` — whose rows #145 proved owe it nothing. That was the right site and it
+    # is also why the entry retired the way it did: **a site set of exactly one constructor
+    # is a mechanism priced at a constructor**, and both of its rows were stopped by the
+    # statement after it. They now read against `GenericDialog.addPanel` above, whose site
+    # set this ticket does not touch — so the asset loses six rows and gains none, which is
+    # the first time `--write` has moved it in one direction only.
+    #
+    # The pair is worth keeping side by side for a reason the readings make rather than the
+    # prose. The two nodes are **one statement apart** in `BatchProcessor.showDialog` —
+    # `:124` constructs the dialog and `:125` puts a panel in it — and the asset's last six
+    # readings of them before the retirement were
+    #
+    #     reading    addPanel        NonBlockingGenericDialog
+    #     name       323 / 99        0 / 422
+    #     class      422 / 0         422 / 0
+    #     method     422 / 0         422 / 0
+    #     guarded    421 / 1         421 / 1
+    #     partial    397 / 25        400 / 22
+    #     sealed     331 / 91        333 / 89
+    #
+    # Three of the six — `class`, `method` and `guarded` — could not tell the two apart at
+    # all, and `partial` and `sealed` separated them by 3 rows and 2. **The one that
+    # separated them is the cheapest**, `name`, by 323: no row-backing class in the tree
+    # writes `NonBlockingGenericDialog` anywhere, because every caller spells the factory
+    # (`GUI.newNonBlockingDialog`) and never the class it returns. That inverts #532's
+    # finding, where five of six readings held still and only `partial` moved, and it is
+    # the second consecutive swap on which the *sensitive* reading is a different one —
+    # which is the standing argument for keeping six rather than picking the best.
     # `Analyze ▸ Gels`' three plot rows, [#290](https://github.com/aseeber/PyFiji/issues/290).
     # **The mechanism those rows name is two things and this is only the first.** The second is
     # `PlotsCanvas` — an `ImageCanvas` subclass whose `mousePressed` accumulates the peak areas

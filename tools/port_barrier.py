@@ -2391,7 +2391,34 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: second ticket running — a built row whose shapes are measured can refuse in more places
 #: than the refusal it replaced, and the four net are `RasterPainter`'s five primitives plus
 #: `roi.draw_roi`'s type fork, less two sentences that were whole-body refusals before.
-MODULES = 267               # .py files under src/pyfiji that parse
+#:
+#: **267 -> 268 with [#536](https://github.com/aseeber/PyFiji/issues/536), and the other two
+#: pins do not move at all** — the first entry in this ledger where a whole new `ij1/` file
+#: lands and `REFUSING_DEFS` holds. `src/pyfiji/ij1/non_blocking_generic_dialog.py` is six
+#: `def`s and **not one of them raises**: the class's three named absences are a status-bar
+#: flag with no writer here, a static with no reader, and a field with no writer, and the one
+#: refusal the ticket kept is the sentence that was already inside
+#: `gui.new_non_blocking_dialog` and stayed there, narrowed from the whole subclass to the
+#: single statement `GUI.java:289` writes. So a module arrived carrying no raiser, which is
+#: the exact complement of #526's entry above — there a file arrived carrying six.
+#:
+#: The barrier census moves `built` 735 -> 739 and `refuses` 764 -> 768 on **eight arrivals
+#: and no departures**, derived against a worktree of the base commit rather than attributed:
+#:
+#:     built     GenericDialog.set_modal, GenericDialog.get_title,
+#:               NonBlockingGenericDialog.add_to_window_menu,
+#:               NonBlockingGenericDialog.window_activated
+#:     refuses   NonBlockingGenericDialog.<init>, .show_dialog, .dispose, .dismissed
+#:
+#: and the four on the right are worth reading before they are believed: each of them calls a
+#: `GenericDialog` method, and `GenericDialog` has `add_slider` and `add_text_areas` in it.
+#: **A subclass of a class that refuses anywhere reads `refuses` in its entirety**, however
+#: little of the superclass it touches — which is this walk's coarseness arriving from a
+#: direction the ledger has not had, inheritance, where every earlier entry got there by a
+#: call. Nothing a row can hit changed: no row reaches this class at all (its own module
+#: docstring is the measurement), and the four verdicts would be identical if the subclass
+#: were empty.
+MODULES = 268               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 300         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
 

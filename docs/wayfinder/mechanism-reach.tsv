@@ -125,12 +125,6 @@ ij.gui.ImageWindow's replacing constructor	method	422	0	422
 ij.gui.ImageWindow's replacing constructor	guarded	421	1	422
 ij.gui.ImageWindow's replacing constructor	partial	397	25	422
 ij.gui.ImageWindow's replacing constructor	sealed	338	84	422
-ij.gui.NonBlockingGenericDialog	name	0	422	422
-ij.gui.NonBlockingGenericDialog	class	422	0	422
-ij.gui.NonBlockingGenericDialog	method	422	0	422
-ij.gui.NonBlockingGenericDialog	guarded	421	1	422
-ij.gui.NonBlockingGenericDialog	partial	400	22	422
-ij.gui.NonBlockingGenericDialog	sealed	333	89	422
 ij.gui.Plot	name	12	410	422
 ij.gui.Plot	class	422	0	422
 ij.gui.Plot	method	422	0	422

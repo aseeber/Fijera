@@ -520,7 +520,21 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # (`ui/plug_in_dialog.py` arrived from #499 while this branch was open) and
     # two that clear it — plus the manager's own line, and the clearing three arrived together
     # because nothing read the field until the row that picks an arm from it.
-    assert callers == ["ij1/image_window.py", "ij1/results_table.py", "ui/editor.py",
+    # **`ij1/non_blocking_generic_dialog.py` is an eighth caller as of
+    # [#536](https://github.com/aseeber/PyFiji/issues/536)**, and it is the **second**
+    # model-side one after `ij1/results_table.py` — but it reaches the door for the reason
+    # every `ui/` caller does, an *activation*: `NonBlockingGenericDialog.windowActivated:99`.
+    # The split this list has been drawing between a model statement and a widget reacting to
+    # an event therefore does not survive contact with ij1's own file, because in ij1 that
+    # method is a `WindowListener` callback on a `java.awt.Dialog` and the dialog is the
+    # model object. `window_activated` takes **no argument** where ij1 takes a `WindowEvent`,
+    # and the reason is the other half of the same statement: `:98`'s `toFront()` is guarded
+    # by `e.getWindow() instanceof ImageWindow` and `GenericDialog.java:123` registers the
+    # dialog as a listener of nothing but itself, so both terms the event would supply feed an
+    # arm that cannot fire. An eighth caller with a **third** guard reading: no guard at all,
+    # like `ij1/results_table.show`, and one that ij1 wrote a guard for and could not reach.
+    assert callers == ["ij1/image_window.py", "ij1/non_blocking_generic_dialog.py",
+                       "ij1/results_table.py", "ui/editor.py",
                        "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
                        "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
