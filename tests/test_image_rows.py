@@ -479,7 +479,20 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # paragraphs above give twice: its sentence says paying the window would not make it
     # faithful. Three consecutive window classes have now been built and this row has been
     # freed by none of them, which is the claim the number beside it is worth keeping for.
-    assert len(on_the_window) == 22
+    # **22 -> 20 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, the entry's
+    # fourth fall — and the **first that is not a window class landing at all**.
+    # `ij.text.TextWindow` and `ij.plugin.frame.Editor` were built two and four tickets ago;
+    # what this ticket builds is the *file* half of each (`TextWindow`'s fourth constructor,
+    # `TextPanel.saveAs` and `Editor.saveAs`), and the two labels it frees — `Text File... `
+    # and `Text...` — are exactly the two whose sentences named something **past** the class.
+    #
+    # **This row is not one of the two**, for the fourth time and now for a sharper reason than
+    # the three paragraphs above give: those said *paying the window would not make it
+    # faithful*, and this landing paid something that is not the window and freed two rows on
+    # the strength of their own sentences. `Show Info...`' sentence names eight collaborators
+    # and none of them is a file; nothing this ticket built is in its path. Four consecutive
+    # falls, three window classes and one pair of methods, and this row has been freed by none.
+    assert len(on_the_window) == 20
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

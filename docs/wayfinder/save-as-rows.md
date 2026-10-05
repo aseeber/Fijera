@@ -246,6 +246,39 @@ otherwise be taken twice — once here and once by whoever builds the class:
 * **The `Overwrite files?` prompt (`:150-161`)** is asked for slice 1 only, and only when not
   in a macro, so the reference's arm could never have reached it.
 
+### What [#528](https://github.com/aseeber/PyFiji/issues/528) settled, and the half of §3 that was wrong
+
+**The row runs.** `ij1/text_panel.py`'s `saveAs`/`save` and `ui/editor.Editor.saveAs`/`save`
+are the two arms the paragraphs above said were *"not a transcription gap"*, and they were
+right about that: what was missing was never a class, it was two methods on classes #483 and
+#495 built. So §3's ruling held for four tickets and is discharged rather than overturned —
+transcribing the `else` alone would still have been a coincidence on the day it was written.
+
+**One clause of the refusal sentence was wrong and is corrected here rather than quietly
+deleted.** It called the two writers *"the same file writing reached from the other class"*.
+They are not the same writing. `TextPanel.saveAs` forks on the panel's `ResultsTable` and
+otherwise writes `println` over the panel's rows, stripping **one** trailing tab per row and
+substituting commas for tabs when the path ends `.csv`; `Editor.saveAs` picks its directory
+from the **title's suffix** (`.txt`/`.ijm` → `Menus.getMacrosPath()`, else `getPlugInsPath()`),
+opens the **four-argument** `SaveDialog`, and writes `newLine()` over a `BufferedReader`
+re-split of `ta.getText()` — which **normalises the text area's line endings whatever it
+held**. One menu row, two file formats, chosen by which window is in front.
+
+**The three captions are three strings and one macro key.** `"Save Table"` (`:1022`),
+`"Save as Text"` (`:1041`) and `"Save As..."` (`Editor.java:1327`) all trim to `save` under
+`Macro.trimKey` (`Macro.java:159-168`), which `Macro.getValue:116` calls first — so a macro
+cannot steer one of this row's arms without steering whichever of the three it lands in, and
+`path=` is the key every committed cell in this file was driven with.
+
+**The divergence that is left is below the row and is ij1's absence rather than this method's.**
+PyFiji's `front_window` is `None` where the reference's was an `ImageWindow`, so `:19` still
+fails on its *first* conjunct. `tests/test_save_as_rows.py` §9 therefore drives the `else`
+**both ways** — with no front window, and with a registered frame of the wrong class — so the
+cell is graded against ij1's premise as well as against this port's.
+
+`docs/wayfinder/text-window.md` §10 is the write-up; §4 there is the table of the two writers
+and §5 the reading of `saveAs`' `try`, which covers the three stream constructors and stops.
+
 ## 6. What is owed next
 
 * **The `downloads` arm**, one line of `System.getProperty("user.home")` plus `File.separator`
@@ -255,7 +288,7 @@ otherwise be taken twice — once here and once by whoever builds the class:
   to `ij1/ij.py` rather than to any row, and it would move three rows and one button at once —
   which is why it wants its own ticket rather than a paragraph in this one. It does **not**
   make `Image Sequence... ` run: `IJ.saveAs` is the next absence.
-* **`ij.text.TextWindow`**, which `Text...` now joins a queue for. `window_manager.set_window`,
+* ~~**`ij.text.TextWindow`**, which `Text...` now joins a queue for.~~ **Paid: #483 built the class and [#528](https://github.com/aseeber/PyFiji/issues/528) the two writers behind this row's arms, so this row runs.** The sentence's other waiters are the reading worth keeping — `window_manager.set_window`,
   `ij1/text_file_reader.py` and the nine `New` rows of
   [#294](https://github.com/aseeber/PyFiji/issues/294) are the other waiters, and
   `WindowManager.setWindow(Frame)`'s extra arm is the write that becomes possible with it.

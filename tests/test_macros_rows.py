@@ -256,7 +256,20 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # ratio tightens again: the departing label joined this entry through a `super(` -- the
     # first `at_super` member to leave since the pair has been counted -- so **both** numbers
     # fall by one and the entry still holds more labels than it holds window constructors.
-    assert len(on_entry) == 22
+    # **22 -> 20 and `at_super` unmoved at 11 with
+    # [#528](https://github.com/aseeber/PyFiji/issues/528)**, which builds no window class at
+    # all: `ij.text.TextWindow`'s fourth constructor, `TextPanel.saveAs` and `Editor.saveAs`,
+    # the *file* half of two classes already here. The two labels that leave —
+    # `File ▸ Import ▸ Text File... ` and `File ▸ Save As ▸ Text...` — joined this entry
+    # through constructor calls rather than through a `super(`, so the narrower count holds
+    # and the ratio widens again.
+    #
+    # That is the #483 reading repeated and generalised: **a label that arrived without a
+    # `super(` departs without one**, now on a landing that built no constructor either. The
+    # signature reads the same backwards and forwards through two very different kinds of
+    # ticket, which is what makes it a property of the sentences rather than of the campaign's
+    # order.
+    assert len(on_entry) == 20
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 11
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
@@ -1065,7 +1078,22 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # tally has had and it is worth one line for being plain: the ratio falls because a
     # module exists, not because anything about recording changed, which is what a
     # denominator is for and what the two previous entries' equal moves made easy to forget.
-    assert (recorder_hits, total) == (60, 266)
+    # **[#528](https://github.com/aseeber/PyFiji/issues/528) moves the numerator alone**
+    # (60/266 -> 62/266), which is the exact inverse of the entry above and the first time
+    # this tally has had one. No module arrives — the ticket adds three methods to two existing
+    # classes and three module functions to files that already parse — and **two modules start
+    # naming the recorder**:
+    #
+    #     ij1/text_panel.py     `saveAs:1064-1071` is three `Recorder.record` arms writing two
+    #                           strings, chosen by whether the panel is the Results window
+    #     ui/editor.py          `saveAs:1340-1341` is a fourth, `record("saveAs", "Text", path)`
+    #
+    # So a denominator that cannot move and a numerator that does is this pin measuring what
+    # it is for: the share of the port that has had to say *ij1 records here and PyFiji has no
+    # recorder*. Every entry above moved it by arriving; this one moves it by **transcribing
+    # deeper into a module that was already here**, which is the only way the ratio can rise
+    # without the port growing.
+    assert (recorder_hits, total) == (62, 266)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1373,7 +1401,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # first -- it names the interpreter twice over `IJ.java:329-330` and has nothing to
     # record -- so the narrowing is this tally's own rule meeting the one kind of module it
     # had not seen rather than a drift in it.
-    assert (before, before_interp) == (50, 37)
+    # **`before` 50 -> 52 with [#528](https://github.com/aseeber/PyFiji/issues/528)**,
+    # `before_interp` holding at 37, so the gap widens back to **15** — wider than #510's 14.
+    # The two are `ij1/text_panel.py` and `ui/editor.py`, which name `Recorder` to say what
+    # `saveAs` would record on each of its arms, and neither has anything to say about an
+    # interpreter for the reason the #510 entry gives about `ij.io`: **writing a file does not
+    # ask whether a macro is running.** That reading now covers the writing side as well as
+    # the reading side, which is the fourth kind of subject it has held for and the first
+    # where the module in question is a *model* rather than an I/O class.
+    assert (before, before_interp) == (52, 37)
     assert recorder_hits > interpreter_hits
 
 

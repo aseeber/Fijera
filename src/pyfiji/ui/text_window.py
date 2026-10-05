@@ -174,6 +174,7 @@ class TextWindow(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         self.table = self._build_table()                        # :85, add("Center", textPanel)
         outer.addWidget(self.table)
+        self.text_panel.parent = self                           # :85, and AWT's getParent()
         # `:86`, `:89` addKeyListener(textPanel) / textPanel.addKeyListener(ij) — AWT routing
         # a key press from the frame to the panel and from the panel to the main window.
         # `ui/main_window` owns the application's shortcuts and Qt delivers to the focused
@@ -213,6 +214,95 @@ class TextWindow(QWidget):
             # `ij1/gui.py` is where the method itself lives.
         # `:131` show() — moved to ui/main_window._build_text_window. See the docstring.
         WindowManager.set_window(self)                          # :132
+
+    @classmethod
+    def from_file(cls, path, width, height, parent=None):
+        """`TextWindow(String path, int width, int height)`, TextWindow.java:141-154 — and it
+        is **not** `create`.
+
+            super("");                                           :142
+            enableEvents(AWTEvent.WINDOW_EVENT_MASK);            :143
+            textPanel = new TextPanel();                         :144
+            textPanel.addKeyListener(IJ.getInstance());          :145
+            add("Center", textPanel);                            :146
+            if (openFile(path)) {                                :147
+                WindowManager.addWindow(this);                   :148
+                setSize(width, height);                          :149
+                show();                                          :150
+                WindowManager.setWindow(this);                   :151
+            } else
+                dispose();                                       :153
+
+        Answers the window, or `None` when `openFile` said false — which is a cancelled
+        chooser and nothing else, because the failed-read arm returns true
+        (`ij1/text_window.open_file`'s contract). A `None` here is `:153`'s `dispose()`, and
+        the Qt object is dropped unregistered exactly as the AWT one is.
+
+        **A classmethod and not a fourth spelling of `__init__`**, which is
+        `ij1/open_dialog.OpenDialog.with_default_dir`'s arrangement for ij1's own overloads
+        and for its reason: the two constructors are not one method with a default, and
+        `ij1/text_window.py`'s §THE FOURTH CONSTRUCTOR IS NOT `create` is nine statements of
+        difference to hide behind an argument's presence. No menu bar, no font, no title fold,
+        no geometry lookup, no `is_results_table`, and a `TextPanel()` with no title.
+
+        **`show()` at `:150` is the one statement moved out**, into
+        `ui/main_window._build_text_window`, for `_create`'s reason — and it is moved from
+        *between* `setSize` and `WindowManager.setWindow`, where `create` has it after both.
+        So the registration pair either side of it is not reordered here either.
+        """
+        self = cls.__new__(cls)
+        QWidget.__init__(self, parent, Qt.Window)
+        self.setWindowTitle("")                                 # :142, super("")
+        #: `:97-104` is not reached, so there is no fold and the field and the widget's title
+        #: are the same string from here on. `openFile` writes both at `:248-249`.
+        self.title = ""
+        # `:143` enableEvents(AWTEvent.WINDOW_EVENT_MASK) — see `_create`.
+        self.text_panel = TextPanel()                           # :144, and no title
+        self.pending_front = False
+        self.pending_state = None
+        #: `:144` builds no `create`, so `isResultsTable` is never evaluated. False rather
+        #: than absent, because `_add_menu_bar`'s census reads it and a window without the
+        #: field would raise where ij1 answers `false`.
+        self.is_results_table = False
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.table = self._build_table()                        # :146, add("Center", ...)
+        outer.addWidget(self.table)
+        self.text_panel.parent = self                           # :146, and AWT's getParent()
+        # `:145` textPanel.addKeyListener(IJ.getInstance()) — AWT routing a key press to the
+        # main window. `_create`'s comment on `:86`/`:89` is the same reading.
+        opened, name = text_window.open_file(self.text_panel, path)      # :147
+        if not opened:                                          # :152
+            self.deleteLater()                                  # :153, dispose()
+            return None
+        if name is not None:                                    # :249
+            self.setWindowTitle(name)
+            self.title = name
+        self._sync_columns(self.table)                          # the load's repaint
+        self._fill(self.table)
+        WindowManager.add_window(self)                          # :148
+        self.resize(width, height)                              # :149
+        # `:150` show() — moved to ui/main_window._build_text_window. See the docstring.
+        WindowManager.set_window(self)                          # :151
+        return self
+
+    def set_title(self, title):
+        """`java.awt.Frame.setTitle(String)` — the widget's title **and** the cached field.
+
+        Two statements for one fact, because `get_title()` reads the field (`:315`'s reason)
+        and `WindowManager.get_non_image_titles` reads `get_title()`. `_create:102-103` makes
+        the same pair inline for the `(Results)` fold; this is the method
+        `TextPanel.saveAs:1032` calls after `ResultsTable.saveAndRename` has renamed the
+        table, which is the one path in this port where a window's title moves after it was
+        registered.
+
+        **It does not move the panel's title.** `TextPanel.saveAs:1034` writes
+        `this.title = title2` itself, one statement later, so the panel's copy is the
+        *caller's* to set — unlike `_create:103`, where the window sets both. ij1's, and the
+        asymmetry is the reason this is not a two-line convenience.
+        """
+        self.setWindowTitle(title)
+        self.title = title
 
     def _build_table(self):
         """`add("Center", textPanel)` (`:85`) — the panel, as a `QTableWidget`.

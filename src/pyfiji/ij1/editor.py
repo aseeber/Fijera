@@ -415,6 +415,51 @@ def set_default_directory(directory):
     _default_dir = add_separator(directory)                       # :1700-1701
 
 
+def is_editor(frame):
+    """`frame instanceof Editor`, TextWriter.java:22 — as a protocol test.
+
+    [#528](https://github.com/aseeber/PyFiji/issues/528), and
+    `text_window.is_text_window`'s shape quoted rather than re-argued: a bare `isinstance`
+    would have to import `ui/`, and `ij1/` does not import `ui/` — that is the direction
+    ADR 0009 fixes and `editor.show_listener` exists to keep.
+
+    **The member is `get_text_area` and it is as narrow as `instanceof`.**
+    `grep -rn "TextArea getTextArea" ij/` finds **one** declaration in the whole tree,
+    `Editor.java:427`; the two near misses are `GenericDialog.getTextArea1` and
+    `getTextArea2` (`:1639`, `:1644`), which are different names on a class no registry holds.
+    So among *frames*, a `getTextArea` is an `Editor` in both languages.
+
+    **It is not `save_as`**, although that is the method the caller is about to use, and the
+    reason is `text_window.is_text_window`'s from the other side: `ij.text.TextWindow`'s panel
+    has a `saveAs` too, so a test on the writer would admit both classes and the two arms of
+    `TextWriter.saveText` would stop being disjoint. The test has to name what the class *is*,
+    not what the caller wants.
+
+    What it admits that `instanceof` would not is a test double, which is the point: the suite
+    builds `ui/editor.Editor` directly and a listener returns it.
+    """
+    return callable(getattr(frame, "get_text_area", None))
+
+
+def set_default_dir(directory):
+    """`defaultDir = ...` — the **plain assignment** `saveAs:1319,1323,1325` makes.
+
+    Not `set_default_directory` above, which is `:1699-1702` and runs `IJ.addSeparator` over
+    its argument first. `Editor.saveAs` writes this one field four times in one method and
+    **only the last of them goes through the setter** (`:1337`), so a path that arrived from
+    `Menus.getMacrosPath()` keeps whatever separator that method ended it with and a path that
+    arrived from a chooser is normalised. Two writers, one field, and the difference is one
+    trailing separator — which is observable the next time `saveAs` runs, because `:1318`
+    compares this string against `Menus.getPlugInsPath()` with `startsWith`.
+
+    A function rather than the bare global for `set_instance`'s reason: the class is in `ui/`
+    and the static is here, so every assignment has to be a name `ui/` may spell, and one
+    function is how the three cannot drift.
+    """
+    global _default_dir
+    _default_dir = directory                                      # :1319, :1323, :1325
+
+
 def default_directory():
     """`defaultDir`, `:95` — read by `saveAs:1317-1325` and by nothing else in ij1.
 
@@ -537,11 +582,16 @@ NOT_TRANSCRIBED = {
     "clipboard": ("the system clipboard's text half: Editor.cut:769-778 and paste:795-813 "
                   "go through java.awt.datatransfer, which ij1/clipboard.py rules on for "
                   "images and which no arm of this port carries for text"),
-    "save": ("ij.io.SaveDialog's editor arm: Editor.saveAs:1315-1344 opens one over "
-             "defaultDir and Editor.save:442-470 writes the text area through a "
-             "BufferedWriter. #482 built the chooser and neither writer is here, which is "
-             "why ij.plugin.TextWriter's File > Save As > Text... still refuses"),
 }
+
+# ~~`"save"`~~ — **removed by [#528](https://github.com/aseeber/PyFiji/issues/528)**, which
+# built both writers. It read *"ij.io.SaveDialog's editor arm: Editor.saveAs:1315-1344 opens
+# one over defaultDir and Editor.save:442-470 writes the text area through a BufferedWriter.
+# #482 built the chooser and neither writer is here, which is why ij.plugin.TextWriter's
+# File > Save As > Text... still refuses"* — and the clause after the full stop is the one
+# worth keeping, because it was the whole reason that row was in the mechanism queue.
+# `ui/editor.Editor.save` and `.save_as` are the two methods; the sentence's own prediction
+# is what #528 discharged.
 
 
 def refuse(key):

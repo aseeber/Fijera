@@ -145,13 +145,13 @@ class MeasurementsWriter:
         **state** — no Results window is up when this row is clicked — and not the port.
 
         Three lines away, and they are the same line twice: both arms end in
-        `TextPanel.saveAs(path)` (`:20`, `:24`), which is one of the eight `TextPanel` methods
-        `ij1/text_panel.py`'s header names and does not build. So paying the window did not pay
-        this row's window arms, and what they wait on now has a name it did not have before.
-        Recorded here rather than raised, because raising would refuse a row that runs: a click
-        with no Results window still reaches `:27-45` and saves the accumulator, which is
-        `command-effects.tsv`'s cell for it. The divergence this leaves is stated in full under
-        the `:17-26` comment in the body.
+        `TextPanel.saveAs(path)` (`:20`, `:24`). ~~*"which is one of the eight `TextPanel`
+        methods `ij1/text_panel.py`'s header names and does not build"*~~ —
+        **[#528](https://github.com/aseeber/PyFiji/issues/528) built it**, so all three of this
+        method's reaches for a `TextPanel` are transcribed and the declared divergence under
+        the `:17-26` comment is discharged rather than narrowed. What still decides the arm is
+        the state: no Results window is up when this row is clicked, here or in the reference,
+        so `:28` is where a click lands and the committed cell does not move.
         * `:27-45` — the accumulator. `ResultsTable.getResultsTable()` is
           `analyzer.get_results_table` (`ResultsTable.java:98-100` is a one-line delegate),
           the `"Results"` frame lookup under it is `window_manager`'s, and the tail is
@@ -162,28 +162,40 @@ class MeasurementsWriter:
         None — ij1's `:1047-1058` does the same — so the accumulator is never absent and the
         `or` has one live operand. `CONTEXT.md`'s twelfth caution: say which half is narrow.
         """
-        from pyfiji.ij1 import analyzer
+        from pyfiji.ij1 import analyzer, text_window
+        from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.window_manager import WindowManager
 
-        # `:17-26` — the two window arms, walked past. A **named absence**
-        # ([#493](https://github.com/aseeber/PyFiji/issues/493)) and no longer a dead branch:
-        # `:18`'s `frame instanceof TextWindow` and `:21`'s `IJ.isResultsWindow()` can both
-        # answer true in this port now, and each arm's body is `TextPanel.saveAs(path)`, which
-        # `ij1/text_panel.py` names among the eight methods it does not build. So with a
-        # Results window up, ij1 saves the *panel's* lines through `:24` and PyFiji falls
-        # through to `:28` and saves the *table* — the same file for a table nothing has
-        # edited in the window, and a different one for a table something has. That is the
-        # whole of the divergence; it is stated rather than guarded because guarding it would
-        # refuse a row whose committed cell runs. A span walked past is declared, not deleted
-        # in silence, and `docs/map/decisions.md` carries it as follow-up work.
+        # `:17-26` — **built by [#528](https://github.com/aseeber/PyFiji/issues/528)**, which
+        # is the ticket that built `TextPanel.saveAs`. This span was a declared walk-past from
+        # #493 until then, and the sentence it was declared under was *"each arm's body is
+        # `TextPanel.saveAs(path)`, which `ij1/text_panel.py` names among the eight methods it
+        # does not build"* — so the divergence it stated (ij1 saves the panel's lines, PyFiji
+        # fell through and saved the table) is gone rather than narrowed. Nothing about this
+        # row's committed cell moves: both arms are false in the suite's state and in the
+        # reference's, and `:28` is still where a click lands.
+        frame = WindowManager.front_window                     # :17
+        if (frame is not None and text_window.is_text_window(frame)    # :18
+                and frame.get_title() != "Log"):
+            tw = frame                                         # :19
+            return tw.get_text_panel().save_as(path)           # :20
+        if IJ.is_results_window():                             # :21
+            tp = IJ.get_text_panel()                           # :22
+            if tp is not None:                                 # :23
+                if not tp.save_as(path):                       # :24
+                    return False                               # :25
+            return True                                        # :46
         rt = analyzer.get_results_table()                      # :28
         if rt.size() == 0:                                     # :29 (`rt==null`: see above)
             # `:30` looks the frame up by title and `:31` asks whether it is a `TextWindow`.
             # `get_frame` is built and answers None with no Results window up, so `:31`'s
             # **first** disjunct is what fires and `:33-36` — the third and last reach for a
-            # `TextPanel` — is unreachable for the same reason as `:19-20` above it.
-            WindowManager.get_frame("Results")                 # :30
-            return False                                       # :31-32
+            # `TextPanel` — is reachable as of #528 and still not taken.
+            frame = WindowManager.get_frame("Results")         # :30
+            if frame is None or not text_window.is_text_window(frame):   # :31
+                return False                                   # :32
+            tw = frame                                         # :34
+            return tw.get_text_panel().save_as(path)           # :35
         if path == "":                                         # :38
             sd = SaveDialog("Save as Text", "Results",          # :39
                             prefs.get(prefs.RESULTS_EXTENSION))

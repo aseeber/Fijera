@@ -41,6 +41,7 @@ file needs are extracted from `build/ij1src` at run time rather than typed.
 from __future__ import annotations
 
 import io
+import os
 import pathlib
 import re
 import sys
@@ -50,7 +51,9 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                         # noqa: E402
 
-from pyfiji.ij1 import executer, prefs, stack_writer, text_writer, writer  # noqa: E402
+from pyfiji.ij1 import (executer, macro, prefs, stack_writer,       # noqa: E402
+                        text_panel, text_writer, writer)
+from pyfiji.ij1.ij import IJ                                        # noqa: E402
 from pyfiji.ij1.ij import NAMED_DIRECTORY_TITLES, get_directory      # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
 from pyfiji.ij1.window_manager import WindowManagerState             # noqa: E402
@@ -83,13 +86,17 @@ def line_of(text, n):
     return text.split("\n")[n - 1]
 
 
-#: The one of the two that still refuses. **This file was written for two rows that were
-#: alike and they came apart at [#500](https://github.com/aseeber/PyFiji/issues/500)**: the
-#: `IJ.getDir("downloads")` arm `Image Sequence... ` stopped on was built, and nothing else
-#: on its measured path was missing, so that row runs and `Text...` does not. Every
-#: assertion about a refusal is keyed on this rather than on `OURS`, so the ones that are
-#: about the *pair* — the labels, the cells, the macro fork — keep both.
-REFUSING = {"Text...": text_writer}
+#: ~~The one of the two that still refuses.~~ **Empty since
+#: [#528](https://github.com/aseeber/PyFiji/issues/528).** This file was written for two rows
+#: that were alike; they came apart at [#500](https://github.com/aseeber/PyFiji/issues/500),
+#: when the `IJ.getDir("downloads")` arm `Image Sequence... ` stopped on was built, and they
+#: came back together two tickets later when `TextPanel.saveAs` and `Editor.saveAs` landed.
+#:
+#: Kept as an empty dict rather than deleted, because every assertion about a refusal is keyed
+#: on it and the next refusing row in this submenu should join a mapping rather than recreate
+#: one. The four tests that walked it are rewritten as the landing — §1b — for #150's rule:
+#: a parametrize over nothing is green and says nothing.
+REFUSING: dict = {}
 
 
 # --------------------------------------------------------------- 1. the two rows are answered
@@ -100,16 +107,7 @@ def test_both_rows_are_registered_and_each_is_answered_by_its_own_module():
     for label, module in REFUSING.items():
         assert executer.MECHANISM_GAPS[label] == module.NOT_TRANSCRIBED_SENTENCE
     assert "Image Sequence... " not in executer.MECHANISM_GAPS
-
-
-@pytest.mark.parametrize("label", sorted(REFUSING))
-def test_a_click_refuses_rather_than_running(label):
-    executer._register_command_modules()
-    factory, arg = executer.COMMANDS[label]
-    assert factory is executer.NeedsMechanism
-    with pytest.raises(NotTranscribed):
-        factory().run(arg)
-    assert not executer.is_built(factory, label)
+    assert "Text..." not in executer.MECHANISM_GAPS, "#528"
 
 
 def test_the_sequence_row_is_registered_as_built():
@@ -126,35 +124,44 @@ def test_the_sequence_row_is_registered_as_built():
     assert not hasattr(stack_writer, "MENU_GAPS")
 
 
-@pytest.mark.parametrize("label", sorted(REFUSING))
-def test_the_class_door_and_the_row_door_say_the_same_sentence(label):
-    """`avi_reader._refuse`'s contract — one raiser, so the two cannot drift apart."""
-    module = REFUSING[label]
+def test_the_text_row_is_registered_as_built_too():
+    """**#528**, and the same three reads as the sibling above.
+
+    `text_writer.BUILT_LABELS` is a one-element tuple equal to `MENU_ROWS`, which is the case
+    where the two can diverge in silence; the `MENU_GAPS` that used to carry this label is
+    gone, and so are `NOT_TRANSCRIBED_SENTENCE` and `_refuse`.
+    """
     executer._register_command_modules()
-    with pytest.raises(NotTranscribed) as through_the_class:
-        module.TextWriter().run("")
-    with pytest.raises(NotTranscribed) as through_the_row:
-        executer.NeedsMechanism().run(executer.MECHANISM_GAPS[label])
-    assert str(through_the_class.value) == str(through_the_row.value)
+    factory, arg = executer.COMMANDS["Text..."]
+    assert factory is text_writer.TextWriter
+    assert arg == text_writer.MENU_ROWS["Text..."] == ""
+    assert executer.is_built(factory, "Text...")
+    assert not hasattr(text_writer, "MENU_GAPS")
+    assert not hasattr(text_writer, "NOT_TRANSCRIBED_SENTENCE")
+    assert not hasattr(text_writer, "_refuse")
 
 
-@pytest.mark.parametrize("label", sorted(REFUSING))
-def test_each_refusal_names_exactly_one_declared_mechanism(label):
-    """The vocabulary is closed and its patterns are disjoint over live refusals, so a
-    sentence matching none makes `--pane mechanism` red and one matching two is ambiguous."""
-    sentence = REFUSING[label].NOT_TRANSCRIBED_SENTENCE
-    matched = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, sentence)]
-    assert len(matched) == 1, matched
+def test_neither_row_ever_cost_a_new_mechanism_name():
+    """**#333's shape, and it survived both rows leaving.**
 
+    Both labels named mechanisms the vocabulary already held — `IJ.getDirectory's unbuilt
+    arms` and `a non-image top-level window` — and both have now been paid without the
+    vocabulary moving in either direction. The second is the interesting one: twenty labels
+    still name it, so the entry stays and this submenu simply stops contributing to it.
 
-def test_the_surviving_row_waits_on_a_name_the_vocabulary_already_had():
-    """**Neither row cost a new mechanism name**, which was #333's shape, and the half of
-    that still standing is `Text...`. Derived by naming it and asserting it is not new,
-    rather than by asserting a count that every future mechanism would have to move."""
-    named = {label: [n for n, p in cs.MECHANISM_NAMES
-                     if re.search(p, REFUSING[label].NOT_TRANSCRIBED_SENTENCE)][0]
-             for label in REFUSING}
-    assert named == {"Text...": "a non-image top-level window"}
+    Asserted by the entry's survival rather than by a count, which is what the deleted
+    `test_the_surviving_row_waits_on_a_name_the_vocabulary_already_had` was doing from the
+    other side.
+    """
+    names = {name for name, _ in cs.MECHANISM_NAMES}
+    assert "a non-image top-level window" in names
+    live = cs.live_refusals()
+    assert "Text..." not in live and "Image Sequence... " not in live
+    still = [label for label, sentence in live.items()
+             if cs.mechanism_named(sentence) == "a non-image top-level window"]
+    assert len(still) == 20, (
+        "the entry keeps its name because twenty other rows still want it; 22 before #528, "
+        "which took `Text File... ` and `Text...`")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():
@@ -427,12 +434,18 @@ def test_where_each_instanceof_subject_lives_in_this_port(name):
     `ij.plugin.frame.Editor`, so **neither** test is statically false any more and §3's ruling
     has no leg of that shape left.
 
-    **The row still refuses, and the reason is now one statement past each of the two.** `:20`
-    is `TextPanel.saveAs` — 68 lines (`TextPanel.java:1010-1077`) ending in a `SaveDialog` and
-    a `ResultsTable.save` fork — and `:24` is `Editor.saveAs` (`Editor.java:1315-1344`), which
-    is the same file writing reached from the other class. So the row that made this entry's
-    mechanism groups stop being a partition is the one label two consecutive window landings
-    could not move, and what it is waiting for turns out to be a *writer* rather than a window.
+    **The row refused for two more tickets, and the reason was one statement past each of the
+    two.** `:20` is `TextPanel.saveAs` — 66 lines (`TextPanel.java:1010-1075`) that fork on a
+    `ResultsTable` — and `:24` is `Editor.saveAs` (`Editor.java:1315-1344`). So the row that
+    made this entry's mechanism groups stop being a partition was the one label two
+    consecutive window landings could not move, and what it was waiting for turned out to be
+    a *writer* rather than a window.
+
+    **[#528](https://github.com/aseeber/PyFiji/issues/528) built both writers and the row
+    runs.** The sentence above called them *"the same file writing reached from the other
+    class"* and that was wrong: the panel writes `println` over its rows with a tab strip and
+    an optional comma substitution, and the editor writes `newLine()` over a re-split of one
+    string. One menu row, two formats. §8 is the landing.
 
     Derived from the tree rather than asserted as a bare absence, which is what made the
     arrival visible: the predecessor of this comment said *"so the day `Editor` lands this
@@ -542,3 +555,298 @@ def test_the_fork_reference_names_the_two_statements_around_the_one_that_stops_u
     sites = fork["File > Save As > Image Sequence... "]["sites"]
     assert "showDialog:203" in sites and "showDialog:186" in sites
     assert "showDialog:189" not in sites
+
+
+# ---------------------------------------------- 9. `Text...` runs, and all three arms do — #528
+
+def test_the_text_row_runs_and_reproduces_its_cell_on_both_specimens(app):
+    """**#150's landing rule**: the row that refused for four tickets now runs, cell asserted.
+
+    `command-effects.tsv:86` is the **`else`** arm — `IJ.error("Save As Text", …)` and a
+    `Macro canceled` — because the reference's front window on both preconditions is an
+    `ImageWindow`, which is neither of the two classes `:19` and `:22` test for. Both of
+    `after_a` and `after_b` are read, because the two agreeing is what makes this an
+    invariant-tier cell.
+
+    `threw=java.lang.RuntimeException: Macro canceled` is `IJ.error`'s abort
+    (`IJ.java:843,852-853`), which this port records as a flag rather than a raise —
+    `ij1/macro.abort`'s standing divergence, the same one `channel_arranger` and five other
+    modules grade their `THREW` cells against.
+    """
+    cell = EFFECTS["File > Save As > Text..."]
+    assert cell["klass"] == "ij.plugin.TextWriter"
+    assert cell["outcome"] == "THREW"
+    assert "Macro canceled" in cell["after_a"] and "Macro canceled" in cell["after_b"]
+
+    IJ.logs.clear()
+    macro.reset_abort()
+    assert WindowManagerState().front_window is None
+    executer.run("Text...")
+    assert IJ.logs == ["<<error>> " + text_writer.ERROR_TITLE + ": "
+                       + text_writer.ERROR_MESSAGE]
+    assert macro.aborted() is True, "the cell's threw= term"
+    macro.reset_abort()
+
+    # And the log line is the cell's own, rendered the way `command-effects.md` renders a
+    # newline inside a `log=` term — ` \n `, with the trailing one the reference records.
+    rendered = cell["after_a"].split("log=", 1)[1].split("; threw=", 1)[0]
+    assert rendered == (text_writer.ERROR_TITLE + ": "
+                        + text_writer.ERROR_MESSAGE.replace("\n", r" \n ") + r" \n ")
+
+
+def test_the_else_is_taken_for_ij1s_reason_as_well_as_for_this_ports(app):
+    """The one divergence left, asserted **both ways** so the cell is graded on both premises.
+
+    ij1 reached `:26` with `frame` non-null and of the wrong class; PyFiji reaches it with
+    `front_window` `None`, because `ij.gui.ImageWindow` does not write that field here. Same
+    statement, two reasons, and nothing in the committed cell can tell them apart — which was
+    `ij1/text_writer.py`'s standing ruling for four tickets and is why the `else` was not
+    transcribed alone.
+
+    So the row is driven a second time with a front window of the **wrong class**, which is
+    ij1's premise exactly: a registered frame that is neither a `TextWindow` nor an `Editor`.
+    `ui/plug_in_frame.PlugInFrame` is the nearest thing this port has to an `ImageWindow` in
+    the registry — it answers `get_title`/`to_front` and neither `get_text_panel` nor
+    `get_text_area`.
+    """
+    from pyfiji.ij1 import editor as ij1_editor
+    from pyfiji.ij1 import text_window
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.plug_in_frame import PlugInFrame
+
+    wrong = PlugInFrame("Not a text window")
+    try:
+        WindowManager.set_window(wrong)
+        assert WindowManager.front_window is wrong, "ij1's premise: non-null"
+        assert text_window.is_text_window(wrong) is False, ":19"
+        assert ij1_editor.is_editor(wrong) is False, ":22"
+        IJ.logs.clear()
+        macro.reset_abort()
+        executer.run("Text...")
+        assert IJ.logs == ["<<error>> " + text_writer.ERROR_TITLE + ": "
+                           + text_writer.ERROR_MESSAGE]
+    finally:
+        macro.reset_abort()
+        wrong.close()
+
+
+def test_the_text_window_arm_writes_the_panels_rows_through_a_print_writer(app, tmp_path):
+    """`:19-21` — `getTextPanel()` then `TextPanel.saveAs("")`, driven with `path=`.
+
+    `TextPanel.save:986-1004` is the writer: the headings line when there is one, then every
+    row with **one** trailing tab stripped, each followed by the platform separator. Both
+    halves are asserted against bytes rather than against a line list, because the separator
+    is the thing a `open(..., "w")` would silently rewrite.
+
+    The chooser's caption on this arm is `"Save as Text"` (`:1041`), and `SaveDialog.is_macro`
+    trims it to the single word `save` — so `path=` is what steers it, which is the key every
+    committed cell in this file was driven with.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    out = tmp_path / "t.txt"
+    win = TextWindow("W", "A\tB", ["1\t2", "3\t4\t"], 400, 450)
+    try:
+        WindowManager.set_window(win)
+        assert text_window.is_text_window(win) is True, ":19"
+        executer.run_with_options("Text...", "path=" + str(out).replace("\\", "/"))
+        sep = os.linesep.encode()
+        assert out.read_bytes() == b"A\tB" + sep + b"1\t2" + sep + b"3\t4" + sep, (
+            ":988-992 the headings, :994-1001 the rows, and :997-998 strips ONE trailing tab")
+        assert win.text_panel.unsaved_lines is False, ":1003"
+        assert win.text_panel.get_selection_start() == -1, ":987's resetSelection"
+        assert win.text_panel.get_line(1) == "3\t4\t", "the strip is the file's, not the row's"
+    finally:
+        win.close()
+
+
+def test_the_csv_suffix_substitutes_every_tab_and_is_live_for_two_statements(app, tmp_path):
+    """`:1057` and `:1059`, and `saveAsCSV` is a field between them.
+
+    `String.replaceAll("\\t", ",")` replaces **every** tab rather than the first, on the
+    headings line as well as on the rows. And the test is lower case only: `:1057` asks
+    `path.endsWith(".csv")` where `ResultsTable.saveAs:1369` asks `.csv` *or* `.CSV`, so the
+    same panel written to `T.CSV` is tab-delimited.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    win = TextWindow("W", "A\tB\tC", ["1\t2\t3"], 400, 450)
+    try:
+        WindowManager.set_window(win)
+        lower = tmp_path / "t.csv"
+        executer.run_with_options("Text...", "path=" + str(lower).replace("\\", "/"))
+        sep = os.linesep.encode()
+        assert lower.read_bytes() == b"A,B,C" + sep + b"1,2,3" + sep
+        assert win.text_panel.save_as_csv is False, ":1059 — live for two statements"
+
+        upper = tmp_path / "T.CSV"
+        executer.run_with_options("Text...", "path=" + str(upper).replace("\\", "/"))
+        assert upper.read_bytes() == b"A\tB\tC" + sep + b"1\t2\t3" + sep, (
+            ":1057 is lower case only, where ResultsTable.saveAs:1369 is not")
+    finally:
+        win.close()
+
+
+def test_an_unopenable_path_is_an_error_and_still_answers_true(app, tmp_path):
+    """`:1048-1052`'s `catch` wraps the three stream constructors and nothing else.
+
+    `IJ.error("Save As>Text", …)` and **`return true`** (`:1054-1055`) — ij1 reports a failure
+    and tells its caller the save succeeded. `save(pw)` and `pw.close()` are *outside* the
+    `try` (`:1058`, `:1060`), which is why `text_panel._PrintWriter` is an object of its own:
+    folding the stream into `save` would make the two failures one.
+
+    Driven at a directory, which is the one path `FileOutputStream` refuses on every platform.
+    """
+    from pyfiji.ij1.text_panel import TextPanel
+
+    (tmp_path / "folder.txt").mkdir()
+    panel = TextPanel("W")
+    panel.set_column_headings("")
+    panel.append_line("one")
+    IJ.logs.clear()
+    assert panel.save_as(str(tmp_path / "folder.txt")) is True, ":1055"
+    assert IJ.logs[0].startswith("<<error>> " + text_panel.OPEN_FAILED_TITLE + ": ")
+    assert panel.unsaved_lines is True, "save(pw) was never reached, so :1003 did not run"
+
+
+def test_the_editor_arm_normalises_the_text_areas_line_endings(app, tmp_path):
+    """`:22-24` — `Editor.saveAs()`, and `Editor.save:442-470` under it.
+
+    The round trip through a `CharArrayReader` is what rewrites the endings: ij1 reads the
+    text area back a line at a time with `BufferedReader.readLine` — which accepts `\\n`,
+    `\\r` and `\\r\\n` and keeps none of them — and writes each line with `bw.newLine()`,
+    the platform's. So **an editor's text is normalised whatever it held**, and a file with no
+    final newline gains one.
+
+    `saveAs` picks the directory from the **title's suffix** (`:1321-1326`) and opens the
+    four-argument `SaveDialog`, whose caption `"Save As..."` trims to `save` like the other
+    two — so one `path=` steers whichever arm the row lands in.
+    """
+    from pyfiji.ij1 import editor as ij1_editor
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.editor import Editor
+
+    out = tmp_path / "Script.ijm"
+    ed = Editor()
+    try:
+        ed.create("Script.ijm", "alpha\r\nbeta\rgamma")
+        WindowManager.set_window(ed)
+        assert ij1_editor.is_editor(ed) is True, ":22"
+        ij1_editor.set_default_dir(str(tmp_path))
+        executer.run_with_options("Text...", "path=" + str(out).replace("\\", "/"))
+        sep = os.linesep.encode()
+        assert out.read_bytes() == b"alpha" + sep + b"beta" + sep + b"gamma" + sep, (
+            ":458-463 — three terminators in, one out, and a final one added")
+        assert ed.path == str(out).replace("\\", "/"), ":1333"
+        assert ed.changes is False, ":1335"
+        assert ed.get_title() == "Script.ijm", ":1336"
+    finally:
+        ed.close()
+
+
+def test_the_editors_default_directory_is_chosen_by_the_titles_suffix(app, tmp_path):
+    """`:1317-1326`, which is three statements and a static this method writes twice.
+
+    A title with no dot gains `.txt` (`:1317`); `.txt`/`.ijm` route to
+    `Menus.getMacrosPath()` and everything else to `getPlugInsPath()` (`:1322-1325`); and a
+    remembered directory is **thrown away** when the title ends `.java` and the directory is
+    not under `plugins/` (`:1318-1320`), so a plugin cannot be saved next to the last macro
+    by accident.
+
+    Asserted through the static rather than through a file, because the static is what the
+    *next* editor reads — `ij1/editor.set_default_dir` against `set_default_directory`, two
+    writers for one field and one trailing separator between them.
+    """
+    from pyfiji.ij1 import editor as ij1_editor
+    from pyfiji.ij1 import menus
+    from pyfiji.ui.editor import Editor
+    from pyfiji.ij1 import save_dialog
+
+    seen = []
+    ed = Editor()
+    try:
+        # `ij1/menus.py` has no setter for these two -- `setup_plugins_and_macros_paths`
+        # computes them from the launch directory -- so the module globals its three
+        # getters read are written directly and `clear_paths()` puts them back. That is
+        # the method this suite already uses to model a fresh JVM.
+        menus._plugins_path = str(tmp_path / "plugins") + os.sep
+        menus._macros_path = str(tmp_path / "macros") + os.sep
+        ij1_editor.set_default_dir(None)
+        save_dialog.show_listener = lambda title, directory, name: (
+            seen.append((title, directory, name)) or None)
+
+        ed.set_window_title("Untitled")
+        ed.save_as()
+        assert seen[-1][0] == "Save As..." and seen[-1][2] == "Untitled.txt", ":1317"
+        assert seen[-1][1] == menus.macros_path(), ":1322-1323"
+
+        ij1_editor.set_default_dir(None)
+        ed.set_window_title("My_Plugin.java")
+        ed.save_as()
+        assert seen[-1][1] == menus.plugins_path(), ":1325"
+
+        # `:1318-1320` — a `.java` title whose remembered directory is not under `plugins/`
+        # has that directory dropped, and `:1321` then picks the plugins path.
+        ij1_editor.set_default_dir(str(tmp_path / "macros") + os.sep)
+        ed.save_as()
+        assert seen[-1][1] == menus.plugins_path(), ":1319 nulled it"
+        assert len(seen) == 3
+    finally:
+        save_dialog.show_listener = None
+        ij1_editor.set_default_dir(None)
+        menus.clear_paths()
+        ed.close()
+
+
+def test_update_class_name_warns_above_the_guard_that_returns(app, capsys):
+    """`:1361-1375` — the message box is *above* the two tests that return.
+
+    So a file saved as `Foo.java` with no underscore gets the warning even when nothing is
+    renamed, and `:1365`'s guard then returns because the old name does not end `.java`. One
+    warning, two guards, in that order.
+
+    `index+13` at `:1373` is `"public class "` spelled as a number twice in one expression,
+    and only the **first** occurrence is renamed.
+    """
+    from pyfiji.ui.editor import Editor, CLASS_DECLARATION
+
+    ed = Editor()
+    try:
+        ed.create("My_Plugin.java",
+                  "public class My_Plugin implements PlugIn {}\n"
+                  "// public class My_Plugin again\n")
+        capsys.readouterr()
+        ed.update_class_name("My_Plugin.java", "Your_Plugin.java")
+        assert capsys.readouterr().out == "", "an underscore, so :1362 does not fire"
+        text = ed.get_text()
+        assert text.startswith(CLASS_DECLARATION + "Your_Plugin implements")
+        assert "// public class My_Plugin again" in text, "only the first, :1370"
+
+        ed.update_class_name("Note.txt", "Nounderscore.java")
+        # `IJ.showMessage` with no `ImageJ` instance is `IJ.java:817`'s `print(msg)` and
+        # writes no log line — `ij1/ij.py`'s own arm, not this method's choice.
+        assert "Plugins without an underscore" in capsys.readouterr().out, (
+            ":1362-1364, above the guard that returns")
+        assert ed.get_text() == text, ":1365 returned — the old name does not end .java"
+    finally:
+        ed.close()
+
+
+def test_the_three_captions_are_three_strings_and_one_macro_key():
+    """`Save Table`, `Save as Text` and `Save As...` all look up `save`.
+
+    `Macro.trimKey` (`Macro.java:159-168`), which `Macro.getValue:116` calls first, cuts a key
+    at its first space and lower-cases it, which `ij1/save_dialog.is_macro`'s docstring
+    records — so a macro
+    cannot steer one of this row's arms without steering whichever of the three it lands in.
+    Derived off `macro.get_value` rather than restated.
+    """
+    options = "path=/tmp/x.txt save=/tmp/y.txt"
+    for caption in (text_panel.SAVE_TABLE_TITLE, text_panel.SAVE_AS_TEXT_TITLE,
+                    "Save As..."):
+        assert macro.get_value(options, caption, None) == "/tmp/y.txt", caption
+    assert macro.get_value(options, "path", None) == "/tmp/x.txt", (
+        "and `path` is the second key every SaveDialog tries, SaveDialog.java:63")

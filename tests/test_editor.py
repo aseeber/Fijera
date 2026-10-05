@@ -763,9 +763,8 @@ def test_startup_macros_is_re_filed_because_its_own_cell_says_which_window_opene
     assert cs.mechanism_named(sentence) == MECHANISM, "the entry, not the class"
 
 
-def test_one_label_stays_under_this_class_and_it_is_the_one_that_names_two():
-    """`Text...` alone, derived off the live table, and the other nine are three different
-    kinds of departure.
+def test_no_label_is_left_under_this_class_and_the_last_one_named_two():
+    """**Nothing**, derived off the live table, and the ten departures are four kinds.
 
     The rule is #483's correction — *a group's size is an upper bound on the fall, and the
     fall is the number of its sentences that name the class and nothing else.* The group was
@@ -780,19 +779,31 @@ def test_one_label_stays_under_this_class_and_it_is_the_one_that_names_two():
         the interpreter. Its old sentence named a class this port now transcribes, which is
         `tests/test_simple_commands.py`'s own ratchet and is what said so.
 
-    The one that stays is `File ▸ Save As ▸ Text...` — `ij.plugin.TextWriter`, whose
+    The one that stayed was `File ▸ Save As ▸ Text...` — `ij.plugin.TextWriter`, whose
     `saveText:19-24` is one three-armed question over `ij.text.TextWindow` and this class.
-    #483 built the first, #495 the second, and the row still refuses because what each arm
-    then calls is `TextPanel.saveAs` and `Editor.saveAs`, and neither writer is here. **The
-    label that made this entry's groups stop being a partition (#333) is the one label two
-    consecutive window landings could not move**, which is the sharpest case #483's rule has.
+    #483 built the first, #495 the second, and the row still refused because what each arm
+    then calls is `TextPanel.saveAs` and `Editor.saveAs`, and neither writer was here. **The
+    label that made this entry's groups stop being a partition (#333) was the one label two
+    consecutive window landings could not move**, which was the sharpest case #483's rule had.
+
+      * **and the tenth runs, at a third landing**:
+        [#528](https://github.com/aseeber/PyFiji/issues/528) built both writers, so the group
+        is empty. It took three tickets because the label named two classes and the work was
+        under *neither* of them — `TextPanel.saveAs` is a method of the panel the first
+        ticket built and `Editor.saveAs` a method of the window the second built, and a
+        sentence that names a class is paid by building the class only when the class is where
+        the row stops. #483's rule, read one level finer: *the fall is the number of sentences
+        that name the class and nothing else*, and this one named two classes and two methods.
+
+    So this assertion inverts, and the inversion is the finding: a group that an entry's own
+    rule bounded at ten lost ten, and the last of them needed a ticket whose subject was
+    neither class.
     """
     live = cs.live_refusals()
     still = sorted(label for label, sentence in live.items() if KLASS in sentence)
-    assert still == ["Text..."]
-    assert "ij.text." + "TextWindow" in live["Text..."]
-    assert cs.mechanism_named(live["Text..."]) == MECHANISM
-    # The one that left the entry, asserted by where it went rather than by absence.
+    assert still == []
+    assert "Text..." not in live, "#528 — the writer behind each arm"
+    # The one that left the entry for another name, asserted by where it went.
     assert cs.mechanism_named(live["Interactive Interpreter..."]) == "ij.macro.Interpreter"
     assert KLASS not in live["Interactive Interpreter..."]
 
@@ -841,11 +852,20 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # ticket, so it is written as a subtraction from the entry's size at raising time rather
     # than as a second literal, and 31 is the figure that would move if somebody re-ran
     # history.
-    assert ranked[MECHANISM] == 22
+    # **20 since [#528](https://github.com/aseeber/PyFiji/issues/528)**, which took two more
+    # of the entry's labels -- `Text File... ` and `Text...` -- and emptied this class's group
+    # with the second of them. So the subtraction below is now this ticket's nine plus #499's
+    # one plus #528's two, which is the same arithmetic written one term longer rather than a
+    # new figure: the entry's size at raising time is still 31 and still the thing that would
+    # move if somebody re-ran history.
+    assert ranked[MECHANISM] == 20
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 9, "the entry, plus #499's one"
+    assert 31 - ranked[MECHANISM] == 11, "the entry, plus #499's one and #528's two"
     group = [label for label, sentence in live.items() if KLASS in sentence]
-    assert 10 - len(group) == 9, "the class's group"
+    # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
+    # ticket's doing* is still right: the tenth left two tickets later and the test for it is
+    # §6, which is where the reading of why it took three landings lives.
+    assert 10 - len(group) == 10, "the class's group, emptied by #528"
     # The one that left the group without leaving the queue at all.
     assert ranked["ij.macro.Interpreter"] == 7
 
@@ -987,7 +1007,21 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # measured install's `plugins/` folder. So a sixth case joins the five above: **a label
     # leaves one name for another that no ticket can discharge**, and a queue of 79 now
     # contains one row waiting on a human rather than on work.
-    assert len(live) == 79
+    # **79 -> 77 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, two rows on
+    # **one** name and the **sixteenth** consecutive landing this class is not in — except
+    # that it is, and that is the entry. `Text...` is one of the two, it names
+    # `ij.plugin.frame.Editor` in its sentence, and §6 above had to invert for it. So the
+    # fifteen-ticket run of *nothing of this class's in any of them* ends here, and it ends
+    # on a ticket whose subject was neither of the two classes the label names.
+    #
+    # **The vocabulary below is flat for the fourth ticket running**, by a fourth route, and
+    # this one is the plainest: nothing retired, nothing re-filed, nothing came apart. The
+    # name `a non-image top-level window` has twenty labels left and keeps its entry because
+    # twenty rows still want it. The three routes above were a name coming apart, a name
+    # retiring with its mechanism still absent, and a name paid with a re-file; this is
+    # **two rows paid out of an entry too big to empty**, which is the case a queue with one
+    # dominant name will produce most often and had somehow not produced yet.
+    assert len(live) == 77
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1146,7 +1180,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # said one sentence through one function, so paying the row deletes the function rather
     # than narrowing it. The exact inverse of the entry above, where a landing *added* a
     # refusal because `clipboard`'s was inside a method that stayed.
-    assert port_barrier.REFUSING_DEFS == 299
+    # **299 -> 297 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, two defs —
+    # `text_file_reader._refuse` and `text_writer._refuse` — against two rows that started
+    # running, and both are the entry above's shape doubled: each module wrote its refusal as
+    # the one-raiser idiom, so each is the **same `def`** `WHOLE_BODY_REFUSALS` loses below.
+    # Derived against the base tree rather than attributed (`left:` those two, `arrived: []`,
+    # `flipped: []`), which is what makes *two rows, two defs* a reading instead of a guess —
+    # the four entries above record landings where the two counts came apart in every other
+    # combination.
+    assert port_barrier.REFUSING_DEFS == 297
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1160,7 +1202,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # to offer one — and it went into the file that already held the two functions. That is
     # this pin's blind spot reached from a third direction, after a new `def` that raises
     # nothing and a module-level door a `(class, method)` join cannot see.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 94
+    # **94 -> 92 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, the **third**
+    # fall and the second in a row — two one-raiser `_refuse`s, the same two `REFUSING_DEFS`
+    # loses above. Two consecutive tickets have now moved this pin down, where it had fallen
+    # twice in its whole history before them, and both falls are the same idiom being paid:
+    # a module whose class door and row door are one function loses the function.
+    #
+    # `MODULES` holds at 266 again, and this time against **no new file of any kind** — three
+    # methods on two existing classes and three module functions in files that already parse.
+    # That is the blind spot's fourth direction and the one that needs no argument: a landing
+    # can add seven `def`s and move a file census by zero.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 92
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1261,7 +1313,25 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # landed. So the down-reading the #517 entry above calls *where "upper bound" stops being
     # a hedge* is available here and points the other way: the bound rose on a row that cannot
     # reach either absence counted against it.
-    assert silent_arms.ROW_EXPOSURE == 172
+    # **172 -> 171 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, the **first
+    # fall** this ledger has recorded — and the row that fell is **neither of the two the
+    # ticket landed**. Derived against the base tree: `rows left: ['Results...']`,
+    # `rows arrived: []`, `undeclared left: ['Results...']`, `declared` unmoved.
+    #
+    # `File ▸ Save As ▸ Results...` has run since #482 and sat in this bound for the whole of
+    # that time, because `ij1/measurements_writer.py` carried a named absence beside a row with
+    # no `MECHANISM_GAPS` entry: the `:17-26` comment declaring `MeasurementsWriter.save`'s two
+    # window arms walked past. #528 built `TextPanel.saveAs` and the span with it, the module
+    # stopped being a named-absence module, and the row left the bound. **The gate found what
+    # it was built to find**, two tickets after the absence was declared, with a row's own
+    # exposure as the evidence.
+    #
+    # **And the ticket's own two rows moved it by nothing.** `Text File... ` and `Text...` both
+    # left `MENU_GAPS` — #527's and #529's shape — but neither module names an absence before
+    # or after, so neither row was ever in this population. A reader with the figures and not
+    # the derivation would have attributed the fall to the wrong rows, which is the sixth way
+    # this ledger has had to say *it does not track the queue*.
+    assert silent_arms.ROW_EXPOSURE == 171
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

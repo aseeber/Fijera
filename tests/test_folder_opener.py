@@ -428,10 +428,18 @@ def test_the_command_is_registered_against_folder_opener(app):
     # — so ij1's twelve split **seven and five** where the paragraph above says six and six,
     # and the loop below is three labels rather than four. Derived here rather than restated:
     # the count in that paragraph is read off this population.
-    from pyfiji.ij1 import raw                                         # noqa: F401
+    #
+    # **And `Text File... ` joined them with
+    # [#528](https://github.com/aseeber/PyFiji/issues/528)**, which built `ij.text.TextWindow`'s
+    # fourth constructor — so ij1's twelve now split **eight and four** and the loop below is
+    # two labels. The paragraph's count is read off this population for that reason: the split
+    # has moved twice since it was written and the sentence has never had to be retyped.
+    from pyfiji.ij1 import raw, text_file_reader                       # noqa: F401
 
     assert executer.COMMANDS["Raw..."] == (raw.Raw, "")
-    for label in ("Text File... ", "TIFF Virtual Stack...", "AVI..."):
+    assert executer.COMMANDS["Text File... "] == (
+        text_file_reader.TextFileReader, "")
+    for label in ("TIFF Virtual Stack...", "AVI..."):
         assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
         assert label in executer.MECHANISM_GAPS, label
     # **Not one row of `File ▸ Import` is `NotBuilt` any more**, which is the whole of what

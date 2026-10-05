@@ -520,7 +520,18 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # wrong class. The entry, the group and the queue all move by **one** here, which is the
     # first landing since #406 where the three populations #495 found moving by three
     # different amounts move by the same one.
-    assert per_name[MECHANISM] == 22
+    # **22 -> 20 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, the entry's
+    # fourth fall and the **first that builds no window class at all**. Two labels leave —
+    # `File > Import > Text File... ` and `File > Save As > Text...` — on the *file* halves of
+    # two classes already here: `ij.text.TextWindow`'s fourth constructor (which does not call
+    # `create`), `TextPanel.saveAs` and `Editor.saveAs`.
+    #
+    # **The entry, both groups and the queue all move by two**, which is #499's shape at twice
+    # the scale and the second landing since #406 where the populations agree. What makes it
+    # agree is the property `WINDOW_CLASSES` below was written to record: each of these two
+    # sentences named something **past** the class it named, so paying that something frees
+    # the label and touches nothing else.
+    assert per_name[MECHANISM] == 20
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -571,7 +582,16 @@ WINDOW_CLASSES = (
     # this port now transcribes. So the group falls by nine, the entry by eight and the queue
     # by seven -- three populations, three numbers, and this is the first landing to move them
     # by three different amounts.
-    ("ij.plugin.frame." + "Editor", 1),
+    # **1 -> 0 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and the group is
+    # **gone from this table**: `Text...` was its last member, and it was the member #483's
+    # corrected rule picked out as the one that would not fall to a window landing. It did not
+    # fall to one. What freed it is `TextPanel.saveAs` and `Editor.saveAs` — two *methods*,
+    # one on the panel #483 built and one on the window #495 built — so the rule holds at a
+    # finer grain than it was stated: a sentence naming two classes and two methods is paid by
+    # the methods, and the classes it names were never the thing in front of the row.
+    #
+    # An entry removed rather than written as `0`, because the assertion below derives this
+    # dict from the live sentences and a `0` would be a key nothing produces.
     ("ij.plugin.frame." + "PlugInFrame", 6),
     # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
     # group here that has ever grown by a label *arriving from another group in this same
@@ -654,14 +674,37 @@ WINDOW_CLASSES = (
     # side (5 labels over 3 windows) and #330's from the row side (6 sentences over 9 rows);
     # this is the first to qualify it from the *arrival* side, which is the direction the
     # prediction was actually about.
-    ("ij.text." + "TextWindow", 4),
+    #
+    # **4 -> 2 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, the group's second
+    # fall and the one the paragraph above predicted the shape of. Of the four, exactly the two
+    # that named something **past** the class leave: `Text File... ` on the fourth constructor
+    # it named by number, and `Text...` on the two `saveAs` methods. `Threads` and
+    # `Show Info...` stay, and they are the two whose sentences say in as many words that
+    # paying the window would not make the row faithful.
+    #
+    # So the corrected rule is now tested in **both** directions by this one group: #483
+    # predicted five and freed the one sentence that named the class and nothing else, and
+    # #528 freed the two whose extra was the thing it built while leaving the two whose extra
+    # it did not touch. The rule's useful half — *the fall is the number of sentences whose
+    # extra you paid* — survives a landing that paid an extra rather than a class.
+    ("ij.text." + "TextWindow", 2),
     ("ij.plugin." + "Text,", 1),
 )
 
-#: The one label whose sentence names two of the seven, and the two it names. A tuple rather
-#: than a bare exemption so that a *second* such label is a finding: the assertion below is
-#: that this is the only one, which is what keeps the groups readable as groups.
-TWO_WINDOWS = ("Text...", ("ij.plugin.frame." + "Editor", "ij.text." + "TextWindow"))
+#: ~~The one label whose sentence names two of the seven, and the two it names.~~ **`None`
+#: since [#528](https://github.com/aseeber/PyFiji/issues/528)**, which freed `Text...`.
+#:
+#: It read `("Text...", ("ij.plugin.frame." + "Editor", "ij.text." + "TextWindow"))`, and it
+#: was the exemption that stopped these groups being a partition of the entry from #333 until
+#: now. **The groups partition again**, for the first time in eleven landings — so the
+#: assertion below goes back to `sum(n) == len(still)` with no `+ 1`, and the `doubled` list
+#: is empty rather than one-long.
+#:
+#: Kept as a name rather than deleted, because the *claim* it carries is what the assertion
+#: tests: a second label naming two window classes is a finding, and the day one arrives it
+#: joins this constant instead of recreating it. `None` is the honest spelling of *there is
+#: no such label today*.
+TWO_WINDOWS = None
 
 
 def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
@@ -725,14 +768,23 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # by seven labels and two have now shrunk it by one each; none of the eight has moved the
     # group the built frame answers, and the one that came closest is this one, which built
     # the *sibling* of that frame.
-    assert len(still) == 22
+    # 22 -> 20 with #528, the entry's fourth fall -- and the six `PlugInFrame` labels this
+    # test is about are unmoved for the **ninth** time running. Six landings grew the entry by
+    # seven labels and three have now shrunk it, by one, one and two; none of the nine has
+    # moved the group the built frame answers. This one is the furthest from it yet: it built
+    # no window class at all, only the file halves of two that were already here.
+    assert len(still) == 20
+    assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." in still
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
     # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
     # see `WINDOW_CLASSES`.
     assert "List Shortcuts" not in still
-    assert {"Threads", "Show Info...", "Text File... ", "Text..."} <= set(still)
+    # **#528 freed the other two**, so the four this line named are two. They are the two whose
+    # sentences say paying the window would not make the row faithful; the two that left are
+    # the two that named something past it.
+    assert {"Threads", "Show Info..."} <= set(still)
     # #356's arrival was `Editor`'s ninth and #495 landed it, so the assertion inverts: the
     # row runs and names no mechanism at all. Kept as the negative for the reason the positive
     # was written -- a group's arrivals and departures should both be readable by name here.
@@ -756,7 +808,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
             doubled.append((label, tuple(sorted(named))))
         for klass in named:
             grouped.setdefault(klass, []).append(label)
-    assert doubled == [TWO_WINDOWS], doubled
+    assert doubled == ([] if TWO_WINDOWS is None else [TWO_WINDOWS]), doubled
     assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
     # 31 labels, 32 memberships -- the one-label difference is still `TWO_WINDOWS` and
     # nothing else, which #483 is the sharpest test of yet: the label it did **not** free out
@@ -769,7 +821,14 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # 22 labels, 23 memberships -- `TWO_WINDOWS` for the third landing running, and #499 is
     # the first of the three that could not have moved it: the label it freed is in neither of
     # the two groups `Text...` names.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 23
+    # 20 labels, 20 memberships -- **the groups partition the entry again**, for the first
+    # time since #333 put `Text...` in two of them. #528 freed that label, so the exemption
+    # `TWO_WINDOWS` carried is `None` and the `+ 1` that stood here for eleven landings is
+    # gone. Read with the three entries above: the one-label difference survived #483, #495
+    # and #499 because each of them freed a label out of a group `Text...` was *also* in or
+    # out of one it was not, and it ends here because the ticket that paid it paid the
+    # methods under both of its classes at once.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 20
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
         "the frame this ticket built answers six of the entry -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 6, (

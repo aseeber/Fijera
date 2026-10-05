@@ -24,6 +24,7 @@ WHAT EACH SECTION GRADES
 """
 from __future__ import annotations
 
+import ast
 import io
 import pathlib
 import sys
@@ -66,7 +67,10 @@ OWNED = {
     # it. §8 is its cell.
     "Raw...": (raw_module, "runs"),                               # import02
     "Text Image... ": (text_reader, "runs"),                      # import04
-    "Text File... ": (text_file_reader, "refuses"),               # import05
+    # **`Text File... ` ran at [#528](https://github.com/aseeber/PyFiji/issues/528)**, which
+    # built `ij.text.TextWindow`'s **fourth** constructor — the one that does not call
+    # `create` — with `openFile` and `load` under it. §9 is its cell.
+    "Text File... ": (text_file_reader, "runs"),                  # import05
     "Stack From List...": (list_virtual_stack, "runs"),           # import09
     "TIFF Virtual Stack...": (file_info_virtual_stack, "refuses"),  # import10
     "AVI...": (avi_reader, "refuses"),                            # import11
@@ -458,7 +462,13 @@ def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_ow
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_m, outcome) in OWNED.items() if outcome == "refuses"}
     assert named == {
-        "Text File... ": "a non-image top-level window",
+        #: ~~`Text File... `: `a non-image top-level window`~~ — **ran at
+        #: [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the row whose
+        #: departure finally costs this dict its *shared* name: the entry it named has twenty
+        #: labels left across the tree and none of them is in this submenu, so the
+        #: `elsewhere` assertion below now subtracts a set of two from a set of two.
+        #: #331's no-new-vocabulary claim is unaffected — the name is still not this
+        #: submenu's — but the submenu no longer contributes a row to it.
         #: **`ij.io.FileOpener` until #510, and the move is upwards.** That ticket built the
         #: class, so `:115-116` would run; what the walk reaches first is `init`'s
         #: `TiffDecoder.getTiffInfo` at `:78-82`, which this module's own docstring had said
@@ -490,9 +500,16 @@ def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_ow
         "#507 is where the first became so and #510 the second")
 
 
-@pytest.mark.parametrize("label", ["Text File... ", "TIFF Virtual Stack..."])
+@pytest.mark.parametrize("label", ["TIFF Virtual Stack..."])
 def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
     """The class door and the row door, which `_refuse` exists to keep identical.
+
+    **`Text File... ` was the second and left this list at
+    [#528](https://github.com/aseeber/PyFiji/issues/528)**, because its row runs: there is no
+    `_refuse` and no `NOT_TRANSCRIBED_SENTENCE` left in `ij1/text_file_reader.py` at all. One
+    label is left, which makes this a parametrize over one — kept parametrized rather than
+    inlined so that the next refusing row in this submenu joins a list instead of recreating
+    it, which is the shape #500 left behind when `AVI...` departed.
 
     **`AVI...` was the fourth and left this list at
     [#500](https://github.com/aseeber/PyFiji/issues/500)**, because its two doors stopped
@@ -776,3 +793,238 @@ def test_the_four_column_and_header_variants_are_cropped_the_way_ij1_crops_them(
     fi2 = FileInfo(directory=str(tmp_path) + "/", file_name="r.lut",
                    palette=np.zeros((SIZE, 3), dtype=np.uint8))
     assert lut_loader.LutLoader()._open_text_lut(fi2) == 0
+
+
+# ===========================================================================
+# 9. `Text File... `, and the constructor that is not `create` — #528
+# ===========================================================================
+
+def test_the_text_file_rows_cell_is_one_window_and_both_specimens_agree():
+    """`docs/wayfinder/command-effects.tsv:52`, read rather than retyped.
+
+    Both specimens are read, because the two agreeing is what makes this an invariant-tier
+    cell. The `Results` half of `wins=` cannot be reproduced — it is an `ij.text.TextWindow`
+    this port's `ResultsTable.show` still refuses — so the **delta** is derived off the
+    reference's own `obs` term and that is what the row is graded against, which is
+    `tests/test_text_window.py` §6's arrangement for the same reason.
+
+    The gained title is `o.tif`, which is the harness's own specimen read **as text**: the
+    file is a 224-byte TIFF and the window's title is the file's name, because
+    `openFile:248-249` titles the window from the chooser's answer and not from the content.
+    """
+    row = ROWS["Text File... "]
+    assert row["klass"] == "ij.plugin.TextFileReader"
+    assert row["arg"] == ""
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == "wins=Results|o.tif"
+    assert row["obs_a"] == row["obs_b"] == "wins=Results>Results|o.tif"
+
+    before, after = row["obs_a"][len("wins="):].split(">")
+    gained = [title for title in after.split("|") if title not in before.split("|")]
+    assert gained == ["o.tif"]
+
+
+def test_the_text_file_row_runs_and_leaves_the_window_the_reference_recorded(app, tmp_path):
+    """**#150's landing rule**: a row that refused before #528 now runs, cell asserted.
+
+    Driven through `executer.run_with_options` with the harness's own option string, because
+    `TextWindow.openFile:231` opens an `ij.io.OpenDialog` and a chooser on somebody's screen
+    is not a thing a 419-row sweep can drive — `OpenDialog.java:38-41`'s macro arm is the only
+    reason this cell exists at all. The key is `path`, which is the *second* of the two the
+    constructor tries: the first is the dialog's own title, `Open Text File...`, trimmed by
+    `Macro.getValue` to the single word `open`.
+
+    The listener is the application's seam with the `show()` taken out, which is what
+    `ui/main_window._build_text_window` does for `tests/conftest.py`'s reason.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    path = o_tif(tmp_path)
+    built = []
+
+    def listener(p, width, height):
+        win = TextWindow.from_file(p, width, height)
+        built.append(win)
+        return win
+
+    text_window.file_show_listener = listener
+    try:
+        assert WindowManager.get_non_image_titles() == ()
+        executer.run_with_options("Text File... ", "path=" + str(path).replace("\\", "/"))
+        assert list(WindowManager.get_non_image_titles()) == ["o.tif"]
+        assert len(built) == 1 and built[0] is not None
+        win = built[0]
+        assert (win.width(), win.height()) == (text_file_reader.WINDOW_WIDTH,
+                                               text_file_reader.WINDOW_HEIGHT)
+        assert win.get_title() == "o.tif", "openFile:249, and the panel's too"
+        assert win.text_panel.title == "o.tif"                     # :248
+    finally:
+        for win in built:
+            if win is not None:
+                win.close()
+
+
+def test_the_fourth_constructor_is_not_create_and_nine_statements_say_so(app, tmp_path):
+    """The ticket's finding, asserted against `create`'s window rather than described.
+
+    `TextWindow.java:141-154` does not call `create` (`:82-133`), so the window this row opens
+    has **no menu bar**, no font pass, no `(Results)` title fold, no remembered-geometry
+    lookup and a `TextPanel()` with no title. The sharpest of those is the first:
+    `File ▸ Save As...` is on every other `TextWindow` in ij1 and is not on this one, which is
+    the row one submenu away being unreachable from the keyboard of the window this row opens.
+
+    Asserted as a **difference** between two windows of one class rather than as a list of
+    absences, because a list of absences cannot tell a constructor that skipped `create` from
+    a port that never built those statements.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    path = o_tif(tmp_path)
+    created = TextWindow("Everything (Results)", "", None, 400, 450)
+    from_file = TextWindow.from_file(str(path), 400, 450)
+    try:
+        # `create:97-104` folds the title and `:141-154` has no such statement.
+        assert created.get_title() == "Everything "
+        assert created.is_results_table is True
+        assert from_file.is_results_table is False, ":144, and no create to ask"
+        # `TextPanel(title)` against `TextPanel()` — `TextPanel.java:91`'s Results popup test
+        # is made on the constructor's argument, which the fourth constructor does not pass.
+        assert created.text_panel.results_popup is True
+        assert from_file.text_panel.results_popup is False
+        # The panel was added to both, which is `add("Center", textPanel)` at `:85` and `:146`
+        # and is what makes `TextPanel.getTextWindow()` answer.
+        assert created.text_panel.get_text_window() is created
+        assert from_file.text_panel.get_text_window() is from_file
+        # And `create`'s four statements this constructor skips, derived off the **calls** it
+        # makes rather than off its text — a prose mention of `_add_menu_bar` in its own
+        # docstring is not a call, and a grep cannot tell the two apart.
+        source = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ui"
+                  / "text_window.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        bodies = {node.name: node for node in ast.walk(tree)
+                  if isinstance(node, ast.FunctionDef)}
+
+        def called(name):
+            return {node.func.attr for node in ast.walk(bodies[name])
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
+
+        skipped = {"_add_menu_bar", "_set_font", "is_results_title", "remembered_geometry"}
+        assert skipped <= called("_create"), "create makes all four"
+        assert skipped & called("from_file") == set(), ":141-154 makes none of them"
+    finally:
+        created.close()
+        from_file.close()
+
+
+def test_read_line_knows_three_terminators_where_splitlines_knows_eleven(app, tmp_path):
+    """`java.io.BufferedReader.readLine()` against `str.splitlines()`, on the harness's file.
+
+    The javadoc terminates a line on `\\n`, `\\r` or `\\r\\n` and nothing else. Python adds
+    eight more, and **this row is the one place in the port pointed at an arbitrary file** —
+    the reference cell's specimen is a TIFF, whose bytes carry `\\x0b` and `\\x0c` in quantity.
+    So the difference is measured on the very file the cell was taken with rather than on a
+    fixture chosen to show it.
+    """
+    from pyfiji.ij1 import text_window
+
+    path = o_tif(tmp_path)
+    text = path.read_bytes().decode(text_window.PLATFORM_CHARSET, errors="replace")
+    java = text_window.read_lines(text)
+    python = text.splitlines()
+    assert len(java) < len(python), "the specimen itself separates the two"
+    # And the three it does know, spelled out — including that a trailing terminator makes no
+    # final line, because `readLine()` answers null at end-of-file rather than `""`.
+    assert text_window.read_lines("a\r\nb\rc\nd") == ["a", "b", "c", "d"]
+    assert text_window.read_lines("a\n") == ["a"]
+    assert text_window.read_lines("a") == ["a"]
+    assert text_window.read_lines("") == []
+    assert text_window.read_lines("\n\n") == ["", ""]
+    # The eight Python knows and Java does not, as one line that stays one row.
+    assert text_window.read_lines("a\x0bb\x0cc\x1cd\x1de\x1ef\x85g h i") == [
+        "a\x0bb\x0cc\x1cd\x1de\x1ef\x85g h i"]
+    assert len("a\x0bb\x0cc\x1cd\x1de\x1ef\x85g h i".splitlines()) == 9
+
+
+def test_a_file_that_cannot_be_read_leaves_a_window_titled_with_the_empty_string(app,
+                                                                                 tmp_path):
+    """`openFile`'s middle exit — `:243-246`, which returns **true**.
+
+    `textPanel.setTitle(name)` and `setTitle(name)` are `:248-249`, *below* the `catch`, so an
+    unreadable file leaves the window up and still titled `""` — one entry in
+    `WindowManager.getNonImageTitles()` whose title is the empty string. The `IJ.error` is the
+    one-argument overload (`IJ.java:823-829`), which aborts a running macro after logging.
+
+    Driven at a directory, because a directory is the one path a `read_bytes` refuses on every
+    platform and a chooser could really hand over.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    (tmp_path / "folder.txt").mkdir()
+    IJ.logs.clear()
+    win = TextWindow.from_file(str(tmp_path / "folder.txt"), 400, 450)
+    try:
+        assert win is not None, ":245 returns true, so :153's dispose is not reached"
+        assert win.get_title() == "", ":249 is below the catch"
+        assert list(WindowManager.get_non_image_titles()) == [""]
+        assert win.text_panel.get_line_count() == 0
+        assert any("<<error>>" in line for line in IJ.logs), ":244"
+        assert macro.aborted() is True, "IJ.error(String) aborts, IJ.java:823-829"
+    finally:
+        macro.reset_abort()
+        win.close()
+
+
+def test_a_cancelled_chooser_disposes_the_window_and_registers_nothing(app):
+    """`:152-153`'s `else dispose()`, which is the one factory in the tree answering `None`.
+
+    A cancel is `OpenDialog`'s `name` staying null (`openFile:234`), which needs the chooser
+    arm rather than the macro one — `OpenDialog.java:46`'s `path==null||path.equals("")` —
+    so the row is driven with an options string that carries **no** `path=`, and the chooser
+    itself is a listener that answers `None`. That is `open_dialog.show_listener`'s own
+    cancel contract (`OpenDialog.java:182`, `getFile()` was null) rather than a double.
+    """
+    from pyfiji.ij1 import open_dialog, text_window
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.file_show_listener = lambda p, w, h: TextWindow.from_file(p, w, h)
+    open_dialog.show_listener = lambda title, path, name: None
+    try:
+        executer.run_with_options("Text File... ", "nothing=1")
+    finally:
+        open_dialog.show_listener = None
+    assert WindowManager.get_non_image_titles() == (), (
+        "the window was built and disposed, so nothing is registered")
+
+
+def test_a_row_reaching_the_file_window_with_no_listener_says_so_rather_than_refusing(app):
+    """`text_window.open_file_window`'s `RuntimeError`, and it is **not** a `NotTranscribed`.
+
+    `open_window`'s ruling quoted rather than re-argued: a caller that reached a window with no
+    way to open one is a wiring fault in the application, not a shortfall in the port, so
+    filing it as the second would put a running row back in the mechanism queue on a machine
+    that merely forgot to build a window.
+
+    Both doors are asserted, because they answer differently: the class door raises, and the
+    *click* does not — `Executer.run`'s `catch (Throwable)` catches everything that is not a
+    `NotTranscribed` and logs it.
+    """
+    from pyfiji.ij1 import text_window
+
+    assert text_window.file_show_listener is None
+    with pytest.raises(RuntimeError) as raised:
+        text_file_reader.TextFileReader().run("")
+    assert "file_show_listener is unset" in str(raised.value)
+
+    logged_lines = []
+    IJ.log_listener = logged_lines.append
+    try:
+        executer.run("Text File... ")
+    finally:
+        IJ.log_listener = None
+    assert any("file_show_listener is unset" in line for line in logged_lines)

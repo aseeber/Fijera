@@ -674,16 +674,27 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
     group's members wait on *nothing but* the class they name, and four of these five had
     already written down in their own refusal that they do not.
 
-    Derived from the live refusals rather than named, so the four are read out of what a user
+    Derived from the live refusals rather than named, so the two are read out of what a user
     would be shown. `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` carries the corrected
     prediction beside the count it moved.
+
+    **[#528](https://github.com/aseeber/PyFiji/issues/528) took the group from four to two**,
+    and it is the first fall here that the paragraph above *predicts* rather than corrects:
+    the two that left — `Text File... ` and `Text...` — are exactly the two whose sentences
+    named something **past** this class rather than beside it (the fourth constructor, and the
+    two `saveAs` methods below the `instanceof`), so paying what their own sentence named is
+    what freed them. `Threads` and `Show Info...` name collaborators that are not this class's
+    at all, which is why they are still here.
     """
     live = cs.live_refusals()
     named = sorted(label for label, sentence in live.items()
                    if KLASS in sentence and cs.mechanism_named(sentence) == MECHANISM)
     assert LABEL not in named, "the row this ticket freed"
-    assert named == ["Show Info...", "Text File... ", "Text...", "Threads"]
-    assert len(named) == 4
+    assert named == ["Show Info...", "Threads"]
+    assert len(named) == 2
+    # The two #528 freed, which this file's §6 used to count among the four.
+    assert "Text File... " not in live
+    assert "Text..." not in live
 
     # **An eighth label named the class and was not in this group**, which is why the filter
     # above is on the mechanism as well as on the class: `Plugins ▸ Shortcuts ▸ List Commands`
@@ -706,8 +717,6 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
     # class — which is the property that made the prediction wrong and is the one to keep.
     assert "java.lang.ThreadGroup" in live["Threads"]
     assert "eight collaborators" in live["Show Info..."]
-    assert "FOURTH" in live["Text File... "]
-    assert "ij.plugin.frame.Editor" in live["Text..."]
 
     # And all four still name the entry, so the vocabulary is unmoved — the name dies only
     # when its last live refusal leaves.
@@ -725,6 +734,12 @@ def test_the_freed_row_is_the_only_one_of_the_five_whose_content_had_a_reference
     `Text File... `' text is whatever file a user picks, and `Text...` writes rather than
     draws. So this is the one of the five that paying the window makes green **line by line**
     rather than by its title.
+
+    The last two of those clauses are now the account of two rows that *run*
+    ([#528](https://github.com/aseeber/PyFiji/issues/528)) and they are still the reason
+    neither is graded this way: `tests/test_text_writer.py` grades bytes against ij1's writers
+    and `tests/test_text_file_reader.py` grades a window title, and neither is a committed
+    line-by-line reference. A row running is not a row with a reference.
     """
     reference = ROOT / "docs" / "wayfinder" / "command-lister-reference.tsv"
     assert reference.exists()
@@ -1215,13 +1230,43 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the ordinary candidate-not-verdict shape every entry above records. `built` is unmoved at
     # 732 beside them, which is the pair working: a landing that makes a row run can add two
     # methods to this column and none to the other.
-    assert census["refuses"] == 756, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **756 -> 757 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, +1, and the
+    # arithmetic is `+2 -1` — derived against the base tree the way the two entries above
+    # were: `arrived: [TextPanel.save (refuses), TextPanel.save_as (refuses),
+    # TextPanel.get_text_window (unresolved)]`, `left: []`,
+    # `moved: [TextFileReader.run refuses -> built]`.
+    #
+    # **The two arrivals refuse for a reason that is neither a gap nor the name fallback**,
+    # which is a third shape this column has not recorded before. `TextPanel.save_as` opens a
+    # `SaveDialog`, and `save_dialog._save` raises `NotTranscribed` when no `ui/` listener is
+    # installed — so the walk is right that a raise is reachable, and the raise is the
+    # *application* not being wired rather than ij1 not being transcribed. Every arm of the
+    # method is built; `TextPanel.save` inherits the reading one call down because `save_as`
+    # is its only caller here. That is the same `RuntimeError`-versus-`NotTranscribed`
+    # distinction `text_window.open_window` draws, read by an instrument that does not draw it.
+    #
+    # **The one departure is the landing.** `TextFileReader.run` was a whole-body refusal and
+    # is now one statement, so it crosses to `built` — and `TextWriter.save_text`, the other
+    # row this ticket landed, **does not cross**, because its true arm reaches
+    # `TextPanel.save_as` above. One commit, two rows that run, and this census can see one of
+    # them: the pair below is where the second shows up, and it shows up as nothing at all.
+    assert census["refuses"] == 757, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
-                                      "752 at #515, 754 at #527 and 756 at #529")
-    assert census["unresolved"] == 4, "unmoved by all nine landings"
+                                      "752 at #515, 754 at #527, 756 at #529 and 757 at #528")
+    # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
+    # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
+    # that used to stand here said so.
+    #
+    # The one method is `TextPanel.get_text_window`, and what makes it unresolved is the
+    # module-function blind spot every entry above records, reached from a new direction: its
+    # only call is `text_window.is_text_window`, a **module function** where ij1 has
+    # `instanceof`, so the walk can neither reach a raise through it nor rule one out. A
+    # method whose whole body is one call into a module this census cannot key on is neither
+    # `built` nor `refuses` — which is the honest answer and is why the column exists.
+    assert census["unresolved"] == 5, "4 from #375 to #529, and #528 is the first move"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair
@@ -1302,21 +1347,47 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # method and a static, the third a real method of a class ij1 has, so only the third is
     # even a candidate. This census is keyed on `(class, method)`; a port that models a class
     # member as a module function is invisible to it going in.
-    assert census["built"] == 732, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **732 -> 733 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, `+1`, and the
+    # one method is `TextFileReader.run` — the flip the `refuses` entry above records from the
+    # other side, a whole-body refusal that became `text_window.open_file_window(arg, 400, 450)`.
+    #
+    # **The ticket's other six methods are all invisible here or on the far side**, and the
+    # split is worth reading because it is not the blind spot for once. `TextPanel.save`,
+    # `save_as` and `get_text_window` are real methods of a class ij1 has and went to
+    # `refuses`/`unresolved`; `Editor.save`, `saveAs` and `updateClassName` are real methods
+    # of a class ij1 has and are **already in `refuses`** through the seven arms
+    # `ij1/editor.NOT_TRANSCRIBED` still names, so building three of them moved nothing. Only
+    # `text_window.open_file`, `load` and `read_lines` are module functions, and only because
+    # ij1 has them on a window this port splits in two. A landing that made two rows run moves
+    # this figure by one.
+    assert census["built"] == 733, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
-                                    "and 732 at #525")
+                                    "732 at #525, and 733 at #528")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
     assert table[("ResultsTable", "get_row_as_string")] == "refuses", (
         "the call that flipped `show`, and it refused before this ticket")
-    # The 24 this class contributes, every one of them built.
-    mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
-            if c in ("TextPanel", "TextWindow")]
-    assert {v for _, _, v in mine} == {"built"}
-    assert len(mine) == 24
+    # The 24 this class contributed, every one of them built — **and 27 as of
+    # [#528](https://github.com/aseeber/PyFiji/issues/528), of which three are not.**
+    #
+    # The `{"built"}` the line below used to assert was a property of a ticket that built a
+    # *model* and nothing that opens a file. All three new methods write or read one, and each
+    # lands outside `built` for its own reason: `save` and `save_as` because the walk finds
+    # `save_dialog._save`'s `NotTranscribed` behind the chooser — the application not being
+    # wired, not a gap — and `get_text_window` because its only call is a module function the
+    # census cannot key on. The pin is therefore the **composition** rather than the set, which
+    # is what a reader can tell from being deleted.
+    mine = {(c, m): v for c, m, v in pb.transcribed_methods()
+            if c in ("TextPanel", "TextWindow")}
+    assert len(mine) == 27
+    assert sorted(m for (_, m), v in mine.items() if v != "built") == [
+        "get_text_window", "save", "save_as"]
+    assert mine[("TextPanel", "save")] == "refuses"
+    assert mine[("TextPanel", "save_as")] == "refuses"
+    assert mine[("TextPanel", "get_text_window")] == "unresolved"
 
     # And `mechanism-reach.tsv` was byte-identical to its pre-#483 self, which is the other
     # half of *"moves nothing else"* and the thing the flattened draft destroyed.

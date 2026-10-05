@@ -1580,9 +1580,16 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # [#510](https://github.com/aseeber/PyFiji/issues/510)**, this set's fifth departure
         # and the second of `Stack` + `Editor.convertStackToImages`' kind: the row runs, so
         # the sentence that named it is gone and there is nothing for the entry to name.
-        # `Text` + `FileReader.run` stays, and the pair is worth reading apart — they
+        # `Text` + `FileReader.run` stayed, and the pair was worth reading apart — they
         # arrived together at #331 as *"the first entries here that are a method of the very
         # class the sentence is about"*, and only one of them was waiting on a class.
+        #
+        # **And it left two tickets later, with
+        # [#528](https://github.com/aseeber/PyFiji/issues/528), for the identical reason
+        # `Raw.run` did**: the row runs. So the pair that arrived together and was read apart
+        # leaves together after all, by the same route and nineteen tickets apart — which is
+        # the strongest case this set has that *the first entries here that are a method of
+        # the very class the sentence is about* was a shape rather than a coincidence of #331.
         #
         # **Two arrived in its place and both are the same shape it left under**, which is
         # why the set grew by one over a ticket that ran two rows:
@@ -1601,7 +1608,6 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         #     the method was built by the landing and the name was incidental; here the
         #     sentence's whole job is to point past a class the same commit finished.
         "FileInfoVirtualStack." + "init", "ij.io." + "FileOpener",
-        "Text" + "FileReader.run",
         # #388's two -- see the docstring. The second is named by the commit that built it.
         # ~~`Stack` + `Editor.convertStackToImages`~~ **left with
         # [#501](https://github.com/aseeber/PyFiji/issues/501)**, which is this set's **fourth**
@@ -1803,7 +1809,17 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # one class in one sentence contributes two members. `ij.text.` + `TextWindow` did
             # not do this at #483, because that sentence named the class alone; what makes the
             # difference is naming a *method* of a built class beside its dotted name.
-            "ij.plugin.frame." + "Editor", "Edi" + "tor",
+            #
+            # **And the pair came apart at
+            # [#528](https://github.com/aseeber/PyFiji/issues/528), which is the reading that
+            # makes the paragraph above checkable.** ~~`ij.plugin.frame.` + `Editor`~~ left
+            # with `Text...`'s sentence; `Edi` + `tor` **stays**, on
+            # `ij1/simple_commands.py`'s `Startup Macros...` and
+            # `Interactive Interpreter...`. So the two members one sentence contributed were
+            # never one fact: the dotted spelling belonged to the sentence that named a method
+            # beside it and the bare one belongs to two other sentences entirely, and only a
+            # landing that deleted the first sentence could separate them.
+            "Edi" + "tor",
             # **#315's one, from a two-row ticket, and it is the shape #356 opened three
             # entries up: a class named in a refusal sentence because it WORKS.**
             # `Help ▸ About ImageJ...` names `Text` + `Roi` to say where it stops --
@@ -1838,7 +1854,16 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # the same blindness `Screen` + `Grabber.capture_screen` shows `port_barrier` one
             # tool over -- a predicate over `def`s cannot see the shape of the Java -- and it is
             # the first time this set has had both halves of it on the same commit.
-            "Text" + "Writer.saveText",
+            #
+            # **GONE with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and the
+            # asymmetry this entry was written about survives it reversed: `Stack` +
+            # `Writer.showDialog:189` never landed here and never left, and this one landed
+            # because `ij1/text_writer.py` had a `save_text` def and left because the same def
+            # stopped refusing. So a predicate over `def`s saw this row arrive and depart and
+            # saw its sibling do neither, across two landings and seven tickets — the blindness
+            # the entry names is stable rather than accidental, which is the only way to tell a
+            # blind spot from a miss.
+
             # **#336's one, and it is the first entry here whose sentence names a method in
             # order to say which of *four* statements of that method it means.** `Stack` +
             # `Inserter.run` writes `IJ.showMessage` four times with one title, and the cell
@@ -1925,8 +1950,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # port has had since #61 in order to say which of the class's four constructors
             # the row is waiting on. Dropping it would leave the sentence claiming a class is
             # absent that is not.
-            "Text" + "Panel", "Text" + "Window", "ij.text." + "TextWindow",
-            "ij.io." + "OpenDialog",
+            #
+            # **Two of the four LEFT with
+            # [#528](https://github.com/aseeber/PyFiji/issues/528)** — derived against the base
+            # tree, which says this commit is `left: [TextFileReader.run, TextPanel,
+            # TextWriter.saveText, ij.io.OpenDialog, ij.plugin.frame.Editor]`, `arrived: []`,
+            # 67 -> 62. ~~`Text` + `Panel`~~ and ~~`ij.io.` + `OpenDialog`~~ were named by the
+            # two sentences that ticket paid, and both are the **cleanest** form of this set's
+            # own departure rule: a sentence naming a class PyFiji *has*, in order to say which
+            # of its members the row is waiting on, goes the moment the member lands.
+            #
+            # `Text` + `Window` and `ij.text.` + `TextWindow` **stay**, on `Threads`' and
+            # `Show Info...`' sentences — which is the paragraph above being tested from the
+            # other side. Four sentences named this class at #483 and two of them named
+            # something *past* it; the two that did are the two that left, and the group the
+            # class census and the mechanism census agree on is smaller by exactly those two.
+            "Text" + "Window", "ij.text." + "TextWindow",
             # **#449's eleven, and it is the largest arrival this set has ever had — more
             # than twice #301's five.** Ten of them are one shape and one method apiece:
             # `File ▸ Save As`' ten remaining `ij.plugin.filter.Writer` rows each name the
