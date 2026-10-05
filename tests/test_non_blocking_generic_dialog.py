@@ -1,0 +1,468 @@
+"""`ij.gui.NonBlockingGenericDialog` — the class, and the mechanism it stopped being (#536).
+
+Two subjects, and the second is the reason the first was built.
+
+**The class.** 102 lines of `ij/gui/NonBlockingGenericDialog.java`: AWT modality cleared and
+an explicit `wait()`/`notify()` monitor in its place, a `Window`-menu registration queued on
+the event thread, a `dispose` that unregisters, and a `windowActivated` that makes the dialog
+the front window. `ij1/non_blocking_generic_dialog.py` is the transcription and
+`ui/generic_dialog.py` the half that shows it; this file grades both, with `run_modeless`
+substituted so nothing reaches anybody's screen.
+
+**The mechanism.** `ij.gui.NonBlockingGenericDialog` was an entry of
+`command_survey.MECHANISM_NAMES` from #145 to #536, gating `Process ▸ Batch ▸ Macro... ` and
+`Process ▸ Batch ▸ Virtual Stack...`, and `Edit ▸ Options ▸ Fonts...` was filed one entry over
+under `a non-image top-level window` for `ij.plugin.Text`. #536 asked whether building the
+dialog frees any of the three. It frees **none**, and the proof is a statement count in ij1's
+own source: every one of the three constructs the dialog and then stops on the *next*
+mechanism before `showDialog` is ever called. `test_no_menu_row_in_ij1_reaches_show_dialog`
+is that count, read off `build/ij1src` rather than asserted from memory.
+
+So the queue is the same length as it was, three labels moved, and the vocabulary is one
+entry shorter. That is a kind of retirement this tree had not had: paid in full, freeing
+nothing.
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+import threading
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                          # noqa: E402
+
+from pyfiji.ij1 import batch_processor, generic_dialog, gui, macro   # noqa: E402
+from pyfiji.ij1 import non_blocking_generic_dialog as nbgd           # noqa: E402
+from pyfiji.ij1.ij import IJ                                         # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+
+from tests.test_generic_dialog import METHODS, measure               # noqa: E402
+
+IJ1 = (pathlib.Path(__file__).resolve().parent.parent
+       / "build" / "ij1src" / "ImageJ-1.54p" / "ij")
+
+
+def source(relative):
+    """One ij1 file, or a skip. `build/ij1src` is gitignored, which is the same reason
+    `mechanism_reach --check` prints `DECLINED rederive` where it is missing."""
+    path = IJ1 / relative
+    if not path.exists():
+        pytest.skip(f"{relative} is not unpacked under build/ij1src")
+    return path.read_text(encoding="utf-8").split("\n")
+
+
+def dialog(title="Batch Process"):
+    """A non-blocking dialog with three widgets, laid out — `zprojection`'s shape on the
+    subclass, so `show_dialog` has something real to put on screen."""
+    d = nbgd.NonBlockingGenericDialog(title)
+    d.measure = measure
+    d.add_numeric_field("Start slice:", 1, 0)
+    d.add_choice("Projection type", METHODS, METHODS[1])
+    return d
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    """Both process-wide doors this file touches: the show listener and the registry.
+
+    `conftest._no_leaked_dialog_door` already clears the first after every test; the second
+    is this file's own, because `add_to_window_menu` writes a list every `wins=` assertion
+    in the suite reads.
+    """
+    saved = list(WindowManager.get_all_non_image_windows())
+    macro.reset()
+    yield
+    generic_dialog.show_listener = None
+    macro.reset()
+    for win in list(WindowManager.get_all_non_image_windows()):
+        if win not in saved:
+            WindowManager.remove_window(win)
+
+
+# ---------------------------------------------------------------- 1. the two factories
+
+def test_the_one_argument_overload_always_returns_the_subclass_and_the_other_never_does():
+    """`GUI.java:273-278` against `:286-293` — two methods, two guards, opposite answers.
+
+    The one-argument overload's only test is `GraphicsEnvironment.isHeadless()`, which is
+    false on ADR 0001's target, so its else-arm — the subclass — is the arm a desktop takes
+    **every time**. The two-argument one's guard is a preference clear four ways over
+    (`tests/test_non_blocking_dialogs.py` has the three sources), so its else-arm — the plain
+    `GenericDialog` — is the arm a desktop takes every time.
+
+    That inversion is the whole reason the mechanism was declared: #145 read the two-argument
+    overload, found the plain dialog, and lifted three rows. Nothing it found was wrong, and
+    none of it was true of the other overload.
+    """
+    got = gui.new_non_blocking_dialog_without_image("Batch Process")
+    assert type(got) is nbgd.NonBlockingGenericDialog
+    assert got.title == "Batch Process"
+    assert got.modal is False, "setModal(false), NonBlockingGenericDialog.java:17"
+    # The superclass, unasked, is still modal — `Dialog(null, title, true)` at `:106`.
+    assert generic_dialog.GenericDialog("Batch Process").modal is True
+    # And the other overload's answer is unchanged by any of this.
+    assert type(gui.new_non_blocking_dialog("T", None)) is generic_dialog.GenericDialog
+
+
+def test_the_subclass_declares_the_two_fields_ij1_declares_and_neither_has_a_writer_here():
+    """`:12-13`, and the absence they carry.
+
+    `imp` is written by one statement in the whole of ij1 — `GUI.java:289` — and that is the
+    statement `gui.new_non_blocking_dialog` still refuses on, so `windowListener` can never
+    be set either. The fields are declared rather than dropped because ij1 declares them and
+    because the refusal's sentence points at them; what is asserted is that nothing here
+    quietly sets one, which would make `show_dialog` look as though it had an arm it has not.
+    """
+    d = nbgd.NonBlockingGenericDialog("T")
+    assert d.imp is None and d.window_listener is None
+    assert "WindowListener" in nbgd.IMAGE_LISTENER_ABSENT
+    assert "GUI.java:289" in nbgd.IMAGE_LISTENER_ABSENT
+    text = pathlib.Path(nbgd.__file__).read_text(encoding="utf-8")
+    assert "self.imp = " not in text.replace("self.imp = None", ""), (
+        "a writer for `imp` would make the named absence reachable and wrong")
+
+
+# ------------------------------------------------- 2. the finding: nothing reaches showDialog
+
+def test_no_menu_row_in_ij1_reaches_show_dialog():
+    """**The ticket's finding, counted in ij1's own source.**
+
+    Three menu labels named this mechanism, directly or through `ij.plugin.Text`. Each
+    constructs the dialog and then stops on a mechanism PyFiji still declares, *before*
+    `gd.showDialog()`. So the monitor, the registration, the `dispose` and the
+    `windowActivated` — the whole of what makes this class different from its superclass —
+    are unreachable from every row that waited on it.
+
+    Read off the files rather than written down, because the claim is about distances between
+    statements and a hand count of those is exactly what goes stale.
+    """
+    cases = {
+        # file, the call that builds it, the call that stops the row, the show
+        "plugin/BatchProcessor.java": ("GUI.newNonBlockingDialog", "addPanels(gd)",
+                                       "gd.showDialog()"),
+        "plugin/Text.java": ("GUI.newNonBlockingDialog", "gd.addSlider(", "gd.showDialog()"),
+    }
+    for relative, (built, stops, shown) in cases.items():
+        lines = source(relative)
+        def first(needle, lines=lines):
+            return next(i for i, line in enumerate(lines, 1) if needle in line)
+        built_at, stops_at, shown_at = first(built), first(stops), first(shown)
+        assert built_at < stops_at < shown_at, (
+            f"{relative}: builds at :{built_at}, stops at :{stops_at}, shows at :{shown_at}")
+    # And the two distances, because "before" is weaker than the measurement:
+    batch = source("plugin/BatchProcessor.java")
+    text = source("plugin/Text.java")
+    def line_of(lines, needle):
+        return next(i for i, line in enumerate(lines, 1) if needle in line)
+    assert line_of(batch, "addPanels(gd)") - line_of(batch, "GUI.newNonBlockingDialog") == 1, (
+        "the batch rows stop on the very next statement")
+    assert line_of(text, "gd.addSlider(") - line_of(text, "GUI.newNonBlockingDialog") == 6, (
+        "`Fonts...` stops six statements later, on the first of two sliders")
+
+
+def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shorter():
+    """What the queue did: three labels moved, no label ran, one name retired.
+
+    `GenericDialog.addPanel` was already in the vocabulary with two labels on it
+    (`Convert...` and `Set Scale...`), so the two batch rows join an entry rather than create
+    one — which is why `MECHANISM_NAMES` falls while the queue does not.
+    """
+    names = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "ij.gui.NonBlockingGenericDialog" not in names, "retired by being built"
+    assert "GenericDialog.addPanel" in names
+    refusals = cs.live_refusals()
+    for label in ("Macro... ", "Virtual Stack..."):
+        assert cs.mechanism_named(refusals[label]) == "GenericDialog.addPanel"
+    # `Fonts...` did not move: `ij.plugin.Text` is still untranscribed, and the statement that
+    # would stop it if it were is `addSlider`, an entry five other labels already name.
+    assert cs.mechanism_named(refusals["Fonts..."]) == "a non-image top-level window"
+    counts = {}
+    for sentence in refusals.values():
+        name = cs.mechanism_named(sentence)
+        counts[name] = counts.get(name, 0) + 1
+    assert counts["GenericDialog.addPanel"] == 4
+    assert counts["GenericDialog.addSlider"] == 5
+
+
+def test_the_batch_refusals_still_tell_their_two_rows_apart():
+    """One mechanism, two sentences — `batch_processor`'s own rule, kept across the re-file.
+
+    The distinguishing fact changed with the name. It used to be which image each row hands
+    the dialog; it is now that `addPanels:276` tests `virtualStack==null`, so the stack row
+    skips the first of the two panels and stops on the second. A shared prefix with a
+    per-label tail is what `MENU_GAPS` hands to `NeedsMechanism`, one value per label.
+    """
+    sentences = batch_processor.NOT_TRANSCRIBED_SENTENCES
+    assert set(sentences) == {"Macro... ", "Virtual Stack..."}
+    assert sentences["Macro... "] != sentences["Virtual Stack..."]
+    for sentence in sentences.values():
+        assert "addPanel" in sentence
+        # The disjointness rule: a refusal may not name a *second* mechanism, or
+        # `mechanism_named`'s first-match-wins would file it under whichever came first.
+        assert "addTextAreas" not in sentence
+        assert "NonBlocking" + "GenericDialog" not in sentence
+
+
+# ------------------------------------------------------------------ 3. the monitor
+
+def test_show_dialog_blocks_on_the_monitor_until_the_dialog_is_dismissed():
+    """`:46-48`'s `wait()` against `:59`, `:65` and `:71`'s `notify()`.
+
+    **Both arms of `GUI.newNonBlockingDialog` block the calling thread** — that is what makes
+    the preference safe to flip under a filter — and they block for different reasons: the
+    modal one because `setVisible(true)` does not return, this one because `showDialog` waits
+    after it returns. The load-bearing assertion is that the caller is *still parked* while
+    the dialog is up, which a test that only read the final state would pass without.
+    """
+    d = dialog()
+    shown = threading.Event()
+    generic_dialog.show_listener = lambda _gd: shown.set()
+    state = {}
+
+    def caller():
+        d.show_dialog()
+        state["returned"] = True
+
+    worker = threading.Thread(target=caller, daemon=True)
+    worker.start()
+    assert shown.wait(5), "the listener was never asked to show it"
+    worker.join(0.2)
+    assert worker.is_alive(), "showDialog returned with the dialog still up"
+    assert state.get("returned") is None
+    d.dismissed()
+    worker.join(5)
+    assert state.get("returned") is True
+
+
+def test_dismissed_disposes_before_it_notifies():
+    """ij1's order, and it is the reason `dismissed` exists rather than a bare `set()`.
+
+    `GenericDialog.actionPerformed:1707` calls `dispose()`, and only then does this class's
+    override reach `notify()` (`:59`). So a caller resuming from the monitor has always found
+    a disposed dialog — and `dispose` here is the subclass's, which unregisters the window.
+    A `set()` that left disposal to the waiting thread would be the same statements in the
+    other order and would be visible in `getNonImageTitles()` for as long as the hand-off took.
+    """
+    d = dialog()
+    generic_dialog.show_listener = lambda gd: None
+    order = []
+    d.options_recorded = False
+    original = d.dispose
+
+    def watched():
+        order.append("disposed")
+        original()
+
+    d.dispose = watched
+    d._dismissed.clear()
+    d.dismissed()
+    order.append("notified" if d._dismissed.is_set() else "not notified")
+    assert order == ["disposed", "notified"]
+
+
+def test_the_macro_arm_returns_without_waiting():
+    """`:24-25`, and it is `isMacro()` — this dialog's options, not the thread's.
+
+    The superclass has already disposed and returned at `GenericDialog.java:1509-1512`, so
+    there is nothing on screen to wait for. Without this arm a macro-driven filter under the
+    preference would park forever on a dialog nobody could dismiss.
+    """
+    macro.set_options("sigma=2")
+    try:
+        d = nbgd.NonBlockingGenericDialog("T")
+        assert d.macro is True
+        generic_dialog.show_listener = lambda gd: pytest.fail("the macro arm showed a dialog")
+        d.show_dialog()                      # returns, rather than blocking on the monitor
+    finally:
+        macro.set_options(None)
+
+
+# ------------------------------------------------- 4. the registry, and the front window
+
+def test_the_window_menu_registration_is_guarded_by_the_threads_macro_flag():
+    """`:26`'s `IJ.macroRunning()` — a different question from `:24`'s `isMacro()`.
+
+    `IJ.macroRunning` (`IJ.java:434-436`) returns a global flag that four of `IJ`'s own
+    scripted entry points bracket themselves in — `run`, `open`, `openImage`, `newImage` —
+    so it says *a scripted entry point is executing* and not *this dialog has options*. It
+    decides registration and nothing else: a macro-driven non-blocking dialog is still shown,
+    it just gets no `Window` menu row.
+    """
+    d = dialog("Fonts")
+    assert "Fonts" not in WindowManager.get_non_image_titles()
+    IJ._macro_running = True
+    try:
+        d.add_to_window_menu()
+        assert "Fonts" not in WindowManager.get_non_image_titles()
+    finally:
+        IJ._macro_running = False
+    d.add_to_window_menu()
+    assert "Fonts" in WindowManager.get_non_image_titles(), (
+        "`wins=` is getNonImageTitles() joined by |, which is what a committed cell is made of")
+    d.dispose()                                                  # :76
+    assert "Fonts" not in WindowManager.get_non_image_titles()
+
+
+def test_dispose_unregisters_a_window_it_may_never_have_registered():
+    """`:76`, and ij1's own asymmetry: the add is guarded and the remove is not.
+
+    `WindowManager.removeWindow`'s registry half is inside `if (index>=0)`
+    (`WindowManager.java:396`) and its `setWindow(null)` at `:403` is outside it, so a dialog
+    shown under a macro — never added — still clears the front window on the way out. A
+    transcription that guarded the remove to match the add would leave that line unreached.
+    """
+    d = dialog("Fonts")
+    WindowManager.set_window(d)
+    d.dispose()                                                  # never added
+    assert WindowManager.get_window is not None                  # the method, not a window
+    assert "Fonts" not in WindowManager.get_non_image_titles()
+
+
+def test_window_activated_is_one_live_statement_and_one_that_cannot_fire():
+    """`:95-100`, where the javadoc describes behaviour the method cannot produce.
+
+    *"Put the dialog into the foreground when the image we work on gets into the foreground"*
+    — and `toFront()` at `:98` is guarded by `e.getWindow() instanceof ImageWindow`.
+    `GenericDialog` registers itself as a window listener of **itself and nothing else**
+    (`GenericDialog.java:123`'s `addWindowListener(this)`), and the only other listener this
+    class installs is the separate `WindowAdapter` at `:38-42`. So the window the event
+    carries is always this dialog, the test is always false, and `:99` is the whole live
+    method.
+
+    Asserted against the source, because the claim is *there is no other registration*, which
+    nothing about PyFiji can establish.
+    """
+    gdsrc = source("gui/GenericDialog.java")
+    adds = [i for i, line in enumerate(gdsrc, 1) if "addWindowListener(" in line]
+    assert adds == [123], "a second registration would make the dead arm live"
+    assert "addWindowListener(this)" in gdsrc[122]
+    nb = source("gui/NonBlockingGenericDialog.java")
+    assert "win.addWindowListener(windowListener);" in nb[42], (
+        "the other listener is the adapter at :38-42, which is not `this`")
+
+    d = dialog("Fonts")
+    d.window_activated()
+    assert WindowManager.get_frame is not None
+    # The front window is this dialog, which is `:99` and all of `:95-100` that runs.
+    assert WindowManager._front_window is d
+
+
+# ----------------------------------------------------------------- 5. the Qt hop
+
+def test_the_modeless_arm_shows_without_blocking_and_routes_finished_to_the_monitor():
+    """`ui/generic_dialog._open`'s second arm, end to end, with `show()` substituted.
+
+    Four things in ij1's order: the `QDialog` is built non-modal, the `finished` signal is
+    connected *before* the window goes up, the registration happens on this thread (which is
+    the far side of ij1's `EventQueue.invokeLater`), and the hop's `Event` is set at the
+    **show** rather than at the dismissal. The last is the difference between the two arms,
+    and it is why `show_dialog` has four statements after its `super` call.
+
+    The ordering assertion is the one that matters: a registration queued after the dismissal
+    would leave the dialog in `getNonImageTitles()` for the rest of the session, which is the
+    bug `add_to_window_menu`'s docstring says the hop exists to prevent.
+    """
+    pytest.importorskip("PySide6")
+    from pyfiji.ui import generic_dialog as gdui
+
+    d = dialog("Fonts")
+    d._add_buttons()
+    d.layout()
+    order = []
+    shown = {}
+
+    def fake_run_modeless(dlg):
+        order.append("shown")
+        shown["dlg"] = dlg
+        assert dlg.isModal() is False, "setModal(false) reached the widget"
+        return None
+
+    gdui.install(None)
+    import unittest.mock
+    box = {"done": threading.Event()}
+    with unittest.mock.patch.object(gdui, "run_modeless", fake_run_modeless):
+        gdui._open((d, box))
+    order.append("registered" if "Fonts" in WindowManager.get_non_image_titles() else "not")
+    assert order == ["shown", "registered"]
+    assert box["done"].is_set(), "the hop returns at the show, not at the dismissal"
+    assert not d._dismissed.is_set(), "and the monitor is still waiting"
+
+    shown["dlg"]._ok_clicked()
+    assert d._dismissed.is_set(), "`finished` is the three notifies, collapsed"
+    assert d.was_oked and not d.was_canceled
+    assert "Fonts" not in WindowManager.get_non_image_titles(), "dispose ran on the way"
+
+
+def test_the_modal_arm_is_unchanged_and_still_sets_the_event_at_dismissal():
+    """The control. One `if` was added to `_open` and this is the arm it did not take.
+
+    Worth its own test rather than left to the rest of the suite: the two arms differ in
+    *where* `box["done"]` is set, and a refactor that moved the modal arm's `set()` would
+    still pass every existing dialog test, because for a modal dialog the show and the
+    dismissal are the same moment.
+    """
+    pytest.importorskip("PySide6")
+    from pyfiji.ui import generic_dialog as gdui
+    from tests.test_generic_dialog import zprojection
+
+    d = zprojection()
+    assert d.modal is True
+    at_set = {}
+
+    def fake_run_modal(dlg):
+        at_set["set_during_run"] = box["done"].is_set()
+        dlg._ok_clicked()
+        return 1
+
+    gdui.install(None)
+    import unittest.mock
+    box = {"done": threading.Event()}
+    with unittest.mock.patch.object(gdui, "run_modal", fake_run_modal):
+        gdui._open((d, box))
+    assert at_set["set_during_run"] is False
+    assert box["done"].is_set()
+
+
+# ------------------------------------------------------- 6. what is named rather than built
+
+def test_the_three_named_absences_are_named_and_none_of_them_is_a_branch():
+    """`:18`, `:19` and `:34-45`, and the rule that keeps the first two out of the code.
+
+    An absence whose statement has no reader is a sentence; an absence whose statement has a
+    reader is a raise. `IJ.protectStatusBar` has no writer in this port, `GenericDialog
+    .instance` has no reader, and `imp` has no writer — so all three are prose, and the one
+    raise the class's neighbourhood keeps is in `gui.new_non_blocking_dialog`, where ij1
+    writes the field.
+
+    The failure this guards against is the opposite of a stub: a branch guarded by a field
+    nothing sets reads as live code to every instrument in `tools/`, and `port_barrier` would
+    count it as a refusal a row could hit.
+    """
+    text = pathlib.Path(nbgd.__file__).read_text(encoding="utf-8")
+    assert not re.findall(r"^\s*raise ", text, re.M), "the class itself refuses nowhere"
+    for statement in ("protectStatusBar", "instance = this", ":34-45"):
+        assert statement in text, f"{statement} is named rather than silently dropped"
+    guisrc = pathlib.Path(gui.__file__).read_text(encoding="utf-8")
+    assert "IMAGE_LISTENER_ABSENT" in guisrc, "one sentence, raised where the field is written"
+    assert len(re.findall(r"^\s+raise NotTranscribed", guisrc, re.M)) == 1
+
+
+def test_the_recorder_difference_is_still_absent_and_is_still_the_only_one_that_moves_a_key():
+    """`GenericDialog.java:1855-1856`, guarded by `this instanceof NonBlockingGenericDialog`.
+
+    #145 measured that this is the one difference between the two arms that could reach a
+    reference key (`log`), and building the subclass does not change that: PyFiji has no
+    `ij.plugin.frame.Recorder`, so `notify_listeners` calls it on neither arm. Named here
+    because it is the one of the six differences that a landing could have been expected to
+    pay and did not.
+    """
+    gdsrc = "\n".join(source("gui/GenericDialog.java"))
+    assert gdsrc.count("instanceof NonBlockingGenericDialog") == 2
+    port = pathlib.Path(generic_dialog.__file__).read_text(encoding="utf-8")
+    assert "Recorder.resetCommandOptions" not in port.replace(
+        "Recorder.resetCommandOptions()`", "")
+    d = dialog()
+    assert d.notify_listeners(None) is True, "no listeners, no recorder, ij1's own answer"

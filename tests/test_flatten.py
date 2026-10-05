@@ -377,10 +377,19 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     shape `report_mechanism_queue`'s docstring has warned about since #150 and which this
     landing is a clean specimen of: paying a mechanism buys the rows that were waiting on
     **only** it.
+
+    **[#536](https://github.com/aseeber/PyFiji/issues/536) is that warning at its limit**:
+    `ij.gui.NonBlockingGenericDialog` gated two labels, was paid in full, and bought
+    **neither** — both were waiting on it and on `GenericDialog.addPanel` one statement
+    behind it. So the queue holds at 76 across a landing where this file's own figure fell,
+    and the vocabulary falls where #526 left it larger. The two assertions below move
+    independently for the third consecutive ticket, which is the whole reason they are two.
     """
     live = cs.live_refusals()
-    assert len(live) == 76, "77 before #526"
-    assert len(cs.MECHANISM_NAMES) == 35, "34 before: one retired, two declared"
+    assert len(live) == 76, "77 before #526; held at 76 across #536, which freed no label"
+    assert len(cs.MECHANISM_NAMES) == 34, (
+        "34 before #526, 35 after it (one retired, two declared), and 34 again after #536 "
+        "(one retired, none declared, both its labels re-filed onto an existing entry)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

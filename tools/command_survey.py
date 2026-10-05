@@ -1683,32 +1683,37 @@ MECHANISM_NAMES = (
     # and a name here with no refused row behind it is dead vocabulary. So the sentence was
     # written before the vocabulary could hold it, and what changed is a row, not a reading.
     ("GenericDialog.addPanel", r"addPanel"),
-    # The second is `Macro... ` and `Virtual Stack...`, and it is the entry
-    # [#145](https://github.com/aseeber/PyFiji/issues/145) makes look like a mistake until the
-    # overload is read. That ticket lifted three rows out of `MECHANISM_GAPS` by finding that
-    # `GUI.newNonBlockingDialog(String,ImagePlus)`'s guard is a preference clear four ways
-    # over and its else-arm is the dialog PyFiji has (`docs/wayfinder/non-blocking-dialogs.md`
-    # §1). **This is the other overload.** `GUI.newNonBlockingDialog(String)`
-    # (`GUI.java:273-278`) tests `GraphicsEnvironment.isHeadless()` and nothing else, so on a
-    # desktop the else-arm is `new NonBlockingGenericDialog(title)` -- there is no preference
-    # to point at, and the arm PyFiji builds is the *headless* one. Building it anyway would
-    # be `GenericDialog.addSlider`'s rejected move, *transcribing the branch this machine does
-    # not take*, one factory over.
+    # ~~`ij.gui.NonBlockingGenericDialog`~~ sat on the next line from
+    # [#145](https://github.com/aseeber/PyFiji/issues/145) to
+    # [#536](https://github.com/aseeber/PyFiji/issues/536), gating `Macro... ` and
+    # `Virtual Stack...`, and it is the **seventh** entry retired for being paid in full --
+    # and the first of the seven that freed **no label at all**. Both its rows moved to the
+    # entry above, `GenericDialog.addPanel`, so this tuple is one entry shorter and the queue
+    # is exactly as long as it was.
     #
-    # **Named for the class, which the entry above is named for a method to avoid -- and here
-    # the class is the right unit because PyFiji has no line of it.** `ij.io.FileOpener`'s
-    # distinction, which that entry carried until [#510] paid it and which is cited here on
-    # the reasoning rather than on the entry: `ij1/generic_dialog.py` is `ij.gui.GenericDialog`, the class this one
-    # extends, and it is a *different class in the same package* rather than a partial
-    # transcription of this one.
+    # **That outcome was written on this entry before it happened**, in the paragraph that
+    # stood here: *"Both rows would refuse again one statement later, on the entry above ...
+    # `showDialog:125` is `addPanels(gd)` and reaches `gd.addPanel` at `:282` or `:291`"*,
+    # under #324's *"this entry's row will not run the day this mechanism lands"*. So the
+    # retirement is a **prediction discharged** rather than a surprise, and what #536 adds is
+    # that the same sentence is true of the third caller nobody had checked: `Fonts...` is
+    # filed under `a non-image top-level window` for `ij.plugin.Text`, and `Text.java:49`
+    # builds this dialog six statements before `:55`'s `addSlider`. Three labels, one
+    # mechanism, and not one of them stopped by it once the four-statement constructor
+    # existed.
     #
-    # **Both rows would refuse again one statement later**, on the entry above, and that is
-    # said out loud rather than left to be found by whoever lands the first of them:
-    # `showDialog:125` is
-    # `addPanels(gd)` and reaches `gd.addPanel` at `:282` or `:291`. `frame_commands.py:65`'s
-    # *"this dialog would refuse twice over"* is the same shape, and #324's *"this entry's row
-    # will not run the day this mechanism lands"* is the property both of these entries have.
-    ("ij.gui.NonBlockingGenericDialog", r"NonBlockingGenericDialog"),
+    # The entry also carried *"Building it anyway would be `GenericDialog.addSlider`'s
+    # rejected move, transcribing the branch this machine does not take, one factory over"*,
+    # and that was the half worth re-reading: the branch this machine does not take is the
+    # **headless** one, `GUI.java:274-275`'s `new GenericDialog(title)`. The desktop arm is
+    # the subclass, so building the subclass is transcribing the branch this machine *does*
+    # take, and `ij1/gui.py:new_non_blocking_dialog_without_image` writes no headless arm for
+    # precisely the reason the old sentence gave for the other one.
+    #
+    # It was `Named for the class` where the entry above is named for a method, on the ground
+    # that *"PyFiji has no line of it"*. True until the ticket that paid it, and the reason a
+    # name retires rather than narrows: there is no smaller class-shaped thing left to point
+    # at. `ij1/non_blocking_generic_dialog.py` is the whole file.
     # ~~`GenericDialog.addToSameRow`~~ was here from
     # [#314](https://github.com/aseeber/PyFiji/issues/314) to
     # [#525](https://github.com/aseeber/PyFiji/issues/525), and it is the **sixth** entry

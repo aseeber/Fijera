@@ -1193,6 +1193,12 @@ class GenericDialog:
         #: PyFiji has no window at this layer, so the request is held here and
         #: `ui/generic_dialog.py` applies it.
         self.location = None
+        #: `java.awt.Dialog`'s modality, which `GenericDialog(String,Frame)` sets by
+        #: construction: `:106`'s `super(parent, title, true)` — the `true` is the
+        #: modality argument. Held as a field rather than left in the widget because
+        #: `ij.gui.NonBlockingGenericDialog:17` clears it and `ui/generic_dialog.py`
+        #: has to read it before it builds a `QDialog`. One writer, `set_modal`.
+        self.modal = True                                            # :106
 
     # -- the one getter with a side effect ---------------------------------
     @property
@@ -2355,7 +2361,17 @@ class GenericDialog:
         # `setVisible(true)` returns (`:1741`, `:1758`) — so by the time `showDialog`'s
         # caller looks at `wasCanceled`, it has already run. `show_listener` returns at the
         # same point, which is why this line is here and not in `ui/`.
-        self.dispose()
+        #
+        # **And why the guard.** `setVisible(true)` returns at dismissal only because the
+        # dialog is modal; a `NonBlockingGenericDialog` has cleared that (`:17`) and its
+        # `setVisible` returns with the window still up, which is the whole of what
+        # "non-blocking" means. `show_listener` reproduces both — it returns at dismissal
+        # for a modal dialog and at *show* for a modeless one — so disposing here
+        # unconditionally would destroy the non-modal dialog one statement after putting
+        # it on screen. ij1 disposes that one in `actionPerformed` too (`:1707`), on the
+        # event thread; `non_blocking_generic_dialog.dismissed` is that call site here.
+        if self.modal:
+            self.dispose()
 
     # `centerOnImageJScreen` (`:1566`) **is** transcribed as of #42 — `ij1/gui.py`
     # holds the arithmetic and `ui/generic_dialog.py` supplies the screen and the frame
@@ -2373,6 +2389,29 @@ class GenericDialog:
         """
         self.location = (x, y)
         self.center_dialog = False                                   # :1691
+
+    def set_modal(self, modal):
+        """`java.awt.Dialog.setModal(boolean)` — **inherited, and ij1 calls it once.**
+
+        Not a `GenericDialog` method at all: `grep -rn "setModal" ij/` finds exactly one
+        call site in the whole tree, `NonBlockingGenericDialog.java:17`, and that is the
+        statement this field exists for. It is written here rather than in
+        `ui/generic_dialog.py` for the reason every other dialog state is — the widget
+        is built once, from this object, at show time, so a modality decided in a
+        constructor has to survive until then.
+        """
+        self.modal = modal
+
+    def get_title(self):
+        """`java.awt.Dialog.getTitle()` — the registry protocol member, inherited in ij1.
+
+        `window_manager.add_window`'s docstring states the protocol: *"the protocol here
+        is one method, `get_title()`"*, and ij1 gets it from `java.awt.Dialog` for free.
+        The only registered dialog in this port is `NonBlockingGenericDialog`
+        (`NonBlockingGenericDialog.java:30`), so this is the superclass's method with one
+        subclass's reader — which is where ij1 has it too.
+        """
+        return self.title
 
     def set_default_string(self, index, string):
         """setDefaultString, GenericDialog.java:1631-1634.
