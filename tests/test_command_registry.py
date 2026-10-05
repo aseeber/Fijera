@@ -1831,7 +1831,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # subject nobody can build, only rule on, and a queue of 79 now contains one label that
     # a ticket cannot discharge without a human. That is a fourth column beside #518's two
     # and #525's third: *work that is finished and waiting on a ruling*.
-    assert sum(counts) == len(live) == 79, (
+    # **79 -> 77 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, two labels --
+    # `File > Import > Text File... ` and `File > Save As > Text...` -- and the vocabulary is
+    # flat for the *fourth* consecutive entry, by a fourth route. Both labels named
+    # `a non-image top-level window`, the queue's largest entry; neither re-filed and neither
+    # retired a name, because twenty other labels still name it. So this is the plainest of
+    # the four shapes: rows paid, the name left standing because other rows still want it.
+    #
+    # **And the two did not wait on what the twenty wait on.** Each of their sentences named
+    # something *past* the class -- the fourth constructor, and the two `saveAs` methods below
+    # the `instanceof` -- which is the property `tests/test_text_window.py` §6 had already
+    # pinned about four of the five labels on that class, and is what made these two the cheap
+    # ones. The survivors are the rows whose sentence names the window itself, or a
+    # collaborator the window has not got.
+    assert sum(counts) == len(live) == 77, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2132,7 +2145,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # smallest margin it has been asked for.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "AVI_Reader.java",
-                       "Editor.java", "TextPanel.java",
+                       "Editor.java",
+                       # ~~`TextPanel.java`~~ and ~~`TextWindow.java`~~ **both left with
+                       # [#528](https://github.com/aseeber/PyFiji/issues/528)**, and they are
+                       # the first *pair* of files to leave this set on one commit for the
+                       # #352 reason — their rows run. `Text...`'s sentence cited
+                       # `TextPanel.java:1010-1077` and `Editor.java:1315-1344`;
+                       # `Text File... `'s cited `TextWindow.java:141-154`. Both rows joined
+                       # `MENU_ROWS` and both sentences were deleted outright.
+                       #
+                       # **`Editor.java` stays, and on nothing of its own.** The file is here
+                       # on `Startup Macros...` and `Interactive Interpreter...`, whose
+                       # sentences cite it for Fiji's Script Editor and for
+                       # `ij.macro.Interpreter` — two names that are not this class's. So the
+                       # `Commands.java` reading three paragraphs down (*a file can outlive
+                       # every sentence that put it here*) holds a second time, and the pair
+                       # beside it is what makes the point sharp: on one commit this set loses
+                       # two files whose last citing sentence went and keeps a third whose
+                       # last *own* sentence went two tickets ago.
                        "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
@@ -2202,7 +2232,9 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # replacement sentence brings **no** file in its place: it names
                        # `FileInfoVirtualStack.init` with a bare `:78-82`, the `ThreadLister`
                        # convention, because the refusing class is its own subject.
-                       "TextWindow.java",
+                       # ~~`TextWindow.java`~~ — left with #528; see the paragraph beside
+                       # `Editor.java` above, where both of this commit's departures are read
+                       # together.
                        "WindowManager.java",
                        # #315's two -- see the paragraph above the assertion. Both are
                        # `About ImageJ...`'s; `Refresh Menus` cites `Menus.java`, which its

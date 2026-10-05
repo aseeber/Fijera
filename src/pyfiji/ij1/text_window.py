@@ -116,17 +116,82 @@ WHAT IS NOT HERE
 * **The menu bar** (`:156-207`) and the font family (`:218-228`, `:365-405`,
   `:381-399`'s three statics). `ui/text_window.py` is where the menu census lives and where
   the font is ruled on.
-* **`openFile` / `load` and the fourth constructor** (`:141-154`, `:230-273`). The file
-  arm, which is `Text File... `'s whole row. Not built, and `ij1/text_file_reader.py`'s
-  sentence now names the constructor rather than the class.
+* ~~**`openFile` / `load` and the fourth constructor**~~ — **built by
+  [#528](https://github.com/aseeber/PyFiji/issues/528)**, which is the ticket that made
+  `File ▸ Import ▸ Text File... ` run. §THE FOURTH CONSTRUCTOR IS NOT `create` below is the
+  finding that came out of it.
 * **`saveContents`** (`:346-363`), which is `close`'s one reachable conditional arm — a
   `YesNoCancelDialog` over `textPanel.getLineCount()` measurements. Its guard needs
   `textPanel.rt` non-null, which nothing here can produce; see §CLOSE IS A TITLE SWITCH.
 * **`rename`** (`:342-344`), which delegates to `TextPanel.rename` — a command of its own.
 * **`itemStateChanged`** (`:296-306`) and `saveSettings` (`:401-405`), the font menu's two
   writers, both of which end in `Prefs.set`.
+
+THE FOURTH CONSTRUCTOR IS NOT `create`, AND THAT IS NINE STATEMENTS OF DIFFERENCE
+=================================================================================
+[#528](https://github.com/aseeber/PyFiji/issues/528). Three of ij1's four constructors end
+in `create` (`:62`, `:79`, and `:45`'s delegation to `:56`) and **the fourth does not call it
+at all**:
+
+    public TextWindow(String path, int width, int height) {   :141
+        super("");                                           :142
+        enableEvents(AWTEvent.WINDOW_EVENT_MASK);            :143
+        textPanel = new TextPanel();                         :144
+        textPanel.addKeyListener(IJ.getInstance());          :145
+        add("Center", textPanel);                            :146
+        if (openFile(path)) {                                :147
+            WindowManager.addWindow(this);                   :148
+            setSize(width, height);                          :149
+            show();                                          :150
+            WindowManager.setWindow(this);                   :151
+        } else
+            dispose();                                       :153
+    }
+
+So a window opened from a text file gets **no menu bar** (`addMenuBar`, `:105`), **no font**
+(`setFont`, `:106`), **no icon**, **no focus listener**, **no `(Results)` title fold**
+(`:97-104`) and **no remembered geometry** (`:108-125`). `File ▸ Save As...` is on every other
+`TextWindow` in ij1 and is not on this one — which is observable, and is the sharpest reading
+this ticket found: the row one submenu away that writes a text window to a file cannot be
+reached from the keyboard of the window this row opens.
+
+Two more differences that are easy to read past:
+
+* **`new TextPanel()` and not `new TextPanel(title)`** (`:144`), so the panel's own `Results`
+  popup test (`TextPanel.java:91`) is made against `""` and `self.results_popup` is false by
+  construction. `vData` is null until `load` appends, and the first `appendLine` repairs it
+  with `setColumnHeadings("")` — one nameless column, which is what every line of the file
+  lands in undivided.
+* **`setSize` happens between `addWindow` and `setWindow`** (`:148-151`) where `create` sizes
+  the window before registering it (`:107`, `:127`). Nothing reads the size in between, so the
+  order is recorded rather than defended.
+
+`openFile` RETURNS `true` ON A FILE IT COULD NOT READ
+=====================================================
+`:230-251` has three exits and only one of them is a failure:
+
+    :234-235   name==null              false   — the chooser was cancelled; the window is disposed
+    :243-246   the read threw          TRUE    — IJ.error(e.getMessage()), and the window stays
+    :248-250   it read                 true    — textPanel.setTitle(name), setTitle(name)
+
+So an unreadable file leaves an **empty window still titled `""`**, because `:248-249` are
+below the `catch`. That is not a corner: `IJ.error(String)` is the one-argument overload
+(`IJ.java:823-829`), which aborts the macro *after* the two-argument body has run, so a
+driven row records both the error and a window — and the window's title is the empty string,
+which `WindowManager.get_non_image_titles()` reports as one.
+
+`load` CARRIES A COUNTER NOTHING READS
+=======================================
+`:266-273` is `int count=0;` and then a `while (true)` over `readLine()` that never touches
+it. Transcribed as the absence it is rather than written: a local nothing increments is not a
+field and has no observable, and `CONTEXT.md`'s twelfth caution asks for the statement to be
+named. What the loop *does* decide is the line split, and that is `java.io.BufferedReader`'s
+and not Python's — see `read_lines`.
 """
 from __future__ import annotations
+
+import locale
+import pathlib
 
 #: `:19-25` — the six preference keys `create` and `close` read and write, plus `:25`'s
 #: debug location. Spelled as ij1 spells them, which is the form
@@ -184,6 +249,188 @@ RESULTS_SUFFIX = "(Results)"
 #: `IJ._show_results` and its other arm reaches here directly. The signature is
 #: `(title, headings, lines, width, height) -> TextWindow`.
 show_listener = None
+
+#: The seam for the **fourth** constructor, `(path, width, height) -> TextWindow | None`,
+#: installed beside `show_listener` by `ui/main_window.MainWindow.__init__`.
+#:
+#: **A second listener and not a fifth argument on the first**, because the two constructors
+#: do not build the same window: §THE FOURTH CONSTRUCTOR IS NOT `create` is nine statements of
+#: difference, and the file one can answer `None` — `:153`'s `dispose()`, a cancelled chooser
+#: — where `open_window` always returns a window. Folding them would hide both behind an
+#: argument's presence, which is `open_dialog.with_default_dir`'s ruling for ij1's own
+#: overloads.
+file_show_listener = None
+
+#: `:231` — the `OpenDialog` caption `openFile` opens, and therefore the **macro key**:
+#: `Macro.trimKey` (`Macro.java:159-168`), which `Macro.getValue:116` calls first, cuts a key
+#: at its first space and lower-cases it, so this looks up `open` and the `path` fallback at
+#: `OpenDialog.java:41` is what a driven row actually hits.
+OPEN_TITLE = "Open Text File..."
+
+#: `:239` — `IJ.showStatus("Opening: " + path)`, the prefix with its trailing space.
+OPENING_STATUS = "Opening: "
+
+#: `new FileReader(...)` reads the **platform** charset, windows-1252 on this desktop — the
+#: dependency `text_panel.PLATFORM_CHARSET` records for the writing side and
+#: `results_table.PLATFORM_CHARSET` for both. Unmappable bytes become U+FFFD, as Java's
+#: decoder replaces them, which is what a binary file opened as text produces.
+PLATFORM_CHARSET = locale.getpreferredencoding(False)
+
+
+def read_lines(text):
+    """`java.io.BufferedReader.readLine()` over a whole string — **not `str.splitlines()`**.
+
+    `load` (`:266-273`) is a `while (true)` over `readLine()`, and `BufferedReader`'s javadoc
+    is exact about what terminates a line: *"a line feed ('\\n'), a carriage return ('\\r'), a
+    carriage return followed immediately by a linefeed, or by reaching the end-of-file"*.
+    Three terminators and no more.
+
+    **Python's `str.splitlines()` knows eight more** — `\\v`, `\\f`, `\\x1c`, `\\x1d`,
+    `\\x1e`, `\\x85`, `\\u2028`, `\\u2029` — and `Text File... ` is the one row in this port
+    that is pointed at an arbitrary file, so the difference is not theoretical: the reference
+    cell for this row opened a **TIFF**, whose bytes contain `\\x0b` and `\\x0c` in quantity,
+    and a `splitlines()` read would have produced a different row count for the same file.
+    `text_panel._java_split`'s finding, one class over and on the reading side.
+
+    The trailing terminator produces no final line, because `readLine()` answers null at
+    end-of-file rather than `""` — so a file ending in a newline has as many lines as it has
+    terminators, and one that does not has one more than it has terminators.
+    """
+    lines = []
+    start = 0
+    i = 0
+    length = len(text)
+    while i < length:
+        ch = text[i]
+        if ch == "\n":
+            lines.append(text[start:i])
+            i += 1
+            start = i
+        elif ch == "\r":
+            lines.append(text[start:i])
+            i += 2 if text[i + 1:i + 2] == "\n" else 1
+            start = i
+        else:
+            i += 1
+    if start < length:                       # no terminator before end-of-file
+        lines.append(text[start:])
+    return lines
+
+
+def load(panel, lines):
+    """load(BufferedReader), TextWindow.java:266-273 — every line, through `appendLine`.
+
+        int count=0;
+        while (true) {
+            String s=in.readLine();
+            if (s==null) break;
+            textPanel.appendLine(s);
+        }
+
+    `count` is declared and never touched; §`load` CARRIES A COUNTER NOTHING READS.
+
+    **`appendLine` and not `append`** (`:271`), which is the difference `ij1/text_panel.py`
+    records between the two: `append` splits its argument on `\\n` and this does not, so a
+    line `readLine` has already terminated becomes exactly one row even if the bytes before it
+    held something Python would have split. The pair is the reason a file is read a line at a
+    time rather than appended whole.
+
+    Takes the lines rather than a reader, because `read_lines` above is where the
+    `BufferedReader` contract is transcribed and a second spelling of it inside this loop is
+    how the two would drift — `thread_lister._refuse`'s rule applied to a split.
+
+    ij1's method is `public` and declared `throws IOException`; its one caller is `openFile`
+    at `:241`, inside that method's `try`.
+    """
+    for s in lines:                                              # :268-270
+        panel.append_line(s)                                     # :271
+
+
+def open_file(panel, path):
+    """openFile(String), TextWindow.java:230-251 — the chooser, the read, and **the title**.
+
+        OpenDialog od = new OpenDialog("Open Text File...", path);
+        String directory = od.getDirectory();
+        String name = od.getFileName();
+        if (name==null) return false;
+        path = directory + name;
+        IJ.showStatus("Opening: " + path);
+        try {
+            BufferedReader r = new BufferedReader(new FileReader(directory + name));
+            load(r); r.close();
+        } catch (Exception e) { IJ.error(e.getMessage()); return true; }
+        textPanel.setTitle(name); setTitle(name); IJ.showStatus(""); return true;
+
+    Returns `(opened, name)`. `opened` is ij1's boolean, which the constructor tests at
+    `:147`; `name` is the string `:249` would put on the frame, and it is `None` on **both**
+    arms that do not reach `:248` — the cancel and the failed read. So a caller writes
+
+        opened, name = open_file(panel, path)
+        if name is not None:
+            self.setWindowTitle(name)
+
+    and the error arm's *"true, and the window keeps its empty title"* falls out of the pair
+    rather than having to be remembered. §`openFile` RETURNS `true` ON A FILE IT COULD NOT
+    READ is why that arm needs saying twice.
+
+    **`:231`'s `OpenDialog` is the two-argument constructor, so the macro arm is live**:
+    `open_dialog.OpenDialog.__init__` reads `Open Text File...`'s own key first and `path`
+    second (`OpenDialog.java:38-41`), and a row driven with `path=` therefore reaches
+    `decodePath` and opens no window at all. That is the only reason this row's committed cell
+    exists — a chooser on somebody's screen is not a thing a 419-row sweep can drive.
+
+    **`:240`'s reader is built from `directory + name` and not from the `path` `:237` just
+    composed**, which are the same string by construction and are two reads of the dialog's
+    fields rather than one. `OpenDialog.getDirectory` *writes* `lastDir` on every call
+    (`OpenDialog.java:205`), so ij1 moves that static twice here; transcribed as the two calls
+    they are.
+
+    **The `catch` is `Exception` and the `IJ.error` is the one-argument overload** (`:244`),
+    which aborts a running macro after logging — `ij1/ij.py`'s `error` docstring is where that
+    overload's abort is read, and `e.getMessage()` is the message alone with no title in front
+    of it.
+    """
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.open_dialog import OpenDialog
+
+    od = OpenDialog(OPEN_TITLE, path)                            # :231
+    directory = od.get_directory()                               # :232
+    name = od.get_file_name()                                    # :233
+    if name is None:                                             # :234
+        return False, None                                       # :235
+    path = directory + name                                      # :237
+    IJ.show_status(OPENING_STATUS + path)                        # :239
+    try:                                                         # :240
+        raw = pathlib.Path(od.get_directory() + name).read_bytes()   # :241
+        load(panel, read_lines(                                  # :242
+            raw.decode(PLATFORM_CHARSET, errors="replace")))
+    except OSError as e:                                         # :243
+        IJ.error(str(e))                                         # :244
+        return True, None                                        # :245
+    panel.set_title(name)                                        # :248
+    # `:249` setTitle(name) — the frame's, and the caller's. See the return contract above.
+    IJ.show_status("")                                           # :250
+    return True, name                                            # :251
+
+
+def open_file_window(path, width, height):
+    """`new TextWindow(String path, int width, int height)`, TextWindow.java:141-154.
+
+    The seam `TextFileReader.run:15` reaches, and the second door into `ui/text_window.py`
+    beside `open_window`. Answers the window, or `None` when `openFile` said false and `:153`
+    disposed it — which is a cancelled chooser and nothing else.
+
+    The `RuntimeError` is `open_window`'s, word for word in shape and for its reason: a caller
+    that reached a window with no way to open one is a wiring fault in the application, not a
+    shortfall in the port, so it is not a `NotTranscribed`.
+    """
+    if file_show_listener is None:
+        raise RuntimeError(
+            "TextWindow has no way to open a file window: "
+            "text_window.file_show_listener is unset. Install ui/main_window "
+            "(the application does) or build a TextWindow directly "
+            "(a test does).")
+    return file_show_listener(path, width, height)               # :141-154
 
 
 def is_results_title(title):

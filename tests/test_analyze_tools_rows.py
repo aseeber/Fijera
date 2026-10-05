@@ -372,7 +372,20 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # the entry of `MECHANISM_NAMES` that is itself a row's backing class. So the entry falls
     # under all three of them for the third time and the claim they pin -- *the queue's largest
     # entry moves where these rows are not* -- holds through a third window class.
-    assert ranked[MECHANISM] == 22
+    # **22 -> 20 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, which builds the
+    # *file* halves of two of the entry's window classes — `ij.text.TextWindow`'s fourth
+    # constructor and `ij.plugin.frame.Editor`'s two writers — and frees two of the labels
+    # naming it, `File ▸ Import ▸ Text File... ` and `File ▸ Save As ▸ Text...`. Again none of
+    # this submenu's three is among them, for the same reason as every entry above: they name
+    # `ij.plugin.frame.PlugInFrame` and the entry-that-is-a-class, and neither moved.
+    #
+    # **What is new is that the fall is not a window class landing.** #493, #495 and #499 each
+    # built a *class* and the entry fell by what that class gated; this one builds two
+    # **methods** on classes that landed two and four tickets ago. So the entry's twelfth
+    # unmoved reading for these three rows comes from a landing of a shape the eleven before it
+    # did not have, which is as strong as *the queue's largest entry moves where these rows are
+    # not* gets.
+    assert ranked[MECHANISM] == 20
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

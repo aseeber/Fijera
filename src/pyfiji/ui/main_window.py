@@ -343,6 +343,11 @@ class MainWindow(QWidget):
         # not a row's window, it is a window five rows build and `ResultsTable.show` will be
         # the next caller.
         text_window.show_listener = self._open_text_window
+        # And its **second door**, for the fourth constructor
+        # ([#528](https://github.com/aseeber/PyFiji/issues/528)): a seam of its own rather than
+        # a fifth argument, because `TextWindow(path, w, h)` does not call `create` and can
+        # answer `None`. `ij1/text_window.file_show_listener` carries the argument.
+        text_window.file_show_listener = self._open_text_file_window
         # The tenth seam, and the **third window class** under the same mechanism name:
         # `ij.plugin.frame.Editor` ([#495](https://github.com/aseeber/PyFiji/issues/495)),
         # which *is* a `PlugInFrame` subclass where `ij.text.TextWindow` is not. It shares
@@ -1224,12 +1229,20 @@ class MainWindow(QWidget):
         registered, and `get_non_image_titles()` answers with it. That is not a convenience —
         it is ij1's own order, and it is why the row's committed cell can be graded with no
         screen.
+
+        **A factory may answer `None`, and exactly one does.**
+        `ui/text_window.TextWindow.from_file` is `TextWindow.java:141-154`, whose `else` arm is
+        `dispose()` (`:153`) — a cancelled chooser builds a frame and throws it away without
+        ever reaching `show()`. The guard is that arm and nothing else;
+        [#528](https://github.com/aseeber/PyFiji/issues/528) added it, and every other factory
+        here returns a window by construction.
         """
         factory, box = payload
         try:
             win = factory(self)
-            win.show()                                      # LineWidthAdjuster.java:79
-            win.raise_()
+            if win is not None:                             # TextWindow.java:152-153
+                win.show()                                  # LineWidthAdjuster.java:79
+                win.raise_()
             box["win"] = win
         except BaseException as e:                          # noqa: BLE001
             box["error"] = e
@@ -1279,6 +1292,24 @@ class MainWindow(QWidget):
 
         return self._open_plug_in_frame(
             lambda parent: TextWindow(title, headings, lines, width, height, parent))
+
+    def _open_text_file_window(self, path, width, height):
+        """`text_window.file_show_listener` — the **fourth** constructor's seam, for #528.
+
+        `new TextWindow(String path, int width, int height)` (`TextWindow.java:141-154`), which
+        is not `create` and therefore not `_open_text_window`'s window:
+        `ij1/text_window.py`'s §THE FOURTH CONSTRUCTOR IS NOT `create` is the nine statements
+        of difference.
+
+        **The one seam here whose factory can answer `None`**, which is `:153`'s `dispose()`
+        on a cancelled chooser; `_build_plug_in_frame` carries the guard and names this as its
+        only caller. The file is read on *this* thread, inside the factory, on the GUI side —
+        which is ij1's too, since `openFile` is called from the constructor.
+        """
+        from pyfiji.ui.text_window import TextWindow
+
+        return self._open_plug_in_frame(
+            lambda parent: TextWindow.from_file(path, width, height, parent))
 
     # -- ij.plugin.frame.Editor's far end, for #495 -------------------------
     def _open_editor(self, rows, columns, font_size, options):
