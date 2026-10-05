@@ -193,6 +193,15 @@ def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_u
     assert stack_writer.NOT_TRANSCRIBED_SENTENCE not in executer.MECHANISM_GAPS.values()
     matched = [n for n, p in cs.MECHANISM_NAMES
                if re.search(p, stack_writer.NOT_TRANSCRIBED_SENTENCE)]
+    # **And the name it matches moved a fourth time with
+    # [#526](https://github.com/aseeber/PyFiji/issues/526)** -- to `an ImageIO encoder` --
+    # together with the *reason this sentence could name one at all*. #517 put `GIF`, `JPEG`
+    # and `PNG` on one name by finding that all three flatten before they encode; #526 built
+    # the flatten and the three came apart, `JPEG` and `PNG` onto `javax.imageio` and `GIF`
+    # onto ij1's own encoder. So the string's own clause had to change from *the one three
+    # of the four stop at* to *the one two of them do*, and this assertion is still one name
+    # for the reason it always was: a dead sentence matching two would be ambiguous whatever
+    # the arms do.
     assert len(matched) == 1, (
         "one name and not two: a dead sentence matching two would still be ambiguous")
     # **And the name it matches moved at

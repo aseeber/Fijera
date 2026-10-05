@@ -702,8 +702,12 @@ def test_a_visible_overlay_would_need_flatten_and_the_specimens_reach_it_empty(s
     intersection really is empty rather than asserting the refusal did not happen, because the
     two would be indistinguishable from the row's outcome.
 
-    An overlay ROI *inside* the crop takes the same arm with something to draw, and that is
-    Java2D stroking — refused by name.
+    An overlay ROI *inside* the crop takes the same arm with something to draw. ~~and that is
+    Java2D stroking — refused by name~~: since
+    [#526](https://github.com/aseeber/PyFiji/issues/526) the statement is
+    `imp = imp.flatten()` and a **rectangle draws**, so what this half asserts is the ink
+    rather than the refusal. The shape decides it — an oval on the same image still raises,
+    inside the same one statement — which is the whole of what that ticket bought here.
     """
     imp = WindowManager.current_image
     assert len(imp.overlay) == 1, "the precondition's own overlay, at 4,4,8,8"
@@ -712,8 +716,19 @@ def test_a_visible_overlay_would_need_flatten_and_the_specimens_reach_it_empty(s
     assert len(cropped.overlay) == 0, "and empty, which is why flattening changes nothing"
 
     imp.set_overlay([Roi(x=34, y=34, width=4, height=4)])
+    board = _board()
+    executer.run("Copy to System")
+    kind, published = board.contents()
+    assert kind == "image"
+    #: `Roi.getColor()` is yellow and the published image is RGB, so the stroke is
+    #: `0xffff00` at full coverage — the measured value, not an approximation of one.
+    assert int(0xFF000000 | 0xFFFF00) in {int(v) for v in published.ravel()} or \
+        0xFFFF00 in {int(v) & 0xFFFFFF for v in published.ravel()}, \
+        "the overlay rectangle was stroked into the published image"
+
+    imp.set_overlay([Roi(x=34, y=34, width=4, height=4, type=roi_module.OVAL)])
     _board()
-    with pytest.raises(NotTranscribed, match="flatten"):
+    with pytest.raises(NotTranscribed, match="Roi.draw"):
         executer.run("Copy to System")
 
 

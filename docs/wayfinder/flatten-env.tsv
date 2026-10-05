@@ -1,0 +1,13 @@
+key	value
+jar	ij-1.54p.jar
+ij.instance	false
+thread	main
+headless	false
+windows.open	0
+images.open	0
+specimens	4
+shapes	20
+primitives	11
+rows	2202
+rows.ok	92
+rows.threw	12

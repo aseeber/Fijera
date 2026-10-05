@@ -164,9 +164,11 @@ nothing else.
 ## 6. What #308 left behind
 
 * **The `Printable` callback (`:82-152`) is not transcribed**, and it is two steps below the
-  refusal. Whoever builds it needs `ImagePlus.flatten` (`:89`, a declared mechanism since #288),
-  an `ij.plugin.ImageProperties` (`:117-119`, which has no module here), and a `java.awt.PageFormat`
-  — the same AWT absence as the job.
+  refusal. Whoever builds it needs ~~`ImagePlus.flatten` (`:89`, a declared mechanism since
+  #288)~~ — built by [#526](https://github.com/aseeber/PyFiji/issues/526) and the row did not
+  move, which is what *two steps below the refusal* means when it comes true — an
+  `ij.plugin.ImageProperties` (`:117-119`, which has no module here), and a
+  `java.awt.PageFormat` — the same AWT absence as the job.
 * **`:92-94` is an indentation bug and it is ij1's.** `ip = ip.crop()` is *not* inside the
   `if (printSelection && roi!=null && roi.isArea())` above it, so `Print...` crops on every image
   with an area selection whether or not *Selection only* is ticked. Written down so that whoever

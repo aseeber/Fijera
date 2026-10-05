@@ -7760,7 +7760,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: departure and a submenu with seven does not, which is the clearest refutation this ledger
 #: has of *a big submenu has a deep group*: the group is keyed by submenu **and tier**, and a
 #: tier is a property of what the reference measured rather than of how many rows there are.
-BACKLOG_GROUPS = 40
+#:
+#: **40 -> 39 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and the group that
+#: empties is `Image > Overlay @ specimen-dependent`. `ij.plugin.OverlayCommands` keeps three
+#: backlog rows in that same submenu and they are all at a different tier, so a submenu with
+#: thirteen ij1-backed rows loses a group while staying in the backlog — the entry above's
+#: finding from the other side: there the tier saved a group a big submenu would have lost,
+#: here the tier **is** what the group was made of.
+#:
+#: Every figure in this paragraph was **derived** by putting the row back — `MENU_GAPS`,
+#: `MECHANISM_GAPS` and `COMMANDS` restored in memory and the window rebuilt — rather than
+#: attributed, which #528's entry asks for and which this landing needed: the first draft of
+#: this comment named the wrong tier and the wrong key.
+BACKLOG_GROUPS = 39
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8775,7 +8787,13 @@ BACKLOG_GROUPS = 40
 #: ticket had already taken elsewhere. Here the two keys agree because the emptied key is the
 #: same key under both schemes — `File > Save As @ invariant` is one submenu, one tier and one
 #: class, so the group and the ticket are the same set.
-BACKLOG_ROWS = 119
+#:
+#: **119 -> 118 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, on one row
+#: against a mechanism name that gated four. The other three stayed in this count because
+#: they stayed in the queue — the backlog is a query over *unbuilt* rows and a re-file does
+#: not change whether a row is built — which is #300's ruling arriving on the plainest
+#: specimen it has had: a `NeedsMechanism` row that changes its mechanism moves nothing here.
+BACKLOG_ROWS = 118
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9925,8 +9943,22 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: two tickets to show them. The separator is still the only thing `ticket_key` consults —
 #: whether the key has another row — and it is now on record that the same commit can produce
 #: a dissolving key and a surviving one out of two rows in two submenus of one menu.
-TICKETS = 43
-TICKETS_BY_CLASS = 26
+#:
+#: **43 -> 42 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and the key that
+#: empties is a **class** ticket on a class that keeps three backlog rows:
+#: `('class', 'ij.plugin.OverlayCommands')`. That is not the emptying case this ledger keeps
+#: recording — it is the *spanning* case. The class was keyed by class because its backlog
+#: rows sat in more than one group; paying `Flatten` left the other three in one group, so
+#: `ticket_key` re-keys them by submenu into a key that already existed. `TICKETS_BY_CLASS`
+#: therefore falls and `TICKETS_BY_SUBMENU` **holds**, which no previous entry has produced:
+#: a row leaving can move a class out of `spanning` and take its siblings' ticket with it.
+#:
+#: Every figure in this paragraph was **derived** by putting the row back — `MENU_GAPS`,
+#: `MECHANISM_GAPS` and `COMMANDS` restored in memory and the window rebuilt — rather than
+#: attributed, which #528's entry asks for and which this landing needed: the first draft of
+#: this comment named the wrong tier and the wrong key.
+TICKETS = 42
+TICKETS_BY_CLASS = 25
 TICKETS_BY_SUBMENU = 17
 
 
@@ -10542,7 +10574,13 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # Neither class is in `spanning`, so neither rule is asked anything, and the rivals'
     # separation condition — a `spanning` class losing a row while keeping others — has not
     # been met since #508, twenty landings ago.
-    assert len(span_only) == 36
+    # **36 -> 35 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and this is
+    # the separation condition the paragraph above says has not been met since #508: a
+    # `spanning` class losing a row **while keeping others**. `ij.plugin.OverlayCommands`
+    # keeps three backlog rows and leaves `spanning` anyway, because the row that went was
+    # the only one in its group — so the rivals are asked something for the first time in
+    # twenty-one landings, and they answer by re-keying the three survivors.
+    assert len(span_only) == 35
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -11196,7 +11234,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # *single-row landings*: here two rows leave, the key count moves by one and the pair
     # count by none, so what the pair count is blind to is a **class with one key**, not a
     # commit with one row.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (40, 35)
+    # **(40, 35) -> (39, 34) with [#526](https://github.com/aseeber/PyFiji/issues/526)**:
+    # one row leaves and **both** counts fall by one, which settles the open question two
+    # entries above. #527's 1:0 and #528's 2:0 both came from classes holding a single key;
+    # here `ij.plugin.OverlayCommands` held exactly **two** keys under this rule — its three
+    # surviving rows in one `(submenu, tier)` and `Flatten` alone in another — so losing one
+    # of them removes the class's only pair. The pair count is blind to a class with one key
+    # and sees a class with two the moment it drops to one, which is the smallest movement
+    # this score can make and the one the ledger had not measured.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (39, 34)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -11449,8 +11495,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # submenu. The residual pair count holds at 6 because the key that empties held one row
     # and the key that survives (`File > Import @ invariant`) is `ij.plugin.URLOpener`'s —
     # a class whose pairings this landing does not touch.
+    # **(42, 6) -> (40, 5) with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and
+    # **two** keys for one row is the largest step this rival has taken on a single-row
+    # landing. The reason is the separation the entry above records: the class leaves
+    # `spanning`, so its two class keys are both replaced by one submenu key its three
+    # survivors already share. A rule keyed on a class's *span* can therefore move by more
+    # than the rows that moved, which is exactly the property the chosen rule was chosen to
+    # avoid — and it is the first time the rivals have differed from it by a figure rather
+    # than by an argument.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (42, 6)
+                 else (r["submenu"], r["tier"])) == (40, 5)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

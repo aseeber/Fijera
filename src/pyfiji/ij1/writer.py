@@ -162,8 +162,10 @@ DIALOG_ARMS = {
 #: [#517](https://github.com/aseeber/PyFiji/issues/517).** `raw` and `lut` both stopped at
 #: `ij.io.ImageWriter`, for opposite reasons — a header-less pixel write and a 768-byte
 #: palette — so the mechanism queue counted ten rows against nine names. Both are built; the
-#: collision that replaced theirs is `png` and `jpeg` on `ImagePlus.flatten`, and it is a
-#: different kind of thing, so `tests/test_writer.py` no longer asserts injectivity. See
+#: collision that replaced theirs is `png` and `jpeg`, on `ImagePlus.flatten` from #517 and
+#: on `an ImageIO encoder` since [#526](https://github.com/aseeber/PyFiji/issues/526) built
+#: the flatten — a collision that **moved and survived**, which is a stronger reading than
+#: either ticket had on its own. `tests/test_writer.py` no longer asserts injectivity. See
 #: below.
 #:
 #: **Ten fell to four with [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the
@@ -196,11 +198,19 @@ DIALOG_ARMS = {
 #: in `file_saver._ZIP_MEASURED`: the entry's TIFF bytes are already reproduced exactly, and
 #: so is the archive's length on both specimens — it is the committed *digest* the row
 #: cannot reach, and that digest carries a wall clock.
+#:
+#: **`jpeg` and `png` named `ImagePlus.flatten` from #517 until
+#: [#526](https://github.com/aseeber/PyFiji/issues/526)**, which built that method and found
+#: both rows stopping one statement later and *in the same place*: `PNG_Writer.java:60` and
+#: `JpegWriter.java:62-76` are both `javax.imageio`. So the pair is still not injective and
+#: the reason it is not has changed under it — the collision used to be a paint the two
+#: shared and is now an encoder subsystem they share, which is a stronger claim than the
+#: first one because it survives the paint being built.
 PATH_ARMS = {
     "gif": ("ij.plugin.GifWriter", ":359-363"),
-    "jpeg": ("ImagePlus.flatten", ":388-393"),
+    "jpeg": ("an ImageIO encoder", ":388-393"),
     "zip": ("FileSaver.saveAsZip's ZipOutputStream wrap", ":295-337"),
-    "png": ("ImagePlus.flatten", ":446-450"),
+    "png": ("an ImageIO encoder", ":446-450"),
 }
 
 #: The six arguments [#494](https://github.com/aseeber/PyFiji/issues/494) built, with the

@@ -1573,18 +1573,139 @@ def handle_size_for(w, h, mag):
     return 3, 1
 
 
-def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True):
-    """Outline plus eight handles, all in screen coordinates.
+def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
+             default_color=None):
+    """`Roi.draw(Graphics)`, Roi.java:1301-1368 — outline plus eight handles, in screen
+    coordinates.
 
-    The caller must ensure antialiasing is OFF. A 1 px axis-aligned line on
-    integer coordinates gets spread over two pixel rows at 50% each, and #FFFF00
-    at 50% coverage reads as olive, not yellow.
+    The caller must ensure antialiasing is OFF **when it is a canvas calling**. A 1 px
+    axis-aligned line on integer coordinates gets spread over two pixel rows at 50% each
+    under Qt, and #FFFF00 at 50% coverage reads as olive, not yellow.
+
+    **That instruction is Qt's and not Java2D's**, which is the finding
+    [#526](https://github.com/aseeber/PyFiji/issues/526) measured and which is why this
+    docstring no longer states it unconditionally: ij1 draws this outline with
+    `KEY_ANTIALIASING` **ON** and gets a crisp result anyway, because Java2D's default
+    `KEY_STROKE_CONTROL` is `STROKE_NORMALIZE` and snaps a thin axis-aligned stroke back
+    onto pixel centres. `docs/wayfinder/flatten-reference.tsv`'s `java2d` group records
+    `drawRect` as byte-identical with the hint on and off. So the rule is *the adapter must
+    not blur an axis-aligned stroke*, and Qt happens to need the hint off to obey it.
+
+    `roi` is **optional and is the whole selection**, where the four screen numbers are the
+    box. With it `None` this draws the yellow rectangle `ui/canvas.py` has always drawn --
+    the only shape that canvas can put in front of it. With it supplied the rest of
+    `Roi.draw` runs: `:1302-1305`'s colour fork, `:1323-1324`'s stroke, `:1326`'s
+    rounded-corner arm and `:1336-1352`'s fill arm. `default_color` is
+    `ImageCanvas.drawRoi`'s `:414-415` -- an overlay element with neither colour set is
+    painted in the canvas's default rather than in `Roi.getColor()`, and the canvas
+    passes what it chose.
+
+    **Only `RECTANGLE` and `LINE` reach a pixel here.** `Roi.draw` is overridden by eight
+    subclasses and each override is a different Java2D primitive; the measurement in
+    `raster_painter` is that `drawRect` and an axis-aligned `drawLine` are the ones whose
+    antialiased output is the un-antialiased output, so the others are refused by the
+    painter when it is asked for them rather than by a type test here. A `COMPOSITE`
+    selection is refused earlier than that, because PyFiji has no `ShapeRoi` to ask.
     """
-    p.set_color(ROI_COLOR)
-    p.draw_rect(sx, sy, sw, sh)
-    if not show_handles:
+    if roi is None:
+        p.set_color(ROI_COLOR)
+        p.draw_rect(sx, sy, sw, sh)
+        if not show_handles:
+            return
+        outer, inner = handle_size_for(sw / mag, sh / mag, mag)
+        _rect_handles(p, sx, sy, sw, sh, outer, inner)
         return
-    outer, inner = handle_size_for(sw / mag, sh / mag, mag)
+
+    if roi.type == LINE:
+        _draw_line_roi(p, roi, sx, sy, sw, sh, mag, show_handles)
+        return
+    if roi.type != RECTANGLE:
+        raise NotTranscribed(                                 # Roi.java:1301
+            f"Roi.draw for a {roi.type_as_string()} selection is one of ij1's eight "
+            f"overrides of a method PyFiji has one of, and the shape it strokes is not "
+            f"one docs/wayfinder/flatten-reference.tsv measures as reproducible: only "
+            f"drawRect and an axis-aligned drawLine rasterise the same with "
+            f"KEY_ANTIALIASING on as off")
+
+    # `:1302-1305` — the fill colour wins over the stroke colour, and `Roi.getColor()`
+    # over neither. `default_color` is the canvas's substitute for the third.
+    colour = roi.stroke_color if roi.stroke_color is not None else (
+        ROI_COLOR if default_color is None else default_color)
+    if roi.fill_color is not None:
+        colour = roi.fill_color
+    p.set_color(colour)
+    if roi.stroke_width > 0:                                  # :1323-1324
+        p.set_stroke_width(_scaled_stroke(roi, mag))
+    p.set_antialias(True)                                     # :1325, setRenderingHint
+    if roi.corner_diameter > 0:                               # :1326
+        raise NotTranscribed(                                 # :1327-1335
+            "Roi.draw's rounded-corner arm (Roi.java:1326-1335) is drawRoundRect, which "
+            "docs/wayfinder/flatten-reference.tsv measures at 9 distinct colours with "
+            "KEY_ANTIALIASING on against 2 with it off -- Java2D's antialiased coverage "
+            "of an arc, which is the mechanism ij1/raster_painter names")
+    if roi.fill_color is not None:                            # :1337
+        # `:1338-1341`'s `isActiveOverlayRoi` arm needs an overlay a Roi knows it is in,
+        # which ADR 0007 §6 declines by making an overlay a plain list; `:1348-1349`'s
+        # TextRoi arm is unreachable for the same reason `type != RECTANGLE` raised above.
+        p.fill_rect(sx, sy, sw, sh)                           # :1343
+        if roi.stroke_color is not None:                      # :1344-1346
+            p.set_color(roi.stroke_color)
+            p.draw_rect(sx, sy, sw, sh)
+    else:
+        p.draw_rect(sx, sy, sw, sh)                           # :1352
+    if show_handles:                                          # :1354, clipboard==null
+        outer, inner = handle_size_for(sw / mag, sh / mag, mag)
+        _rect_handles(p, sx, sy, sw, sh, outer, inner)
+
+
+def _scaled_stroke(roi, mag):
+    """`Roi.getScaledStroke`, Roi.java:2136-2147 — the width the canvas actually sets.
+
+        if (ic==null || usingDefaultStroke || !scaleStrokeWidth)
+            return stroke;
+        double mag = ic.getMagnification();
+        if (mag!=1.0) { ... new BasicStroke(width*mag, cap, join, ...) }
+
+    `ic==null` is the canvas ij1's `Roi` holds and PyFiji's value object does not, and
+    `usingDefaultStroke` is the flag `setStrokeWidth` already declines — so the two
+    disjuncts PyFiji cannot evaluate both answer *return the stroke unscaled*, which is
+    what the magnification arm answers at 1.0 as well.
+    """
+    if not roi.scale_stroke_width or mag == 1.0:
+        return roi.stroke_width
+    return roi.stroke_width * mag
+
+
+def _draw_line_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles):
+    """`Line.draw`, Line.java:367-418, the overlay arm.
+
+    `isActiveOverlayRoi` is `:369` and needs the overlay membership ADR 0007 §6 declines;
+    `cbar` (`:388`) is false at magnification 1; `wideLine` (`:393`) is
+    `setStrokeWidth`'s sibling flag, which nothing in PyFiji sets. What is left is
+    `:380-383`'s four screen coordinates and `:401`'s one `drawLine`, and the painter
+    refuses the call unless the line is axis-aligned -- which is the measurement, not a
+    simplification: a 45 degree line is 7 distinct colours with antialiasing on.
+    """
+    p.set_color(roi.stroke_color if roi.stroke_color is not None else ROI_COLOR)
+    p.set_antialias(True)                                     # :387, setRenderingHint
+    x1, y1, x2, y2 = line_ends(roi)
+    # `:380-383` is `screenXD(x1d)` on each of the four; `sx`/`sy` are the caller's
+    # `screenX(roi.x)`/`screenY(roi.y)`, so the offset is the image-space difference
+    # scaled by the magnification -- which is 1.0 on the only canvas that reaches here.
+    p.draw_line(sx + int((x1 - roi.x) * mag), sy + int((y1 - roi.y) * mag),
+                sx + int((x2 - roi.x) * mag), sy + int((y2 - roi.y) * mag))
+    if show_handles:                                          # :407-413
+        raise NotTranscribed(
+            "Line.draw's three handles (Line.java:407-413) go through the LINE branch "
+            "at Roi.java:1441-1444, which keys off length*mag against "
+            "thresholds of 150 and 50 where the area branch uses width*height*mag*mag "
+            "against 7500 and 1500 -- the gap handle_size_for has named since #38 and "
+            "which no PyFiji selection has ever reached, because ui/canvas.py builds "
+            "rectangles")
+
+
+def _rect_handles(p: Painter, sx, sy, sw, sh, outer, inner):
+    """`Roi.draw:1355-1362` — eight handles, corners first then the four midpoints."""
     for hx, hy in ((sx, sy), (sx + sw // 2, sy), (sx + sw, sy),
                    (sx + sw, sy + sh // 2), (sx + sw, sy + sh),
                    (sx + sw // 2, sy + sh), (sx, sy + sh), (sx, sy + sh // 2)):

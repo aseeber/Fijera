@@ -1,0 +1,252 @@
+# `Image ▸ Overlay ▸ Flatten`, and which shapes Java2D lets a port reproduce
+
+[#526](https://github.com/aseeber/PyFiji/issues/526). `ImagePlus.flatten`
+(`ImagePlus.java:3211-3243`) gated four labels, and the whole of its difficulty was one
+statement:
+
+```java
+g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+    antialiasRendering?VALUE_ANTIALIAS_ON:VALUE_ANTIALIAS_OFF);
+```
+
+with `antialiasRendering` defaulting to `true` (`:99`). So a faithful flatten has to match
+**Java2D's rasteriser**, not ij1's arithmetic — and that is not a thing to settle by reading.
+`tools/flatten_reference.js` drives `flatten()` over twenty selections in a JVM with no Fiji
+in it and commits **every flattened raster whole**, one `row.NN` cell of `RRGGBB` per image
+row, in `docs/wayfinder/flatten-reference.tsv`. A digest would say *differs*; this question
+needed *where*.
+
+The answer is a clean partition, and it is a fact about Java2D rather than about ij1.
+
+---
+
+## 1. The answer, in one table
+
+Every row read off the `java2d` group, which draws one primitive into a `TYPE_INT_ARGB`
+buffer twice — once with `KEY_ANTIALIASING` ON and once OFF — and counts distinct colours.
+`KEY_STROKE_CONTROL` is left at its default, which is `STROKE_NORMALIZE`, because that is
+what `flatten` leaves it at.
+
+| primitive | colours, AA off | colours, AA on | identical rasters? |
+|---|---|---|---|
+| `drawRect(4,4,8,8)` | 2 | **2** | **yes** |
+| `fillRect(4,4,8,8)` | 2 | **2** | **yes** |
+| `drawLine(2,8,13,8)` — axis-aligned | 2 | **2** | **yes** |
+| `BasicStroke(3)` + `drawRect` | 2 | **2** | **yes** |
+| `BasicStroke(2)` + `drawRect` | 2 | 8 | no |
+| `drawLine(2,2,13,13)` — exactly 45° | 2 | 7 | no |
+| `drawLine(2,3,13,11)` — any other slope | 2 | 18 | no |
+| `drawOval(4,4,8,8)` | 2 | 14 | no |
+| `drawPolygon` | 2 | 44 | no |
+| `drawRoundRect(4,4,8,8,4,4)` | 2 | 9 | no |
+| `drawString("Ab")` at SansSerif 9 | 2 | 32 | no |
+
+**Two colours means the pen at full coverage**, which integer drawing reproduces exactly —
+and for those four the antialiased raster is *byte-identical* to the un-antialiased one.
+`STROKE_NORMALIZE` is why: it snaps a thin axis-aligned stroke back onto pixel centres, so
+the hint has nothing to blend. More than two means Java2D laid down partial coverage, and
+reproducing that would mean reproducing its rasteriser.
+
+**The odd/even split on stroke width is the same mechanism from the other side.** An odd
+width centres on a pixel; an even one centres on a pixel *boundary* and straddles it. That
+is why `BasicStroke(3)` is reproducible and `BasicStroke(2)` is not, and it is the clearest
+single specimen in the table of what `STROKE_NORMALIZE` does.
+
+`tests/test_flatten.py::test_antialiasing_changes_nothing_for_the_four_primitives_this_port_draws`
+asserts the partition by **deriving** it — the set of primitives whose two rasters agree is
+computed and compared against the four, so a JDK whose rasteriser moved would fail rather
+than quietly re-partition the port's refusals.
+
+---
+
+## 2. The finding that made the method buildable: a canvas with no pixels
+
+Before any pixel, a question that looks fatal. `ImageCanvas.paint:217` diverts to
+`paintDoubleBuffered` whenever a selection **or** an overlay is present — which is every
+flatten worth doing — and `:539` is:
+
+```java
+offScreenImage = createImage(srcRectWidthMag, srcRectHeightMag);
+```
+
+on a `java.awt.Canvas` that `flatten` constructs at `:3219` and **never adds to a
+container**. `Component.createImage` returns **null** for a peerless heavyweight, and
+`paintDoubleBuffered` catches `OutOfMemoryError` and nothing else. The reference asks ij1
+directly rather than reasoning about it (`canvas` group):
+
+```
+canvas  gray16  rect  OK  canvas.peer      false
+canvas  gray16  rect  OK  createImage      null
+canvas  gray16  rect  OK  paint.outcome    java.lang.NullPointerException
+canvas  gray16  rect  OK  paint.ink        0
+```
+
+So that path really is a `NullPointerException`. **What keeps `flatten` off it is a zero
+nobody would look for**: `:222`'s `if (imageWidth!=0)`. The canvas is built on
+`createImagePlus()`'s output (`:3216`), which is `new ImagePlus()` with the type, the
+calibration and the properties copied and **no processor at all** (`:2649-2665`) — so
+`imp2.getWidth()` is 0 and `ImageCanvas`' constructor caches 0.
+
+The flattening canvas therefore carries the overlay and the selection and no pixels, and the
+pixels arrive from `flatten`'s own `g.drawImage(getImage(), 0, 0, null)` one statement
+earlier. Three more statements fall out of the same zero and are not transcribed because
+they cannot fire: `:231-232`'s `updateImage` (guarded on `imageUpdated`, false on a fresh
+canvas), `:234-236`'s `drawImage` (guarded on `imp.getImage()`, null with no processor), and
+`:242`'s zoom indicator (`srcRect.width<imageWidth` is `0<0`).
+
+PyFiji reproduces the zero rather than the workaround: `ImagePlus.create_image_plus` builds a
+`(1, 1, 1, 0, 0)` array, and `image_canvas.paint` is the `imageWidth==0` arm alone.
+
+---
+
+## 3. What runs, and what refuses by shape
+
+`Flatten` **runs**. Its committed cell (`docs/wayfinder/command-effects.tsv:244`) is a
+17-slice 8-bit stack with `ovl=1:4,4,8,8` and `roi=32,32,16,16` driven under macro options,
+and the recorded output is a third window with `img.bd=8>24`, `img.n=17>1`,
+`img.ovl=1;0:4,4,8,8>none`, `img.roi=0:32,32,16,16>none` and `img.title=s.tif>s-1.tif`. Each
+of the five is `flatten`'s or `OverlayCommands.flatten`'s own doing:
+
+* `crop("whole-slice")` at `:3215` for the plane count;
+* the `TYPE_INT_ARGB` buffer for the depth;
+* the carrier being thrown away for the overlay and the selection;
+* `WindowManager.getUniqueName` at `OverlayCommands.java:340` for the title, which **always
+  suffixes** — the loop starts at 1 and never tests the bare name, which is why the output
+  is `s-1.tif` and not `Flat_s.tif`.
+
+`:3223-3226` is why no measured cell has ever carried both an overlay and a selection: an
+overlay **deletes** the selection unless the selection is a point. So the two can never both
+be drawn, and the `gray-sel` half of the reference is the only half that measures the eight
+handles `Roi.draw:1354-1362` adds when `overlay` is false.
+
+**The refusals are per shape and they are inside the built row.** A rectangle draws — with
+or without a stroke colour, a fill colour, an odd stroke width, or an edge the image clips —
+and so does an axis-aligned `Line` hung on an overlay. Everything else raises
+`NotTranscribed` from `pyfiji/raster_painter.py` at the point Java2D would have drawn,
+naming the measurement rather than the shape's difficulty. That costs nothing, because the
+buffer is a local of `flatten`: an exception discards it whole, so there is no half-inked
+image for anybody to see.
+
+Three of the twenty shapes never reach a painter at all — `rotrect`, `composite` and `text`
+are ij1 **subclasses** ADR 0007 §6 declines to have, so PyFiji cannot construct them. One of
+those three is worth naming rather than dropping: `composite`'s ij1 ink is **one colour**,
+because a `ShapeRoi` over two axis-aligned rectangles has only axis-aligned edges. It is
+declined by the data model and not by the rasteriser, and the reference records the pixels
+that say so.
+
+### The grade
+
+`tools/flatten_survey.py --compare` drives PyFiji over every cell the reference recorded:
+
+```
+1772 reference cells over 80 drives: 798 compared, 798 agree, 0 disagree, 974 gated
+```
+
+Each compared cell is a whole image row of `RRGGBB`, over four specimens (8-bit, RGB, a
+3-slice stack, and the selection path with its handles). The gates are printed one shape at
+a time with the sentence PyFiji refused by, because a shape that disappears from the
+arithmetic is a shape nobody re-examines.
+
+---
+
+## 4. Where the other three labels went
+
+The ticket's body says `ImagePlus.flatten` gates four labels, and it does. **One ran.**
+That is `report_mechanism_queue`'s standing warning arriving as a clean specimen: paying a
+mechanism buys the rows that were waiting on **only** it.
+
+| label | before | after |
+|---|---|---|
+| `Flatten` | `ImagePlus.flatten` | **runs** |
+| `Calibration Bar...` | `ImagePlus.flatten` | `Java2D's antialiased coverage` |
+| `PNG...` | `ImagePlus.flatten` | `an ImageIO encoder` |
+| `Jpeg...` | `ImagePlus.flatten` | `an ImageIO encoder` |
+
+**`Calibration Bar...` stops *inside* the method it was waiting on.** `run:132` is a call
+this port now makes; what it is handed is the overlay `updateColorBar` assembled one
+statement earlier, and `:371` hangs a `TextRoi` per label on it. The bar's other two element
+kinds are reproducible — rectangles at `:247` and `:318`, a **horizontal** `Line` at `:310`
+— so the labels alone are what stop the row, and the measurement above prices them at 32
+distinct colours against 2.
+
+**`PNG...` and `Jpeg...` stop one statement past it, in the same place.**
+`PNG_Writer.java:60` is `ImageIO.write(imp.flatten().getBufferedImage(), "png", file)` and
+`JpegWriter.java:62-76` is `getImageWritersByFormatName("jpeg")` plus an `ImageWriteParam`.
+[#517](https://github.com/aseeber/PyFiji/issues/517) retired `ij.plugin.PNG_Writer` and
+`ij.plugin.JpegWriter` into `ImagePlus.flatten` on the finding that both writers flatten
+before they encode — which was right, and one statement early. They come back as **one**
+name, because the two statements are one JDK subsystem.
+
+So the vocabulary goes one out and two in: `MECHANISM_NAMES` 34 → 35, and the queue 77 → 76.
+
+### Why `Java2D's antialiased coverage` is not a second spelling of `java.awt.Graphics2D's own rasterisation`
+
+The tree already held a mechanism named for Java2D ([#335](https://github.com/aseeber/PyFiji/issues/335)),
+and the two are distinguished by their site sets rather than by their wording.
+
+* The older one seeds on `ImageProcessor.drawString` and `LookUpTable.drawColorBar` —
+  drawing **into a processor** — and its comment says the difficulty is that *PyFiji has the
+  API and not the pixels*.
+* #526 made that premise too wide. `RasterPainter` reproduces four Java2D primitives byte
+  for byte, measured over twenty selections. What is absent is no longer *the rasteriser*
+  but the antialiased **coverage** of the shapes `STROKE_NORMALIZE` does not snap.
+
+A row filed under the older name would now read as waiting on a thing this port has.
+`tests/test_flatten.py::test_the_new_name_is_not_a_second_spelling_of_the_older_rasterisation_entry`
+asserts the two site sets are disjoint, which is the half a rename could not fake.
+
+---
+
+## 5. Two things the walk could not see, written down rather than worked around
+
+**`mechanism_reach`'s extractor cannot follow a cast receiver.** The statement
+`Calibration Bar...` stops at is `((TextRoi)roi).drawText(g)` (`ImageCanvas.java:419`), and
+`_targets` resolves no class from it — the same blind spot as #321's bare `super(` and
+#331's package-qualified name. `check`'s `second-reading:` clause found it in its usual
+shape: the port said the row was waiting and the walk said it could not get there. So
+`SITES` holds **two** members for that name, `ImageCanvas.drawRoi` as the nearest node the
+graph can see and `TextRoi.drawText` as the statement the row really stops at, with the
+reason beside them.
+
+**A citation moved *inwards*.** `tests/test_command_registry.py`'s set of ij1 files cited by
+live refusals is one out and one in: `ImagePlus.java` leaves, because the only sentence
+holding it was `Flatten`'s and that row ran; `ImageCanvas.java` arrives, because
+`Calibration Bar...` re-filed onto a statement inside the method that was built. Building a
+method can therefore *add* a file to that set — a direction it had not been moved in.
+
+---
+
+## 6. What is still absent, named rather than built
+
+* **An axis-aligned `Line` as a *selection*.** Its ink is reproducible — the reference
+  measures it — but `Line.draw:407-413` draws three handles through `Roi.drawHandle`'s
+  `LINE` branch (`Roi.java:1441-1444`), which keys off `length*mag` against thresholds of
+  150 and 50 where the area branch uses `width*height*mag*mag` against 7500 and 1500.
+  `roi.handle_size_for` has named that gap since #38 and no PyFiji selection has ever
+  reached it, because `ui/canvas.py` builds rectangles.
+* **`Roi.setFlattenScale`** (`Roi.java:2878-2880`), whose only writer is
+  `ImagePlus.setPointScale:3193-3199`. Unreachable until a point selection can be drawn at
+  all, which the painter refuses.
+* **`ImagePlus.flattenStack`** (`:3252-3283`), named from inside the built row: it walks the
+  stack and writes back into the image it was given, where `flatten()` returns a new one.
+  Unreachable from either PyFiji door — a click on a stack stops in `IJ.setup_dialog` one
+  statement earlier, and a macro drive takes the `macroOptions` arm that never sets
+  `DOES_STACKS`.
+* **Overlay labels.** `ImageCanvas.drawOverlay:319` reads `Overlay.getDrawLabels()`, one of
+  the properties ADR 0007 §6 declines, and `false` is what an overlay made by
+  `Add Selection...` carries — which is why no drive in the reference records label ink.
+
+## 7. Two absences that evaporated sideways
+
+Both are worth recording because neither was this ticket's subject, and both were found by
+an instrument rather than by reading.
+
+* **`ImageCanvas.setShowAllList(null)` in `OverlayCommands.remove`** (`:295-297`) was named
+  as not transcribed on the grounds that *"`ij1/image_canvas.ImageCanvas` has no such
+  field"*. `ImagePlus.flatten:3230` needed one, so the field arrived four hundred lines away
+  in the same commit and the absence stopped existing. `tools/silent_arms.py` printed it:
+  building `flatten` made `overlay_commands` a live caller of `get_canvas`, which put the
+  item in front of the `subject` gate.
+* **`Clipboard.getTransferData`'s visible-overlay arm** (`Clipboard.java:169-171`) was a
+  refusal and is now `imp = imp.flatten()`. Its shape bargain is the same as the menu row's:
+  a rectangle publishes, an oval raises inside the one statement.

@@ -439,7 +439,12 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `Curve Fitting...` and `ROI Manager...` would both eventually reach, and what stops
     # them is a `PlugInFrame` window that is nowhere near a dialog widget. The streak has
     # survived a name leaving from the very class these three would meet.
-    assert len(cs.MECHANISM_NAMES) == 34
+    # **35 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, which is the first
+    # landing to move this count by paying a name and leaving the queue **bigger in
+    # vocabulary than it found it**: `ImagePlus.flatten` retired by being built, and two
+    # arrived for the three labels it gated that did not run — `Java2D's antialiased
+    # coverage` and `an ImageIO encoder`. One out, two in.
+    assert len(cs.MECHANISM_NAMES) == 35
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

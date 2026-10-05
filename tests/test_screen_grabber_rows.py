@@ -815,7 +815,12 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # wrong about which side of the seam it was on. None of them this row's, for the sixth
     # time, and the sixth consecutive ticket to move the figure without touching
     # `java.awt.Robot`.
-    assert len(cs.MECHANISM_NAMES) == 34
+    # **35 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, which is the first
+    # landing to move this count by paying a name and leaving the queue **bigger in
+    # vocabulary than it found it**: `ImagePlus.flatten` retired by being built, and two
+    # arrived for the three labels it gated that did not run — `Java2D's antialiased
+    # coverage` and `an ImageIO encoder`. One out, two in.
+    assert len(cs.MECHANISM_NAMES) == 35
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),
