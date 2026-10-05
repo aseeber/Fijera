@@ -77,12 +77,6 @@ a listener registry	method	422	0	422
 a listener registry	guarded	421	1	422
 a listener registry	partial	398	24	422
 a listener registry	sealed	333	89	422
-a menu bar rebuilt and replaced after the build	name	83	339	422
-a menu bar rebuilt and replaced after the build	class	422	0	422
-a menu bar rebuilt and replaced after the build	method	422	0	422
-a menu bar rebuilt and replaced after the build	guarded	421	1	422
-a menu bar rebuilt and replaced after the build	partial	397	25	422
-a menu bar rebuilt and replaced after the build	sealed	330	92	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
 a modal message box	method	422	0	422
@@ -95,6 +89,12 @@ a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
 a non-image top-level window	sealed	356	66	422
+a plugins directory PyFiji may write into	name	83	339	422
+a plugins directory PyFiji may write into	class	422	0	422
+a plugins directory PyFiji may write into	method	422	0	422
+a plugins directory PyFiji may write into	guarded	421	1	422
+a plugins directory PyFiji may write into	partial	400	22	422
+a plugins directory PyFiji may write into	sealed	330	92	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422

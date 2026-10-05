@@ -44,13 +44,42 @@ been **retired**. `a menu bar that gains a row after the build` covered both of 
 run-time writers of a menu row; #515 built one of them — `ui/main_window` is now the tree's
 peer, so `Menus.installPlugin`'s `menu.add(item)` draws — and the two `Plugins ▸ Shortcuts`
 rows that reached ij1 through it ran. The half `:97` is on got spelled on its own, as
-`a menu bar rebuilt and replaced after the build`, and this row carries that.
+`a menu bar rebuilt and replaced after the build`, and this row carried that for one ticket —
+see §1c for where it went next.
 
 **Nothing about the row changed.** Three tickets have now re-read its refusal — #482 moved
 the *reason* at `:86`, #500 left it there, #515 changed only the name of the thing behind
 `:97` — and none has moved the statement it stops at. §2's lesson survives all three
 intact: the walk reports that a path exists, and a row's gap is the first absence on the
 path a click takes.
+
+### 1c. Addendum, [#529](https://github.com/aseeber/PyFiji/issues/529): the last absence is gone and a ruling is what is left
+
+That ticket built `Menus.updateImageJMenus`, so the name §1b re-filed this row onto is
+retired too, one ticket after it was created. **And this time the row's refusal is not an
+absence at all.** Every statement of `install` now has a counterpart in this package:
+`ij1/save_dialog.py` is `:86`'s subject (#482), `menus.plugins_path` is the read it takes as
+its second argument, `plugin_installer.save_plugin` is `:93`, and `menus.update_imagej_menus`
+is `:97`.
+
+What stops the row is that a faithful `Install... ` writes a file into the **measured
+install's** `plugins/` folder and then rebuilds the bar over it, and nobody has decided that
+PyFiji may. [ADR 0017](../adr/0017-install-tiers.md) is *read* the install;
+[ADR 0020](../adr/0020-python-plugin-contract.md) says where PyFiji's own plugin rows come
+from and not where an installed file lands; and `tools/write_census.py` exists because a
+write PyFiji makes is a thing somebody has to have decided — it records this class as one
+whose single row does **not** reach a write, since the harness drives it with
+`path=<tmp>/o.tif` and `.tif` fails `validExtension` three statements into `run`.
+
+So the mechanism is `a plugins directory PyFiji may write into`, the first
+`MECHANISM_NAMES` entry whose subject is a decision rather than a thing, and the two
+directory arms stay above their `mkdir` for a new reason: that `mkdir` is itself a write
+under the same folder, so it is on the far side of the same question as the file below it.
+
+**Four tickets, four accounts of what is in front of `:86`, and `:86` every time.** That is
+the clearest specimen this tree has of ADR 0018 §3's rule — a refusal names the *first*
+absence on a path, and being right about which statement stops a row says nothing at all
+about being right about why.
 
 ## 2. What it corrects, and the shape of the mistake
 

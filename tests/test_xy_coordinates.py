@@ -777,10 +777,18 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # statement it refuses at is still `:86`, where #482 put it and #500 left it, so three
     # tickets have now re-read this row's refusal and none has moved it. A label can be
     # re-filed by a ticket that never touches its class.
+    # **And a third time by [#529](https://github.com/aseeber/PyFiji/issues/529)**, again
+    # without moving — and that one changed what *kind* of thing is in front of the row. It
+    # built `PluginInstaller.java:97`, so every statement of `install` now has a counterpart
+    # in this package and what stops the row is a decision nobody has taken: whether PyFiji
+    # may write a file into the measured install's `plugins/` folder. So the name is
+    # `a plugins directory PyFiji may write into`, `:86` is the refusal statement for the
+    # fourth ticket running, and **the thing a re-filing can leave behind is not always an
+    # absence** — which is the sharper version of this comment's own lesson.
     assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
     assert "Save" not in executer.MECHANISM_GAPS
     assert cs.mechanism_named(executer.MECHANISM_GAPS["Install... "]) == (
-        "a menu bar rebuilt and replaced after the build")
+        "a plugins directory PyFiji may write into")
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
     # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
     # ticket was counting and not of `MECHANISM_GAPS` as a whole: `a non-image top-level

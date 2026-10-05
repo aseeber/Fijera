@@ -503,8 +503,65 @@ class MainWindow(QWidget):
         # registers after ij1 has finished building, which is why those rows sit at the tail
         # of their submenus too.
         plugins.install(menus)
+        # **`ij.setMenuBar(mbar)`, and the tree stops being a model nobody is watching.**
+        # ij1 runs it inside `addMenuBar` itself (`Menus.java:271-273`), before
+        # `installPopupMenu` and the bridge; PyFiji runs it here, after the eight mechanisms,
+        # because the walk *is* the peer creation and there is nothing to notify until it has
+        # happened. The difference is observable only to a mechanism that adds a row above
+        # this line and then reads the widget back, and none of the eight does — each of
+        # them writes the tree and returns, which is what makes one walk below them
+        # sufficient. See `menus.set_menu_bar_peer`, `add_item` and `remove_item`.
+        #
+        # **One statement as of [#529](https://github.com/aseeber/PyFiji/issues/529)**, which
+        # is what `Help ▸ Refresh Menus` needed: the registry call and the walk used to be
+        # written out here, so they were things only a *constructor* could do, and a rebuild
+        # had nowhere to put its result. `set_menu_bar` below is `java.awt.Frame.setMenuBar`
+        # and `menus.add_menu_bar` calls it from `Menus.java:270-273` — so the second build
+        # and the first now reach the same four statements, and this line is the only caller
+        # that reaches them with a bar the mechanisms above have already added to.
+        self.set_menu_bar(menus.menu_bar())                  # Menus.java:271
+
+    def set_menu_bar(self, bar):
+        """`java.awt.Frame.setMenuBar(mbar)` — adopt a `MenuBar` and become its peer.
+
+        **The frame wears one bar at a time and adopting a second one replaces the first**,
+        which is the whole of what `Menus.updateImageJMenus` needed and did not have
+        ([#529](https://github.com/aseeber/PyFiji/issues/529)). In AWT the adoption is where
+        the peers are created: `Frame.setMenuBar` removes the old bar's peer and calls
+        `addNotify()` down the new tree, so every `Menu` in it becomes a widget at that
+        moment. Here the four statements are that, in the order AWT reaches them:
+
+        1. **drop the old widgets.** `QMenuBar.clear()` and the two maps keyed on the old
+           tree's objects — `_qmenus` by `id()` and `_type_actions` by label. Leaving either
+           would keep a `QAction` belonging to a bar nothing wears, and `_type_actions` is the
+           one that would be *silently* wrong: `update_type_checks` would tick a row on a menu
+           that is no longer on screen.
+        2. **re-derive the registry.** `executer.register_menu_rows()`, which has to run
+           before the walk because `_fill` asks `executer.answers` and
+           `executer.owes_a_ticket` of every leaf. ij1 needs no counterpart — `Menus.pluginsTable`
+           *is* the registry and `addMenuBar` wrote it on the way past — so this is PyFiji's
+           own derivation placed at the only moment that makes it true of the bar being
+           adopted. Safe to call again by its own contract: every branch is guarded by
+           `label in COMMANDS`, so it may only fill gaps.
+        3. **walk the new tree into `QMenu`s**, which is the peer creation.
+        4. **record which bar object the peer is installed over**, so `menus.showing` answers
+           for the new tree and stops answering for the old one.
+
+        **`QMenuBar.clear()` is the removal and the `QMenu`s are not deleted**, which is
+        deliberate and is the one place this diverges from a plain reading of AWT. A rebuilt
+        bar's menus are unreachable from `_qmenus` the moment step 1 runs, so nothing can add
+        a row to them; the widgets themselves stay parented to this window until it closes,
+        because deleting a `QMenu` out from under a `QAction` Qt may still be holding is a
+        crash rather than a leak, and `Help ▸ Refresh Menus` runs once or twice in a session.
+        `tests/test_live_menu_bar.py` asserts the reachability half — what the bar draws after
+        a rebuild — rather than the lifetime half, because the reachability half is the one a
+        row can observe.
+        """
+        self.menubar.clear()
+        self._qmenus.clear()
+        self._type_actions.clear()
         executer.register_menu_rows()
-        for menu in menus.menu_bar().menus:
+        for menu in bar.menus:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
             # know its *bar*, because Windows hangs it off the bar item's 19 px band
             # where Qt measures the 20 px footprint — and shifts it sideways by the
@@ -515,15 +572,7 @@ class MainWindow(QWidget):
             m.setStyle(self.menu_style)
             self._qmenus[id(menu)] = m
             self._fill(m, menu)
-        # **`ij.setMenuBar(mbar)`, and the tree stops being a model nobody is watching.**
-        # ij1 runs it inside `addMenuBar` itself (`Menus.java:271-273`), before
-        # `installPopupMenu` and the bridge; PyFiji runs it here, after the walk, because
-        # the walk *is* the peer creation and there is nothing to notify until it has
-        # happened. The difference is observable only to a mechanism that adds a row above
-        # this line and then reads the widget back, and none of the eight does — each of
-        # them writes the tree and returns, which is what makes the walk below them
-        # sufficient. See `menus.set_menu_bar_peer`, `add_item` and `remove_item`.
-        menus.set_menu_bar_peer(self)                        # Menus.java:271
+        menus.set_menu_bar_peer(self, bar)                   # Menus.java:271
 
     def _fill(self, qmenu, menu):
         """One `ij1.menus.Menu` rendered into one `QMenu`, recursing into submenus.

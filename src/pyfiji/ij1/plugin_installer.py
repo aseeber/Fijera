@@ -28,13 +28,31 @@ dialog, and for every name that is neither a library jar nor a tool, `:86` is wh
 click stops. `DESTINATION_SHAPES` below spells one name per shape the fork distinguishes and
 `tests/test_plugin_installer.py` drives `install` on each.
 
-So the row is `NeedsMechanism` on `ij.io.SaveDialog` — the mechanism
+So the row was `NeedsMechanism` on `ij.io.SaveDialog` — the mechanism
 [#449](https://github.com/aseeber/PyFiji/issues/449) put `File ▸ Save As`' eleven
-`ij.plugin.filter.Writer` rows under — and `Menus.updateImageJMenus()` at `:97` is its
+`ij.plugin.filter.Writer` rows under — and `Menus.updateImageJMenus()` at `:97` was its
 **second** gap rather than its
 first. That is ADR 0018 §3's rule doing its work from a new direction: the wrong gap here
 would not have named a wrong *class*, it would have named the right class eleven lines too
 deep, and sent a reader to a mechanism whose arrival would not move the row.
+
+AND BOTH OF THOSE HAVE NOW BEEN BUILT, WHICH IS WHAT LEFT A RULING UNDERNEATH
+=============================================================================
+[#482](https://github.com/aseeber/PyFiji/issues/482) built the chooser and the row did not
+move; [#529](https://github.com/aseeber/PyFiji/issues/529) built the rebuild at `:97` and the
+row did not move again. **Every statement of `install` now has a counterpart in this
+package** — `ij1/save_dialog.py` is `:86`'s subject, `menus.plugins_path` is the read it
+takes as an argument, `save_plugin` below is `:93`, and `menus.update_imagej_menus` is `:97`.
+What is in front of all three arms of the fork is therefore no longer an absence at all: it
+is the question of whether PyFiji may write a file into the *measured install's* `plugins/`
+folder, which ADR 0017 does not answer because ADR 0017 is about reading one.
+
+`NOT_TRANSCRIBED_SENTENCE` below is where that is published, `DIRECTORY_ARM_SENTENCE` is the
+two arms' half of it, and #529's issue is where the question is asked. **The refusal
+statement is `:86` and has been since #339**, through four accounts of what is in front of it
+— `ij.io.SaveDialog`, then two spellings of the menu rebuild, now a ruling — which is the
+clearest specimen this tree has of ADR 0018 §3's rule that a refusal names the *first*
+absence on a path and not the deepest thing on it.
 
 WHAT THE COMMITTED CELL GRADES, AND IT IS THE ONE ARM THAT NEEDS NOTHING
 =======================================================================
@@ -67,13 +85,14 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 * **`:86`, the `SaveDialog`.** The row's answer, and `MENU_GAPS` at the bottom of this file
   is where it is published.
 * **`:64` and `:73`, the two directory arms — refused *above* their `mkdir` and not below
-  it.** `tools/write_census.py:281` records both as `mkdir` under `Menus.getPlugInsPath()`,
-  and neither arm can reach the `savePlugin` at `:93` the directory exists for: `:97` stops
-  them. So a transcription that created `plugins/jars` and then refused would leave a
-  directory behind for a row that installed nothing — a write with no read, which is the one
-  shape that census exists to make visible. **Declared divergence**: ij1 writes then stops,
-  this stops then would have written, and the statement each arm refuses at is the one that
-  reads `Menus.getPlugInsPath()`.
+  it.** `tools/write_census.py:281` records both as `mkdir` under `Menus.getPlugInsPath()`.
+  The reason used to be that neither arm could reach the `savePlugin` at `:93` the directory
+  exists for, because `:97` stopped them, so a transcription that created `plugins/jars` and
+  then refused would leave a write with no read. **#529 built `:97` and the reason changed
+  without the line moving**: the `mkdir` is itself a write into the measured install, so it is
+  on the far side of exactly the ruling the file below it waits on, and refusing above it is
+  the only place that does not pre-empt the answer. **Declared divergence**: ij1 writes then
+  stops, this stops then would have written.
 * **`:80`, `getToolName`.** `ij.macro.Tokenizer`, `Program`, `Symbol` and `MacroConstants` —
   four classes of a package whose only module here is `ij1/macro.py`, which holds two static
   fields and no parser. Named rather than stubbed (`CONTEXT.md`'s twelfth caution) and
@@ -182,51 +201,66 @@ CHOOSER_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm == "choos
 NAMED_ARM_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm != "chooser")
 
 #: The mechanism this row waits on. One sentence naming one mechanism,
-#: `imagej_updater.NOT_TRANSCRIBED_SENTENCE`'s rule: `tests/test_command_registry.py`
-#: requires exactly one `command_survey.MECHANISM_NAMES` pattern to match a live refusal, and
-#: `a menu bar rebuilt and replaced after the build` is a declared name — so `:97` is
-#: **referred to and never spelled the way that table spells it**, or this row would file
-#: under a mechanism whose arrival would leave it refusing.
+#: `java_properties.NOT_TRANSCRIBED_SENTENCE`'s rule: `tests/test_command_registry.py`
+#: requires exactly one `command_survey.MECHANISM_NAMES` pattern to match a live refusal, so
+#: a sentence that reached for a second name would file this row under somebody else's.
 #:
-#: **The name it files under changed at
-#: [#515](https://github.com/aseeber/PyFiji/issues/515) and the row did not move.** It read
-#: `a menu bar that gains a row after the build`, a name over both of ij1's run-time writers
-#: of a menu row; #515 built one of the two and the name retired, so this sentence now
-#: carries the half `:97` is actually on. Nothing else about the row is different: the
-#: refusal is still at `:86`, still on the `Menus.getPlugInsPath()` read, and still one
-#: absence where #482 found two.
+#: **The name it files under has changed twice and the refusal statement has not moved
+#: once.** It read `ij.io.SaveDialog` until [#482](https://github.com/aseeber/PyFiji/issues/482),
+#: `a menu bar that gains a row after the build` until
+#: [#515](https://github.com/aseeber/PyFiji/issues/515), `a menu bar rebuilt and replaced
+#: after the build` until [#529](https://github.com/aseeber/PyFiji/issues/529), and `:86` the
+#: whole time. Four tickets have now re-read this row and each has found something different
+#: in front of it; that is what a row looks like when the thing it waits on is the *last*
+#: absence on a path and the path keeps getting shorter.
+#:
+#: **#529 took the last transcription away and what is underneath is a ruling.** That ticket
+#: built `Menus.updateImageJMenus`, which `:97` calls, and the old sentence's argument —
+#: *"these arms refuse above their `mkdir` because nothing here can reach the `savePlugin` at
+#: `:93` the directory is for"* — was true only while `:97` was missing. It is not any more:
+#: every statement of this fork now has a counterpart, `save_plugin` below included, and a
+#: faithful `Install... ` would write a file into the *measured install's* `plugins/` folder
+#: and then rebuild the bar over it.
+#:
+#: That is the one thing in this class nobody has ruled. [ADR 0017](../../../docs/adr/0017-install-tiers.md)
+#: is **read**-the-install, [ADR 0020](../../../docs/adr/0020-python-plugin-contract.md) says
+#: where PyFiji's *own* plugin rows come from and not where an installed file goes, and
+#: `tools/write_census.py` is the instrument that exists because a write PyFiji makes is a
+#: thing somebody has to have decided. So the row stops where it stopped, at the statement
+#: that asks for the destination, and the question is on
+#: [#529](https://github.com/aseeber/PyFiji/issues/529) rather than answered here.
 #:
 #: The census is referred to and not stated, which is #319's lesson at one remove: the name is
 #: what `--check` grades, and a number beside it would be graded by nothing.
-#: **Rewritten by [#482](https://github.com/aseeber/PyFiji/issues/482), and the rewrite is
-#: the finding.** It read *"ij.io.SaveDialog, which PluginInstaller.install opens at
-#: PluginInstaller.java:86 … so this row's gap is the chooser and that call is its second"*.
-#: The chooser was built and the row did **not** run, because the sentence had read `:86` as
-#: one gap when it is two: the chooser is the statement's subject and
-#: `Menus.getPlugInsPath()` is its *second argument*, the same read the other two arms refuse
-#: at. So this row's gap was never behind the chooser at all — it was beside it, and one
-#: statement answers both arms of the fork.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a menu bar rebuilt and replaced after the build, which PluginInstaller.install "
-    "reaches at "
-    "PluginInstaller.java:97 — and this row refuses at :86, the chooser statement, because "
-    "its second argument is the Menus.getPlugInsPath() read that :67 and :76 refuse at too. "
-    "#482 built the chooser itself and left this: the destination fork at :61-91 sends every "
-    "name that is not a .jar without an underscore and not a tool.ijm, tool.txt, tool.class "
-    "or tool.jar here (plugin_installer.DESTINATION_SHAPES spells one per shape), and all "
-    "three arms now stop on the same absence rather than on two")
+    "a plugins directory PyFiji may write into, which PluginInstaller.install reads three "
+    "times — PluginInstaller.java:64, :73 and :86 — and writes a file under at :93. This row "
+    "refuses at :86, the chooser statement, because that read is its second argument and is "
+    "the same read the other two arms stop at; #482 built the chooser itself and #529 built "
+    "the menu-bar rebuild at :97, so every statement of the destination fork at :61-91 now "
+    "has a counterpart here and what is left in front of all three arms is a ruling rather "
+    "than a transcription — docs/adr/0017-install-tiers.md reads the measured install and no "
+    "decision says this project may write into it, which is the question tools/write_census.py "
+    "exists to keep visible (plugin_installer.DESTINATION_SHAPES spells one name per shape "
+    "the fork distinguishes)")
 
 #: `:64` and `:73`, the two arms that never reach `:86`. Not a `MENU_GAPS` value and so not
 #: matched against `MECHANISM_NAMES`: `install` raises it, a click cannot select it, and
 #: `writer.py`'s split is the precedent — the row door says one sentence and the class door
 #: says what the caller's argument actually reached.
+#:
+#: **The two arms still refuse *above* their `mkdir` and the reason is now the simpler one.**
+#: It used to be that neither could reach the `savePlugin` at `:93` the directory is for, so
+#: creating it would leave a write with no read — the one shape `tools/write_census.py`
+#: exists to make visible. #529 removed that argument by building `:97`, and what replaces it
+#: is the ruling itself: the `mkdir` is already a write under the measured install's
+#: `plugins/`, so it is on the far side of the same undecided question as the file below it,
+#: and refusing above it is the only place that does not pre-empt the answer.
 DIRECTORY_ARM_SENTENCE = (
-    "a menu bar rebuilt and replaced after the build, which PluginInstaller.install "
-    "reaches at "
-    "PluginInstaller.java:97 — and this arm refuses at the statement that reads "
-    "Menus.getPlugInsPath() rather than below the mkdir under it (:67, :76), because "
-    "tools/write_census.py:281 counts those two writes and nothing here can reach the "
-    "savePlugin at :93 they are for")
+    "a plugins directory PyFiji may write into — this arm refuses at the statement that asks "
+    "Menus for one (PluginInstaller.java:64, :73) rather than below the mkdir under it (:67, "
+    ":76), because that mkdir is itself a write into the measured install and is on the far "
+    "side of the ruling the row door's sentence states")
 
 #: `:80`. Four classes of `ij.macro`, whose only module here holds two static fields.
 TOOL_NAME_SENTENCE = (
@@ -480,15 +514,17 @@ class PluginInstaller:
             self.get_tool_name(data)                         # :80
         if is_library or is_tool:                            # :63, :72
             # `:64` and `:73`, and the refusal is above each arm's `mkdir` (`:67`, `:76`)
-            # rather than below it — see this module's docstring and `write_census.py:281`.
-            # One raise for two arms because they refuse at the same statement of ij1's, the
-            # read of `Menus.getPlugInsPath()`, and `:72` overwrites `:63` when both hold.
+            # rather than below it — see this module's docstring, `DIRECTORY_ARM_SENTENCE`
+            # and `write_census.py:281`. One raise for two arms because they refuse at the
+            # same statement of ij1's, the read of `Menus.getPlugInsPath()`, and `:72`
+            # overwrites `:63` when both hold.
             raise NotTranscribed(f"PyFiji has no {DIRECTORY_ARM_SENTENCE} yet")
         # `:85-91` — `dir` is still null, so ij1 opens its second chooser. #482 built that
         # chooser; what this arm stops on is the **argument** to it, `Menus.getPlugInsPath()`,
-        # which is the identical read `:67` and `:76` refuse at one arm over. So the raise
-        # stays at `:86` and the sentence under it changed, which is the narrowest kind of
-        # progress a mechanism ticket can leave: one absence where there were two.
+        # which is the identical read `:67` and `:76` refuse at one arm over. #529 then built
+        # `:97`, so the raise stays at `:86` for the third ticket running and the sentence
+        # under it has changed again — this time from an absence to a ruling, which is the
+        # narrowest kind of progress a mechanism ticket can leave.
         raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")     # :86
 
     def download_file(self, path):
@@ -534,9 +570,11 @@ class PluginInstaller:
             catch (IOException e) { IJ.error("Plugin Installer", ""+e); return false; }
 
         **Transcribed although every arm of `install` refuses above it**, which is
-        `imagej_updater.menus_updated_status`' reason: the assertable part of a class that
-        stops early is its shape, and this is the one piece of `install`'s tail a test can
-        grade without a plugins directory or a menu bar. Nothing in this package calls it.
+        `java_properties.show`'s reason: the assertable part of a class that stops early is
+        its shape, and this is the one piece of `install`'s tail a test can grade without a
+        plugins directory. Nothing in this package calls it, and that is now the *whole* of
+        what separates this row from running — see this module's docstring on what
+        [#529](https://github.com/aseeber/PyFiji/issues/529) left underneath.
 
         The `catch` is `IOException` and not `Exception` (`:145`), so a `SecurityException`
         from the open propagates out of `install` in ij1 — the one way that `public boolean`

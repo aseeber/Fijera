@@ -656,7 +656,29 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the six kinds of exit this now makes — a count #527 had to derive, because the repo's
 #: two running totals of that taxonomy had drifted apart and neither contained the other's
 #: last member.
-DIGEST = "cc5bbaf4cbf4f80cde5429bd46ef8274aecc32a7f5724291e547a44b9814437b"
+#:
+#: **Moved again by [#529](https://github.com/aseeber/PyFiji/issues/529), the second swap in
+#: this ledger and the second in three tickets** — six rows out, six in, `git diff --numstat`
+#: reading `6 6` for the second time ever after reading it for the first time two commits
+#: ago. `a menu bar rebuilt and replaced after the build` leaves with `Help > Refresh Menus`
+#: running, and `a plugins directory PyFiji may write into` arrives carrying the row that
+#: stayed.
+#:
+#: **Five of the six readings did not move at all, and that is the finding.** The old entry
+#: read `name 83/339`, `class 422/0`, `method 422/0`, `guarded 421/1`, `partial 397/25`,
+#: `sealed 330/92`; the new one is identical in every one of those but `partial`, which reads
+#: `400/22`. Both sites are methods of `ij.Menus`, so the two cheapest readings — which key on
+#: the class — *cannot* tell `updateImageJMenus` from `getPlugInsPath`, and neither can
+#: `sealed`. Only `partial`, which follows the argument through a guard, says the two
+#: statements are reached by different sets of rows, and it says so by three rows.
+#:
+#: Read that against the entry above it, which is the exact opposite specimen: #527's swap
+#: moved the cheapest reading by an order of magnitude and the dearest by seven rows. **Two
+#: consecutive swaps have now disagreed about which readings are sensitive, in opposite
+#: directions** — which is a stronger argument for keeping six than either was alone, because
+#: a reader who had only #527's would have concluded that `name` is the volatile one and
+#: `sealed` the stable one, and this swap moves neither.
+DIGEST = "1a15dfd10a619c7946ab5f7f9334431222c1d6f991307e006aafb387aaecc331"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1246,8 +1268,35 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # expected to answer a second row the day that ticket is taken"*. #339 took it, #482 and
     # #500 moved its refusal statement twice without moving the mechanism, and the second
     # row arrived here exactly where the comment said it would.
-    "a menu bar rebuilt and replaced after the build": frozenset({
-        ("ij.Menus", "updateImageJMenus"),                    # Menus.java:1705
+    #
+    # **[#529](https://github.com/aseeber/PyFiji/issues/529) retired that entry one ticket
+    # after #515 created it**, and the two rows under it went two ways: `Help > Refresh Menus`
+    # runs and `Plugins > Install... ` re-files onto the entry below. So the key is replaced
+    # rather than deleted, which is the **second swap** this asset has recorded (#527's `Edit >
+    # Paste` was the first) and the first in which the two keys name different *kinds* of
+    # thing: `updateImageJMenus` was a method, and what replaces it is a ruling.
+    #
+    # The retired site is worth one sentence on the way out, because its comment above
+    # predicted the wrong half of its own future. It said the site *"is narrow today and is
+    # expected to answer a second row the day [#339] is taken"*, and that came true; what it
+    # did not say is that the second row would still be here when the first one left. A site
+    # set records which rows a mechanism gates and has no term for whether they are gated by
+    # the same absence -- #519 found the same shape from the other end, and this is it in a
+    # two-member set.
+    #
+    # `Plugins > Install... `, same ticket. **The site is the read and not the write**:
+    # `PluginInstaller.install` asks `Menus.getPlugInsPath()` at `:64`, `:73` and `:86`, and
+    # that is the statement all three arms of its destination fork stop at. Siting it on
+    # `savePlugin` instead would name the line the ruling is *about* rather than the line a
+    # click reaches first, which is the mis-siting #339 found in this table's own prose and
+    # fixed by driving the row.
+    #
+    # **The second entry here whose mechanism is not a thing the port could build**, after
+    # `the JVM's own property table`, and the first whose absence is a decision nobody has
+    # taken. The walk can still answer the only question it is asked -- does a row reach this
+    # statement -- because the statement is ij1's and is right there in `install`.
+    "a plugins directory PyFiji may write into": frozenset({
+        ("ij.Menus", "getPlugInsPath"),                       # Menus.java:1329
     }),
     # `Plugins > Shortcuts > Remove Shortcut...`, same ticket. **One method with one caller
     # in the tree**, and that caller is `Hotkeys.removeHotkey` (`:117`) — the narrowest site

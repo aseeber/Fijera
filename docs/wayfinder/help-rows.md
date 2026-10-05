@@ -38,7 +38,7 @@ refusal vocabularies:
 | row | entry | answer |
 | --- | --- | --- |
 | `Help > Update ImageJ...` | `ij.plugin.ImageJ_Updater` | `NoFaithfulForm`, `executer.NO_FAITHFUL_FORM` |
-| `Help > Refresh Menus` | `ij.plugin.ImageJ_Updater("menus")` | `NeedsMechanism`, `imagej_updater.MENU_GAPS` |
+| `Help > Refresh Menus` | `ij.plugin.ImageJ_Updater("menus")` | `NeedsMechanism`, `imagej_updater.MENU_GAPS` — **and `runs` since [#529](https://github.com/aseeber/PyFiji/issues/529)**, out of `imagej_updater.MENU_ROWS`, which is a third table and the strongest form this pair can take |
 
 `docs/wayfinder/the-scope-floor.md` §2 predicted this pair when it ruled the first of them —
 *"`Help ▸ Refresh Menus` is `ImageJ_Updater` at `arg="menus"` → `Menus.updateImageJMenus()`,
@@ -58,7 +58,7 @@ than off this paragraph, so a later edit that moved the fork below either statem
 show up here as 2"*. That number did not move when this ticket took the sibling, which is
 the same claim in a sharper form.
 
-## 2. Five of the six statements under `Refresh Menus` are answered, and the row refuses anyway
+## 2. Five of the six statements under `Refresh Menus` were answered and the row refused anyway — until the sixth turned out to be in another method
 
 `updateMenus` (`ImageJ_Updater.java:183-190`) is a two-armed wrapper over one call, and
 `Menus.updateImageJMenus` (`Menus.java:1705-1714`) is six statements.
@@ -81,6 +81,23 @@ bar once and `executer.register_menu_rows()` registers once, both before any cli
 **And the committed cell could not tell that apart from a correct run**, which is why the
 refusal is decided from the source. See §3.
 
+### Paid by [#529](https://github.com/aseeber/PyFiji/issues/529), and the sixth statement was in the wrong method
+
+The row runs. What it was waiting on is not in `updateImageJMenus` at all: it is
+`addMenuBar`'s own last act, `ij.setMenuBar(mbar)` at `Menus.java:270-273`, which ij1 runs on
+the **first** build as much as on a rebuild. PyFiji had those four statements spelled inline
+at the end of `ui/main_window._build_menus` — as part of a constructor, which a rebuild
+cannot call — so the gap was a scope rather than a method. `MainWindow.set_menu_bar` is the
+method, `menus.add_menu_bar` ends on it, and `menus.update_imagej_menus` is then six
+statements with no machinery.
+
+The paragraph above is left standing because it is still the right reading of what a false
+green would have looked like, and `docs/wayfinder/live-menu-bar.md` §5 is the account of what
+the build actually was. Two things that section records and this one should not repeat:
+`updateImageJMenus` calls none of `_build_menus`' eight mechanisms and neither does PyFiji's,
+which is Fiji's measured `cmds 917>812`; and `menus.reset_menu_bar` carried one line that is
+not in ij1's `:99-107` block, under a reason about this very row that turned out to be false.
+
 ## 3. The cell for `Refresh Menus` grades a branch, and the only column that moved is the clock
 
 `command-effects.tsv`'s row is `-` in `after` and `-` in `obs` on both specimens: of the
@@ -90,8 +107,11 @@ predicate, and here it is also a reading of an `if`.
 `updateMenus` logs *"Refresh Menus: N ms"* under `IJ.debugMode` (`ImageJ_Updater.java:187`)
 and says nothing otherwise (`:189`), and `IJ.log` opens a `Log` window the harness counts in
 `wins` and `titles`. Neither specimen recorded one, so `IJ.debugMode` was false for both
-readings and the cell grades the `else`. Both arms of `imagej_updater.update_menus` refuse,
-because what is absent is the call they share and not the logging around it.
+readings and the cell grades the `else`. Both arms of `imagej_updater.update_menus` used to
+refuse at the call they share; since #529 both arms **run**, and `IJ.debugMode` is a static
+this port does not have, so `run` can only ever reach `:189` — which is the arm both
+specimens recorded. The `debug_mode` parameter exists so a test can drive `:186-187` without
+inventing the flag, and that test asserts the quiet arm writes no log line at all.
 
 **The durations do not agree and nothing else in the cell does anything**: 8,023 ms on
 specimen A against 152,705 ms on specimen B, a factor of nineteen for a row whose observable
@@ -256,4 +276,9 @@ same call. Six of the seven need only what is committed, because `SMALL_FONT` is
   asks identity — so the name retired and this row re-filed onto `a menu bar rebuilt and
   replaced after the build`. What it owes is in `docs/wayfinder/live-menu-bar.md` §3 and is
   two things rather than one: the adoption, and a ruling on which of `_build_menus`' eight
-  mechanisms re-run when the bar is replaced.
+  mechanisms re-run when the bar is replaced. **Done by
+  [#529](https://github.com/aseeber/PyFiji/issues/529)**, which found the adoption was
+  `addMenuBar`'s own last statement rather than the rebuild's, and found the second item was
+  never a ruling: `docs/wayfinder/menu-census.mr.a.tsv` had already measured Fiji losing 105
+  commands and 126 leaves, so the answer is *none of them* and the reading was waiting to be
+  read. The successor name retired with the row, one ticket old.

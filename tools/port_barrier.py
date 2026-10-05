@@ -1028,6 +1028,18 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: count is a count of refused rows* -- was bounded from both sides by #380's entry above; this
 #: one says the lower bound is zero.
 #:
+#: Both names in the pair above moved at
+#: [#529](https://github.com/aseeber/PyFiji/issues/529) and they moved differently, which is
+#: worth a strike rather than a deletion. ~~`imagej_updater._refuse`~~ is **gone**: the row was
+#: paid, and because the module used `java_properties._refuse`'s one-raiser idiom the whole
+#: helper went with it (see this file's foot). ~~`imagej_updater.run`~~ is **renamed, not
+#: gone**: it is `ImageJ_Updater.run` now, a method of a class, because `executer.register`
+#: wants a factory it can call -- and the raise it carries is still the one this paragraph
+#: describes, below the `arg.equals("menus")` fork, still reached by nothing. So the fifth
+#: relation stands with one of its two examples respelled, `about_box` keeps the other
+#: unchanged, and `REFUSING_DEFS` falls by one rather than by two because `update_menus`
+#: *called* `_refuse` and a call to a raiser was never in this count.
+#:
 #: **Two refusals of this ticket are invisible to all three counts, and each for a different
 #: reason already recorded here.** `about_box.text_roi_bounds` refuses on the unmeasured font
 #: size and is not in `REFUSING_DEFS`, because it *calls* `_refuse` and a call to a raiser is
@@ -2313,9 +2325,35 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: one counts *rows blocked* and the other counts *refusals present*. That is the clearest
 #: separation of the two questions this ledger has recorded, and it is the reason the
 #: retirement over there is not a claim that the canvas behaviour was built.
+#: **[#529](https://github.com/aseeber/PyFiji/issues/529) is `0`, `-1` and `-1`**, which is
+#: the exact inverse of the entry above it and is only the **second** time
+#: `WHOLE_BODY_REFUSALS` has fallen in this ledger's history (#302's `20 -> 19` was the
+#: first, 2,100 lines up):
+#:
+#:     -1 def, -1 whole body   imagej_updater._refuse   `Help ▸ Refresh Menus` runs
+#:
+#: One `def` and one whole body are **the same `def`**, which is what a landing looks like
+#: when the module's refusal was written as `java_properties._refuse`'s one-raiser idiom: the
+#: class door and the row door said one sentence through one function, so paying the row
+#: deletes the function rather than narrowing it. Compare the entry above, where a landing
+#: *added* a refusal because `clipboard`'s was inside a method that stayed.
+#:
+#: **`MODULES` holds at 266 and that is worth a sentence here, because the ticket did add a
+#: class.** `imagej_updater.ImageJ_Updater` is new — `executer.register` wants a factory it
+#: can call, so a module that registers a row has to offer one — but it went into the file
+#: that already held the two functions, so the file census cannot see it. That is #517's
+#: standing note on this pin's blind spot reached from a third direction: the first two were
+#: new `def`s that raise nothing and a module-level door a `(class, method)` join cannot see,
+#: and this one is a whole new *class* inside an existing file.
+#:
+#: **And the pin that did not move is the one a reader would expect to.** `ij1/plugin_installer.py`
+#: keeps both of its raises — `Plugins ▸ Install... ` is still refusing — but the *reason*
+#: under them stopped being an absence and became a ruling nobody has taken. A refusal count
+#: cannot tell those apart, and nothing here should try: `command_survey.MECHANISM_NAMES`
+#: carries that distinction in the name itself, which is where it is visible.
 MODULES = 266               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 300         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 299         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -5198,7 +5198,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `ij.plugin.ImageJ_Updater`, which share `Help` and
                                   # nothing else.
                                   - len(about_box.MENU_GAPS)
-                                  - len(imagej_updater.MENU_GAPS)
+                                  # **The `imagej_updater` term changed tables at
+                                  # [#529](https://github.com/aseeber/PyFiji/issues/529) and
+                                  # did not change value**, which is the one shape this
+                                  # expression cannot show: it counts rows that are *not*
+                                  # `NotBuilt`, and a row moving from `NeedsMechanism` to
+                                  # `runs` is on the same side of that line both times. So
+                                  # the term is still one and the landing is invisible here,
+                                  # exactly as #89's `Tiff...` was invisible to the sum — the
+                                  # three assertions under the partition are where a move
+                                  # between non-`NotBuilt` buckets is visible, and
+                                  # `tests/test_help_rows.py` is where this one is.
+                                  - len(imagej_updater.MENU_ROWS)
                                   # **`- len(convolver.MENU_GAPS)` as of
                                   # [#413](https://github.com/aseeber/PyFiji/issues/413)**,
                                   # one row off `NotBuilt` and none onto `runs` — the eighth
@@ -6262,6 +6273,11 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # ImageJ...` cannot reach and could not be filed under. One class, two rows, two refusal
     # vocabularies — and the branch that separates them is `arg.equals("menus")` at
     # `ImageJ_Updater.java:17`, one statement above everything ADR 0018 §7 speaks about.
+    #
+    # **[#529](https://github.com/aseeber/PyFiji/issues/529) made that sibling *run* and this
+    # number still did not move**, which is the strongest form the claim can take: the two
+    # rows of one class are now as far apart as this partition can put them, one ruled never
+    # and one running, and a class-level ruling would have to be both at once.
     assert counted["NoFaithfulForm"] == len(executer.NO_FAITHFUL_FORM) == 1
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.
@@ -7252,6 +7268,24 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # **inside a built row**, which is `Add Selection...`'s point
                                # for the umpteenth time.
                                + len(image_properties.MENU_ROWS)
+                               # **`+ len(imagej_updater.MENU_ROWS)` as of
+                               # [#529](https://github.com/aseeber/PyFiji/issues/529)**, one
+                               # row, and it is the **same `len()` on both sides of this
+                               # test**: the `NotBuilt` expression subtracts it too, because
+                               # the row has not been `NotBuilt` since #315 and the term there
+                               # only changed which table it reads. So a reader comparing the
+                               # two expressions sees one module named twice, which is correct
+                               # and is worth the sentence — the `NotBuilt` side is counting
+                               # *"this row is answered"* and this side is counting *"and the
+                               # answer runs"*, and #315 bought the first without the second.
+                               #
+                               # `UNBUILT_ARMS` is untouched and the reason is this class's
+                               # own fork: `arg.equals("menus")` separates the two rows
+                               # *before* either reaches a table, so `Update ImageJ...` is a
+                               # `NoFaithfulForm` row of its own and not an unbuilt arm of
+                               # this one. One class, two registrations, and the eleventh
+                               # bucket above is where that is asserted from the other end.
+                               + len(imagej_updater.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8660,7 +8694,18 @@ BACKLOG_GROUPS = 41
 #: and it is the first time this file has seen it twice: `Edit`'s other backlog rows are all
 #: in its **submenus** (`Edit > Selection`, `Edit > Options`), which are their own keys, so
 #: the top-level `Edit` group was one row deep from the day it was measured.
-BACKLOG_ROWS = 122
+#:
+#: **122 -> 121 with [#529](https://github.com/aseeber/PyFiji/issues/529)**, one row —
+#: `Help > Refresh Menus` — and `BACKLOG_GROUPS` does **not** fall, because `Help @ invariant`
+#: still holds `About ImageJ...`, the other half of #315's pair. So this is the mirror of the
+#: entry above it: there a row left and took its group with it because the group was one row
+#: deep, and here a row leaves a group of two. The two entries together are the whole of what
+#: `BACKLOG_GROUPS` can say — it is a count of *keys with at least one row*, and the first
+#: departure from a key is invisible to it while the last one is the only thing it sees.
+#:
+#: `TICKETS` does not move either, and for the reason the two halves of #315 were one ticket:
+#: a submenu x tier ticket key holds both rows, so the key survives on `About ImageJ...`.
+BACKLOG_ROWS = 121
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
