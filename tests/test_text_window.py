@@ -1250,12 +1250,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # row this ticket landed, **does not cross**, because its true arm reaches
     # `TextPanel.save_as` above. One commit, two rows that run, and this census can see one of
     # them: the pair below is where the second shows up, and it shows up as nothing at all.
-    assert census["refuses"] == 757, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **757 -> 764 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, `+7`, the
+    # largest single rise this census has recorded -- **on a commit that made a row run**.
+    # Six of the seven are methods this port built for the first time and which can reach a
+    # raise by shape: `ImagePlus.flatten`, `createImagePlus`, `setPointScale`, `ImageCanvas.
+    # paint`, `drawOverlay` and `drawRoi`. The seventh is `Roi.draw`, which was `built`
+    # before: `roi.draw_roi` grew a type fork, so a method that answered every caller it had
+    # now answers only the rectangles. A census keyed on `(class, method)` reads *a method
+    # became able to refuse* and *a method started refusing everything* the same way, and
+    # this is the first landing where the difference matters.
+    assert census["refuses"] == 764, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
-                                      "752 at #515, 754 at #527, 756 at #529 and 757 at #528")
+                                      "752 at #515, 754 at #527, 756 at #529, 757 at #528 "
+                                      "and 764 at #526")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1360,11 +1370,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `text_window.open_file`, `load` and `read_lines` are module functions, and only because
     # ij1 has them on a window this port splits in two. A landing that made two rows run moves
     # this figure by one.
-    assert census["built"] == 733, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **733 -> 735 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, `+2`, and the
+    # two are `ImagePlus.copyScale` and `OverlayCommands.flatten` -- a two-statement method
+    # and a four-exit one, both of which resolve every call they make. The ticket's other
+    # six new methods went to `refuses` above, and its two new *module-level* functions
+    # (`ImagePlus.display_argb` has a class, `raster_painter`'s whole class does not) are
+    # invisible here for the blind spot the entries above record: this census is keyed on
+    # `(class, method)` against ij1's tree, and `java.awt.Graphics2D` is not in it.
+    assert census["built"] == 735, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
-                                    "732 at #525, and 733 at #528")
+                                    "732 at #525, 733 at #528, and 735 at #526")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1485,7 +1502,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `ij.gui.GenericDialog`, a class this port already held two thousand lines of. A site
     # set records where a gap is; it cannot say whether the gap is on our side of a seam or
     # theirs, and no column here was ever going to.
-    assert len(by) == 34, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 35, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1494,7 +1511,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "39 at #517 (one retired by landing, two re-filed), "
                            "37 at #519 (two retired by landing), "
                            "35 at #518 (one retired by landing, one refuted), "
-                           "and 34 at #525 (one retired by landing)")
+                           "34 at #525 (one retired by landing), "
+                           "and 35 at #526 (one retired by landing, two declared) -- the "
+                           "first landing in this list to leave the vocabulary LARGER, "
+                           "because the name it paid gated four labels and only one ran")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1523,11 +1543,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # leave are `ij.plugin.JpegWriter` and `ij.plugin.PNG_Writer` -- flat because each site
     # was a single dispatching method, which is the paragraph above's rule exactly. But they
     # did **not** leave by being cheap to build, which is what that paragraph predicts a flat
-    # entry does: their labels re-filed onto `ImagePlus.flatten` and both rows still refuse.
+    # entry does: their labels re-filed onto a paint, and both rows still refused.
     # So flatness travelling with cheapness is a correlation this ledger has now seen broken
     # once, and the reason is the one `NARROW`'s own entry gives: a site that stands in for a
     # class the walk cannot reach says nothing about the *branch* that decides whether the
     # class is reached.
+    #
+    # **And the correction is that it was broken for one ticket and not two.**
+    # [#526](https://github.com/aseeber/PyFiji/issues/526) built the paint and both labels
+    # moved again, onto `an ImageIO encoder` -- which is the two retired entries' own
+    # subsystem under one key. So the flat entries really were cheap, #517 measured the
+    # cheapness one statement too early, and the ledger's rule survives with a caveat about
+    # *when* the price is read rather than an exception to it.
     assert len(flat) == 8, "sealed still discriminates on 31 of the 39"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was

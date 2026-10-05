@@ -534,8 +534,11 @@ class RGBStackMerge:
             if imp2.n_slices == 1 and imp2.n_frames == 1:
                 raise NotTranscribed(
                     "RGBStackMerge.mergeStacks' flatten arm (RGBStackMerge.java:202-207) "
-                    "needs ImagePlus.flatten, which renders a composite's channel blend "
-                    "— the gap composite_image's docstring names")
+                    "flattens a COMPOSITE, so what it needs is not ImagePlus.flatten "
+                    "— built by #526 — but the image that method paints over: "
+                    "CompositeImage.updateImage's per-channel blend "
+                    "(CompositeImage.java:226-262), the gap composite_image's docstring "
+                    "names. ImagePlus.display_argb resolves ONE plane through ONE palette")
         imp2.show()                                             # :208
         if not keep:                                            # :209-218
             for img in images:

@@ -168,6 +168,15 @@ class ImageCanvas:
     Every method carries its ij1 line. Nothing here imports a toolkit and nothing
     here paints: `repaint()` is the caller's, exactly as `long_click_outcome` above
     returns what to do rather than doing it.
+
+    **`paint` is the one method that draws, and it does not break that sentence**
+    ([#526](https://github.com/aseeber/PyFiji/issues/526)): it draws *through* a
+    `pyfiji.painter.Painter`, which is the seam `ij1/roi.py` has drawn through since #38
+    and which is by construction not a toolkit -- `pyfiji.ij1` never learns what
+    implements one. The caller that matters is `ImagePlus.flatten`, whose Painter writes
+    into an ARGB raster and not onto anybody's screen, and the arm reached is the one
+    `imageWidth==0` selects, which no displayed canvas can ever take. `ui/canvas.py`
+    still paints itself and still calls nothing here.
     """
 
     def __init__(self, imp, window=None, dst_width=None, dst_height=None):
@@ -199,6 +208,14 @@ class ImageCanvas:
         self.x_mouse = 0
         self.y_mouse = 0
         self.mouse_exited = True
+        #: `showAllOverlay` (`:47`) — the ROI Manager's *Show All* list, a second overlay
+        #: the canvas paints after the image's own (`:239-240`). `ImagePlus.flatten`
+        #: copies it across from the displayed canvas at `ImagePlus.java:3230`, which is
+        #: the one writer PyFiji has; `ij.plugin.frame.RoiManager` is the other and is a
+        #: class this port has not built, so the list is `None` on every canvas today and
+        #: the `flatten` statement that reads it is a transcribed statement with no live
+        #: source rather than a skipped one.
+        self.show_all_list = None
 
     # -- the plain accessors ----------------------------------------------
     def get_magnification(self):
@@ -319,6 +336,109 @@ class ImageCanvas:
     def cursor_over_image(self):
         """cursorOverImage, ImageCanvas.java:599-602 — `!mouseExited`."""
         return not self.mouse_exited
+
+    # -- the one method that paints ----------------------------------------
+    def paint(self, p):
+        """`ImageCanvas.paint`, ImageCanvas.java:212-247 — the `imageWidth==0` arm.
+
+        **The flattening canvas is the only caller, and the only one it can have**, which
+        is a measurement rather than a design choice
+        ([#526](https://github.com/aseeber/PyFiji/issues/526)). `:217` diverts to
+        `paintDoubleBuffered` whenever a selection or an overlay is present -- which is
+        every flatten worth doing -- and `:539` is `createImage(w, h)` on a
+        `java.awt.Canvas` that `ImagePlus.flatten` never adds to a container.
+        `Component.createImage` returns **null** for a peerless heavyweight and
+        `paintDoubleBuffered` catches only `OutOfMemoryError`, so that path is a
+        `NullPointerException`; `docs/wayfinder/flatten-reference.tsv`'s `canvas` group
+        asks ij1 directly and records `canvas.peer false`, `createImage null`,
+        `paint.outcome java.lang.NullPointerException`.
+
+        What keeps `flatten` off it is `:222`'s `if (imageWidth!=0)`, and the zero is not
+        a coincidence either: `flatten` paints the canvas of `createImagePlus()`'s output
+        (`ImagePlus.java:3216`), which is `new ImagePlus()` with the type, the calibration
+        and the properties copied and **no processor at all** (`:2649-2665`), so
+        `imp2.getWidth()` is 0 and `ImageCanvas`' constructor caches 0. The flattening
+        canvas therefore carries the overlay and the selection and no pixels, and the
+        pixels arrive from `flatten`'s own `g.drawImage(getImage(), 0, 0, null)` one
+        statement earlier.
+
+        Two more statements fall out of the same zero and are not transcribed because they
+        cannot fire: `:231-232`'s `imp.updateImage()` is guarded on `imageUpdated`, which
+        a fresh canvas has false; `:234-236`'s `drawImage` is guarded on `imp.getImage()`,
+        which is null with no processor; and `:242`'s zoom indicator asks
+        `srcRect.width<imageWidth`, which is `0<0`.
+        """
+        overlay = getattr(self.imp, "overlay", None)
+        if overlay:
+            self._draw_overlay(p, overlay)                     # :238
+        if self.show_all_list:
+            self._draw_overlay(p, self.show_all_list)          # :240
+        if self.imp.roi is not None:
+            self._draw_roi(p, self.imp.roi)                    # :241
+
+    def _draw_overlay(self, p, overlay):
+        """`ImageCanvas.drawOverlay(Overlay, Graphics)`, ImageCanvas.java:294-373.
+
+        `:295-296`'s hidden-overlay early return is `imp.getHideOverlay()`; `:299-300`'s
+        `drawLabels(false)` needs a second overlay to compare against and
+        `show_all_list` is the only one PyFiji can supply. `:306-328` is the hyperstack
+        and slice-position fork, which is `overlay.crop_czt`'s question asked at paint
+        time and which PyFiji answers the same way: a Roi whose `channel`/`slice`/`frame`
+        name a plane other than the current one is skipped.
+
+        **The labels are not drawn and that is ij1's default rather than a gap**:
+        `:319`'s `drawLabels` reads `Overlay.getDrawLabels()`, which ADR 0007 §6 declines
+        along with the rest of `Overlay`'s properties -- and false is the value an overlay
+        made by `Image > Overlay > Add Selection...` carries, which is why
+        `docs/wayfinder/flatten-reference.tsv` records no label ink on any of its
+        eighty drives.
+        """
+        if self.imp.get_hide_overlay() and overlay is not self.show_all_list:
+            return                                            # :295-296
+        # `:304`'s `initGraphics(overlay, g, labelColor, Roi.getColor())` sets the
+        # canvas's `defaultColor` to `Roi.getColor()` -- NOT to `showAllColor`, which is
+        # only the field's initial value. An overlay element with no colour of its own is
+        # therefore painted yellow, which is what the `rect` drives measure.
+        default_color = roi.ROI_COLOR
+        current = self.imp.position
+        single = self.imp.stack_size == 1
+        for element in overlay:
+            if not single and not self._on_this_plane(element, current):
+                continue
+            self._draw_roi(p, element, overlay=True, default_color=default_color)
+
+    @staticmethod
+    def _on_this_plane(element, position):
+        """`:306-351`'s position fork, narrowed to what an ij1 overlay Roi carries.
+
+        `c`/`z`/`t` of zero means *every plane* (`Roi.java:117`), which is what a Roi made
+        without a position gets and what every element of a flattened overlay has.
+        """
+        c, z, t = position
+        return ((element.channel in (0, c))
+                and (element.slice in (0, z))
+                and (element.frame in (0, t)))
+
+    def _draw_roi(self, p, element, overlay=False, default_color=None):
+        """`ImageCanvas.drawRoi(Graphics, Roi, int)` (`:410-433`) and the private
+        `drawRoi(Roi, Graphics)` (`:262-284`), which are two methods with one body here.
+
+        The public one is the overlay's: `:411-412` re-homes the Roi on this image, `:414-415`
+        substitutes the canvas's default colour when the element carries neither,
+        `:416-417` resets the stroke, and `:421` is `roi.drawOverlay(g)` -- `Roi.draw` with the
+        `overlay` flag set, which is the flag that suppresses the eight handles
+        (`Roi.java:1371-1375`). The private one is the selection's and is
+        `roi.draw(g)` with the flag clear, so the handles are drawn.
+
+        `:411-412`'s `setImage` pair and `:429-432`'s restore are ij1 lending the Roi an
+        image for the duration; PyFiji's `Roi` is a value object that never holds one.
+        `:418-419`'s `TextRoi` fork and `:424-427`'s label are refused one level down.
+        """
+        x, y, w, h = element.bounds_rect()
+        roi.draw_roi(p, self.screen_x(x), self.screen_y(y),
+                     int(w * self.magnification), int(h * self.magnification),
+                     self.magnification, show_handles=not overlay, roi=element,
+                     default_color=default_color)
 
     # -- the coordinate transforms, bound to this canvas -------------------
     def screen_x(self, ox):

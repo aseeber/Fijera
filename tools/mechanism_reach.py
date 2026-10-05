@@ -678,7 +678,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: directions** — which is a stronger argument for keeping six than either was alone, because
 #: a reader who had only #527's would have concluded that `name` is the volatile one and
 #: `sealed` the stable one, and this swap moves neither.
-DIGEST = "1a15dfd10a619c7946ab5f7f9334431222c1d6f991307e006aafb387aaecc331"
+DIGEST = "59a6179b753b8d8b7a8e674fe4a0f27af36020479cd14f18153b05b2a0e541c2"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1040,15 +1040,55 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # guard is false) and `setZeroTransparent`'s body is never entered (`:97`'s guard is
     # false), so a three-site seed would have counted two methods no row of the 424 executes.
     # A site set is a claim about *reach* and this one was exactly right about it.
-    # `Image ▸ Overlay ▸ Flatten`, same ticket. **Both methods, and the second is not the
-    # first's caller.** `flatten()` renders one plane into a new RGB `ImagePlus`;
-    # `flattenStack()` walks the stack and writes back into the image it was given, and
-    # `OverlayCommands.flatten` picks between them on `IJ.setupDialog`'s answer (`:328-345`).
-    # A site set holding only `flatten` would read a class that reaches the stack arm as
-    # reaching nothing.
-    "ImagePlus.flatten": frozenset({
-        ("ij.ImagePlus", "flatten"),                          # ImagePlus.java:3211
-        ("ij.ImagePlus", "flattenStack"),                     # ImagePlus.java:3252
+    # ~~`Image ▸ Overlay ▸ Flatten`, same ticket~~ — ~~`"ImagePlus.flatten"` with both
+    # `flatten` and `flattenStack` as sites~~ — IS RETIRED BY
+    # [#526](https://github.com/aseeber/PyFiji/issues/526), which built `flatten` and named
+    # `flattenStack` from inside the built row. The two-member set was right for the reason
+    # it gave and the landing is what proves it: `OverlayCommands.flatten` really does pick
+    # between them, and the arm it picks on a PyFiji drive is the first, so a one-member set
+    # would have read the stack arm's absence as nothing at all.
+    #
+    # `Analyze ▸ Tools ▸ Calibration Bar...`,
+    # [#526](https://github.com/aseeber/PyFiji/issues/526).
+    # **One site, and it is a method and not a shape.** The row reaches
+    # `ImagePlus.flatten` -- which PyFiji now has -- and stops inside it, at the one element
+    # kind of the bar's overlay whose rasterisation #526 measured as blended:
+    # `ImageCanvas.drawRoi:420-421` forks a `TextRoi` out to `drawText` and every other
+    # element of that overlay is a rectangle or a horizontal line.
+    #
+    # **Not a second spelling of `java.awt.Graphics2D's own rasterisation`**, and the two
+    # site sets say why: that one seeds on `ImageProcessor.drawString` and
+    # `LookUpTable.drawColorBar`, which draw *into a processor*, and it is named on the
+    # premise that PyFiji has the API and not the pixels. #526 made that premise too wide --
+    # `pyfiji/raster_painter.py` reproduces `drawRect`, `fillRect`, an axis-aligned
+    # `drawLine` and an odd `BasicStroke` **byte for byte**, measured over twenty selections
+    # -- so what is absent is no longer *the rasteriser* but the antialiased **coverage** of
+    # the shapes `STROKE_NORMALIZE` does not snap. A row filed under the older name would
+    # read as waiting on a thing this port has.
+    # **Two sites, and only one of them is reachable by this walk** -- which is a finding
+    # about the extractor and is recorded rather than worked around. `drawText` is the
+    # statement the row really stops at, and the call that reaches it is
+    # `((TextRoi)roi).drawText(g)` (`ImageCanvas.java:419`): a **cast receiver**, which
+    # `_targets` cannot resolve to a class any more than it could resolve #321's bare
+    # `super(` or #331's package-qualified name. So `drawRoi` is in the set as the nearest
+    # node the graph can see, and `drawText` is in it because deleting it would make the set
+    # a claim about the fork rather than about the glyph. The `second-reading:` clause is
+    # what found this, for the fourth time and in its usual shape: the port said the row was
+    # waiting and the walk said it could not get there.
+    "Java2D's antialiased coverage": frozenset({
+        ("ij.gui.ImageCanvas", "drawRoi"),                    # ImageCanvas.java:410
+        ("ij.gui.TextRoi", "drawText"),                       # TextRoi.java:274
+    }),
+    # `File ▸ Save As ▸ PNG...` and `Jpeg...`,
+    # [#526](https://github.com/aseeber/PyFiji/issues/526). **The two writer classes #517
+    # retired, back as one name rather than two.** #517 deleted `ij.plugin.PNG_Writer` and
+    # `ij.plugin.JpegWriter` from this table on the finding that both flatten before they
+    # encode; #526 built the flatten and both rows stopped at the next statement, which in
+    # both files is `javax.imageio`. So the sites are the two methods that reach it, under
+    # one key, because the thing they wait on is one subsystem and not two classes.
+    "an ImageIO encoder": frozenset({
+        ("ij.plugin.PNG_Writer", "writeImage"),               # PNG_Writer.java:50
+        ("ij.plugin.JpegWriter", "saveAsJpeg"),               # JpegWriter.java:45
     }),
     # `Image ▸ Overlay ▸ From ROI Manager` and `To ROI Manager`, same ticket. **The two
     # getters and the two movers, and `<init>` is deliberately not among them.**

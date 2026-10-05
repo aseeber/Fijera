@@ -1518,7 +1518,20 @@ POPULATION_FLOOR = 412
 #: derivations would have attributed the fall to the wrong rows, which is the fifth refusal of
 #: *this pin tracks the queue* and the first where the pin and the queue move in **opposite
 #: directions on different populations in the same commit**.
-ROW_EXPOSURE = 171
+#:
+#: **172 with [#526](https://github.com/aseeber/PyFiji/issues/526), and the row that joined is
+#: the row that ticket LANDED.** `Flatten` left `overlay_commands.MENU_GAPS` and the module
+#: still carries items of the kind `INLINE_MARKER` names (spelled by the constant and never
+#: written out here, for this file's own reason), so a label that was *declared* — and
+#: therefore outside the count — became an *undeclared* row on such a module. That is the
+#: entry above read backwards: #515's note says a module whose `MENU_GAPS` empties can raise
+#: this pin as an artefact, and here the module's gaps did not empty, the row's did. Four
+#: entries now read
+#: `+1` on landings, one reads `-1` on a row its ticket did not land, and one reads `0`; the
+#: only summary that survives all six is the one this pin was built with — **it counts
+#: exposure and not progress**, and a landing moves it in whichever direction the landing's
+#: own module was already pointing.
+ROW_EXPOSURE = 172
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -1598,8 +1611,20 @@ ROW_EXPOSURE = 171
 #: parameter in this port, not an absence. That is what the gate is for, and the entry
 #: beside it (#358's) was a candidate somebody noticed; this one is a candidate the tool
 #: printed and the ticket discharged in the same hour.
+#: **`bounded` went 5 -> 6 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and
+#: the new rejection is the gate's own definition arriving from an unusual direction: the
+#: item is `show`'s block-marker note about `RoiManager.getInstance()` (the marker is spelled
+#: by `BLOCK_MARKER` and never written out here, for this file's own reason), and the
+#: `getCanvas()` the window picked up is in the *following* sentence — a contrast with
+#: `remove`, which that ticket then built. So the window overran the item, which is exactly
+#: what `bounded` is for, and the sentence it overran into is one #526 had to correct for a
+#: different reason: it said `remove`'s guard reaches *"a field that canvas has not got"*,
+#: and `ImageCanvas.show_all_list` arrived four hundred lines away in the same commit.
+#: **The gate rejected a candidate that was pointing at a real defect**, which is worth
+#: recording rather than smoothing over: a rejection is a statement about the *marker's
+#: scope*, never about the sentence being true.
 GATED = {
-    "bounded": 5,
+    "bounded": 6,
     "subject": 10,
     "corrected": 2,
     "arity": 0,

@@ -1020,13 +1020,39 @@ MECHANISM_NAMES = (
     # object, keyed by `roi_decoder.SUBTYPE_IMAGE` — which is how `roi.type_as_string`'s five
     # `instanceof` arms, `_delete_after_add`'s disjunct and both `_REFUSED_SUBTYPE` tables
     # were already written.
-    # Named for the method, which is `GenericDialog.addSlider`'s precedent and for the same
-    # reason: `ij.ImagePlus` is a class PyFiji builds three thousand lines of, so naming it
-    # would price the whole data model at one row. What is absent is the *canvas* the method
-    # installs on itself for seventeen lines (`ImagePlus.java:3220-3238`) — and that canvas
-    # is `flatteningCanvas`, a private field, so #290's ruling applies exactly: a site set
-    # naming it would find no node in ij1's class graph and go red on every clause.
-    ("ImagePlus.flatten", r"ImagePlus\.flatten"),
+    # ~~`ImagePlus.flatten`~~ IS RETIRED BY
+    # [#526](https://github.com/aseeber/PyFiji/issues/526), **by being built**, and it is the
+    # entry whose own comment was most nearly right and still mis-priced it. The comment said
+    # what is absent is *the canvas the method installs on itself for seventeen lines*, and
+    # that canvas turned out to be eleven statements of `image_canvas.paint` — because
+    # `ImageCanvas.paint:222` forks on `imageWidth!=0` and `createImagePlus()` hands it an
+    # image with no processor, so the flattening canvas never reaches `paintDoubleBuffered`
+    # and never needs the peer a `java.awt.Canvas` has not got. What the row was really
+    # waiting on was a **ruling about Java2D's rasteriser**, and #526's finding is that the
+    # ruling splits cleanly rather than going one way: `drawRect`, `fillRect`, an
+    # axis-aligned `drawLine` and an odd `BasicStroke` are byte-identical with
+    # `KEY_ANTIALIASING` on and off, and everything else blends. So one of the four labels
+    # this name gated **runs** and the other three re-file, two of them onto `an ImageIO
+    # encoder` and one onto `Java2D's antialiased coverage` below — a mechanism paid by
+    # building, whose own queue entry fell by one row rather than by four.
+    #
+    # `Image ▸ Overlay ▸ Flatten` and `Analyze ▸ Tools ▸ Calibration Bar...`. **Named for
+    # what was measured and not for a class**, which is the sharper name
+    # [#526](https://github.com/aseeber/PyFiji/issues/526)'s ticket asked for: there is no
+    # ij1 class called *antialiasing*, and the thing a port cannot reproduce is not a method
+    # it lacks but a rasterisation it would have to match pixel for pixel.
+    # `docs/wayfinder/flatten-reference.tsv` is the evidence and it is committed whole —
+    # every flattened raster for twenty selections, so a future ticket arguing that some
+    # shape is reachable has a table to argue against rather than a sentence.
+    ("Java2D's antialiased coverage", r"Java2D's antialiased coverage"),
+    # `File ▸ Save As ▸ PNG...` and `Jpeg...`. #517 retired `ij.plugin.PNG_Writer` and
+    # `ij.plugin.JpegWriter` into `ImagePlus.flatten` on the finding that both writers
+    # flatten before they encode; #526 built the flatten and both rows stopped one statement
+    # later, at `PNG_Writer.java:60` and `JpegWriter.java:62-76`. **One name for both, and
+    # the collision is the point**: those two statements are the same JDK subsystem, so the
+    # pair that shared a paint now shares an encoder, and the two writer classes #517 retired
+    # do not come back.
+    ("an ImageIO encoder", r"an ImageIO encoder"),
     ("ij.plugin.frame.RoiManager", r"ij\.plugin\.frame\.RoiManager"),
     # `Image ▸ Overlay ▸ Overlay Options...`. **Not `ij.gui.RoiDefaultsDialog`**, which backs
     # two rows of its own ([#302](https://github.com/aseeber/PyFiji/issues/302)) and is a

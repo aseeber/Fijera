@@ -41,7 +41,7 @@ NOT TRANSCRIBED, and all three are one absence with three faces
 ===============================================================
 * **`draw(Graphics)`** (`:34-58`) — a `Graphics2D`, an `AlphaComposite`, a rotated
   `ColorProcessor` and `g.drawImage`. `docs/wayfinder/canvas-pixels.md` is the surface and
-  `ImagePlus.flatten` is the mechanism name four other labels wait on; this is the same
+  ~~`ImagePlus.flatten` is the mechanism name four other labels wait on~~; this is the same
   Java2D and it refuses by name in `draw`.
 * **`setComposite`** (`:61-63`) and the `composite` field (`:13`) — an `AlphaComposite`
   built by `set_opacity` and read by `draw` alone. The *opacity* is the state and is kept;
@@ -338,8 +338,12 @@ def draw(roi, graphics=None):
     A `Graphics2D` cast, an `AlphaComposite` swapped in and out, a `ColorProcessor.rotate`
     at `interpolate` for a non-zero angle, and `g.drawImage(img2, …)` scaled between two
     screen rectangles. `docs/wayfinder/canvas-pixels.md` is this project's surface for that
-    layer and `ImagePlus.flatten` is the mechanism name the four `Image > Overlay > Flatten`
-    family labels wait on; this is the same absence, named at the method that would draw.
+    layer. ~~`ImagePlus.flatten` is the mechanism name the four `Image > Overlay > Flatten`
+    family labels wait on~~ — that method is **built** since
+    [#526](https://github.com/aseeber/PyFiji/issues/526) and this absence survived it
+    untouched, which is the sharper reading: `RasterPainter` draws four Java2D primitives
+    exactly and `AlphaComposite` is none of them, so an `ImageRoi` hung on an overlay stops
+    a flatten that a rectangle beside it would not.
 
     `isActiveOverlayRoi()` at `:56` is the second half and is absent for its own reason:
     `Roi.activeOverlayRoi` occurs exactly twice in all of 1.54p and `ij1/roi.py:end_paste`
@@ -349,6 +353,7 @@ def draw(roi, graphics=None):
         "PyFiji has no java.awt.Graphics2D for ImageRoi.draw (ImageRoi.java:34-58): it "
         "installs an AlphaComposite on the canvas's Graphics2D, rotates a ColorProcessor "
         "with interpolation when the ROI carries an angle, and scales the result onto the "
-        "screen with g.drawImage. That is the Java2D rasterisation "
-        "docs/wayfinder/canvas-pixels.md is about and ImagePlus.flatten is the mechanism "
-        "four other Image > Overlay rows name")
+        "screen with g.drawImage. None of the three is a primitive PyFiji draws: "
+        "docs/wayfinder/flatten-reference.tsv measures drawRect, fillRect, an "
+        "axis-aligned drawLine and an odd BasicStroke as reproducible and nothing else, "
+        "and an AlphaComposite is not even a shape")

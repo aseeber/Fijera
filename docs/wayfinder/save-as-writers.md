@@ -14,8 +14,8 @@ to be mostly already here.
 | label | what the cell was taken on | what it waits on now |
 |---|---|---|
 | `Save` | `IJ.saveAs`'s first arm, into the TIFF encoder | **runs** |
-| `PNG...` | `PNG_Writer.java:59-60`, the overlay branch | `ImagePlus.flatten` |
-| `Jpeg...` | `JpegWriter.java:49` and `:59`, the same test | `ImagePlus.flatten` |
+| `PNG...` | `PNG_Writer.java:59-60`, the overlay branch | `an ImageIO encoder` (#526) |
+| `Jpeg...` | `JpegWriter.java:49` and `:59`, the same test | `an ImageIO encoder` (#526) |
 | `Gif...` | `GifWriter.java:80-89`, the animated arm | `ij.plugin.GifWriter` |
 | `ZIP...` | `FileSaver.java:295-337`, no branch at all | `FileSaver.saveAsZip`'s `ZipOutputStream` wrap |
 
@@ -136,6 +136,17 @@ already held with two labels of its own. That makes them **the first two names t
 retired by re-filing** rather than by a landing or a refutation, and the queue's four against
 that one name is now the whole of what `Image ▸ Overlay ▸ Flatten` landing would turn green.
 
+> **CORRECTION ([#526](https://github.com/aseeber/PyFiji/issues/526)): the last clause was
+> wrong by three rows, and the paragraph above it was right.** #526 built `ImagePlus.flatten`
+> and **one** of the four labels turned green — `Flatten` itself. `Calibration Bar...` stops
+> *inside* the built method at its `TextRoi` labels; `PNG...` and `Jpeg...` stop one statement
+> past it, at `PNG_Writer.java:60` and `JpegWriter.java:62-76`, which are the same
+> `javax.imageio` subsystem and are now one mechanism name, `an ImageIO encoder`. So the two
+> writer classes this ticket retired were not wrong about *what* these rows need — only about
+> the order, and they come back as one name rather than two. What #517 got exactly right is
+> the reading this correction leaves standing: the bytes under those cells really are a paint
+> before they are an encoding, and the paint really was in front.
+
 `Gif...` keeps a writer's name, and the ticket body that raised #517 had the reason backwards.
 It said *a single image goes through `ImageIO.write`; only the animated encoder is ij1's own
 LZW*. True — and both committed specimens are stacks, so `GifWriter.java:45-46`'s
@@ -195,7 +206,8 @@ the JVM decided them* — and it is the second row in the reference known to be 
   tree. Every way this tuple has lost a member has had nothing to do with how many callers the
   member has.
 * `mechanism-reach.tsv` **42 rows → 39**, `git diff --numstat` reading `30 48` — not `0 48`,
-  because `ImagePlus.flatten`'s own `name` reading moved with the labels behind it.
+  because that entry's own `name` reading moved with the labels behind it. (#526 moved it
+  again: 204 → 210 rows, with the entry retired and two declared in its place.)
 * `port_barrier` `REFUSING_DEFS` **295 → 294** and `WHOLE_BODY_REFUSALS` **95 → 94**, on the
   one `def` that stopped refusing. Five new `def`s raise nothing and two more *delegate* to a
   refusal, all seven invisible to both pins by construction.

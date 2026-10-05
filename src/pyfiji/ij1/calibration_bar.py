@@ -440,14 +440,33 @@ def stats_is_dead():
 #: what it waits on first and `:196` is thirty lines above `:132`'s caller.* The thirty lines
 #: were paid and the filing moved to what was behind them.
 #:
-#: So this row costs `MECHANISM_NAMES` nothing in either direction: it arrived on a name three
-#: other modules already carry (`overlay_commands`, `clipboard`, `printer`) and it leaves the
+#: So this row cost `MECHANISM_NAMES` nothing in either direction: it arrived on a name three
+#: other modules already carried (`overlay_commands`, `clipboard`, `printer`) and it left the
 #: widget's entry to be retired by the ticket that built it.
+#:
+#: **And then that name was paid and the row did not move**
+#: ([#526](https://github.com/aseeber/PyFiji/issues/526)). `ImagePlus.flatten` is built, so
+#: `:132` runs; what it is handed is the overlay `updateColorBar` just assembled, and that
+#: overlay carries a `TextRoi` per label (`CalibrationBar.java:371`). #526's measurement is
+#: that `drawString` under `KEY_ANTIALIASING` ON is **32 distinct colours** against 2 with it
+#: off, so the labels are Java2D's antialiased coverage and not a pen colour at full
+#: coverage. The row therefore re-files one statement **inside** the method it was waiting
+#: on — which is the third time this label has moved and the first time the move was
+#: measured in pixels rather than read off a line number.
+#:
+#: Two of the bar's three element kinds are already reproducible: `:247` and `:318` are
+#: plain rectangles and `:310` is a horizontal `Line`, all of which `raster_painter` draws
+#: exactly. It is the text alone that stops the row.
 NOT_TRANSCRIBED = (
-    "ImagePlus.flatten, which CalibrationBar.run:132 calls to burn the bar into an RGB copy "
-    "titled \"<name> with bar\" — the arm IJ.isMacro() forces at :106-107 and the only one "
-    "docs/wayfinder/command-effects.tsv:372 has ever recorded, with :149's Separate Image "
-    "arm needing the same method again"
+    "Java2D's antialiased coverage of a glyph, which CalibrationBar.run:132 reaches through "
+    "the overlay updateColorBar assembled one statement earlier: :371 hangs a TextRoi per "
+    "label on it, and ImageCanvas.java:418-419 forks that element out to TextRoi.drawText. "
+    "docs/wayfinder/flatten-reference.tsv measures a glyph at 32 distinct colours with "
+    "KEY_ANTIALIASING on against 2 with it off, where the bar's other two element kinds -- "
+    "the rectangles at :247 and :318 and the horizontal line at :310 -- come out "
+    "byte-identical either way. The arm IJ.isMacro() forces at :106-107 is the only one "
+    "docs/wayfinder/command-effects.tsv:372 has ever recorded, and :149's Separate Image "
+    "arm paints a second overlay carrying the same labels"
 )
 
 
@@ -582,9 +601,12 @@ class CalibrationBar:
         # `IJ.isMacro()` is what makes that gate the measured one rather than the rare one:
         # `run:106-107` forces `flatten = true`, so `docs/wayfinder/command-effects.tsv:372`
         # — the only recorded cell this row has, on both specimens — is taken **inside** this
-        # block and ends at `:132`. That is why `NOT_TRANSCRIBED` names `ImagePlus.flatten`
-        # and not the widget: the statement the reference reached is the statement this port
-        # has not got.
+        # block and ends at `:132`. ~~That is why `NOT_TRANSCRIBED` names
+        # `ImagePlus.flatten`~~ — it names the **glyph** since
+        # [#526](https://github.com/aseeber/PyFiji/issues/526), because `:132` is now a call
+        # PyFiji can make and the thing it cannot draw is one element kind inside the
+        # overlay `:125` installed. The raise therefore stays at `:132` and the sentence
+        # under it changed; see `NOT_TRANSCRIBED`.
         if self.flatten or separate:                            # :127
             self.imp.delete_roi()                               # :128
             IJ.wait(100)                                        # :129

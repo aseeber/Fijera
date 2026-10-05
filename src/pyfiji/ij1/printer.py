@@ -118,8 +118,12 @@ its own source.
 
 `print(Graphics, PageFormat, int)`, `:82-152` — the `Printable` callback, and the reason it is
 named rather than written is that it is *two* steps below the refusal: nothing calls it but a
-`PrinterJob`, and it wants three more things PyFiji has not got. `imp2.flatten()` at `:89` is
-`ImagePlus.flatten`, already a declared mechanism ([#288](https://github.com/aseeber/PyFiji/issues/288));
+`PrinterJob`, and it wants ~~three~~ **two** more things PyFiji has not got.
+~~`imp2.flatten()` at `:89` is `ImagePlus.flatten`, already a declared mechanism
+([#288](https://github.com/aseeber/PyFiji/issues/288))~~ — that one is built by
+[#526](https://github.com/aseeber/PyFiji/issues/526) and the method is still not written,
+which is the point of naming a thing *two steps below the refusal*: paying it changed
+nothing here, because `java.awt.PrinterJob` is still what nobody can call this callback.
 `ImageProperties.getUnitIndex`/`getUnitsPerCm` at `:117-119` have no module here at all; and
 `java.awt.PageFormat` is the same AWT absence as the job. Writing it would be transcribing
 arithmetic against a page nothing can produce.

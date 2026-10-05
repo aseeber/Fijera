@@ -930,9 +930,19 @@ POPULATION = {
     # while `sites`, `groups` and `files` each move by one, and the reason is the ordinary
     # one rather than a blind spot: a new file with one keyed read and one accumulator whose
     # identity is already in the set.
-    "sites": 139,
-    "groups": 114,
-    "files": 74,
+    # **#526 moves four of these by one**, and the one it does *not* move is the pair's own
+    # blind spot read the other way round. `flatten_survey` is a new file whose only keyed
+    # read is the `read_env` idiom thirty other surveys already use, so `sites`, `groups`
+    # and `files` each gain one and `measured`/`tables` gain one with them — the `asset:`
+    # resolution names a table nothing else reads. What stays flat is `accumulators`:
+    # `_histogram`'s `counts[key] = counts.get(key, 0) + 1` is the exact expression
+    # `_accumulates` claims, and it contributes nothing because the identity is already in
+    # the set. Two entries above record that pair holding while the trio moved; this is the
+    # first where `measured` and `tables` move **with** the trio and the pair still does
+    # not, which separates the two readings that had always travelled together.
+    "sites": 140,
+    "groups": 115,
+    "files": 75,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -1057,8 +1067,8 @@ POPULATION = {
     # it by key, which is the distinction the entry above sharpened from the other side and
     # this is the first entry where the two tables of **one survey** land on opposite sides
     # of it.
-    "measured": 109,
-    "tables": 109,
+    "measured": 110,
+    "tables": 110,
     "colliding": 1,
 }
 
@@ -1072,6 +1082,14 @@ KEYED = (
     # put a dialog on somebody's screen.
     Keyed('background_subtracter_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:background-subtracter-env.tsv'),
+    # [#526](https://github.com/aseeber/PyFiji/issues/526)'s, and the **first `read_env`
+    # whose post-conditions are about a `java.awt.Component` rather than about a dialog**.
+    # `ImageCanvas` extends `Canvas`, so `tools/flatten_reference.js` constructs eighty of
+    # them; `windows.open` is checked for the same reason `circular_roi_maker_survey` checks
+    # it — a peer is one missing statement away — and `prefs.loaded` is **not**, because this
+    # oracle names no class on #89's list of preference-loading initialisers.
+    Keyed('flatten_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:flatten-env.tsv'),
     Keyed('cause_bounds', 'report', ('cause',), 'rows', '', 'asset:cause-bounds.tsv'),
     Keyed('cell_reproducibility', 'read', ('label',), "csv.DictReader(handle, delimiter='\\t')",
           '', 'asset:command-effects.a.tsv'),

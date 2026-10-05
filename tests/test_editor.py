@@ -1021,7 +1021,7 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # retiring with its mechanism still absent, and a name paid with a re-file; this is
     # **two rows paid out of an entry too big to empty**, which is the case a queue with one
     # dominant name will produce most often and had somehow not produced yet.
-    assert len(live) == 77
+    assert len(live) == 76
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1096,7 +1096,12 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # read a *consequence* (a layout nothing had measured) without asking where the lines
     # that produce it live. Both are failures to re-read a mechanism's own prose, and this
     # table has now lost an entry to each.
-    assert len(declared) == 34
+    # **35 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, which is the first
+    # landing to move this count by paying a name and leaving the queue **bigger in
+    # vocabulary than it found it**: `ImagePlus.flatten` retired by being built, and two
+    # arrived for the three labels it gated that did not run — `Java2D's antialiased
+    # coverage` and `an ImageIO encoder`. One out, two in.
+    assert len(declared) == 35
 
 
 # ===========================================================================
@@ -1160,7 +1165,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # half: both are ij1's own guards transcribed with their bodies named, and on every path
     # either measured row takes **neither guard is true**. So `+4 refusing defs` does not mean
     # four more things a row can hit, and nothing in these three numbers could say so.
-    assert port_barrier.MODULES == 266
+    # **266 -> 267 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and the file
+    # that moved it is not under `ij1/` at all: `src/pyfiji/raster_painter.py`, the third
+    # implementation of `pyfiji.painter.Painter`. Four consecutive tickets could not move
+    # this pin by adding methods, classes or module functions; the first one that added an
+    # **adapter** moved it on the first try. So the blind spot those four entries record is
+    # about the *kind* of file a landing needs, which is decided by where the seam is.
+    assert port_barrier.MODULES == 267
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1188,7 +1199,21 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `flipped: []`), which is what makes *two rows, two defs* a reading instead of a guess —
     # the four entries above record landings where the two counts came apart in every other
     # combination.
-    assert port_barrier.REFUSING_DEFS == 297
+    # **297 -> 300 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, which is the
+    # largest single rise this pin has had on a ticket that made a row **run**, and the
+    # arrivals are not a regression: `pyfiji/raster_painter.py` refuses the Java2D
+    # primitives whose rasterisation that ticket measured as blended, `roi.draw_roi` refuses
+    # the selection classes ij1 overrides `draw` for, and `overlay_commands.flatten` refuses
+    # `flattenStack`. All of them are reachable only *inside* a row that now runs, which is
+    # the state #527 called "a divergence paid correctly turns into unreachable state"
+    # arriving as its opposite: a mechanism paid correctly turns into refusals a row can
+    # reach on purpose, one per shape it was asked for.
+    #
+    # **And one def left in the same commit** — `clipboard.transfer_data`'s visible-overlay
+    # arm, whose whole body was a refusal naming `ImagePlus.flatten` and which is now
+    # `imp = imp.flatten()`. So the net is arithmetic over two opposite movements, and
+    # counting raisers and counting blocked rows have visibly parted.
+    assert port_barrier.REFUSING_DEFS == 300
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1212,6 +1237,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # methods on two existing classes and three module functions in files that already parse.
     # That is the blind spot's fourth direction and the one that needs no argument: a landing
     # can add seven `def`s and move a file census by zero.
+    # **92 holds with [#526](https://github.com/aseeber/PyFiji/issues/526)** against
+    # `REFUSING_DEFS` 297 -> 301, and the four that arrive are all *partial* bodies:
+    # `RasterPainter`'s five refusing primitives share one factory and three of them are one
+    # statement each after a guard, `roi.draw_roi` raises inside a type fork it otherwise
+    # draws through, and `overlay_commands.flatten` raises inside an arm it otherwise runs.
+    # A built row that refuses **by shape** adds raisers without adding whole-body refusals,
+    # which is the first time these two pins have been seen parting for that reason.
     assert port_barrier.WHOLE_BODY_REFUSALS == 92
 
 
@@ -1331,7 +1363,16 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # or after, so neither row was ever in this population. A reader with the figures and not
     # the derivation would have attributed the fall to the wrong rows, which is the sixth way
     # this ledger has had to say *it does not track the queue*.
-    assert silent_arms.ROW_EXPOSURE == 171
+    #
+    # **171 -> 172 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and this time
+    # the row that joined is the row the ticket landed. `Flatten` left
+    # `overlay_commands.MENU_GAPS`, and that module keeps named absences, so a *declared*
+    # label — outside this count by construction — became an *undeclared* row on a
+    # named-absence module. #528's entry above is the mirror: there a module's gaps emptied
+    # and a row left; here a row's gap emptied and the module's did not. Seven entries, and
+    # the only reading that fits all of them is still the pin's own: it counts exposure, and
+    # a landing moves it in whichever direction its module was already pointing.
+    assert silent_arms.ROW_EXPOSURE == 172
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -239,14 +239,15 @@ def transfer_data(imp):
                 and w == imp.width and h == imp.height):
             imp = imp.crop()
     overlay = imp.overlay is not None and not imp.get_hide_overlay()   # :169
-    if overlay and len(imp.overlay) > 0:                       # :170-171, see the docstring
-        raise NotTranscribed(
-            "PyFiji has no ImagePlus.flatten for Clipboard.getTransferData to render a "
-            f"visible overlay onto (Clipboard.java:169-171): {len(imp.overlay)} overlay "
-            "ROI(s) would be stroked into the published image by ImageCanvas.paint "
-            "(ImagePlus.java:3236), which is Java2D drawing and is what canvas-pixels.md "
-            "is about. An EMPTY overlay takes this arm too and is derived rather than "
-            "refused -- both effect-reference specimens are that case")
+    # `:170-171`. ~~`PyFiji has no ImagePlus.flatten`~~ — it has one since
+    # [#526](https://github.com/aseeber/PyFiji/issues/526), so the arm is the statement ij1
+    # wrote and no longer a refusal. What that ticket's measurement moved here is the
+    # *reason* this line can be one line: a selection whose rasterisation Java2D blends
+    # raises inside `flatten` with this module naming nothing, which is the same bargain
+    # `Image ▸ Overlay ▸ Flatten` took. The EMPTY-overlay reading below is unchanged and
+    # is still what both effect-reference specimens record.
+    if overlay and len(imp.overlay) > 0:                       # :170-171
+        imp = imp.flatten()
     return _as_rgb(imp)                                        # :172
 
 

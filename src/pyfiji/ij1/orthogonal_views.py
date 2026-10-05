@@ -684,10 +684,18 @@ class Orthogonal_Views:                                           # noqa: N801
         # `:90` — `instance = this`. Left unwritten on purpose; see the docstring.
         if imp.composite:                                         # :91-92
             # `:92`'s COMPOSITE arm is `new ColorProcessor(imp.getImage())` — the *drawn*
-            # image, which is `ImagePlus.flatten`'s mechanism by another door.
+            # image, and ~~`ImagePlus.flatten`'s mechanism by another door~~: #526 built
+            # `flatten` and this arm did not move, because what it needs is one door
+            # further in. `ImagePlus.display_argb` resolves a single plane's palette; a
+            # COMPOSITE's `getImage()` is `CompositeImage.updateImage`'s per-channel blend
+            # (`CompositeImage.java:226-262`), which `composite_image`'s docstring names
+            # and which `rgb_stack_merge` names from its own call site.
             raise NotTranscribed(
-                "ImagePlus.flatten — Orthogonal_Views:92 reads the composite's drawn image "
-                "as new ColorProcessor(imp.getImage()) to take its display range from")
+                "CompositeImage.updateImage's channel blend "
+                "(CompositeImage.java:226-262) — Orthogonal_Views:92 reads the composite's "
+                "drawn image as new ColorProcessor(imp.getImage()) to take its display "
+                "range from, and for a COMPOSITE that image is the blend of every "
+                "displayed channel rather than one plane through one palette")
         plane = imp.processor()                                   # :92, the other arm
         self.minimum, self.maximum = plane.range()                # :93-94
         self.cal = imp.calibration                                # :95

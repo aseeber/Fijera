@@ -618,9 +618,16 @@ def test_the_population_is_four_times_the_tickets_figure():
     # consecutive zeroes have opposite causes: one the instrument's reach, one the tree's
     # own arithmetic, and the pin being four numbers rather than one is what lets them be
     # told apart.
-    assert len(found) == 139
-    assert len({s.tool for s in found}) == 74
-    assert len(jk.groups(found)) == 114
+    # **#526 moves three by one and `accumulators` by nothing a THIRD time running**, and the
+    # cause is the third of three: not the instrument's reach (#375), not an identity already
+    # in the set from a column name (#494), but an identity already in the set from a
+    # **colour**. `flatten_survey._histogram` writes `counts[key] = counts.get(key, 0) + 1`
+    # over six-hex-digit pixel values, and `_accumulates` sees the expression and finds the
+    # tally name taken. Three consecutive zeroes with three different causes is what the
+    # four-number pin was built to be able to say.
+    assert len(found) == 140
+    assert len({s.tool for s in found}) == 75
+    assert len(jk.groups(found)) == 115
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1200,7 +1207,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "139 sites in 74 file(s), 114 groups" in out
+    assert "140 sites in 75 file(s), 115 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
