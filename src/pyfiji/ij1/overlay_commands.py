@@ -9,15 +9,16 @@ ticket's row until [#318](https://github.com/aseeber/PyFiji/issues/318), which r
 and took `createOverlay` — the one line of that class this one reaches — home to
 `ij1/overlay_labels.py` with it.
 
-~~**Five run and eight refuse**~~ ~~**eight run and five refuse**~~ — **nine run and four
-refuse** since [#518](https://github.com/aseeber/PyFiji/issues/518), and the split is not the
-one a reading of the class from the top would give. Nine of the thirteen arms are three lines
-or fewer; what decides them is what each of those lines *reaches* -- a ROI Manager, an
-`ImageRoi`, a `RoiProperties` dialog, a `TextWindow`, a centroid. Of those five collaborators
-**three have now arrived**: `ij1/text_window.py` with
-[#483](https://github.com/aseeber/PyFiji/issues/483), `ij1/image_roi.py` with #519 and
-`image_statistics._get_centroid*` with #518, and each freed exactly the rows that were
-waiting on it and no others.
+~~**Five run and eight refuse**~~ ~~**eight run and five refuse**~~ ~~**nine run and four
+refuse**~~ — **ten run and three refuse** since
+[#526](https://github.com/aseeber/PyFiji/issues/526), and the split is not the one a reading
+of the class from the top would give. Nine of the thirteen arms are three lines or fewer;
+what decides them is what each of those lines *reaches* -- a ROI Manager, an `ImageRoi`, a
+`RoiProperties` dialog, a `TextWindow`, a centroid, a `Graphics2D`. Of those six
+collaborators **four have now arrived**: `ij1/text_window.py` with
+[#483](https://github.com/aseeber/PyFiji/issues/483), `ij1/image_roi.py` with #519,
+`image_statistics._get_centroid*` with #518 and `pyfiji/raster_painter.py` with #526, and
+each freed exactly the rows that were waiting on it and no others.
 
 **`Measure Overlay` is the one of the nine whose arrival cost less than its sentence said,
 and the reason is a date.** Its refusal named `ImageStatistics.getCentroid` and read `:86`'s
@@ -37,7 +38,7 @@ stopped being true on the same day. `docs/wayfinder/measure-overlay.md` §3 list
   toggle   Toggle Overlay                                 runs
   list     List Elements                                  runs    (#519)
   measure  Measure Overlay                                runs    (#518)
-  flatten  Flatten                   ImagePlus.flatten
+  flatten  Flatten                                        runs    (#526)
   from     From ROI Manager          ij.plugin.frame.RoiManager
   to       To ROI Manager            ij.plugin.frame.RoiManager
   options  Overlay Options...        ij.gui.RoiProperties
@@ -128,12 +129,19 @@ body asked for a subclass and cited that section as planning one; it does not.
   `command_survey.MECHANISM_NAMES`' own `TiffDecoder.getTiffInfo` —
   [#518](https://github.com/aseeber/PyFiji/issues/518)(d)'s row, one menu away under
   `File > Import > TIFF Virtual Stack...`.
-* **`ImagePlus.flatten`** (`Flatten`). Named for the method and not for a class, which is
-  `GenericDialog.addSlider`'s precedent: what is missing is a canvas that paints the
-  overlay and the selection over the displayed image into an ARGB buffer
-  (`ImagePlus.java:3220-3238`), and `image_plus.get_canvas` already names this row as the
-  place its `flatteningCanvas` arm goes. `clipboard.transfer_data` and
-  `rgb_stack_merge` name the same absence from their own call sites.
+* ~~**`ImagePlus.flatten`** (`Flatten`)~~ **IS PAID** by
+  [#526](https://github.com/aseeber/PyFiji/issues/526), and what it cost was not the canvas
+  this entry predicted. The canvas is eleven statements (`image_canvas.paint`); what the
+  row was really waiting on is a ruling that `Java2D`'s antialiased rasterisation of the
+  shape in front of it can be reproduced, and that ruling had to be **measured** rather
+  than argued -- `docs/wayfinder/flatten-reference.tsv` commits ij1's own flattened raster
+  for twenty selections. The answer is a clean partition: `drawRect`, `fillRect`, an
+  axis-aligned `drawLine` and an **odd** `BasicStroke` rasterise byte-identically with
+  `KEY_ANTIALIASING` on and off, because Java2D's default `STROKE_NORMALIZE` snaps them
+  back onto pixel centres; every curve, every slope and every glyph blends. So a
+  rectangle -- which is what ADR 0014's `ovl=1:4,4,8,8` carries and what
+  `command-effects.tsv:244` measured -- is exact, and the rest refuses inside the built row
+  by the shape it was asked for. `pyfiji/raster_painter.py` holds the table.
 * **`ij.plugin.frame.RoiManager`** (`From ROI Manager`, `To ROI Manager`). The one gap of
   the four with a **measured refusal on ij1's own side**: `command-effects.tsv:239` records
   `From ROI Manager` as `THREW` with the log line *"ROI Manager is not open"*, because the
@@ -203,11 +211,17 @@ NOT TRANSCRIBED, and each is an absence this module reaches rather than one it s
   here. Named because the day a manager lands these are three branches. The rows that
   **cannot** take the null arm and be faithful are `From ROI Manager` and `To ROI Manager`,
   and those two refuse.
-* **`ImageCanvas.setShowAllList(null)` in `remove`** (`:295-297`). Guarded on
-  `imp.getCanvas()!=null`, and `image_plus.get_canvas` returns the window's canvas, which is
-  `ij1/image_canvas.ImageCanvas` -- geometry, with no show-all list, because the list is the
-  ROI Manager's. So the call is unreachable for the same reason as the three above and the
-  guard is transcribed rather than the call.
+* ~~**`ImageCanvas.setShowAllList(null)` in `remove`** (`:295-297`)~~ **IS BUILT** by
+  [#526](https://github.com/aseeber/PyFiji/issues/526) and the sentence under it had gone
+  false in the same commit. It said `ij1/image_canvas.ImageCanvas` is *"geometry, with no
+  show-all list"*, which stopped being true the moment `ImagePlus.flatten` needed
+  `:3232`'s `ic2.setShowAllList(ic.getShowAllList())` -- so the field arrived for a
+  different row and this one's absence evaporated behind it. `tools/silent_arms.py` is
+  what printed it: building `flatten` made this module a live caller of `get_canvas`, which
+  put this item in front of the `subject` gate, which is the gate reading its own
+  specimen. The list is still `None` on every canvas PyFiji has, because
+  `ij.plugin.frame.RoiManager` is the only other writer and is the mechanism two rows of
+  this class refuse on; what changed is that the *statement* is now a statement.
 * **`Roi.getStroke()`** as a method. `roi.py` records that a zero `stroke_width` *is*
   `getStroke()==null` (`Roi.java:2112-2129`), so `:127` and `:403` read the field.
 * **`RoiProperties` inside `add_selection`** (`:138-146`). The alt arm; see the reading
@@ -581,9 +595,13 @@ def show():
     `getOverlay()==null` test at `:283` is kept where `remove`'s `getCanvas()!=null` is not**,
     and the difference is what each guard asks about: this one asks about the image's own
     overlay, which PyFiji has entirely, so the branch is a live reading with an absent body --
-    the day a ROI Manager lands it needs no other change here. `remove`'s asks whether a canvas
-    exists in order to reach a field that canvas has not got, so there the guard and the call
-    are one absence and keeping the guard would assert a reachability nothing can use.
+    the day a ROI Manager lands it needs no other change here. ~~`remove`'s asks whether a
+    canvas exists in order to reach a field that canvas has not got~~, which was the contrast
+    this sentence was built on and which stopped being a contrast when
+    [#526](https://github.com/aseeber/PyFiji/issues/526) gave `ImageCanvas` the field for
+    `ImagePlus.flatten`'s sake: `remove:295-297` is transcribed whole now, so **both** guards
+    are live readings with bodies, and the only asymmetry left is that this one's body is
+    still absent.
     """
     imp = IJ.get_image()                                       # :281
     if imp is None:
@@ -615,18 +633,27 @@ def remove():
     the order matters because `Undo.setup` records the image and not the overlay, so a
     reversed pair would still pass this cell and fail a future undo.
 
-    NOT TRANSCRIBED: **`:295-297` entire — the guard as well as its body.** `ic.setShowAllList
-    (null)` is the ROI Manager's show-all list, and `ij1/image_canvas.ImageCanvas` has no such
-    field; with the body absent the guard decides nothing, so keeping `if imp.get_canvas() is
-    not None: pass` would have been a line that reads as transcription and asserts a
-    reachability nothing here can use. `show`'s `getOverlay()==null` is the opposite case and
-    keeps its guard, because that one asks about the image's own overlay -- a live reading with
-    an absent body. Here the guard and the call are one absence.
+    ~~NOT TRANSCRIBED: **`:295-297` entire — the guard as well as its body.**~~ **Built by
+    [#526](https://github.com/aseeber/PyFiji/issues/526)**, which gave `ImageCanvas` a
+    `show_all_list` for `ImagePlus.flatten:3230` and in doing so retired this absence
+    sideways — the field arrived for another row and this one stopped needing anything. The
+    old sentence's reasoning was sound and its premise expired: *"`ij1/image_canvas.
+    ImageCanvas` has no such field"* was true when it was written and false four hundred
+    lines later in the same commit. `show`'s `getOverlay()==null` guard was named here as
+    the opposite case and stays exactly as it was.
+
+    The list is `None` on every canvas this port can produce, since
+    `ij.plugin.frame.RoiManager` is its only other writer and is what `From ROI Manager`
+    and `To ROI Manager` refuse on. So the statement runs and clears nothing, which is a
+    different thing from not running — the day a manager lands, this row needs no change.
     """
     from pyfiji.ij1.window_manager import WindowManager
 
     imp = WindowManager.current_image                          # :293
     if imp is not None:                                        # :294
+        ic = imp.get_canvas()                                  # :295
+        if ic is not None:                                     # :296
+            ic.show_all_list = None                            # :297
         undo.Undo.setup(undo.OVERLAY, imp)                     # :298
         imp.set_overlay(None)                                  # :299
 
@@ -1106,6 +1133,82 @@ def measure():
         imp.draw()                                             # :95
 
 
+def flatten():
+    """OverlayCommands.flatten, OverlayCommands.java:309-346 — `Image ▸ Overlay ▸ Flatten`.
+
+    Four exits and one of them is the row: a point selection on a stack short-circuits at
+    `:312-317`, an RGB image with nothing on it is an error box, `DOES_STACKS` goes to
+    `flattenStack`, and everything else is `imp.flatten()` renamed, shown, and recorded.
+
+    **The measured cell is the last of the four** and its specimen is a 17-slice stack
+    driven under macro options, so `IJ.setupDialog`'s `macroOptions!=null` arm at
+    `IJ.java:1262-1266` returns the flags unchanged -- `DOES_STACKS` is not set, the stack
+    arm is not taken, and `ImagePlus.flatten`'s own `crop("whole-slice")` is what reduces
+    the 17 planes to one. `docs/wayfinder/command-effects.tsv:244` records exactly that:
+    `img.n=17>1` in, `img.n=1` out, `img.bd=8>24`, and a third window called `s-1.tif`
+    rather than `Flat_s.tif`, because `:341` renames it through
+    `WindowManager.getUniqueName`.
+
+    `flattenStack` (`:349-351`) is the arm a **click** on a stack takes, and it is
+    `ImagePlus.flattenStack` -- a second method, not this one's loop. It is named and not
+    built: `setup_dialog` refuses one statement earlier for a click on a stack anyway, so
+    the arm is unreachable from either door PyFiji has.
+
+    `Recorder.recordCall` (`:343-344`) is not transcribed; PyFiji has no macro recorder,
+    which eight other modules also record.
+    """
+    from pyfiji.ij1 import plugin_filter
+    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+
+    imp = IJ.get_image()                                       # :310
+    if imp is None:
+        return
+    roi = imp.roi                                              # :311
+    if imp.stack_size() > 1 and roi is not None and roi.type == roi_module.POINT:
+        _show_flattened(imp)                                   # :313-316
+        return                                                 # :316
+    overlay = imp.overlay                                      # :318
+    roi_manager_overlay = None                                 # :319
+    ic = imp.get_canvas()                                      # :320
+    if ic is not None:                                         # :321-322
+        roi_manager_overlay = ic.show_all_list
+    if (imp.bit_depth() == 24 and not overlay and imp.roi is None       # :323
+            and roi_manager_overlay is None and not imp.composite
+            and not IJ.macro_running()):
+        IJ.error("Flatten",                                    # :324
+                 "Overlay or selection required to flatten RGB image")
+        return                                                 # :325
+    flags = IJ.setup_dialog(imp, 0)                            # :327
+    if flags == plugin_filter.DONE:                            # :328-329
+        return
+    if (flags & plugin_filter.DOES_STACKS) and not (imp.composite and not overlay):
+        if not overlay and roi_manager_overlay is None and not imp.composite:
+            IJ.error("Flatten", "Overlay or multi-channel image required")   # :333
+            return                                             # :334
+        raise NotTranscribed(                                  # :336
+            "ImagePlus.flattenStack (ImagePlus.java:3252-3283) walks the stack and writes "
+            "the flattened planes back into the image it was given, where flatten() "
+            "returns a new one -- a second method and not a loop over the first, which is "
+            "why mechanism_reach.SITES seeds ImagePlus.flatten with both. Unreachable "
+            "from either PyFiji door: a click on a stack stops in IJ.setup_dialog one "
+            "statement earlier, and a macro drive takes the macroOptions arm that never "
+            "sets DOES_STACKS")
+    _show_flattened(imp)                                       # :339-342
+
+
+def _show_flattened(imp):
+    """`:313-315` and `:339-342`, which are the same three statements twice.
+
+    ij1 spells them out in both arms; here they are one function because the duplication
+    is the only difference and a second copy is a second place for the rename to drift.
+    """
+    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+
+    imp2 = imp.flatten()                                       # :339
+    imp2.set_title(WindowManager.get_unique_name(imp.title))   # :340
+    imp2.show()                                                # :341
+
+
 class OverlayCommands:
     """`ij.plugin.OverlayCommands`, the `PlugIn` — OverlayCommands.java:16-53."""
 
@@ -1147,11 +1250,13 @@ class OverlayCommands:
             toggle()
         elif arg == "measure":                                 # :49-50
             measure()
+        elif arg == "flatten":                                 # :43-44
+            flatten()
         else:
             raise NotTranscribed(
                 f"ij.plugin.OverlayCommands has no built arm for {arg!r}. ij1's ladder "
                 f"(OverlayCommands.java:26-53) tests thirteen arguments and PyFiji builds "
-                f"nine; the other four refuse at the row rather than here, so this raise "
+                f"ten; the other three refuse at the row rather than here, so this raise "
                 f"is reachable only from an argument ij1 has no arm for either -- and ij1's "
                 f"ladder has no else, so its answer to one is silence")
 
@@ -1176,6 +1281,9 @@ MENU_ROWS = {
     # keys are the labels, so a mis-pointed comment changes no behaviour and no test.
     "List Elements": "list",                                   # overlay09
     "Measure Overlay": "measure",                              # overlay12
+    # `overlay10`, and the bracket is the accelerator `Menus` strips: `IJ_Props.txt` spells
+    # it `Flatten[F]`, so the command-table key is the bare word.
+    "Flatten": "flatten",                                      # overlay10, Ctrl+Shift+F
     # `Edit > Selection > Image to Selection...`, which is this class's one row outside
     # `Image > Overlay` and the second door into `add_image`.
     "Image to Selection...": "image-roi",
@@ -1193,7 +1301,7 @@ MENU_COMMAND = OverlayCommands
 #: rectangle, so neither refusal is on its path.
 BUILT_LABELS = ("Add Selection...", "Add Image...", "Hide Overlay", "Show Overlay",
                 "Remove Overlay", "Toggle Overlay", "List Elements", "Measure Overlay",
-                "Image to Selection...")
+                "Image to Selection...", "Flatten")
 
 #: The eight rows that refuse, `label -> mechanism`. Bare noun phrases, because
 #: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
@@ -1203,12 +1311,13 @@ BUILT_LABELS = ("Add Selection...", "Add Image...", "Hide Overlay", "Show Overla
 #: its rows run -- while the arrangement it named survives there as `NOT_TRANSCRIBED`
 #: alone, read by five arms and by no label.)
 NOT_TRANSCRIBED = {
-    "flatten": ("ImagePlus.flatten, which paints the displayed image, its overlay and its "
-                "selection into an ARGB buffer through a flatteningCanvas "
-                "(ImagePlus.java:3220-3238) -- Java2D drawing, which "
-                "docs/wayfinder/canvas-pixels.md is about. image_plus.get_canvas names this "
-                "row as the place that canvas goes, and clipboard.transfer_data and "
-                "rgb_stack_merge name the same absence from their own call sites"),
+    # ~~`flatten`~~ IS RETIRED BY [#526](https://github.com/aseeber/PyFiji/issues/526). It
+    # said *"ImagePlus.flatten, which paints the displayed image, its overlay and its
+    # selection into an ARGB buffer through a flatteningCanvas (ImagePlus.java:3219-3237)"*,
+    # and every clause of that was right about what was missing and wrong about what it
+    # cost: the canvas is `image_canvas.paint`, eleven statements, and the expensive half
+    # was deciding which shapes Java2D's antialiased rasteriser can be reproduced for. See
+    # the module docstring's entry and `pyfiji/raster_painter.py`.
     "from": ("ij.plugin.frame.RoiManager, whose stored ROIs Image > Overlay > "
              "From ROI Manager moves onto the image (OverlayCommands.java:356-367). ij1 "
              "itself answers this row with \"ROI Manager is not open\" whenever the window "
@@ -1275,7 +1384,6 @@ NOT_TRANSCRIBED = {
 }
 
 MENU_GAPS = {
-    "Flatten": NOT_TRANSCRIBED["flatten"],
     "From ROI Manager": NOT_TRANSCRIBED["from"],
     "To ROI Manager": NOT_TRANSCRIBED["to"],
     "Overlay Options...": NOT_TRANSCRIBED["options"],

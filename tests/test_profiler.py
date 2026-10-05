@@ -277,7 +277,13 @@ def test_neither_mechanism_is_new_vocabulary():
     # landed on a name that turned out not to be a floor at all.
     assert "GridBagLayout's column-growth pass" not in by_mechanism
     assert "Plots..." not in cs.live_refusals(), "the row runs"
-    assert "Calibration Bar..." in by_mechanism["ImagePlus.flatten"]
+    # **And the one row that moved *down its own class* moved a third time**
+    # ([#526](https://github.com/aseeber/PyFiji/issues/526)), which is this block's reading
+    # taken one step further than #378 could: `ImagePlus.flatten` is **built**, so `run:132`
+    # is a call PyFiji makes, and the row stops at the `TextRoi` labels inside it. Three
+    # filings, and only the last two were measured rather than read off a line number.
+    assert "ImagePlus.flatten" not in by_mechanism, "built by #526"
+    assert "Calibration Bar..." in by_mechanism["Java2D's antialiased coverage"]
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 

@@ -144,10 +144,12 @@ def test_this_class_owns_fourteen_rows_over_thirteen_labels_and_none_answers_not
     assert declared == labels
     # Five and eight from #288 to [#519](https://github.com/aseeber/PyFiji/issues/519),
     # which built `ij1/image_roi.py` and `listRois` and moved three labels across; nine and
-    # four since [#518](https://github.com/aseeber/PyFiji/issues/518) built
-    # `ImageStatistics.getCentroid` and moved `Measure Overlay`.
-    assert len(overlay_commands.MENU_ROWS) == 9
-    assert len(overlay_commands.MENU_GAPS) == 4
+    # four from [#518](https://github.com/aseeber/PyFiji/issues/518), which built
+    # `ImageStatistics.getCentroid` and moved `Measure Overlay`; ten and three since
+    # [#526](https://github.com/aseeber/PyFiji/issues/526) built `ImagePlus.flatten` and
+    # moved `Flatten`.
+    assert len(overlay_commands.MENU_ROWS) == 10
+    assert len(overlay_commands.MENU_GAPS) == 3
     for label in declared:
         factory, _entry = executer.COMMANDS[label]
         assert factory.__name__ != "NotBuilt", label
@@ -208,17 +210,19 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
         assert mechanism is not None, label
         named[label] = mechanism
     assert named == {
-        "Flatten": "ImagePlus.flatten",
         "From ROI Manager": "ij.plugin.frame.RoiManager",
         "To ROI Manager": "ij.plugin.frame.RoiManager",
         "Overlay Options...": "ij.gui.RoiProperties",
     }
     # ~~Six distinct names over eight rows, and exactly two names serve two rows each~~ —
-    # ~~four over five~~ — **three over four, and exactly one name serves two rows**
-    # ([#518](https://github.com/aseeber/PyFiji/issues/518)). Asserted as the shape rather
-    # than as the total, because a ticket that retired one name and declared another would
-    # leave the total right and the roster wrong.
-    assert len(set(named.values())) == 3
+    # ~~four over five~~ — ~~three over four~~ — **two over three, and exactly one name
+    # serves two rows** ([#526](https://github.com/aseeber/PyFiji/issues/526)). Asserted as
+    # the shape rather than as the total, because a ticket that retired one name and
+    # declared another would leave the total right and the roster wrong — and #526 is
+    # exactly such a ticket seen from the queue, since it retired `ImagePlus.flatten` and
+    # declared two others. What says so here is that this table lost a row rather than
+    # swapping a value: the name it retired was paid by **building**, not by re-filing.
+    assert len(set(named.values())) == 2
     shared = {name for name in named.values()
               if list(named.values()).count(name) > 1}
     assert shared == {"ij.plugin.frame.RoiManager"}
@@ -1156,8 +1160,13 @@ def test_the_run_ladder_has_no_else_in_ij1_and_names_that_where_pyfiji_raises():
     assert body.count("else if") == 12
     assert "\t\telse\n" not in body
 
+    # `flatten` was this assertion's specimen until
+    # [#526](https://github.com/aseeber/PyFiji/issues/526) built the arm; `to` is one of the
+    # three arguments still refusing at the registry, so it exercises the same raise and the
+    # test keeps measuring the ladder rather than one label's history.
+    assert "to" not in overlay_commands.MENU_ROWS.values()
     with pytest.raises(NotTranscribed) as raised:
-        overlay_commands.OverlayCommands().run("flatten")
+        overlay_commands.OverlayCommands().run("to")
     assert "no built arm" in str(raised.value)
     assert "ladder has no else" in str(raised.value)
 

@@ -192,18 +192,25 @@ ERROR_PREFIX = "Directory not found: "
 #:
 #: **The arithmetic in the old clause also stopped being true two tickets earlier.** Nine
 #: encoders were missing when #333 wrote it; #494 built six of them and #517 left four, and
-#: three of those four are not encoders — `GIF`, `JPEG` and `PNG` stop on `ImagePlus.flatten`
-#: because every arm of their writers branches on a visible overlay. So the loop is **zero**
-#: statements away from six of the ten formats and four refusals away from the rest, each by
-#: `file_saver`'s own sentence rather than by this module's.
+#: ~~three of those four are not encoders~~ — #517 read `GIF`, `JPEG` and `PNG` as stopping
+#: on `ImagePlus.flatten`, and
+#: [#526](https://github.com/aseeber/PyFiji/issues/526) built that and moved two of the three
+#: back onto an encoder after all: `PNG_Writer.java:60` and `JpegWriter.java:62-76` are both
+#: `javax.imageio`, which is now the mechanism those two rows name. `GIF` keeps ij1's own
+#: `AnimatedGifEncoder2`. So the loop is **zero** statements away from six of the ten formats
+#: and four refusals away from the rest, each by `file_saver`'s own sentence rather than by
+#: this module's — and the four are now *three encoders and a container* where #517 made
+#: them *one paint and a container*.
 NOT_TRANSCRIBED_SENTENCE = (
-    "ImagePlus.flatten and three encoder absences under it, which the static StackWriter's "
+    "an ImageIO encoder and two absences beside it, which the static StackWriter's "
     "write loop reaches through IJ.saveAs once per slice (StackWriter.java:178) -- the "
     f"Format: choice offers ten ({', '.join(CHOICES)}), ij1/ij.py builds the dispatcher and "
     "ij1/file_saver.py builds six of the ten arms, so six formats write and four refuse: "
-    "GIF, JPEG and PNG each branch on a visible overlay into flatten, and ZIP wants the "
-    "java.util.zip container FileSaver.saveAsZip puts around a whole TIFF -- one name here "
-    "and not two, so this sentence spells only the one three of the four stop at. No "
+    "JPEG and PNG each reach javax.imageio one statement past the flatten #526 built, GIF "
+    "takes ij1's own AnimatedGifEncoder2 on the stack arm both specimens drive, and ZIP "
+    "wants the java.util.zip container FileSaver.saveAsZip puts around a whole TIFF -- "
+    "three names over four arms since #526, where #517 left all three of the first group "
+    "on one, so this sentence spells the one TWO of the four stop at. No "
     "committed cell reaches any of them: the "
     "reference's folder does not exist, so :80's IJ.error returns three statements earlier")
 

@@ -1093,7 +1093,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # recorder*. Every entry above moved it by arriving; this one moves it by **transcribing
     # deeper into a module that was already here**, which is the only way the ratio can rise
     # without the port growing.
-    assert (recorder_hits, total) == (62, 266)
+    # **63 of 267 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, and this is
+    # the first entry where **both** terms move — a new module arrives *and* it names the
+    # recorder. `src/pyfiji/ij1/overlay_commands.py` was already in the denominator; what is
+    # new is `OverlayCommands.flatten`'s `:343-344`, `Recorder.recordCall("imp = imp.flatten();")`,
+    # declined at the one statement a built row reaches. The denominator moves for an
+    # unrelated reason — `src/pyfiji/raster_painter.py`, a Painter adapter with no recorder
+    # in it — so the ratio rises on a numerator and a denominator that have nothing to do
+    # with each other, which is the case the entries above could not produce.
+    assert (recorder_hits, total) == (63, 267)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1409,7 +1417,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # ask whether a macro is running.** That reading now covers the writing side as well as
     # the reading side, which is the fourth kind of subject it has held for and the first
     # where the module in question is a *model* rather than an I/O class.
-    assert (before, before_interp) == (52, 37)
+    # **`before` 52 -> 53 with [#526](https://github.com/aseeber/PyFiji/issues/526)**,
+    # `before_interp` holding at 37 again, so the gap widens to **16**. The arrival is
+    # `ij1/overlay_commands.py`, which names `Recorder` to decline
+    # `OverlayCommands.flatten:343-344`'s `recordCall("imp = imp.flatten();")` — and it is
+    # the first module in this tally to name the recorder from a statement a **built row
+    # reaches**, rather than from one behind a refusal. The #510 reading holds in its widest
+    # form yet: a row that finishes its work still has nothing to ask an interpreter.
+    assert (before, before_interp) == (53, 37)
     assert recorder_hits > interpreter_hits
 
 

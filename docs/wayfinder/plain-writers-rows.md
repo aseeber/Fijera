@@ -24,6 +24,10 @@ right about one of the four.** `PNG...`, `Jpeg...` and `Gif...` each branch on t
 having a visible overlay and each then call `ImagePlus.flatten`, and ADR 0014's precondition
 gives every specimen one — so three of the four measured cells were taken on an arm that
 *paints* before it encodes, and two of them re-filed off their writer's name onto the paint.
+([#526](https://github.com/aseeber/PyFiji/issues/526) then built the paint, and those two
+re-filed a second time, onto `an ImageIO encoder` — one name for the subsystem both writers
+reach one statement later. The branch reading above is unaffected and is what made the
+second re-file predictable.)
 The reading above was taken from ij1's class names rather than from its branches, which is the
 same mistake one line up that `ij.io.ImageWriter` is the standing example of.
 [`save-as-writers.md`](save-as-writers.md) is the measurement.

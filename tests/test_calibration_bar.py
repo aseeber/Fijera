@@ -52,7 +52,14 @@ PATH = "Analyze > Tools > " + LABEL
 #: rather than re-pointed — §4 lays the dialog out and it fits — so this row moved down
 #: its own class to `run:132` instead of sideways onto the layout pass the three other
 #: rows at that widget went to. Declared since #288 and not a new name either.
-MECHANISM = "ImagePlus.flatten"
+#: **Re-filed a THIRD time by [#526](https://github.com/aseeber/PyFiji/issues/526)**, and
+#: the first of the three with pixels under it: that ticket built `ImagePlus.flatten`, so
+#: `:132` runs and what stops the row is one element kind of the overlay `:125` installed.
+#: `updateColorBar` hangs a `TextRoi` per label at `:371`, and
+#: `docs/wayfinder/flatten-reference.tsv` measures `drawString` under `KEY_ANTIALIASING` ON
+#: at 32 distinct colours against 2 with it off. The bar's rectangles (`:247`, `:318`) and
+#: its horizontal `Line` (`:310`) are all reproducible; the labels are not.
+MECHANISM = "Java2D's antialiased coverage"
 
 EFFECTS = {r["label"]: r for r in cs.effects()}
 
@@ -756,7 +763,14 @@ def test_run_reaches_the_flatten_and_stops_there(measured, driven):
     finally:
         ij_module.IJ.get_image = saved
     assert cb.NOT_TRANSCRIBED in str(excinfo.value)
-    assert "ImagePlus.flatten" in str(excinfo.value)
+    # ~~`ImagePlus.flatten`~~ — that method is built by
+    # [#526](https://github.com/aseeber/PyFiji/issues/526), so `:132` is a call this port
+    # makes and the raise moved *inside* it, to the one element kind of the bar's overlay
+    # whose rasterisation that ticket measured as blended. Both negatives are kept, because
+    # each names a filing this row has had and left: the widget #378 built, and the method
+    # #526 built.
+    assert MECHANISM in str(excinfo.value)
+    assert "ImagePlus.flatten" not in str(excinfo.value)
     assert "addCheckboxGroup" not in str(excinfo.value)
     assert bar.flatten is True                               # `:107`, not a default
     assert imp.overlay is not None

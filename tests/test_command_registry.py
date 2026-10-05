@@ -1844,7 +1844,10 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # pinned about four of the five labels on that class, and is what made these two the cheap
     # ones. The survivors are the rows whose sentence names the window itself, or a
     # collaborator the window has not got.
-    assert sum(counts) == len(live) == 77, (
+    # **76 with [#526](https://github.com/aseeber/PyFiji/issues/526)**: one label left, and
+    # it is the only one of the four its retired mechanism gated that ran. The other three
+    # re-filed, which is why the queue falls by one where the name fell by four.
+    assert sum(counts) == len(live) == 76, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2143,7 +2146,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # being tested one ticket later: it named `Edit > Paste` as one of `ImageProcessor.java`'s
     # two supports, and the file survives the loss of it, so the standing rule held at the
     # smallest margin it has been asked for.
+    #
+    # **[#526](https://github.com/aseeber/PyFiji/issues/526) is one out and one in**, and the
+    # swap is the sharpest form of this set's rule yet. `ImagePlus.java` **leaves**, held by
+    # `Flatten`'s sentence one line above, on the smallest margin this set records, and gone
+    # the moment that row ran. `ImageCanvas.java` **arrives**, and not because a new row
+    # refuses: `Calibration Bar...` re-filed from `ImagePlus.flatten` to the glyph inside it,
+    # and the statement that paints that glyph is `ImageCanvas.java:420-421`'s `TextRoi`
+    # fork. So **building a method moved a citation inwards** — out of the file holding the
+    # method and into the file holding the statement the row now stops at — which is a
+    # direction this set had not been moved in. `CalibrationBar.java` does *not* arrive, and
+    # that is a test of the rule rather than an accident: the new sentence spells `:371` and
+    # `:247` relative to a class it identifies by method, exactly as the old one did.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
+                       "ImageCanvas.java",
                        "AVI_Reader.java",
                        "Editor.java",
                        # ~~`TextPanel.java`~~ and ~~`TextWindow.java`~~ **both left with
@@ -2163,7 +2179,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # beside it is what makes the point sharp: on one commit this set loses
                        # two files whose last citing sentence went and keeps a third whose
                        # last *own* sentence went two tickets ago.
-                       "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
+                       "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",

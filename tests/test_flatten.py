@@ -1,0 +1,459 @@
+"""`Image ▸ Overlay ▸ Flatten`, and the measurement that decided which shapes it can draw — #526.
+
+`ImagePlus.flatten` gated four labels and the whole of its difficulty was one statement:
+`ImagePlus.java:3233-3234` sets `KEY_ANTIALIASING` to ON, so a faithful flatten has to match
+**Java2D's rasteriser**. That is not a thing to reason about, so
+[#526](https://github.com/aseeber/PyFiji/issues/526) measured it:
+`tools/flatten_reference.js` drives `flatten()` over twenty selections in a JVM with no Fiji
+in it and commits **every flattened raster whole**, one `row.NN` cell per image row.
+
+WHAT THIS FILE ASSERTS AND WHERE EACH ASSERTION'S EVIDENCE COMES FROM
+=====================================================================
+
+* **The committed reference**, cell by cell, through `flatten_survey.compare()` — 798 cells
+  over the drives PyFiji can answer, each a whole image row of `RRGGBB`.
+* **The partition itself, derived from the reference rather than written down.** The claim
+  that a shape is or is not reproducible is a claim about ij1's pixels, so the test reads
+  ij1's own ink out of the table and asserts that PyFiji refuses *exactly* the shapes whose
+  ink is more than one colour. A refusal set and a measurement that disagreed would be a
+  port drawing something it cannot draw, or declining something it can.
+* **The `java2d` group**, which asks the same question without ij1 in the way: for the four
+  primitives this port implements, the antialiased raster is **byte-identical** to the
+  un-antialiased one, and for every other primitive it is not.
+* **The `canvas` group**, which is the finding that made the method buildable at all: a
+  peerless `ImageCanvas` cannot double-buffer, and `flatten` never asks it to.
+* **The committed effect cell** (`command-effects.tsv:244`), for the row's shape.
+* **The declarations**, for which labels moved where.
+
+THE SELF-SWEEP TRAP, AND WHY IT CANNOT FIRE HERE
+================================================
+`tools/silent_arms.py` sweeps `src/pyfiji/ij1/` only, so this file is outside its corpus.
+`line_citations`, `range_citations` and `bullet_citations` read `git ls-files` and this file
+is in it, so every `File.java:NNN` below is a citation that resolves. Nothing here spells a
+pattern it also sweeps for.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+
+import command_survey as cs                                      # noqa: E402
+import flatten_survey as fs                                      # noqa: E402
+import mechanism_reach as mr                                     # noqa: E402
+from pyfiji.ij1 import executer, image_canvas, overlay_commands   # noqa: E402
+from pyfiji.ij1 import roi as roi_module                          # noqa: E402
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus     # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.raster_painter import RasterPainter                    # noqa: E402
+
+ROWS = {r["label"]: r for r in cs.effects()}
+
+IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+       / "ImageJ-1.54p" / "ij")
+
+
+def _reference():
+    if not fs.REFERENCE.exists():                                # pragma: no cover
+        pytest.skip(f"no reference at {fs.REFERENCE} — run --measure")
+    return fs.read_reference()
+
+
+def _cases(group):
+    """`(specimen, shape) -> {field: value}` for one group of the reference."""
+    out: dict[tuple[str, str], dict[str, str]] = {}
+    for row in _reference():
+        if row["group"] != group:
+            continue
+        out.setdefault((row["specimen"], row["shape"]), {})[row["field"]] = \
+            fs.unescape(row["value"])
+    return out
+
+
+def _raster(case):
+    return [case[k] for k in sorted(k for k in case if k.startswith("row."))]
+
+
+def _source(relative):
+    path = IJ1 / relative
+    if not path.exists():
+        pytest.skip(f"pinned ij1 tree not unpacked: {path}")
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+# --------------------------------------------------------------------- the measurement
+def test_a_peerless_flattening_canvas_cannot_double_buffer_and_flatten_never_asks_it_to():
+    """The question that had to be answered before any pixel: does `ic2.paint(g)` run at all?
+
+    `ImageCanvas.paint:217` diverts to `paintDoubleBuffered` whenever a selection or an
+    overlay is present — which is every flatten worth doing — and `:538` is
+    `createImage(w, h)` on a `java.awt.Canvas` `flatten` never adds to a container. The
+    reference asks ij1 directly and the answer is that the path is a
+    `NullPointerException`, caught by nothing: `paintDoubleBuffered` catches
+    `OutOfMemoryError` alone.
+
+    **What keeps `flatten` off it is a zero nobody would look for**: `:222`'s
+    `if (imageWidth!=0)`. The canvas is built on `createImagePlus()`'s output, which is
+    `new ImagePlus()` with no processor, so `getWidth()` is 0. PyFiji reproduces the zero
+    rather than the workaround, which is why `create_image_plus` builds a `(1,1,1,0,0)`
+    array and not a one-pixel one.
+    """
+    canvas = _cases("canvas")[("gray16", "rect")]
+    assert canvas["canvas.peer"] == "false"
+    assert canvas["createImage"] == "null"
+    assert canvas["paint.outcome"] == "java.lang.NullPointerException"
+    assert canvas["paint.ink"] == "0", "the NPE fired before anything was drawn"
+
+    carrier = ImagePlus("g", np.zeros((1, 1, 1, 16, 16), np.uint8), GRAY8).create_image_plus()
+    assert (carrier.width, carrier.height) == (0, 0)
+    assert image_canvas.ImageCanvas(carrier).image_width == 0
+
+
+def test_the_statics_flatten_reads_are_measured_and_not_read_off_the_source():
+    """`flattenTitle`, `Roi.getColor()` and the one-pixel stroke, asked of the JVM.
+
+    `flattenTitle` is a protocol rather than a placeholder — `ImageCanvas.drawOverlay:297`
+    compares the canvas's image title against it — so a port that guessed the string would
+    be guessing at a comparison.
+    """
+    from pyfiji.ij1 import image_plus
+
+    statics = _cases("statics")[("-", "-")]
+    assert statics["flattenTitle"] == image_plus.FLATTEN_TITLE
+    assert statics["Roi.getColor"] == "java.awt.Color[r=255,g=255,b=0]"
+    assert roi_module.ROI_COLOR == (255, 255, 0)
+    assert statics["Roi.onePixelWide.width"] == "1"
+    assert statics["Prefs.paintDoubleBuffered"] == "false", \
+        "a true here would send every paint down the branch the test above rules out"
+
+
+def test_antialiasing_changes_nothing_for_the_four_primitives_this_port_draws():
+    """The `java2d` group, read as a partition instead of as eleven separate readings.
+
+    This is the finding, and it is about Java2D rather than about ij1: with
+    `KEY_ANTIALIASING` ON and `KEY_STROKE_CONTROL` left at its default `STROKE_NORMALIZE`,
+    a thin axis-aligned stroke is snapped back onto pixel centres and comes out **identical
+    to the un-antialiased raster, byte for byte**. Everything with a slope, a curve or a
+    glyph in it blends.
+
+    The two lists are not written down twice: `CRISP` is asserted to be exactly the set of
+    primitives whose two rasters agree, so a JDK whose rasteriser moved would fail here
+    rather than quietly re-partition the port's refusals.
+    """
+    #: The primitives `pyfiji.raster_painter.RasterPainter` implements, named by the
+    #: `java2d` group's own keys. `stroke2` is in neither list by accident — it is the
+    #: odd/even split, and it is on the blended side.
+    crisp = {"drawRect", "fillRect", "drawLine-h", "stroke3"}
+    cases = _cases("java2d")
+    agree, differ = set(), set()
+    for (hint, primitive) in cases:
+        if hint != "on":
+            continue
+        if _raster(cases[("on", primitive)]) == _raster(cases[("off", primitive)]):
+            agree.add(primitive)
+        else:
+            differ.add(primitive)
+    assert agree == crisp
+    assert differ == {"drawLine-diag", "drawLine-odd", "drawOval", "drawPolygon",
+                      "drawRoundRect", "stroke2", "drawString"}
+    for primitive in crisp:
+        assert cases[("on", primitive)]["colors.n"] == "2", primitive
+    for primitive in differ:
+        assert int(cases[("on", primitive)]["colors.n"]) > 2, primitive
+        assert cases[("off", primitive)]["colors.n"] == "2", \
+            f"{primitive} is only blended because of the hint"
+
+
+def test_pyfiji_refuses_exactly_the_shapes_whose_ij1_ink_is_more_than_one_colour():
+    """**The oracle for the refusal set, derived from ij1's pixels rather than authored.**
+
+    For each shape the reference drove as an overlay, count the distinct colours ij1 laid
+    down over the un-decorated flatten. One colour means the pen at full coverage, which an
+    integer rasteriser reproduces; more means Java2D blended, which it cannot. The test then
+    drives PyFiji over the same shape and asserts the two agree about *which side of that
+    line it is on*.
+
+    `point` is the one shape with one-colour ink in part and blended ink overall, and it
+    lands on the blended side by this rule, which is correct: `PointRoi.drawPoint` draws a
+    cross and a dot and the cross is antialiased.
+
+    Three shapes are excluded because PyFiji cannot *construct* them — `rotrect`,
+    `composite` and `text` are ij1 subclasses ADR 0007 §6 declines to have at all — so the
+    question of whether their pixels are reproducible never reaches a painter. `composite`
+    is the interesting one and it is named here rather than dropped: its ij1 ink **is** one
+    colour, because a `ShapeRoi` over two axis-aligned rectangles has only axis-aligned
+    edges. It is declined by the data model and not by the rasteriser.
+    """
+    cases = _cases("flatten")
+    base = _raster(cases[("gray-ovl", "none")])
+    unbuildable = {"rotrect", "composite", "text"}
+    crisp, blended = set(), set()
+    for (specimen, shape), case in cases.items():
+        if specimen != "gray-ovl" or shape == "none" or "row.00" not in case:
+            continue
+        ink = {raster_row[x * 6:x * 6 + 6]
+               for y, raster_row in enumerate(_raster(case))
+               for x in range(len(raster_row) // 6)
+               if raster_row[x * 6:x * 6 + 6] != base[y][x * 6:x * 6 + 6]}
+        (crisp if len(ink) == 1 else blended).add(shape)
+
+    assert crisp == {"rect", "rect-edge", "rect-odd", "rect-red", "rect-fill", "rect-w3",
+                     "line-h", "composite"}
+    assert "composite" in unbuildable
+
+    for shape in sorted(crisp | blended):
+        if shape in unbuildable:
+            continue
+        imp = fs._specimen("gray-ovl")
+        imp.set_overlay([fs._shape(shape)])
+        if shape in crisp:
+            imp.flatten()                      # it draws, and `compare` grades the pixels
+        else:
+            with pytest.raises(NotTranscribed):
+                imp.flatten()
+
+
+def test_every_reference_cell_pyfiji_can_answer_agrees_byte_for_byte():
+    """`flatten_survey --compare`, run as a test rather than trusted as a command.
+
+    The unit is a whole image row of `RRGGBB`, so an agreement here is a raster match and
+    not a digest match — which is the point of committing the rasters: a digest says
+    *differs* and this question needed *where*.
+    """
+    assert fs.compare() == 0
+
+
+def test_the_selection_path_draws_eight_handles_and_the_overlay_path_draws_none():
+    """`Roi.drawOverlay` is `Roi.draw` with one flag set, and the flag is the handles.
+
+    `Roi.java:1371-1375` is three statements, and `:1357`'s `clipboard==null && !overlay`
+    is what they are for. Measured rather than read: the same rectangle flattened as a
+    selection carries 64 black and 8 white pixels the overlay drive does not, which is
+    `drawHandle`'s outer and inner squares at the smallest of its three sizes.
+    """
+    cases = _cases("flatten")
+    overlay_ink = int(cases[("gray-ovl", "rect")]["ink.n"])
+    selection_ink = int(cases[("gray-sel", "rect")]["ink.n"])
+    assert overlay_ink == 32, "a 9x9 box outline"
+    assert selection_ink == 80
+    # The *ink*, not the image histogram: the base raster already holds one black pixel,
+    # so a count taken off `colors` would read 65 and say nothing about the handles.
+    base = _raster(cases[("gray-sel", "none")])
+    drawn = _raster(cases[("gray-sel", "rect")])
+    ink: dict[str, int] = {}
+    for y, line in enumerate(drawn):
+        for x in range(len(line) // 6):
+            pixel = line[x * 6:x * 6 + 6]
+            if pixel != base[y][x * 6:x * 6 + 6]:
+                ink[pixel] = ink.get(pixel, 0) + 1
+    assert ink == {"000000": 64, "ffffff": 8, "ffff00": 8}
+
+    body = _source("gui/Roi.java")
+    assert "\t\tif (clipboard==null && !overlay) {" in body
+
+
+def test_an_even_stroke_width_is_refused_and_an_odd_one_is_drawn():
+    """The odd/even split, which is the clearest single specimen of `STROKE_NORMALIZE`.
+
+    A stroke of odd width centres on a pixel; one of even width centres on a pixel
+    *boundary* and straddles. `BasicStroke(3)` is 2 colours with the hint on and
+    `BasicStroke(2)` is 8, so the port draws the first and refuses the second — and the
+    refusal names the measurement rather than the width.
+    """
+    painter = RasterPainter(8, 8)
+    painter.set_stroke_width(3)
+    with pytest.raises(NotTranscribed) as raised:
+        painter.set_stroke_width(2)
+    assert "BasicStroke(2)" in str(raised.value)
+    assert "STROKE_NORMALIZE" in str(raised.value)
+
+    cases = _cases("java2d")
+    assert cases[("on", "stroke3")]["colors.n"] == "2"
+    assert cases[("on", "stroke2")]["colors.n"] == "8"
+
+
+def test_a_refused_shape_leaves_no_half_painted_image_behind():
+    """The hazard #527 paid for, asked here and answered by where the buffer lives.
+
+    `flatten`'s `RasterPainter` is a local, so an exception discards the whole raster and no
+    caller ever sees a partially inked image — which is why the painter may raise *where*
+    Java2D would have drawn rather than ahead of time. The input image is untouched either
+    way, and that is the half worth asserting: `flatten` reads and never writes.
+    """
+    imp = fs._specimen("gray-ovl")
+    before = imp.planes.plane(0, 0, 0).copy()
+    imp.set_overlay([roi_module.Roi(4, 4, 8, 8, type=roi_module.OVAL)])
+    with pytest.raises(NotTranscribed):
+        imp.flatten()
+    assert np.array_equal(imp.planes.plane(0, 0, 0), before)
+    assert len(imp.overlay) == 1, "the overlay is still the caller's"
+
+
+# --------------------------------------------------------------------- the row
+def test_the_flatten_row_runs_and_its_committed_cell_is_the_shape_it_produces():
+    """`command-effects.tsv:244`, and the three terms that say what the row made.
+
+    The specimen is a 17-slice 8-bit stack with `ovl=1:4,4,8,8` and `roi=32,32,16,16`, and
+    the recorded output is a **third window**: `img.bd=8>24`, `img.n=17>1`, `img.ovl` and
+    `img.roi` both gone. All four are `flatten`'s own doing — `crop("whole-slice")` for the
+    plane count, the ARGB buffer for the depth, and the carrier being thrown away for the
+    other two — and the title is `s-1.tif` rather than `Flat_s.tif` because
+    `OverlayCommands.flatten:340` renames through `WindowManager.getUniqueName`.
+    """
+    row = ROWS["Flatten"]
+    assert row["klass"] == "ij.plugin.OverlayCommands" and row["arg"] == "flatten"
+    assert "img.bd=8>24" in row["obs_a"]
+    assert "img.n=17>1" in row["obs_a"]
+    assert "img.ovl=1;0:4,4,8,8>none" in row["obs_a"]
+    assert "img.roi=0:32,32,16,16>none" in row["obs_a"]
+    assert "img.title=s.tif>s-1.tif" in row["obs_a"]
+
+    imp = ImagePlus("s.tif", np.zeros((1, 17, 1, 8, 8), np.uint8), GRAY8)
+    imp.set_overlay([roi_module.Roi(4, 4, 4, 4)])
+    imp.roi = roi_module.Roi(2, 2, 4, 4)
+    flat = imp.flatten()
+    assert flat.bit_depth() == 24 and flat.image_type == COLOR_RGB
+    assert flat.stack_size() == 1
+    assert flat.overlay is None and flat.roi is None
+    assert flat.title == "Flat_s.tif"
+    # **`getUniqueName` always suffixes**, even with nothing open — `WindowManager.java`'s
+    # loop starts at 1 and returns the first free `name-i.ext` rather than testing `name`
+    # itself. That is why the reference's output is `s-1.tif` and not `Flat_s.tif`, and it
+    # is the whole of `OverlayCommands.flatten:340`'s effect on the cell.
+    assert WindowManager.get_unique_name("s.tif") == "s-1.tif"
+
+
+def test_an_overlay_deletes_the_selection_unless_the_selection_is_a_point():
+    """`:3224-3229`, which is why no measured cell has ever carried both.
+
+    The precondition every ADR 0014 specimen uses carries an overlay **and** a selection, so
+    this guard is on the path of every committed flatten cell, and the selection it deletes
+    is the one `command-effects.tsv:244` records as `img.roi=0:32,32,16,16>none`.
+    """
+    imp = fs._specimen("gray-ovl")
+    imp.set_overlay([roi_module.Roi(4, 4, 8, 8)])
+    imp.roi = roi_module.Roi(1, 1, 3, 3)
+    with_both = _cases("flatten")[("gray-ovl", "rect")]
+    raster = ["".join(f"{int(v) & 0xFFFFFF:06x}" for v in line)
+              for line in imp.flatten().planes.plane(0, 0, 0)]
+    assert raster == _raster(with_both), "the selection was deleted, not drawn"
+    assert imp.roi is not None, "the caller's image keeps its selection"
+
+
+def test_the_label_moved_and_the_other_three_renamed_rather_than_running():
+    """What #526 did to the queue, asserted as the four labels rather than as a total.
+
+    `Flatten` runs. The other three move to names that are **measurements** rather than
+    classes, and they do not all move to the same one: `Calibration Bar...` stops inside
+    the built method at its text labels, and the two writer rows stop one statement past it
+    at an encoder neither #517 nor this ticket has built.
+    """
+    assert "Flatten" not in overlay_commands.MENU_GAPS
+    assert overlay_commands.MENU_ROWS["Flatten"] == "flatten"
+    factory, _entry = executer.COMMANDS["Flatten"]
+    assert executer.is_built(factory, "Flatten")
+
+    live = cs.live_refusals()
+    assert cs.mechanism_named(live["Calibration Bar..."]) == "Java2D's antialiased coverage"
+    assert cs.mechanism_named(live["PNG..."]) == "an ImageIO encoder"
+    assert cs.mechanism_named(live["Jpeg..."]) == "an ImageIO encoder"
+    assert "Flatten" not in live
+
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "ImagePlus.flatten" not in declared
+    assert set(mr.SITES) == declared, "the vocabulary moved in both files or in neither"
+
+
+def test_the_queue_fell_by_one_label_where_the_name_gated_four():
+    """**The arithmetic the ticket's own body got wrong, and the correction is the finding.**
+
+    #526's issue says `ImagePlus.flatten` gates four labels, and it does. One of them runs.
+    The other three were waiting on that name *and on something behind it*, which is the
+    shape `report_mechanism_queue`'s docstring has warned about since #150 and which this
+    landing is a clean specimen of: paying a mechanism buys the rows that were waiting on
+    **only** it.
+    """
+    live = cs.live_refusals()
+    assert len(live) == 76, "77 before #526"
+    assert len(cs.MECHANISM_NAMES) == 35, "34 before: one retired, two declared"
+    by_name: dict[str, int] = {}
+    for sentence in live.values():
+        name = cs.mechanism_named(sentence)
+        by_name[name] = by_name.get(name, 0) + 1
+    assert by_name["an ImageIO encoder"] == 2
+    assert by_name["Java2D's antialiased coverage"] == 1
+    assert sum(by_name.values()) == len(live)
+
+
+def test_the_new_name_is_not_a_second_spelling_of_the_older_rasterisation_entry():
+    """Two names about Java2D, and the site sets are the argument that they are two.
+
+    `java.awt.Graphics2D's own rasterisation` (#335) seeds on `ImageProcessor.drawString`
+    and `LookUpTable.drawColorBar` — drawing **into a processor** — and its comment says the
+    difficulty is that PyFiji *has* the API and not the pixels. #526 narrowed that premise:
+    `RasterPainter` reproduces four Java2D primitives byte for byte, so the absence is no
+    longer the rasteriser but the **coverage** of the shapes `STROKE_NORMALIZE` does not
+    snap. Asserted as disjointness of the two site sets, which is the half a rename could
+    not fake.
+    """
+    older = mr.SITES["java.awt.Graphics2D's own rasterisation"]
+    newer = mr.SITES["Java2D's antialiased coverage"]
+    assert not (older & newer)
+    assert {klass for klass, _m in older} == {"ij.LookUpTable", "ij.process.ImageProcessor"}
+    assert {klass for klass, _m in newer} == {"ij.gui.ImageCanvas", "ij.gui.TextRoi"}
+
+
+def test_the_calibration_bar_stops_at_its_text_labels_and_not_at_the_bar():
+    """The re-file, checked against the class that builds the overlay rather than asserted.
+
+    `updateColorBar` hangs three kinds of element on the overlay and only one of them is a
+    glyph: `:247` and `:318` are rectangles, `:310` is a horizontal `Line`, and `:371` is a
+    `TextRoi`. The first three are shapes this port draws exactly, so the row really does
+    stop at the labels and nowhere earlier.
+    """
+    body = _source("plugin/CalibrationBar.java")
+    assert "TextRoi label = new TextRoi(" in body
+    assert "Line line = new Line(x, j+y, thickness+x, j+y);" in body, \
+        "the bar's lines are horizontal, which is the reproducible case"
+
+    from pyfiji.ij1 import calibration_bar
+
+    sentence = calibration_bar.MENU_GAPS["Calibration Bar..."]
+    assert sentence.startswith("Java2D's antialiased coverage of a glyph")
+    # The citations are spelled relative to the class the sentence identifies by method,
+    # which is `tests/test_command_registry.py`'s rule about which ij1 files a refusal adds
+    # to its citation set: `CalibrationBar.java` stays out of that set and
+    # `ImageCanvas.java` joins it, because the statement the row stops at is the fork and
+    # not the construction.
+    assert "CalibrationBar.run:132" in sentence
+    assert ":371 hangs a TextRoi per label" in sentence
+    assert "ImageCanvas.java:418-419" in sentence
+    assert "32 distinct colours" in sentence
+
+
+def test_the_flattening_canvas_field_is_written_read_and_cleared():
+    """`flatteningCanvas` is `ImagePlus.getCanvas`'s other arm and it is live now.
+
+    It is non-null only between `:3221` and `:3239` and only on the carrier, which this
+    asserts by driving the carrier directly: the image being flattened never gets one, so
+    `setPointScale`'s `getCanvas()` at `:3187` reads `None` and both its early returns fire.
+    """
+    imp = fs._specimen("gray-ovl")
+    assert imp.flattening_canvas is None
+    assert imp.get_canvas() is None
+
+    carrier = imp.create_image_plus()
+    canvas = image_canvas.ImageCanvas(carrier)
+    carrier.flattening_canvas = canvas
+    assert carrier.get_canvas() is canvas
+    carrier.flattening_canvas = None
+    assert carrier.get_canvas() is None
+
+    imp.set_overlay([roi_module.Roi(4, 4, 8, 8)])
+    imp.flatten()
+    assert imp.flattening_canvas is None, "flatten sets it on the carrier, never on self"

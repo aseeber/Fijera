@@ -113,6 +113,20 @@ GRAY32 = 2
 COLOR_256 = 3
 COLOR_RGB = 4
 
+#: `ImagePlus.flattenTitle` (ImagePlus.java:48), the title `flatten` puts on the carrier
+#: it paints. **It is read as well as written**: `ImageCanvas.drawOverlay:296` compares the
+#: canvas's image title against it to set its `flattening` flag, so the string is a
+#: protocol between two classes and not a placeholder. Measured rather than read off the
+#: source — `docs/wayfinder/flatten-reference.tsv`'s `statics` group asks the JVM.
+FLATTEN_TITLE = "flatten~canvas"
+
+#: `ImagePlus.antialiasRendering` (ImagePlus.java:99), **true**, and the one static that
+#: decides whether `flatten` is reproducible at all. ij1's only writer is
+#: `setAntialiasRendering` (`:3447-3449`); PyFiji has no macro function table to reach
+#: it from, so this is a constant here and the branch at `:3233-3234` reads one way.
+#: See `raster_painter` for what the `true` costs.
+ANTIALIAS_RENDERING = True
+
 DTYPE = {
     GRAY8: np.uint8,
     GRAY16: np.uint16,
@@ -936,6 +950,10 @@ class ImagePlus:
         #: flag standing in for one. `repaint_listener` above is the same shape of
         #: dependency — a callable `ui/` owns — one step less opaque.
         self.win = None
+        #: ImagePlus.java:94's `private ImageCanvas flatteningCanvas`. Non-null only
+        #: between `flatten`'s `:3220` and `:3237`, and on the throwaway carrier rather
+        #: than on the image being flattened — `get_canvas` is the one reader.
+        self.flattening_canvas = None
 
     # -- classmethod --------------------------------------------------------
     @classmethod
@@ -3157,6 +3175,180 @@ class ImagePlus:
         here, and it is the sort of asymmetry a later ticket about Undo will want.
         """
 
+    # -- Image ▸ Overlay ▸ Flatten, ImagePlus.java:3205-3243 (#526) ----------
+
+    def create_image_plus(self):
+        """ImagePlus.createImagePlus, ImagePlus.java:2649-2665 — **a carrier with no pixels.**
+
+            ImagePlus imp2 = new ImagePlus();
+            imp2.setType(getType());
+            imp2.setCalibration(getCalibration());
+            ... Info, properties, a cloned FileInfo with directory and url nulled ...
+
+        `new ImagePlus()` is the no-argument constructor, so the result has a null
+        processor and `getWidth()` is **0**. That zero is not incidental:
+        `flatten` builds the flattening canvas on this object and
+        `ImageCanvas.paint:222` forks on `imageWidth!=0`, so the carrier's emptiness is
+        what keeps `flatten` off `paintDoubleBuffered` — see `image_canvas.paint`.
+
+        `duplicator.create_image_plus` is the *other* transcription of this method and
+        they are not duplicates: that one is this call plus the `setStack`/`setProcessor`
+        every `Duplicator` caller follows it with, so it never produces the empty state,
+        which is the only state `flatten` wants.
+
+        NOT TRANSCRIBED: the `FileInfo` clone at `:2658-2663`. `flatten` throws its
+        carrier away sixteen statements later and `imp3` is built from the raster, so
+        nothing can read it; `duplicator.create_image_plus` is where an output that
+        survives gets its file info.
+        """
+        empty = np.zeros((1, 1, 1, 0, 0), dtype=DTYPE[self.image_type])
+        imp2 = ImagePlus("", empty, self.image_type)           # :2650-2651
+        imp2.set_calibration(self.calibration)                 # :2652
+        info = self.get_property("Info")                       # :2653-2655
+        if info is not None:
+            imp2.set_property("Info", info)
+        imp2.set_properties(self.properties_as_array())        # :2656
+        return imp2
+
+    def copy_scale(self, imp):
+        """ImagePlus.copyScale, ImagePlus.java:2690-2693.
+
+            if (imp!=null && globalCalibration==null)
+                setCalibration(imp.getCalibration());
+
+        `globalCalibration` is `Analyze ▸ Set Scale...`'s *Global* box, a static ij1 has
+        and PyFiji has not — `slicer.py:370` is the only place in this port that names it,
+        and it names it as a constant `false`. So the guard reads one way here and the
+        reason is written down rather than the branch being dropped.
+        """
+        if imp is not None:                                    # :2691
+            self.set_calibration(imp.calibration)              # :2692
+
+    def set_point_scale(self, roi2, overlay2):
+        """ImagePlus.setPointScale, ImagePlus.java:3343-3359 — two early returns.
+
+        Both of them fire for every flatten PyFiji can reach: `getCanvas()` is null unless
+        the image is showing, and the magnification of a shown canvas is 1.0 unless
+        somebody zoomed it. The third statement is `roi2.setFlattenScale(scale)` on a
+        `PointRoi`, which is a field PyFiji's value-object `Roi` does not carry.
+        """
+        ic = self.get_canvas()                                 # :3344
+        if ic is None:                                         # :3345-3346
+            return
+        scale = 1.0 / ic.get_magnification()                   # :3347
+        if scale == 1.0:                                       # :3348-3349
+            return
+        from pyfiji.ij1 import roi as roi_module
+
+        points = [r for r in ([roi2] if roi2 is not None else []) + list(overlay2 or [])
+                  if r is not None and r.type == roi_module.POINT]
+        if points:                                             # :3350-3358
+            raise NotTranscribed(
+                "Roi.setFlattenScale (Roi.java:2878-2880) is a field PyFiji's Roi does "
+                "not carry, and ImagePlus.setPointScale:3350-3358 is its only writer: a "
+                "point selection flattened off a canvas zoomed away from 1:1 draws its "
+                "marker at the canvas's scale rather than the image's. Unreachable until "
+                "a point selection can be drawn at all, which raster_painter refuses")
+
+    def flatten(self):
+        """ImagePlus.flatten, ImagePlus.java:3211-3243 — the overlay and the selection,
+        painted over the displayed image into an RGB copy.
+
+        Eighteen statements, and the one that decides whether this method can exist at all
+        is `:3233-3234`::
+
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                antialiasRendering?VALUE_ANTIALIAS_ON:VALUE_ANTIALIAS_OFF);
+
+        with `antialiasRendering` defaulting to `true` (`:99`). A faithful flatten has to
+        match **Java2D's rasteriser**, and
+        [#526](https://github.com/aseeber/PyFiji/issues/526) decided which shapes it can by
+        measuring them: `docs/wayfinder/flatten-reference.tsv` drives this method over
+        twenty selections in a JVM with no Fiji in it and commits every flattened raster
+        whole. The partition is sharp and it is not about ij1 at all -- it is Java2D's
+        default `KEY_STROKE_CONTROL`, `STROKE_NORMALIZE`, snapping thin axis-aligned
+        strokes onto pixel centres. `raster_painter` holds the table and the refusals.
+
+        **A rectangle is exact, and it is the shape every measured cell carries**: ADR
+        0014's fixed precondition is `ovl=1:4,4,8,8` with `roi=32,32,16,16`, and
+        `docs/wayfinder/command-effects.tsv:244` is the running Fiji's answer for the row
+        this method gates.
+
+        What is skipped and why:
+
+        * `:3212`'s `IJ.debugMode` log line, which five other modules also decline.
+        * `:3225`'s `IJ.wait(100)`, reached only when the image has a window. PyFiji's
+          `delete_roi` repaints synchronously, so the wait is for a repaint that has
+          already happened -- and `getWindow()!=null` is the condition, which this
+          transcription keeps so the arm is a statement with a false guard rather than an
+          omission.
+        * `:3241`'s `setProperties(getPropertiesAsArray())`, which is kept.
+
+        `:3215`'s `crop("whole-slice")` is why a stack flattens to one plane, and is the
+        reason `command-effects.tsv:244` records `img.n=17>1` on its input and `img.n=1`
+        on its output.
+        """
+        from pyfiji.ij1 import image_canvas as image_canvas_module
+        from pyfiji.ij1 import roi as roi_module
+        from pyfiji.raster_painter import RasterPainter
+
+        imp_copy = self
+        if self.stack_size() > 1:                              # :3214-3215
+            imp_copy = self.crop_options("whole-slice")
+        imp2 = imp_copy.create_image_plus()                    # :3216
+        imp2.set_overlay(imp_copy.overlay)                     # :3217
+        imp2.title = FLATTEN_TITLE                             # :3218
+        ic2 = image_canvas_module.ImageCanvas(imp2)            # :3219
+        imp2.flattening_canvas = ic2                           # :3220
+        imp2.roi = self.roi                                    # :3221
+        overlay2 = self.overlay                                # :3222
+        # `:3223-3226` — **an overlay deletes the selection**, unless the selection is a
+        # point. So the two can never both be drawn, and the `gray-sel` half of the
+        # reference is the only half that measures handles.
+        if overlay2 and imp2.roi is not None and imp2.roi.type != roi_module.POINT:
+            imp2.delete_roi()                                  # :3224
+            if self.get_window() is not None:                  # :3225
+                from pyfiji.ij1.ij import IJ
+
+                IJ.wait(100)
+        self.set_point_scale(imp2.roi, overlay2)               # :3227
+        ic = self.get_canvas()                                 # :3228
+        if ic is not None:                                     # :3229-3230
+            ic2.show_all_list = ic.show_all_list
+        painter = RasterPainter(self.width, self.height)       # :3231-3232
+        painter.set_antialias(ANTIALIAS_RENDERING)             # :3233-3234
+        painter.buffer[:] = self.display_argb()                # :3235
+        ic2.paint(painter)                                     # :3236
+        imp2.flattening_canvas = None                          # :3237
+        imp3 = ImagePlus("Flat_" + self.title,                 # :3238
+                         painter.buffer.reshape(1, 1, 1, self.height, self.width).copy(),
+                         COLOR_RGB)
+        imp3.copy_scale(self)                                  # :3239
+        imp3.set_property("Info", self.get_property("Info"))   # :3240
+        imp3.set_properties(self.properties_as_array())        # :3241
+        return imp3
+
+    def display_argb(self):
+        """`g.drawImage(getImage(), 0, 0, null)` into a `TYPE_INT_ARGB` buffer — the one
+        statement of `flatten` that moves pixels rather than drawing chrome
+        (`ImagePlus.java:3233-3234`).
+
+        `display_image` already does the per-type dispatch and hands back either packed
+        RGB or an 8-bit index array with the palette it is read through; this is the blit
+        that resolves the second case, which Java2D does inside `drawImage` by consulting
+        the `IndexColorModel`. The alpha byte is set because the destination is
+        `TYPE_INT_ARGB` and `drawImage` of an opaque source writes opaque pixels.
+        """
+        pixels, model = self.display_image()
+        if model == DIRECT_COLOR_MODEL:
+            return (np.asarray(pixels, dtype=np.uint32) | 0xFF000000).astype(np.uint32)
+        palette = self.color_model.palette
+        rgb = palette[np.asarray(pixels, dtype=np.intp)]
+        return (0xFF000000
+                | (rgb[..., 0].astype(np.uint32) << 16)
+                | (rgb[..., 1].astype(np.uint32) << 8)
+                | rgb[..., 2].astype(np.uint32)).astype(np.uint32)
+
     # -- the internal clipboard, ImagePlus.java:2882-3041 (#304) -------------
     #
     # Five methods and one static, and the static is the whole subsystem: `Edit > Copy`,
@@ -3970,13 +4162,13 @@ class ImagePlus:
 
             return win!=null?win.getCanvas():flatteningCanvas;
 
-        **`flatteningCanvas` is not transcribed and the `None` is not a shortcut.** It
-        is a field `ImagePlus.flatten()` sets on the *copy* it is painting
-        (`:3220`) and clears seventeen lines later (`:3237`), so it is non-null only
-        inside
-        `Image ▸ Overlay ▸ Flatten` — a row on `ij.plugin.OverlayCommands`' own ticket
-        and a class PyFiji has not built. Every caller here therefore sees the `win`
-        arm, and the day `Flatten` lands, this line is where its canvas goes.
+        **`flatteningCanvas` is live, and it arrived where this docstring said it would**
+        ([#526](https://github.com/aseeber/PyFiji/issues/526)). It is a field `flatten()`
+        sets on the *copy* it is painting (`:3220`) and clears seventeen lines later
+        (`:3237`), so it is non-null only inside `Image ▸ Overlay ▸ Flatten`. Every other
+        caller still sees the `win` arm, and the one that does not is `setPointScale`
+        (`:3344`) — which asks `this`, not the copy, so it reads `None` too. The field is
+        therefore written, read by this line, and observed by nothing else in the port.
 
         **Asked of the window and never held here**, which is the whole of the
         contract `ij.plugin.Zoom` depends on: an image that has never been shown has
@@ -3989,7 +4181,8 @@ class ImagePlus:
         and `image_window.ImageWindow` returns the one a test built — see
         [#295](https://github.com/aseeber/PyFiji/issues/295).
         """
-        return None if self.win is None else self.win.get_canvas()
+        return (self.flattening_canvas if self.win is None
+                else self.win.get_canvas())                    # :949
 
     def show(self, status_message=""):
         """ImagePlus.show, ImagePlus.java:492-537 — open a window for this image.

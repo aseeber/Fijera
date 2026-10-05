@@ -1938,9 +1938,11 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **And the same commit moves `ij1/calibration_bar.py` without adding a module**, which is
 #: why the second and third numbers do not move together with the first. That row was filed at
 #: `GenericDialog.addCheckboxGroup`; this ticket built the widget, so `showDialog` was
-#: transcribed to its end and `run`'s raise moved thirty statements down to `:132`'s
-#: `ImagePlus.flatten`. One raiser before and one after — `_refuse` is shared by the method
-#: door and the row door, which is what keeps that move off both counts.
+#: transcribed to its end and `run`'s raise moved thirty statements down to `:132`'s own
+#: call. One raiser before and one after — `_refuse` is shared by the method
+#: door and the row door, which is what keeps that move off both counts. (That call is built
+#: by [#526](https://github.com/aseeber/PyFiji/issues/526) and the raise is still at `:132`,
+#: naming the glyphs inside it; a third filing, and the first with a measurement under it.)
 #: **[#407](https://github.com/aseeber/PyFiji/issues/407) adds one module and one refusing
 #: def — 249/291/95 → 250/292/95 — and the interesting half is again the one that did not
 #: move.** `ij1/surface_plotter.py` has a single raiser, `_refuse`, shared by the row door
@@ -2376,8 +2378,21 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **`MODULES` holds at 266 against three new methods on two existing classes and three new
 #: module functions**, which is the blind spot the three entries above record, reached a
 #: fourth time and in the plainest way yet — this ticket added no file at all.
-MODULES = 266               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 297         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **And then it moved, 266 -> 267, on a file that is not under `ij1/` at all**
+#: ([#526](https://github.com/aseeber/PyFiji/issues/526)). `src/pyfiji/raster_painter.py` is
+#: the third implementation of `pyfiji.painter.Painter` and sits beside the protocol rather
+#: than inside the transcription, so the pin that four consecutive tickets could not move by
+#: adding methods moved on the first ticket that added an **adapter**. The blind spot those
+#: four entries record is therefore narrower than they said: this census counts *files*, and
+#: the kind of file a landing adds is decided by where the seam is, not by how much code it
+#: is. Six new `NotTranscribed` raisers arrive with it and the row that gated them **runs**,
+#: which is `REFUSING_DEFS` 297 -> 301 reading the opposite way from the queue for the
+#: second ticket running — a built row whose shapes are measured can refuse in more places
+#: than the refusal it replaced, and the four net are `RasterPainter`'s five primitives plus
+#: `roi.draw_roi`'s type fork, less two sentences that were whole-body refusals before.
+MODULES = 267               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 300         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

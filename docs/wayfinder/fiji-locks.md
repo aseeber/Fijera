@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 73 |
+| neither | nothing shared | 74 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1290,3 +1290,20 @@ What is deliberately **not** tested: that two concurrent Fijis produce a corrupt
 #61's measurement, it took a corrupted committed reference to find, and reproducing it means
 launching two Fijis at a shared output path on purpose. The lock's *refusal* is testable without
 any of that, and it is what stands between the two.
+
+**73 → 74 with [#526](https://github.com/aseeber/PyFiji/issues/526)**,
+`tools/flatten_reference.js`, and it is the first entry in this bucket that **constructs a
+`java.awt.Canvas` and paints through a `Graphics2D`**. `ImageCanvas` extends `Canvas`, so
+every `flatten()` drive makes one; none of them is ever added to a container, which is both
+why no peer is realised and — measured, in the reference's own `canvas` group — why
+`createImage` returns null and `ImageCanvas.paint:217`'s double-buffered arm is a
+`NullPointerException` that `ImagePlus.flatten` never reaches.
+
+So the entry above's rule generalises one step: *a window that exists is not a window that
+took the screen*, and here it is a **component** that exists and cannot even make an
+off-screen image. `--measure` keeps that entry's `env.windows.open != 0` post-condition for
+the same reason it was invented — a peer is one missing `if` away — and drops the
+`prefs.loaded` check, because this oracle resolves no class that loads them (`IJ`,
+`ImagePlus`, `ByteProcessor` and `ColorProcessor` are all on #89's clean list and
+`ij.io.Opener`, which is not, is never named). Findings in
+`docs/wayfinder/flatten-pixels.md`.

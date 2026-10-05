@@ -1090,10 +1090,27 @@ class FileSaver:
 #:
 #: **`ZIP...` is the only one of the four that is really about the container, and its length
 #: is already reproducible.** See `_ZIP_MEASURED` below.
+#:
+#: **And then `ImagePlus.flatten` was built and the two rows moved one statement on**
+#: ([#526](https://github.com/aseeber/PyFiji/issues/526)). #517's reading survives intact —
+#: the paint really is in front of the encoding and both measured cells really were taken
+#: on a flattening arm — and what it could not say is where the rows stop *after* the paint.
+#: They stop in the same place, and it is not two places: `PNG_Writer.java:60` is
+#: `ImageIO.write(…, "png", …)` and `JpegWriter.java:62-76` is
+#: `ImageIO.getImageWritersByFormatName("jpeg")` plus an `ImageWriteParam`, so one JDK
+#: encoder subsystem serves both and the two names below are one name. That is the question
+#: #517 was raised to settle arriving at last, one ticket later than it looked.
 _OTHER_FORMATS = {
     "save_as_gif": ("saveAsGif", ":359-363", "ij.plugin.GifWriter"),
-    "save_as_jpeg": ("saveAsJpeg", ":388-393", "ImagePlus.flatten"),
-    "save_as_png": ("saveAsPng", ":446-450", "ImagePlus.flatten"),
+    "save_as_jpeg": ("saveAsJpeg", ":388-393",
+                     "an ImageIO encoder, which JpegWriter.saveAsJpeg reaches at "
+                     "JpegWriter.java:62-76 through getImageWritersByFormatName(\"jpeg\") "
+                     "and an ImageWriteParam carrying the quality -- one statement past "
+                     "the :59 flatten #526 built"),
+    "save_as_png": ("saveAsPng", ":446-450",
+                    "an ImageIO encoder, which PNG_Writer.writeImage reaches at "
+                    "PNG_Writer.java:60 as ImageIO.write(imp.flatten().getBufferedImage(), "
+                    "\"png\", file) -- one statement past the flatten #526 built"),
     "save_as_zip": ("saveAsZip", ":295-337",
                     "FileSaver.saveAsZip's ZipOutputStream wrap"),
     "serialize": ("serialize", ":233-261",
