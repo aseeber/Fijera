@@ -1494,7 +1494,31 @@ POPULATION_FLOOR = 412
 #: an artefact where #525's two were not, and it is recorded as one rather than exempted:
 #: `MECHANISM_NAMES`' own fork is the thing that knows the difference, and ADR 0018 §3's
 #: per-row ruling is where this class's two rows are separated.
-ROW_EXPOSURE = 172
+#:
+#: **[#528](https://github.com/aseeber/PyFiji/issues/528) is 172 -> 171, the first FALL this
+#: ledger has recorded, and the row that fell is not one of the two the ticket landed.**
+#: Derived against the base tree rather than attributed: `rows left: ['Results...']`,
+#: `rows arrived: []`, `undeclared left: ['Results...']`, `declared` unmoved.
+#:
+#: `File > Save As > Results...` has **run since #482** and was in this gate's population for
+#: the whole of that time, because `ij1/measurements_writer.py` carried a named-absence site
+#: beside a row with no `MECHANISM_GAPS` entry: the `:17-26` comment declaring `MeasurementsWriter.
+#: save`'s two window arms walked past, under the sentence *"each arm's body is
+#: `TextPanel.saveAs(path)`, which `ij1/text_panel.py` names among the eight methods it does
+#: not build"*. #528 built that method and the span with it, so the module stops being a
+#: named-absence module and the row leaves the blind spot. **The gate found the thing it was
+#: built to find**: a declared absence nobody could see from the row, paid two tickets after
+#: it was declared, with the row's own count as the evidence.
+#:
+#: **And the ticket's own two rows move this pin by nothing at all.** `Text File... ` and
+#: `Text...` both left `MENU_GAPS`, which is #527's and #529's shape — but neither module is a
+#: named-absence module, before or after, so neither row was ever in this population. Four
+#: entries above read `0`, `+1`, `+1`, `+1` on landings; this one reads `0` on its landings and
+#: `-1` on a row it did not land. A reader who had only the five figures and not the
+#: derivations would have attributed the fall to the wrong rows, which is the fifth refusal of
+#: *this pin tracks the queue* and the first where the pin and the queue move in **opposite
+#: directions on different populations in the same commit**.
+ROW_EXPOSURE = 171
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

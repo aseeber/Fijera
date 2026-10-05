@@ -579,8 +579,18 @@ def test_is_results_window_is_built_and_the_two_window_arms_stop_one_method_lowe
     So the assertion inverts: the two writers ij1 has are the two writers PyFiji has, in the
     two modules ij1 has them in. **What makes `save`'s window arms not fire is now the state
     and not the port**, and what they would need if the state were right is one method lower —
-    `TextPanel.saveAs`, which `ij1/text_panel.py` names among the eight it does not build.
-    That is derived here too, so the day *that* lands this fails again.
+    `TextPanel.saveAs`, which `ij1/text_panel.py` named among the eight it did not build.
+    That was derived here too, *"so the day that lands this fails again"*.
+
+    **It did, at [#528](https://github.com/aseeber/PyFiji/issues/528)** — the fourth narrowing
+    and the last one this chain has, because there is nothing left under the arms to name.
+    `TextPanel.save_as` is built, the walk-past under `:17-26` is built with it, and the
+    assertion inverts a second time: the method is **present** and the arms are **taken** when
+    the state allows. So what this test now pins is that the row's cell did not move for any of
+    it — both arms are false here and in the reference, for the one reason `IJ.isResultsWindow`
+    gives, and a landing that discharged a declared divergence changed no observable of this
+    row at all. That is the shape a divergence should have when it is paid: the thing it
+    diverged *about* becomes unreachable state rather than an absent method.
     """
     source = _java("ij/IJ.java")
     assert source[638].strip() == "public static boolean isResultsWindow() {"
@@ -594,13 +604,22 @@ def test_is_results_window_is_built_and_the_two_window_arms_stop_one_method_lowe
     assert sorted(p.name for p in port
                   if "set_text_panel" in p.read_text(encoding="utf-8")) == [
         "ij.py", "text_window.py"]
-    # And the method both window arms end in, which is what they wait on instead.
+    # And the method both window arms end in, which #528 built.
     writer = _java("ij/plugin/MeasurementsWriter.java")
     assert writer[19].strip() == "return tw.getTextPanel().saveAs(path);"
     assert writer[23].strip() == "if (!tp.saveAs(path))"
     panel = (REPO / "src" / "pyfiji" / "ij1" / "text_panel.py").read_text(encoding="utf-8")
-    assert "def save_as" not in panel
-    assert "`saveAs`" in panel, "named among the eight, rather than silently absent"
+    assert "def save_as" in panel, "#528, and this line read `not in` for four tickets"
+    assert "def save(self, pw)" in panel, "the writer form `saveAs:1058` is its one caller of"
+
+    # The two arms are taken when the state allows and are **not taken** on the preconditions
+    # the reference recorded — which is what makes the cell invariant across the landing.
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    assert WindowManager.front_window is None, ":18's first conjunct"
+    assert IJ.is_results_window() is False, ":21"
+    assert mw.MeasurementsWriter().save("") is False, "so :29-32 is still where a click lands"
 
 
 def test_both_window_arms_end_at_a_save_dialog_of_their_own():

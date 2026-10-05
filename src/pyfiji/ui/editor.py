@@ -50,6 +50,8 @@ a reader comparing `Editor.java:161` with this file will look for the character 
 """
 from __future__ import annotations
 
+import locale
+import os
 import pathlib
 
 from PySide6.QtGui import QGuiApplication, QTextCursor
@@ -59,6 +61,18 @@ from pyfiji.ij1 import editor
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.plug_in_frame import PlugInFrame
+
+#: `new FileWriter(path)` writes the **platform** charset, windows-1252 on this desktop — the
+#: dependency `text_panel.PLATFORM_CHARSET` records for the `PrintWriter` one class over, and
+#: `docs/agents/measuring.md` for `FileWriter` by name. `Editor.save:459` is the one writer
+#: here and every byte of the four shipped templates is ASCII, so the choice is unevidenced
+#: and is made the faithful way rather than the convenient one.
+PLATFORM_CHARSET = locale.getpreferredencoding(False)
+
+#: `Editor.java:1370` — the thirteen characters `updateClassName` searches for and then
+#: skips, spelled as `index+13` twice in one expression at `:1373`. Here so that the 13 is
+#: `len()` of the string a reader can see.
+CLASS_DECLARATION = "public class "
 
 
 class Editor(PlugInFrame):
@@ -377,6 +391,193 @@ class Editor(PlugInFrame):
         cursor.setPosition(start)
         cursor.insertText("  " + text + "\n")                     # :1249
         self.ta.setTextCursor(cursor)
+
+    # -- the file, :442-470, :1315-1344 and :1361-1375 ----------------------
+    def save(self):
+        """save(), Editor.java:442-470 — the text area, line by line, through a `BufferedWriter`.
+
+            if (path==null) { saveAs(); return; }
+            File f = new File(path);
+            if (f.exists() && !f.canWrite()) { IJ.showMessage("Editor", "..."); return; }
+            String text = ta.getText();
+            char[] chars = new char[text.length()];
+            text.getChars(0, text.length(), chars, 0);
+            try {
+                BufferedReader br = new BufferedReader(new CharArrayReader(chars));
+                BufferedWriter bw = new BufferedWriter(new FileWriter(path));
+                while (true) {
+                    String s = br.readLine();
+                    if (s==null) break;
+                    bw.write(s, 0, s.length());
+                    bw.newLine();
+                }
+                bw.close();
+                IJ.showStatus(text.length()+" chars saved to " + path);
+                changes = false;
+            } catch (IOException e) {}
+
+        **The round trip through a `CharArrayReader` is what rewrites the line endings**, and
+        it is the whole reason this method is not `write(text)`. ij1 copies the text into a
+        char array, reads it back a line at a time with `BufferedReader.readLine` — which
+        accepts `\\n`, `\\r` and `\\r\\n` and keeps none of them — and writes each line with
+        `bw.newLine()`, which is the *platform's* separator. So **an editor's text is
+        normalised to CRLF on this desktop whatever it held**, and a file with no final
+        newline gains one. `ij1/text_window.read_lines` is the same `readLine` contract on the
+        reading side and is reached here rather than respelt.
+
+        **`IJ.showStatus` reports `text.length()`, which is the length before the rewrite**
+        (`:464`), so the number on the status bar is the character count of the *text area* and
+        not of the file — they differ by one per line on Windows, plus one for a missing final
+        newline. ij1's, and it is the only observable this method has besides the bytes.
+
+        **The `catch (IOException e) {}` is empty** (`:468-469`), so a failed write is silent
+        and `changes` stays armed — the one signal a caller gets. Transcribed as a swallow
+        with the flag left alone, because `changes` *is* ij1's report.
+
+        `:448-451`'s write-protection check is `f.exists() && !f.canWrite()`, a
+        `java.io.File.canWrite` whose Python counterpart is `os.access(path, os.W_OK)`; it
+        reaches `IJ.showMessage("Editor", …)`, which `ij1/ij.py` records and logs.
+        """
+        from pyfiji.ij1 import text_window
+        from pyfiji.ij1.ij import IJ
+
+        if self.path is None:                                     # :443
+            self.save_as()                                        # :444
+            return                                                # :445
+        file = pathlib.Path(self.path)                            # :447
+        if file.exists() and not os.access(self.path, os.W_OK):   # :448
+            IJ.show_message(                                      # :449
+                "Editor",
+                "Unable to save because file is write-protected. \n \n" + self.path)
+            return                                                # :450
+        text = self.get_text()                                    # :452
+        try:                                                      # :456
+            payload = "".join(                                    # :458-463
+                line + os.linesep for line in text_window.read_lines(text))
+            file.write_bytes(payload.encode(PLATFORM_CHARSET, errors="replace"))
+            IJ.show_status(f"{len(text)} chars saved to {self.path}")      # :464
+            self.changes = False                                  # :465
+        except OSError:                                           # :466-467
+            pass                                                  # and it is empty in ij1
+
+    def save_as(self):
+        """saveAs(), Editor.java:1315-1344 — **the default directory is chosen by the suffix**.
+
+            String name1 = getTitle();
+            if (name1.indexOf(".")==-1) name1 += ".txt";
+            if (defaultDir!=null && name1.endsWith(".java")
+                    && !defaultDir.startsWith(Menus.getPlugInsPath()))
+                defaultDir = null;
+            if (defaultDir==null)
+                defaultDir = name1.endsWith(".txt")||name1.endsWith(".ijm")
+                             ? Menus.getMacrosPath() : Menus.getPlugInsPath();
+            SaveDialog sd = new SaveDialog("Save As...", defaultDir, name1, null);
+            ...
+
+        **`defaultDir` is a static of `ij1/editor.py` and this method writes it twice**:
+        `:1320` can null it and `:1337`'s `setDefaultDirectory(dir)` puts the chooser's answer
+        back, so where the *next* editor offers to save is decided by where this one did. The
+        middle arm is the one worth reading: a window whose title ends `.java` and whose
+        remembered directory is **not** under `plugins/` has that directory thrown away, so a
+        plugin cannot be saved next to the last macro by accident.
+
+        **`Menus.getPlugInsPath()` can be null and `String.startsWith(null)` throws.** That is
+        ij1's, on an install with no plugins directory, and it is a `TypeError` here for the
+        same three conjuncts. Transcribed rather than guarded: a guard would be this port
+        inventing an arm, and `menus.plugins_path()` answers `None` only before
+        `setup_plugins_and_macros_paths` has run.
+
+        **The chooser is the four-argument constructor** (`:1327`), which is
+        `save_dialog.SaveDialog.with_default_dir` and **not** the three-argument one — so it
+        reads no `OpenDialog.getDefaultDirectory()`, writes none back, and puts no title on the
+        status bar ahead of the dialog. Its extension argument is `null`, which is the only
+        `SaveDialog` call in this tree that passes one.
+
+        `:1340-1341`'s `Recorder.record("saveAs", "Text", path)` is not transcribed — no macro
+        recorder — and `:1338-1339`'s `Prefs.set(DEFAULT_DIR, defaultDir)` has no counterpart
+        either: `ij1/editor.DEFAULT_DIR_KEY` is declared and **not read**, which is that
+        module's own ruling on all six of its preference names.
+        """
+        from pyfiji.ij1 import menus
+        from pyfiji.ij1.save_dialog import SaveDialog
+
+        name1 = self.get_title()                                  # :1316
+        if "." not in name1:                                      # :1317
+            name1 += ".txt"
+        default_dir = editor.default_directory()                  # :1318, the static
+        if (default_dir is not None and name1.endswith(".java")    # :1318
+                and not default_dir.startswith(menus.plugins_path())):
+            default_dir = None                                    # :1319
+            editor.set_default_dir(None)
+        if default_dir is None:                                   # :1321
+            if name1.endswith(".txt") or name1.endswith(".ijm"):  # :1322
+                default_dir = menus.macros_path()                 # :1323
+            else:
+                default_dir = menus.plugins_path()                # :1325
+            editor.set_default_dir(default_dir)
+        sd = SaveDialog.with_default_dir(                         # :1327
+            "Save As...", default_dir, name1, None)
+        name2 = sd.get_file_name()                                # :1328
+        directory = sd.get_directory()                            # :1329
+        if name2 is not None:                                     # :1330
+            if name2.endswith(".java"):                           # :1331
+                self.update_class_name(name1, name2)              # :1332
+            self.path = directory + name2                         # :1333
+            self.save()                                           # :1334
+            self.changes = False                                  # :1335
+            self.set_window_title(name2)                          # :1336
+            editor.set_default_directory(directory)               # :1337
+            # `:1338-1339` Prefs.set(DEFAULT_DIR, defaultDir) — see the docstring.
+            # `:1340-1341` Recorder.record("saveAs", "Text", path) — no recorder here.
+
+    def update_class_name(self, old_name, new_name):
+        """updateClassName(String,String), Editor.java:1361-1375 — **it edits the source.**
+
+            if (newName.indexOf("_")<0)
+                IJ.showMessage("Plugin Editor", "Plugins without an underscore ...");
+            if (oldName.equals(newName) || !oldName.endsWith(".java") || !newName.endsWith(".java"))
+                return;
+            oldName = oldName.substring(0,oldName.length()-5);
+            newName = newName.substring(0,newName.length()-5);
+            String text1 = ta.getText();
+            int index = text1.indexOf("public class "+oldName);
+            if (index<0) return;
+            String text2 = text1.substring(0,index+13)+newName
+                           +text1.substring(index+13+oldName.length(),text1.length());
+            ta.setText(text2);
+
+        **The message box at `:1362-1364` is above the guard that returns**, so a file saved
+        as `Foo.java` with no underscore gets the warning even when nothing is renamed — and a
+        file saved as `Foo.txt` gets it too, because `saveAs:1331` only calls this when the
+        *new* name ends `.java` and this method re-tests both. One warning, two guards, and
+        they are in that order.
+
+        **`index+13` is `"public class "`'s length spelled as a number** (`:1373`), twice in
+        one expression. Kept as the literal it is with the string beside it, because a reader
+        checking the arithmetic needs to see both; `CLASS_DECLARATION` below is the string and
+        `len()` is where the 13 comes from here.
+
+        Only the **first** `public class <old>` is renamed, and only if the text has one.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        if "_" not in new_name:                                   # :1362
+            IJ.show_message(                                      # :1363-1364
+                "Plugin Editor",
+                "Plugins without an underscore in their name will not\n"
+                "be automatically installed when ImageJ is restarted.")
+        if (old_name == new_name or not old_name.endswith(".java")    # :1365
+                or not new_name.endswith(".java")):
+            return                                                # :1366
+        old_name = old_name[:-5]                                  # :1367
+        new_name = new_name[:-5]                                  # :1368
+        text1 = self.get_text()                                   # :1369
+        index = text1.find(CLASS_DECLARATION + old_name)          # :1370
+        if index < 0:                                             # :1371
+            return                                                # :1372
+        head = index + len(CLASS_DECLARATION)                     # :1373, index+13
+        text2 = text1[:head] + new_name + text1[head + len(old_name):]
+        self.ta.setPlainText(text2)                               # :1374
 
     def get_font_size(self):
         """getFontSize(), Editor.java:1687-1689 — `sizes[fontSizeIndex]`.

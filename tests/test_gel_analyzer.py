@@ -1002,7 +1002,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `tests/test_selection_rows.py::test_enlarge_reproduces_its_whole_committed_cell_on_both
     # _specimens` compares both against `prefs.get`. An unanswerable cell is not an
     # unevidenced row, for the fifth time.
-    assert len(unanswerable) == 91, "built rows with an unanswerable key in their cell"
+    # **91 -> 93 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
+    # first entry in this ledger where **both** of a landing's rows arrive. `Text File... `
+    # lands because its whole cell is `wins=`, and `Text...` because its cell is `wins=`,
+    # `log=` and `threw=` — the three keys the entry above calls *not equally unanswerable*,
+    # all on one row.
+    #
+    # So the split the four entries above record — a cell with an unanswerable key arrives, an
+    # empty cell does not — holds a fifth time without supplying a counter-example, and what is
+    # new is that neither of these two cells is empty. That is the population this pin exists
+    # to bound: a row that runs and whose cell the serialiser cannot read is the row a reader
+    # should check by hand, and both of these are graded by hand — `tests/test_import_rows.py`
+    # §9 derives the `wins=` delta off the reference's own `obs` term, and
+    # `tests/test_save_as_rows.py` §9 reproduces the `log=` line through the reference's own
+    # rendering of a newline. An unanswerable cell is not an unevidenced row, for the sixth and
+    # seventh times.
+    assert len(unanswerable) == 93, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
@@ -1252,8 +1267,13 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # adjacent in the submenu and not in this sorted list, which is
                              # why the argument lives in one place.
                              "Table... ",
+                             # **#528's two, and they sort apart**: `Text File... ` lands
+                             # between `Text...` and `Text Image...` on the trailing space,
+                             # and `Text...` one line above it. Both are this list's commonest
+                             # shapes — `wins` alone, and `log`/`threw`/`wins`.
+                             "Text File... ",
                              "Text Image...",
-                             "Text Image... ", "Text Window...",
+                             "Text Image... ", "Text Window...", "Text...",
                              "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates...", "XY Coordinates... "], (
         # **Forty-eight, and this message said forty-six while the list held forty-seven** --
@@ -1287,7 +1307,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # first time an arrival has had to be inserted anywhere but the middle and is worth
         # the half-line: a reader diffing this literal for the new name will not find it
         # where every previous one went.
-        "and sixty-five with nothing answerable beside it")
+        # **Sixty-seven as of [#528](https://github.com/aseeber/PyFiji/issues/528)**, retyped
+        # a tenth time, and **two** arrive on one commit for the second time in this list's
+        # history. `Text File... ` is `wins` alone, this list's commonest shape; `Text...` is
+        # `log`, `threw` and `wins`, the three-key shape counted below and the same
+        # `IJ.error`-with-a-title cause as the two entries above.
+        #
+        # They do **not** sort adjacently, which is the reading the #515 entry's half-line
+        # was reaching for from the other side: `Text...` sorts after `Text Window...` and
+        # `Text File... ` before `Text Image...`, because the trailing space is part of the
+        # key. A reader diffing this literal for two new names will find them five lines apart
+        # on a landing that treated them as one piece of work.
+        "and sixty-seven with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1317,8 +1348,19 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # origin, and it is the only one that is an artefact of how the reference was driven
     # rather than a fact about the row: `tests/test_live_menu_bar.py` drives the same method
     # with a `command=` key and watches it install.
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 33, (
-        "thirty-three of the sixty-five are one shape — a window, a log line and a throw")
+    # **33 -> 34 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and `Text...`
+    # arrives by the **second** route — ij1 declining on an input nothing about the harness
+    # produced. `TextWriter.saveText:26`'s `IJ.error("Save As Text", …)` fires because the
+    # front window is an `ImageWindow` on both of the reference's preconditions, which is a
+    # fact about the session and not about the options string. So this shape now has a
+    # specimen of each of its four origins, and the pair with `Add Shortcut by Name... ` one
+    # entry above is the cleanest contrast it has: two rows, one shape, one driven into its
+    # error by the harness and one that would have reached it from any click.
+    #
+    # Its sibling `Text File... ` is **not** in this count — `('wins',)` alone — so a landing
+    # of two rows split across the two commonest shapes on this list.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 34, (
+        "thirty-four of the sixty-seven are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,
@@ -1407,6 +1449,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # observable is `wins=Results|o.tif`. The shape is the same and the path is new --
         # #493's correction (*one path, one label*) holding for a path nobody had counted.
         "Table... ",
+        # **#528's one**, and it is the **fourth** path to `ij.text.TextWindow` on this list
+        # — `TextWindow`'s own *fourth constructor*, reached from `TextFileReader.run:15`.
+        # The three above it are `CommandLister.showList`, `ResultsTable.show`'s non-Results
+        # arm and `OverlayCommands.listRois`; all three go through `create`, and this one does
+        # not. So #493's correction (*one path, one label*) holds a fifth time, and for the
+        # first time the path is a constructor of the class rather than a caller of one.
+        #
+        # Its sibling `Text...` is **not** here: its cell is `log`, `threw` and `wins`, which
+        # is the `Edit...` reading two paragraphs up a second time — a row can be blind for two
+        # reasons and only one of them is a window.
+        "Text File... ",
         "Text Window..."]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the

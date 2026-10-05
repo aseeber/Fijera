@@ -841,7 +841,14 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # third fall and its smallest: one of `ij.plugin.frame.PlugInDialog`'s six labels comes
     # back. It is **still** the largest entry by a distance, which is the property this
     # assertion is a reading of rather than the number itself.
-    assert by_mechanism["a non-image top-level window"] == 22
+    # **22 -> 20 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, the entry's
+    # fourth fall and the **first on a ticket that built no window class**: two of its labels
+    # leave on the *file* halves of two classes already here — `ij.text.TextWindow`'s fourth
+    # constructor, and the two `saveAs` methods behind `TextWriter.saveText`'s `instanceof`
+    # tests. It is **still** the largest entry by a distance, which is the property this
+    # assertion is a reading of rather than the number itself: twenty labels against the
+    # seven of `ij.macro.Interpreter`.
+    assert by_mechanism["a non-image top-level window"] == 20
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a

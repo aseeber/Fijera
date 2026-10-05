@@ -339,3 +339,135 @@ So the group fell by nine, the entry by eight and the queue by seven, and the tw
 two re-filings. Neither instrument could have found the other's case, which is the reading
 `non-image-windows.md`'s #495 addendum ends on and the thing the fourth of the seven should
 carry over.
+
+## 10. #528 — the file half of both classes, and a group of ten that finally emptied
+
+[#528](https://github.com/aseeber/PyFiji/issues/528) built the two statements `Text File... `
+and `Text...` were stopped at: `TextWindow`'s fourth constructor with `openFile`/`load` under
+it, and the two `saveAs` methods behind `TextWriter.saveText`'s `instanceof` tests. Both rows
+run, the queue falls 79 → 77, and `MECHANISM_NAMES` is flat at 34 because *a non-image
+top-level window* still has twenty labels under it.
+
+### 10.1 The fourth constructor is not `create`, and that is nine statements
+
+The sharpest finding of the ticket is a negative. Three of `ij.text.TextWindow`'s four
+constructors end in `create` (`:62`, `:79`, `:45`→`:56`); the fourth (`:141-154`) **does
+not**. So a window opened from a text file gets:
+
+| `create` (`:82-133`) | `TextWindow(path, w, h)` (`:141-154`) |
+| --- | --- |
+| `addMenuBar()` `:105` | — |
+| `setFont()` `:106` | — |
+| the `(Results)` title fold `:97-104` | — |
+| `Prefs.getLocation` geometry `:108-125` | — |
+| the ImageJ icon `:87-95` | — |
+| `addFocusListener(this)` `:96` | — |
+| `new TextPanel(title)` `:75` | `new TextPanel()` `:144` |
+| `setSize` before registration | `setSize` between `addWindow` and `setWindow` |
+
+**`File ▸ Save As...` is on every other `TextWindow` in ij1 and is not on this one.** The row
+one submenu away that writes a text window to a file cannot be reached from the keyboard of
+the window this row opens — which is observable, is ij1's, and is the reason #483 could build
+the class and leave this label where it was.
+
+### 10.2 `openFile` returns `true` on a file it could not read
+
+`:230-251` has three exits and only one is a failure:
+
+    :234-235   name==null        false   the chooser was cancelled; :153 disposes the window
+    :243-246   the read threw    TRUE    IJ.error(e.getMessage()), and the window stays
+    :248-250   it read           true    textPanel.setTitle(name), setTitle(name)
+
+`:248-249` sit *below* the `catch`, so an unreadable file leaves an empty window still titled
+`""` — one entry in `WindowManager.getNonImageTitles()` whose title is the empty string. The
+`IJ.error` is the **one-argument** overload (`IJ.java:823-829`), which aborts the macro after
+logging, so a driven row records both the error and a window.
+
+`ij1/text_window.open_file` returns `(opened, name)` rather than a boolean for exactly this:
+`name` is `None` on both arms that do not reach `:248`, so the caller's `if name is not None:
+setWindowTitle(name)` *is* the error arm's behaviour rather than something a reader has to
+remember.
+
+### 10.3 `BufferedReader.readLine` knows three terminators and `str.splitlines()` knows eleven
+
+`load` (`:266-273`) is a `while (true)` over `readLine()`, whose javadoc terminates a line on
+`\n`, `\r` or `\r\n` and nothing else. Python's `str.splitlines()` adds `\v`, `\f`, `\x1c`,
+`\x1d`, `\x1e`, `\x85`, U+2028 and U+2029.
+
+**This row is the one place in the port that is pointed at an arbitrary file**, and the
+reference cell for it opened a **TIFF** (`command-effects.tsv:52`, `wins=Results>Results|o.tif`)
+— whose bytes contain `\x0b` and `\x0c` in quantity. So a `splitlines()` read would have
+produced a different row count for the same file than ij1 did. `text_window.read_lines` is the
+scan; it is `text_panel._java_split`'s finding on the reading side, and the same rule as
+`xy_writer._write_bytes`: never let a Python convenience decide bytes ij1 decided.
+
+### 10.4 One menu row, two writers, and they agree about nothing
+
+`TextWriter.saveText` has two arms that write a file and the files are not the same shape:
+
+| | `TextPanel.saveAs` (`:1010-1075`) | `Editor.saveAs` (`Editor.java:1315-1344`) |
+| --- | --- | --- |
+| picks a directory from | `OpenDialog.getDefaultDirectory()` | the **title's suffix** — `.txt`/`.ijm` → `Menus.getMacrosPath()`, else `getPlugInsPath()` |
+| chooser | `SaveDialog("Save Table"\|"Save as Text", name, ext)` | the **four-argument** `SaveDialog("Save As...", dir, name, null)` |
+| writes | `println` over the panel's rows, one trailing tab stripped per row, tabs → commas when the path ends `.csv` | `newLine()` over a `BufferedReader` re-split of `ta.getText()` |
+| line endings | the platform's | the platform's, **and the text is normalised to them** |
+| side effects | can rename the table *and* the window (`:1028-1034`) | sets `path`, `changes`, the window title and the static `defaultDir` |
+
+The three captions are three strings and **one** macro key: `Macro.getValue` trims a key at
+its first space and lower-cases it, so `Save Table`, `Save as Text` and `Save As...` all look
+up `save` — which is why `path=` drives whichever arm a row lands in.
+
+### 10.5 `TextPanel.saveAs`' `try` covers the stream and not the write
+
+`:1048-1052` wraps the three stream constructors and stops. `save(pw)` and `pw.close()` are
+outside it, so a path that cannot be opened is `IJ.error("Save As>Text", …)` **and
+`return true`** — ij1 reports a failure and tells its caller the save succeeded — while a disk
+that fills mid-write propagates out. That asymmetry is only transcribable if the writer is an
+object of its own, which is why `text_panel._PrintWriter` exists;
+`grep -rn "\.save(pw)" ij/` finds one call site in the whole tree, so the parameter costs
+nothing.
+
+Two more asymmetries in the same method: `:1019` null-guards `path` and `:1037` does not, so
+`saveAs(null)` on a panel with no `ResultsTable` throws; and `saveAsCSV` is live for exactly
+two statements (`:1057`, `:1059`), so `save(pw)` called directly always writes tabs.
+
+### 10.6 What the group of ten says about #483's rule
+
+§1's corrected rule — *the fall is the number of sentences that name the class and nothing
+else* — bounded `ij.plugin.frame.Editor`'s group at ten and #495 freed nine. #528 frees the
+tenth, and it took a third ticket because **the work was under neither class the label names**:
+`TextPanel.saveAs` is a method of the panel #483 built and `Editor.saveAs` a method of the
+window #495 built, and a sentence that names a class is paid by building the class only when
+the class is where the row stops. The rule holds, one level finer: a sentence naming two
+classes and two *methods* is paid by the methods.
+
+### 10.7 What this leaves behind
+
+* **`MeasurementsWriter.save`'s declared walk-past is discharged.** `:17-26` was a span
+  deliberately not transcribed since #493, under the sentence *"each arm's body is
+  `TextPanel.saveAs(path)`, which `ij1/text_panel.py` names among the eight methods it does
+  not build"*. Both arms are built; neither fires, because no Results window is up here or in
+  the reference, so the row's committed cell does not move. A divergence paid correctly turns
+  into unreachable *state* rather than an absent method.
+* **`conftest` gained a tenth door and it is the first that reads the disk.**
+  `text_window.file_show_listener` is the fourth constructor's seam. A leaked window paints; a
+  leaked file door paints *and* reads whatever the last `path=` option pointed at.
+* **`_build_plug_in_frame` gained its first `None` guard.** `TextWindow.from_file` is the one
+  factory in the tree that can answer nothing, because `:153` disposes a window whose chooser
+  was cancelled.
+* **`port_barrier`'s `unresolved` column moved for the first time**, 4 → 5 over ten landings.
+  `TextPanel.get_text_window`'s only call is `text_window.is_text_window`, a module function
+  where ij1 has `instanceof`, so the walk can neither reach a raise through it nor rule one
+  out. The module-function blind spot, reached from a direction that lands in the third column
+  rather than in `refuses`.
+* **`Editor.saveAs` can throw where ij1 throws.** `:1318`'s
+  `defaultDir.startsWith(Menus.getPlugInsPath())` is a `NullPointerException` on an install
+  with no plugins directory and a `TypeError` here, for the same three conjuncts. Transcribed
+  rather than guarded: a guard would be this port inventing an arm.
+* **`Prefs.set(DEFAULT_DIR, defaultDir)` (`:1338-1339`) still has no counterpart.**
+  `ij1/editor.DEFAULT_DIR_KEY` is declared and not read, which is that module's standing
+  ruling on all six of its preference names — unchanged by this ticket and now reached by a
+  live statement rather than by a refusal.
+* **Two writers still have no `Recorder`.** `TextPanel.saveAs:1064-1071` is three arms writing
+  two strings and `Editor.saveAs:1340-1341` is a fourth; PyFiji has no macro recorder, which
+  is `open_dialog.get_file_name`'s ruling.

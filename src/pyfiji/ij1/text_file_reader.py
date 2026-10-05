@@ -30,59 +30,59 @@ gaps, which is `command_survey.MECHANISM_NAMES`' distinction between *a displaye
 ResultsTable* and *a non-image top-level window* holding for a pair that differ by one
 boolean.
 
-WHY THE ROW IS FILED UNDER THE WINDOW AND NOT UNDER THE DIALOG
-==============================================================
+WHY THE ROW WAS FILED UNDER THE WINDOW AND NOT UNDER THE DIALOG
+================================================================
 The constructor's first statement is `super("")` and its second `new TextPanel()`
 (`TextWindow.java:142-144`), both before `openFile` ever runs — so the window exists before
-the path is asked for, and a `TextWindow` PyFiji cannot build is what the click meets first.
-`ij1/open_dialog.py` has the dialog ([#61](https://github.com/aseeber/PyFiji/issues/61)),
-and paying for it a second time would name a mechanism PyFiji already has.
+the path is asked for, and a `TextWindow` PyFiji could not build is what the click met first.
+`ij1/open_dialog.py` has had the dialog since
+[#61](https://github.com/aseeber/PyFiji/issues/61), and paying for it a second time would
+have named a mechanism PyFiji already had.
+
+AND THE WINDOW IT WAITED ON WAS ONE OF FOUR, NOT THE CLASS
+===========================================================
+[#528](https://github.com/aseeber/PyFiji/issues/528). [#483](https://github.com/aseeber/PyFiji/issues/483)
+built `ij.text.TextWindow` and this row did not move, because the sentence below named the
+**fourth** constructor rather than the class — and the fourth is the one that does not call
+`create`. `ij1/text_window.py`'s §THE FOURTH CONSTRUCTOR IS NOT `create` is the nine
+statements that separates it from the three #483 built, and the sharpest of them is that this
+window has **no menu bar**: `File ▸ Save As...` is on every other `TextWindow` in ij1 and is
+not on the one this row opens.
+
+What the row now runs is `open_file_window` → `ui/text_window.TextWindow.from_file` →
+`text_window.open_file`, and the file is read by the last of those, not here. The cell is
+reproduced through the macro arm of `ij.io.OpenDialog`, which is the only reason a row whose
+whole job is to ask a person for a file has a committed cell at all.
 """
 from __future__ import annotations
 
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1 import text_window
 
 #: `new ij.text.TextWindow(arg, 400, 450)`, `:15` — the two numbers the row passes, which
-#: are the whole of what it decides. Declared even though the refusal is above them, for
-#: `thread_lister.WINDOW_TITLE`'s reason.
+#: are the whole of what it decides. On this constructor they are the window's size and
+#: nothing else: `:149`'s `setSize(width, height)` has no `Prefs.getLocation` arm in front of
+#: it, unlike `create:123`, so unlike `Results` and `Log` these two are never discarded.
 WINDOW_WIDTH = 400
 WINDOW_HEIGHT = 450
-
-#: The mechanism this row waits on. One sentence, because
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one `MECHANISM_NAMES` entry to match a live refusal — so the comparison
-#: with `Table... `'s gap is in this module's docstring and never inside the refusal, which
-#: is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
-NOT_TRANSCRIBED_SENTENCE = (
-    "file constructor for the non-image top-level window ij.text.TextWindow, which is the "
-    "whole of TextFileReader.run:15 -- new TextWindow(arg, 400, 450) is the FOURTH of that "
-    "class's four constructors (TextWindow.java:141-154) and the one #483 did not build: it "
-    "builds the frame and its TextPanel before it reads anything, opens the file through "
-    "ij.io.OpenDialog and disposes the window if TextWindow.openFile answers false; the "
-    "file is read there and not here")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `thread_lister._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
-    which wraps it in *"PyFiji has no ... yet"*, and a second spelling inside the method
-    body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 
 class TextFileReader:
     """TextFileReader, TextFileReader.java:12-18. `PlugIn`, one row, one statement."""
 
     def run(self, arg):
-        """run(String), TextFileReader.java:14-16.
+        """run(String), TextFileReader.java:14-16 — `new TextWindow(arg, 400, 450)`.
 
-        `arg` is the window's path in ij1's signature and is `""` from every menu row, so
-        the dialog inside `TextWindow.openFile` is what answers it. Nothing reads the
-        argument here because nothing can: the statement it is passed to does not exist.
+        `arg` is the window's path in ij1's signature and is `""` from every menu row
+        (`IJ_Props.txt`'s `import05` is a bare class name), so the dialog inside
+        `TextWindow.openFile` is what answers it — and under a macro that dialog answers from
+        `path=` without opening. The argument is passed through unread here because ij1
+        passes it through unread: there is no branch on it in this class.
+
+        The window is **dropped on the floor**, which is ij1's: the constructor's effects are
+        the registration and the title, and `run` returns void. A cancelled chooser answers
+        `None` and that is not an error either — `:153`'s `dispose()`.
         """
-        _refuse()                                             # :15
+        text_window.open_file_window(arg, WINDOW_WIDTH, WINDOW_HEIGHT)   # :15
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +90,14 @@ class TextFileReader:
 # ---------------------------------------------------------------------------
 
 #: The one label this class answers — **trailing space included**, `IJ_Props.txt`'s own
-#: spelling of `import05`.
-MENU_GAPS = {
-    "Text File... ": NOT_TRANSCRIBED_SENTENCE,                # IJ_Props.txt import05
+#: spelling of `import05`. `MENU_ROWS` since
+#: [#528](https://github.com/aseeber/PyFiji/issues/528); it was `MENU_GAPS` naming the fourth
+#: constructor, and the constructor is built.
+MENU_ROWS = {
+    "Text File... ": "",                                      # IJ_Props.txt import05
 }
+
+MENU_COMMAND = TextFileReader
+
+#: The one row, because it is built.
+BUILT_LABELS = tuple(MENU_ROWS)

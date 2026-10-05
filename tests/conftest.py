@@ -346,12 +346,20 @@ def _no_leaked_text_window_door():
 
     So the door and the field are shut together, and in that order: the listener first, because
     `IJ.get_text_panel` reads it to decide whether there is an application at all.
+
+    **There are two doors as of [#528](https://github.com/aseeber/PyFiji/issues/528)**, and
+    the second is worse than the first in exactly the way this docstring measures doors by:
+    `file_show_listener` is the fourth constructor's, `File ▸ Import ▸ Text File... ` is the
+    one label that comes through it, and the window it opens **reads a file off the disk**
+    before it paints. A leaked window paints; a leaked file door paints *and* reads whatever
+    the last `path=` option pointed at.
     """
     from pyfiji.ij1 import text_window
     from pyfiji.ij1.ij import IJ
 
     yield
     text_window.show_listener = None
+    text_window.file_show_listener = None
     IJ.set_text_panel(None)
 
 

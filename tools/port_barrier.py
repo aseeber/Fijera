@@ -2351,9 +2351,34 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: under them stopped being an absence and became a ruling nobody has taken. A refusal count
 #: cannot tell those apart, and nothing here should try: `command_survey.MECHANISM_NAMES`
 #: carries that distinction in the name itself, which is where it is visible.
+#: **[#528](https://github.com/aseeber/PyFiji/issues/528) is `0`, `-2` and `-2`**, derived
+#: against the base tree rather than attributed — `left: [text_file_reader._refuse,
+#: text_writer._refuse]`, `arrived: []`, `flipped: []`:
+#:
+#:     -2 defs, -2 whole bodies   two `_refuse`s   `Text File... ` and `Text...` run
+#:
+#: The entry directly above was `0, -1, -1` on **one** `def` for the same reason, and this is
+#: that shape doubled: both modules wrote their refusal as `java_properties._refuse`'s
+#: one-raiser idiom, so the class door and the row door said one sentence through one
+#: function and paying the row deletes the function rather than narrowing it. Two tickets in
+#: a row have now fallen here, where `WHOLE_BODY_REFUSALS` had fallen **twice in its whole
+#: history** before them (#302 and #529).
+#:
+#: **And this is the first entry where the two pins fall together by more than one while the
+#: *other* instruments disagree about the size of the landing.** `command_survey`'s queue
+#: falls by two, which matches; `mechanism-reach.tsv` is **byte-identical**, 0 rows in and 0
+#: out, because the two labels named an entry twenty other labels still name and that asset
+#: is keyed on mechanisms rather than on rows; and the barrier census in
+#: `tests/test_text_window.py` moves `refuses` **up** by one, because `TextPanel.save_as`
+#: reaches `save_dialog._save`'s `NotTranscribed`. Four pins, four different answers, and the
+#: one that is wrong about the work is none of them: each is counting a different population.
+#:
+#: **`MODULES` holds at 266 against three new methods on two existing classes and three new
+#: module functions**, which is the blind spot the three entries above record, reached a
+#: fourth time and in the plainest way yet — this ticket added no file at all.
 MODULES = 266               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 299         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 297         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

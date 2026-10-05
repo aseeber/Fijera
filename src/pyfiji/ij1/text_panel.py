@@ -56,10 +56,11 @@ Not here, and each for one reason:
 * **`pm` and the two `Menu`s** (`:100-117`, `:1174-1190`) — a popup and the *File*/*Edit*
   menus `TextWindow.addMenuBar` hands down. Every item on them is a row of its own or a
   command this port has not built, and `ui/text_window.py` says which.
-* **`saveAs`, `save`, `find`, `sort`, `duplicate`, `rename`, `copySelection`, `doCommand`**
-  — eight methods that are each somebody's command. `Text...`
-  (`ij1/text_writer.py`) is the row that reaches the first of them and it still refuses;
-  `ij1/text_writer.NOT_TRANSCRIBED_SENTENCE` names what is left.
+* ~~**`saveAs`, `save`**~~ — **built by
+  [#528](https://github.com/aseeber/PyFiji/issues/528)**, which is the ticket that made
+  `File ▸ Save As ▸ Text...` run. §THE FILE below is the pair; `find`, `sort`, `duplicate`,
+  `rename`, `copySelection` and `doCommand` are the six that remain, and each is still
+  somebody's command.
 * **`getOrCreateResultsTable`** (`:1153-1172`), which writes a CSV to the temp directory and
   reads it back to *invent* a table. Named rather than built: its caller is `sort()` and
   `Table ▸ Sort...` is not a row this ticket touches.
@@ -98,8 +99,42 @@ keeps the user's dragged column widths across a `setColumnHeadings` that does no
 headings, and only then. `updateColumnHeadings` always resets them (`:166`). Neither cache
 exists here, so both conditions are recorded and neither is evaluated; the *observable* half
 of the pair — one clears the rows and one does not — is transcribed in full.
+
+THE FILE, AND THE `try` COVERS THE STREAM AND NOT THE WRITE
+===========================================================
+[#528](https://github.com/aseeber/PyFiji/issues/528) built `save` (`:986-1004`) and `saveAs`
+(`:1010-1075`), which is what `TextWriter.saveText:21` reaches and what
+`MeasurementsWriter.save:20,35` named as an absence from the other side. Three findings came
+out of the pair and none of them is about a file chooser:
+
+* **`:1048-1052`'s `catch (IOException)` wraps the three stream constructors and nothing
+  else.** `save(pw)` and `pw.close()` are *outside* it (`:1058`, `:1060`), so a path that
+  cannot be opened is `IJ.error("Save As>Text", …)` **and `return true`** — ij1 reports a
+  failure and tells its caller the save succeeded — while a disk that fills mid-write
+  propagates. That asymmetry is only transcribable if the writer is an object of its own,
+  which is why `_PrintWriter` below exists rather than the stream being folded into `save`.
+  `grep -rn "\\.save(pw)" ij/` finds **one** call site in the whole of ij1 — `:1058` — so the
+  `PrintWriter` parameter costs nothing and buys the shape.
+* **`:1019` null-guards `path` and `:1037` does not.** The table arm asks
+  `path==null||path.equals("")` and the text arm asks `path.equals("")`, so `saveAs(null)` on
+  a panel with no `ResultsTable` is a `NullPointerException` in ij1 and an `AttributeError`
+  here. Transcribed, not repaired: the two arms of one method disagreeing about null is the
+  kind of thing a reader is entitled to find.
+* **`saveAsCSV` is a field, set at `:1057` and cleared at `:1059`,** so `save(pw)` called
+  directly — which is what the one other caller of the writer form would be — writes tabs
+  whatever the path ends in. The flag is the only thing that makes the delimiter a property
+  of the *path* rather than of the panel, and it is live for exactly two statements.
+
+`Recorder.record` (`:1064-1071`) is three arms writing the same two strings and is not
+transcribed: PyFiji has no macro recorder, which is `open_dialog.get_file_name`'s ruling.
+`Menus.updateWindowMenuItem` (`:1033`) is not here either, for the reason
+`ui/editor.set_window_title` already states — the `Window` menu is not built.
 """
 from __future__ import annotations
+
+import locale
+import os
+import pathlib
 
 #: `:45` — `String title = ""`. The panel's own copy of the window's title, which
 #: `TextWindow.create:103` writes a second time when it strips a `(Results)` suffix. Two
@@ -121,6 +156,49 @@ NO_SELECTION = -1
 #: for it in three places and a bare `"\t"` in a comparison is the kind of literal that gets
 #: silently widened to `str.split()`'s any-whitespace default.
 TAB = "\t"
+
+#: `:991` and `:1000` — what `saveAsCSV` replaces every tab with. One character, declared
+#: beside the tab it replaces so the pair cannot drift.
+COMMA = ","
+
+#: `:1057` — `saveAsCSV = path.endsWith(".csv")`, and **lower case only**.
+#: `ResultsTable.saveAs:1369` asks `.csv` *or* `.CSV`; this one does not, so a panel written
+#: to `TABLE.CSV` is tab-delimited and the same table written through
+#: `File ▸ Save As ▸ Results...` is comma-delimited. ij1's, transcribed rather than widened.
+CSV_SUFFIX = ".csv"
+
+#: `:1040` — the extension the text arm offers when the panel is neither the Results window
+#: nor a table with headings. `Prefs.defaultResultsExtension()` is the other arm and is
+#: `prefs.RESULTS_EXTENSION`.
+TEXT_EXTENSION = ".txt"
+
+#: `:1015` — `lastLine.startsWith("Max")`, the test that decides whether a Results window
+#: already carries `Analyzer.summarize`'s four-row block. A summarized table is written as
+#: **text** rather than through `ResultsTable.saveAndRename`, because the summary rows are in
+#: the panel and not in the table.
+SUMMARY_PREFIX = "Max"
+
+#: `:1022` and `:1041` — the two `SaveDialog` captions this method opens, which are two
+#: different strings and **one** macro key: `SaveDialog.is_macro` trims a title at its first
+#: space and lower-cases it — `Macro.trimKey` (`Macro.java:159-168`), which
+#: `Macro.getValue:116` calls first — so both look up `save`.
+SAVE_TABLE_TITLE = "Save Table"
+SAVE_AS_TEXT_TITLE = "Save as Text"
+
+#: `:1054` — `IJ.error`'s title on the one arm of `saveAs` that fails. Not a menu path and
+#: not this class's name: it is the *row*'s label with the submenu folded in, the same shape
+#: `text_writer.ERROR_TITLE` has one class away.
+OPEN_FAILED_TITLE = "Save As>Text"
+
+#: `:1021` and `:1031` — the title the Results window carries, asked twice in one method for
+#: two purposes. Spelled once here rather than twice in the body.
+RESULTS_TITLE = "Results"
+
+#: `new PrintWriter(OutputStream)` writes the **platform** charset, windows-1252 on this
+#: desktop — the dependency `results_table.PLATFORM_CHARSET` and `dicom.PLATFORM_CHARSET`
+#: both record, and `docs/agents/measuring.md` for `FileWriter`. Unmappable characters are
+#: replaced, as Java's encoder replaces them.
+PLATFORM_CHARSET = locale.getpreferredencoding(False)
 
 
 class TextPanel:
@@ -183,6 +261,15 @@ class TextPanel:
         self.rt = None
         #: `:57` — `boolean unsavedLines`. See §WHAT `isShowing()` GUARDS.
         self.unsaved_lines = False
+        #: `:61` — `boolean saveAsCSV`, **live for two statements**: `saveAs:1057` sets it
+        #: from the path's suffix and `:1059` clears it, with `save(pw)` between them. Read
+        #: nowhere else in the class, so a direct `save(pw)` always writes tabs.
+        self.save_as_csv = False
+        #: `java.awt.Component.getParent()`, which `add("Center", textPanel)` writes
+        #: (`TextWindow.java:85` in `create` and `:146` in the file constructor). Not a field
+        #: of ij1's class at all — AWT keeps it — and an assignment here for the reason
+        #: `get_text_window` gives.
+        self.parent = None
         #: `:91`'s answer, recorded and not drawn. See `__init__`.
         self.results_popup = (
             self.title == "Results" or self.title.endswith("(Results)"))
@@ -607,6 +694,190 @@ class TextPanel:
             self.rows[index] = s                                 # :1120
         # `:1121` tc.repaint(), the widget's.
 
+    # -- the window above the panel, TextPanel.java:634-640 ----------------
+    def get_text_window(self):
+        """getTextWindow, TextPanel.java:634-640 — `getParent()`, narrowed by `instanceof`.
+
+            Component comp = getParent();
+            if (comp==null || !(comp instanceof TextWindow))
+                return null;
+            else
+                return (TextWindow)comp;
+
+        **The parent is a one-statement fact in AWT and has to be an assignment here.**
+        `TextWindow.create:85` and the file constructor's `:146` are both
+        `add("Center", textPanel)`, which is the statement that makes `getParent()` answer —
+        so `ui/text_window.py` writes `self.text_panel.parent` at exactly those two points and
+        nowhere else. A panel built by `TextPanel()` and never added to anything answers
+        `None` here, which is ij1's `getParent()==null` for the same reason.
+
+        The `instanceof` is `text_window.is_text_window`, the protocol test
+        [#493](https://github.com/aseeber/PyFiji/issues/493) wrote for
+        `ResultsTable.show:1100`, and its docstring is where the argument that it is no weaker
+        than `instanceof` lives. It is reached here because `ij1/` may not import `ui/`
+        (ADR 0009), and the import is local because `ij1/text_window.py`'s own docstring
+        points back at this module.
+
+        **Its one reader is `saveAs:1029`**, which renames the window after
+        `ResultsTable.saveAndRename` has renamed the table. ij1 has three other readers —
+        `find:601`, `rename:648` and `:1029` — and the first two are commands this port has
+        not built.
+        """
+        from pyfiji.ij1 import text_window
+
+        comp = self.parent                                       # :635
+        if comp is None or not text_window.is_text_window(comp):  # :636
+            return None                                          # :637
+        return comp                                              # :639
+
+    # -- the file, TextPanel.java:986-1075 ---------------------------------
+    def save(self, pw):
+        """save(PrintWriter), TextPanel.java:986-1004 — the headings, then every row.
+
+            resetSelection();
+            if (labels!=null && !labels.equals("")) {
+                String labels2 = labels;
+                if (saveAsCSV) labels2 = labels2.replaceAll("\\t",",");
+                pw.println(labels2);
+            }
+            for (int i=0; i<iRowCount; i++) {
+                String s = new String((char[])vData.elementAt(i));
+                if (s.endsWith("\\t")) s = s.substring(0, s.length()-1);
+                if (saveAsCSV) s = s.replaceAll("\\t",",");
+                pw.println(s);
+            }
+            unsavedLines = false;
+
+        Four things this method does that `getText` (`:1078-1093`) does not, and the two are
+        otherwise the same two halves:
+
+        * **it clears the selection first** (`:987`), so saving a table deselects it;
+        * **it strips one trailing tab per row** (`:997-998`) where `getText` keeps it — and
+          it strips it from the *row* and not from the headings, which `:988-993` leaves
+          whole;
+        * **it substitutes commas for tabs when `saveAsCSV` is set**, on the headings and on
+          the rows, and `String.replaceAll` replaces **every** tab rather than the first;
+        * **it clears `unsavedLines`** (`:1003`), which is the flag
+          `TextWindow.saveContents:348` reads to decide whether closing the Results window
+          offers to save. §WHAT `isShowing()` GUARDS is where that field's arming lives.
+
+        `:995`'s `new String(chars)` on a flushed panel is a `NullPointerException` in ij1 and
+        a `TypeError` here, by the class docstring's `vData==null` route; the loop is bounded
+        by `iRowCount` and `flush()` does not move it.
+
+        The argument is `_PrintWriter` below rather than a path, because the `try` in `saveAs`
+        does not reach this call. The module docstring's §THE FILE says why that matters and
+        grep says it costs nothing.
+        """
+        self.reset_selection()                                   # :987
+        if self.labels is not None and self.labels != "":        # :988
+            labels2 = self.labels                                # :989
+            if self.save_as_csv:                                 # :990
+                labels2 = labels2.replace(TAB, COMMA)            # :991
+            pw.println(labels2)                                  # :992
+        for i in range(self.row_count):                          # :994
+            s = self.rows[i]                                     # :995-996
+            if s.endswith(TAB):                                  # :997
+                s = s[:-1]                                       # :998
+            if self.save_as_csv:                                 # :999
+                s = s.replace(TAB, COMMA)                        # :1000
+            pw.println(s)                                        # :1001
+        self.unsaved_lines = False                               # :1003
+
+    def save_as(self, path):
+        """saveAs(String), TextPanel.java:1010-1075 — **two ways to write, and a table picks**.
+
+        Returns ij1's own three answers: `False` for a cancelled chooser (`:1025`, `:1044`),
+        `True` for a write that happened **and** for a file that could not be opened
+        (`:1055`), and `True` at `:1074` otherwise. The module docstring's §THE FILE is the
+        reading of the second of those.
+
+        **Which arm runs is decided by the panel's `ResultsTable` and not by the path**
+        (`:1018`). A panel carrying a non-empty table goes through
+        `ResultsTable.saveAndRename`, which writes the *table's* rows with the table's own
+        delimiter rules (`results_table.save_as`) and then renames both the table and the
+        window; a panel without one goes through `save(pw)` above, which writes the *panel's*
+        lines. Those are not the same bytes for a table something has edited in the window,
+        and `MeasurementsWriter.save`'s body is where that divergence was declared from the
+        other side before this method existed.
+
+        **`summarized` makes the first arm fall to the second** (`:1013-1015`). A Results
+        window that `Analyzer.summarize` has appended to holds four rows the table does not,
+        and the last-but-one of them starts `Max` — so ij1 notices and writes the panel's text
+        rather than the table's. `SUMMARY_PREFIX` is that literal; the window that would
+        produce it is `Analyze ▸ Summarize`, which is not a row this port answers, so the test
+        is transcribed and answers `False` on every panel this tree can build.
+
+        **The chooser's caption differs between the arms and its macro key does not.**
+        `"Save Table"` at `:1022` and `"Save as Text"` at `:1041`, both of which
+        `SaveDialog.is_macro` trims to `save` — so a macro driving this method with `path=`
+        steers whichever arm it lands in, and that is what `Text...`'s harness does.
+
+        `:1064-1071`'s three `Recorder.record` arms are one string chosen three ways and are
+        not transcribed; `:1033`'s `Menus.updateWindowMenuItem` is the `Window` menu, which is
+        not built. Both are named in the module docstring.
+        """
+        from pyfiji.ij1 import analyzer, prefs
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.save_dialog import SaveDialog
+
+        is_results = (IJ.is_results_window()                      # :1011
+                      and IJ.get_text_panel() is self)
+        summarized = False                                        # :1012
+        if is_results:                                            # :1013
+            last_line = (self.get_line(self.row_count - 2)        # :1014
+                         if self.row_count >= 2 else None)
+            summarized = (last_line is not None                   # :1015
+                          and last_line.startswith(SUMMARY_PREFIX))
+        # `:1017` — `String fileName = null`, declared outside both arms and read by neither
+        # once the table arm has used it. Not kept: the one statement that would read it
+        # across a block boundary is `:1026`, which is inside the block that writes it.
+        if self.rt is not None and self.rt.size() > 0 and not summarized:    # :1018
+            if path is None or path == "":                        # :1019
+                IJ.wait(10)                                       # :1020
+                name = RESULTS_TITLE if is_results else self.title    # :1021
+                sd = SaveDialog(SAVE_TABLE_TITLE, name,           # :1022
+                                prefs.get(prefs.RESULTS_EXTENSION))
+                file_name = sd.get_file_name()                    # :1023
+                if file_name is None:                             # :1024
+                    return False                                  # :1025
+                path = sd.get_directory() + file_name             # :1026
+            self.rt.save_and_rename(path)                         # :1028
+            tw = self.get_text_window()                           # :1029
+            title2 = self.rt.get_title()                          # :1030
+            if tw is not None and self.title != RESULTS_TITLE:    # :1031
+                tw.set_title(title2)                              # :1032
+                # `:1033` Menus.updateWindowMenuItem(title, title2) — the `Window` menu, and
+                # `ij1/menus.py` has no such method. `ui/editor.set_window_title` is where the
+                # same absence is ruled on, and the reason is the same: `ui/main_window.py`
+                # builds that menu from the registry and not from a per-window update.
+                self.title = title2                               # :1034
+        else:
+            if path == "":                                        # :1037 — and no null guard
+                IJ.wait(10)                                       # :1038
+                has_headings = self.get_column_headings() != ""   # :1039
+                ext = (prefs.get(prefs.RESULTS_EXTENSION)         # :1040
+                       if is_results or has_headings else TEXT_EXTENSION)
+                sd = SaveDialog(SAVE_AS_TEXT_TITLE, self.title, ext)   # :1041
+                file = sd.get_file_name()                         # :1042
+                if file is None:                                  # :1043
+                    return False                                  # :1044
+                path = sd.get_directory() + file                  # :1045
+            try:                                                  # :1048
+                pw = _PrintWriter(path)                           # :1049-1051
+            except OSError as e:                                  # :1053
+                IJ.error(OPEN_FAILED_TITLE, str(e))               # :1054
+                return True                                       # :1055
+            self.save_as_csv = path.endswith(CSV_SUFFIX)          # :1057
+            self.save(pw)                                         # :1058
+            self.save_as_csv = False                              # :1059
+            pw.close()                                            # :1060
+        if is_results:                                            # :1062
+            analyzer.set_unsaved_measurements(False)              # :1063
+        # `:1064-1071` — three `Recorder.record` arms, two labels, no recorder here.
+        IJ.show_status("")                                        # :1073
+        return True                                               # :1074
+
     # -- the ResultsTable, TextPanel.java:1138-1149 ------------------------
     def set_results_table(self, rt):
         """setResultsTable, TextPanel.java:1138-1143 — the field, and a menu extension.
@@ -651,6 +922,54 @@ class TextPanel:
         if self.rows is not None:                                # :1202
             self.rows.clear()                                    # :1203
         self.rows = None                                         # :1204
+
+
+def _line_separator(value):
+    """`PrintWriter.println`'s separator — `System.lineSeparator()`, or the caller's override.
+
+    A function rather than a default argument for `xy_writer._line_separator`'s reason, word
+    for word: `os.linesep` read at **import** time is a different claim from `os.linesep` read
+    at call time, and ij1 asks the system for it on every `println`.
+
+    The override exists so that a test comparing bytes is a statement about ij1 rather than
+    about the platform it runs on. On this desktop it is CRLF, and `docs/wayfinder/
+    text-window.md` §8 is where that is written down.
+    """
+    return os.linesep if value is None else value
+
+
+class _PrintWriter:
+    """`new PrintWriter(new BufferedOutputStream(new FileOutputStream(path)))`,
+    TextPanel.java:1049-1051, and the `close()` at `:1060`.
+
+    **An object rather than a path parameter on `save`,** because `saveAs`'s `try` covers
+    these three constructors and stops: `save(pw)` and `pw.close()` are outside it, so an
+    unopenable path and an unwritable disk take different exits. Folding the stream into
+    `save` would make the two one failure, which is the module docstring's §THE FILE.
+
+    Binary, never `open(..., "w")`: Python's universal-newline translation would rewrite the
+    separator chosen a line above. `xy_writer._write_bytes` says the same thing for the same
+    reason, and this class is that function with the handle kept open between lines — which
+    is `println`'s whole difference from a payload built in memory.
+
+    **`FileOutputStream` truncates**, so an existing file is emptied by the constructor and
+    not by the first write; a `saveAs` that opens a file and writes nothing leaves it empty
+    rather than leaving it alone.
+    """
+
+    def __init__(self, path, *, line_separator=None):
+        self.path = str(path)                                    # :1049
+        self.separator = _line_separator(line_separator)
+        self._handle = pathlib.Path(self.path).open("wb")        # :1049-1051
+
+    def println(self, s):
+        """`PrintWriter.println(String)` — the string, then the platform's separator."""
+        self._handle.write(
+            (s + self.separator).encode(PLATFORM_CHARSET, errors="replace"))
+
+    def close(self):
+        """`pw.close()`, `:1060` — the only flush this writer gets."""
+        self._handle.close()
 
 
 def _java_split(text, sep):
