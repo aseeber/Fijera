@@ -2293,8 +2293,28 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: add — `roi_enlarger.rescaled_field`, `roi_enlarger.RoiEnlarger.update_warning` and
 #: `generic_dialog.column_count` — raise nothing, so they are invisible to all three pins.
 #: #517's entry above is the standing note on that blind spot.
+#: **[#527](https://github.com/aseeber/PyFiji/issues/527) is `0`, `+1` and `0`**, and it is
+#: the first entry in this ledger where `REFUSING_DEFS` goes **up on the ticket that
+#: emptied a module's `MENU_GAPS`**. `Edit ▸ Paste` left the mechanism queue and
+#: `ij1/clipboard.py`'s gap table went from one entry to none; the refusal did not go
+#: anywhere, it moved **inwards**, from in front of the row to inside the method:
+#:
+#:     +1 def, +0 whole body   image_plus.ImagePlus.paste   the `:2987-2990` clicked arm
+#:     -1 label                clipboard.MENU_GAPS          emptied
+#:
+#: `WHOLE_BODY_REFUSALS` holds at 95 because `paste` is a transcribed method with one
+#: guarded raise in it — `measure`'s shape from #518's entry — and `MODULES` holds because
+#: the method went into a file that already existed.
+#:
+#: **What this pin can say that the queue cannot.** `command_survey`'s vocabulary lost
+#: `a floating paste selection` in the same commit, because no row waits on it any more;
+#: this pin gained the very same mechanism, because a `do_command` click still reaches it.
+#: So the two instruments disagree about whether anything is missing, and both are right:
+#: one counts *rows blocked* and the other counts *refusals present*. That is the clearest
+#: separation of the two questions this ledger has recorded, and it is the reason the
+#: retirement over there is not a claim that the canvas behaviour was built.
 MODULES = 266               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 299         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 300         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

@@ -1781,7 +1781,39 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # be cited in ij1. For `addSlider`, `addTextAreas` and `addPanel`, still queued one
     # mechanism over, they cannot — what is missing there is a **peer size** no reading of
     # ij1 produces.
-    assert sum(counts) == len(live) == 81, (
+    #
+    # **81 -> 80 with [#527](https://github.com/aseeber/PyFiji/issues/527)**, one label --
+    # `Edit > Paste` -- and the entry is again about the *name* rather than the count. The
+    # vocabulary is flat, as it was for #515, and for the opposite reason: there a name came
+    # apart into a half that was built and a half that stayed, and here a name **left while
+    # the mechanism it points at is still absent and still reachable**.
+    #
+    # `a floating paste selection` served two labels, `Paste` and `Benchmark`.
+    # `ImagePlus.java:2970` is `if (IJ.isMacro())` and `tools/command_effects.js` drives every
+    # row through `IJ.run`, which sets `macroRunning` -- so **both** committed cells measured
+    # the arm with no floating selection in it, a plain `copyBits` into the selection.
+    # Building that arm made `Paste` run and moved `Benchmark` one statement down, onto
+    # `IJ.setAutoThreshold`; nothing is left in `live_refusals()` naming the canvas behaviour,
+    # so the entry had to go or this file's *every declared name has a live refusal* clause
+    # would have gone red.
+    #
+    # So this is the **sixth** way a name can leave, after paid, renamed, named-nothing,
+    # never-missing and mis-priced: *the rows reached past it*. The first five mean stop
+    # looking; this one means it is still there and nothing is asking.
+    # `tools/port_barrier.py` is where it keeps being counted -- `ImagePlus.paste`'s clicked
+    # arm is a refusing `def`, and a `do_command` click reaches it -- which is why the queue
+    # falling here is not a claim that a canvas was built.
+    #
+    # **And the count had to be derived, because this ledger and the one in
+    # `command_survey.MECHANISM_NAMES` had drifted apart.** The #525 entry above says *"the
+    # third way a name can leave -- after paid and named nothing"*; that table's own note
+    # says *"three kinds of exit were known here ... and this is a fourth"*, naming renaming
+    # and never-missing and not mis-priced. **Neither list contains the other's last
+    # member**, so both were short and each was written by somebody reading only their own.
+    # Five, then, before this one. Two ledgers of the same taxonomy in two files is the
+    # arrangement that produced it, and the cheap fix is not to merge them but to name the
+    # other one when the number moves -- which both now do.
+    assert sum(counts) == len(live) == 80, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2058,10 +2090,32 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # The file survives on `Edit ▸ Paste`'s and `Remove Outliers...`' sentences — this set's
     # standing rule (*a file leaves when the last sentence citing it goes*) doing the
     # ordinary thing, beside four files doing the unusual one on the same commit.
+    #
+    # **[#527](https://github.com/aseeber/PyFiji/issues/527) is one out and none in, and the
+    # one that leaves is the refusing class's own.** `Clipboard.java` **leaves**: the only
+    # sentence citing it was `Edit > Paste`'s, which named `Clipboard.java:83-95` for where
+    # the row enters, and the row runs. That is #509's shape — a file going without any
+    # sentence being rewritten — but reached the other way round: there three rows ran past
+    # the sentence, here one row's sentence was deleted outright because its label joined
+    # `MENU_ROWS`.
+    #
+    # **Nothing arrives, and the name that replaced it is the reason.** `Benchmark`'s
+    # sentence re-filed from `a floating paste selection` onto `IJ.setAutoThreshold` and
+    # cites `IJ.java:1492-1510` — a file this set has held since `SimpleCommands`'
+    # `getDirectory` rows. So a mechanism name can be retired, a successor declared, and the
+    # citation set not move at all, which is the complement of #388's `WindowManager.java`
+    # entry above: there a corrected sentence added a file without the row moving, and here
+    # a replaced sentence adds none while two rows do.
+    #
+    # `ImagePlus.java` and `ImageProcessor.java` both **stay**, on `Flatten`'s and
+    # `Remove Outliers...`' sentences respectively — which is the paragraph directly above
+    # being tested one ticket later: it named `Edit > Paste` as one of `ImageProcessor.java`'s
+    # two supports, and the file survives the loss of it, so the standing rule held at the
+    # smallest margin it has been asked for.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "AVI_Reader.java",
                        "Editor.java", "TextPanel.java",
-                       "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
+                       "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",

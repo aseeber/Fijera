@@ -157,13 +157,20 @@ line_width: int = 1
 #: because the two are the same shape read twice: an application-wide selection default whose
 #: storage is `Roi`'s and whose interface is somewhere else.
 #:
-#: **Write-only in this port, and that is `options.py`'s ruling for the fourth time in this
-#: file** — *"writing the value ij1 writes is the row's job, and having a reader for it is
-#: the other row's job"*. ij1's two readers are `Roi.endPaste` (`:1762`) and
-#: `ImagePlus.paste` (`ImagePlus.java:2972`), both on the clipboard path, and
-#: `image_plus.trim_processor` already names that path's absence from the other side
-#: (*"`Roi.getPasteMode` needs the clipboard PyFiji has no `Edit ▸ Paste` for"*). So this
-#: field is what `ij1/paste_controller.py` moves and nothing yet blits with.
+#: **Write-only until [#527](https://github.com/aseeber/PyFiji/issues/527), and it was
+#: `options.py`'s ruling for the fourth time in this file** — *"writing the value ij1 writes
+#: is the row's job, and having a reader for it is the other row's job"*. ij1's two readers
+#: are `Roi.endPaste` (`:1762`) and `ImagePlus.paste` (`ImagePlus.java:2972`), both on the
+#: clipboard path. The second is now built: `get_current_paste_mode` below is called from
+#: `ImagePlus.paste`'s macro arm and the value reaches `image_processor.copy_bits`, so
+#: `Edit ▸ Paste Control...`'s fourteen choices became fourteen different pastes in one
+#: ticket. The first is still absent and `end_paste` below says why.
+#:
+#: That makes this the **other** row's job getting done, which is the half of `options.py`'s
+#: ruling nothing in this file had yet recorded. The ruling is cited twice here — at the
+#: `defaultGroup`/`defaultStrokeWidth` block above and in this comment — and both citations
+#: were written to excuse a static with no PyFiji reader; this is the first of them to stop
+#: needing the excuse. The other block's two fields still have none.
 #:
 #: Spelled as `blitter.COPY` rather than as `0` because `Roi.java:72` spells it that way and
 #: because the number is load-bearing: `Blitter`'s fifteen values are the `switch` labels of
@@ -389,13 +396,17 @@ def get_current_paste_mode():
     `NOT_PASTING` when the selection holds no clipboard. That one has no counterpart here and
     `image_plus.trim_processor` already says why from the other side: `Roi.clipboard`
     (`Roi.java:95`) is the image `startPaste` parks on the selection, and PyFiji has no
-    `Edit ▸ Paste` to park one. So the pair splits cleanly — the static is transcribable
-    today and the instance one waits on a row.
+    `startPaste` to park one. So the pair splits cleanly — the static is transcribable
+    today and the instance one waits on the **clicked** arm of `Edit ▸ Paste`, which
+    `ImagePlus.paste` declines by name.
 
-    ij1's own callers are `ImagePlus.paste` (`ImagePlus.java:2972`) and
-    `ij.macro.Functions` (`:2940`), both of which are that same clipboard path, so this
-    reader is here for the same reason `ij1/paste_controller.py`'s window is: to make the
-    field assertable without inventing a blit.
+    That sentence used to say *"PyFiji has no `Edit ▸ Paste`"*, and
+    [#527](https://github.com/aseeber/PyFiji/issues/527) narrowed it rather than deleting
+    it: ij1's two callers of this function are `ImagePlus.paste` (`ImagePlus.java:2972`) and
+    `ij.macro.Functions` (`:2940`), and the first one is now a live caller here. So this
+    stopped being a reader with no reader of its own, and the value it hands back reaches
+    `image_processor.copy_bits` — which is why `blitter`'s `SHORT_REFUSED`,
+    `FLOAT_REFUSED` and `COLOR_REFUSED` became reachable at run time in the same ticket.
     """
     return paste_mode                                            # :2302
 
@@ -1419,14 +1430,26 @@ class Roi:
         written down — so the block is unreachable and `updatePaste`'s `copyBits` is not an
         absence this method hides.
 
+        **`Edit ▸ Paste` landed in [#527](https://github.com/aseeber/PyFiji/issues/527) and
+        this method is still inert**, which is the closing sentence below being half right
+        in a way worth keeping rather than rewriting. It predicted that the two statements
+        stop being provably dead *"the day `Edit ▸ Paste` lands"*; what actually lands a
+        `Roi.clipboard` is `startPaste`, and that is the **clicked** arm, which
+        `ImagePlus.paste` declines. The macro arm blits through `ImageProcessor.copyBits`
+        directly and never touches a selection's clipboard field. So a row landing is not
+        the event this guard was waiting for — a particular *arm* of it is, and the two were
+        read as one thing for as long as the row was absent.
+
         The remaining statement writes `activeOverlayRoi`, and it is a **dead private
         field**: `Roi.java:121` declares it and `:1776` is the only other mention of the
         name anywhere in 1.54p, so nothing in ij1 can observe its value. Re-grepped rather
         than read off this sentence by `test_end_paste_writes_a_field_ij1_never_reads`.
 
         So `IJ.saveAs`'s `:2085-2086` really does nothing to a PyFiji selection, and that
-        is a measurement rather than an omission. It stops being one the day `Edit ▸ Paste`
-        lands, and that day this method is already in the right place.
+        is a measurement rather than an omission. It stops being one the day
+        `Roi.startPaste` lands — **not** the day `Edit ▸ Paste` does, which is the sentence
+        this one replaced and which #527 falsified by landing the row without it. Either
+        way this method is already in the right place.
         """
         return None
 

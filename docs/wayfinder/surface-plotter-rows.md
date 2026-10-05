@@ -96,10 +96,20 @@ unevidenced.
 
 **`Edit ▸ Paste Control...` was already a door to the *constant* and is not a caller of the
 *arm*.** `paste_controller.TRANSFER_MODES` item 3 selects `COPY_TRANSPARENT` into
-`Roi.pasteMode`, and the blit that would consume it is `ImagePlus.paste`, which refuses
+`Roi.pasteMode`, and the blit that would consume it was `ImagePlus.paste`, which refused
 under `a floating paste selection`. A mode a row can select and no row can execute is not
 evidence about the arithmetic — which is why that row's comment did not retire this
 refusal and `:221` does.
+
+**[#527](https://github.com/aseeber/PyFiji/issues/527) built that consumer and the seven
+cells are still unevidenced**, which is this paragraph's rule holding where it is hardest.
+`ImagePlus.paste`'s macro arm reads `Roi.getCurrentPasteMode()` at `ImagePlus.java:2972` and
+hands it to `copyBits` at `:2979`, so *Transparent-white* plus a 16-bit, 32-bit or RGB image
+now meets `SHORT_REFUSED`, `FLOAT_REFUSED` or `COLOR_REFUSED` at run time rather than in a
+sentence. What it still does not meet is a **measurement**: no committed cell drives
+`Edit ▸ Paste` with a mode other than `Blitter.COPY`, so a row can now select *and execute*
+one of these and the thing it would execute is PyFiji's refusal. *An arm is built when a row
+reaches it* needs *reaches* to mean a row whose answer somebody wrote down.
 
 **And the arm is the whole of how the plot occludes itself.** There is no depth test
 anywhere in this class. `clearAboveProfile` writes 255 above each column's profile value,

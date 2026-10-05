@@ -477,30 +477,33 @@ def test_the_write_lands_with_no_image_in_front(app):
     assert roi_module.get_current_paste_mode() == blitter.OR
 
 
-def test_the_static_has_no_reader_in_this_port_and_that_is_ruled_not_missed(app):
-    """**Write-only, and `options.py`'s ruling is why that is finished work.**
+def test_the_static_gained_exactly_one_reader_and_it_is_the_row_the_ruling_named(app):
+    """**It was write-only, and `options.py`'s ruling was why that was finished work.**
 
     ij1's two readers are `Roi.endPaste` (`Roi.java:1762`) and `ImagePlus.paste`
-    (`ImagePlus.java:2972`), both on the clipboard path, and `Edit > Paste` does not run in
+    (`ImagePlus.java:2972`), both on the clipboard path, and `Edit > Paste` did not run in
     this port. The ruling quoted in `ij1/roi.py` is *writing the value ij1 writes is the row's
     job, and having a reader for it is the other row's job*.
+
+    **[#527](https://github.com/aseeber/PyFiji/issues/527) is the other row, and this test is
+    the ruling being cashed rather than falsified.** `ij1/image_plus.py` now names the field's
+    module and calls `get_current_paste_mode` at `ImagePlus.java:2972`'s own line, so the
+    empty set that used to be the load-bearing assertion here has one member and the test
+    says which. The second ij1 reader, `Roi.endPaste`, is still inert — the macro arm blits
+    through `copyBits` and parks no clipboard on a selection — so *one* of the two, exactly.
 
     Derived rather than asserted from the docstring, and in three parts because the field, its
     reader and its writer go stale differently. `_sites_naming` counts **references** and not
     definitions, so a `def` is not its own site:
 
-      * the field is referenced in one module, so nothing outside `ij1/roi.py` touches the
-        storage;
-      * the reader is referenced **nowhere**, which is the write-only claim itself;
+      * the field is referenced in two modules — its own, and the one row that blits with it;
+      * the reader is referenced from `image_plus` alone, which is that row's door;
       * the writer is referenced from one module, and it is this row.
 
-    A third module naming any of the three is a real change and fails here. **The empty set is
-    the load-bearing assertion**: `get_current_paste_mode` is transcribed against a future
-    `Edit > Paste` and `tools/port_barrier.py` would otherwise be the only thing that noticed
-    it had no caller.
+    A fourth module naming any of the three is a real change and fails here.
     """
-    assert _sites_naming("paste_mode") == {"pyfiji/ij1/roi.py"}
-    assert _sites_naming("get_current_paste_mode") == set()
+    assert _sites_naming("paste_mode") == {"pyfiji/ij1/roi.py", "pyfiji/ij1/image_plus.py"}
+    assert _sites_naming("get_current_paste_mode") == {"pyfiji/ij1/image_plus.py"}
     assert _sites_naming("set_paste_mode") == {"pyfiji/ij1/paste_controller.py"}
 
 

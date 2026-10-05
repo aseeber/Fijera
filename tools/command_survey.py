@@ -870,14 +870,75 @@ MECHANISM_NAMES = (
     # and this table declares the one a walk can find; `Label Peaks` names the canvas in prose
     # and matches on the profile, because the canvas cannot exist until `Plot Lanes` draws.
     ("ij.gui.ProfilePlot", r"ij\.gui\.ProfilePlot"),
-    # [#304](https://github.com/aseeber/PyFiji/issues/304)'s one gap, and it is named for the
-    # *state* rather than for a class because that is where the mechanism is: `Roi.startPaste`
-    # and `Roi.endPaste` are three fields and a repaint on a class PyFiji already has
-    # (`ij1/roi.py`), and what is missing is the canvas behaviour between them — the pasted
-    # pixels riding under a draggable selection until the next action commits them. Naming
-    # `ij.gui.Roi` would price a class PyFiji builds; naming `ij.gui.ImageCanvas` would be
-    # #290's rejected substitute, reached by every row that can draw a selection.
-    ("a floating paste selection", r"floating paste selection"),
+    # ~~`a floating paste selection`~~ IS RETIRED BY
+    # [#527](https://github.com/aseeber/PyFiji/issues/527), AND IT IS THE **FIRST** ENTRY
+    # THIS TABLE HAS LOST WHILE THE MECHANISM IT NAMES IS STILL ABSENT:
+    #
+    #     ("a floating paste selection", r"floating paste selection"),
+    #
+    # [#304](https://github.com/aseeber/PyFiji/issues/304) declared it, and it was named for
+    # the *state* rather than for a class because that is where the mechanism is:
+    # `Roi.startPaste` and `Roi.endPaste` are three fields and a repaint on a class PyFiji
+    # already has (`ij1/roi.py`), and what is missing is the canvas behaviour between them —
+    # the pasted pixels riding under a draggable selection until the next action commits
+    # them. Every word of that is still true. `ij1/image_plus.py`'s `paste` raises it by
+    # name today and a click reaches the raise.
+    #
+    # **What expired is not the mechanism but the claim that a row waits on it.** Its two
+    # labels were `Paste` and `Benchmark`, and `ImagePlus.java:2970` is `if (IJ.isMacro())`:
+    # the clicked arm is the floating selection and the macro arm is a plain `copyBits`.
+    # `tools/command_effects.js` drives every row through `IJ.run`, which sets
+    # `macroRunning` (`IJ.java:324-327`), so **both** committed cells were taken on the arm
+    # that has no floating anything in it. #527 built that arm; `Paste` runs and `Benchmark`
+    # goes one statement further, to `IJ.setAutoThreshold` below. Nothing is left in
+    # `live_refusals()` naming this, so `test_command_registry`'s *every declared name has a
+    # live refusal* would go red — which is the check doing its job rather than an
+    # inconvenience, because a vocabulary entry is a claim about the **queue** and the queue
+    # no longer contains the claim.
+    #
+    # **A sixth kind of exit, and it is the one this table was least able to see coming.**
+    # The five on record are: retired by landing (#519's `ij.gui.ImageRoi`), retired by
+    # renaming (#515's `Menus.installPlugin`), retired for naming nothing (#290's near miss,
+    # recorded rather than entered), retired for naming something that was never missing
+    # (#518's `a processor-level threshold`) and retired for being **mis-priced** (#525's
+    # `GenericDialog.addToSameRow`, whose refusal sentence had called an arithmetic a
+    # measurement). This is *retired because the rows reached past it*: the mechanism is
+    # absent, reachable, and declined by name in the tree, and no row of the measured
+    # inventory stops there any more. The distinction a reader needs is that the first five
+    # mean *stop looking for this*, and this one means *it is still there and nothing is
+    # asking*. `port_barrier` is the instrument that keeps counting it — the raise is a
+    # refusing def — which is why losing the entry here is not losing the fact.
+    #
+    # **Counting them was its own finding, because the repo keeps two running totals and
+    # they disagree.** The paragraph below this table said *"three kinds of exit were known
+    # here ... and this is a fourth"* (#518), while
+    # `tests/test_command_registry.py`'s queue ledger said *"this is the third way a name
+    # can leave — after paid and named nothing"* (#525). Neither list contains the other's
+    # last member: #518 had not seen *mis-priced* and #525 did not count *renaming* or
+    # *never-missing*. So the honest number is **five before this one**, and the reason
+    # both were short is the one this table keeps finding in its own prose — a running
+    # total in a comment is re-read by nobody, and #527 found the same thing one file over
+    # in `mechanism_reach.SITES`' *"the one entry whose site is a method PyFiji has
+    # transcribed in full"*, which is eight.
+    #
+    # The day a row waits on it again, the entry comes back with this paragraph as its
+    # history rather than as a fresh declaration.
+    #
+    # [#527](https://github.com/aseeber/PyFiji/issues/527)'s own entry, and it is the
+    # successor of the one above rather than a new gap: `Benchmark.analyzeParticles:98` is
+    # `IJ.setAutoThreshold(imp, "Default")`, which `IJ.java:1492-1510` spells as
+    # `ip.setRoi(imp.getRoi())` and then either `setStackThreshold` or
+    # `ip.setAutoThreshold(method)`. `ij1/auto_thresholder.py` is the seventeen algorithms
+    # and `ij1/thresholder.py` is the row that applies one; what is missing is the static
+    # that reaches them from a plugin, and `ij1/auto_thresholder.py:88` already names its
+    # instance half (`ImageProcessor.setAutoThreshold`) from the other side.
+    #
+    # Named for the **method** and not for `ij.IJ`, which is #290's rule: the class is one
+    # PyFiji builds 2,000 lines of, so naming it would price a thing that is here. That is
+    # the same reading `GenericDialog.addSlider` below is named by, and it is the reading
+    # that keeps `claim_audit` quiet — `transcribes(ij.IJ, setAutoThreshold)` is false, so
+    # this name is resolvable offline and pays no residue entry.
+    ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
     # [#307](https://github.com/aseeber/PyFiji/issues/307)'s two, and they are the two ways a
     # row can be unbuildable when its *arithmetic* is already here.
     #
@@ -4731,6 +4792,8 @@ class _Window:
     """
 
     def __init__(self, imp, bounds, mag, place=None):
+        from pyfiji.ij1 import image_canvas
+
         #: `ImageWindow.imp`, ImageWindow.java:24 — held since #501, because `close()` is
         #: the first call on this protocol that has to reach back to the image.
         self.imp = imp
@@ -4738,6 +4801,10 @@ class _Window:
         self.mag = mag
         #: `ImageWindow.closed`, ImageWindow.java:29.
         self.closed = False
+        #: `ImageWindow.ic`, ImageWindow.java:26 — see `get_canvas` for why a fresh one is
+        #: the right answer at any magnification.
+        self.canvas = image_canvas.ImageCanvas(imp, self)
+        self.canvas.magnification = mag
         #: `precondition`'s own `show` closure, so `update_image` re-derives through the
         #: one function that placed this window rather than through a second copy of it.
         self._place = place
@@ -4757,9 +4824,40 @@ class _Window:
         `:245-246` is the `if (!updating)` that withholds the move — which is why the
         origin below is this window's own and not the one the re-derivation returns.
         """
+        from pyfiji.ij1 import image_canvas
+
         fresh = self._place(imp)
         self.bounds = tuple(self.bounds[:2]) + tuple(fresh.bounds[2:])
         self.mag = fresh.mag
+        # `:488`'s `ic.updateImage(imp)`, which re-reads the image's size. A fresh canvas is
+        # that plus `setSourceRect`'s reset, and the two agree here for `get_canvas`' reason.
+        self.canvas = image_canvas.ImageCanvas(imp, self)
+        self.canvas.magnification = fresh.mag
+
+    def get_canvas(self):
+        """`ImageWindow.getCanvas`, ImageWindow.java:506-508 — the **third** call this
+        stand-in has to answer, and [#527](https://github.com/aseeber/PyFiji/issues/527)'s.
+
+        `ImagePlus.paste`'s centring arm reads `win.getCanvas().getSrcRect()`
+        (`ImagePlus.java:2958-2959`) to decide where an off-size clipboard lands, so a
+        harness whose window had no canvas drove `Edit ▸ Paste` into an `AttributeError`
+        that `Executer.run`'s `catch (Throwable)` turned into an `IJ.logs` line — the exact
+        failure [#518](https://github.com/aseeber/PyFiji/issues/518) found on
+        `Analyze ▸ Measure`, reached a second time and caught the same way, by driving the
+        row rather than the method.
+
+        **A fresh canvas's source rectangle is the whole image, and that is derived rather
+        than assumed.** `ImageCanvas`' constructor sets `srcRect = (0, 0, imageWidth,
+        imageHeight)` (`ImageCanvas.java:102`) and `ImageWindow.setLocationAndSize` changes
+        the magnification and the drawn size without touching it — `setSourceRect` is
+        reached only by a zoom *in*, which no macro-driven row here performs. So the
+        rectangle is exact for every window this harness places, at any magnification, and
+        the canvas carries `self.mag` so a reader of it sees the window's own number.
+
+        Built in the constructor rather than here, as `ImageWindow`'s is, and re-derived by
+        `update_image` when the image's size changes under it.
+        """
+        return self.canvas
 
     def close(self):
         """`ImageWindow.close`, ImageWindow.java:415-466 — the second call this stand-in has

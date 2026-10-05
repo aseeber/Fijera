@@ -97,7 +97,14 @@ def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two()
         #: name it moved to is new, so the tally in this test's own title moves with it —
         #: see `test_the_new_name_is_a_principle_rather_than_an_absence`.
         "ImageJ Properties": "the JVM's own property table",
-        "Benchmark": "a floating paste selection",
+        #: **`a floating paste selection` until
+        #: [#527](https://github.com/aseeber/PyFiji/issues/527)**, which built
+        #: `ImagePlus.paste`'s macro arm — the arm `command-effects.tsv:400` was driven
+        #: through, since `IJ.run` sets `macroRunning`. So `:97`'s `imp.paste()` completes
+        #: and the row stops one statement later, at `:98`. The old name is retired from
+        #: `MECHANISM_NAMES` entirely, because this was its last live refusal; it is **not**
+        #: paid, and `ij1/image_plus.py` still declines it for the clicked arm.
+        "Benchmark": "IJ.setAutoThreshold",
         "Monitor Events...": "a listener registry",
     }
     # And who else names it — the set rather than its emptiness, for the reason above.
@@ -492,22 +499,38 @@ def test_sixty_two_operations_is_six_loops_and_the_constant_is_derived():
     assert benchmark.RESULTS[0].startswith(" 6.3|")
 
 
-def test_the_benchmark_row_runs_ten_statements_and_stops_at_the_paste():
-    """The arm above the refusal, at a size a test can afford.
+@pytest.mark.parametrize("macro, where", [
+    (True, "IJ.setAutoThreshold"),
+    (False, "floating paste selection"),
+])
+def test_the_benchmark_row_stops_at_a_different_statement_under_each_drive(macro, where):
+    """The arm above the refusal, at a size a test can afford — **and there are two refusals
+    now, one ij1 `if` apart.**
 
     `size` is an instance field in ij1 as well (`:29`), so lowering it is not a stand-in for
     the row — it is the same statements over fewer pixels. What the 5000x5000 image buys is
     the committed clipboard digest, which `docs/wayfinder/utilities-rows.md` §5 records as a
     hand-run reading because it costs 105 s.
+
+    `ImagePlus.java:2970` forks on `IJ.isMacro()`, so `:97`'s `imp.paste()` completes under
+    the drive `command-effects.tsv:400` used — `tools/command_effects.js` goes through
+    `IJ.run`, which sets `macroRunning` — and declines under a click. Both are asserted,
+    because `benchmark.MENU_GAPS` has to declare one of them and the one it declares is the
+    one the reference measured. The eleven statements above the stop are the same either
+    way, so they are asserted once in both runs rather than in a third test.
     """
     executer._register_command_modules()
     image_plus.reset_clipboard()
     b = benchmark.Benchmark()
     b.size = 8
     before_status = len(IJ.statuses)
-    with pytest.raises(NotTranscribed) as excinfo:
-        b.run("")
-    assert "floating paste selection" in str(excinfo.value)
+    IJ.set_macro_running(macro)
+    try:
+        with pytest.raises(NotTranscribed) as excinfo:
+            b.run("")
+    finally:
+        IJ.set_macro_running(False)
+    assert where in str(excinfo.value)
     # `:39`'s status line, `:42`'s image and `:44`'s copy all happened.
     assert IJ.statuses[before_status] == "Creating 8x8 16-bit image"
     board = image_plus.get_clipboard()
@@ -515,6 +538,43 @@ def test_the_benchmark_row_runs_ten_statements_and_stops_at_the_paste():
     # And the first operation was reported before the refusal (`:96`).
     assert b.counter == 1
     assert IJ.statuses[-1] == "!1/62 (Particle analyzer)"
+
+
+def test_the_paste_the_row_now_completes_moves_no_pixel_and_that_is_derivable():
+    """`:44`'s `imp.copy()` runs with **no selection**, which decides the whole of `:97`.
+
+    The clipboard is therefore the entire plane and carries no roi, so `cr` is
+    `(0, 0, w, h)` and `r` is `None` — `ImagePlus.java:2956`'s true arm. With no window
+    `srcRect` is the whole image (`:2959`) and `w >= width`, so the centre is the image's and
+    the new selection is `(0, 0, w, h)` exactly; `:2979` then writes the plane back onto
+    itself at the origin.
+
+    Asserted because a paste that moved pixels here would make every statement below it a
+    measurement of the wrong image, and nothing downstream of `:98` could notice.
+
+    Driven through `analyze_particles` with an image the test holds, because `run` keeps its
+    own `imp` as a local — the pixels are the claim and they have to be readable after.
+    """
+    import numpy as np
+
+    executer._register_command_modules()
+    image_plus.reset_clipboard()
+    imp = image_plus.ImagePlus.from_array(
+        "Untitled", np.arange(64, dtype=np.uint16).reshape(8, 8) * 97,
+        image_type=image_plus.GRAY16)
+    imp.copy()                                            # `:44`, with no selection
+    before = np.array(imp.plane(), copy=True)
+    assert imp.roi is None
+
+    IJ.set_macro_running(True)
+    try:
+        with pytest.raises(NotTranscribed, match="IJ.setAutoThreshold"):
+            benchmark.Benchmark().analyze_particles(imp)
+    finally:
+        IJ.set_macro_running(False)
+
+    assert np.array_equal(imp.plane(), before), "`:97` wrote the plane back onto itself"
+    assert imp.roi.bounds_rect() == (0, 0, 8, 8), "and `:2967` made the selection the image"
 
 
 def test_a_512_square_rgb_image_goes_to_a_different_class_and_says_so():

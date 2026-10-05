@@ -43,7 +43,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 
 import clipboard_fidelity as cf                                  # noqa: E402
 import command_survey as cs                                      # noqa: E402
-from pyfiji.ij1 import clipboard, executer, image_plus, image_processor, roi as roi_module
+from pyfiji.ij1 import (blitter, clipboard, executer, image_plus, image_processor,
+                        roi as roi_module)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.roi import Roi
@@ -69,8 +70,13 @@ needs_tree = pytest.mark.skipif(JAVA is None, reason="build/ij1src is not unpack
 
 #: The five rows a click runs and the one that refuses. Not trusted — the split is re-derived
 #: from the inventory below, so this is the expectation and not the evidence.
-BUILT = ("Copy", "Cut", "Copy to System", "Internal Clipboard", "System Clipboard")
-GAPPED = "Paste"
+BUILT = ("Copy", "Cut", "Paste", "Copy to System", "Internal Clipboard", "System Clipboard")
+
+#: The label that refused until [#527](https://github.com/aseeber/PyFiji/issues/527). Kept as a
+#: name rather than inlined because nine assertions below are about *it* rather than about the
+#: six — it is now a built row whose method still declines one arm, which is a third thing this
+#: file has to be able to say.
+WAS_GAPPED = "Paste"
 
 
 class Board:
@@ -140,9 +146,15 @@ def test_this_class_owns_all_six_rows_and_none_answers_notbuilt():
     """The ticket at the level the survey can see it, counted off the inventory.
 
     Before #304 all six answered `NotBuilt` — *"ij1 answers this row with
-    `ij.plugin.Clipboard`"* — which was true and is now a lie about five of them and the wrong
-    promise about the sixth: `Edit > Paste` is not waiting for a ticket to transcribe the class,
-    it is waiting for a mechanism underneath it.
+    `ij.plugin.Clipboard`"* — which was true and became a lie about five of them and the wrong
+    promise about the sixth: `Edit > Paste` was not waiting for a ticket to transcribe the
+    class, it was waiting for a mechanism underneath it.
+
+    **#527 made it six, and the shape that leaves is worth asserting rather than deleting**:
+    `MENU_GAPS` is now empty and `BUILT_LABELS == MENU_ROWS` holds for a different reason than
+    it did — then because the refusing row never entered `MENU_ROWS`, now because there is no
+    refusing row to keep out. The empty table is asserted explicitly so that deleting the name
+    fails here rather than passing quietly.
 
     Counted off `command-inventory.tsv` rather than off `MENU_ROWS`, so the class's own
     declaration cannot be the thing that decides how many rows it has.
@@ -150,57 +162,113 @@ def test_this_class_owns_all_six_rows_and_none_answers_notbuilt():
     inventory = [r for r in cs.read_tsv("command-inventory.tsv")
                  if r["klass"] == "ij.plugin.Clipboard"]
     assert len(inventory) == 6, sorted(r["path"] for r in inventory)
-    assert {r["label"] for r in inventory} == set(BUILT) | {GAPPED}
+    assert {r["label"] for r in inventory} == set(BUILT)
+    assert WAS_GAPPED in BUILT
 
     declared = set(clipboard.MENU_ROWS) | set(clipboard.MENU_GAPS)
     assert declared == {r["label"] for r in inventory}
     assert set(clipboard.MENU_ROWS) == set(BUILT)
-    assert set(clipboard.MENU_GAPS) == {GAPPED}
-    # `BUILT_LABELS` equals `MENU_ROWS` because the refusing row is a `MENU_GAPS` entry and
-    # never enters `MENU_ROWS` — `gel_analyzer`'s rule, and the reason this class adds nothing
-    # to `test_menus.UNBUILT_ARMS`.
+    assert clipboard.MENU_GAPS == {}, "emptied by #527; the name is kept, see its comment"
     assert set(clipboard.BUILT_LABELS) == set(clipboard.MENU_ROWS)
 
 
-def test_every_row_is_registered_to_this_module_and_paste_to_a_mechanism():
+def test_every_row_including_paste_is_registered_to_this_module():
     """The registry, which is what a click actually reaches.
 
-    Five reach `clipboard.Clipboard` and one reaches `executer.NeedsMechanism`, and the
-    mechanism sentence is the module's own object rather than a copy of it — a retyped string
-    would go on passing after the module's changed.
+    All six reach `clipboard.Clipboard` since #527, and the class is checked for `Paste` the
+    same way as for the other five — before, this test's point was that one of them reached
+    `executer.NeedsMechanism` instead and carried the module's own sentence object.
     """
     owners = executer._register_command_modules()
-    for label in (*BUILT, GAPPED):
-        assert owners[label] == "pyfiji.ij1.clipboard", label
     for label in BUILT:
+        assert owners[label] == "pyfiji.ij1.clipboard", label
         factory, _arg = executer.COMMANDS[label]
         assert factory is clipboard.Clipboard, label
-    factory, arg = executer.COMMANDS[GAPPED]
-    assert factory is executer.NeedsMechanism
-    assert executer.MECHANISM_GAPS[GAPPED] is clipboard.MENU_GAPS[GAPPED]
+    assert WAS_GAPPED not in executer.MECHANISM_GAPS
 
 
-def test_the_paste_gap_names_a_mechanism_the_survey_declares():
-    """A refusal whose sentence matches no `MECHANISM_NAMES` pattern turns the survey pane red.
+def test_the_retired_mechanism_is_gone_from_both_tables_and_still_absent_in_the_tree():
+    """**The vocabulary lost `a floating paste selection` and the mechanism did not go away.**
 
-    Asserted here as well as there because the two fail for different readers, and because this
-    is the entry's *own* ticket: `a floating paste selection` was added to that vocabulary by
-    #304 and `mechanism_reach.SITES` gained the three `Roi` methods behind it in the same
-    commit. A name in one and not the other is the pair #290 found and is checked by
-    `tools/mechanism_reach.py --check`.
+    #304 added the name to `MECHANISM_NAMES` and the three `Roi` methods to
+    `mechanism_reach.SITES` in one commit, and this file asserted the pair because #290 found
+    that a name in one and not the other is invisible to both. #527 removed both halves, and
+    the reason is not that the canvas behaviour was built: `ImagePlus.java:2970` forks on
+    `IJ.isMacro()`, both committed cells were driven through `IJ.run`, and the arm they
+    measured has no floating anything in it. What ended is the claim that a *row* waits.
+
+    So the pair is asserted absent in the same breath as the refusal is asserted present, which
+    is the only way a reader can tell this retirement from the four kinds that mean *paid*.
     """
-    sentence = clipboard.MENU_GAPS[GAPPED]
-    assert cs.mechanism_named(sentence) == "a floating paste selection"
-    assert "a floating paste selection" in dict(cs.MECHANISM_NAMES)
+    import inspect
+
     import mechanism_reach
 
-    assert "a floating paste selection" in mechanism_reach.SITES
+    assert "a floating paste selection" not in dict(cs.MECHANISM_NAMES)
+    assert "a floating paste selection" not in mechanism_reach.SITES
+    assert cs.mechanism_named("a floating paste selection") is None
+
+    # And it is still declined, by the method the row now reaches.
+    body = inspect.getsource(ImagePlus.paste)
+    assert "raise NotTranscribed" in body
+    assert "floating paste selection" in body
 
 
-def test_clicking_paste_refuses_and_says_what_it_is_waiting_for():
-    """The row, driven. `NeedsMechanism` phrases the value as *"PyFiji has no {arg} yet"*."""
+def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness():
+    """**`mechanism_reach.SITES`' two oldest hand counts about itself were both wrong.**
+
+    #304 filed the retired entry as *"the only entry whose sites are methods of a class
+    PyFiji already builds"* and #306 filed `Menus.installPlugin` as *"the one entry whose
+    site is a method PyFiji has transcribed in full"*. Neither was re-read until #527, and
+    the second is checkable: `claim_audit.transcribes(class, method)` is the same predicate
+    that decides whether a refusal names something present, and it answers **true** for
+    eight sites today across seven mechanisms. `Roi.endPaste` was a ninth until this
+    ticket.
+
+    Derived rather than listed, so the next entry that lands on a built method moves this
+    number instead of quietly joining a set two comments say is empty. The seven are named
+    in the failure message rather than in a literal, for the same reason.
+    """
+    import claim_audit
+    import mechanism_reach
+
+    held = sorted(
+        (name, cls.rsplit(".", 1)[-1], method)
+        for name, sites in mechanism_reach.SITES.items()
+        for cls, method in sites
+        if method != "<init>" and claim_audit.transcribes(cls.rsplit(".", 1)[-1], method))
+    assert len(held) == 8, held
+    assert len({name for name, _c, _m in held}) == 7, held
+    assert not any(name == "a floating paste selection" for name, _c, _m in held)
+    # The predicate is asserted on a specimen either way, so a `transcribes` that had
+    # started answering false for everything could not pass the count above by accident.
+    assert claim_audit.transcribes("Roi", "endPaste"), "the ninth, still built"
+    assert not claim_audit.transcribes("IJ", "setAutoThreshold"), "the successor, absent"
+
+
+def test_a_macro_driven_paste_runs_and_a_clicked_one_still_refuses():
+    """**The row, driven both ways — which is one test because it is one `if`.**
+
+    `executer.run` sets `macroRunning` as `IJ.java:324-327` does and `executer.do_command` sets
+    nothing as `IJ.java:287-289` does, so the two doors take the two arms of
+    `ImagePlus.java:2970`. That asymmetry is ij1's: in Fiji the menu item starts a floating
+    paste and the macro blits.
+
+    `do_command` returns a thread and swallows nothing, so the refusal is reached through
+    `Clipboard.paste` directly rather than through it — what is asserted here is which arm, not
+    how the thread reports.
+    """
+    imp = ImagePlus.from_array("s", np.zeros((8, 8), np.uint8),
+                               image_type=image_plus.GRAY8)
+    imp.roi = Roi(2, 2, 4, 4)
+    WindowManager.set_current_image(imp)
+    imp.copy(False)
+
+    executer.run(WAS_GAPPED)                       # the macro arm, and it completes
+    assert imp.changes is True
+
     with pytest.raises(NotTranscribed, match="floating paste selection"):
-        executer.run(GAPPED)
+        clipboard.Clipboard().run("paste")         # the clicked arm, macroRunning unset
 
 
 # ---------------------------------------------------------------------------
@@ -208,13 +276,13 @@ def test_clicking_paste_refuses_and_says_what_it_is_waiting_for():
 # ---------------------------------------------------------------------------
 
 @needs_tree
-def test_the_ladder_answers_five_of_ij1s_six_arms_and_names_the_sixth():
+def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left():
     """`Clipboard.run`'s dispatch against this module's, argument for argument.
 
-    The six ij1 tests are the six menu arguments; PyFiji builds five and `paste` is answered
-    before `run` is reached, so its absence here is the registration's doing rather than a
-    missing branch. `run`'s terminal raise names it, which is `commands.py`'s rule: an argument
-    with no branch raises rather than pretending.
+    The six ij1 tests are the six menu arguments. PyFiji built five until #527 and `paste` was
+    answered before `run` was reached, so its absence was the registration's doing rather than
+    a missing branch; now the ladders agree exactly and the terminal raise is reachable only by
+    `spaste`, which reaches no arm in ij1 either.
     """
     import re
 
@@ -229,10 +297,12 @@ def test_the_ladder_answers_five_of_ij1s_six_arms_and_names_the_sixth():
 
     port = pathlib.Path(clipboard.__file__).read_text(encoding="utf-8")
     ours = set(re.findall(r'arg == "([a-z]+)"', port.split('arg = "spaste"')[1]))
-    assert ours == ij1_arms - {"paste"}
+    assert ours == ij1_arms
 
-    with pytest.raises(NotTranscribed, match="'paste' refuses at the row"):
-        clipboard.Clipboard().run("paste")
+    # `spaste` is the one string that reaches the raise, and it is the string ij1's own rewrite
+    # block writes — so what is left unanswered here is a defect of ij1's and not a gap.
+    with pytest.raises(NotTranscribed, match="has no built arm for 'spaste'"):
+        clipboard.Clipboard().run("spaste")
 
 
 @needs_tree
@@ -327,6 +397,197 @@ def test_copys_other_arm_moves_the_clipboard_when_the_content_differs(staged):
     after = cs.snapshot()["clip"]
     assert after != before, "a different crop is a different clipboard"
     assert after.startswith("16x16:"), "and the same size, so only the content moved"
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_pastes_cell_is_empty_and_the_instrument_was_watching(staged):
+    """`command-effects.tsv:95` over every key, which is `Copy`'s treatment two tests up.
+
+    `empty-cells.tsv:14` files this row as an *identity arm* too, and for a reason one step
+    longer than `Copy`'s: the reference's `reset()` ends with `imp.copy(false)` of the very
+    selection it leaves on the image (`command_effects.js:2232`, after the `setRoi` at
+    `:2210`), so the clipboard is `32,32,16,16`'s own pixels and `ImagePlus.java:2956`'s
+    `cr.width!=r.width || cr.height!=r.height` is false. `:2979` then blits those bytes back
+    where they came from.
+    """
+    which, _ = staged
+    assert ROWS[WAS_GAPPED]["after_a" if which == "a" else "after_b"] == "-"
+    before = cs.observable(sorted(cs.PRODUCED))
+    executer.run(WAS_GAPPED)
+    assert cs.observable(sorted(cs.PRODUCED)) == before
+
+
+@needs_tree
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_empty_cell_names_its_own_arm_because_undo_did_not_move(staged):
+    """**An absent key in `after` is a positive reading here, and it is the only one in the
+    cell.**
+
+    `command-effects.md:441-442` rules that `after=-` is never a passing grade, and that is
+    about the keys a row *could* have moved. This row is the case where one of them separates
+    the two arms by itself: `ImagePlus.java:2989` is `Undo.setup(Undo.PASTE, this)` and sits
+    in the clicked arm with no guard above it, so a clicked paste moves `undo` from the
+    precondition's `FILTER` to `PASTE` and there is no way for it not to. The cell's `pre`
+    carries `undo=FILTER` and its `after` carries no `undo` term at all.
+
+    So the reference took the macro arm, and the cell says so rather than the harness's
+    `IJ.run` having to be taken on trust. Both halves are read rather than asserted from
+    this sentence — the ij1 line out of `ImagePlus.java`, the term out of the committed row.
+    """
+    which, _ = staged
+    pre = ROWS[WAS_GAPPED]["pre_a" if which == "a" else "pre_b"]
+    assert "undo=FILTER" in pre
+    assert ROWS[WAS_GAPPED]["after_a" if which == "a" else "after_b"] == "-"
+
+    clicked = IMAGE_PLUS_JAVA.splitlines()[2988]              # ImagePlus.java:2989
+    assert "Undo.setup(Undo.PASTE" in clicked
+    macro_arm = "\n".join(IMAGE_PLUS_JAVA.splitlines()[2970:2986])   # :2971-2986
+    assert "Undo" not in macro_arm, "the arm that ran writes no undo tag"
+
+    before = cs.snapshot()["undo"]
+    executer.run(WAS_GAPPED)
+    assert cs.snapshot()["undo"] == before
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_pastes_other_arm_moves_the_pixels_when_the_content_differs(staged):
+    """`empty-cells.tsv:14`'s prescribed discharge, first half: *"a clipboard whose crop
+    differs in content moves `img.px`"*.
+
+    The identity above is evidence only that *this* paste was a no-op. What makes the row's
+    emptiness a property of the precondition is that a clipboard holding different bytes
+    writes them, and `:2979` has no guard that could have skipped the blit.
+    """
+    imp = WindowManager.current_image
+    flat = int(imp.plane()[0, 0])
+    imp.plane()[32:48, 32:48] = flat
+    before = cs.snapshot()["img.px"]
+    executer.run(WAS_GAPPED)
+    assert cs.snapshot()["img.px"] != before, "the clipboard's bytes went back in"
+    assert imp.roi.bounds_rect() == (32, 32, 16, 16), "and no new selection was made"
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_a_clipboard_of_a_different_size_centres_a_new_selection(staged):
+    """`empty-cells.tsv:14`'s second half: *"one differing in size takes `:2956`'s true arm
+    and moves `img.roi` (`setRoi(xCenter-w/2, ...)` at `:2967`)"*.
+
+    Two things are derived here rather than written down. The **centre** is
+    `srcRect.x + srcRect.width/2` with `srcRect` the canvas's visible rectangle (`:2959`), and
+    with no window that is the whole image — so it is the image's own midpoint and the
+    expectation is computed from `imp.width`/`imp.height` rather than typed. And the test at
+    `:2956` compares **sizes and not places**: the second assertion moves the selection
+    without resizing it and the centring arm does *not* fire, which is the behaviour a reader
+    expects this method not to have.
+    """
+    imp = WindowManager.current_image
+    imp.roi = Roi(0, 0, 4, 4)                     # 4x4 against a 16x16 clipboard
+    executer.run(WAS_GAPPED)
+    w = h = 16
+    assert imp.roi.bounds_rect() == (imp.width // 2 - w // 2, imp.height // 2 - h // 2, w, h)
+
+    # Same size, different place: `:2956` is false and the selection stays where it is.
+    imp.roi = Roi(1, 1, 16, 16)
+    executer.run(WAS_GAPPED)
+    assert imp.roi.bounds_rect() == (1, 1, 16, 16)
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_blit_offsets_fire_only_for_a_selection_that_began_off_the_image(staged):
+    """`:2977-2978`, `xoffset = cr.x<0 ? -cr.x : 0` — and both are reachable.
+
+    `ImagePlus.copy` stores `roi.clone()` whole (`:2913`) and a `Roi` is not clipped by being
+    assigned to an image; only `ImageProcessor.setRoi` intersects. So a selection whose origin
+    is negative puts a negative `cr.x` on the clipboard while the *crop* is the part that was
+    on the image, and the paste shifts the destination right by exactly that much.
+
+    Asserted by construction rather than argued to be dead code, because the alternative
+    reading — *"no clipboard can have a negative origin"* — is the kind of claim that is true
+    of the two specimens and of nothing else.
+
+    **The size test at `:2956` reads `cr`, which is the clone's box and not the crop's.** So
+    the destination selection that keeps the centring arm quiet is 16 wide where the pasted
+    pixels are 13 — a three-column disagreement that exists only on this path, and the
+    offset is exactly what closes it.
+    """
+    imp = WindowManager.current_image
+    imp.plane()[...] = 0
+    imp.plane()[0:8, 0:13] = 6                    # the part of the box that is on the image
+    imp.roi = Roi(-3, 0, 16, 8)                   # three columns off the left edge
+    imp.copy(False)
+    board = image_plus.get_clipboard()
+    assert board.roi.bounds_rect()[0] == -3, "the clone kept the origin ij1 never clipped"
+    assert board.width == 13, "while the crop is only what was on the image"
+
+    imp.plane()[...] = 0
+    imp.roi = Roi(20, 20, 16, 8)                  # cr's own size: `:2956` is false
+    executer.run(WAS_GAPPED)
+    assert imp.roi.bounds_rect() == (20, 20, 16, 8), "no new selection was centred"
+    row = imp.plane()[20]
+    assert int(row[22]) == 0, "nothing landed in the three columns the offset skips"
+    assert int(row[23]) == 6, "and the crop starts at r.x + xoffset = 20 + 3"
+    assert int(row[35]) == 6 and int(row[36]) == 0, "thirteen columns wide, as the crop is"
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_a_non_rectangular_paste_puts_back_what_the_mask_excludes(staged):
+    """`:2975` and `:2980-2985` — the snapshot, the whole-box blit, and the masked restore.
+
+    ij1 writes five statements over a processor that stores its own roi and mask; PyFiji has
+    the same five as four calls over a frozen `Plane`, in ij1's order, and the ordering is
+    load-bearing — `set_roi_mask` crops the mask to the clipped rectangle, so a selection
+    hanging off an edge keeps the part of its mask that is still on the image.
+
+    An oval is the one non-rectangular arm `plugin_filter_runner.mask_of` can answer; the
+    polygon family raises by `PolygonRoi.getMask()`'s name, and that refusal is reached
+    through this method for the first time. Asserted both ways, because a masked restore that
+    silently did nothing would pass the first half alone.
+    """
+    imp = WindowManager.current_image
+    imp.plane()[...] = 0
+    imp.roi = Roi(10, 10, 16, 16, type=roi_module.OVAL)
+    imp.plane()[10:26, 10:26] = 9
+    imp.copy(False)
+    imp.plane()[...] = 0
+    executer.run(WAS_GAPPED)
+    p = imp.plane()
+    assert int(p[18, 18]) == 9, "inside the mask, the clipboard's pixels"
+    assert int(p[10, 10]) == 0, "the box's corner is outside the oval and was put back"
+
+    imp.plane()[...] = 0
+    imp.roi = Roi(10, 10, 16, 16, type=roi_module.POLYGON,
+                  xs=(10, 26, 10), ys=(10, 10, 26))
+    with pytest.raises(NotTranscribed, match="PolygonRoi.getMask"):
+        executer.run(WAS_GAPPED)
+    # And it refuses **before** the blit, which is this method's one divergence from ij1's
+    # statement order and is argued in `ImagePlus.paste`'s docstring: `roi.getMask()` is
+    # pure in ij1 and raising here, so asking at `:2981` would leave the whole bounding box
+    # written into a row that then refused.
+    assert int(imp.plane()[18, 18]) == 0, "no pixel moved on the refusing path"
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_mode_paste_control_stores_is_the_mode_the_blit_uses(staged):
+    """`:2972`'s `Roi.getCurrentPasteMode()`, which made that static a read field.
+
+    `Edit > Paste Control...` writes `Roi.pasteMode` and nothing read it until #527 —
+    `roi.paste_mode`'s own comment is where that was recorded as `options.py`'s ruling. The
+    link is asserted end to end rather than by reading the source: *Add* makes the paste add,
+    and the arithmetic is `blitter`'s, so the destination's own bytes are in the answer.
+    """
+    imp = WindowManager.current_image
+    imp.plane()[...] = 0
+    imp.roi = Roi(32, 32, 16, 16)
+    imp.plane()[32:48, 32:48] = 5
+    imp.copy(False)
+    imp.plane()[32:48, 32:48] = 3
+    saved = roi_module.paste_mode
+    try:
+        roi_module.paste_mode = blitter.ADD
+        executer.run(WAS_GAPPED)
+    finally:
+        roi_module.paste_mode = saved
+    assert int(imp.plane()[40, 40]) == 8, "3 + 5, which COPY would have made 5"
 
 
 @pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
@@ -722,9 +983,12 @@ def test_every_row_of_the_fidelity_table_has_a_built_or_declared_counterpart():
     #211 wrote that table for this ticket and its `asserts` column is what the tests above are
     for; the join is asserted so that a row appearing in one and not the other is a finding
     rather than a test nobody wrote.
+
+    The join needed a one-line patch until #527, because `Paste` was in the fidelity table
+    and not in `MENU_ROWS`. It is a plain equality now, which is the shape it was always
+    going to end at.
     """
     declared = dict(clipboard.MENU_ROWS)
-    declared[GAPPED] = "paste"
     table = {r["label"]: r["arg"] for r in cf.build()}
     assert table == declared
 

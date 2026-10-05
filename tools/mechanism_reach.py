@@ -630,7 +630,33 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: therefore sharper than *"how big is the gap"*: it cannot say whether the gap is on **our
 #: side of a seam or theirs**, and a one-member node on a method of a class the port already
 #: builds is the shape where that question is worth asking before a ticket is written.
-DIGEST = "0539b283b5f0ddf331e5e3b4cd7c3d736dbef89f928be08ed160efde4eba57a9"
+#:
+#: **[#527](https://github.com/aseeber/PyFiji/issues/527) is the first swap this asset has
+#: recorded: 34 mechanisms, still 34, 6 rows out and 6 rows in, `git diff --numstat` reading
+#: `6 6`.** Every entry before it moved the count — #352 and #525 subtracted, #510 replaced
+#: one name with another at the same size, #516 and #519 emptied a group. This one takes
+#: `a floating paste selection` out and puts `IJ.setAutoThreshold` in, and the two are the
+#: *same row's* before and after: `Benchmark` stopped at `Benchmark.java:97` and now stops
+#: at `:98`.
+#:
+#: What that is worth reading is in the two sets of numbers, which disagree about whether
+#: anything happened. The old entry read `name 160/262`, `sealed 337/85`; the new one reads
+#: `name 405/17`, `sealed 330/92`. So the **name** reading moved by an order of magnitude —
+#: *"paste"* is a word 262 of ij1's classes contain and `IJ.setAutoThreshold` is one 17 do —
+#: while `sealed`, the reading the ranking actually uses, moved by seven rows. A swap that
+#: looks enormous in the cheapest reading and ordinary in the dearest one is the clearest
+#: evidence this file has produced for why six readings are kept rather than one, and it is
+#: the first time the two have disagreed in **direction of surprise** rather than in degree.
+#:
+#: The departure itself is a kind this ledger has not had: the mechanism is **still absent**.
+#: `ij1/image_plus.py`'s `paste` declines it by name and a click reaches the raise; what
+#: ended is the claim that a row of the measured inventory waits on it, because
+#: `ImagePlus.java:2970` forks on `IJ.isMacro()` and both committed cells were taken on the
+#: other arm. See the retirement note in `SITES`, and `command_survey.MECHANISM_NAMES` for
+#: the six kinds of exit this now makes — a count #527 had to derive, because the repo's
+#: two running totals of that taxonomy had drifted apart and neither contained the other's
+#: last member.
+DIGEST = "cc5bbaf4cbf4f80cde5429bd46ef8274aecc32a7f5724291e547a44b9814437b"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -912,19 +938,47 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.ProfilePlot", "<init>"),                     # ProfilePlot.java:37,46
         ("ij.gui.ProfilePlot", "getProfile"),                 # ProfilePlot.java:149
     }),
-    # `Edit ▸ Paste`, [#304](https://github.com/aseeber/PyFiji/issues/304). **The only entry
-    # whose sites are methods of a class PyFiji already builds**, which is why the mechanism is
-    # named for the state and not for the class: `ij1/roi.py` is a `Roi` and what it has not got
-    # is these three methods' *between* — `startPaste` stores the clipboard on the selection and
-    # repaints, the canvas then draws the pasted pixels under a ROI the user drags, and
-    # `endPaste` blits them in on the next action. Three sites and not two: `abortPaste`
-    # (`Roi.java:1779`) is the escape arm and is as much the mechanism as the other two, and
-    # leaving it out would make a walk that reaches only the cancel path read as reaching
-    # nothing.
-    "a floating paste selection": frozenset({
-        ("ij.gui.Roi", "startPaste"),                         # Roi.java:1741
-        ("ij.gui.Roi", "endPaste"),                           # Roi.java:1770
-        ("ij.gui.Roi", "abortPaste"),                         # Roi.java:1779
+    # ~~`a floating paste selection`~~ (`Edit ▸ Paste` and `Benchmark`, #304) was here until
+    # [#527](https://github.com/aseeber/PyFiji/issues/527), whose three sites were
+    #
+    #     ("ij.gui.Roi", "startPaste"),   ("ij.gui.Roi", "endPaste"),
+    #     ("ij.gui.Roi", "abortPaste"),
+    #
+    # and which was **the only entry whose sites were methods of a class PyFiji already
+    # builds** — the reason the mechanism was named for the state rather than for the class,
+    # and the precedent `Menus.installPlugin` below was allowed by. It leaves for a reason
+    # none of this file's other departures has: the mechanism is still absent and still
+    # declined by name in `ij1/image_plus.py`, and what went away is the *rows*.
+    # `ImagePlus.java:2970` forks on `IJ.isMacro()` and both committed cells were driven
+    # through `IJ.run`, so both measured the other arm; #527 built that arm and the two
+    # labels left — one running, one re-filed below.
+    #
+    # **The property #304 claimed for this entry was never unique, and #527 measured it
+    # rather than re-asserting it.** `endPaste` is transcribed in full (`ij1/roi.py`'s
+    # `end_paste`, a proved no-op), and the set *"sites whose method
+    # `claim_audit.transcribes` answers true for"* was **nine** before this ticket and is
+    # **eight** after, across seven mechanisms —
+    # `FileSaver.saveAsZip`, `FileSaver.saveAsGif`, `IJ.selectWindow`,
+    # `IJ.showMessageWithCancel`, `TextRoi.updateBounds`, `ImageProcessor.getStringWidth`
+    # and `ScreenGrabber`'s two. So this departure takes one member of a set that has eight
+    # left, which is the opposite of what the entry's own sentence implied, and
+    # `tests/test_clipboard.py` now derives the number so the next reader does not have to
+    # take either sentence's word for it.
+    #
+    # `IJ.setAutoThreshold` does not rejoin it: `ij1/ij.py` has the class and not the
+    # method, which is the ordinary shape.
+    # `Plugins ▸ Utilities ▸ Benchmark`, [#527](https://github.com/aseeber/PyFiji/issues/527)
+    # — the successor of the entry above, for the row that did not land. Two sites and not
+    # one, for `a floating paste selection`'s own reason: `IJ.java:1499-1502` is a fork, and
+    # `setStackThreshold` (`:1512`) is the arm a `method` containing `"stack"` takes. It is
+    # `private static`, so a walk that reached only it would read as reaching nothing unless
+    # it is seeded — the same shape as `abortPaste` in the retired entry, which is why this
+    # entry inherits the argument rather than restating it. Neither of `Benchmark`'s two
+    # calls passes `"stack"`, so the row itself takes `:1502`; the arm is in the set because
+    # the mechanism is the method and not the row.
+    "IJ.setAutoThreshold": frozenset({
+        ("ij.IJ", "setAutoThreshold"),                        # IJ.java:1492
+        ("ij.IJ", "setStackThreshold"),                       # IJ.java:1512
     }),
     # `Process ▸ Math ▸ Gamma...`, [#307](https://github.com/aseeber/PyFiji/issues/307). Both
     # overloads, because `getGammaValue` calls the five-argument one and every other caller in
@@ -1142,9 +1196,18 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # is already here.
     # `Plugins > Shortcuts > Add Shortcut... ` and `Add Shortcut by Name... `,
     # [#306](https://github.com/aseeber/PyFiji/issues/306). **The one entry whose site is a
-    # method PyFiji has transcribed in full**, and `a floating paste selection` is the
+    # method PyFiji has transcribed in full**, and `a floating paste selection` was the
     # precedent for that being allowed: the mechanism is what the transcription cannot
-    # produce, not a line it has not got. `menus.install_plugin` writes the `MenuItem`, the
+    # produce, not a line it has not got. **Both halves of that sentence have since
+    # expired and the second was never true.** #515 re-keyed this entry off `installPlugin`
+    # onto `updateImageJMenus`, which the port does *not* have; and
+    # [#527](https://github.com/aseeber/PyFiji/issues/527) derived the set this entry
+    # claimed to be alone in — eight sites across seven other mechanisms answer
+    # `claim_audit.transcribes` true today, and nine did before it retired
+    # `Roi.endPaste`'s. *The one entry* was a hand count that nothing re-read between #306
+    # and #527. The paragraph is kept because the argument under it is sound and is the one
+    # a future entry would have to make again; the arithmetic in it is not.
+    # `menus.install_plugin` writes the `MenuItem`, the
     # `pluginsTable` entry and the accelerator code exactly as `Menus.java:1504-1522` does;
     # `ui/main_window` read the tree before any of it and never reads it again. So this is
     # the site the walk can see, and the mechanism is named for the effect.
