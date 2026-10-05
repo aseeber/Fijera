@@ -1294,7 +1294,52 @@ MECHANISM_NAMES = (
     # which is the wide half spelled on its own. **Four rows, two green and two moved, and
     # the vocabulary is the same size afterwards**: a widest-form name is a bet that the
     # narrow case will not be paid first, and this is that bet losing.
-    ("a menu bar rebuilt and replaced after the build", r"menu bar rebuilt and replaced"),
+    #
+    # ~~`a menu bar rebuilt and replaced after the build`~~ was the entry #515 split off, and
+    # [#529](https://github.com/aseeber/PyFiji/issues/529) retired it **one ticket later** --
+    # the shortest life any name in this table has had, and the sixth retired for being paid.
+    # Its two rows went two ways: `Help > Refresh Menus` runs, and `Plugins > Install... `
+    # re-files onto the entry below.
+    #
+    # **What it cost to pay was one line, and the refusal that carried this name had named
+    # it.** `ij1/imagej_updater.py`'s docstring, as #515 left it, read *"what is missing is the
+    # statement after it -- ij1's `ij.setMenuBar(mbar)` at `Menus.java:270-273`, the
+    # adoption"*, and that is what the ticket built: `addMenuBar`
+    # ends on it in ij1, on the **first** build as much as on a rebuild, and PyFiji had spelled
+    # it as four statements inline in `ui/main_window._build_menus`. A constructor's worth of
+    # code is a thing a rebuild cannot call, so the mechanism was never a method ij1 has and
+    # PyFiji lacks -- it was a method PyFiji had written as a constructor. That is the second
+    # time this family of names has turned out to be about *where* a statement lives rather
+    # than whether it exists; #515's was the first (*"the gap is neither the class nor the
+    # method but the moment"*), and the pair is why a `Menus`-shaped refusal is worth
+    # re-reading before it is priced.
+    #
+    # The second of its two rows is the finding this entry leaves behind. `Install... ` did not
+    # move when #482 built its chooser, did not move when #515 renamed its mechanism, and does
+    # not move now: `PluginInstaller.java:86` has been its refusal statement through **four**
+    # accounts of what is in front of it -- `ij.io.SaveDialog`, then two spellings of the menu
+    # rebuild, now a ruling -- and with `:97` built there is no transcription left there at
+    # all, only the question below.
+    #
+    # ---- what `Install... ` waits on instead, and it is not a method ----
+    #
+    # **The first entry in this table whose subject is a decision rather than a thing**, and it
+    # is spelled for the statement the row stops at, which is #290's rule and is how every
+    # other entry here is spelled. `PluginInstaller.install`
+    # asks `Menus.getPlugInsPath()` at `:64`, `:73` and `:86` and writes a file under it at
+    # `:93`; `menus.plugins_path` answers that read today, pointing at the **measured install**.
+    # ADR 0017 is read-the-install, ADR 0020 says where PyFiji's own plugin rows come from and
+    # not where an installed file lands, and `tools/write_census.py` is the instrument built
+    # because a write PyFiji makes is a thing somebody has to have decided. So the row stops at
+    # the statement that asks for the destination.
+    #
+    # `the JVM's own property table` and `the toolbar's macro-tool slots` are the precedents
+    # for a name whose subject is outside ij1's class graph; this one goes one step further,
+    # because what is outside the graph is a ruling. `mechanism_reach.SITES` sites it on the
+    # read itself -- `(ij.Menus, getPlugInsPath)` -- which is the statement the walk has to
+    # reach for the row to be waiting on this at all.
+    ("a plugins directory PyFiji may write into",
+     r"plugins directory PyFiji may write into"),
     # The second is `Remove Shortcut...`'s, and the pair is worth reading together: they are
     # the two doors ij1 has to a post-build menu and they are **not** halves of one thing.
     # `uninstallPlugin` never touches a menu at all -- it removes one element from

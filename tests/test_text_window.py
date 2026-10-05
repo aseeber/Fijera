@@ -1195,12 +1195,32 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `+1`-by-call-graph in this ledger that is not an artefact, and the pair beside it is
     # the test: `built` is unmoved at 732, because a landing that makes a row run can still
     # add two methods to this column.
-    assert census["refuses"] == 754, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **754 -> 756 with [#529](https://github.com/aseeber/PyFiji/issues/529)**, +2, and the
+    # delta was **derived** the way the entry above's was — the same census run against the
+    # stashed tree says `arrived: [ImageJ_Updater.run, ImageJ_Updater.update_menus]`,
+    # `left: []`, `moved: []`. Two arrivals and nothing else, for the second ticket running.
+    #
+    # **Both arrive because a module grew a class, not because the port grew a refusal.**
+    # `imagej_updater.run` and `imagej_updater.update_menus` were module functions before this
+    # ticket and are methods of `ImageJ_Updater` after it, because `executer.register` wants a
+    # factory it can call and a module that registers a row has to offer one. A census keyed on
+    # `(class, method)` cannot see a module function at all, so two `def`s that have existed
+    # since #315 enter this column on a commit that **removed** a refusing `def`
+    # (`port_barrier.REFUSING_DEFS` 300 -> 299). The two pins move in opposite directions on
+    # one landing, and neither is wrong.
+    #
+    # Of the two, `run` refuses truly — the `Update ImageJ...` arm below `arg.equals("menus")`
+    # is `executer.NO_FAITHFUL_FORM`'s and will never be built — and `update_menus` carries no
+    # `raise` of its own: the walk reaches one through `menus.update_imagej_menus`, which is
+    # the ordinary candidate-not-verdict shape every entry above records. `built` is unmoved at
+    # 732 beside them, which is the pair working: a landing that makes a row run can add two
+    # methods to this column and none to the other.
+    assert census["refuses"] == 756, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
-                                      "752 at #515 and 754 at #527")
+                                      "752 at #515, 754 at #527 and 756 at #529")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the

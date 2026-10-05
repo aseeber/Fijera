@@ -1813,7 +1813,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # Five, then, before this one. Two ledgers of the same taxonomy in two files is the
     # arrangement that produced it, and the cheap fix is not to merge them but to name the
     # other one when the number moves -- which both now do.
-    assert sum(counts) == len(live) == 80, (
+    #
+    # **80 -> 79 with [#529](https://github.com/aseeber/PyFiji/issues/529)**, one label --
+    # `Help > Refresh Menus` -- and the vocabulary is flat for the *third* consecutive entry
+    # in this block, by a third route. #515's name came apart; #527's left while its mechanism
+    # stayed absent; this one is **paid**, and its other row re-files, so one entry goes out
+    # and one comes in exactly as #515's did. `a menu bar rebuilt and replaced after the build`
+    # therefore arrived and departed inside two tickets, the shortest life any name in that
+    # table has had.
+    #
+    # What a reader of this number should take from it is the *kind* of thing the successor
+    # names. `Plugins > Install... ` did not move because every statement of
+    # `PluginInstaller.install` now has a counterpart here -- #482 built the chooser, this
+    # ticket built the rebuild -- and what is left in front of it is a **decision**: whether
+    # PyFiji may write a file into the measured install's `plugins/` folder. So
+    # `a plugins directory PyFiji may write into` is the first entry in the queue whose
+    # subject nobody can build, only rule on, and a queue of 79 now contains one label that
+    # a ticket cannot discharge without a human. That is a fourth column beside #518's two
+    # and #525's third: *work that is finished and waiting on a ruling*.
+    assert sum(counts) == len(live) == 79, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

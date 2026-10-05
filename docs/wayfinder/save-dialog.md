@@ -109,8 +109,12 @@ fell by exactly its own eighteen and by nothing else.
 
 That last name was **retired by [#515](https://github.com/aseeber/PyFiji/issues/515)**, which
 built the row-level half of it; `Install... ` re-filed onto `a menu bar rebuilt and replaced
-after the build` and did not move. The row of the table is left as #482 wrote it, because it
-is a record of where that ticket's eighteen went.
+after the build` and did not move. **And that name was retired in turn by
+[#529](https://github.com/aseeber/PyFiji/issues/529)**, which built the rebuild, and
+`Install... ` re-filed onto `a plugins directory PyFiji may write into` and *still* did not
+move: with `:97` built there is no transcription left at `:86` at all, only an undecided
+question about writing into the measured install. The row of the table is left as #482 wrote
+it, because it is a record of where that ticket's eighteen went.
 
 Three of those five destinations needed no new vocabulary. The nine encoder names are new:
 `ij.plugin.GifWriter`, `ij.plugin.JpegWriter`, `ij.plugin.BMP_Writer`, `ij.plugin.PNG_Writer`,

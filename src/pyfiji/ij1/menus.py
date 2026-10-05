@@ -1348,13 +1348,42 @@ def reset_menu_bar():
     _macros_menu = _window = _open_recent_menu = None
     _type_items.clear()
     _macro_names.clear()
-    # **`popup` is not in ij1's block** (`:99-107` does not mention it) and is cleared here
-    # anyway, for the reason the two lines above are: `ImageJ.java:164` installs the popup
-    # *after* `addMenuBar` returns, so a rebuild leaves a JVM with a popup whose rows came
-    # from the previous tree. In ij1 that cannot be observed — `addMenuBar` is called again
-    # only by `Help ▸ Refresh Menus`, which is `ImageJ_Updater` and then does install the
-    # popup again — and in a pytest process it can. So this restores the state ij1 is in
-    # *between* those two statements rather than inventing one.
+    # **`popup` is not in ij1's block** (`:99-107` does not mention it) **and is not cleared
+    # here either, as of [#529](https://github.com/aseeber/PyFiji/issues/529)**. It was, with
+    # a reason that read *"in ij1 that cannot be observed — `addMenuBar` is called again only
+    # by `Help ▸ Refresh Menus`, which is `ImageJ_Updater` and then does install the popup
+    # again"*. **The second half of that sentence is false and the row that made it checkable
+    # is the row that was waiting on this file.** `Menus.installPopupMenu` (`:1189`) is the
+    # only writer of `popup` and it has exactly one caller in the tree, `ImageJ.java:164`;
+    # `updateImageJMenus` does not call it. What refills the popup across a rebuild is
+    # `installStartupMacroSet` → `MacroInstaller.installPopupMenu` (`MacroInstaller.java:306`),
+    # which opens with `if (popup==null) return` (`:311-312`) — so nulling it here would have
+    # made a PyFiji rebuild destroy the popup where Fiji's keeps the object and refills it,
+    # and `docs/wayfinder/menu-census.mr.a.tsv` is the reading: `popup` 25 rows → 13 on the
+    # specimen whose toolset had replaced it.
+    #
+    # The process-hygiene half of the old reason is real and has moved to
+    # `reset_popup_menu` below, which `tests/conftest.py` calls. A reset that models *a fresh
+    # JVM* and a reset that models *ij1's own `:99-107`* are two resets, and this is the one
+    # ij1 wrote.
+
+
+def reset_popup_menu():
+    """`Menus.popup` back to `null` — **PyFiji's own, and the one thing a JVM gets for free
+    that `reset_menu_bar` must not pretend to do.**
+
+    `clear_paths`' shape and `clear_paths`' argument, one field over. ij1 needs no such
+    method: `popup` starts `null` on a fresh JVM and `Menus.installPopupMenu`
+    (`ImageJ.java:164`) is the only thing that ever writes it, once per launch. What PyFiji
+    has that a JVM does not is a *process* that outlives a launch, so a test that built a
+    window leaves a `PopupMenu` the next test never asked for.
+
+    **Separate from `reset_menu_bar` since
+    [#529](https://github.com/aseeber/PyFiji/issues/529)**, because that function is
+    `addMenuBar`'s `:99-107` and `Help ▸ Refresh Menus` calls it — see the note at the end of
+    that block for what a nulled popup would have cost the rebuild. `tests/conftest.py` is the
+    caller; nothing in `src/` calls it, which is what says the two resets really were two.
+    """
     global _popup
     _popup = None
 
@@ -3531,11 +3560,103 @@ def add_menu_bar():
     file.add_separator()                                              # :264
     add_plug_in_item(file, "Quit", 'ij.plugin.Commands("quit")', 0, False)      # :265
 
+    # `:270-273` — `if (ij!=null) { ij.setMenuBar(mbar); Menus.setMenuBarCount++; }`, **the
+    # statement that turns a tree of `Menu` objects into a bar somebody is wearing**, and the
+    # one `Help ▸ Refresh Menus` was waiting on
+    # ([#529](https://github.com/aseeber/PyFiji/issues/529)). Until this line the peer named
+    # the *previous* `MenuBar` object, so every `add` above it answered `showing` with `False`
+    # and wrote nothing but a list — which is what AWT does for an unpeered `Menu` and is why
+    # `update_imagej_menus` below needs no statement of its own to be a rebuild.
+    #
+    # **`ij!=null` is spelled as `_menu_bar_peer is not None`, and the two are not the same
+    # question at startup.** In ij1 the frame exists while its own constructor is running, so
+    # this adopts mid-build; in PyFiji `ui/main_window._build_menus` peers *after* it has
+    # walked the tree, so the first build reaches this line with no peer and nothing happens.
+    # That divergence was declared by #515 and argued at `set_menu_bar_peer` above — it is
+    # observable only to a mechanism that adds a row and then reads the widget back, and none
+    # of `_build_menus`' eight does — and this is the ticket that makes it load-bearing rather
+    # than merely harmless: the same `None` that makes the first build quiet is what makes
+    # every *later* build adopt.
+    #
+    # `Menus.setMenuBarCount++` (`:272`) has no counterpart and is not a shortfall. It has
+    # three writers — here, `ImageJ.java:680` and `ImageWindow.java:762` — and exactly **one**
+    # live reader, `ImageInfo.java:383`, which is inside `if (IJ.isMacOSX())`; the other two
+    # reads in the tree (`ImageInfo.java:55`, `ImageJ.java:681`) are commented out. ADR 0001
+    # pins the Windows branch, so a field here would be a write no reader on this platform can
+    # reach, which is `CONTEXT.md`'s twelfth caution.
+    # `tools/menu_census.py`'s `mbgen` term is **not** that counter: it reads the bar's object
+    # identity, which is the thing `set_menu_bar` below is asserted on.
+    if _menu_bar_peer is not None:                                    # :270
+        _menu_bar_peer.set_menu_bar(_mbar)                            # :271
+
     # `:275-277` — two commands, no rows. Deleted sample images, kept in the table.
     _plugins_table["Lena (68K)"] = 'ij.plugin.URLOpener("lena-std.tif")'
     _plugins_table["Bridge (174K)"] = 'ij.plugin.URLOpener("bridge.gif")'
 
     return _mbar
+
+
+def update_imagej_menus():
+    """`Menus.updateImageJMenus`, `Menus.java:1705-1714` — the whole of `Help ▸ Refresh
+    Menus`, and the one caller in ij1 that throws a built menu bar away.
+
+        jarFiles = macroFiles = null;
+        Menus m = new Menus(IJ.getInstance(), IJ.getApplet());
+        String err = m.addMenuBar();
+        if (err!=null) IJ.error(err);
+        m.installStartupMacroSet();
+        IJ.resetClassLoader();
+        IJ.showStatus("Menus updated: "+m.nPlugins + " commands, " + m.nMacros + " macros");
+
+    **The rebuild is not a method of its own: it is `addMenuBar` called a second time**, and
+    everything that makes the second call different from the first is already above — the
+    reset block at `:100-108` and the adoption at `:270-273`. So this function is six
+    statements with no machinery, which is what
+    [#529](https://github.com/aseeber/PyFiji/issues/529) found the row had been waiting on:
+    `imagej_updater`'s refusal said *"the model is genuinely rebuilt and there is nowhere for
+    the result to go"*, and the place for it to go was one line of `addMenuBar`.
+
+    `new Menus(...)` (`:1707`) has no counterpart because this module **is** the statics ij1
+    keeps on that class: constructing a second `Menus` in Java gives the new instance the same
+    static tables, and `reset_menu_bar` is what re-initialises them. The two instance fields
+    ij1 reads back off `m` at `:1713` are `nPlugins` and `nMacros`, and `plugin_count()` and
+    `macro_count()` read the counters the rebuild just wrote — the same values, by the same
+    argument `imagej_updater.menus_updated_status` makes for taking them as arguments.
+
+    **What a PyFiji rebuild loses is what Fiji's loses, and that is a measurement rather than
+    a decision.** `ui/main_window._build_menus` runs eight mechanisms between `menu_bar()` and
+    its walk — the legacy bridge's 103 rows, `fiji_hooks`' five, the LUT and jar scans, the
+    plugin rows — and `updateImageJMenus` calls none of them. `docs/wayfinder/the-menu-census.md`
+    §5 records Fiji doing exactly that: `Menus.getCommands()` 917 → 812 and 126 menu leaves
+    gone until the next restart, with the `Window` menu no longer listing open windows. A
+    version of this that re-ran the bridge would be *better* than Fiji and therefore wrong.
+
+    `:1711`'s `IJ.resetClassLoader()` is the one statement with no counterpart here, and that
+    is `imagej_updater.UPDATE_IMAGEJ_MENUS`' entry rather than a silence: a JVM classloader
+    this package has no analogue for and does not want one.
+    """
+    from pyfiji.ij1 import imagej_updater                     # noqa: PLC0415
+    from pyfiji.ij1.ij import IJ                              # noqa: PLC0415
+
+    global _jar_files, _macro_files
+    # `:1706` — the two scan caches, so `get_plugins` rescans the plugins directory rather
+    # than answering out of the previous build. `reset_menu_bar` nulls them too; ij1 writes it
+    # here *as well* because `addMenuBar` does not, and the duplication is transcribed rather
+    # than collapsed so that both citations resolve.
+    _jar_files = _macro_files = None                          # :1706
+    add_menu_bar()                                            # :1707-1708
+    # `:1709` — `if (err!=null) IJ.error(err)`. `addMenuBar` returns the accumulated
+    # `error`/`pluginError`/`jarError` string (`Menus.java:279-282`), which is #69's and not
+    # built: `add_menu_bar` returns the bar, so there is never a string to report and the arm
+    # is a comment rather than an `if` over a value that cannot be one. `IJ.error` itself is
+    # here — `UPDATE_IMAGEJ_MENUS` pairs the statement with it — and what is missing is the
+    # *guard's* input, which is the narrower claim and the honest one.
+    install_startup_macro_set()                               # :1710
+    # `:1711` — `IJ.resetClassLoader()`. No counterpart; see this function's docstring and
+    # `imagej_updater.UNANSWERED_STATEMENTS`, which is derived from the pairing rather than
+    # written down.
+    IJ.show_status(                                           # :1713
+        imagej_updater.menus_updated_status(plugin_count(), macro_count()))
 
 
 # ---------------------------------------------------------------------------

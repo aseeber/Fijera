@@ -31,9 +31,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 
 import command_survey as cs  # noqa: E402
 
-from pyfiji.ij1 import about_box, fonts, imagej_updater, text_roi  # noqa: E402
+from pyfiji.ij1 import about_box, fonts, imagej_updater, menus, text_roi  # noqa: E402
 from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NO_FAITHFUL_FORM  # noqa: E402
 from pyfiji.ij1.executer import NeedsMechanism  # noqa: E402
+from pyfiji.ij1.ij import IJ  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -88,39 +89,45 @@ def ij1_source(name):
 
 # --------------------------------------------------------------- 1. both rows, discharged
 
-def test_both_rows_are_registered_and_both_refuse_by_a_named_mechanism():
-    """The ticket's criterion, asserted where a test can see it rather than only in
-    `destination_check`: each label is in the registry under `NeedsMechanism`, and each
-    sentence matches a mechanism `command_survey` declares."""
-    for label in ("Refresh Menus", "About ImageJ..."):
-        assert label in COMMANDS, label
-        assert COMMANDS[label][0] is NeedsMechanism, label
-        assert label in MECHANISM_GAPS, label
-        assert cs.mechanism_named(MECHANISM_GAPS[label]) is not None, label
+def test_the_two_rows_have_come_apart_and_the_registry_is_where_that_is_visible():
+    """#315's criterion was *both* rows registered under `NeedsMechanism` with a named
+    mechanism each. **[#529](https://github.com/aseeber/PyFiji/issues/529) made one of them
+    run**, so the assertion is the split rather than the pair.
+
+    Asserted both ways round on both rows — in `MECHANISM_GAPS` and not, `NeedsMechanism` and
+    not — because a row that landed and left its gap entry behind would still be answered by
+    `NeedsMechanism` and would look registered either way. `_claim` would not catch it: a
+    module may name a label in `MENU_GAPS` and never in `MENU_ROWS` and nothing else checks.
+    """
+    assert "Refresh Menus" in COMMANDS
+    assert COMMANDS["Refresh Menus"][0] is imagej_updater.ImageJ_Updater
+    assert COMMANDS["Refresh Menus"][1] == imagej_updater.MENUS_ARG
+    assert "Refresh Menus" not in MECHANISM_GAPS
+    assert imagej_updater.MENU_GAPS == {}
+
+    assert "About ImageJ..." in COMMANDS
+    assert COMMANDS["About ImageJ..."][0] is NeedsMechanism
+    assert "About ImageJ..." in MECHANISM_GAPS
+    assert cs.mechanism_named(MECHANISM_GAPS["About ImageJ..."]) is not None
 
 
-def test_the_two_rows_name_two_different_mechanisms_and_one_of_them_is_new():
-    """The finding a one-class reading would have missed: two rows of one submenu, two
-    mechanisms, and only one of them arrives with the ticket."""
-    named = {label: cs.mechanism_named(MECHANISM_GAPS[label])
-             for label in ("Refresh Menus", "About ImageJ...")}
-    assert named["Refresh Menus"] == "a menu bar rebuilt and replaced after the build"
-    assert named["About ImageJ..."] == "an unmeasured Java2D advance"
-    assert named["Refresh Menus"] != named["About ImageJ..."]
-
-
-def test_each_sentence_matches_exactly_one_declared_pattern():
+def test_the_row_that_stays_names_a_mechanism_and_matches_exactly_one_pattern():
     """The disjointness `tests/test_command_registry.py` asserts over every live refusal,
-    narrowed to this ticket's two so a failure says which sentence.
+    narrowed to this ticket's remaining row so a failure says which sentence.
 
     A sentence matching two patterns files its row under whichever comes first, which is a
     silent wrong answer rather than a red one — `command_survey.MECHANISM_NAMES`' own note
     on `ResultsTable.setDefaultHeadings` is the case where that happened.
+
+    **One label where this was two until #529**, and the pair is why the loop is kept: the
+    other half of it was `Refresh Menus`, and a test written as `for label in (the one that
+    is left,)` reads as if the file had only ever graded one row.
     """
-    for label in ("Refresh Menus", "About ImageJ..."):
+    for label in ("About ImageJ...",):
         hits = [name for name, pattern in cs.MECHANISM_NAMES
                 if re.search(pattern, MECHANISM_GAPS[label])]
         assert len(hits) == 1, (label, hits)
+        assert cs.mechanism_named(MECHANISM_GAPS[label]) == "an unmeasured Java2D advance"
 
 
 def test_the_new_mechanism_is_declared_in_both_tables_and_carries_exactly_one_row():
@@ -137,7 +144,7 @@ def test_the_new_mechanism_is_declared_in_both_tables_and_carries_exactly_one_ro
     assert on_it == ["About ImageJ..."]
 
 
-def test_the_menu_bar_mechanism_gained_a_third_row_and_its_two_siblings_are_shortcuts():
+def test_the_menu_bar_mechanism_is_retired_and_the_one_row_it_leaves_behind_re_filed():
     """The other half: `Refresh Menus` joins a name that had carried two rows since #158,
     and the two it joins are `Plugins > Shortcuts`' own.
 
@@ -163,30 +170,50 @@ def test_the_menu_bar_mechanism_gained_a_third_row_and_its_two_siblings_are_shor
 
     The list is asserted whole rather than by membership, which is what made that visible: a
     `>= 3` would have gone on passing.
+
+    **And at [#529](https://github.com/aseeber/PyFiji/issues/529) the list went to zero and
+    the name retired**, one ticket after #515 created it — the shortest life any entry in
+    that table has had. `Refresh Menus` runs; `Install... ` re-files a *third* time, onto a
+    name whose subject is a ruling rather than a method, and `PluginInstaller.java:86` is
+    still the statement it stops at. So the whole-list assertion that caught the fourth row
+    arriving now catches the last one leaving, which is the same property read in the
+    opposite direction and the reason it is a list and not a count.
     """
+    assert "a menu bar rebuilt and replaced after the build" not in dict(cs.MECHANISM_NAMES)
     live = cs.live_refusals()
     on_it = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence)
                    == "a menu bar rebuilt and replaced after the build")
-    assert on_it == ["Install... ", "Refresh Menus"]
+    assert on_it == []
+    successor = sorted(label for label, sentence in live.items()
+                       if cs.mechanism_named(sentence)
+                       == "a plugins directory PyFiji may write into")
+    assert successor == ["Install... "]
 
 
 # ------------------------------------------- 2. one class, two rows, two vocabularies
 
 def test_one_class_answers_two_rows_out_of_two_different_refusal_vocabularies():
     """`ij.plugin.ImageJ_Updater` backs `Update ImageJ...` and `Refresh Menus`, and the
-    answers come from different tables — `executer.NO_FAITHFUL_FORM` and `MECHANISM_GAPS`.
+    answers come from different tables — `executer.NO_FAITHFUL_FORM` and, until #529,
+    `MECHANISM_GAPS`.
 
     This is the pair `docs/wayfinder/the-scope-floor.md` §2 wrote *"the reason the ruling is
     per row"* about, arriving. A class-shaped ruling would have put both rows in one table
     and there is no table either row could have shared.
+
+    **The distance between the two rows is now as wide as it can get**: one is ruled
+    `NoFaithfulForm` — nobody will ever build it — and the other runs. `MENU_ROWS` is the
+    third table the pair has been split across and the one that makes the ruling's shape
+    undeniable, because a class-level answer would now have to be *both* at once.
     """
     assert "Update ImageJ..." in NO_FAITHFUL_FORM
     assert "Update ImageJ..." not in MECHANISM_GAPS
-    assert "Refresh Menus" in MECHANISM_GAPS
+    assert "Update ImageJ..." not in imagej_updater.MENU_ROWS
     assert "Refresh Menus" not in NO_FAITHFUL_FORM
-    assert "Refresh Menus" not in imagej_updater.MENU_GAPS.keys() - {"Refresh Menus"}
-    assert set(imagej_updater.MENU_GAPS) == {"Refresh Menus"}
+    assert "Refresh Menus" not in MECHANISM_GAPS
+    assert imagej_updater.MENU_ROWS == {"Refresh Menus": "menus"}
+    assert imagej_updater.BUILT_LABELS == ("Refresh Menus",)
 
 
 def test_the_branch_that_separates_them_is_the_first_statement_of_run():
@@ -207,25 +234,48 @@ def test_the_branch_that_separates_them_is_the_first_statement_of_run():
     assert fork < resource < save
 
 
-def test_run_takes_the_menus_arm_and_refuses_and_any_other_arm_points_at_the_ruling():
-    """Both doors of this module, and they must not say the same thing."""
-    with pytest.raises(NotTranscribed) as menus:
-        imagej_updater.run(imagej_updater.MENUS_ARG)
-    assert "menu bar rebuilt and replaced" in str(menus.value)
+def test_run_takes_the_menus_arm_and_the_other_arm_points_at_the_ruling():
+    """Both doors of this module, and they must not say the same thing.
+
+    The `menus` arm **ran** as of #529, so what used to be two refusals with different
+    sentences is now one return and one refusal — and the refusal is still the one that sends
+    a reader to `NO_FAITHFUL_FORM` rather than to a mechanism of this file's.
+    """
+    menus.set_menu_bar_peer(None)
+    assert imagej_updater.ImageJ_Updater().run(imagej_updater.MENUS_ARG) is None
+    assert menus.menu_bar() is not None
 
     with pytest.raises(NotTranscribed) as other:
-        imagej_updater.run("")
+        imagej_updater.ImageJ_Updater().run("")
     assert "NO_FAITHFUL_FORM" in str(other.value)
-    assert "menu bar rebuilt and replaced" not in str(other.value)
+    assert "menu bar" not in str(other.value)
 
 
-def test_both_arms_of_update_menus_refuse_at_the_call_they_share():
+def test_both_arms_of_update_menus_reach_the_call_they_share_and_only_one_logs():
     """`ImageJ_Updater.java:184-189` is two arms over one call, and the committed cell reads
-    the `else` — see the silence test below. Both refuse, because what is absent is the call
-    and not the logging around it."""
-    for debug in (False, True):
-        with pytest.raises(NotTranscribed):
-            imagej_updater.update_menus(debug_mode=debug)
+    the `else` — see the silence test below.
+
+    **The arms differ by a `Log` window and nothing else**, which is what the cell's silence
+    is evidence of: `IJ.log` is what the harness counts in `wins` and `titles`, and neither
+    specimen recorded one. So the quiet arm is asserted to write nothing at all and the debug
+    arm to write exactly one line in ij1's spelling, the milliseconds read back as an integer
+    rather than compared against a figure no test can know.
+
+    `IJ.debugMode` is a static this port does not have, so `run` can only ever reach the
+    quiet arm; the parameter is what makes `:186-187` drivable without inventing the flag.
+    """
+    updater = imagej_updater.ImageJ_Updater()
+    menus.set_menu_bar_peer(None)
+
+    before = len(IJ.logs)
+    updater.update_menus(debug_mode=False)                   # :189
+    assert len(IJ.logs) == before
+
+    updater.update_menus(debug_mode=True)                    # :186-187
+    assert len(IJ.logs) == before + 1
+    logged = IJ.logs[-1]
+    assert re.fullmatch(r"Refresh Menus: \d+ ms", logged), logged
+    IJ.logs.clear()
 
 
 # ------------------------------------------- 3. the six statements, graded from both ends

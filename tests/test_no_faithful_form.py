@@ -101,15 +101,25 @@ def test_a_row_that_waits_for_a_ticket_still_gets_the_other_sentence():
     """The control, and without it the test above passes on a `report_shortfall` that says
     *"No faithful form"* about **everything**.
 
-    `Help ▸ Refresh Menus` is the sibling arm of the same ij1 class and is ordinary `NotBuilt`, so
-    it is the cheapest row that must still be told to wait.
+    **The control was `Help ▸ Refresh Menus` — the sibling arm of the same ij1 class — until
+    [#529](https://github.com/aseeber/PyFiji/issues/529) built it**, and a control that lands
+    is a control that stops controlling: `report_shortfall`'s third arm would have reported
+    *"reached something not transcribed"* and this test would have gone red for the right
+    reason at the wrong place. `Help ▸ About ImageJ...` replaces it — #315's other row, the
+    same submenu, the same tier, and still `NeedsMechanism` on `an unmeasured Java2D advance`.
+
+    Deliberately a *refusing* row and not a label with no entry at all. Both take the same
+    arm, but a label `COMMANDS` has never held takes it through `entry is None`, so a control
+    written that way would pass on a registry that had lost every row it describes.
     """
     from pyfiji.ij1.ij import IJ
 
+    assert executer.COMMANDS["About ImageJ..."][0] in executer.REFUSALS
     IJ.logs.clear()
     IJ.statuses.clear()
-    executer.report_shortfall("Refresh Menus", NotTranscribed("ij1 answers this row with x"))
-    assert IJ.statuses[-1] == "Not built yet: Refresh Menus"
+    executer.report_shortfall("About ImageJ...",
+                              NotTranscribed("ij1 answers this row with x"))
+    assert IJ.statuses[-1] == "Not built yet: About ImageJ..."
     assert "is not transcribed" in IJ.logs[-1]
 
 
@@ -180,21 +190,29 @@ def test_the_sibling_arm_of_the_same_class_is_answered_by_a_different_vocabulary
     **This test said `NotBuilt` and called the row *buildable* until
     [#315](https://github.com/aseeber/PyFiji/issues/315) took it, and half of that was
     wrong.** Nothing on the row goes near a jar — that half holds, and it is the half the
-    ruling turns on. It is not buildable: five of `Menus.updateImageJMenus`' six statements
-    are answered in `ij1/imagej_updater.py` and the sixth has no counterpart, but what no part
-    of PyFiji can do is *show* a rebuilt bar, so the row refuses on
-    `a menu bar that gains a row after the build`.
+    ruling turns on. It was not buildable then: five of `Menus.updateImageJMenus`' six
+    statements were answered in `ij1/imagej_updater.py` and what no part of PyFiji could do
+    was *show* a rebuilt bar.
 
-    So the pair is now sharper than when it was written: one class, two rows, and **two
-    different refusal vocabularies**. There is no table either row could have shared, which a
-    per-class ruling could not have expressed at all.
+    **And it was buildable after all, which [#529](https://github.com/aseeber/PyFiji/issues/529)
+    found by reading one line further.** The statement nobody had was not in
+    `updateImageJMenus` at all: `ij.setMenuBar(mbar)` is `addMenuBar`'s own last act
+    (`Menus.java:270-273`), which ij1 runs on the *first* build too, and this port had it
+    spelled inline inside a constructor. So the row **runs**, and the sentence that called it
+    unbuildable was a true description of this port's shape rather than of ij1's.
+
+    So the pair is now as far apart as this registry can put it: one class, two rows, one
+    ruled **never** and one running. A per-class ruling would have to be two contradictory
+    things at once, which is a stronger statement of the same finding than *two different
+    refusal vocabularies* was.
     """
     factory, arg = executer.COMMANDS["Refresh Menus"]
-    assert factory is executer.NeedsMechanism
+    assert factory is not executer.NeedsMechanism
     assert factory is not executer.NoFaithfulForm
+    assert factory.__name__ == "ImageJ_Updater"
+    assert arg == "menus"
     assert "Refresh Menus" not in executer.NO_FAITHFUL_FORM
-    assert "Refresh Menus" in executer.MECHANISM_GAPS
-    assert arg == executer.MECHANISM_GAPS["Refresh Menus"]
+    assert "Refresh Menus" not in executer.MECHANISM_GAPS
     # The entry the two rows are told apart by is still the props table's, read where the
     # registry cannot have rewritten it.
     assert menus.get_commands()["Refresh Menus"] == 'ij.plugin.ImageJ_Updater("menus")'

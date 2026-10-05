@@ -1474,7 +1474,27 @@ POPULATION_FLOOR = 412
 #: module's gap table emptied in the same commit — the strongest form of the finding,
 #: because the queue fell, the module's declared gaps fell to zero, and the blind spot still
 #: grew. A reader looking for a pin that tracks the queue has now been refused four times.
-ROW_EXPOSURE = 171
+#:
+#: **[#529](https://github.com/aseeber/PyFiji/issues/529) is 171 -> 172 on one row, and it is
+#: the fifth refusal and the second in a row of exactly the entry above's shape**:
+#: `Help > Refresh Menus` left `MENU_GAPS`, `ij1/imagej_updater.py`'s table emptied, and the
+#: row landed on a module that still names two absences — `IJ.resetClassLoader`
+#: (`Menus.java:1711`), which `UPDATE_IMAGEJ_MENUS` carries as the one statement with no
+#: counterpart, and the whole of `ImageJ_Updater.java:21-82`, which `executer.NO_FAITHFUL_FORM`
+#: rules. So `exposure['declared']` fell by one and `exposure['rows']` held, exactly as #527's
+#: did.
+#:
+#: What this one adds is that the two declared gaps are of **different kinds**, and neither
+#: is reachable from the landed row: one is a statement ij1 runs and this port does not want
+#: (a JVM classloader), and the other is the *sibling row's* whole path, kept away by
+#: `arg.equals("menus")` at `:17`. A row that runs is not a row with no refusal in front of
+#: it — #525's sentence — but here it is a row with no refusal *it can reach*, and this gate
+#: cannot tell the two apart because it reads which module a row sits on and not which
+#: statements that row's argument selects. The honest reading is therefore that this `+1` is
+#: an artefact where #525's two were not, and it is recorded as one rather than exempted:
+#: `MECHANISM_NAMES`' own fork is the thing that knows the difference, and ADR 0018 §3's
+#: per-row ruling is where this class's two rows are separated.
+ROW_EXPOSURE = 172
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -196,6 +196,14 @@ def _fresh_menu_bar():
     # installed over still exists.
     menus.set_menu_bar_peer(None)
     menus.reset_menu_bar()
+    # **And the popup, which `reset_menu_bar` used to clear and must not**
+    # ([#529](https://github.com/aseeber/PyFiji/issues/529)). `Help ▸ Refresh Menus` calls
+    # that function — it is `addMenuBar`'s `:99-107` — and `Menus.popup` is not in that
+    # block: ij1 keeps the object across a rebuild and `MacroInstaller.installPopupMenu`
+    # refills it, which its own `if (popup==null) return` is what makes true. So the two
+    # resets came apart and this is the half that models a fresh JVM rather than ij1's
+    # statement, which is why it is spelled here and not there.
+    menus.reset_popup_menu()
     prefs.reset()
     # **And `ij.plugin.filter.Binary`'s three statics**, which is the same argument in the
     # one place a *command's own* fields have it. `iterations`, `count` and `medianRadius`
