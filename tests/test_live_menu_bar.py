@@ -1,13 +1,16 @@
-"""The menu bar after the build — [#515](https://github.com/aseeber/PyFiji/issues/515).
+"""The menu bar after the build — [#515](https://github.com/aseeber/PyFiji/issues/515) and
+[#529](https://github.com/aseeber/PyFiji/issues/529).
 
-`docs/wayfinder/live-menu-bar.md` is the note. Three things are asserted here and they are
-three different kinds of claim:
+`docs/wayfinder/live-menu-bar.md` is the note; §5 of it is this file's §4. Four things are
+asserted here and they are four different kinds of claim:
 
 1. **The peer exists and is bound to one `MenuBar` object.** `menus.set_menu_bar_peer` and
-   `menus.showing` are `java.awt.MenuComponent.peer` and `getPeer()!=null`, and the whole
-   reason `Help ▸ Refresh Menus` is still refusing is that `showing` asks *identity*. So
-   the identity question is asserted in both directions, because a version that compared
-   labels would have turned that row green by accident.
+   `menus.showing` are `java.awt.MenuComponent.peer` and `getPeer()!=null`, and #515 read
+   the identity test as the reason `Help ▸ Refresh Menus` was still refusing. **It was the
+   reason a bar *under construction* is not showing**, which is one statement narrower:
+   `addMenuBar` ends on `ij.setMenuBar(mbar)` (`Menus.java:270-273`) and that is what flips
+   it. The identity question is asserted in both directions either way, because a version
+   that compared labels could never have told the two bars apart at all.
 2. **A row added after the walk draws, binds its key and reaches the command.**
    `Plugins ▸ Shortcuts ▸ Add Shortcut... ` is the row, driven with `macro.set_options`
    and `executer.run` the way the effect reference drove it, and checked on the model, on
@@ -18,6 +21,11 @@ three different kinds of claim:
    both specimens; `docs/wayfinder/the-options-census.md` §1 is why no committed reference
    watched `Menus.pluginsPrefs` for this row. Both facts are read off the files rather
    than quoted.
+4. **The bar replaced whole**, #529's §4 below: `Help ▸ Refresh Menus` driven through
+   `executer.run` with `IJ.logs` asserted empty (#518's lesson), the two widget maps
+   re-pointed, a row added *after* the rebuild drawing on the new bar, the install tier
+   losing the bridge's rows the way Fiji's rebuild loses them, and `Menus.popup` surviving
+   because it is not in ij1's `:99-107`.
 
 The whole file builds `MainWindow`s and shows nothing, which is `tests/conftest.py`'s rule.
 """
@@ -108,30 +116,51 @@ def test_the_popup_is_not_on_the_bar_and_is_therefore_not_peered(app):
     assert not menus.showing(popup)
 
 
-def test_a_rebuilt_bar_is_not_the_peered_one_and_that_is_why_refresh_menus_refuses(app):
-    """**The assertion `Help ▸ Refresh Menus`' refusal rests on.**
+def test_a_bar_under_construction_is_not_the_peered_one_and_the_adoption_is_what_flips_it(app):
+    """**The assertion `Help ▸ Refresh Menus` used to rest on, and the one it rests on now.**
 
-    `Menus.updateImageJMenus` is `new Menus(); m.addMenuBar()` (`Menus.java:1707-1708`),
-    which in this port is `reset_menu_bar()` and then a fresh `menu_bar()`. The new tree is
-    a different set of objects, the peer still names the old bar, and `showing` answers
-    `False` — so every `add` inside a rebuild is model-only, which is the answer AWT gives
-    for a `Menu` with no peer.
+    `Menus.updateImageJMenus` is `new Menus(); m.addMenuBar()` (`Menus.java:1707-1708`), and
+    the tree that builds is a different set of objects from the peered one. #515 read that as
+    the reason the row refused: the peer still names the old bar, `showing` answers `False`,
+    and every `add` inside a rebuild is model-only.
+
+    **That reading was right about every statement except the last one of `addMenuBar`**, and
+    [#529](https://github.com/aseeber/PyFiji/issues/529) is the correction. `:270-273`'s
+    `ij.setMenuBar(mbar)` is *inside* `addMenuBar`, on the first build as much as on a
+    rebuild, so the model-only window is exactly the span from `:100` to `:269` — and the
+    adoption at the end is what makes the new tree the showing one. So the invariant is not
+    *"a rebuilt bar is never peered"*, it is *"a bar under construction is not"*, and this
+    test asserts both halves of that one statement.
 
     Asserted by identity and by label together, because the two disagree here and a
-    `showing` written on labels would have made this row's refusal false without anything
-    saying so.
+    `showing` written on labels would never have been able to tell the two bars apart at all.
     """
     win = MainWindow()
     old = menus.menu_bar()
     assert menus.menu_bar_peer() is win
+
+    # The mid-build state: `reset_menu_bar()` is `:100-108` and nothing has reached `:271`,
+    # so a `Menu` of the new tree is in the model and on no screen. Built by hand here rather
+    # than by calling `add_menu_bar`, because `add_menu_bar` ends on the adoption and there
+    # would be no mid-build state left to look at.
     menus.reset_menu_bar()
+    half_built = menus.Menu("Shortcuts")
+    assert not menus.showing(half_built)
+    assert menus.menu_bar_peer() is win
+
     new = menus.menu_bar()
     assert new is not old
     rebuilt = menus.find_menu("Plugins > Shortcuts")
     assert rebuilt is not None
     assert rebuilt.label == "Shortcuts"
-    assert not menus.showing(rebuilt)
+    # Identity *and* label: the rebuilt tree has the same labels in the same order and shares
+    # not one object with the old one, and `showing` answers for the new objects because
+    # `add_menu_bar` reached `:271` on the way out. The `half_built` menu is still no part of
+    # any bar, which is what says `showing` is answering about *trees* and not about labels.
+    assert menus.showing(rebuilt)
+    assert not menus.showing(half_built)
     assert [m.label for m in new.menus] == [m.label for m in old.menus]
+    assert all(not any(m is o for o in old.menus) for m in new.menus)
 
 
 def test_the_two_index_spaces_are_the_same_one_over_the_whole_tree(app):
@@ -467,3 +496,203 @@ def test_null_shortcut_takes_the_accelerator_off_a_drawn_row_in_place(app):
     assert len(qmenu.actions()) == len(util.items)
     assert qmenu.actions()[at].shortcut().isEmpty()
     assert qmenu.actions()[at].text() == "Find Commands..."
+
+
+# ---------------------------------------------------------------------------
+# 4. the bar replaced whole — #529
+# ---------------------------------------------------------------------------
+
+def drawn_leaves(win):
+    """Every leaf the window's `QMenuBar` actually draws, as `A > B > C` paths.
+
+    Off the **widgets** and not off `menus.menu_bar()`, because the whole question a rebuild
+    asks is whether the two agree; a walk of the model would pass on a window still drawing
+    the previous tree.
+    """
+    out = []
+
+    def walk(qmenu, prefix):
+        for act in qmenu.actions():
+            if act.isSeparator():
+                continue
+            if act.menu() is not None:
+                walk(act.menu(), f"{prefix} > {act.text()}")
+            else:
+                out.append(f"{prefix} > {act.text()}")
+
+    for act in win.menubar.actions():
+        walk(act.menu(), act.text())
+    return out
+
+
+def test_refresh_menus_replaces_the_bar_the_window_is_wearing(app):
+    """**The landing.** `Help ▸ Refresh Menus` driven the way a row is driven, and the four
+    things `Frame.setMenuBar` does asserted one at a time.
+
+    Driven through `executer.run` rather than by calling the plugin, which is
+    [#518](https://github.com/aseeber/PyFiji/issues/518)'s lesson reached for the third time:
+    `Executer.run` catches `Throwable` and turns it into an `IJ.logs` line, so a test that
+    constructs the plugin and calls its method is not a test that the row runs. `IJ.logs` is
+    asserted empty for exactly that reason.
+
+    The bar object has to be a *new* one — `tools/menu_census.py` says so in as many words,
+    *"the rebuild must produce a NEW MenuBar object"* — and the window has to be wearing it,
+    which is `menus.menu_bar_peer()` and `menus.showing` together. The old bar's menus going
+    **not-showing** is the half a build that merely appended would fail.
+    """
+    win = MainWindow()
+    before = menus.menu_bar()
+    drawn_before = drawn_leaves(win)
+    IJ.logs.clear()
+
+    executer.run("Refresh Menus")
+
+    assert IJ.logs == []
+    after = menus.menu_bar()
+    assert after is not before
+    assert menus.menu_bar_peer() is win
+    assert all(menus.showing(m) for m in after.menus)
+    assert not any(menus.showing(m) for m in before.menus)
+    assert drawn_leaves(win) == drawn_before
+    assert len(win.menubar.actions()) == len(after.menus)
+
+
+def test_the_rebuilt_bar_is_the_one_the_two_widget_maps_answer_for(app):
+    """The two maps `set_menu_bar` clears, and why both have to be cleared.
+
+    `_qmenus` is keyed by `id()`, so an entry left over from the previous tree is both wrong
+    and unfalsifiable: `id()` is reused once the old `Menu` is collected, which is the one
+    way a stale key could silently start answering for a live object. `_type_actions` is
+    worse because it is keyed by *label* — nine entries that survived a rebuild would keep
+    answering `update_type_checks` and tick a row on a bar nothing wears.
+
+    Asserted by walking the new tree and requiring the map to hold its menus and nothing
+    else at all, which is the direction that catches a leftover.
+    """
+    win = MainWindow()
+    executer.run("Refresh Menus")
+
+    reached = []
+
+    def collect(menu):
+        reached.append(id(menu))
+        for item in menu.items:
+            if isinstance(item, menus.Menu):
+                collect(item)
+
+    for menu in menus.menu_bar().menus:
+        collect(menu)
+    assert sorted(win._qmenus) == sorted(reached)
+
+    type_menu = win._qmenus[id(menus.find_menu("Image > Type"))]
+    assert set(win._type_actions) == set(menus.type_items())
+    for act in win._type_actions.values():
+        assert act in type_menu.actions()
+
+
+def test_a_row_added_after_the_rebuild_draws_on_the_bar_the_rebuild_installed(app):
+    """The peer and the rebuild composed, which is the pair neither #515 nor #529 asserts
+    alone.
+
+    `Menus.installPlugin`'s `menu.add(item)` draws because the window is the peer; after a
+    rebuild it has to draw on the **new** bar, and the only thing that makes that true is
+    `set_menu_bar` having re-pointed `menus._peered_bar` and `win._qmenus` at one tree. A
+    version that re-walked the widgets and forgot `set_menu_bar_peer` would pass every
+    assertion in the two tests above and fail this one.
+    """
+    win = MainWindow()
+    executer.run("Refresh Menus")
+
+    want_command = hotkeys.get_all_commands()[0]
+    sub = shortcuts_menu()
+    qmenu = win._qmenus[id(sub)]
+    before = len(qmenu.actions())
+
+    _drive_add_shortcut("Add Shortcut... ")
+
+    starred = "*" + want_command
+    assert [i.label for i in sub.items][-1] == starred
+    assert len(qmenu.actions()) == before + 1
+    assert qmenu.actions()[-1].text().startswith(starred + "\t")
+
+
+def test_the_rebuild_loses_what_fijis_rebuild_loses_and_keeps_what_it_keeps(app):
+    """**The measurement this landing is answerable to**, at the tier that can see it.
+
+    `Menus.updateImageJMenus` calls none of `_build_menus`' eight mechanisms, and Fiji's own
+    answer to that is not nothing: `docs/wayfinder/menu-census.mr.a.tsv` records
+    `cmds 917>812` and `menubar 8/108/1144 > 8/95/1018` — 105 commands and 126 leaves gone
+    until the next restart. So a PyFiji `Refresh Menus` has to **lose** the bridge's rows
+    rather than re-run the bridge, and a build that re-ran it would be better than Fiji and
+    therefore wrong.
+
+    Asserted as a direction and a membership rather than against Fiji's two numbers, because
+    this machine's install decides the counts and nothing portable decides them: what is
+    portable is *which* rows survive. `fiji_hooks.add_search_bar`'s `Focus Search Bar` is a
+    bridge row and goes; ij1's own `Quit`, which `addMenuBar` adds last of all, must not.
+    """
+    fiji_rows.needs_install()
+    win = fiji_rows.build()
+    drawn = drawn_leaves(win)
+    bridge = [path for path in drawn if path.endswith("Focus Search Bar")]
+    assert bridge, "no install rows to lose — the tier assertion would say nothing"
+    before = len(menus.get_commands())
+
+    executer.run("Refresh Menus")
+
+    after = drawn_leaves(win)
+    assert [path for path in after if path.endswith("Focus Search Bar")] == []
+    assert len(after) < len(drawn)
+    assert len(menus.get_commands()) < before
+    assert "File > Quit" in after
+
+
+def test_the_rebuild_keeps_the_popup_object_because_it_is_not_in_ij1s_reset_block(app):
+    """`Menus.popup` is not in `addMenuBar`'s `:99-107` block and must not be cleared by it.
+
+    `Menus.installPopupMenu` (`Menus.java:1189`) is the only writer of that field and has
+    exactly one caller in the tree, `ImageJ.java:164`; `updateImageJMenus` does not call it.
+    What refills the popup across a rebuild is `installStartupMacroSet` reaching
+    `MacroInstaller.installPopupMenu`, whose first statement is `if (popup==null) return`
+    (`MacroInstaller.java:311-312`) — so a `reset_menu_bar` that nulled the field would make
+    a PyFiji rebuild **destroy** the popup where Fiji's keeps the object and refills it, and
+    `docs/wayfinder/menu-census.mr.a.tsv`'s `popup` term is the reading: 25 rows → 13 on the
+    specimen whose toolset had replaced it.
+
+    `menus.reset_menu_bar` did null it, under a docstring claiming ij1 reinstalls the popup
+    on this very row. It does not. The line moved to `menus.reset_popup_menu`, which only
+    `tests/conftest.py` calls, and this is the assertion that says which of the two resets
+    `Refresh Menus` runs.
+    """
+    win = MainWindow()
+    popup = menus.popup_menu()
+    assert popup is not None
+    rows = [i.label for i in popup.items]
+
+    executer.run("Refresh Menus")
+
+    assert menus.popup_menu() is popup
+    assert [i.label for i in popup.items] == rows
+    assert win.image_popup() is not None
+
+
+def test_the_status_line_is_the_statement_the_rebuild_ends_on(app):
+    """`Menus.java:1713`, read off the status seam rather than off the formatter.
+
+    `tests/test_help_rows.py` grades `menus_updated_status` as a string function; what this
+    adds is that `update_imagej_menus` calls it with the counters the rebuild *just wrote*,
+    which is the half `imagej_updater.UPDATE_IMAGEJ_MENUS` pairs and no string test can see.
+    Both numbers are read back off `menus` rather than written down, because this machine's
+    install decides them.
+    """
+    win = MainWindow()
+    seen = []
+    saved = IJ.status_listener
+    IJ.status_listener = seen.append
+    try:
+        executer.run("Refresh Menus")
+    finally:
+        IJ.status_listener = saved
+    assert seen[-1] == (f"Menus updated: {menus.plugin_count()} commands, "
+                        f"{menus.macro_count()} macros")
+    assert len(win.menubar.actions()) == len(menus.menu_bar().menus)

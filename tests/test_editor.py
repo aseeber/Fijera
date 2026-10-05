@@ -973,7 +973,21 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # floating selection in it. One label ran, the other re-filed one statement down, and
     # nothing is left waiting on the canvas behaviour — which is not the same as its having
     # been built, and `port_barrier` is the pin that still counts it.
-    assert len(live) == 80
+    # **80 -> 79 with [#529](https://github.com/aseeber/PyFiji/issues/529)**, one row on one
+    # name and a fifteenth consecutive landing this class is not in. **The vocabulary below is
+    # flat for the third ticket running**, by a third route: #515's name came apart, #527's
+    # retired while its mechanism stayed absent, and this one is **paid** with its other label
+    # re-filing — one entry out, one entry in, exactly #515's bookkeeping with #525's cause.
+    # So the fourth case has now been reached three ways and *rows fall, vocabulary flat* says
+    # nothing at all about which.
+    #
+    # What is new is the **successor**. `Plugins > Install... ` did not move, because with
+    # `PluginInstaller.java:97` built every statement of `install` has a counterpart here; what
+    # is in front of it is a decision nobody has taken — whether PyFiji may write into the
+    # measured install's `plugins/` folder. So a sixth case joins the five above: **a label
+    # leaves one name for another that no ticket can discharge**, and a queue of 79 now
+    # contains one row waiting on a human rather than on work.
+    assert len(live) == 79
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1125,14 +1139,28 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # where a `do_command` click still finds it. So this pin and the queue count disagree
     # about whether anything is missing, and both are right — one counts rows blocked and
     # the other counts refusals present.
-    assert port_barrier.REFUSING_DEFS == 300
+    # **300 -> 299 with [#529](https://github.com/aseeber/PyFiji/issues/529)**, one def —
+    # `imagej_updater._refuse` — against one row that started running, and it is the **same
+    # `def`** `WHOLE_BODY_REFUSALS` loses below. That is what a landing looks like when the
+    # module's refusal was written as the one-raiser idiom: the class door and the row door
+    # said one sentence through one function, so paying the row deletes the function rather
+    # than narrowing it. The exact inverse of the entry above, where a landing *added* a
+    # refusal because `clipboard`'s was inside a method that stayed.
+    assert port_barrier.REFUSING_DEFS == 299
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
     # as a *branch* refusal. Two rows started running and the middle pin moved by zero, which
     # is the #518 entry above from the other side: there a row left the queue adding nothing,
     # here two rows left the queue and the port swapped one refusal for another.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 95
+    # **95 -> 94 with [#529](https://github.com/aseeber/PyFiji/issues/529)**, and it is only
+    # the **second** fall this pin has ever had (#302's `20 -> 19` was the first). `MODULES`
+    # holds at 266 although the ticket added a whole new *class*, `imagej_updater.ImageJ_Updater`
+    # — `executer.register` wants a factory it can call, so a module that registers a row has
+    # to offer one — and it went into the file that already held the two functions. That is
+    # this pin's blind spot reached from a third direction, after a new `def` that raises
+    # nothing and a module-level door a `(class, method)` join cannot see.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 94
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1223,7 +1251,17 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # held and the row landed on a module (`ij1/clipboard.py`) that still names
     # `Recorder.recordCall` and `Clipboard.java:186`'s three-argument `IJ.run`. The queue
     # fell, the module's declared gaps went to zero, and the blind spot grew anyway.
-    assert silent_arms.ROW_EXPOSURE == 171
+    # **171 -> 172 with [#529](https://github.com/aseeber/PyFiji/issues/529)**, one row and
+    # the same shape a second time running: `Help ▸ Refresh Menus` left `MENU_GAPS`,
+    # `ij1/imagej_updater.py`'s table emptied, `declared` fell 63 -> 62 and `rows` held at 234.
+    # **And this one is an artefact, which that ledger says in as many words.** The two gaps
+    # the module declares are `IJ.resetClassLoader` — a JVM classloader this port does not
+    # want — and the whole of `ImageJ_Updater.java:21-82`, which is the *sibling row's* path,
+    # kept away by `arg.equals("menus")` at `:17`. Neither is reachable from the row that
+    # landed. So the down-reading the #517 entry above calls *where "upper bound" stops being
+    # a hedge* is available here and points the other way: the bound rose on a row that cannot
+    # reach either absence counted against it.
+    assert silent_arms.ROW_EXPOSURE == 172
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

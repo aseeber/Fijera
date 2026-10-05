@@ -5,6 +5,10 @@
 the first `MECHANISM_NAMES` retirement in which **the name itself** is what the ticket
 found to be wrong.
 
+**§5 is [#529](https://github.com/aseeber/PyFiji/issues/529)**, one ticket later, which paid
+the name #515 split off and retired it in turn — the shortest life any entry in that table
+has had. Read §3 first: it is where the answer was written down without being recognised.
+
 The ticket asked for five labels: `Add Shortcut... `, `Add Shortcut by Name... `,
 `Refresh Menus`, `Install... ` and `Remove Shortcut...`. Two run, two re-file, one stays
 exactly where it was.
@@ -186,6 +190,116 @@ Not *"somewhere for the result to go"* — there is one. Two things:
 `Install... ` re-files for the same reason and its refusal does not move: `:86`, on the
 `Menus.getPlugInsPath()` read, which is where #482 left it and where #500 left it again.
 Three tickets have now re-read that row and none has moved the statement.
+
+## 5. The adoption, and the statement §3 had already named
+
+[#529](https://github.com/aseeber/PyFiji/issues/529). `Help ▸ Refresh Menus` runs;
+`Install... ` re-files a third time; `a menu bar rebuilt and replaced after the build`
+retires, having carried two rows for one ticket.
+
+### The gap was §3's own first bullet, and it is not in `updateImageJMenus` at all
+
+§3 above says what the row owes and puts the adoption first: *"ij1's `ij.setMenuBar(mbar)` at
+`Menus.java:271-273`: tear the `QMenuBar` down, re-walk the new tree, re-run
+`register_menu_rows`."* That is exactly the build, and the thing worth recording is **where
+that statement lives in ij1**. It is the last act of `addMenuBar`, so ij1 runs it on the
+*first* build as much as on a rebuild, and `updateImageJMenus` contains nothing about it.
+
+PyFiji had the same four statements and had them spelled **inline, at the end of
+`ui/main_window._build_menus`** — which is to say, as part of a constructor. A constructor is
+a thing a rebuild cannot call. So the mechanism was never a method ij1 has and this port
+lacks; it was a method this port had written as a constructor, and the fix is a method:
+
+| AWT | here |
+| --- | --- |
+| `Frame.setMenuBar(mbar)` | `MainWindow.set_menu_bar(bar)` |
+| `if (ij!=null) { ij.setMenuBar(mbar); }` (`Menus.java:270-273`) | `if _menu_bar_peer is not None: _menu_bar_peer.set_menu_bar(_mbar)`, the last statement of `menus.add_menu_bar` |
+| `Menus.updateImageJMenus()` (`:1705-1714`) | `menus.update_imagej_menus()`, six statements and no machinery |
+
+**This is the second time in two tickets that a `Menus`-shaped refusal turned out to be about
+where a statement lives rather than whether it exists.** #515's was *"the gap is neither the
+class nor the method but the moment"*; this one is *the gap is neither the class nor the
+method but the enclosing scope*. The pair is worth re-reading before a third one is priced.
+
+### `ij!=null` and `_menu_bar_peer is not None` are not the same question, and #515 declared it
+
+§1's second divergence says PyFiji peers *after* the walk where ij1 peers inside
+`addMenuBar`, and calls the difference observable only to a mechanism that adds a row and
+then reads the widget back. That is still true and it is now **load-bearing**: the first
+build reaches `:270` with no peer and the guard is false, so nothing happens and
+`_build_menus` does the adoption explicitly one line later; every *later* build reaches `:270`
+with a peer and adopts. The same `None` that made the divergence harmless is what makes the
+rebuild work.
+
+### The invariant §1 states is one statement narrower than it reads
+
+*"`showing` asks identity, and that is load-bearing rather than tidy"* is unchanged, but the
+sentence under it — *"`Menus.updateImageJMenus` constructs a different `MenuBar`, so every
+`add` inside a rebuild is model-only"* — was true of every statement **except the last one**.
+The model-only window is `:100` to `:269`; `:270-273` ends it. `tests/test_live_menu_bar.py`
+asserts both halves of that one statement now, with a `Menu` built by hand to stand for the
+mid-build state, because calling `add_menu_bar` to look at it would run past the thing being
+looked at.
+
+### What a rebuild loses, and it is Fiji's answer rather than a decision
+
+§3's *What `Refresh Menus` owes now* list ends by asking for a ruling on which of
+`_build_menus`' eight mechanisms re-run.
+**It is not a ruling: it is a measurement, and `docs/wayfinder/menu-census.mr.a.tsv` has it.**
+`updateImageJMenus` calls none of them, and Fiji's own answer is `cmds 917>812`,
+`menubar 8/108/1144 > 8/95/1018` — 105 commands and 126 leaves gone until the next restart,
+with the `Window` menu no longer listing windows that are on screen. So `update_imagej_menus`
+calls none of them either, and the test asserts the *membership* rather than those two
+numbers: a bridge row goes, `File ▸ Quit` stays, and the count falls. PyFiji's install tier
+decides the figures and nothing portable decides them.
+
+### The defect this found, and it was one line of a reset block
+
+`menus.reset_menu_bar` is `addMenuBar`'s `:99-107`, and it carried one line that is not in
+that block: `popup = None`. Its stated reason was *"in ij1 that cannot be observed —
+`addMenuBar` is called again only by `Help ▸ Refresh Menus`, which is `ImageJ_Updater` and
+then does install the popup again."*
+
+**The second half is false**, and the row that made it checkable is the row that was waiting
+on the file. `Menus.installPopupMenu` (`:1189`) is the only writer of `popup` and
+`grep -rn installPopupMenu ij/` gives it exactly one caller, `ImageJ.java:164`.
+`updateImageJMenus` does not call it. What refills the popup across a rebuild is
+`installStartupMacroSet` reaching `MacroInstaller.installPopupMenu` (`:306`), whose first
+statement is `if (popup==null) return` (`:311-312`) — so a nulled field would have made a
+PyFiji `Refresh Menus` destroy the popup where Fiji's keeps the object and refills it.
+`menu-census.mr.a.tsv`'s `popup` term is the reading: 25 rows → 13 on the specimen whose
+toolset had replaced it.
+
+The process-hygiene half of the old reason is real and is now `menus.reset_popup_menu`, which
+`tests/conftest.py` calls and nothing in `src/` does. **A reset that models a fresh JVM and a
+reset that models ij1's own `:99-107` are two resets**, and they had been one since #68.
+
+### `Install... ` re-files a third time, onto something that is not a method
+
+`PluginInstaller.java:86` has been this row's refusal statement since #339 and has survived
+four readings of what is in front of it: `ij.io.SaveDialog`, then `a menu bar that gains a
+row after the build`, then `a menu bar rebuilt and replaced after the build`, and now **`a
+plugins directory PyFiji may write into`**.
+
+That last one is the first `MECHANISM_NAMES` entry whose subject is a decision. With `:97`
+built, every statement of `install` has a counterpart here — `ij1/save_dialog.py` is `:86`'s
+subject, `menus.plugins_path` is the read it takes as an argument, `save_plugin` is `:93`,
+`menus.update_imagej_menus` is `:97` — so nothing is absent. What stops the row is that a
+faithful `Install... ` writes a file into the **measured install's** `plugins/` folder, and:
+
+* [ADR 0017](../adr/0017-install-tiers.md) is *read* the install. It has no clause about
+  writing into one.
+* [ADR 0020](../adr/0020-python-plugin-contract.md) says where PyFiji's own plugin rows come
+  from, not where an installed file lands.
+* `tools/write_census.py` exists because a write PyFiji makes is a thing somebody has to have
+  decided, and it records this class as one whose single row **does not reach a write** —
+  because the harness drives it with `path=<tmp>/o.tif` and `.tif` fails `validExtension`
+  three statements into `run`.
+
+So the refusal stays at `:86`, the two directory arms stay above their `mkdir` — which is
+itself a write under the same folder, and so on the far side of the same question — and
+#529's issue is where the ruling is asked for. Left to the human, with the row refusing by
+name, which is `Remove Shortcut...`' shape in §4 one mechanism over.
 
 ## 4. `Remove Shortcut...` stays, and the persistence question is stated rather than taken
 

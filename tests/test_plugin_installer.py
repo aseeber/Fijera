@@ -129,8 +129,7 @@ def test_the_row_refuses_by_a_mechanism_the_survey_declares_and_is_the_registrys
     sentence = plugin_installer.MENU_GAPS[LABEL]
     assert executer.MECHANISM_GAPS[LABEL] is sentence
     assert sentence is plugin_installer.NOT_TRANSCRIBED_SENTENCE
-    assert cs.mechanism_named(sentence) == ("a menu bar rebuilt and replaced "
-                                            "after the build")
+    assert cs.mechanism_named(sentence) == "a plugins directory PyFiji may write into"
 
 
 def test_the_sentence_names_exactly_one_declared_mechanism_and_it_is_the_one_behind_it():
@@ -153,14 +152,29 @@ def test_the_sentence_names_exactly_one_declared_mechanism_and_it_is_the_one_beh
     two rows that did reach it, so the half `:97` is on got spelled on its own. Three
     tickets have now re-read this row's refusal and none of them has moved the statement it
     refuses at, which is `:86` and has been since #339.
+
+    **And a third time at [#529](https://github.com/aseeber/PyFiji/issues/529), which is the
+    one that changed what kind of thing is in front of the row.** That ticket built `:97`, so
+    every statement of `install` now has a counterpart here — the chooser, the read, the
+    write and the rebuild. What stops the row is no longer an absence at all: it is whether
+    PyFiji may write into the measured install's `plugins/` folder, which no ADR says. Four
+    tickets, four accounts of what is in front of `:86`, and `:86` every time.
+
+    The assertion is still a whole list and still exactly one name, because the hazard it was
+    written for is unchanged: a sentence that matched two patterns would file this row under
+    whichever came first.
     """
     sentence = plugin_installer.NOT_TRANSCRIBED_SENTENCE
     matched = [name for name, pattern in cs.MECHANISM_NAMES
                if cs.re.search(pattern, sentence)]
-    assert matched == ["a menu bar rebuilt and replaced after the build"], matched
-    assert "Menus.getPlugInsPath()" in sentence, (
-        "the argument is the gap, and a reader who came for it should not have to open the "
-        "module to find out which half of :86 is missing")
+    assert matched == ["a plugins directory PyFiji may write into"], matched
+    assert "PluginInstaller.java:64, :73 and :86" in sentence, (
+        "the three reads are the gap, and a reader who came for it should not have to open "
+        "the module to find out which statement of :86 is missing")
+    # The other two arms say the same thing in their own words, and the point of asserting
+    # both is that `install` raises two different sentences at two different statements.
+    assert (cs.mechanism_named(plugin_installer.DIRECTORY_ARM_SENTENCE)
+            == "a plugins directory PyFiji may write into")
 
 
 def test_the_row_one_trailing_space_away_belongs_to_another_class():
