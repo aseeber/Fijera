@@ -1373,7 +1373,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
-        "Comm" + "ands",
+        # **`Comm` + `ands` LEFT with
+        # [#535](https://github.com/aseeber/PyFiji/issues/535)**, with `Chan` + `nels` below,
+        # and the pair is the first time two entries have left this set on one commit for the
+        # same reason — both sentences deleted because both rows run. **It is also the entry
+        # whose departure settles what the fourth shape was measuring.** This name arrived as
+        # the fourth *shape*, a capitalised word a window title and **two** ij1 classes share,
+        # and the docstring's §`Commands` paragraph records that `rt.show("Commands")` at
+        # `Hotkeys.java:136` reaches it as well. That second reader is still in the tree, so a
+        # set keyed on *"the bare name appears outside a filename"* would have kept this entry
+        # — and `claim_audit` drops it, because the four `ij.plugin.frame.Commands` sentences
+        # that put it here are gone and `Hotkeys`' is a quoted string the tool resolves
+        # offline. The shape was never *"a word two classes share"*; it was *"a word a
+        # **refusal** needs outside a filename"*, and only a landing that removed one of the
+        # two readers could tell those apart.
+
         # **`Menus.` + `installPlugin` LEFT with
         # [#515](https://github.com/aseeber/PyFiji/issues/515)**, and it is the one
         # departure in this set whose *presence here was the point of the mechanism it
@@ -1650,7 +1664,19 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # difference between a member and a non-member here is whether ij1's class name
         # also happens to be a word the sentence needs outside a filename, which is the
         # fourth shape's boundary drawn by three sentences written on one commit.
-        "Chan" + "nels", "Lut" + "Viewer",
+        #
+        # **`Chan` + `nels` LEFT with [#535](https://github.com/aseeber/PyFiji/issues/535)**,
+        # and it is the cleanest departure of the fourth shape this set has had: the sentence
+        # that carried it was deleted because the row runs, so the name goes with the claim
+        # rather than being sharpened out of a claim that stayed. The contrast the paragraph
+        # above drew now reads one way further — of #335's three refusals, the one that never
+        # entered this set (`Color Picker...`) and the one that entered it (`Channels Tool...`)
+        # have both since been built, and `Lut` + `Viewer` is the only one of the three still
+        # refusing. So the boundary this set drew between the three had nothing to do with
+        # which would land first, which is the right answer and worth having confirmed: a
+        # residue entry is a statement about **where a name sits in a sentence** and never
+        # about how far the row is from running.
+        "Lut" + "Viewer",
         # #340's four -- see the docstring. Three are the refusing class's own method
         # and the fourth is the mechanism's factory, which is the first entry here that
         # is a method of a class **neither** refusing nor missing: `ij.gui.GUI` is built

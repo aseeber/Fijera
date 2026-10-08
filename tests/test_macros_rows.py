@@ -282,9 +282,16 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # landings bracket the signature from both sides within three tickets: a label that
     # arrived with a `super(` departs with one, and a label that arrived without one departs
     # without one. That is now four departures, two of each, and not one of them crossed.
-    assert len(on_entry) == 19
+    #
+    # **19 -> 17 and 10 -> 8 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, and
+    # **both departures are `at_super` members** — `super("Channels")` and `super("Commands")`,
+    # one from each sibling frame class. So the ratio tightens again, 19/10 to 17/8, and the
+    # signature holds for a **sixth** departure: every label that arrived at a `super(` has
+    # left at one, and every label that arrived without one has left without one. Six for six
+    # across five tickets, and this is the first ticket to contribute two on the same side.
+    assert len(on_entry) == 17
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 10
+    assert len(at_super) == 8
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -1140,7 +1147,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `recordShowAll` flag they gate. An eleventh kind of module, then: one whose recorder
     # sentences are about a **flag** rather than a call, because two of the three decline a
     # statement whose whole purpose is to decide whether a later `record` fires.
-    assert (recorder_hits, total) == (65, 269)
+    #
+    # **66 of 271 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, and the split is
+    # the entry above's **inverted**. There, a window and its model moved the two terms
+    # separately; here the denominator gains **two** files — `src/pyfiji/ui/channels.py` and
+    # `src/pyfiji/ui/frame_commands.py`, both windows, neither naming the recorder — while the
+    # numerator gains **one**, and the one is `src/pyfiji/ij1/channels.py`, a module that has
+    # been in the denominator since #335 and said nothing about the recorder until its row ran.
+    #
+    # So a landing of two rows moves the numerator by one, and *which* of the two is the
+    # finding: `Channels.itemStateChanged` is twenty-one `Recorder` lines (`:228-248` and
+    # `:256-272`), every one of them below a statement the port now reaches, where
+    # `Commands.java` has no `Recorder` call anywhere in its 192 lines. **Two sibling window
+    # classes in one package, and only one of them records** — which is ij1's own division
+    # between a window that changes an image and a window that runs other rows.
+    assert (recorder_hits, total) == (66, 271)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1270,7 +1291,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # does not have an interpreter and never reaches either statement; what it has is a
     # transcription honest enough to say which two lines it is not running and why they
     # cannot fire here.
-    assert interpreter_hits == 42
+    #
+    # **42 -> 43 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, and the arrival
+    # is `src/pyfiji/ij1/channels.py` — the **same file** that moved `recorder_hits` one
+    # paragraph up, naming both absences on the same landing for the same reason. Its two
+    # interpreter statements are `:128` and `:130`'s `IJ.runMacro` arms, reached from the list
+    # this row's sibling opens, and `:225`'s `IJ.runMacroFile("ij.jar:InvertAllLuts", null)`,
+    # which is a macro **inside the jar**.
+    #
+    # That last one is a kind of interpreter mention this pin has not had: not a script a user
+    # wrote, but one ij1 ships and calls on its own behalf to keep a composite's LUTs the right
+    # way round. `needs_lut_inversion` is the condition, built and graded over all sixteen
+    # combinations, and the arm it guards is the only statement under it that refuses — so the
+    # module names the interpreter while having transcribed everything about the decision to
+    # invoke it.
+    assert interpreter_hits == 43
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1483,7 +1518,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # so that `delete` skips its confirmation dialog. That is a flag the class sets on itself,
     # not a question about a running interpreter, so a module with two macro-shaped fields and
     # four recorder sentences still owes `ij.macro.Interpreter` nothing.
-    assert (before, before_interp) == (55, 37)
+    #
+    # **`before` 55 -> 56 and `before_interp` 37 -> 38 with
+    # [#535](https://github.com/aseeber/PyFiji/issues/535)**, so the gap holds at 18 and
+    # `before_interp`'s five-ticket run ends. **Both terms move on one file**, `ij1/channels.py`,
+    # which is the first module in either tally to arrive in both on the same landing — and the
+    # #510 reading survives it, because the two sentences are about different things rather
+    # than one thing counted twice: the recorder one declines twenty-one `Recorder` lines that
+    # would fire *after* a mode change, and the interpreter one declines a macro **ij1 ships in
+    # its own jar** (`:225`) plus two `IJ.runMacro` list entries. A module can owe both without
+    # the two being the same debt, which is the thing this pair of counts exists to show and
+    # had never had a single-file instance of.
+    assert (before, before_interp) == (56, 38)
     assert recorder_hits > interpreter_hits
 
 

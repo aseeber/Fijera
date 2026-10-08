@@ -58,7 +58,15 @@ ROWS = {r["label"]: r for r in cs.effects()}
 OWNED = {
     "Split Channels": (channel_splitter, "runs"),                 # color01
     "Arrange Channels...": (channel_arranger, "runs"),            # color03
-    "Channels Tool...": (channels, "refuses"),                    # color05
+    # **`refuses` -> `runs` with [#535](https://github.com/aseeber/PyFiji/issues/535)**, which
+    # writes the `PlugInDialog` subclass body #499 left. The sentence §6 used to read the
+    # difference between these two rows by — *"what hangs in this window is 326
+    # `ImageProcessor` calls and what hangs in that one is a `GridBagLayout` sized by a
+    # `CompositeImage`"* — turns out to have been **wrong about this row**: the sizing is
+    # `getNChannels()`, which this port has had since #71, and the one thing the window was
+    # hiding is `CompositeImage.getActiveChannels`, which gates a checkbox arm and not a
+    # window. So the two rows differed by a ticket rather than by a kind of thing.
+    "Channels Tool...": (channels, "runs"),                       # color05
     "Stack to RGB": (rgb_stack_converter, "runs"),                # color07
     "Show LUT": (lut_viewer, "refuses"),                          # color09
     # **`refuses` -> `runs` with [#499](https://github.com/aseeber/PyFiji/issues/499)**,
@@ -448,10 +456,15 @@ def test_the_two_refusals_name_two_mechanisms_and_exactly_one_is_new():
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_m, outcome) in OWNED.items() if outcome == "refuses"}
     assert named == {
-        "Channels Tool...": "a non-image top-level window",
         "Show LUT": "java.awt.Graphics2D's own rasterisation",
     }
-    assert len(set(named.values())) == 2
+    # **One refusal and one mechanism as of #535**, which built `Channels Tool...`' window.
+    # The vocabulary did not move in either direction, and that is this table's third reading
+    # of the same fact from a third angle: #499's departure shared its name with a label that
+    # stayed, #535's departure *was* that label, and the name survives both because fifteen
+    # other rows across the tree still wait on it. A table that tracked the vocabulary by its
+    # own six rows would have retired the name twice and been wrong twice.
+    assert len(set(named.values())) == 1
 
 
 def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree():
@@ -479,28 +492,40 @@ def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree
     assert name not in mr.NARROW
 
 
-def test_the_two_window_rows_are_plug_in_dialogs_and_only_one_still_says_so():
-    """Both rows stop at `super(...)`, which is `ij.plugin.frame.PlugInDialog`'s constructor
-    — the site `a non-image top-level window` has named since #321.
+def test_the_two_window_rows_are_plug_in_dialogs_and_neither_says_so_any_more():
+    """Both rows stopped at `super(...)`, which is `ij.plugin.frame.PlugInDialog`'s
+    constructor — the site `a non-image top-level window` named from #321 to #535.
 
     The window titles are asserted beside them because they are the half a census joining
     rows to windows on the *label* would get wrong: one row draws `Channels Tool...` and
     opens `Channels`, and the other draws `Color Picker...` and opens `CP`. **Both halves
-    survive [#499](https://github.com/aseeber/PyFiji/issues/499)**, which is why the title
-    assertions are outside the refusal loop: a built row's window title is still the thing
-    the census would get wrong, and now it is a title a test can watch arrive —
-    `tests/test_plug_in_dialog.py` is where the committed cell is reproduced.
+    survive [#499](https://github.com/aseeber/PyFiji/issues/499)** and
+    [#535](https://github.com/aseeber/PyFiji/issues/535), which is why the title assertions
+    were outside the refusal loop before either landed: a built row's window title is still
+    the thing the census would get wrong, and it is now a title a test can watch arrive for
+    both of them.
 
-    What #499 moved is which of the two sentences exists. `channels` still refuses at its own
-    `super("Channels")`; `color_picker` has no `NOT_TRANSCRIBED_SENTENCE` at all, and the
-    assertion that it has none is the shape this file uses for a departure — a `getattr`
-    probe rather than an absence nobody looks for.
+    **The sentence this test was named for is gone from both modules**, and the `getattr`
+    probe is the shape this file uses for a departure — an absence somebody looks for rather
+    than one nobody does. #499 made that probe apply to one of the two and #535 makes it
+    apply to both, so the assertion is now symmetric and the method name says so.
+
+    What is left of `Channels Tool...`' refusal is `ACTIVE_CHANNELS_SENTENCE`, which is not
+    the same kind of thing and is asserted as such: it names a `CompositeImage` method, it
+    does **not** name a window, and it is not an `executer.MECHANISM_GAPS` entry because the
+    row runs. A sentence that moved from a row's door to one arm of one checkbox is the whole
+    of what this ticket found here.
     """
-    assert "ij.plugin.frame.PlugInDialog" in channels.NOT_TRANSCRIBED_SENTENCE
-    with pytest.raises(NotTranscribed, match="non-image top-level window"):
-        channels.Channels().run("")
-    assert getattr(color_picker, "NOT_TRANSCRIBED_SENTENCE", None) is None, (
-        "the row runs, so the sentence is gone rather than left standing and unread")
+    for module in (channels, color_picker):
+        assert getattr(module, "NOT_TRANSCRIBED_SENTENCE", None) is None, (
+            "the row runs, so the sentence is gone rather than left standing and unread")
+    assert "Channels Tool..." not in executer.MECHANISM_GAPS
+
+    assert "CompositeImage.getActiveChannels" in channels.ACTIVE_CHANNELS_SENTENCE
+    assert "PlugInDialog" not in channels.ACTIVE_CHANNELS_SENTENCE, (
+        "the window is built; what is left is a render cache ADR 0007 declines")
+    with pytest.raises(NotTranscribed, match="getActiveChannels"):
+        channels._refuse(channels.ACTIVE_CHANNELS_SENTENCE)
 
     assert channels.WINDOW_TITLE == "Channels"
     assert color_picker.WINDOW_TITLE == "CP"
@@ -510,7 +535,7 @@ def test_the_two_window_rows_are_plug_in_dialogs_and_only_one_still_says_so():
             assert cell["wins"].endswith(f"|{title}")
 
 
-@pytest.mark.parametrize("label", ["Channels Tool...", "Show LUT"])
+@pytest.mark.parametrize("label", ["Show LUT"])
 def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
     """The class door and the row door, one string apart — `gel_analyzer._refuse`'s
     contract. A module whose class raised a different sentence from its `MENU_GAPS` entry

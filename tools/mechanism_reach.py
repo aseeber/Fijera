@@ -1643,6 +1643,22 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.gui.ShapeRoi": frozenset({
         ("ij.gui.ShapeRoi", "<init>"),                        # ShapeRoi.java:91,100
     }),
+    # **`"CompositeImage.getActiveChannels"` was written here by
+    # [#535](https://github.com/aseeber/PyFiji/issues/535) and removed before it landed**,
+    # with its `command_survey.MECHANISM_NAMES` entry and for that entry's reason: the
+    # absence is an arm of a row that **runs**, so no label names it, and `check`'s
+    # `vocabulary` clause binds this table to that one in both directions. A site set for a
+    # mechanism with no mechanism entry is the orphan half of that clause.
+    #
+    # The site it would have had was a good one -- `("ij.CompositeImage",
+    # "getActiveChannels")`, declared at `CompositeImage.java:513-515`, an ij1 node with a
+    # real body needing none of the apologies `java.awt.print.PrinterJob` carries -- which is
+    # the thing worth recording. **A site can satisfy #290's rule and still not be owed one**,
+    # because #290 asks whether a declared name has somewhere in ij1 to point at and never
+    # whether the name should have been declared. That is the second time this file has found
+    # the quality of a node to be independent of whether the entry belonged (the
+    # `MultiLineLabel` retirement above is the first, from the other direction: a perfect node
+    # on an entry that was wrong about which arm the row took).
 }
 
 #: The mechanisms the **graph itself** pins to a single row, so that no boundary and no

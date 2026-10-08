@@ -1941,6 +1941,34 @@ MECHANISM_NAMES = (
     # site is the mechanism rather than a stand-in for it, which is the half of #290's
     # ruling the retired entry could never satisfy.
     ("Toolbar.repaintTool", r"Toolbar\.repaintTool"),
+    # **`CompositeImage.getActiveChannels` was written into this table by
+    # [#535](https://github.com/aseeber/PyFiji/issues/535) and taken out again before it
+    # landed**, and the reason is a rule this table had never had to state, because no ticket
+    # before it had tried to add a name on a commit that made the naming row *run*:
+    #
+    #     ("CompositeImage.getActiveChannels", r"CompositeImage\.getActiveChannels")
+    #
+    # #535 built `Channels Tool...`' window and found that what was left was not the checkbox
+    # column its old refusal sentence named -- `:83`'s `getNChannels()` has been here since
+    # #71, so the column is as long as Fiji's -- but the array the boxes are *synced from*
+    # (`CompositeImage.java:513-515`), a render cache ADR 0007 declines. That absence is real
+    # and is named in `ij1/channels.ACTIVE_CHANNELS_SENTENCE`. It is **not a mechanism**, and
+    # the distinction is what this comment is for.
+    #
+    # **This vocabulary is keyed on labels that refuse.** `live_refusals()` is the population,
+    # `report_mechanism_queue` ranks it, and `one label here is one label that runs the day
+    # that mechanism lands` is the entry's whole meaning. `Channels Tool...` runs, so it
+    # contributes no label; an entry here would have had a count of **zero** and would have
+    # been invisible to the queue it is vocabulary for -- which is precisely the condition
+    # `GridBagLayout's column-growth pass` and `ij.gui.MultiLineLabel` were *retired* under,
+    # *no live refusal names it any more*. Adding one in that state would have been those two
+    # retirements run backwards.
+    #
+    # What tracks it instead is `tools/silent_arms.py`'s `ROW_EXPOSURE`, which exists for
+    # exactly this shape: an absence inside a row that runs. `ij1/roi_manager.BUTTON_REFUSALS`
+    # is the idiom at the same tier and names no mechanism either, for the same reason and
+    # with the same five sentences. So the rule is: **a mechanism name is bought by a label,
+    # and an arm of a built row has no label to pay with.**
 )
 
 

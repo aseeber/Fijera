@@ -900,7 +900,32 @@ DECLINES = (
 #: (`tests/test_menus.py`'s `TICKETS`), and at this band's mean that is roughly 12.3 MB and
 #: **+27%** on today's tree — but the mean is doing less work than it was, because the
 #: population has visibly split in two again.
-TRACKED_BYTES = 46_204_619
+#: **46,204,619 -> 48,523,574 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, a
+#: band of **2,318,955 bytes (2.21 MiB) over nine landings**, and the attribution the ratchet
+#: asks for is that **#535 crossed it and did not cause it**. Measured by stashing this
+#: ticket's whole diff (`git stash push -u -- src tests tools docs`) and re-running
+#: `tools/tracked_size.py --check` against the base commit: a891a58 reads **48,363,303** and
+#: 4.7% drift, *inside* the tolerance, and this landing adds **160,271** to make it 5.0% and
+#: fire. So 93% of the band predates the commit that reports it — which is the cumulative
+#: design working as its docstring says, and is why the thing owed is a re-measurement rather
+#: than a justification.
+#:
+#: **The per-landing figure is 258 KB and the spread widens again, to 12.0 to one** — 61,826 at
+#: the bottom and 740,137 at the top. #535 is the new bottom and it is a *third* shape, not the
+#: band above's two: it brings no new reference table (so not the seven-oracle group) and it is
+#: not a re-reading either (#511's and #508's group), because it **built two windows and 79
+#: tests**. What makes it the smallest landing this ledger has recorded is that its whole
+#: product is Python and prose — two `ui/` modules, one test file, and corrections to ledgers
+#: that were already here — against a mechanism that had been priced, by the entry two bands up,
+#: as the kind of thing that costs a reference.
+#:
+#: So the separating term is narrower than *whether the ticket brings its own oracle*. It is
+#: **whether the ticket needs a new oracle**, and #535 did not: `command-effects.tsv:170` and
+#: `:391` were committed in #43 and both rows were graded against cells that had been sitting
+#: there for four hundred tickets. A landing can pay the queue's largest entry twice over and
+#: cost this number less than a ticket that built nothing, which is the first entry here where
+#: bytes and queue movement point in opposite directions.
+TRACKED_BYTES = 48_523_574
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

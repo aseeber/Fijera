@@ -3151,12 +3151,25 @@ FFT_ROWS = (len(fft.MENU_ROWS) + len(getattr(fft, "MENU_GAPS", {})))
 #: **Four of the seven gaps name the same mechanism**, a non-image top-level window, which is
 #: why a submenu of eight unrelated classes cost the mechanism vocabulary one name.
 #: `tests/test_utilities_rows.py` is where that tally is asserted; here it is only the count.
+#:
+#: **#321's prediction paid out at [#535](https://github.com/aseeber/PyFiji/issues/535)**, and
+#: it is the arrangement's **second** payout after #331's at #510 one term down. The sixth
+#: term is now `frame_commands.MENU_ROWS` — `Commands...` runs — and the total does not move,
+#: which is exactly what *"one of these modules moves a label from `MENU_GAPS` to `MENU_ROWS`
+#: and this total is expected not to move"* said would happen. The `runs` addition below goes
+#: 1 -> 2 in the same commit, so the split moves and the sum does not.
+#:
+#: The two payouts differ in one way worth keeping. #331's prediction named *which* modules
+#: would move and was half wrong — `file_info_virtual_stack` re-filed instead of running —
+#: where this one named none and so could not be. A prediction about an invariant is cheaper
+#: to be right about than a prediction about a population, and only the second kind teaches
+#: anything when it fails.
 UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
                       + len(thread_lister.MENU_GAPS)
                       + len(event_listener.MENU_GAPS)
                       + len(benchmark.MENU_GAPS)
                       + len(control_panel.MENU_GAPS)
-                      + len(frame_commands.MENU_GAPS)
+                      + len(frame_commands.MENU_ROWS)
                       + len(memory_monitor.MENU_GAPS)
                       + len(command_finder.MENU_ROWS))
 
@@ -3232,18 +3245,30 @@ IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
 #: constants was written in two pieces to make visible. The prediction was right about the
 #: shape and wrong about the row, which is the ordinary way a prediction about a queue is
 #: right: it knew that *one* of the three gaps would move first and had no way to know which.
+#:
+#: **Four onto `runs` became five with [#535](https://github.com/aseeber/PyFiji/issues/535)**,
+#: and the prediction three paragraphs up is still waiting. It named `lut_viewer` and Java2D's
+#: rasterisation; what has moved is `color_picker` and now `channels`, both on
+#: `ij.plugin.frame.PlugInDialog`. So the prediction has been right about the shape and wrong
+#: about the row **twice**, and the second time is the sharper evidence: after #499 there were
+#: two gaps left and it was a coin toss, and the coin came down on the same mechanism again.
+#: What the queue knew and the prediction did not is that the two `PlugInDialog` rows were one
+#: ticket's worth of work and `Show LUT` is a rasteriser — a prediction keyed on *which gap
+#: looks smallest* loses to one keyed on *which gaps share a wall*.
 IMAGE_COLOR_ROWS_335 = (len(channel_splitter.MENU_ROWS)
                         + len(channel_arranger.MENU_ROWS)
                         + len(rgb_stack_converter.MENU_ROWS)
-                        + len(channels.MENU_GAPS)
+                        + len(channels.MENU_ROWS)
                         + len(color_picker.MENU_ROWS)
                         + len(lut_viewer.MENU_GAPS))
 
-#: The **four** of those six that run, spelled as the same four `len()`s so that a label
-#: moving out of a gap changes this and not `IMAGE_COLOR_ROWS_335`. Three until #499.
+#: The **five** of those six that run, spelled as the same five `len()`s so that a label
+#: moving out of a gap changes this and not `IMAGE_COLOR_ROWS_335`. Three until #499, four
+#: until #535.
 IMAGE_COLOR_ROWS_335_RUN = (len(channel_splitter.MENU_ROWS)
                             + len(channel_arranger.MENU_ROWS)
                             + len(rgb_stack_converter.MENU_ROWS)
+                            + len(channels.MENU_ROWS)
                             + len(color_picker.MENU_ROWS))
 
 #: `Process ▸ Batch`'s four rows, [#340](https://github.com/aseeber/PyFiji/issues/340) — the
@@ -6523,6 +6548,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `executer.MECHANISM_GAPS`' docstring calls the sentence that
                                # is *"true and useless"*.
                                + len(command_finder.MENU_ROWS)
+                               # **`+ len(frame_commands.MENU_ROWS)` as of
+                               # [#535](https://github.com/aseeber/PyFiji/issues/535)**, the
+                               # **second** of #321's eight to run — and the one the paragraph
+                               # above was the control for. `command_finder`'s term needed
+                               # nothing built; this one needed a `PlugInFrame` subclass body,
+                               # a list and a button, so the two together are the submenu's
+                               # cheapest row and its first real one. `UTILITIES_ROWS_321`
+                               # above is unmoved at eight across both, which is that
+                               # constant's own prediction paying out for the first time.
+                               + len(frame_commands.MENU_ROWS)
                                # tenth**, on the shortest tuple this arithmetic has: #358's
                                # one row runs, `contrast_enhancer.BUILT_LABELS` is the whole
                                # of its `MENU_ROWS`, it declares no `MENU_GAPS` and
@@ -8847,7 +8882,20 @@ BACKLOG_GROUPS = 39
 #: throwaway `tests/test_zz_*.py` that rebuilds the window and prints the three figures,
 #: because `backlog_rows` answers differently outside pytest — the fixtures are what leave
 #: `executer.COMMANDS` registered.
-BACKLOG_ROWS = 115
+#: **115 -> 113 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, two rows out of
+#: two different submenus — `Image > Color` and `Plugins > Utilities` — and the question the
+#: three pins answer together is whether either key empties. Neither does:
+#: `Image > Color @ invariant` keeps `Show LUT` and `Plugins > Utilities @ invariant` keeps
+#: five of its eight, so `BACKLOG_GROUPS` and `TICKETS` both hold for the **second consecutive
+#: landing**, which they had never done before #537.
+#:
+#: Two consecutive holds is the first evidence that #537's entry above read the cause right.
+#: It said depth decides whether a landing shows in three pins or in one; this landing is two
+#: rows where that was three, out of submenus of six and eight where those were of four, and
+#: the pins behave the same. So the thing that keeps a group alive is **how many rows the key
+#: had**, not how many the ticket took — and a reader watching `BACKLOG_ROWS` alone would have
+#: seen two identical-looking falls that differ by one row and by nothing else.
+BACKLOG_ROWS = 113
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -434,7 +434,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # size of the landing would be short by two, which is the arithmetic
     # `test_exactly_one_declared_mechanism_is_itself_a_menu_rows_backing_class` below was
     # written to make visible and has now had to make.
-    assert ranked[MECHANISM] == 19
+    #
+    # **19 -> 17 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, and the line
+    # goes back to making its original claim: neither `Channels Tool...` nor `Commands...` is
+    # one of this submenu's three, so the entry moves where these rows are not for the
+    # fourteenth reading and the thirteenth of that kind. #537 remains the single exception,
+    # which is the useful shape — a claim that had been true twelve times, false once for a
+    # reason its own wording had anticipated, and true again.
+    assert ranked[MECHANISM] == 17
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which
