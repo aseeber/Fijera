@@ -56,7 +56,7 @@ reason `ij1/roi_manager.POPUP_ITEMS` gives: the popup is a widget `showWindow:15
 window that did not make it would be a different window from Fiji's by one menu, and a user
 who opens it and is told *which* statement is missing has learned something a greyed-out
 button cannot tell them. `mousePressed:2705-2709` shows it on a right-click anywhere in the
-frame and `actionPerformed:243-246` shows it under the `More »` button; both are here.
+frame and `actionPerformed:245-248` shows it under the `More »` button; both are here.
 """
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QListWidget,

@@ -2401,7 +2401,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # same one #316's paragraph above states: a row that stops **at** the
                        # superclass's call names the class without a number, and only a row
                        # stopping **inside** it gives it a line.
-                       "Fitter.java", "RoiManager.java", "SyncWindows.java",
+                       #
+                       # **`RoiManager.java` left with
+                       # [#537](https://github.com/aseeber/PyFiji/issues/537)**, and it is the
+                       # first departure from this set where the sentence that cited the file
+                       # was the refusing class's **own** `super(title)` note. All three of
+                       # #329's arrivals were that shape; one of the three has now been paid,
+                       # and what paid it is the class being built rather than the citation
+                       # being re-pointed, so the file leaves without any other sentence
+                       # changing. The two that remain — `Fitter.java` and `SyncWindows.java`
+                       # — are the same shape still waiting, which is what makes this a
+                       # measurement of the shape rather than of the ticket: three files
+                       # arrived together on one argument and they do not leave together.
+                       "Fitter.java", "SyncWindows.java",
                        # **Forty-three as of
                        # [#320](https://github.com/aseeber/PyFiji/issues/320)**, whose
                        # three rows add **two** — one per refusal, and both the refusing

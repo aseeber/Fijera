@@ -693,7 +693,38 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the two mechanisms **identically**, `partial` and `sealed` separated them by 3 rows and 2,
 #: and `name` separated them by 323 — because no row-backing class in ij1 writes the word
 #: `NonBlockingGenericDialog` at all. Three tickets, three different sensitive readings.
-DIGEST = "aaff56aa64ad45f19c7ed2eb193e9bcab1f9b5029b72eef6739bd30f1e53fddd"
+#:
+#: **[#537](https://github.com/aseeber/PyFiji/issues/537) is the second departure with no
+#: arrival and the first move of this asset where a reading moves for *every entry at once*.**
+#: `ij.plugin.frame.RoiManager` retires — built, with all three of its labels running — so the
+#: file goes 204 data rows to 198 and `git diff --numstat` reads `25 31`: six deletions and
+#: **twenty-five rewritten lines, every one of them a `sealed` row**.
+#:
+#: The entry's own six readings, for the record, were `name 137/285`, `class 422/0`,
+#: `method 422/0`, `guarded 421/1`, `partial 397/25`, `sealed 330/92`. The fourth disagreement
+#: in four tickets about which reading is sensitive is that **this time none of them is**: the
+#: retired entry's `class`, `method`, `guarded` and `partial` are the vocabulary's own
+#: unremarkable middle, and `name` at 137 only says that 137 row-backing classes in ij1 write
+#: the word `RoiManager` somewhere — which is a fact about how widely used the manager is and
+#: not about what the two overlay rows needed.
+#:
+#: **What moved instead is `sealed`, by exactly `+2` on 25 of the 33 surviving entries and by
+#: nothing on the other eight**, and the eight are the ones whose `sealed` reach is already
+#: 1, 2 or 3 rows (`ImageJ.quit`, `Menus.uninstallPlugin`, `java.awt.Robot` and five more).
+#: That is what a *port-side* landing looks like in a table of ij1 readings: `sealed` is the
+#: one reading that asks what PyFiji has built, so building a module moves it everywhere the
+#: newly-unsealed rows can walk, and leaves it alone where those rows cannot reach at all.
+#:
+#: **And the two rows that newly reach are not the three this ticket landed.** Derived against
+#: a worktree of the base commit: `Image ▸ Overlay ▸ Hide Overlay` and `Show Overlay`, both of
+#: which already **ran** before this ticket. They move because their arms stopped being a sentence
+#: about `RoiManager.getInstance()` and became a call into `ij1/roi_manager.py`, so the sealed
+#: walk now has somewhere to go from them; `From ROI Manager`, `To ROI Manager` and
+#: `ROI Manager...` were reaching under this reading already. A reading that counts how far a
+#: walk gets moves for the rows that gained a **callee**, not for the rows that gained an
+#: answer — which is the sharpest specimen this ledger has of `sealed` measuring the port and
+#: `name` measuring ij1.
+DIGEST = "54d55086498c9897faaf5fe4d107b2b2de93c7a7837114788628c87af214fb37"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

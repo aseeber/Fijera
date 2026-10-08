@@ -301,3 +301,36 @@ refusing six stop in the same place — §1's *one refusal, three times* was tru
 tier and is not true of the submenu. `Grid...` is the newest of them and the only one whose
 mechanism is a **selection class**; `docs/wayfinder/grid-rows.md` is its account, and its §3 is
 the reason a row that merely refuses is still worth a 5,097-cell reference.
+
+## 9. `ROI Manager...` runs, and the two-step dependency §2 named was paid in one step
+
+[#537](https://github.com/aseeber/PyFiji/issues/537). §2 measured that
+`ij.plugin.frame.RoiManager` was *the one mechanism in the vocabulary that is also a row*, and
+drew the consequence that **two of the queue's entries could not be paid in either order** —
+`a non-image top-level window` first, then the manager. That ordering turned out to be a fact
+about the *vocabulary* rather than about the work: #406 built `ij.plugin.frame.PlugInFrame`,
+which is the whole of what the first entry owed this row, and once that was there the second
+entry was one module and one window. So the dependency was real, it was paid in the order §2
+predicted, and what separated the two payments was the queue's own ranking rather than
+anything either entry required.
+
+**All three labels run.** `Analyze ▸ Tools ▸ ROI Manager...` opens the window;
+`Image ▸ Overlay ▸ To ROI Manager` creates a manager if there is none and hands it the
+overlay; `From ROI Manager` reproduces `command-effects.tsv:239`, which is **ij1's own
+refusal** — the reference's session had no manager open, so `getInstance2()` answered null and
+`OverlayCommands.java:358-361` logged *"ROI Manager is not open"* and aborted the macro. A row
+whose committed cell is an error is graded by reproducing the error, and the *other* arm —
+what a click with the window open does — is graded against a manager the test opens itself.
+
+The mechanism retires from `command_survey.MECHANISM_NAMES`, 34 entries to **33**, so §2's
+first sentence is now false in the only way it could become false: the intersection it
+measured is empty because the one member was built. `a non-image top-level window` loses this
+submenu's second label and keeps nineteen.
+
+**What the manager still refuses is a table rather than a ladder.** Nine of ij1's hundred-odd
+methods are built, and the rest are named at the statement they stop on:
+`roi_manager.BUTTON_REFUSALS` is five of the window's nine buttons, `POPUP_METHODS` splits the
+twenty-four `More »` items into the six that are a method of this class and the eighteen that
+are not, and `_RUN_COMMAND_LADDER` is twenty-two of the thirty verbs `runCommand(String)`
+takes. A reader counting what this window cannot do counts three dicts; `tests/test_roi_manager.py`
+derives every one of those figures rather than restating it.

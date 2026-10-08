@@ -616,16 +616,17 @@ def show():
     on the image, which is a state no committed cell has and a user can make in four clicks.
 
     **The `getOverlay()==null` test at `:283` is kept where `remove`'s `getCanvas()!=null` is
-    not**,
-    and the difference is what each guard asks about: this one asks about the image's own
-    overlay, which PyFiji has entirely, so the branch is a live reading with an absent body --
-    the day a ROI Manager lands it needs no other change here. ~~`remove`'s asks whether a
-    canvas exists in order to reach a field that canvas has not got~~, which was the contrast
-    this sentence was built on and which stopped being a contrast when
+    not**, and the difference is what each guard asks about: this one asks about the image's own
+    overlay, which PyFiji has entirely, so the branch was a live reading with an absent body
+    until the manager landed under it. ~~`remove`'s asks whether a canvas exists in order to
+    reach a field that canvas has not got~~, which was the contrast this sentence was built on
+    and which stopped being a contrast when
     [#526](https://github.com/aseeber/PyFiji/issues/526) gave `ImageCanvas` the field for
     `ImagePlus.flatten`'s sake: `remove:295-297` is transcribed whole now, so **both** guards
-    are live readings with bodies, and the only asymmetry left is that this one's body is
-    still absent.
+    are live readings with bodies. ~~The only asymmetry left is that this one's body is still
+    absent~~ — #537 paid it down to the verb above, so this sentence has watched its own
+    subject go from *no body* to *a body with one statement missing* in two tickets, and what
+    is left of the asymmetry is one string in a ladder.
     """
     imp = IJ.get_image()                                       # :281
     if imp is None:
@@ -674,7 +675,7 @@ def remove():
     RoiManager` is its only other writer and is what `From ROI Manager` and `To ROI Manager`
     refuse on"*~~ was true for eleven tickets and is false as of
     [#537](https://github.com/aseeber/PyFiji/issues/537), which built the manager:
-    `RoiManager._set_overlay:2804` writes the field and `to_roi_manager` below reaches it, so
+    `RoiManager._set_overlay:2805` writes the field and `to_roi_manager` below reaches it, so
     `:297` now clears something a user can have put there. The sentence ended *"the day a
     manager lands, this row needs no change"* and that half held — the statement is the one
     it always was and only its reachability moved.
@@ -1242,7 +1243,7 @@ def _show_flattened(imp):
 
 
 def from_roi_manager():
-    """OverlayCommands.fromRoiManager, OverlayCommands.java:356-368 — `Image > Overlay >
+    """OverlayCommands.fromRoiManager, OverlayCommands.java:354-368 — `Image > Overlay >
     From ROI Manager`.
 
         ImagePlus imp = IJ.getImage();
@@ -1272,21 +1273,21 @@ def from_roi_manager():
     a `MessageDialog` parented on the manager; these are `IJ.error`'s, parented on the main
     window, and ij1 spells them differently here on purpose.
     """
-    imp = IJ.get_image()                                        # :357
+    imp = IJ.get_image()                                        # :355
     if imp is None:
         # `IJ.getImage()` exits the JVM in ij1 where PyFiji answers `None`, so every caller
         # in this module carries this guard; see `toggle`.
         return
-    rm = roi_manager.get_instance2()                            # :358
-    if rm is None:                                              # :359
-        IJ.error("ROI Manager is not open")                     # :360
-        return                                                  # :361
-    rois = rm.get_rois_as_array()                               # :363
-    if len(rois) == 0:                                          # :364
-        IJ.error("ROI Manager is empty")                        # :365
-        return                                                  # :366
-    rm.move_rois_to_overlay(imp)                                # :367
-    imp.delete_roi()                                            # :368
+    rm = roi_manager.get_instance2()                            # :356
+    if rm is None:                                              # :357
+        IJ.error("ROI Manager is not open")                     # :358
+        return                                                  # :359
+    rois = rm.get_rois_as_array()                               # :361
+    if len(rois) == 0:                                          # :362
+        IJ.error("ROI Manager is empty")                        # :363
+        return                                                  # :364
+    rm.move_rois_to_overlay(imp)                                # :366
+    imp.delete_roi()                                            # :367
 
 
 def to_roi_manager():
@@ -1309,7 +1310,7 @@ def to_roi_manager():
 
     `roiman` is the manager's count, so the window went up and took the overlay's one ROI.
     **`img.roi` is the surprise**: nothing in this method touches the selection, and what
-    deletes it is three calls down — `RoiManager.setOverlay:2909`'s `setEditMode(null,true)`
+    deletes it is three calls down — `RoiManager.setOverlay:2912`'s `setEditMode(null,true)`
     reaches `showAll(LABELS)` reaches `imp.deleteRoi()` at `RoiManager.java:2003`. `img.ovl`
     is the last statement here.
 

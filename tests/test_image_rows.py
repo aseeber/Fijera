@@ -492,7 +492,20 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # the strength of their own sentences. `Show Info...`' sentence names eight collaborators
     # and none of them is a file; nothing this ticket built is in its path. Four consecutive
     # falls, three window classes and one pair of methods, and this row has been freed by none.
-    assert len(on_the_window) == 20
+    # **20 -> 19 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the entry's fifth
+    # fall and its smallest: `ij.plugin.frame.RoiManager` is the fifth of the seven window
+    # classes and it had exactly **one** of the entry's labels, `Analyze ▸ Tools ▸ ROI
+    # Manager...`. So this fall is a whole window class's group emptying by one row, where
+    # #495's emptied by nine — the entry's labels are not evenly spread over its classes and
+    # this is the extreme of that.
+    #
+    # **This row is not it**, for the fifth time, and the reason has stopped being worth
+    # re-stating and started being worth counting: five consecutive falls, four window classes
+    # and one pair of methods, and `Show Info...` has been freed by none of them. Its sentence
+    # names eight collaborators above the window; a window landing can only ever free a row
+    # whose sentence stops **at** the window, and five landings have now demonstrated that
+    # without one of them being about this row.
+    assert len(on_the_window) == 19
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

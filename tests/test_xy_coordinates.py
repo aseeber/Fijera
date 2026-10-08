@@ -848,7 +848,14 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # tests. It is **still** the largest entry by a distance, which is the property this
     # assertion is a reading of rather than the number itself: twenty labels against the
     # seven of `ij.macro.Interpreter`.
-    assert by_mechanism["a non-image top-level window"] == 20
+    # **20 -> 19 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the entry's
+    # fifth fall and its smallest again: `ij.plugin.frame.RoiManager` is the fifth of the
+    # entry's seven window classes and it had **one** label, `ROI Manager...`. Read against
+    # #495's nine, the entry's labels are not spread evenly over its classes at all — the two
+    # extremes are both in the same seven — and that is what a group count of one is worth
+    # recording for. It is **still** the largest entry by a distance, nineteen against the
+    # seven of `ij.macro.Interpreter`, which is the property this assertion is a reading of.
+    assert by_mechanism["a non-image top-level window"] == 19
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a

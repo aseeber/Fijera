@@ -1684,7 +1684,24 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # about a thing it is short of: one is another module's ruling joining because the
         # class became transcribed, and one is lifted out of ij1's window title rather than
         # out of the citation beside it.
-        "Fit" + "ter", "ij.plugin.frame." + "Roi" + "Manager",
+        #
+        # **One of the two left with [#537](https://github.com/aseeber/PyFiji/issues/537),
+        # and it is this set's first departure by *row*.** `ij.plugin.frame.` + `Roi` +
+        # `Manager` was here because `ij1/overlay_commands.py`'s two rulings named the class
+        # and `ij1/roi_manager.py` transcribed part of it; #537 built the window those two
+        # rows hand an overlay to, and both sentences were **struck through in place** —
+        # `~~...~~` plus *"both run as of #537"* — which is this tree's idiom for a refusal
+        # that was paid rather than re-pointed. Every earlier departure named above went
+        # because a sentence was replaced (#502's), because the row got past the name
+        # (#493's), or because the ruling was sharpened; this one went because the thing
+        # refused was **built and both rows run**, and a struck sentence is no longer a
+        # present-tense claim, so the name leaves without a character of it being deleted.
+        # The entry's arrival note one paragraph down predicted the arrival route and said
+        # nothing about the exit, and the exit is its mirror: a module transcribing *part*
+        # of a class drags every refusal naming that class in at once, and transcribing
+        # enough of it to run the rows lets them all out at once. Here there were two and
+        # they left together, on the commit that made them unnecessary.
+        "Fit" + "ter",
         # #320's one, and it is the **first member that arrives on the same commit that made
         # its class transcribed**. Every earlier arrival of this shape was somebody else's
         # ruling joining later: #329's `RoiManager` came in because another module's #288

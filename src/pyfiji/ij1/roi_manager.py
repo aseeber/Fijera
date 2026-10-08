@@ -31,7 +31,7 @@ All three run now, and the entry is retired. What they each reach:
 
     ROI Manager...      the constructor, :87-103 — `instance = this` then `showWindow()`
     To ROI Manager      `getInstance2`, then `new RoiManager()` if that is null, then
-                        `setOverlay(Overlay)` (:2902-2912)
+                        `setOverlay(Overlay)` (:2902-2914)
     From ROI Manager    `getInstance2`, `getRoisAsArray` and `moveRoisToOverlay` (:2686-2703)
 
 **`From ROI Manager`'s committed cell is the `rm==null` arm** and not the move — see §THE
@@ -79,7 +79,7 @@ window open takes the other one.
     roiman=none>1; img.roi=0:32,32,16,16>none; img.ovl=1;0:4,4,8,8>none
 
 Three keys move and **two of them are moved by a method nobody would look in**:
-`setOverlay(Overlay)` ends on `setEditMode(null, true)` (`:2909`), whose `showAll(LABELS)`
+`setOverlay(Overlay)` ends on `setEditMode(null, true)` (`:2912`), whose `showAll(LABELS)`
 reaches `imp.deleteRoi()` at `:2003` — so the *selection* disappears because the manager
 turned its labels on. The third, `img.ovl`, is `OverlayCommands.java:383`'s own
 `imp.setOverlay(null)` one statement after the hand-over.
@@ -426,15 +426,15 @@ def is_standard_name(name):
     length = len(name)                                            # :496
     if length < 9 or (length > 0 and not name[0].isdigit()):      # :497-498
         return False
-    if length >= 14 and name[4] == "-" and name[9] == "-":        # :501
-        return True
-    if length >= 17 and name[5] == "-" and name[11] == "-":       # :503
-        return True
-    if length >= 9 and name[4] == "-" and name[5].isdigit():      # :505
-        return True
-    if length >= 11 and name[5] == "-" and name[6].isdigit():     # :507
-        return True
-    return False                                                  # :509
+    if length >= 14 and name[4] == "-" and name[9] == "-":        # :500
+        return True                                               # :501
+    if length >= 17 and name[5] == "-" and name[11] == "-":       # :502
+        return True                                               # :503
+    if length >= 9 and name[4] == "-" and name[5].isdigit():      # :504
+        return True                                               # :505
+    if length >= 11 and name[5] == "-" and name[6].isdigit():     # :506
+        return True                                               # :507
+    return False                                                  # :508
 
 
 def get_label(imp, roi, n):
@@ -551,11 +551,15 @@ def _is_hyper_stack(imp):
 #: `claim_audit`'s rule: a refusal naming a class this port builds is a claim the code has
 #: retired.
 #:
-#: Nine entries for thirty-one widgets, because the twenty-four popup items collapse onto six
-#: of them plus their own eighteen — see `_popup_refusal`. The dict is keyed by the **widget's
-#: label** rather than by the verb, because that is what `action_performed` is handed and
-#: because a reader counting what this window cannot do should be able to count this table
-#: against `BUTTON_LABELS` and `POPUP_ITEMS`.
+#: **Five entries for twenty-nine refusing widgets**, and the gap is not an omission: the
+#: twenty-four `POPUP_ITEMS` are not in this table at all, because `_popup_refusal` can say
+#: more about them than a per-label sentence could — it splits them into the six that are a
+#: **method of this class** (`POPUP_METHODS`) and the eighteen that are not. Twenty-nine is
+#: `len(BUTTON_LABELS) - 4 + len(POPUP_ITEMS)`: `Add [t]`, `Delete`, `Deselect` and `More »`
+#: are the four buttons that work. The dict is keyed by the **widget's label** rather than by
+#: the verb, because that is what `action_performed` is handed and because a reader counting
+#: what this window cannot do should be able to count this table against `BUTTON_LABELS` and
+#: `POPUP_ITEMS`. `tests/test_roi_manager.py` derives both figures rather than restating them.
 BUTTON_REFUSALS = {
     "Update": (
         "RoiManager.update, which replaces the selected list entry with the image's current "
@@ -1364,7 +1368,7 @@ class RoiManager:
             self._set_overlay(imp, None)                          # :2793
 
     def _set_overlay(self, imp, overlay):
-        """setOverlay(ImagePlus, Overlay), RoiManager.java:2796-2805 — **the private one, and
+        """setOverlay(ImagePlus, Overlay), RoiManager.java:2796-2807 — **the private one, and
         it writes the canvas rather than the image.**
 
             ImageCanvas ic = imp.getCanvas();
@@ -1391,8 +1395,8 @@ class RoiManager:
             if imp.overlay is None:                               # :2801
                 imp.set_overlay(overlay)                          # :2802
             return                                                # :2803
-        ic.show_all_list = overlay                                # :2804
-        imp.draw()                                                # :2805
+        ic.show_all_list = overlay                                # :2805
+        imp.draw()                                                # :2806
 
     def show_all(self, mode):
         """showAll(int), RoiManager.java:1993-2015 — the four modes.
@@ -1461,7 +1465,7 @@ class RoiManager:
 
         Three statements, none of which touches the argument: `showAll` reads
         `WindowManager.getCurrentImage()` for itself. The parameter is kept because both
-        callers pass `null` (`setOverlay:2907,2909`) and a reader who saw it dropped would
+        callers pass `null` (`setOverlay:2909,2912`) and a reader who saw it dropped would
         look for where it went.
         """
         self.show_all_state = edit_mode                           # :2654
@@ -1470,7 +1474,7 @@ class RoiManager:
         self._display()
 
     def set_overlay(self, overlay):
-        """setOverlay(Overlay), RoiManager.java:2902-2912 — **`Image ▸ Overlay ▸ To ROI
+        """setOverlay(Overlay), RoiManager.java:2902-2914 — **`Image ▸ Overlay ▸ To ROI
         Manager`'s whole second half.**
 
             if (overlay==null) { overlayTemplate = null; return; }
@@ -1488,20 +1492,20 @@ class RoiManager:
         * `setEditMode(null, true)` reaches `showAll(LABELS)` reaches `imp.deleteRoi()`,
           which is why `img.roi` goes to `none`.
 
-        `overlay.create()` (`:2905`) copies the five label properties and no ROIs; with ADR
+        `overlay.create()` (`:2908`) copies the five label properties and no ROIs; with ADR
         0007 §6 there is nothing to copy, so `overlay_template` is given the empty list the
         copy would have been. The field is read nowhere — see the module docstring.
         """
         if overlay is None:                                       # :2903
             self.overlay_template = None                          # :2904
             return
-        self.reset()                                              # :2905, :2397
-        self.overlay_template = []                                # :2906, overlay.create()
-        self.set_edit_mode(None, False)                           # :2907
-        for i, roi in enumerate(overlay):                         # :2908
-            self.add_at(None, roi, i + 1)
-        self.set_edit_mode(None, True)                            # :2909
-        self.run_command("show all")                              # :2910
+        self.reset()                                              # :2907, :2397
+        self.overlay_template = []                                # :2908, overlay.create()
+        self.set_edit_mode(None, False)                           # :2909
+        for i, roi in enumerate(overlay):                         # :2910
+            self.add_at(None, roi, i + 1)                         # :2911
+        self.set_edit_mode(None, True)                            # :2912
+        self.run_command("show all")                              # :2913
 
     def move_rois_to_overlay(self, imp):
         """moveRoisToOverlay(ImagePlus), RoiManager.java:2686-2703 — `From ROI Manager`'s
@@ -1539,40 +1543,42 @@ class RoiManager:
         """actionPerformed(ActionEvent), RoiManager.java:210-293 — the button and popup
         dispatcher, by `getActionCommand()`.
 
-        Forty-two `equals` tests over one string, five of which this port executes. The rest
-        raise out of `BUTTON_REFUSALS` and `POPUP_METHODS`, which is why those are tables: a
-        ladder of forty-two arms with thirty-seven raises in it is unreadable, and a reader
+        **Thirty-four** `command.equals` tests over one string — `grep -c "command.equals"`
+        over `:210-293` — of which this port answers **four**: `Add [t]`, `Delete`, `Deselect`
+        and `More »`, whose body is a widget placement `ui/roi_manager.py` owns. The rest
+        raise out of `BUTTON_REFUSALS` and `_popup_refusal`, which is why those are tables: a
+        ladder of thirty-four arms with twenty-nine raises in it is unreadable, and a reader
         asking *what can this window do* should be able to count a dict.
 
-        `allowRecording = true` (`:214`) and its clear at `:292` bracket the whole method so
+        `allowRecording = true` (`:215`) and its clear at `:292` bracket the whole method so
         that a button press records a macro line where the same verb reached from
         `runCommand` does not. PyFiji has no `Recorder`; the bracket is named here because it
         is the only thing the first and last statements of this method do.
 
         **`e.getActionCommand()` is the label and not the verb**, which is why this takes a
         string and `run_command` takes another: the same action has two spellings
-        (`"Add [t]"` here, `"add"` there) and ij1 keeps them apart on purpose — `:216` calls
+        (`"Add [t]"` here, `"add"` there) and ij1 keeps them apart on purpose — `:217` calls
         `runCommand("add")` rather than adding, so the button goes through the macro door and
         the macro door does not go through the button.
         """
-        if label is None:                                         # :211
-            return                                                # :212
-        if label == "Add [t]":                                    # :215
-            self.run_command("add")                               # :216
-        elif label == "Delete":                                   # :219
-            self.delete(False)                                    # :220
-        elif label == "Deselect":                                 # :241
-            self.deselect()                                       # :242
+        if label is None:                                         # :212
+            return                                                # :213
+        if label == "Add [t]":                                    # :216
+            self.run_command("add")                               # :217
+        elif label == "Delete":                                   # :220
+            self.delete(False)                                    # :221
+        elif label == "Deselect":                                 # :243
+            self.deselect()                                       # :244
         elif label in BUTTON_REFUSALS:
             raise NotTranscribed(f"PyFiji has no {BUTTON_REFUSALS[label]} yet")
         elif label == "More »":
-            # `:243-246` — the popup is shown at the panel's x and the button's y. A widget
+            # `:245-248` — the popup is shown at the panel's x and the button's y. A widget
             # placement and therefore `ui/roi_manager.py`'s; reaching it here would mean the
             # window had asked the model to open its own menu.
             return
         elif label in POPUP_ITEMS:
             raise NotTranscribed(self._popup_refusal(label))
-        # `:290-291` — ij1's ladder has no `else`, so a label none of the forty-two matches
+        # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
         # does nothing at all. `overlay_commands.OverlayCommands.run` found the same shape and
         # took the same reading: silence is the transcription.
 
@@ -1688,10 +1694,12 @@ class RoiManager:
         """runCommand(String), RoiManager.java:2223-2325 — a second `run(String)`-shaped
         dispatcher, which `macro_fork`'s `DISPATCH_LITERALS` counts.
 
-        Thirty-one verbs, six of which this port executes (`RUN_COMMAND_VERBS`). **The two
-        kinds of no are kept apart**: a verb ij1's ladder has and PyFiji does not raises, and
-        a verb ij1's ladder does not have answers `False` (`:2322`), which is ij1's contract
-        and what `setOverlay:2913`'s caller would read.
+        Thirty verbs, **eight** of which this port executes (`RUN_COMMAND_VERBS`); the other
+        twenty-two are `_RUN_COMMAND_LADDER`, the two sets are disjoint, and
+        `tests/test_roi_manager.py` derives both figures. **The two kinds of no are kept
+        apart**: a verb ij1's ladder has and PyFiji does not raises, and a verb ij1's ladder
+        does not have answers `False` (`:2322`), which is ij1's contract and what
+        `setOverlay:2913`'s caller would read.
 
         `macro = true` for the duration (`:2225`, `:2323`) is what makes `delete` skip its
         confirmation dialog; that is the field's whole purpose and `delete:561` is its one
@@ -1765,10 +1773,11 @@ class RoiManager:
         """One of `_RUN_COMMAND_LADDER`'s verbs, named by the method it stops on.
 
         A method rather than a raise per arm, for `action_performed`'s reason: a
-        thirty-one-arm ladder with twenty-two raises in it is unreadable, and the table is
-        what a reader counts. The lookup cannot miss — every caller above passes a literal
-        this table holds, and `tests/test_roi_manager.py` asserts the two sets against each
-        other rather than trusting that.
+        **thirty**-arm ladder with twenty-two raises in it is unreadable, and the table is
+        what a reader counts. Thirty is `len(_RUN_COMMAND_LADDER) + len(RUN_COMMAND_VERBS)`
+        and the two sets are disjoint, which `tests/test_roi_manager.py` asserts rather than
+        restates. The lookup cannot miss — every caller above passes a literal this table
+        holds, and that test asserts the two sets against each other rather than trusting it.
         """
         raise NotTranscribed(f"PyFiji has no {_RUN_COMMAND_LADDER[cmd]} yet")
 

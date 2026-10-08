@@ -54,6 +54,12 @@ from pyfiji.ui.roi_manager import RoiManagerWindow               # noqa: E402
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
+#: The pinned 1.54p tree, for the two figures this file counts off ij1 rather than restates.
+#: `build/ij1src` is gitignored, so the one test that reads it skips when it is absent —
+#: `tests/test_non_blocking_generic_dialog.py`'s rule and `mechanism_reach --check`'s.
+IJ1 = (pathlib.Path(__file__).resolve().parent.parent
+       / "build" / "ij1src" / "ImageJ-1.54p" / "ij")
+
 #: The row labels, spelled as `IJ_Props.txt` spells them.
 MANAGER_ROW = "ROI Manager..."
 TO_ROW = "To ROI Manager"
@@ -718,6 +724,23 @@ def test_every_unbuilt_widget_names_the_ij1_method_it_stops_on():
     executer.run(MANAGER_ROW)
     manager = roi_manager.get_instance()
     assert set(roi_manager.BUTTON_REFUSALS) < set(roi_manager.BUTTON_LABELS)
+    # `BUTTON_REFUSALS`' own comment prices itself at *"five entries for twenty-nine refusing
+    # widgets"*, and both halves are derived here. The four buttons that work are `Add [t]`,
+    # `Delete`, `Deselect` and `More »`, so the second figure is every widget this window has
+    # less those four — which is the arithmetic a reader counting the table against
+    # `BUTTON_LABELS` and `POPUP_ITEMS` would do, written down once.
+    assert len(roi_manager.BUTTON_REFUSALS) == 5
+    assert (len(roi_manager.BUTTON_LABELS) - 4 + len(roi_manager.POPUP_ITEMS)) == 29
+    assert set(roi_manager.POPUP_METHODS) < set(roi_manager.POPUP_ITEMS)
+    # `action_performed`'s docstring prices ij1's ladder at **thirty-four** `command.equals`
+    # tests over `:210-293`, which is the figure the table argument rests on. Counted off the
+    # pinned 1.54p tree rather than restated, because the first draft of that sentence said
+    # *forty-two* and nothing in this file could have told it apart from the truth.
+    source = IJ1 / "plugin" / "frame" / "RoiManager.java"
+    if not source.is_file():
+        pytest.skip("build/ij1src is gitignored; nothing to count against")
+    arms = source.read_text(encoding="utf-8", errors="replace").split("\n")[209:293]
+    assert sum(line.count("command.equals") for line in arms) == 34
     for label, sentence in roi_manager.BUTTON_REFUSALS.items():
         assert sentence.startswith("RoiManager."), label
         assert "RoiManager.java:" in sentence, label
@@ -785,6 +808,13 @@ def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got()
         manager.run_command("multi plot")
     assert manager.macro is False, ":2323, cleared even when the verb raised"
     assert set(roi_manager.RUN_COMMAND_VERBS).isdisjoint(roi_manager._RUN_COMMAND_LADDER)
+    # `_refuse_verb`'s docstring prices itself at *"a thirty-arm ladder with twenty-two raises
+    # in it"*, which is the argument for a table rather than a raise per arm. Both halves are
+    # derived here rather than restated, because a figure in a docstring is only as fresh as
+    # whatever last produced it and nothing else in this file produces these two.
+    assert len(roi_manager._RUN_COMMAND_LADDER) == 22
+    assert (len(roi_manager._RUN_COMMAND_LADDER)
+            + len(roi_manager.RUN_COMMAND_VERBS)) == 30
 
 
 def test_the_four_show_all_verbs_are_tested_before_the_greedy_deselect_arm():

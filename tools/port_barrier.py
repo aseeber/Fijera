@@ -2418,8 +2418,44 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: call. Nothing a row can hit changed: no row reaches this class at all (its own module
 #: docstring is the measurement), and the four verdicts would be identical if the subclass
 #: were empty.
-MODULES = 268               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 300         # defs with a reachable-in-body `raise NotTranscribed`
+#: **[#537](https://github.com/aseeber/PyFiji/issues/537) is `+1`, `+6` and `0`**, derived
+#: against a worktree of the base commit — `arrived: [overlay_commands.to_roi_manager,
+#: RoiManager._add_roi, ._refuse_verb, .action_performed, .add, .close, .delete]`,
+#: `left: [RoiManager.run]`:
+#:
+#:     +1 module    src/pyfiji/ui/roi_manager.py   the frame, under ADR 0009's split
+#:     +7 / -1 defs  the ladder replacing the door
+#:      0 whole bodies  `_refuse_verb` arrived as one, `run` left as one
+#:
+#: **This is the first entry in this ledger where `WHOLE_BODY_REFUSALS` holds because a
+#: whole-body refusal was *swapped*, not because none moved.** `RoiManager.run` was the
+#: single-raise door #301 argued for — a `def` that is an address, deliberately not a call
+#: into a `_refuse` helper, so that this walk would seal on it — and paying the row deleted
+#: it. What took its place is `RoiManager._refuse_verb`, a one-raise `def` the thirty-one-arm
+#: `runCommand` ladder looks a verb up in, which is the same shape serving the opposite
+#: purpose: #529's and #528's entries above watched that idiom *leave* when a row landed, and
+#: here a landing row brings one in. The pin reading `92` both times says nothing about
+#: either, which is the honest limit of a count: a class door closing and twenty-two verb
+#: doors opening is one subtraction and one addition to this census.
+#:
+#: **`MODULES` moves on a `ui/` file for the second time**, after #526's
+#: `raster_painter.py`, and for ADR 0009's reason rather than for a seam's: `ij1/` may not
+#: import Qt, so a `PlugInFrame` subclass that is also an `ArrayList` is one object in ij1
+#: and two files here. Every blind-spot note above is about a landing that added *no* file;
+#: this one could not have avoided adding one.
+#:
+#: **And `REFUSING_DEFS` rises by six on the commit that makes three rows run**, which is
+#: #526's reading reached a third time and the sharpest instance of it: `ij.plugin.frame.
+#: RoiManager` is 2,987 lines and the landing builds nine of its methods, so **six** of the
+#: seven arrivals are inside this class and every one of them is a *built* method naming the
+#: statement it cannot reach: `add`'s shift arm (`addAndDraw`, `:537-549`) and alt arm,
+#: `_add_roi`'s `promptForName` (`:409`), `delete`'s `ij.gui.YesNoCancelDialog` (`:562`),
+#: `close`'s *Save the N displayed ROIs as an overlay?* dialog (`:2672-2679`),
+#: `action_performed`'s `BUTTON_REFUSALS` lookup, and `_refuse_verb`. A row that runs refuses
+#: in more places than the refusal it replaced, because a refusal at the door says one thing
+#: and a built method says it once per statement it cannot reach.
+MODULES = 269               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 306         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
