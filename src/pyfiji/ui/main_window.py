@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (color_picker, command_finder, editor, executer, gui, image_canvas,
                         image_plus, imagej, line_width_adjuster, macro_installer,
-                        menus, paste_controller, text_window)
+                        menus, paste_controller, roi_manager, text_window)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -365,6 +365,15 @@ class MainWindow(QWidget):
         # paragraphs above give, and the parent the far end passes is ij1's `owner` argument
         # here rather than a Qt-only convenience: see `ui/plug_in_dialog.PlugInDialog`.
         color_picker.show_listener = self._open_color_picker
+        # The twelfth seam, and the **fifth window class** under the same mechanism name:
+        # `ij.plugin.frame.RoiManager` ([#537](https://github.com/aseeber/PyFiji/issues/537)),
+        # which is a `PlugInFrame` subclass and the first one with a *model* under it — the
+        # ROIs live in `ij1/roi_manager.RoiManager` and this slot's factory is closed over
+        # that object rather than over four constructor arguments. **Three labels**:
+        # `Analyze ▸ Tools ▸ ROI Manager...` and the two `Image ▸ Overlay` rows that hand an
+        # overlay across, which reach the same seam through
+        # `ij1/overlay_commands.to_roi_manager`.
+        roi_manager.show_listener = self._open_roi_manager
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1348,6 +1357,25 @@ class MainWindow(QWidget):
         from pyfiji.ui.color_picker import ColorPickerWindow
 
         return self._open_plug_in_frame(ColorPickerWindow)
+
+    # -- ij.plugin.frame.RoiManager's far end, for #537 --------------------
+    def _open_roi_manager(self, manager):
+        """`roi_manager.show_listener` — `Analyze ▸ Tools ▸ ROI Manager...` and the two
+        `Image ▸ Overlay` rows that reach the same constructor.
+
+        The **fifth** window class through `Marshal.plug_in_frame`, and the first whose
+        factory closes over an object rather than over constructor arguments: the manager's
+        ROIs live in `ij1/roi_manager.RoiManager`, which exists before this window does, and
+        the window is a view over it. `_open_editor` closes over four scalars for the same
+        slot, so the payload being a factory is what makes both free — see
+        `_open_plug_in_frame`.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.roi_manager import RoiManagerWindow
+
+        return self._open_plug_in_frame(
+            lambda parent: RoiManagerWindow(manager, parent))
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

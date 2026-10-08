@@ -1847,7 +1847,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # **76 with [#526](https://github.com/aseeber/PyFiji/issues/526)**: one label left, and
     # it is the only one of the four its retired mechanism gated that ran. The other three
     # re-filed, which is why the queue falls by one where the name fell by four.
-    assert sum(counts) == len(live) == 76, (
+    # **73 with [#537](https://github.com/aseeber/PyFiji/issues/537)**: three labels left on
+    # one landing, out of **two** entries — `ij.plugin.frame.RoiManager`, which retired
+    # whole and held two of them, and `a non-image top-level window`, which keeps nineteen
+    # and held the third. The vocabulary falls 34 -> 33, one retired and none declared.
+    #
+    # So this is the first entry here where the queue falls by *more* than the retired
+    # name's own group, and the cause is the shape #329 recorded and nothing had ever had to
+    # count: the retired name was itself a menu row's backing class, and that row was filed
+    # under the other entry. One landing, two entries, three rows.
+    assert sum(counts) == len(live) == 73, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

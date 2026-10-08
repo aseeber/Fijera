@@ -148,8 +148,12 @@ def test_this_class_owns_fourteen_rows_over_thirteen_labels_and_none_answers_not
     # `ImageStatistics.getCentroid` and moved `Measure Overlay`; ten and three since
     # [#526](https://github.com/aseeber/PyFiji/issues/526) built `ImagePlus.flatten` and
     # moved `Flatten`.
-    assert len(overlay_commands.MENU_ROWS) == 10
-    assert len(overlay_commands.MENU_GAPS) == 3
+    # twelve and one since [#537](https://github.com/aseeber/PyFiji/issues/537) built
+    # `ij.plugin.frame.RoiManager` and moved the pair that named it — the only pair in this
+    # table whose mechanism was *another row's backing class*, and the only two to cross
+    # together on one landing.
+    assert len(overlay_commands.MENU_ROWS) == 12
+    assert len(overlay_commands.MENU_GAPS) == 1
     for label in declared:
         factory, _entry = executer.COMMANDS[label]
         assert factory.__name__ != "NotBuilt", label
@@ -209,11 +213,7 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
         mechanism = cs.mechanism_named(sentence)
         assert mechanism is not None, label
         named[label] = mechanism
-    assert named == {
-        "From ROI Manager": "ij.plugin.frame.RoiManager",
-        "To ROI Manager": "ij.plugin.frame.RoiManager",
-        "Overlay Options...": "ij.gui.RoiProperties",
-    }
+    assert named == {"Overlay Options...": "ij.gui.RoiProperties"}
     # ~~Six distinct names over eight rows, and exactly two names serve two rows each~~ —
     # ~~four over five~~ — ~~three over four~~ — **two over three, and exactly one name
     # serves two rows** ([#526](https://github.com/aseeber/PyFiji/issues/526)). Asserted as
@@ -222,10 +222,16 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
     # exactly such a ticket seen from the queue, since it retired `ImagePlus.flatten` and
     # declared two others. What says so here is that this table lost a row rather than
     # swapping a value: the name it retired was paid by **building**, not by re-filing.
-    assert len(set(named.values())) == 2
-    shared = {name for name in named.values()
-              if list(named.values()).count(name) > 1}
-    assert shared == {"ij.plugin.frame.RoiManager"}
+    #
+    # **One over one, and no name serves two rows any more**
+    # ([#537](https://github.com/aseeber/PyFiji/issues/537)). The last shared entry was
+    # `ij.plugin.frame.RoiManager` and it went the way `ij.gui.ImageRoi` did — the class
+    # built, the pair leaving together on one landing. So this class has now settled
+    # **three** shared bets by paying them, two to one in favour of *the two rows really
+    # were waiting on one thing*.
+    assert len(set(named.values())) == 1
+    assert not {name for name in named.values()
+                if list(named.values()).count(name) > 1}
     # **The class held two shared bets and both have now been settled by paying them, one
     # each way**, which is the sharpest thing this test says and is a claim about *sharing*
     # rather than about either pair:
@@ -236,10 +242,15 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
     #   * `ij.gui.ImageRoi` served `Add Image...` and `Image to Selection...`. #519 built the
     #     class and the pair **left together** — one landing, two rows, no residue.
     #
+    #   * `ij.plugin.frame.RoiManager` served `From ROI Manager` and `To ROI Manager`. #537
+    #     built the class and the pair **left together**, like `ImageRoi`'s — and it is the
+    #     one of the three whose name was also *a menu row's own backing class*, so the
+    #     landing freed a third label this table never held.
+    #
     # So an entry serving two rows is a bet, and this class is the only place in the table
-    # where the bet has been settled twice with opposite results. `ij.plugin.frame.RoiManager`
-    # is the third and is still standing.
+    # where the bet has been settled three times, two to one.
     declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "ij.plugin.frame." + "RoiManager" not in declared
     assert "ij.gui.ImageRoi" not in declared
     assert "OverlayCommands.listRois" not in declared
     assert "ImageStatistics.getCentroid" not in declared
@@ -1161,12 +1172,15 @@ def test_the_run_ladder_has_no_else_in_ij1_and_names_that_where_pyfiji_raises():
     assert "\t\telse\n" not in body
 
     # `flatten` was this assertion's specimen until
-    # [#526](https://github.com/aseeber/PyFiji/issues/526) built the arm; `to` is one of the
-    # three arguments still refusing at the registry, so it exercises the same raise and the
-    # test keeps measuring the ladder rather than one label's history.
-    assert "to" not in overlay_commands.MENU_ROWS.values()
+    # [#526](https://github.com/aseeber/PyFiji/issues/526) built the arm, and `to` until
+    # [#537](https://github.com/aseeber/PyFiji/issues/537) built that one. **Twelve of the
+    # thirteen arguments are built now**, so the specimen is the last one left — and the
+    # day `options` lands there will be none, which is what the first `assert` below is
+    # for: a ladder with every arm built can only be exercised by an argument ij1 has no
+    # arm for either, and that is the reading this test was always making.
+    assert "options" not in overlay_commands.MENU_ROWS.values()
     with pytest.raises(NotTranscribed) as raised:
-        overlay_commands.OverlayCommands().run("to")
+        overlay_commands.OverlayCommands().run("options")
     assert "no built arm" in str(raised.value)
     assert "ladder has no else" in str(raised.value)
 

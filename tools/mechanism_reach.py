@@ -1131,19 +1131,17 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.plugin.PNG_Writer", "writeImage"),               # PNG_Writer.java:50
         ("ij.plugin.JpegWriter", "saveAsJpeg"),               # JpegWriter.java:45
     }),
-    # `Image ▸ Overlay ▸ From ROI Manager` and `To ROI Manager`, same ticket. **The two
-    # getters and the two movers, and `<init>` is deliberately not among them.**
-    # `toRoiManager` constructs a manager when there is none (`:378-379`), so a constructor
-    # site would be reached by that row and not by its sibling; what both rows need is the
-    # window's *contents*, and `getInstance`/`getInstance2` are how every caller in ij1 asks
-    # whether there are any. `getInstance2` is the arm that opens a hidden manager for a
-    # macro, which is why it is a second name and not an alias.
-    "ij.plugin.frame.RoiManager": frozenset({
-        ("ij.plugin.frame.RoiManager", "getInstance"),        # RoiManager.java:2081
-        ("ij.plugin.frame.RoiManager", "getInstance2"),       # RoiManager.java:2094
-        ("ij.plugin.frame.RoiManager", "moveRoisToOverlay"),  # RoiManager.java:2686
-        ("ij.plugin.frame.RoiManager", "setOverlay"),         # RoiManager.java:2902
-    }),
+    # ~~`ij.plugin.frame.RoiManager`~~ IS RETIRED BY
+    # [#537](https://github.com/aseeber/PyFiji/issues/537), which built all four of its
+    # sites — `getInstance`, `getInstance2`, `moveRoisToOverlay` and `setOverlay` — and the
+    # four-site reading is worth keeping as a record because it was **right about the rows
+    # and wrong about the price**. Its comment said *"`<init>` is deliberately not among
+    # them... what both rows need is the window's contents"*, and that is exactly what
+    # happened: `From ROI Manager`'s committed cell is the `getInstance2()==null` arm and
+    # needed no window at all, while `To ROI Manager` reached `setOverlay` through a
+    # constructor the site set never named. So a site set chosen to be *about the rows
+    # rather than about the class* described the landing correctly and still priced it as
+    # four methods of a 2,987-line file.
     # `Image ▸ Overlay ▸ Overlay Options...`, same ticket. `showDialog` and not `<init>`,
     # which is the one place this table's usual instinct is wrong: `RoiProperties`'
     # constructor is four assignments and a title test (`RoiProperties.java:36-52`) and
