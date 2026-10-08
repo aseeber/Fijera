@@ -213,8 +213,9 @@ from .shortfall import NotTranscribed
 #:
 #: **Nine of the eleven are already refused by `image_statistics.get_statistics`**, so
 #: `measure` cannot carry them this far; the two this class is the first floor for are
-#: `PERIMETER` and `FERET`, which want `Roi.getLength`, `Roi.getConvexHull` and
-#: `Roi.getFeretValues` rather than any statistic.
+#: `PERIMETER` and `FERET`, which want `Roi.getConvexHull` and `Roi.getFeretValues`
+#: rather than any statistic — and `PERIMETER` wants **five methods that are one method**,
+#: see `save_results`.
 UNSERVED = (CENTROID | CENTER_OF_MASS | PERIMETER | SHAPE_DESCRIPTORS | ELLIPSE | FERET
             | MEDIAN | SKEWNESS | KURTOSIS | AREA_FRACTION | LIMIT)
 
@@ -966,9 +967,21 @@ class Analyzer:
         the refusal is on the *word* and not on the method, so a caller learns the price
         before any row is appended. Nine of the eleven are refused by that function
         already, so they cannot reach here through `measure`; the two this method is the
-        **first** floor for are `PERIMETER` and `FERET`, which want `Roi.getLength`,
-        `Roi.getConvexHull` and `Roi.getFeretValues` — three methods `ij1/oval_mask.py`
-        already names and none of which is about statistics at all.
+        **first** floor for are `PERIMETER` and `FERET`, which want `Roi.getConvexHull`
+        and `Roi.getFeretValues` — two methods `ij1/oval_mask.py` already names and
+        neither of which is about statistics at all.
+
+        **`PERIMETER` IS THE ONE DECLINE WHOSE METHOD NOW EXISTS, AND IT STAYS DECLINED.**
+        Its whole statement is `perimeter = roi.getLength()` (`:575`), and
+        [#537](https://github.com/aseeber/PyFiji/issues/537) built `Roi.getLength` for
+        `RoiManager.addRoi`'s duplicate test. That buys a *rectangle* and nothing else:
+        `grep -l "public double getLength" ij/gui/*.java` gives six files in 1.54p, so
+        **five of the six are overrides** — `OvalRoi`, `PolygonRoi`, `Line`, `EllipseRoi`
+        and `ShapeRoi` — and all five are declined with the subclass tree ADR 0007 §6
+        leaves out. Serving the bit off the base method would answer a polygon its
+        *bounding box's* perimeter: a wrong number where there is now a refusal, which is
+        the one trade this file never makes. A method being present is not the same fact
+        as the bit being payable, and this is the first decline here where the two differ.
 
         That is worth stating as a finding rather than as an apology: reading this method
         from the top prices `Analyze ▸ Measure` at the statistics engine, and the default

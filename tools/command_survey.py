@@ -1053,7 +1053,32 @@ MECHANISM_NAMES = (
     # pair that shared a paint now shares an encoder, and the two writer classes #517 retired
     # do not come back.
     ("an ImageIO encoder", r"an ImageIO encoder"),
-    ("ij.plugin.frame.RoiManager", r"ij\.plugin\.frame\.RoiManager"),
+    # ~~`ij.plugin.frame.RoiManager`~~ IS RETIRED BY
+    # [#537](https://github.com/aseeber/PyFiji/issues/537), **by being built**, and it is
+    # the **third** of this table's bets to be settled by building and the second to be won:
+    #
+    #     ("ij.plugin.frame.RoiManager", r"ij\.plugin\.frame\.RoiManager")
+    #
+    # #288 filed `From ROI Manager` and `To ROI Manager` under one name on the bet that the
+    # two were waiting on the same thing. They were, and they left together on one landing —
+    # `a displayed ResultsTable` is the entry that answered the same question the other way
+    # and `ij.gui.ImageRoi` is the one that answered it this way, so the running score is
+    # two to one and all three were settled by paying the name and counting the rows.
+    #
+    # **It is also the only entry this table has ever had whose name was itself a menu row's
+    # backing class**, and that row — `Analyze ▸ Tools ▸ ROI Manager...` — waited on a third
+    # name, `a non-image top-level window`. So retiring this one moved *three* rows and the
+    # third is not in this entry's group at all; `report_mechanism_queue`'s counts fall by
+    # two here and by one there, which is a shape the queue cannot show because it ranks
+    # mechanisms and has no edges (`the-mechanism-queue.md` §7).
+    #
+    # What it cost is the reason it sat here for fourteen tickets and the reason #301's
+    # finding keeps being right: `RoiManager.java` is 2,987 lines, the largest class backing
+    # any row in the tree, and what the three rows needed was a list, two checkboxes and
+    # nine of its hundred-odd methods. Everything else — `.roi` and `.zip` I/O, the
+    # measuring, the eleven set operations, the second half of `runCommand` — is still
+    # absent and refuses by the **method** that is missing rather than by the class, which
+    # is `ij1/roi_manager.BUTTON_REFUSALS`.
     # `Image ▸ Overlay ▸ Overlay Options...`. **Not `ij.gui.RoiDefaultsDialog`**, which backs
     # two rows of its own ([#302](https://github.com/aseeber/PyFiji/issues/302)) and is a
     # different class in the same package: `OverlayCommands.options` constructs
@@ -4254,10 +4279,12 @@ def pane_keys(report):
 #
 # WHAT THE SERIALISER DOES *NOT* DO, AND WHY THAT IS THE POINT
 # -----------------------------------------------------------
-# `PRODUCED` names the 29 of 42 keys PyFiji has state for. Asking for one of the other
-# 13 raises `Unmeasured`.  (It read "27 of 41 ... other 14" until #156, one out against
+# `PRODUCED` names the 30 of 42 keys PyFiji has state for. Asking for one of the other
+# 12 raises `Unmeasured`.  (It read "27 of 41 ... other 14" until #156, one out against
 # `len(PRODUCED)` since #50 added `img.prop`; the test below has always asserted the
-# number. #304 built the internal clipboard and `clip` joined, 28 -> 29.)
+# number. #304 built the internal clipboard and `clip` joined, 28 -> 29.
+# [#537](https://github.com/aseeber/PyFiji/issues/537) built `ij.plugin.frame.RoiManager`
+# and `roiman` joined, 29 -> 30.)
 # That is the whole reason the serialiser exists rather than a test comparing the handful
 # of fields it happens to think of: a cell naming a key nobody taught this to emit must
 # **fail**, not quietly compare 20 fields out of 21.
@@ -4273,8 +4300,8 @@ OBSERVABLE_KEYS = (
     "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
     "img.prop", "img.fi", "img.mag", "img.win")
 
-#: The keys `snapshot` can answer. The other 13 name state PyFiji has not built:
-#: `wins`/`roiman` (**there is a non-image window list as of
+#: The keys `snapshot` can answer. The other 12 name state PyFiji has not built:
+#: `wins` (**there is a non-image window list as of
 #: [#326](https://github.com/aseeber/PyFiji/issues/326) and it holds the Command Finder; what
 #: it does not hold is anything the reference's launch had — `wins=Results` in every committed
 #: cell — so producing the key would answer it with a different window and compare a name
@@ -4309,8 +4336,20 @@ OBSERVABLE_KEYS = (
 #: `16x16:8:ee1fb721` on the before side — so the digest is checked against Fiji's for free
 #: by `test_every_produced_key_matches_fijis_before_value` rather than only by #304's own
 #: tests.
+#:
+#: **`roiman` joined in [#537](https://github.com/aseeber/PyFiji/issues/537)**, and it is the
+#: `clip` clause again with one difference worth naming: `wins` and `roiman` were one clause
+#: here for the whole life of this comment, because both were *"a window PyFiji has not
+#: got"*. They are not one clause. `wins` names **every** non-image window and the
+#: reference's launch had a `Results` one PyFiji cannot have, so producing it compares a name
+#: against a name it can never equal — a ruling, and it does not expire. `roiman` names
+#: `RoiManager.getInstance()`, which is `none` or a count, and the reference's before-value
+#: is `none` on every one of the six cells that carry it (`grep -o "roiman=[^;]*"` over
+#: `command-effects.tsv` gives `0`, `1`, `none>0` and `none>1` and nothing else). So one of
+#: the pair was a missing object and the other is a decision, and only building the object
+#: could have told them apart.
 PRODUCED = frozenset({
-    "nimg", "titles", "front", "nwin", "undo", "clip",
+    "nimg", "titles", "front", "nwin", "undo", "clip", "roiman",
     "img.w", "img.h", "img.bd", "img.n", "img.dims", "img.slice", "img.pos",
     "img.title", "img.chg", "img.lock", "img.dmin", "img.dmax", "img.lut",
     "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
@@ -4715,7 +4754,7 @@ def cal_string(cal):
 
 # ---- the snapshot ----------------------------------------------------------
 def snapshot():
-    """`command_effects.js`'s `snapshot()`, over the 29 keys of `PRODUCED`.
+    """`command_effects.js`'s `snapshot()`, over the 30 keys of `PRODUCED`.
 
     Reads live PyFiji state — the window manager, the undo slot, the front image — and
     returns `key -> string`. No guard per accessor, unlike the reference's `g()`: there
@@ -4726,7 +4765,7 @@ def snapshot():
     returned — see `precondition` for what that is and why the frame arithmetic is
     ij1's rather than Qt's.
     """
-    from pyfiji.ij1 import image_plus
+    from pyfiji.ij1 import image_plus, roi_manager
     from pyfiji.ij1.undo import Undo
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -4755,6 +4794,12 @@ def snapshot():
     s["clip"] = ("none" if board is None
                  else f"{board.width}x{board.height}:{board.bit_depth()}:"
                       f"{stack_digest(board)}")
+    # `roiman`, `command_effects.js:1694-1697` — `RoiManager.getInstance()`, `none` for null
+    # and `getCount()` otherwise. Global rather than per-image, so it is above the early
+    # return with `clip`: the manager outlives the front image, and `Image > Overlay >
+    # To ROI Manager` is a row whose cell moves this key and `front` together (#537).
+    manager = roi_manager.get_instance()
+    s["roiman"] = "none" if manager is None else str(manager.get_count())
     if imp is None:
         for key in PRODUCED:
             if key.startswith("img."):

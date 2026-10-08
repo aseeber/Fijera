@@ -269,9 +269,22 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # signature reads the same backwards and forwards through two very different kinds of
     # ticket, which is what makes it a property of the sentences rather than of the campaign's
     # order.
-    assert len(on_entry) == 20
+    # **20 -> 19 and `at_super` 11 -> 10 with
+    # [#537](https://github.com/aseeber/PyFiji/issues/537)**, which builds
+    # `ij.plugin.frame.RoiManager` and frees `Analyze ▸ Tools ▸ ROI Manager...`. **Both counts
+    # fall by one**, which is the #499 shape and the first since it: the departing label
+    # joined this entry through `super("ROI Manager")`, so it is an `at_super` member leaving.
+    #
+    # The ratio is what the assertion is for and it **tightens**, 20/11 to 19/10: an entry
+    # losing one of each still holds more labels than it holds window constructors, and it
+    # holds them by a wider margin than before because the denominator is the smaller number.
+    # Read against the #528 entry above — which took two labels and no `super(` — the two
+    # landings bracket the signature from both sides within three tickets: a label that
+    # arrived with a `super(` departs with one, and a label that arrived without one departs
+    # without one. That is now four departures, two of each, and not one of them crossed.
+    assert len(on_entry) == 19
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 11
+    assert len(at_super) == 10
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -1111,7 +1124,23 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # class in the tree can reach. #145 measured that it is also the one difference between
     # the two `GUI.newNonBlockingDialog` arms that could move a reference key, so the ratio
     # rises on the single most consequential `Recorder` call this port has had to decline.
-    assert (recorder_hits, total) == (64, 268)
+    # **65 of 269 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, and the two
+    # terms move on **two different files of one class**, which is the entry above split back
+    # apart. The denominator gains `src/pyfiji/ui/roi_manager.py`, which does not name the
+    # recorder at all; the numerator gains `src/pyfiji/ij1/roi_manager.py`, which was already
+    # in the denominator and named it **nowhere** before this ticket. So the module that
+    # arrived and the module that started naming are a window and its model, forced apart by
+    # ADR 0009 — the only split in this tree that can move both terms while neither file is
+    # responsible for the other's movement.
+    #
+    # Three sentences arrive and they are three different statements of one class:
+    # `delete:2637`'s `Recorder.record("roiManager", "Deselect")`, `actionPerformed`'s
+    # `allowRecording` bracket (`:215`, `:292`) which is the only thing that method's first
+    # and last statements do, and `itemStateChanged`'s `:307-313`/`:326-331` pair with the
+    # `recordShowAll` flag they gate. An eleventh kind of module, then: one whose recorder
+    # sentences are about a **flag** rather than a call, because two of the three decline a
+    # statement whose whole purpose is to decide whether a later `record` fires.
+    assert (recorder_hits, total) == (65, 269)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1444,7 +1473,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # options set when this object was built*. The interpreter is named by a module that has
     # to explain an arm a **running** macro decides, and neither of this class's two flags is
     # that.
-    assert (before, before_interp) == (54, 37)
+    # **`before` 54 -> 55 with [#537](https://github.com/aseeber/PyFiji/issues/537)**,
+    # `before_interp` holding at 37 for the **fifth** consecutive ticket, so the gap widens to
+    # **18**. The arrival is `ij1/roi_manager.py`, and it is the first module in this tally
+    # whose recorder sentences are about a **flag** — `allowRecording` (`:215`, `:292`) and
+    # `recordShowAll` (`:307-313`, `:326-331`) — rather than about a `record` call. The #510
+    # reading holds again and in the shape that tests it hardest: this class *does* ask about
+    # macros, at `:2225` and `:2323`, where `runCommand` sets and clears its own `macro` field
+    # so that `delete` skips its confirmation dialog. That is a flag the class sets on itself,
+    # not a question about a running interpreter, so a module with two macro-shaped fields and
+    # four recorder sentences still owes `ij.macro.Interpreter` nothing.
+    assert (before, before_interp) == (55, 37)
     assert recorder_hits > interpreter_hits
 
 

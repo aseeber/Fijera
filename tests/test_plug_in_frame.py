@@ -531,7 +531,20 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # agree is the property `WINDOW_CLASSES` below was written to record: each of these two
     # sentences named something **past** the class it named, so paying that something frees
     # the label and touches nothing else.
-    assert per_name[MECHANISM] == 20
+    #
+    # **20 -> 19 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the entry's
+    # fifth fall, and it is the first one where **the queue falls by more than the entry
+    # does**. `Analyze > Tools > ROI Manager...` is the one label that leaves here —
+    # `ij.plugin.frame.PlugInFrame`'s group, 6 -> 5 — while two more leave the *other*
+    # entry, `ij.plugin.frame.RoiManager`, which that landing retired whole. So the queue
+    # goes 76 -> 73 against this entry's one.
+    #
+    # Every fall above has the entry moving by at least as much as the queue; this is the
+    # inverse, and the cause is the shape #329 recorded and nothing had ever had to count:
+    # the retired name was itself *this label's backing class*, so one landing paid two
+    # entries at once. A reader taking this number for the size of a landing would be short
+    # by two.
+    assert per_name[MECHANISM] == 19
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -592,7 +605,16 @@ WINDOW_CLASSES = (
     #
     # An entry removed rather than written as `0`, because the assertion below derives this
     # dict from the live sentences and a `0` would be a key nothing produces.
-    ("ij.plugin.frame." + "PlugInFrame", 6),
+    #
+    # **6 -> 5 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the first fall
+    # this group has had since #406 built the class it is named for — and the one member it
+    # loses is the one #406 singled out as unlike the rest. `ROI Manager...`'s sentence
+    # named the frame *and* a `javax.swing.JList`, eleven grid cells and 2,987 lines, so
+    # #483's corrected rule — *a group's size is an upper bound and the fall is the number
+    # of sentences naming the class and nothing else* — predicted zero here and the fall is
+    # one, for the second time after #499's. And for the same reason: the enumeration was a
+    # price and not a wall. What it cost was nine methods and a list.
+    ("ij.plugin.frame." + "PlugInFrame", 5),
     # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
     # group here that has ever grown by a label *arriving from another group in this same
     # table*. `Startup Macros...` is a fourth label under ij1-patcher's editor hook, reached at
@@ -773,9 +795,15 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # seven labels and three have now shrunk it, by one, one and two; none of the nine has
     # moved the group the built frame answers. This one is the furthest from it yet: it built
     # no window class at all, only the file halves of two that were already here.
-    assert len(still) == 20
+    # 20 -> 19 with #537, the entry's fifth fall — **and the streak of nine ends.** The
+    # label that leaves is `ROI Manager...`, one of the six this test is about, so the
+    # group the built frame answers goes 6 -> 5 for the first time since #406 built it.
+    # Nine landings moved this entry without touching that group; the tenth is the one
+    # that wrote 2,987 lines' worth of *contents* below a `super(title)` the frame had
+    # already made, which is exactly the thing the docstring below says a frame is not.
+    assert len(still) == 19
     assert "Text..." not in still and "Text File... " not in still, "#528"
-    assert "ROI Manager..." in still
+    assert "ROI Manager..." not in still, "#537"
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
     # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
@@ -828,9 +856,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # and #499 because each of them freed a label out of a group `Text...` was *also* in or
     # out of one it was not, and it ends here because the ticket that paid it paid the
     # methods under both of its classes at once.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 20
-    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
-        "the frame this ticket built answers six of the entry -- #406's body said most")
-    assert max(n for _, n in WINDOW_CLASSES) == 6, (
-        "and the largest group is now `PlugInFrame`'s own six alone -- `Editor` was ten and "
-        "is one, and `PlugInDialog` tied at six until #499 took one of its labels")
+    # 19 labels, 19 memberships -- the partition holds a second landing, and #537 is the
+    # first to take a label out of `PlugInFrame`'s own group since that class was built.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 19
+    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 5, (
+        "the frame this ticket built answered six of the entry until #537 built one of "
+        "their contents -- #406's body said most")
+    assert max(n for _, n in WINDOW_CLASSES) == 5, (
+        "and the largest group is now `PlugInFrame`'s five and `PlugInDialog`'s five, tied "
+        "-- `Editor` was ten and is one, and the two siblings have now lost one label each")

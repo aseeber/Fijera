@@ -3440,9 +3440,25 @@ HYPERSTACK_ROWS_317_RUN = (len(hyper_stack_converter.MENU_ROWS)
 #:
 #: No name to the mechanism vocabulary: `a non-image top-level window` goes 21 → 24, which is
 #: the largest single move that entry has had. `docs/wayfinder/analyze-tools-rows.md` §1.
+#:
+#: **One of the three runs as of [#537](https://github.com/aseeber/PyFiji/issues/537)**, and
+#: it is the largest of the three files — `ij.plugin.frame.RoiManager`, 2,987 lines. So the
+#: paragraph above is still right about the *pricing* and was wrong about the order: the
+#: biggest class in the tree is the first of its submenu's three to run, because what a row
+#: costs is the statements between its door and its cell and not the file under it. The
+#: term reads `MENU_ROWS` for that module and `MENU_GAPS` for the other two, which is
+#: `HYPERSTACK_ROWS_317`'s arrangement — the total must not notice a label changing bucket.
 ANALYZE_TOOLS_ROWS_329 = (len(fitter.MENU_GAPS)
-                          + len(roi_manager.MENU_GAPS)
+                          + len(getattr(roi_manager, "MENU_ROWS", {}))
+                          + len(getattr(roi_manager, "MENU_GAPS", {}))
                           + len(sync_windows.MENU_GAPS))
+
+#: The one of those three that runs, spelled as the same `len()` so that a label moving into
+#: or out of a gap changes this and not `ANALYZE_TOOLS_ROWS_329` — `HYPERSTACK_ROWS_317_RUN`'s
+#: arrangement, arriving on this term with #537. It is the eleventh `_RUN` constant and the
+#: first on a submenu term that had none at all, which is why `counted["runs"]` moves here
+#: for the first time since #329 wrote the term.
+ANALYZE_TOOLS_ROWS_329_RUN = len(getattr(roi_manager, "MENU_ROWS", {}))
 
 #: `Plugins ▸ Macros`' three remaining rows,
 #: [#320](https://github.com/aseeber/PyFiji/issues/320) — the **tenth** submenu term. Three
@@ -6707,6 +6723,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `.txt` nor `.ijm` — which is `Add Selection...`'s point
                                # again and the one `silent_arms.ROW_EXPOSURE` counts.
                                + MACROS_ROWS_320_RUN
+                               # **`+ ANALYZE_TOOLS_ROWS_329_RUN` as of
+                               # [#537](https://github.com/aseeber/PyFiji/issues/537)**, one
+                               # row, spelled `MENU_ROWS` with **no** `BUILT_LABELS` beside
+                               # it for `MACROS_ROWS_320_RUN`'s reason: the module registers
+                               # one label and `executer.is_built` reads that declaration
+                               # only from a module registering more than one.
+                               #
+                               # The term beside it, `ANALYZE_TOOLS_ROWS_329`, is the first
+                               # submenu term in this file to gain a `_RUN` constant having
+                               # had none — it refused 3 of 3 from #329 and refuses 2 of 3
+                               # now. `UNBUILT_ARMS` is untouched: what the class refuses it
+                               # refuses **inside** the built row, at twenty-nine of its
+                               # window's thirty-one widgets, which is `Add Selection...`'s
+                               # point again and the one `silent_arms.ROW_EXPOSURE` counts.
+                               + ANALYZE_TOOLS_ROWS_329_RUN
                                # **`+ len(binary.BUILT_LABELS)` as of
                                # [#412](https://github.com/aseeber/PyFiji/issues/412)**, nine
                                # rows, and `BUILT_LABELS` equals `MENU_ROWS` because every
@@ -7772,6 +7803,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: `MECHANISM_GAPS` and `COMMANDS` restored in memory and the window rebuilt — rather than
 #: attributed, which #528's entry asks for and which this landing needed: the first draft of
 #: this comment named the wrong tier and the wrong key.
+#:
+#: **39 unmoved with [#537](https://github.com/aseeber/PyFiji/issues/537)**, which takes
+#: **three** rows out of the backlog and empties no key. Every fall this pin has recorded
+#: came from a one-row or two-row landing against a key that happened to be that deep; this
+#: one is three rows deep and both its keys — `Analyze > Tools @ invariant` and
+#: `Image > Overlay @ invariant` — keep two rows each. So the ledger now has its cleanest
+#: statement of what this count is not: it is not a measure of how much a landing moved.
 BACKLOG_GROUPS = 39
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
@@ -8793,7 +8831,23 @@ BACKLOG_GROUPS = 39
 #: they stayed in the queue — the backlog is a query over *unbuilt* rows and a re-file does
 #: not change whether a row is built — which is #300's ruling arriving on the plainest
 #: specimen it has had: a `NeedsMechanism` row that changes its mechanism moves nothing here.
-BACKLOG_ROWS = 118
+#:
+#: **118 -> 115 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, three rows, and
+#: **`BACKLOG_GROUPS` and `TICKETS` both hold** — the first landing of three rows where
+#: neither of the other two pins moves at all. The rows come out of two submenus:
+#: `Analyze > Tools @ invariant` keeps `Curve Fitting...` and `Synchronize Windows`, and
+#: `Image > Overlay @ invariant` keeps `Labels...` and `Overlay Options...`, so both keys
+#: survive with two rows each where #526's and #528's emptied theirs by one.
+#:
+#: Read beside the #525 entry above, which fell by **one** row and took a group *and* a
+#: ticket with it: how deep a key is decides whether a landing shows up in three pins or in
+#: one, and depth has nothing to do with how many rows the landing moved.
+#:
+#: Derived inside the suite rather than in a script, which #538's entry asks for: a
+#: throwaway `tests/test_zz_*.py` that rebuilds the window and prints the three figures,
+#: because `backlog_rows` answers differently outside pytest — the fixtures are what leave
+#: `executer.COMMANDS` registered.
+BACKLOG_ROWS = 115
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9957,6 +10011,14 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `MECHANISM_GAPS` and `COMMANDS` restored in memory and the window rebuilt — rather than
 #: attributed, which #528's entry asks for and which this landing needed: the first draft of
 #: this comment named the wrong tier and the wrong key.
+#: **42/25/17 unmoved with [#537](https://github.com/aseeber/PyFiji/issues/537)**, three
+#: rows out and not one key of either scheme. `ij.plugin.frame.RoiManager` leaves the class
+#: keys because its one backlog row left, and `ij.plugin.OverlayCommands` does not, because
+#: it keeps `Overlay Options...` — and neither departure empties a *ticket*, because
+#: `RoiManager`'s row was in the same `Analyze > Tools @ invariant` submenu ticket as
+#: `Curve Fitting...` and `Synchronize Windows`. Read beside #526's entry above, where one
+#: row moved **two** keys: the rival schemes agree here for the first time in four landings
+#: by both not moving.
 TICKETS = 42
 TICKETS_BY_CLASS = 25
 TICKETS_BY_SUBMENU = 17
