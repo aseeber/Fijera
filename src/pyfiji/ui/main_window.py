@@ -14,9 +14,10 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (color_picker, command_finder, editor, executer, gui, image_canvas,
-                        image_plus, imagej, line_width_adjuster, macro_installer,
-                        menus, paste_controller, roi_manager, text_window)
+from pyfiji.ij1 import (channels, color_picker, command_finder, editor, executer,
+                        frame_commands, gui, image_canvas, image_plus, imagej,
+                        line_width_adjuster, macro_installer, menus, paste_controller,
+                        roi_manager, text_window)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -374,6 +375,13 @@ class MainWindow(QWidget):
         # overlay across, which reach the same seam through
         # `ij1/overlay_commands.to_roi_manager`.
         roi_manager.show_listener = self._open_roi_manager
+        # The thirteenth and fourteenth seams, and **no new window class**: #535's two rows
+        # are a `PlugInDialog` and a `PlugInFrame` subclass body each, built on the two
+        # frames #499 and #406 already landed. So the slot's name is no wider than it was and
+        # the entry it empties is the queue's largest — which is the first landing through
+        # here that adds a window without adding a kind of window.
+        channels.show_listener = self._open_channels
+        frame_commands.show_listener = self._open_frame_commands
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1376,6 +1384,45 @@ class MainWindow(QWidget):
 
         return self._open_plug_in_frame(
             lambda parent: RoiManagerWindow(manager, parent))
+
+    # -- ij.plugin.frame.Channels' and Commands' far ends, for #535 ---------
+    def _open_channels(self):
+        """`channels.show_listener` — `Image ▸ Color ▸ Channels Tool...`.
+
+        The **second** `ui/plug_in_dialog.PlugInDialog` through this slot and the first that
+        adds no window class to it: `_open_color_picker` widened the slot from one AWT
+        superclass to two and this one widens nothing, which is what a mechanism entry looks
+        like when it is being *drained* rather than extended.
+
+        No arguments, because `IJ_Props.txt` `color05` is a bare class name and the checkbox
+        count the constructor needs is read off the current image rather than handed in.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.channels import ChannelsWindow
+
+        return self._open_plug_in_frame(ChannelsWindow)
+
+    def _open_frame_commands(self, entries):
+        """`frame_commands.show_listener` — `Plugins ▸ Utilities ▸ Commands...`.
+
+        The **sixth** window class through `Marshal.plug_in_frame` and the fourth that is a
+        `ui/plug_in_frame.PlugInFrame`. Its factory closes over the list's entries, which is
+        `_open_editor`'s shape rather than `_open_roi_manager`'s: four scalars there, one
+        tuple here, and in both cases the payload being a factory is what makes the argument
+        free.
+
+        **The entries are computed before the window exists** because `Commands.java:42-60`
+        computes them before any widget does — `frame_commands.stored_list` is that parse and
+        `frame_commands.Commands.run` is what calls it. A window that re-derived them could
+        disagree with the model about what `commands.cmds` meant.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.frame_commands import CommandsWindow
+
+        return self._open_plug_in_frame(
+            lambda parent: CommandsWindow(entries, parent))
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

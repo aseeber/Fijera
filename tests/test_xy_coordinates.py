@@ -855,7 +855,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # extremes are both in the same seven — and that is what a group count of one is worth
     # recording for. It is **still** the largest entry by a distance, nineteen against the
     # seven of `ij.macro.Interpreter`, which is the property this assertion is a reading of.
-    assert by_mechanism["a non-image top-level window"] == 19
+    # **19 -> 17 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, the entry's sixth
+    # fall and the first to take one label from each of **two** of its window classes on one
+    # commit: `ij.plugin.frame.PlugInDialog`'s `Channels Tool...` and
+    # `ij.plugin.frame.PlugInFrame`'s `Commands...`. Both groups go 5 -> 4, so the uneven
+    # spread this entry has recorded since #495 is evening out from the top rather than the
+    # bottom. Still the largest by a distance, seventeen against `ij.macro.Interpreter`'s seven.
+    assert by_mechanism["a non-image top-level window"] == 17
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a

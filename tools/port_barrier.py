@@ -2454,7 +2454,37 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `action_performed`'s `BUTTON_REFUSALS` lookup, and `_refuse_verb`. A row that runs refuses
 #: in more places than the refusal it replaced, because a refusal at the door says one thing
 #: and a built method says it once per statement it cannot reach.
-MODULES = 269               # .py files under src/pyfiji that parse
+#:
+#: **[#535](https://github.com/aseeber/PyFiji/issues/535) moves `MODULES` by two and the
+#: other two by NOTHING AT ALL**, on a landing that makes two rows run, deletes two whole
+#: `NOT_TRANSCRIBED_SENTENCE`s and names five fresh absences. It is the first entry in this
+#: ledger where a mechanism lands and both refusal pins hold, and the cause is a property of
+#: the derivation rather than of the work: this pin counts defs with a **literal `raise`** in
+#: the body, and every absence the ticket names routes through `channels._refuse` or
+#: `frame_commands._refuse`, two module-level raisers that were already in the 306.
+#:
+#: The two rows' old class-door refusals were never in it either, for the same reason —
+#: `Channels.run`'s body was `_refuse()`, a *call*. So deleting two refusals and adding five
+#: subtracts nothing and adds nothing, and the number is **right**: the tree has exactly as
+#: many places that spell `raise NotTranscribed` as it did before.
+#:
+#: **It took a defect to find that out.** The first draft of `ui/channels.py` spelled the
+#: *Help* button's refusal inline, and this pin went to 307 and `WHOLE_BODY_REFUSALS` to 93 —
+#: the only movement either had. That is a real signal and it was pointing at a real fault:
+#: `ij1/channels._refuse`'s docstring says it is the module's one raiser, and a `ui/` file
+#: raising on its own behalf would have been the only one in the tree whose `ij1/` sibling
+#: already had one. The sentence became `channels.HTML_DIALOG_SENTENCE` and the pin went
+#: back to 306. **So the thing this pin is sensitive to is the spelling of a refusal and not
+#: the count of absences**, which the six-arrival entry above reads as a measurement of a
+#: class's size and is at least as much a measurement of how its author chose to raise.
+#:
+#: **`MODULES` moves on a `ui/` file for the third time**, after #526's `raster_painter.py`
+#: and #537's `roi_manager.py`, and for #537's reason rather than #526's: ADR 0009 forbids
+#: `ij1/` from importing Qt, so each of these two subclass bodies is one object in ij1 and two
+#: files here. Two files for two rows is this pin's cleanest reading yet, and it is the one
+#: landing where the blind-spot notes above do not apply in either direction — nothing was
+#: added inside an existing file and nothing was added outside `src/pyfiji`.
+MODULES = 271               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 306         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
 

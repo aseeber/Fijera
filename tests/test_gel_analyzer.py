@@ -1032,8 +1032,25 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # the serialiser answers. So one mechanism, three rows, three different distances from
     # `PRODUCED`, and `roiman` **is** in `PRODUCED`, which is why two of the three keep an
     # answerable key despite every one of them being about the same window.
-    assert len(unanswerable) == 96, "built rows with an unanswerable key in their cell"
+    #
+    # **96 -> 98 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, and the entry
+    # above repeats exactly: both of that landing's rows arrive, both on `wins`, because both
+    # open a window and `wins` is the key a registry `snapshot` could answer and does not. Two
+    # tickets running have now put their whole set here by construction.
+    #
+    # **The split is the opposite of #537's and that is the reading.** Those three rows sat at
+    # three different distances from `PRODUCED`; these two sit at the *same* one — `wins` is
+    # the only unanswerable key either cell carries, and neither touches an image at all. So a
+    # window landing contributes rows here whether its windows do anything or not, and the
+    # size of the arrival measures the number of **windows**, never the depth of the rows.
+    assert len(unanswerable) == 98, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
+                             # #535's two, and **both are blind**: each cell is a window, a
+                             # `log=none` and nothing else, so there is no second key for the
+                             # serialiser to answer. They sort either side of `Clear Results`
+                             # and are written in sorted position rather than appended, which
+                             # is this list's convention and the reason it reads as a set.
+                             "Channels Tool...",
                              "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -1048,6 +1065,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # fact about the application at all.
                              "Color Picker...",
                              "Color Threshold...",
+                             # **#535's second**, and it sorts three entries away from its
+                             # twin because this list is keyed on the label and the two labels
+                             # share nothing. `Commands...`' cell is `wins=` alone — no `dlg=`,
+                             # because a `java.awt.Frame` is not what the dismisser sights —
+                             # so it is blind on strictly less than `Color Picker...` above it.
+                             "Commands...",
                              # **#507's one, and it is the fifty-seventh.** `Compiler...`
                              # carries `prefs=` and nothing else, and `prefs` is outside
                              # `PRODUCED`, so the row is blind on the whole of its cell the
@@ -1354,7 +1377,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # because it had **not** been retyped since #528 and had drifted by six. The arrival
         # is `From ROI Manager`, one of that ticket's three rows and the only blind one of the
         # three. See the §shape note below for what the other two did instead.
-        "and seventy-four with nothing answerable beside it")
+        # **Seventy-six as of [#535](https://github.com/aseeber/PyFiji/issues/535)**, retyped
+        # from `len(blind)` for the entry above's reason. The two arrivals are
+        # `Channels Tool...` and `Commands...`, and they are **both** blind where #537's three
+        # rows produced one — a window row whose cell touches no image has nothing for the
+        # serialiser to answer, so a landing of pure windows contributes its whole set.
+        "and seventy-six with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1410,7 +1438,13 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # can check this number and whoever moves the list corrects it* — caught here only because
     # this ticket had to read the list to add to it, which is not a mechanism.
     assert list(shapes.values()).count(("log", "threw", "wins")) == 35, (
-        "thirty-five of the seventy-four are one shape — a window, a log line and a throw")
+        # **The denominator is seventy-six as of #535 and the numerator did not move**: both of
+        # that ticket's arrivals are `("wins",)` or `("dlg", "wins")`, neither of which is this
+        # shape. So the ratio falls 35/74 to 35/76 on a landing that added two rows to the
+        # list, and the *assertion* could not have told — which is the drift the paragraph
+        # above predicts, caught a second time and for the second time only because somebody
+        # had to read the list to add to it.
+        "thirty-five of the seventy-six are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,
@@ -1481,8 +1515,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `Edit...` is **not** here and it is the seventh row this ticket freed: its cell is a
     # `THREW`, so its shape is not `("wins",)`. A row can be blind for two different reasons
     # and only one of them is a window.
+    #
+    # **[#535](https://github.com/aseeber/PyFiji/issues/535) adds exactly one**, `Commands...`,
+    # on a landing that opened **two** windows — and the one it did not add is the reading.
+    # `Channels Tool...` is a `ij.plugin.frame.PlugInDialog`, so its cell carries `dlg=` beside
+    # `wins=` and its shape is not `("wins",)` at all; `Commands...` is a `PlugInFrame`, which
+    # the dismisser does not sight, so `wins=` is its whole cell. **This list is keyed on which
+    # AWT superclass the reference could see, not on what the row does** — the two rows here
+    # are the same work, one ticket, one afternoon, and they land on opposite sides of it.
+    # Read against #495's six-from-one-path above: that entry showed the count was not about
+    # classes, and this one shows the *membership* is not about rows.
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
-        "Find Commands...", "JavaScript", "Line Width... ", "List Commands",
+        "Commands...", "Find Commands...", "JavaScript", "Line Width... ", "List Commands",
         # **[#519](https://github.com/aseeber/PyFiji/issues/519)'s one**, and it is the
         # *third* path to `ij.text.TextWindow` on this list, after `CommandLister.showList`
         # and `ResultsTable.show`'s non-Results arm reached from `openTable`:

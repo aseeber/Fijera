@@ -28,7 +28,12 @@ from pyfiji.ij1.window_manager import WindowManager
 ROWS = {
     "Control Panel...": (control_panel, "refuses"),      # utilities01
     "Find Commands...": (command_finder, "runs"),        # utilities02
-    "Commands...": (frame_commands, "refuses"),          # utilities03
+    # **`refuses` -> `runs` with [#535](https://github.com/aseeber/PyFiji/issues/535)**, which
+    # writes the `PlugInFrame` subclass body #406 left. This submenu's **second** running row
+    # after `Find Commands...`, and the first that needed anything built: #321's term in
+    # `tests/test_menus.py` holds at eight across the move because this module swapped a
+    # `MENU_GAPS` entry for a `MENU_ROWS` one, which is exactly what that constant predicted.
+    "Commands...": (frame_commands, "runs"),             # utilities03
     "Monitor Events...": (event_listener, "refuses"),    # utilities05
     "Monitor Memory...": (memory_monitor, "refuses"),     # utilities06
     "ImageJ Properties": (java_properties, "refuses"),   # utilities12
@@ -52,7 +57,12 @@ def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
         assert claimed.get(label) == module.__name__, label
         factory = executer.COMMANDS[label][0]
         if outcome == "runs":
-            assert factory is command_finder.CommandFinder, label
+            # **`module.MENU_COMMAND` rather than a named class** since
+            # [#535](https://github.com/aseeber/PyFiji/issues/535): this submenu had exactly
+            # one running row for 214 tickets and the assertion could name its class, and now
+            # it has two. The registry's own second declaration is what both rows are keyed
+            # on, so a third running row here costs this test nothing.
+            assert factory is module.MENU_COMMAND, label
         else:
             assert factory is executer.NeedsMechanism, label
             assert label in executer.MECHANISM_GAPS, label
@@ -88,7 +98,12 @@ def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two()
              for label, (_, outcome) in ROWS.items() if outcome == "refuses"}
     assert named == {
         "Control Panel...": "a non-image top-level window",
-        "Commands...": "a non-image top-level window",
+        # **`Commands...` left this dict with
+        # [#535](https://github.com/aseeber/PyFiji/issues/535)**, the first of these four
+        # window rows to run. The name stays and the sharers go **four to three**, so #321's
+        # finding — *a submenu of eight unrelated classes costs the vocabulary a single name*
+        # — survives at three quarters of its original weight, and what paid it was a
+        # `PlugInFrame` subclass body rather than anything about this submenu.
         "Monitor Memory...": "a non-image top-level window",
         "Threads": "a non-image top-level window",
         #: **`IJ.getDirectory's unbuilt arms` until [#500](https://github.com/aseeber/PyFiji/issues/500)**, which
@@ -378,15 +393,29 @@ def test_a_stored_command_list_is_accepted_only_if_a_divider_is_in_its_first_twe
     assert frame_commands.stored_list(late) == frame_commands.reset_list()
 
 
-def test_both_plug_in_frame_rows_refuse_on_their_constructors_first_statement():
+def test_the_one_plug_in_frame_row_left_refuses_on_its_constructors_first_statement():
+    """**Two rows until [#535](https://github.com/aseeber/PyFiji/issues/535), one after it.**
+
+    `Commands...` and `Monitor Memory...` were a matched pair — both `PlugInFrame` subclasses,
+    both refusing at `super(title)`, both with a window title that is not their label — and
+    #535 built one of them. What separates them is **not** the window, which is why the pair
+    came apart on a ticket that wrote no window class: `MemoryMonitor`'s constructor *never
+    returns* (`while (!done)` at `MemoryMonitor.java:64-70`), so its row needs a thread and a
+    plot where this one needed a list and a button.
+
+    The departure is asserted as the shape this file uses for one — a `getattr` probe for the
+    sentence that is gone, rather than an absence nobody looks for.
+    """
     executer._register_command_modules()
-    for module, cls, title in ((frame_commands, frame_commands.Commands, "Commands"),
-                               (memory_monitor, memory_monitor.MemoryMonitor, "Memory")):
-        with pytest.raises(NotTranscribed) as excinfo:
-            cls().run("")
-        assert "ij.plugin.frame.PlugInFrame" in str(excinfo.value)
-        assert f'super("{title}")' in str(excinfo.value)
-        assert module.WINDOW_TITLE == title
+    assert getattr(frame_commands, "NOT_TRANSCRIBED_SENTENCE", None) is None, (
+        "the row runs, so the sentence is gone rather than left standing and unread")
+    assert frame_commands.WINDOW_TITLE == "Commands"
+
+    with pytest.raises(NotTranscribed) as excinfo:
+        memory_monitor.MemoryMonitor().run("")
+    assert "ij.plugin.frame.PlugInFrame" in str(excinfo.value)
+    assert 'super("Memory")' in str(excinfo.value)
+    assert memory_monitor.WINDOW_TITLE == "Memory"
 
 
 def test_the_memory_monitors_buffer_is_the_plots_width_plus_one():

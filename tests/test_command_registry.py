@@ -1856,7 +1856,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # name's own group, and the cause is the shape #329 recorded and nothing had ever had to
     # count: the retired name was itself a menu row's backing class, and that row was filed
     # under the other entry. One landing, two entries, three rows.
-    assert sum(counts) == len(live) == 73, (
+    # **71 with [#535](https://github.com/aseeber/PyFiji/issues/535)**: two labels left on one
+    # landing, out of **one** entry — `a non-image top-level window`, which keeps seventeen.
+    # The vocabulary is flat at 33, none retired and none declared, and the *none declared* is
+    # the entry worth reading: the ticket wrote `CompositeImage.getActiveChannels` into
+    # `MECHANISM_NAMES`, derived this queue, and found the new entry would have counted zero
+    # because the absence lives inside a row that now runs. It came out again.
+    #
+    # So this is the first entry here where a landing's own finding is a name that **did not**
+    # join the vocabulary, and the invariant this assertion states is why it could not: every
+    # row of the queue is a live refusal and every live refusal is a row, so a mechanism with
+    # no refusing label has no row to be counted in and would make the two sides of this
+    # equation disagree about nothing at all.
+    assert sum(counts) == len(live) == 71, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2246,7 +2258,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # keeping a row in the queue, which is the distinction the
                        # docstring says a count could not show.
                        "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
-                       "MemoryMonitor.java", "PlugInFrame.java",
+                       "MemoryMonitor.java",
+                       # ~~`PlugInFrame.java`~~ **left with
+                       # [#535](https://github.com/aseeber/PyFiji/issues/535)**, by the same
+                       # first reason: its one citing row runs. **And it is the one departure
+                       # here that this set predicted in writing.** The #316 paragraph above
+                       # says `PlugInFrame.java` *"does not leave with it ... `frame_commands`'
+                       # sentence did, and that row still refuses"* -- so the file's whole
+                       # membership was one sentence's, said out loud four tickets before that
+                       # sentence was deleted. A prediction about a set's membership is
+                       # usually only checkable by waiting, and this one waited and was right.
+                       #
+                       # **Five other refusing modules still name the class and none of them
+                       # puts the file here**, which is the convention this set is for:
+                       # `fitter` and `memory_monitor` write `ij.plugin.frame.PlugInFrame`
+                       # with no citation at all, so a reader needs no file to find the
+                       # statement. Only `frame_commands` cited `:12-24`, and only because the
+                       # thing it was pointing at -- a constructor's window and focus listener
+                       # -- is a span rather than a name.
                        # ~~`ImportDialog.java`~~ **left with
                        # [#510](https://github.com/aseeber/PyFiji/issues/510)**, the way
                        # `Compiler.java` left with #507 and for the first of the three
@@ -2287,7 +2316,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # together at statement one of two classes that share a superclass,
                        # and one superclass frees exactly the one whose *contents* this port
                        # can draw.
-                       "Channels.java",
+                       #
+                       # ~~`Channels.java`~~ **left with
+                       # [#535](https://github.com/aseeber/PyFiji/issues/535)**, one ticket
+                       # after the pair was split, and **the split's stated reason was wrong**.
+                       # The paragraph above says the superclass *"frees exactly the one whose
+                       # contents this port can draw"*, with the implication that it could not
+                       # draw `Channels`'; it could. `Channels.java:83`'s `getNChannels()` has
+                       # been in this port since #71, so the checkbox column that sentence
+                       # offered as the obstacle was never one, and what separated the two
+                       # rows was a ticket rather than a capability. Recorded here rather than
+                       # repaired above, because the two paragraphs read together are the
+                       # finding: a set that records *why* a member stayed is only as good as
+                       # the reason, and this one held an untested reason for one ticket.
                        "LutViewer.java",
                        # **Thirty-four as of
                        # [#340](https://github.com/aseeber/PyFiji/issues/340)**, whose four

@@ -544,7 +544,28 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # the retired name was itself *this label's backing class*, so one landing paid two
     # entries at once. A reader taking this number for the size of a landing would be short
     # by two.
-    assert per_name[MECHANISM] == 19
+    #
+    # **19 -> 17 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, the entry's
+    # sixth fall and **the first that builds no window class and no window class's file**:
+    # `Channels Tool...` and `Commands...` are a `PlugInDialog` and a `PlugInFrame` subclass
+    # *body* each, written on the two frames #499 and #406 had already landed. #528's fall
+    # was the first with no new window class and it still needed a new constructor; this one
+    # needed neither, which is what the entry looks like once the classes under it exist and
+    # what is left is the twelve bodies.
+    #
+    # **The entry, both groups and the queue all move by two**, #528's shape exactly and the
+    # third landing since #406 where the populations agree — and it agrees for a *different*
+    # reason than #528's, which is worth separating. There, each sentence named something past
+    # the class it named, so paying that something freed the label and touched nothing else.
+    # Here one sentence named the class correctly and the other named it correctly **and gave
+    # a wrong example**: `Channels Tool...`' refusal offered the checkbox column as what the
+    # dialog was hiding, and `ij1/channels.py`'s module docstring is the measurement that it
+    # was hiding nothing — `Channels.java:83`'s `getNChannels()` has been in this port since
+    # #71. So #406's *"a fall of a different size means a sentence was pointing at the wrong
+    # class"* is satisfied here, and it would not have caught this: the sentence pointed at
+    # the right class and the wrong statement, which is a defect of exactly the size this
+    # assertion cannot see.
+    assert per_name[MECHANISM] == 17
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -614,7 +635,21 @@ WINDOW_CLASSES = (
     # of sentences naming the class and nothing else* — predicted zero here and the fall is
     # one, for the second time after #499's. And for the same reason: the enumeration was a
     # price and not a wall. What it cost was nine methods and a list.
-    ("ij.plugin.frame." + "PlugInFrame", 5),
+    #
+    # **5 -> 4 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, the group's second
+    # consecutive fall and the **third** time #483's corrected rule has predicted zero and got
+    # one. `Commands...`' sentence named the frame *and* `the java.awt.List of 20 rows it
+    # fills from the commands.cmds preference`, so by the rule it should not have moved. The
+    # list was a price: `ij1/frame_commands.stored_list` had parsed that preference since
+    # #321 and the widget is a `QListWidget`.
+    #
+    # **Three strikes is no longer a run of exceptions, it is the rule being wrong**, and the
+    # three agree about how: every enumeration that turned out to be a price was of *data or
+    # widgets*, and the two that were walls (`Text...`' two classes, `Record...`' recorder)
+    # named a **second subsystem**. The rule counts clauses; what predicts a fall is what the
+    # clause is made of. Stated here rather than rewritten into the rule, because the next
+    # landing is the test of it and a rule amended on its own evidence cannot be.
+    ("ij.plugin.frame." + "PlugInFrame", 4),
     # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
     # group here that has ever grown by a label *arriving from another group in this same
     # table*. `Startup Macros...` is a fourth label under ij1-patcher's editor hook, reached at
@@ -664,7 +699,22 @@ WINDOW_CLASSES = (
     #
     # Read beside `PlugInFrame` directly below, the pair is the tidiest arithmetic this table
     # has: two sibling AWT classes, 59 and 61 lines of Java, six labels each, one freed each.
-    ("ij.plugin.frame." + "PlugInDialog", 5),
+    #
+    # **5 -> 4 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, and the pair stays
+    # tidy for a third landing: one freed from each of the two sibling groups again, by one
+    # ticket this time rather than by two. `Channels Tool...`' sentence named *"the
+    # GridBagLayout that sizes a checkbox column from the current image's channel count"* —
+    # which is the enumeration the paragraph above singled out as this group's `CompositeImage`
+    # clause — and it was a price like `ColorPicker`'s and not a wall: `getNChannels()` is a
+    # method `ij1/image_plus.py` has had since #71, so the column is as long as Fiji's.
+    #
+    # **The enumeration was not merely a price, it was wrong**, which is a third thing #483's
+    # rule does not have a category for. What the row was actually left waiting on is
+    # `CompositeImage.getActiveChannels`, a sentence that clause never mentions, and it gates
+    # one arm of one checkbox rather than the window. A sentence can name a second thing and
+    # be *mistaken* about it, and nothing in this table or in the queue could have said so
+    # until somebody built the window and looked.
+    ("ij.plugin.frame." + "PlugInDialog", 4),
     ("Control" + "Panel", 2),
     # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
     # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
@@ -801,9 +851,18 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # Nine landings moved this entry without touching that group; the tenth is the one
     # that wrote 2,987 lines' worth of *contents* below a `super(title)` the frame had
     # already made, which is exactly the thing the docstring below says a frame is not.
-    assert len(still) == 19
+    # 19 -> 17 with #535, the entry's sixth fall — **and the group the built frame answers
+    # moves for the second landing running**, 5 -> 4, so #537 ended a streak of nine and did
+    # not start a new one. `Commands...` is one of the six this test is about and leaves with
+    # `Channels Tool...`, which is in the *sibling* group, so one ticket moves both frames'
+    # groups by one each. That is the first time either group has fallen on a commit that
+    # built no window class, and the reason is the one `WINDOW_CLASSES` records: by #537 the
+    # classes under this entry existed and what was left was bodies.
+    assert len(still) == 17
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
+    assert "Commands..." not in still, "#535"
+    assert "Channels Tool..." not in still, "#535"
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
     # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
@@ -858,10 +917,13 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # methods under both of its classes at once.
     # 19 labels, 19 memberships -- the partition holds a second landing, and #537 is the
     # first to take a label out of `PlugInFrame`'s own group since that class was built.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 19
-    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 5, (
-        "the frame this ticket built answered six of the entry until #537 built one of "
-        "their contents -- #406's body said most")
-    assert max(n for _, n in WINDOW_CLASSES) == 5, (
-        "and the largest group is now `PlugInFrame`'s five and `PlugInDialog`'s five, tied "
-        "-- `Editor` was ten and is one, and the two siblings have now lost one label each")
+    # 17 labels, 17 memberships -- the partition holds a third landing, and #535 is the first
+    # to take a label out of **both** sibling groups on one commit.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 17
+    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 4, (
+        "the frame this ticket built answered six of the entry until #537 and #535 built two "
+        "of their contents -- #406's body said most")
+    assert max(n for _, n in WINDOW_CLASSES) == 4, (
+        "and the largest group is now a three-way tie at four -- `PlugInFrame`'s, "
+        "`PlugInDialog`'s and Fiji's Script Editor's, the first of which the two siblings "
+        "reached by losing one label each twice over while the third has not moved since #495")

@@ -395,7 +395,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     way to see it: 76 -> 73 against 34 -> 33.
     """
     live = cs.live_refusals()
-    assert len(live) == 73, "76 across #536, which freed no label; 73 after #537's three"
+    # **71 after #535's two**, and the pair of assertions reads a *fourth* arrangement: two
+    # rows out of **one** entry with the vocabulary flat, where #526 was one row from a name
+    # that gated four, #536 was a retirement that freed none, and #537 was three rows across
+    # two entries. The flatness is the new part — #535 wrote a name in, derived this very
+    # number, found the new entry would have counted zero because its absence sits inside a row
+    # that now runs, and took it out again. So `len(live)` moved and `len(MECHANISM_NAMES)` did
+    # not, for a reason neither assertion can see on its own and neither could have seen at all
+    # if the name had been left in.
+    assert len(live) == 71, (
+        "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two")
     assert len(cs.MECHANISM_NAMES) == 33, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), and 33 after #537 (one retired, none declared, "
