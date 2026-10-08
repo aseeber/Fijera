@@ -1531,7 +1531,31 @@ POPULATION_FLOOR = 412
 #: only summary that survives all six is the one this pin was built with — **it counts
 #: exposure and not progress**, and a landing moves it in whichever direction the landing's
 #: own module was already pointing.
-ROW_EXPOSURE = 172
+#:
+#: **[#537](https://github.com/aseeber/PyFiji/issues/537) is 172 -> 175, this ledger's
+#: largest single move and the first where *every* row that joined is a row the ticket
+#: landed.** Derived against a worktree of the base commit: `undeclared arrived: ['From ROI
+#: Manager', 'ROI Manager...', 'To ROI Manager']`, `undeclared left: []`, and the **upper
+#: bound does not move at all**, 233 both sides. That last figure is the reading. All three
+#: rows were already in the scan's population — `ij1/overlay_commands.py` has carried items of
+#: the kind `INLINE_MARKER` names for twelve tickets (spelled by the constant and never written
+#: out here, for this file's own reason) and two of its thirteen rows are these — and what
+#: changed is only which
+#: side of `declared` they sit on: three `MECHANISM_GAPS` entries emptied because the rows
+#: run, so `declared` fell by three and `undeclared` rose by three out of a total that is the
+#: same number.
+#:
+#: **So a +3 here and a -3 in `command_survey`'s queue are the same three rows counted from
+#: opposite ends**, which no earlier entry has been able to show because no earlier ticket
+#: landed three rows on modules that were already in this scan. The five entries above spent
+#: their arguments on *this pin does not track the queue*; this one is the sharpest form of
+#: that — it tracks the queue **exactly and with the sign reversed**, for the one commit shape
+#: where every landed row was already exposed. The module census does **not** move either —
+#: 105 both sides, with `roi_manager` already in it, because that module has carried such
+#: items since #329 and a row has never had to run for its module to be scanned. One commit, four
+#: figures: `modules` 105 -> 105, `rows` 233 -> 233, `declared` 61 -> 58, `undeclared`
+#: 172 -> 175. Only the partition moved, and only a derivation can see that.
+ROW_EXPOSURE = 175
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -1623,10 +1647,36 @@ ROW_EXPOSURE = 172
 #: **The gate rejected a candidate that was pointing at a real defect**, which is worth
 #: recording rather than smoothing over: a rejection is a statement about the *marker's
 #: scope*, never about the sentence being true.
+#:
+#: **[#537](https://github.com/aseeber/PyFiji/issues/537) moved both of those gates at once
+#: and in opposite directions, `bounded` 6 -> 5 and `corrected` 2 -> 4 — one ticket, three
+#: rejections, one module.** All three are `ij1/overlay_commands.py` and all three are the
+#: ROI Manager landing underneath sentences written when it was absent:
+#:
+#:     -1 bounded     `show`'s block marker is gone, so its window has nothing to overrun
+#:     +2 corrected   two struck `getInstance()` spans, in the module docstring and `hide`
+#:
+#: **The fall is this gate's first, and it is the entry directly above being discharged.**
+#: #526 recorded that rejection as *the gate rejecting a candidate that was pointing at a
+#: real defect*; what resolved it is not a reworded sentence but a **built method** — the
+#: marker that hosted the overrun named `RoiManager.getInstance()`, #537 built it, and the
+#: marker was deleted with the absence it announced. So a `bounded` rejection can end three
+#: ways and this tool has now seen two: a window that was always wrong stays wrong (the four
+#: `plugin_filter_runner` and `url_opener` entries, pinned since #195), and a window around
+#: an absence disappears when the absence is paid. The third — a sentence reworded to fit
+#: its window — is the one #426's entry argues against taking.
+#:
+#: **The rise is the gate working exactly as #527 reached for it**, twice over, and both
+#: times on a sentence whose subject is a *class* rather than a statement: `ij.plugin.frame.
+#: RoiManager`'s absence was declared in the module docstring and again in `hide`, and the
+#: landing struck both and named the ticket. That is the second time `corrected` has been
+#: reached for deliberately and the first time one ticket has reached for it twice — which
+#: is the honest reading of why this pin is a count and not a list: three rejections moved,
+#: two ways, and the only thing they have in common is the commit.
 GATED = {
-    "bounded": 6,
+    "bounded": 5,
     "subject": 10,
-    "corrected": 2,
+    "corrected": 4,
     "arity": 0,
 }
 

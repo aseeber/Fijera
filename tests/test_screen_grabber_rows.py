@@ -827,7 +827,12 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # None of them this row's, for the seventh time, and the seventh consecutive ticket to
     # move the figure without touching `java.awt.Robot` — which is now a longer streak than
     # the vocabulary has ever gone between touching any single entry.
-    assert len(cs.MECHANISM_NAMES) == 34
+    # **34 -> 33 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, an **eleventh**
+    # reading and the mirror of the tenth: `ij.plugin.frame.RoiManager` paid in full and
+    # **three** labels leave where #536's paid-in-full name freed none. None of them this
+    # row's, for the eighth time, and the eighth consecutive ticket to move the figure
+    # without touching `java.awt.Robot`.
+    assert len(cs.MECHANISM_NAMES) == 33
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

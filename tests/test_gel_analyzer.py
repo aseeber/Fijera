@@ -1017,7 +1017,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `tests/test_save_as_rows.py` §9 reproduces the `log=` line through the reference's own
     # rendering of a newline. An unanswerable cell is not an unevidenced row, for the sixth and
     # seventh times.
-    assert len(unanswerable) == 93, "built rows with an unanswerable key in their cell"
+    # **93 -> 96 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the largest
+    # arrival this list has had since #412's nine, and **all three** of the landing's rows
+    # arrive — on the *same* key, `wins`, which the entry above calls a registry `snapshot`
+    # could answer and does not. Every one of these cells opens a window called `ROI Manager`,
+    # so a landing that opens a window puts its whole set here by construction, and that is a
+    # reading no earlier entry could take: the first six entries above are about cells, and
+    # this one is about a **window class**.
+    #
+    # **Only one of the three is blind, and the split is the sharpest this list has.** The
+    # three cells are drawn from one row of the reference apiece and they partition the
+    # question: `ROI Manager...` is `wins` plus `roiman`, `To ROI Manager` is those two plus
+    # `img.roi` and `img.ovl`, and `From ROI Manager` is `wins`, `log` and `threw` — nothing
+    # the serialiser answers. So one mechanism, three rows, three different distances from
+    # `PRODUCED`, and `roiman` **is** in `PRODUCED`, which is why two of the three keep an
+    # answerable key despite every one of them being about the same window.
+    assert len(unanswerable) == 96, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
@@ -1072,7 +1087,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # from the one the port runs is a first on this list.
                              "Edit...",
                              "Erode", "Fill Holes",
-                             "Find Commands...", "Gel Analyzer Options...",
+                             "Find Commands...",
+                             # **[#537](https://github.com/aseeber/PyFiji/issues/537)'s one of
+                             # three**, and it is the only row of that landing that is blind.
+                             # `Image ▸ Overlay ▸ From ROI Manager`'s cell is `wins=`, `log=`
+                             # and `threw=` — the `("log", "threw", "wins")` shape again —
+                             # because **ij1 itself refused the row**: `getInstance2()` was
+                             # null under the harness, `OverlayCommands.java:358-361` put up
+                             # *"ROI Manager is not open"* and aborted the macro. So this is
+                             # the first entry here whose blindness is on a cell that records
+                             # a **refusal rather than an effect**, and the row is graded by
+                             # reproducing that refusal: `tests/test_roi_manager.py` asserts
+                             # both arms, the error one against this cell and the move one
+                             # against a manager the test opens itself. Its two siblings are
+                             # unanswerable and **not** blind, because `roiman` is in
+                             # `PRODUCED` and their cells carry it.
+                             "From ROI Manager",
+                             "Gel Analyzer Options...",
                              # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s two**, and they sort
                              # apart, which is the only reason they are annotated twice.
                              # `Home` is `File > Show Folder > Home`, and its cell is pure
@@ -1318,7 +1349,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # `Text File... ` before `Text Image...`, because the trailing space is part of the
         # key. A reader diffing this literal for two new names will find them five lines apart
         # on a landing that treated them as one piece of work.
-        "and sixty-seven with nothing answerable beside it")
+        # **Seventy-four as of [#537](https://github.com/aseeber/PyFiji/issues/537)**, and the
+        # number is retyped from `len(blind)` rather than from the last entry plus one,
+        # because it had **not** been retyped since #528 and had drifted by six. The arrival
+        # is `From ROI Manager`, one of that ticket's three rows and the only blind one of the
+        # three. See the §shape note below for what the other two did instead.
+        "and seventy-four with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1359,8 +1395,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     #
     # Its sibling `Text File... ` is **not** in this count — `('wins',)` alone — so a landing
     # of two rows split across the two commonest shapes on this list.
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 34, (
-        "thirty-four of the sixty-seven are one shape — a window, a log line and a throw")
+    # **34 -> 35 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, and
+    # `From ROI Manager` arrives by the **second** route, ij1 declining on an input nothing
+    # about the harness produced: `getInstance2()` is null because no manager was open in the
+    # reference's session, which is a fact about the session exactly as `Text...`'s front
+    # window was. What is new is that the port **reproduces this one deliberately** — the arm
+    # is transcribed and `tests/test_roi_manager.py` drives it — where the four origins above
+    # are all cells a built row happened to land on. A fifth origin, then, and the first where
+    # the shape is the *answer the port was built to give*.
+    #
+    # The message below said *sixty-seven* and the derived `blind` list is **seventy-four**:
+    # the hand count was last retyped at #528 and six landings have added to the literal since
+    # without touching it. That is exactly the drift the paragraph above predicts — *nothing
+    # can check this number and whoever moves the list corrects it* — caught here only because
+    # this ticket had to read the list to add to it, which is not a mechanism.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 35, (
+        "thirty-five of the seventy-four are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,

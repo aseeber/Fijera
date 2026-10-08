@@ -422,6 +422,41 @@ def _no_leaked_color_picker_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_roi_manager_door():
+    """Shut `ij.plugin.frame.RoiManager`'s door after every test
+    ([#537](https://github.com/aseeber/PyFiji/issues/537)).
+
+    `_no_leaked_color_picker_door`'s two hazards one seam over, and the **static half is the
+    one that bites** where in every earlier door it was the quiet one:
+
+    * `show_listener` is the door three menu labels come through —
+      `Analyze ▸ Tools ▸ ROI Manager...` and the two `Image ▸ Overlay` rows, which reach it by
+      way of `OverlayCommands.to_roi_manager`'s `new RoiManager()`. A leaked one opens a real
+      Qt window off a command thread, which is this family's standing reason.
+    * `instance` is `RoiManager.java:43`'s static, and **three rows of this tree fork on it**:
+      `RoiManager.run` raises an existing window and returns (`:89-92`), `From ROI Manager`'s
+      whole committed cell is the arm `getInstance2()==null` takes, and `To ROI Manager`
+      builds a manager only when it is null. So a test that opened one and did not close it
+      would flip `command-effects.tsv:239`'s cell for every test after it — a leaked static
+      that changes a *reference comparison* rather than merely making a row quiet, which is
+      one worse than `_no_leaked_finder_door`'s `frame` and `color_picker.instance`.
+    * `error_message` goes with it (`:73`), through `roi_manager.reset_statics`, which is
+      `binary.reset_statics`' arrangement: a Java static is per-JVM and a pytest process is
+      not.
+
+    Written in the same commit as the window, which is #482's rule and the one the four
+    fixtures above it were each written *after* a suite-wide failure rather than before one.
+    The door first and the statics after, which is `_no_leaked_text_window_door`'s order and
+    its reason: nothing should be able to open a window between the two statements.
+    """
+    from pyfiji.ij1 import roi_manager
+
+    yield
+    roi_manager.show_listener = None
+    roi_manager.reset_statics()
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

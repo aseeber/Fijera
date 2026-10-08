@@ -209,15 +209,22 @@ def test_a_key_the_serialiser_cannot_produce_refuses():
         cs.observable(["img.nonesuch"])
 
 
-def test_the_serialiser_answers_twentynine_of_the_references_fortytwo_keys():
+def test_the_serialiser_answers_thirty_of_the_references_fortytwo_keys():
     """`PRODUCED` against `OBSERVABLE_KEYS`, so the gap is counted rather than felt.
 
-    27 at #49, 28 since #50 (`img.prop`) and **29 since
-    [#304](https://github.com/aseeber/PyFiji/issues/304)**, which built the internal clipboard
-    and so answered `clip`. The number is asserted rather than
-    derived so that producing a key is a deliberate act with a ticket behind it — the 13
+    27 at #49, 28 since #50 (`img.prop`), 29 since
+    [#304](https://github.com/aseeber/PyFiji/issues/304), which built the internal clipboard
+    and so answered `clip`, and **30 since
+    [#537](https://github.com/aseeber/PyFiji/issues/537)**, which built
+    `ij.plugin.frame.RoiManager` and so answered `roiman`. The number is asserted rather than
+    derived so that producing a key is a deliberate act with a ticket behind it — the 12
     that remain each name state PyFiji has not built, and `PRODUCED`'s own comment says
     which.
+
+    **`wins` and `roiman` were one clause in that comment and are two**, which #537 is the
+    only thing that could have shown: both were *a window PyFiji has not got*, and building
+    the window answered one of them and left the other exactly where #326 put it. A pair of
+    keys refused for one stated reason can turn out to have two.
 
     **`clip` and `sysclip` were both unproduced and only one of them could ever stop being
     so**, which is the pair this count is worth reading through. `clip` was unproduced because
@@ -234,7 +241,7 @@ def test_the_serialiser_answers_twentynine_of_the_references_fortytwo_keys():
     measured why answering the key would be worse than refusing it.
     """
     assert len(cs.OBSERVABLE_KEYS) == 42
-    assert len(cs.PRODUCED) == 29
+    assert len(cs.PRODUCED) == 30
     assert cs.PRODUCED <= set(cs.OBSERVABLE_KEYS)
     # And the 21 this row needs are all inside it, which is what makes the comparison
     # above a comparison rather than a raise.
@@ -320,7 +327,7 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
     `img.mag`, and the answer turned out to be sitting in the reference all along. The
     `obs` columns are `key=before>after`, and the **before-value is the precondition's**
     — so across all 422 rows every key any command moved carries Fiji's own reading of
-    the state this file's `precondition` reproduces. Collect them, and **28 of the 29 keys
+    the state this file's `precondition` reproduces. Collect them, and **29 of the 30 keys
     in `PRODUCED`** get an absolute assertion for free; only `img.fi` is unparseable from
     this column, for the reason the comment below gives.
 
@@ -378,9 +385,13 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
         assert snapshot[key] == next(iter(vals)), key
         checked.append(key)
     assert set(cs.PRODUCED) - set(checked) == {"img.fi"}, sorted(checked)
-    assert len(checked) == 28
+    # 28 until [#537](https://github.com/aseeber/PyFiji/issues/537) produced `roiman`, whose
+    # before-value is `none` on all six cells that carry it — which is the fact that made
+    # the key producible and is now checked against the reference here rather than asserted
+    # in the comment that reasoned about it.
+    assert len(checked) == 29
     assert {"img.lut", "img.cal", "img.pos", "img.lock", "img.slice",
-            "img.mag", "img.prop", "clip"} <= set(checked)
+            "img.mag", "img.prop", "clip", "roiman"} <= set(checked)
 
 
 def test_the_specimens_digests_are_the_ones_fiji_recorded(tmp_path):

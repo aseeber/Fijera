@@ -584,9 +584,20 @@ def test_the_class_backs_nine_rows_and_the_refusal_census_sees_six(app):
     refusing = {label for label in by_label
                 if label in live and cs.mechanism_named(live[label]) == MECHANISM}
     assert len(by_label) == 9
-    assert len(refusing) == 6
+    # **6 -> 5 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, which builds
+    # `ij.plugin.frame.RoiManager` and frees `ROI Manager...`. The census and the class part
+    # company **from the other side** for the first time: every earlier gap between nine and
+    # six was a row whose module never wrote a sentence, and this one is a row whose sentence
+    # was *paid*. So the four below are now three different kinds of non-refuser — one the
+    # mechanism's own ticket built, one that names the class on an arm the reference never
+    # takes, one that had no module, and one whose subclass body landed — and the derivation
+    # cannot tell them apart, which is exactly why it is a derivation and not a list.
+    #
+    # #406's *"the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1"* gets its first group
+    # of **one** here, and it is the largest class in the prediction's population.
+    assert len(refusing) == 5
     assert sorted(set(by_label) - refusing) == ["Color Threshold...", "Line Width... ",
-                                                PASTE_CONTROL]
+                                                PASTE_CONTROL, "ROI Manager..."]
 
 
 def test_no_row_this_class_backs_is_left_unanswered(app):

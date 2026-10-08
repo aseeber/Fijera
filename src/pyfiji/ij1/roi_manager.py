@@ -1,11 +1,12 @@
 """TRANSCRIPTION — ij/plugin/frame/RoiManager.java, `Analyze ▸ Tools ▸ ROI Manager...`.
 
 2,987 lines — **the largest class backing any row in this tree**, nearly twice the second
-(`ij.plugin.AVI_Reader`, 1,634) — and **the refusal is at statement one**, because this
-class's `run` is its constructor and the constructor opens `super("ROI Manager")`, a
-`ij.plugin.frame.PlugInFrame` (`PlugInFrame.java:8,12-24`). So
-[#329](https://github.com/aseeber/PyFiji/issues/329) files the row under **a non-image
-top-level window** and adds no vocabulary. Findings:
+(`ij.plugin.AVI_Reader`, 1,634) — and until
+[#537](https://github.com/aseeber/PyFiji/issues/537) **the refusal was at statement one**,
+because this class's `run` is its constructor and the constructor opens `super("ROI
+Manager")`, a `ij.plugin.frame.PlugInFrame` (`PlugInFrame.java:8,12-24`).
+[#329](https://github.com/aseeber/PyFiji/issues/329) therefore filed the row under **a
+non-image top-level window** and added no vocabulary. Findings:
 `docs/wayfinder/analyze-tools-rows.md`.
 
     Analyze ▸ Tools ▸ ROI Manager...    ij.plugin.frame.RoiManager    IJ_Props.txt:362
@@ -13,64 +14,157 @@ top-level window** and adds no vocabulary. Findings:
 
 [#301](https://github.com/aseeber/PyFiji/issues/301) found that *pricing a row by its class's
 size gets the answer upside down*, over four classes of 1244, 486, 209 and 191 lines. This is
-that reading's limit case: the biggest file in the population reaches **statement one** of
-statement one, and the three rows of this submenu — 327, 2,987 and 1,208 lines — cost exactly
-the same single mechanism, which was already in the queue.
+that reading's limit case in both directions: the biggest file in the population reached
+**statement one** of statement one, and what it cost once something stood behind that
+statement was **a list, two checkboxes and nine of its hundred-odd methods**.
 
-THE ROW WHOSE MECHANISM IS ITSELF
-=================================
-`ij.plugin.frame.RoiManager` is a name `tools/command_survey.py`'s `MECHANISM_NAMES` already
-declares, for `Image ▸ Overlay ▸ From ROI Manager` and `To ROI Manager`
+WHAT #537 BUILT, AND THE THREE ROWS IT WAS FOR
+==============================================
+`ij.plugin.frame.RoiManager` was a `command_survey.MECHANISM_NAMES` entry of its own, for the
+two `Image ▸ Overlay` rows that hand an overlay to this window and take it back
 ([#288](https://github.com/aseeber/PyFiji/issues/288), `ij1/overlay_commands.py`). Measured
-against `command-inventory.tsv`, it is **the only one of that vocabulary's entries that is
-itself a menu row's backing class**, and the row is this one.
+against `command-inventory.tsv`, it was **the only one of that vocabulary's entries that was
+itself a menu row's backing class**, and the row was this one — so the queue held two rows
+waiting on a class whose own row waited on a third thing, and nothing in the queue said so.
 
-So the queue holds two rows waiting on a class whose own row waits on a third thing, and
-nothing in the queue says so — it ranks mechanisms and has no edges. That is not a defect in
-the ranking (`the-mechanism-queue.md` §7 already says it cannot see a row nobody has
-transcribed); it is a shape the vocabulary had not held before, and it is written here rather
-than in the table because this is where the row lives.
+All three run now, and the entry is retired. What they each reach:
 
-**The refusal below therefore does not name its own class**, and that is deliberate twice
-over. It would be circular — the mechanism a row waits on is not the row — and
-`MECHANISM_NAMES`' patterns are asserted disjoint over every live refusal, so a sentence
-carrying the literal `ij.plugin.frame.RoiManager` would be caught by that entry rather than by
-`a non-image top-level window` and this row would join the two it is the mechanism for.
-`generic_dialog.SAME_ROW_ABSENT` and `ij1/calibrator.py` state the same rule from the other
-side: a refusal's sentence may not quote another refusal's name.
+    ROI Manager...      the constructor, :87-103 — `instance = this` then `showWindow()`
+    To ROI Manager      `getInstance2`, then `new RoiManager()` if that is null, then
+                        `setOverlay(Overlay)` (:2902-2914)
+    From ROI Manager    `getInstance2`, `getRoisAsArray` and `moveRoisToOverlay` (:2686-2703)
 
-WHAT THE COMMITTED CELL SAYS, AND THE ONE TERM IN IT THAT IS NOT THE WINDOW
-==========================================================================
-`command-effects.tsv:370` records, identically on both specimens, `OK`, 69 ms and 77 ms:
+**`From ROI Manager`'s committed cell is the `rm==null` arm** and not the move — see §THE
+THIRD ROW'S CELL IS AN ERROR below.
 
-    after   wins=Results|ROI Manager; roiman=0
-    obs     wins=Results>Results|ROI Manager; roiman=none>0
+THE MODEL IS HERE AND THE FRAME IS IN `ui/`, WHICH IS ONE OBJECT IN ij1 AND TWO HERE
+====================================================================================
+`RoiManager extends PlugInFrame` (`:30`), so in ij1 one object is the window, the `ArrayList`
+of ROIs and the dispatcher at once. ADR 0009 forbids `ij1/` to import Qt, so the split is
+forced and it is `ij1/text_panel.TextPanel` against `ui/text_window.TextWindow` exactly: the
+data half and every decision over it are here, and the widgets are `ui/roi_manager.py`.
 
-`wins` is the frame. **`roiman` is not.** `command_effects.js:1694-1697` reads it as
-`RoiManager.getInstance()`, answering `none` for null and `getCount()` otherwise, and
-`getInstance:2081-2086` returns the `instance` static unless that is null *and* a macro is
-running. So the `0` is written by `:99`'s `instance = this` — three statements above
-`showWindow()` and twenty above the `WindowManager.addWindow` inside it — and it is the only
-term in this submenu's three cells that a window going up did not produce.
+Three of ij1's fields are widget state that the model has to carry, because methods in this
+file read them:
 
-**It also grades two branches the cell never mentions.** `instance` is only reached if both
-early returns are skipped:
+* `showAllCheckbox.getState()` (`:53`) is `show_all_state`, read by `updateShowAll:2019`,
+  `restore:736` and `close:2664`;
+* `labelsCheckbox.getState()` (`:54`) is `labels_state`, read by `newOverlay:2776`;
+* `list.getSelectedIndices()` (`:45`) is `selected`, read by nine methods.
 
-    :89   if (instance!=null) { WindowManager.toFront(instance); return; }
-    :93   if (IJ.isMacro() && Interpreter.getBatchModeRoiManager()!=null) { ...; return; }
+The window **mirrors** those three rather than owning them, which is the direction ij1 cannot
+have: a checkbox is the state there. `ui/roi_manager.RoiManagerWindow.update_display` is the
+read-back, and every mutation here ends by asking the window — if there is one — to take it.
+`TextPanel.append_line`'s trailing comment is the same seam named from the other side.
 
-The harness drives every row through `IJ.run`, which sets `macroRunning` (`IJ.java:325-326`),
-so `IJ.isMacro()` (`IJ.java:440-442`) is **true** on the measured arm and the second guard
-turns entirely on its right conjunct. `Interpreter.getBatchModeRoiManager:2276-2284` answers
-non-null only for a running interpreter in batch mode, and the reference is driven from `jjs`
-rather than from ij1's macro interpreter. `roiman=0` rather than `roiman=none` is what says
-so: had that arm been taken, `:99` would not have run, `instance` would still be null and the
-key would not have moved. One key of one cell, discriminating a branch two calls down.
+**`instance` (`:43`) is the model, not the frame**, which is the one place that split is
+visible from outside this pair. ij1's static is a `Frame` and `getInstance()` casts it back
+to a `RoiManager`; both uses are satisfied here by the model, because the one thing ij1 does
+to it *as a frame* is `WindowManager.toFront(instance)` at `:90` and the model forwards that
+to the window it made.
 
-**PyFiji cannot assert that term and says so rather than answering it.** `roiman` is one of
-the thirteen keys `command_survey.snapshot` refuses to produce — the same list `wins` is on,
-for `the-image-census.md`'s reason — so a test over this row grades the *refusal* and the
-committed cell's shape, and not a reproduction.
+THE THIRD ROW'S CELL IS AN ERROR, AND IT IS THE ONLY CELL OF THE THREE THAT IS
+==============================================================================
+`command-effects.tsv:239` records `From ROI Manager` as `THREW` on both specimens, with
+`log=(Fiji Is Just) ImageJ: ROI Manager is not open` and
+`threw=java.lang.RuntimeException: Macro canceled`. That is `OverlayCommands.java:358-361`:
+`getInstance2()` answers null because the window is closed, and `IJ.error` aborts the macro
+the harness drove the row with. **So the reference for this row is the refusal ij1 itself
+makes**, and reproducing it is reproducing the cell — `ij1/overlay_commands.from_roi_manager`
+takes that arm, and `tests/test_roi_manager.py` grades both arms because a *click* with the
+window open takes the other one.
+
+`To ROI Manager`'s cell (`:240`) is the opposite and is the sharpest of the three:
+
+    roiman=none>1; img.roi=0:32,32,16,16>none; img.ovl=1;0:4,4,8,8>none
+
+Three keys move and **two of them are moved by a method nobody would look in**:
+`setOverlay(Overlay)` ends on `setEditMode(null, true)` (`:2912`), whose `showAll(LABELS)`
+reaches `imp.deleteRoi()` at `:2003` — so the *selection* disappears because the manager
+turned its labels on. The third, `img.ovl`, is `OverlayCommands.java:383`'s own
+`imp.setOverlay(null)` one statement after the hand-over.
+
+WHAT A CLICK ON EACH WIDGET REACHES, AND WHAT STILL REFUSES
+===========================================================
+Built: `Add [t]` (`runCommand("add")` → `add(shift,alt)` → `addRoi`), `Delete`, `Deselect`,
+the two checkboxes (`itemStateChanged:301-340`), and a click on a list row
+(`valueChanged:2838-2880` → `restore`).
+
+Refused by name, each at the statement that is missing rather than at the button:
+
+* `Update`, `Rename...` and the alt-click arm of `Add` — all three stop at
+  `promptForName:690-699`'s `GenericDialog`… no: `Update` (`:622-651`) stops at nothing of
+  its own and is listed here for scope rather than for a gap, see `BUTTON_REFUSALS`;
+* `Measure` — `measure:1041-1078` into a `ij.measure.ResultsTable` through
+  `ij.plugin.filter.Analyzer`;
+* `Properties...` — `setProperties:1509`, which is `ij.gui.RoiProperties`, the name
+  `Image ▸ Overlay ▸ Overlay Options...` already refuses on;
+* `Flatten [F]` — `flatten:1645-1654`, which is `ImagePlus.flatten` through `IJ.run`;
+* every one of the twenty-four `More »` popup items (`:177-200`).
+
+`BUTTON_REFUSALS` below is that table, and it is what `action_performed` raises out of, so a
+reader counting what this row cannot do counts a dict rather than greps a ladder.
+
+WHAT ADR 0007 §6 COLLAPSES, AND WHY TWO METHODS LOOK SHORTER THAN ij1'S
+=======================================================================
+An overlay here is a **plain list of `Roi`** (ADR 0007 §6, `ij1/overlay.py`), so the five
+label properties `newOverlay:2774-2789` sets — `drawLabels`, `setLabelColor`,
+`drawBackgrounds`, `drawNames`, `setLabelFont` — have nowhere to live. `new_overlay()` is
+therefore `[]`, and `overlay_template` (`:55`) is a field this file **writes and never
+reads**, because its two readers (`:782-786` and `moveRoisToOverlay:2698-2699`) are those same
+properties. Both are named rather than dropped: the day ADR 0007 §6 moves, the two sites are
+here waiting, and `Image ▸ Overlay ▸ Labels...`' own refusal is the ruling that would move
+them.
+
+**This is why `To ROI Manager` can be graded at all.** Its cell moves `img.ovl` and
+`img.roi` and says nothing about labels; every label statement on its path is one of the
+five, and `tests/test_roi_manager.py` asserts the cell's three keys rather than the overlay
+object ij1 built on the way.
+
+WHAT IS STILL NOT TRANSCRIBED
+=============================
+In ij1's order, and all of it reachable only from a widget this port refuses:
+`open:800-842` and `saveMultiple:945-1004` (`.roi` and `.zip` through `ij.io.RoiDecoder`,
+`RoiEncoder`, `OpenDialog` and `SaveDialog` — the encoder half exists since #123);
+`measure:1041-1078` and `multiMeasure:1100-1207`; `multiCrop:1338-1378`;
+`drawOrFill:1465-1507`; `combine:1660-1673`, `and:1736-1781`, `xor:1783-1794` and
+`split:1975-1991`; `sort:1802-1818`; `specify:1820-1826`; `removePositions:1828-1897`;
+`options:1918-1959` with its `Prefs.showAllSliceOnly` and `useNamesAsLabels` writes;
+`scale:2407-2425`, `rotate:2437-2469` and `translate:2491-2507`; and the rest of
+`runCommand:2223-2325`, whose built verbs are `RUN_COMMAND_VERBS` below.
+
+`close()` at `:2660-2683` is built down to one statement and the statement is named: with
+*Show All* ticked and a canvas under the manager, ij1 asks *"Save the N displayed ROIs as an
+overlay?"* in a `GenericDialog` whose OK and Cancel labels are **swapped**
+(`setOKLabel("Discard")`, `setCancelLabel("Save as Overlay")`). `Prefs.saveLocation`
+(`:2664`) and `resetMultiMeasureResults` (`:2663`) are the two statements above it, and
+`ij1/analyzer.py:148-149` already names the second as absent.
+
+**And the class is `origin=null` in the inventory where its two neighbours are
+`ij-1.54p.jar`.** That is not about this class: Fiji reloads a patched ij1 through
+`ij1-patcher`, so `getProtectionDomain().getCodeSource()` answers null for bytes that are
+sitting in the jar the whole time. `class_census.null_origin_rows` derives that population and
+`command-inventory.md` rules on it; it is recorded here because a reader comparing the three
+rows of this submenu meets the difference before they meet the explanation.
+
+WHAT THE FORK TABLE SAYS, AND WHY THE TRANSCRIPTION STILL AGREES WITH IT
+========================================================================
+`macro-fork.tsv:370` gives this row **18 sites over five families** —
+`checkbox`, `macro-running`, `open-dialog`, `save-dialog` and `yes-no-cancel` — which is the
+most of any row in that file (the next is 12) and 18 of its 28 `class-level` attributions.
+Every one of them is a button handler: `delete:562`, `open:804,811`, `saveOne:916`,
+`saveMultiple:948`, `multiMeasure:1128-1130`, `multiCrop:1352-1353`, `removePositions:1852-1856`,
+`options:1922-1924`, `scale:2411`, `close:2665`.
+
+`class-level` is `tools/macro_fork.py` saying *nothing here decides whether this row reaches
+these sites*, and this row is the one that whole reading was built around:
+[#191](https://github.com/aseeber/PyFiji/issues/191) priced seeding the walk at the
+constructor and refused, because the entire price fell here and every attribution it would
+have bought was false. `macro_fork.CTOR_SEED_PRICE` was 14, then 11, and has been **0** since
+[#226](https://github.com/aseeber/PyFiji/issues/226) took the seed — the constructor reaches
+no fork-site method at all. **#537 is the evidence for that from the Python side**: the
+constructor is built in full and exactly one of the eighteen sites is reachable from it, which
+is `delete:562`'s `YesNoCancelDialog` by way of a button the constructor only *creates*.
 
 THE POSITION KEY IS IN THE TEAM'S FILE, WHICH IS `Line Width... `'S EVIDENCE INVERTED
 ====================================================================================
@@ -88,64 +182,14 @@ return at once, and a sweep records before it dismisses
 an earlier session and the cell is a window with no preference. The three rows of this submenu
 remember their position in three different places and **none of the three cells records it**:
 `fitter` nowhere, this one in `IJ_Prefs.txt`, `sync_windows` in a `static Point`.
-
-WHAT THE FORK TABLE SAYS, AND WHY THE TRANSCRIPTION AGREES WITH IT
-==================================================================
-`macro-fork.tsv:370` gives this row **18 sites over five families** —
-`checkbox`, `macro-running`, `open-dialog`, `save-dialog` and `yes-no-cancel` — which is the
-most of any row in that file (the next is 12) and 18 of its 28 `class-level` attributions.
-Every one of them is a button handler: `delete:562`, `open:804,811`, `saveOne:916`,
-`saveMultiple:948`, `multiMeasure:1128-1130`, `multiCrop:1352-1353`, `removePositions:1852-1856`,
-`options:1922-1924`, `scale:2411`, `close:2665`.
-
-`class-level` is `tools/macro_fork.py` saying *nothing here decides whether this row reaches
-these sites*, and this row is the one that whole reading was built around:
-[#191](https://github.com/aseeber/PyFiji/issues/191) priced seeding the walk at the
-constructor and refused, because the entire price fell here and every attribution it would
-have bought was false. `macro_fork.CTOR_SEED_PRICE` was 14, then 11, and has been **0** since
-[#226](https://github.com/aseeber/PyFiji/issues/226) took the seed — the constructor reaches
-no fork-site method at all. A transcription that stops at `super("ROI Manager")` says the same
-thing from the Python side, by hand, and the two readings did not consult each other.
-
-WHAT IS NOT TRANSCRIBED
-=======================
-Everything, and it is all below `super`. In the constructor's order: the two early returns
-(`:89-98`), `instance = this` and `new JList()` (`:99-100`), and `showWindow` (`:102`) — which
-is itself 50 lines: four listener installs and `WindowManager.addWindow` (`:115-119`), a
-`BorderLayout`, a `javax.swing.JList` in a `JScrollPane` with a prototype cell value
-(`:121-132`), a `GridLayout` panel of **eleven** cells (see `BUTTONS` below), a `PopupMenu`
-(`:150`), `GUI.scale`/`pack` and a width clamp at 270 px (`:151-156`), the location read
-(`:157-161`) and `show()` (`:162`).
-
-Then the class itself, which is a list editor with a second command dispatcher. The methods no
-click on this row reaches, named with the brace walk's extents (`tools/macro_fork.py`'s
-`_method_spans`) rather than with an eye's: `addRoi` (`:367-428`), `delete` (`:551-592`) and
-`rename` (`:653-680`) over an `ArrayList` of `ij.gui.Roi`; `.roi` and `.zip` I/O through
-`ij.io.RoiDecoder`, `RoiEncoder`, `OpenDialog` and `SaveDialog` — `open` (`:800-842`) and
-`saveMultiple` (`:945-1004`); `measure` (`:1041-1078`) and `multiMeasure` (`:1100-1207`) into a
-`ij.measure.ResultsTable`; the *Show All* overlay's `options` (`:1918-1959`) with its
-`Prefs.showAllSliceOnly` and `useNamesAsLabels` writes; `multiCrop` (`:1338-1378`);
-`scale` (`:2407-2425`), `rotate` (`:2437-2469`) and `translate` (`:2491-2507`); and
-`runCommand` (`:2223-2323`) — a second `run(String)`-shaped dispatcher that `macro_fork`'s
-`DISPATCH_LITERALS` counts and that `setOverlay:2913` calls with the literal `"show all"`.
-
-`close()` at `:2660-2683` is worth naming on its own, because it is where three of this
-class's absences meet: `Prefs.saveLocation`, `resetMultiMeasureResults()` — two statics
-`ij1/analyzer.py:148-149` already names as absent — and a *Save the N displayed ROIs as an
-overlay?* `GenericDialog` whose OK and Cancel labels are swapped (`setOKLabel("Discard")`,
-`setCancelLabel("Save as Overlay")`). Nothing here reaches it; `ij.gui.ImageWindow.close` is
-the mechanism `File ▸ Close` waits on and this is a different window's.
-
-**And the class is `origin=null` in the inventory where its two neighbours are
-`ij-1.54p.jar`.** That is not about this class: Fiji reloads a patched ij1 through
-`ij1-patcher`, so `getProtectionDomain().getCodeSource()` answers null for bytes that are
-sitting in the jar the whole time. `class_census.null_origin_rows` derives that population and
-`command-inventory.md` rules on it; it is recorded here because a reader comparing the three
-rows of this submenu meets the difference before they meet the explanation.
 """
 from __future__ import annotations
 
+from pyfiji.ij1 import macro, window_manager
+from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `:31`, `public static final String LOC_KEY = "manager.loc"` — read at `showWindow:157` and
 #: written at `close:2664`. **The team's `IJ_Prefs.txt` carries it**
@@ -179,7 +223,7 @@ WINDOW_TITLE = "ROI Manager"
 BUTTONS = 11
 
 #: `:136-144`, the nine button labels in the order the grid takes them, with the ninth spelled
-#: as `:38` spells it — `"More "+'»'`, a trailing space and a right double angle quote.
+#: as `:41` spells it — `"More "+'»'`, a trailing space and a right double angle quote.
 #: `image_canvas.py:801` already carries `("Add to ROI Manager", "Add to Manager")` for the
 #: image popup's own relabelling, which is a different table and a different window.
 BUTTON_LABELS = (
@@ -187,64 +231,1681 @@ BUTTON_LABELS = (
     "Deselect", "Properties...", "Flatten [F]", "More »",    # :141-144
 )
 
-#: `:37`, `private static int rows = 15` — the `JList`'s visible row count, and a **static**,
+#: `:177-200`, the twenty-four items of the `More »` popup, in the order
+#: `addPopupItem` takes them. Every one of them refuses — see `BUTTON_REFUSALS` — and they are
+#: declared anyway, because the popup is a widget `showWindow:150` builds and a window that
+#: did not build it would be a different window from Fiji's by one menu.
+POPUP_ITEMS = (
+    "Open...", "Save...", "Fill", "Draw", "AND", "OR (Combine)",   # :177-182
+    "XOR", "Split", "Add Particles", "Multi Measure", "Multi Plot",  # :183-187
+    "Multi Crop", "Sort", "Specify...", "Remove Positions...",     # :188-191
+    "Labels...", "List", "Interpolate ROIs", "Scale...",           # :192-195
+    "Rotate...", "Translate...", "ROI Manager Action", "Help",     # :196-199
+    "Options...",                                                  # :200
+)
+
+#: `:38`, `private static int rows = 15` — the `JList`'s visible row count, and a **static**,
 #: so a window that was resized before it was shut opens at the new height. One of the four
 #: writes `docs/wayfinder/static-writers.tsv` records for this row (`:14-17`); none of them is
 #: reached by a click on it.
 LIST_ROWS = 15
 
-#: The mechanism this row waits on, at statement one. One sentence naming one mechanism, and
-#: **it does not name this class** — see the module docstring: `command_survey.MECHANISM_NAMES`
-#: declares `ij.plugin.frame.RoiManager` for the two `Image ▸ Overlay` rows that wait on this
-#: window, its patterns are asserted disjoint over every live refusal, and a row may not quote
-#: another row's mechanism. `line_width_adjuster.NOT_TRANSCRIBED_SENTENCE`'s rule for the rest:
-#: the list, the I/O and the second dispatcher are named in the docstring and not in here.
-NOT_TRANSCRIBED_SENTENCE = (
-    "a non-image top-level window for ij.plugin.frame.PlugInFrame, which this class's "
-    "constructor is (RoiManager.java:88, super(\"ROI Manager\")) — and the whole of its 2987 "
-    "lines is below that statement: a javax.swing.JList of selections in a JScrollPane beside "
-    "an eleven-cell grid of buttons and checkboxes (showWindow:114-163), shown at :162, over "
-    "an ArrayList the nine buttons add to, measure and write out as .roi and .zip")
+#: `:125`, `list.setPrototypeCellValue("0000-0000-0000 ")` — the string Swing measures the
+#: list's preferred width from, trailing space included. It is a **width** and not a label, so
+#: it is here rather than in `ui/`: a reader comparing this window's size with Fiji's has to
+#: start from the string, and `ui/line_width_adjuster.SLIDER_IPADX` is the same argument for
+#: the same reason.
+PROTOTYPE_CELL_VALUE = "0000-0000-0000 "
+
+#: `:154-155`, `if (size.width>270) setSize(size.width-40, size.height)` — ij1 packs the
+#: window and then takes 40 px back off anything wider than this. Two numbers, one clamp, and
+#: they are constants here for `PROTOTYPE_CELL_VALUE`'s reason.
+PACKED_WIDTH_LIMIT = 270
+PACKED_WIDTH_TRIM = 40
+
+#: `:34`, `private static final int DRAW=0, FILL=1, LABEL=2` — `drawOrFill`'s three modes, and
+#: none of the three is built. Declared because `runCommand`'s ladder names all three
+#: (`:2250-2255`) and `RUN_COMMAND_VERBS` has to be able to say which verbs exist in ij1 and
+#: refuse here, as against which do not exist at all.
+DRAW, FILL, LABEL = 0, 1, 2
+
+#: `:35`, `private static final int SHOW_ALL=0, SHOW_NONE=1, LABELS=2, NO_LABELS=3` —
+#: `showAll(int)`'s four modes, every one of them reachable.
+SHOW_ALL, SHOW_NONE, LABELS, NO_LABELS = 0, 1, 2, 3
+
+#: `:43`, `private static Frame instance` — **and it holds the model here, not the frame.**
+#: See the module docstring: ij1's one object is two here, `getInstance()` has to answer the
+#: half with the ROIs on it, and the one thing ij1 does to this static *as a window* is
+#: `WindowManager.toFront(instance)` at `:90`, which `RoiManager.to_front` forwards.
+#:
+#: A module global rather than a class attribute because that is what ij1's `static` is, and
+#: because `Executer` builds a fresh object per click, so a class attribute would be shadowed
+#: by whichever instance wrote it last. `line_width_adjuster.instance` is the same reading.
+instance = None
+
+#: `:73`, `private static String errorMessage` — the most recent `.roi`/`.zip` I/O failure,
+#: read back by the static `getErrorMessage:2915-2917`. Written to `None` by the constructor
+#: (`:101`) and by nothing else here, because its two other writers are inside `open` and
+#: `openZip`, which are not built.
+error_message = None
+
+#: What `ui/` installs so that this class can open its window — the same seam as
+#: `line_width_adjuster.show_listener`, `editor.show_listener` and `image_plus.show_listener`,
+#: and installed by `ui/main_window.MainWindow.__init__`.
+#:
+#: **Called with the manager and returns the window**, which is the one shape difference from
+#: `line_width_adjuster`'s: there the listener takes nothing because the window owns all its
+#: own state, and here the model exists before the frame does and the frame is built *around*
+#: it. That is ij1's order too — `:99`'s `instance = this` is three statements above
+#: `showWindow()` — and it is why the argument is not a convenience.
+show_listener = None
+
+
+def reset_statics():
+    """Put the two module-level statics back where a fresh JVM would have them.
+
+    `binary.reset_statics`' shape and its reason: a Java static is per-JVM and a pytest
+    process is not, so a test that opened a manager and did not close it would leave
+    `getInstance()` answering for every test after it — and `Image ▸ Overlay ▸ From ROI
+    Manager`'s whole committed cell is the arm that fires when `getInstance2()` is null.
+    `tests/conftest.py` calls this beside the door.
+    """
+    global instance, error_message
+
+    instance = None                                               # :43
+    error_message = None                                          # :73
+
+
+def get_instance():
+    """getInstance(), RoiManager.java:2081-2086.
+
+        if (instance==null && IJ.isMacro())
+            return Interpreter.getBatchModeRoiManager();
+        else
+            return (RoiManager)instance;
+
+    **The `if` arm is the one this machine cannot take and it is written as a comment rather
+    than as a branch**, which is #536's rule applied: `ij.macro.Interpreter` is not
+    transcribed and nothing in PyFiji can make a batch-mode interpreter, so a guarded arm
+    whose guard nothing can satisfy reads as live code to every instrument in `tools/`. The
+    conjunct that *can* be true here — `IJ.isMacro()` — therefore decides nothing, and saying
+    so is the transcription.
+    """
+    return instance                                               # :2085
+
+
+def get_raw_instance():
+    """getRawInstance(), RoiManager.java:2088-2090 — `return (RoiManager)instance`.
+
+    Identical to `get_instance` above **in this port and not in ij1**, which is why it is a
+    second function rather than an alias: there the two differ exactly on the batch-mode arm,
+    and an alias would claim the difference had been measured away rather than argued away.
+    """
+    return instance                                               # :2089
+
+
+def get_instance2():
+    """getInstance2(), RoiManager.java:2094-2099 — ij1's *"the ROI Manager window or the
+    macro batch mode RoiManager, or null if neither exists."*
+
+        RoiManager rm = getInstance();
+        if (rm==null && IJ.isMacro())
+            rm = Interpreter.getBatchModeRoiManager();
+        return rm;
+
+    **Both `Image ▸ Overlay` rows come through here and not through `getInstance`**, and the
+    difference is the second batch-mode fetch — which, with `get_instance`'s own arm already
+    unreachable, makes this the same answer twice. Kept as its own function because
+    `OverlayCommands.java:357` and `:377` call *this* name and a reader following either row
+    has to land somewhere.
+    """
+    return get_instance()                                         # :2095
+
+
+def get_roi_manager():
+    """getRoiManager(), RoiManager.java:2068-2073 — ij1's *"opens the ROI Manager if it is
+    not already open"*, as a static.
+
+        if (instance!=null) return (RoiManager)instance;
+        else return new RoiManager();
+
+    `new RoiManager()` is a constructor whose body is `RoiManager.run` here, so the else-arm
+    is two statements rather than one. No menu row in this tree reaches this function —
+    `OverlayCommands.toRoiManager` spells the two statements itself at `:377-379` — and it is
+    built because it is the door every *macro* function in ij1 uses and because the shape of
+    the else-arm is the thing a reader of that row needs to have seen once.
+    """
+    if instance is not None:                                      # :2069
+        return instance                                           # :2070
+    manager = RoiManager()                                        # :2072
+    manager.run("")
+    return manager
+
+
+def get_name(index):
+    """getName(String), RoiManager.java:2210-2217 — the **static**, macro-callable one.
+
+        int i = (int)Tools.parseDouble(index, -1);
+        RoiManager instance = getInstance2();
+        if (instance!=null && i>=0 && i<instance.getCount())
+            return (String) instance.listModel.getElementAt(i);
+        else
+            return "null";
+
+    The four-character string `"null"` is ij1's answer for every failure, which is what
+    `call("ij.plugin.frame.RoiManager.getName", index)` has to be able to carry back through a
+    macro's string channel. `array_util.parse_double` is `ij.util.Tools.parseDouble`.
+
+    A module function and not a `@staticmethod`, which is this file's rule for every `static`
+    ij1 declares: `instance` above is a module global for the same reason, and a static that
+    reads one should stand beside it.
+    """
+    i = int(_parse_double(index, -1))                             # :2211
+    manager = get_instance2()                                     # :2212
+    if manager is not None and 0 <= i < manager.get_count():      # :2213
+        return manager.list_model[i]                              # :2214
+    return "null"                                                 # :2216
+
+
+def is_standard_name(name):
+    """isStandardName(String), RoiManager.java:493-510 — *is this label one we generated?*
+
+    A module function where ij1 has a package-private instance method, which is
+    `line_width_adjuster.is_polygon_roi`'s shape and its reason: the body reads no field, so
+    an instance method would claim a dependence on the manager that the five `charAt` tests do
+    not have.
+
+    Four shapes answer yes and they are the four `getLabel` can make — `nnnn-nnnn`,
+    `nnnn-nnnn-nnnn` and the five-digit forms of each. The guard at `:497-498` is the one
+    worth reading twice: a name shorter than nine characters, or one that does not **start
+    with a digit**, is rejected before any of the four tests runs, so a user's `cell-01-left`
+    survives an `addRoi` that would have renamed a generated label.
+    """
+    if name is None:                                              # :494
+        return False
+    length = len(name)                                            # :496
+    if length < 9 or (length > 0 and not name[0].isdigit()):      # :497-498
+        return False
+    if length >= 14 and name[4] == "-" and name[9] == "-":        # :500
+        return True                                               # :501
+    if length >= 17 and name[5] == "-" and name[11] == "-":       # :502
+        return True                                               # :503
+    if length >= 9 and name[4] == "-" and name[5].isdigit():      # :504
+        return True                                               # :505
+    if length >= 11 and name[5] == "-" and name[6].isdigit():     # :506
+        return True                                               # :507
+    return False                                                  # :508
+
+
+def get_label(imp, roi, n):
+    """getLabel(ImagePlus, Roi, int), RoiManager.java:511-536 — the generated name.
+
+    `yyyy-xxxx` zero-padded to at least four digits each, from the **centre** of the
+    selection's bounding box, with the current slice prefixed when the image is a stack. The
+    cell `command-effects.tsv:240` was taken on is a 16x16 selection at (32,32) on a
+    17-slice stack, so the first label this port writes for it is `0001-0040-0040`.
+
+    **`n>=0` does not add a field, it moves one** (`:515-516`): the slice number goes into the
+    *x* position and `n` into *y*, so `add(imp, roi, n)`'s labels read `n-xc` where
+    `addRoi`'s read `yc-xc`. That is why `setOverlay` can hand this method `i+1` and get a
+    list numbered from one.
+
+    `Character.isDigit` is not involved; the padding is `"000000"+value` sliced from the
+    right, which is ij1's own idiom and is reproduced rather than replaced by a format string
+    because the **width** is computed first and a format string would hide the computation.
+    """
+    bounds = roi.bounds_rect()                                    # :512
+    xc = bounds[0] + bounds[2] // 2                               # :513
+    yc = bounds[1] + bounds[3] // 2                               # :514
+    if n >= 0:                                                    # :515
+        xc, yc = yc, n                                            # :516
+    if xc < 0:                                                    # :517
+        xc = 0
+    if yc < 0:                                                    # :518
+        yc = 0
+    digits = 4                                                    # :519
+    xs = str(xc)                                                  # :520
+    if len(xs) > digits:                                          # :521
+        digits = len(xs)
+    ys = str(yc)                                                  # :522
+    if len(ys) > digits:                                          # :523
+        digits = len(ys)
+    if digits == 4 and imp is not None and (imp.stack_size() >= 10000
+                                            or imp.height >= 10000):   # :524-525
+        digits = 5
+    xs = "000000" + str(xc)                                       # :526
+    ys = "000000" + str(yc)                                       # :527
+    label = ys[len(ys) - digits:] + "-" + xs[len(xs) - digits:]   # :528
+    if imp is not None and imp.stack_size() > 1:                  # :529
+        slice_index = imp.current_slice                           # :530
+        zs = "000000" + str(slice_index)                          # :531
+        label = zs[len(zs) - digits:] + "-" + label               # :532
+    return label                                                  # :534
+
+
+def get_slice_number(label):
+    """getSliceNumber(String), RoiManager.java:775-787 — the slice a *label* carries.
+
+        if (label.length()>=14 && label.charAt(4)=='-' && label.charAt(9)=='-')
+            slice = (int)Tools.parseDouble(label.substring(0,4),-1);
+        ...
+
+    Three widths, `-1` for a label that carries none. The three are the three `getLabel` can
+    make with a stack prefix; a label made without one falls through every test and answers
+    `-1`, which is what `restore` then reads as *this ROI belongs to no particular slice*.
+    """
+    slice_index = -1                                              # :776
+    if len(label) >= 14 and label[4] == "-" and label[9] == "-":  # :777
+        slice_index = int(_parse_double(label[0:4], -1))          # :778
+    elif len(label) >= 17 and label[5] == "-" and label[11] == "-":    # :779
+        slice_index = int(_parse_double(label[0:5], -1))          # :780
+    elif len(label) >= 20 and label[6] == "-" and label[13] == "-":    # :781
+        slice_index = int(_parse_double(label[0:6], -1))          # :782
+    return slice_index                                            # :784
+
+
+def get_slice_number_for(roi, label):
+    """getSliceNumber(Roi, String), RoiManager.java:788-798 — **the ROI's position wins.**
+
+        int slice = roi!=null?roi.getPosition():-1;
+        if (slice==0) slice=-1;
+        if (slice==-1) slice = getSliceNumber(label);
+
+    A second name because Python has no overloads and because the two really are different
+    questions: this one asks the ROI first and only falls back to the string. `roi.position`
+    is ij1's flat stack index (`Roi.java:116`), zero meaning *every plane*, which is the zero
+    the second statement turns back into the sentinel.
+    """
+    slice_index = roi.position if roi is not None else -1         # :789
+    if slice_index == 0:                                          # :791
+        slice_index = -1
+    if slice_index == -1:                                         # :793
+        slice_index = get_slice_number(label)                     # :794
+    return slice_index                                            # :796
+
+
+def _is_hyper_stack(imp):
+    """`ImagePlus.isHyperStack()`, ImagePlus.java:1296-1298 — `getNDimensions()>3`.
+
+    Here rather than on `ImagePlus` because `restore` is its only caller in this tree and
+    because `ij1/image_plus.py` has no such method to extend; `get_n_dimensions` is
+    `ImagePlus.java:1301-1308`, three `>1` tests over the (c, z, t) triple ADR 0007 keeps in
+    the array's own shape.
+
+    **Not `isDisplayedHyperStack()`** (`:1311-1313`), which is the window's question and which
+    `restore` does not ask: ij1 reads `isHyperStack()` at `:708` and the two differ exactly
+    when a hyperstack is open in a plain `ImageWindow`.
+    """
+    dimensions = 2                                                # ImagePlus.java:1302
+    if imp.n_channels > 1:                                        # :1304
+        dimensions += 1
+    if imp.n_slices > 1:                                          # :1305
+        dimensions += 1
+    if imp.n_frames > 1:                                          # :1306
+        dimensions += 1
+    return dimensions > 3                                         # :1297
+
+
+#: The label each refusing widget stops on, `label -> sentence`. Every sentence names the ij1
+#: **method** that is missing and not this class, which is `event_listener`'s precedent and
+#: `claim_audit`'s rule: a refusal naming a class this port builds is a claim the code has
+#: retired.
+#:
+#: **Five entries for twenty-nine refusing widgets**, and the gap is not an omission: the
+#: twenty-four `POPUP_ITEMS` are not in this table at all, because `_popup_refusal` can say
+#: more about them than a per-label sentence could — it splits them into the six that are a
+#: **method of this class** (`POPUP_METHODS`) and the eighteen that are not. Twenty-nine is
+#: `len(BUTTON_LABELS) - 4 + len(POPUP_ITEMS)`: `Add [t]`, `Delete`, `Deselect` and `More »`
+#: are the four buttons that work. The dict is keyed by the **widget's label** rather than by
+#: the verb, because that is what `action_performed` is handed and because a reader counting
+#: what this window cannot do should be able to count this table against `BUTTON_LABELS` and
+#: `POPUP_ITEMS`. `tests/test_roi_manager.py` derives both figures rather than restating them.
+BUTTON_REFUSALS = {
+    "Update": (
+        "RoiManager.update, which replaces the selected list entry with the image's current "
+        "selection and needs ImagePlus.getCanvas().getShowAllROIs() to decide whether an "
+        "empty selection is an error (RoiManager.java:622-651)"),
+    "Rename...": (
+        "RoiManager.rename and the GenericDialog behind it, a one-field Rename As: prompt "
+        "the manager puts over itself (RoiManager.java:653-680, promptForName:690-699)"),
+    "Measure": (
+        "RoiManager.measure, which runs ij.plugin.filter.Analyzer over each selected ROI in "
+        "turn and shows the rows in a ResultsTable (RoiManager.java:1041-1078)"),
+    "Properties...": (
+        "RoiManager.setProperties, the stroke, fill, group, name and position dialog this "
+        "window opens over its selected ROIs (RoiManager.java:1509-1643)"),
+    "Flatten [F]": (
+        "RoiManager.flatten, which puts the manager's ROIs in the image's overlay and then "
+        "runs Image > Overlay > Flatten over the result (RoiManager.java:1645-1654)"),
+}
+
+#: The six popup verbs that are a **method of this class** and the eighteen that are not.
+#: `_popup_refusal` spells the sentence; this is the split, and it is worth keeping because
+#: `macro-fork.tsv:370`'s eighteen sites are not these eighteen and a reader who assumed they
+#: were would look for the fork sites in the wrong half.
+POPUP_METHODS = {
+    "Open...": "RoiManager.open (RoiManager.java:800-842)",
+    "Save...": "RoiManager.save (RoiManager.java:2519-2541)",
+    "Fill": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
+    "Draw": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
+    "AND": "RoiManager.and (RoiManager.java:1736-1781)",
+    "XOR": "RoiManager.xor (RoiManager.java:1783-1794)",
+}
+
+#: `runCommand(String)`'s verbs that this port executes, `:2223-2325`. Everything else in that
+#: ladder raises, and a verb ij1's ladder does not have at all answers `False` the way ij1
+#: does (`:2322`) — the two are different answers and `run_command` keeps them apart.
+#:
+#: Five of the eight are reached by a built widget; `reset` is reached by `setOverlay:2905`,
+#: and `debug` and `enable interrupts` are reached by nothing at all — they are here because
+#: ij1's arms for them are *empty* and *one assignment*, so there is no absence under either
+#: and leaving them out would have made two built things look missing.
+RUN_COMMAND_VERBS = ("add", "delete", "deselect", "reset", "show all", "show none",
+                     "debug", "enable interrupts")
+
+# The one sentence `Analyze ▸ Tools ▸ ROI Manager...` used to refuse with is deleted rather
+# than kept, and `NOT_TRANSCRIBED_SENTENCE` with it. It read *"a non-image top-level window
+# for ij.plugin.frame.PlugInFrame, which this class's constructor is"*, which was right about
+# where the row stopped and wrong about nothing; what it could not say is that the class under
+# it is a list and nine methods rather than 2,987 lines, which is #301's finding one more time
+# and the reason the ticket that paid it scoped the work by *row* and not by file. There is no
+# `MENU_GAPS` here now: `executer._register_module` reads its absence as a module with no gaps.
+
+#: The seven `Roi` types a `ij.gui.PolygonRoi` carries in ij1, which `_add_roi:380` tests with
+#: `instanceof`. ADR 0007 §6 declines the subclass tree, so the test is made on the type field
+#: and on `xs`, which is `overlay_commands._delete_after_add`'s disjunct and both
+#: `_REFUSED_SUBTYPE` tables already read the same way.
+POLYGON_FAMILY = (roi_module.POLYGON, roi_module.FREEROI, roi_module.TRACED_ROI,
+                  roi_module.POLYLINE, roi_module.FREELINE, roi_module.ANGLE,
+                  roi_module.POINT)
+
+
+def _parse_double(s, default_value=float("nan")):
+    """`Tools.parseDouble(String, double)`, Tools.java:186-205 — the two-argument form.
+
+    `convolver._parse_double` and `distribution._parse_double` are the same function under
+    the same name in two other modules, and this is a third copy rather than an import for
+    their reason: `ij.util.Tools` is not a module here, and a caller importing a private
+    helper out of `ij1/convolver.py` to parse a ROI label would be reading the wrong file's
+    rule. The whole body is three statements and the only thing to keep in step is the
+    default, which both call sites here pass explicitly.
+    """
+    if s is None:                                                 # :187-188
+        return default_value
+    try:
+        return float(s)                                           # :190
+    except ValueError:                                            # :191
+        return default_value                                      # :192
 
 
 class RoiManager:
-    """RoiManager, RoiManager.java:30-2987. A `PlugInFrame`, one row, and the largest class
-    backing any row in this tree.
+    """RoiManager, RoiManager.java:30-2987 — the data half and the dispatcher.
+
+    `extends PlugInFrame implements ActionListener, ItemListener, MouseListener,
+    MouseWheelListener, ListSelectionListener, Iterable<Roi>` (`:30`): a window that is also
+    six input paths and a collection. The window and the six paths are `ui/roi_manager.py`;
+    what is here is everything they decide, plus `Iterable`, which is `__iter__` below.
     """
 
+    def __init__(self):
+        """The fields `:42-80` declares that a click can reach, and nothing else.
+
+        Not ij1's constructor — that is `run` below, for `memory_monitor.MemoryMonitor.run`'s
+        reason. ij1 initialises these at their declarations and PyFiji has no class-body
+        initialiser that runs per instance, so they are here; the citation on each is the
+        declaration's line.
+        """
+        #: `:47`, `private ArrayList rois` — the ROIs themselves, **clones** of whatever was
+        #: added. Parallel to `list_model` by index and kept so by every mutation.
+        self.rois = []                                            # :47
+        #: `:46`, `private DefaultListModel listModel` — the **labels**, one per ROI. Two
+        #: lists rather than one object with a name on it because that is ij1's storage, and
+        #: because `rename` writes one without touching the other (`:682-688`).
+        #:
+        #: **Null until the window exists** in ij1 (`:100` makes the `JList` and
+        #: `showWindow:122` makes the model), which `addRoi:368-369` tests for and logs
+        #: *"<<Error: Uninitialized RoiManager>>"* about. There is no such interval here — a
+        #: model exists from `__init__` — so that test is the one statement of `addRoi` this
+        #: file does not make, and it is named there.
+        self.list_model = []                                      # :46
+        #: `list.getSelectedIndices()` (`:45`'s `JList`), as a sorted tuple of ints. Widget
+        #: state the model has to carry; see the module docstring.
+        self.selected = ()
+        #: `:53`, `new Checkbox("Show All", false)` — the state, not the widget.
+        self.show_all_state = False                               # :53
+        #: `:54`, `new Checkbox("Labels", false)`.
+        self.labels_state = False                                 # :54
+        #: `:55`, `private Overlay overlayTemplate` — **written here and read nowhere**,
+        #: because its two readers are the five label properties ADR 0007 §6 declines. See
+        #: the module docstring.
+        self.overlay_template = None                              # :55
+        #: `:60`, `private int prevID` — the image the last `addRoi` was made against, read
+        #: by the duplicate test at `:402`.
+        self.prev_id = 0                                          # :60
+        #: `:61`, `private boolean noUpdateMode` — set by `restoreWithoutUpdate:767` and
+        #: cleared inside `restore:759`. Nothing here sets it, because that method is reached
+        #: only from `multiMeasure` and `multiPlot`; the field exists because `restore` reads
+        #: it twice and a transcription that dropped it would have to drop the reads.
+        self.no_update_mode = False                               # :61
+        #: `:62`, `private int defaultLineWidth = 1`.
+        self.default_line_width = 1                               # :62
+        #: `:63`, `private Color defaultColor`.
+        self.default_color = None                                 # :63
+        #: `:65`, `private boolean appendResults` — read by `multiMeasure` alone.
+        self.append_results = False                               # :65
+        #: `:67`, `private int imageID` — which image the *Show All* overlay belongs to, so
+        #: that `windowActivated:2884-2892` can drop it when a different image comes forward.
+        self.image_id = 0                                         # :67
+        #: `:70`, `private boolean allowDuplicates` — set by `addRoi(Roi)` (`:359`) and
+        #: cleared by the four-argument one (`:409`), so it is true for exactly one call.
+        self.allow_duplicates = False                             # :70
+        #: `:49`, `private boolean macro` — true for the duration of a `runCommand`, read by
+        #: `delete:561` to skip the confirmation dialog.
+        self.macro = False                                        # :49
+        #: `:48`, `private boolean canceled` — written by `delete`'s dialog arm and read by
+        #: `runCommand("delete")`'s caller in ij1's macro functions.
+        self.canceled = False                                     # :48
+        #: `:50`, `private boolean ignoreInterrupts` — cleared by
+        #: `runCommand("enable interrupts")` (`:2306`) and set by three macOS arms ADR 0001
+        #: does not take. So the only live writer here is the one that clears it, which is
+        #: the state it starts in; the field exists because that verb is otherwise an arm
+        #: with nothing in it.
+        self.ignore_interrupts = False                            # :50
+        #: The `PlugInFrame` half, which is one object in ij1 and two here. `None` for a
+        #: manager that has not been shown — ij1's second constructor (`:106-112`) is exactly
+        #: that state and `text_panel.TextPanel.parent` is the same field for the same reason.
+        self.window = None
+
+    # -- the constructor, :87-103 ------------------------------------------
     def run(self, arg):
         """The constructor, RoiManager.java:87-103, entered as `Executer` enters it.
 
         A `run` method rather than an `__init__`, `memory_monitor.MemoryMonitor.run`'s
         reason: the door `executer` opens, and a refusal inside an object's initialisation is
-        one a caller cannot catch as a row's answer.
-
-        **The raise is here and there is no `_refuse` helper**, which is
-        [#301](https://github.com/aseeber/PyFiji/issues/301)'s finding applied rather than
-        `memory_monitor`'s shape copied: `claim_audit.refusing_functions` grades a whole
-        `def`, so a `run` whose body is a *call* reads as a transcription and
-        `mechanism_reach`'s `sealed` walk seals on it.
+        one a caller cannot catch as a row's answer. It keeps that shape now that the row
+        runs, because the reason is about where a *caller* stands and not about what the body
+        does.
 
         **This is the one-argument constructor and not `RoiManager(boolean)`.**
         `:106-112` builds a manager that is never displayed, for the batch-mode interpreter,
         and `Executer` cannot reach it — `IJ.runPlugIn` instantiates through the no-argument
-        one. Named because the two share a `super("ROI Manager")` and a reader diffing them
-        would otherwise have to work out which this file is.
+        one. `RoiManager()` with no `run` is that second constructor here, which is a shape
+        the split in the module docstring gives for free.
+
+        **The second early return is a sentence and not an `if`** (`:93-98`), #536's rule:
+        `IJ.isMacro() && Interpreter.getBatchModeRoiManager()!=null` has a right conjunct
+        nothing in PyFiji can make non-null, so the arm cannot be entered and a branch nothing
+        can enter reads as live code to every instrument in `tools/`. What it would do is
+        give the manager a list model and no window — which is `__init__`'s state, reached by
+        not calling this method.
+
+        `errorMessage = null` (`:101`) is the module global, and `list = new JList()` (`:100`)
+        is the widget `showWindow:123` then gives the model to; both are folded into the two
+        statements below for the reason the module docstring gives.
         """
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")   # :88
+        global instance
+
+        # `:88` — `super("ROI Manager")` is `ui/plug_in_frame.PlugInFrame.__init__`, made by
+        # the listener below rather than here.
+        if instance is not None:                                  # :89
+            window_manager.to_front(instance)                     # :90
+            return                                                # :91
+        self._set_instance_and_show()
+
+    def _set_instance_and_show(self):
+        """`:99-102` — `instance = this`, `list = new JList()`, `errorMessage = null`,
+        `showWindow()`.
+
+        Its own method so that `get_roi_manager` and `OverlayCommands.toRoiManager` reach the
+        same four statements the row does; ij1 reaches them by calling the constructor, which
+        Python cannot do twice on one object.
+        """
+        global error_message, instance
+
+        if show_listener is None:
+            raise RuntimeError(
+                "RoiManager.run has no way to open a window: roi_manager.show_listener is "
+                "unset. Install ui/main_window (the application does) or build a "
+                "RoiManagerWindow directly (a test does).")
+        instance = self                                           # :99
+        error_message = None                                      # :101
+        # `:102` — `showWindow()`, 50 lines of which `WindowManager.addWindow` at `:119` and
+        # `show()` at `:162` are the two a committed cell can see. The window does both.
+        self.window = show_listener(self)                         # :102
+
+    # -- the registered-window protocol, forwarded ------------------------
+    def get_title(self):
+        """`java.awt.Frame.getTitle()`, which ij1 answers because this object *is* the frame.
+
+        Forwarded rather than duplicated, and it answers even before `run`: a manager built by
+        the second constructor has no window and ij1's would still answer `"ROI Manager"`,
+        because `super(title)` ran either way.
+        """
+        return WINDOW_TITLE if self.window is None else self.window.get_title()
+
+    def to_front(self):
+        """`WindowManager.toFront(instance)`'s target, RoiManager.java:90.
+
+        The one thing ij1 does to the `instance` static *as a window*; see the module
+        docstring on why the static holds the model. A manager with no window answers
+        nothing, which is ij1's behaviour for the hidden batch-mode manager it cannot be
+        handed here anyway.
+        """
+        if self.window is not None:
+            self.window.to_front()
+
+    def _display(self):
+        """Ask the window, if there is one, to re-read this model.
+
+        Every ij1 statement this stands for is a `DefaultListModel` call — `addElement`,
+        `remove`, `removeAllElements` — which *is* the widget update there. The seam is
+        `text_panel.TextPanel`'s trailing `# the widget's` comments made into a call, because
+        this model is mutated by paths with no widget at all (`setOverlay` on a manager built
+        by the second constructor) and a `None` window has to be the quiet case.
+        """
+        if self.window is not None:
+            self.window.update_display()
+
+    # -- the collection, :2106-2217 and :2731-2771 -------------------------
+    def get_count(self):
+        """getCount(), RoiManager.java:2131-2133 — `listModel!=null?listModel.getSize():0`.
+
+        The null test is ij1's interval between `:100` and `showWindow:122`; there is none
+        here, so the length is the whole answer. See `list_model`.
+        """
+        return len(self.list_model)                               # :2132
+
+    def get_roi(self, index):
+        """getRoi(int), RoiManager.java:2157-2162 — **a reference and not a copy.**
+
+        ij1's own javadoc says *"a reference to the ROI"*, and `restore:703` relies on it: the
+        `showAllCheckbox` arm hands this very object to `imp.setRoi`, so moving the selection
+        on the image moves the manager's entry with it.
+        """
+        if index < 0 or index >= self.get_count():                # :2158
+            return None
+        return self.rois[index]                                   # :2160
+
+    def get_rois_as_array(self):
+        """getRoisAsArray(), RoiManager.java:2164-2167 — a **shallow** copy of the list.
+
+        `synchronized` in ij1, which is about the EDT deleting entries under a measuring
+        thread; the list here is only ever touched from the thread that is running the row.
+        The elements are the same `Roi` objects, which is what `moveRoisToOverlay:2693` then
+        clones one at a time.
+        """
+        return list(self.rois)                                    # :2165-2166
+
+    def get_selected_rois_as_array(self):
+        """getSelectedRoisAsArray(), RoiManager.java:2171-2182 — ij1's *"or all the ROIs if
+        none are selected"*, which is `getIndexes` doing the work.
+        """
+        return [self.rois[i] for i in self.get_indexes()]         # :2173-2180
+
+    def get_name(self, index):
+        """getName(int), RoiManager.java:2184-2190 — the label, or `None` out of range.
+
+        Not `get_name(index)` the module function above, which is the **static** macro door
+        and answers the string `"null"` where this answers nothing.
+        """
+        if 0 <= index < self.get_count():                         # :2185
+            return self.list_model[index]                         # :2186
+        return None                                               # :2188
+
+    def get_index(self, name):
+        """getIndex(String), RoiManager.java:2195-2202 — **and it searches the ROIs, not the
+        labels.**
+
+            Roi[] rois = getRoisAsArray();
+            for (int i=0; i<rois.length; i++)
+                if (name.equals(rois[i].getName())) return i;
+
+        The two can differ: `rename(int,String)` (`:682-688`) writes `listModel` and the ROI's
+        own name, but `add(ImagePlus,Roi,int)` writes a *prefixed* label into the model and
+        the unprefixed one onto the ROI (`:474-479`). So after a `setOverlay` the manager's
+        list reads `1-spot` and this method answers to `spot`.
+        """
+        for i, roi in enumerate(self.get_rois_as_array()):        # :2196-2199
+            if name == roi.name:
+                return i                                          # :2198
+        return -1                                                 # :2201
+
+    def get_roi_index(self, roi):
+        """getRoiIndex(Roi), RoiManager.java:2143-2150 — **identity, not equality.**
+
+        `roi==roi2` in Java on two `Roi` references is reference identity, so this answers for
+        the object the manager is holding and not for one that merely looks like it. `is`
+        here for that reason; `Roi` is a dataclass and `==` would be the field comparison ij1
+        is not making.
+        """
+        for i in range(self.get_count()):                         # :2145
+            if roi is self.rois[i]:                               # :2147
+                return i                                          # :2148
+        return -1                                                 # :2150
+
+    def get_rois(self):
+        """getROIs(), RoiManager.java:2106-2114 — ij1's own *"Obsolete"*, a label-keyed map.
+
+        Built because it is two statements over things that already exist and because it is
+        the one accessor that shows the two stores are parallel by index: a manager holding
+        two ROIs with the same label answers with one entry, which is ij1's and is why the
+        method is deprecated.
+        """
+        rois = self.get_rois_as_array()                           # :2107
+        return {self.list_model[i]: rois[i] for i in range(len(rois))}   # :2109-2111
+
+    def selected(self):
+        """selected(), RoiManager.java:2136-2138 — `getSelectedIndexes().length`."""
+        return len(self.get_selected_indexes())                   # :2137
+
+    def get_selected_index(self):
+        """getSelectedIndex(), RoiManager.java:2152-2155 — `list.getSelectedIndex()`.
+
+        Swing's `getSelectedIndex` answers the **smallest** selected index, or -1; the model
+        keeps `selected` sorted so that this is the first element.
+        """
+        return self.selected[0] if self.selected else -1          # :2154
+
+    def get_selected_indexes(self):
+        """getSelectedIndexes(), RoiManager.java:2746-2748 — `list.getSelectedIndices()`."""
+        return list(self.selected)                                # :2747
+
+    def set_selected_indexes(self, indexes):
+        """setSelectedIndexes(int[]), RoiManager.java:2735-2743 — **and it clamps in place.**
+
+            for (int i=0; i<indexes.length; i++) {
+                if (indexes[i]<0) indexes[i]=0;
+                if (indexes[i]>=count) indexes[i]=count-1;
+            }
+
+        ij1 edits the caller's array, which is visible to whoever passed it; a tuple is stored
+        here and the clamp is made on the way in, because nothing in this tree passes an array
+        it then re-reads and a mutating argument is a divergence worth not inventing.
+
+        `count==0` returns before the loop (`:2737`), so a manager with nothing in it cannot
+        be given a selection.
+        """
+        count = self.get_count()                                  # :2736
+        if count == 0:                                            # :2737
+            return
+        clamped = sorted({min(max(i, 0), count - 1) for i in indexes})   # :2738-2741
+        self.selected = tuple(clamped)                            # :2742
+        self._display()
+
+    def get_indexes(self):
+        """getIndexes(), RoiManager.java:2762-2766 — the selection, or **everything**.
+
+        The fallback is what makes `Measure` with nothing selected measure the whole list, and
+        what `getSelectedRoisAsArray` above is named for.
+        """
+        indexes = self.get_selected_indexes()                     # :2763
+        if len(indexes) == 0:                                     # :2764
+            indexes = self.get_all_indexes()                      # :2765
+        return indexes
+
+    def get_all_indexes(self):
+        """getAllIndexes(), RoiManager.java:2033-2040 — `0..count-1`."""
+        return list(range(self.get_count()))                      # :2034-2038
+
+    def is_selected(self, index):
+        """isSelected(int), RoiManager.java:2770-2772."""
+        return 0 <= index < len(self.list_model) and index in self.selected   # :2771
+
+    def __iter__(self):
+        """`Iterable<Roi>`, RoiManager.java:2932-2961 — **and ij1's iterator is wrong.**
+
+        Its `hasNext` and `next` both read `rm = RoiManager.getInstance()` captured at
+        construction (`:2935`), not `this`, so iterating a manager that is not the open
+        instance walks the open one's list — and iterating when none is open throws. The
+        anonymous class is five lines and the bug is in the field.
+
+        Transcribed as `self`, which is the divergence this file makes least apologetically:
+        nothing in PyFiji reaches ij1's iterator, a `for roi in manager` that walked a
+        *different* manager would be a trap nobody could read, and `remove()`'s
+        `UnsupportedOperationException` (`:2956-2958`) is a generator's by construction.
+        """
+        for i in range(self.get_count()):                         # :2941-2952
+            yield self.get_roi(i)
+
+    # -- adding, :348-492 --------------------------------------------------
+    def add(self, shift_key_down, alt_key_down):
+        """add(boolean, boolean), RoiManager.java:348-356 — the `t` key and the Add button.
+
+            if (shiftKeyDown) addAndDraw(altKeyDown);
+            else if (altKeyDown) addRoi(true);
+            else addRoi(false);
+
+        **`addAndDraw` is not built** and the shift arm therefore refuses by name:
+        `:537-549` adds and then runs `Edit ▸ Draw` over the image inside an `Undo` bracket,
+        which is a second row's worth of work. The alt arm reaches `promptForName`, which is
+        `BUTTON_REFUSALS["Rename..."]`'s dialog by another door.
+        """
+        if shift_key_down:                                        # :349
+            raise NotTranscribed(                                 # :350
+                "PyFiji has no RoiManager.addAndDraw, which adds the selection and then "
+                "runs Edit > Draw over the image inside an Undo.COMPOUND_FILTER bracket "
+                "(RoiManager.java:537-549) yet")
+        if alt_key_down:                                          # :351
+            raise NotTranscribed(                                 # :352
+                f"PyFiji has no {BUTTON_REFUSALS['Rename...']} yet")
+        return self.add_roi_prompting(False)                      # :354
+
+    def add_roi(self, roi):
+        """addRoi(Roi), RoiManager.java:358-361 — ij1's public *"Adds the specified ROI"*.
+
+            allowDuplicates = true;
+            addRoi(roi, false, null, -1);
+
+        The flag is the whole of the difference from the Add button: a caller handing a ROI in
+        has already decided, so the duplicate test at `:400-407` is skipped for this one call.
+        """
+        self.allow_duplicates = True                              # :359
+        return self._add_roi(roi, False, None, -1)                # :360
+
+    def add_roi_prompting(self, prompt_for_name):
+        """addRoi(boolean), RoiManager.java:363-365 — `addRoi(null, promptForName, null, -1)`.
+
+        The `null` first argument is what sends `_add_roi` to the **front image's** selection
+        rather than to one it was handed, which is the one line of difference between the two
+        doors and is why this is not folded into `add_roi` above.
+        """
+        return self._add_roi(None, prompt_for_name, None, -1)     # :364
+
+    def _add_roi(self, roi, prompt_for_name, color, line_width):
+        """addRoi(Roi, boolean, Color, int), RoiManager.java:367-428 — the one that adds.
+
+        **The first statement is the one this file does not make** (`:368-369`):
+        `if (listModel==null) IJ.log("<<Error: Uninitialized RoiManager>>")`, which is ij1's
+        interval between `:100` and `showWindow:122` and does not exist here — see
+        `list_model`. ij1 logs and then dereferences the null anyway, so the statement is a
+        diagnostic for a crash one line later.
+
+        **Where the image comes from depends on the first argument** (`:370`):
+        `roi==null?getImage():WindowManager.getCurrentImage()`. The two differ by
+        `getImage`'s error dialog (`:2041-2049`), so the Add button reports *"There are no
+        images open"* and a programmatic `addRoi(roi)` quietly adds to no image at all —
+        which is legal, because `imp` is only read for the label and the position after this.
+
+        `(roi instanceof PolygonRoi) && getNCoordinates()==0` (`:383-384`) is ADR 0007 §6's
+        declined subclass: a polygon here is a `Roi` whose `xs`/`ys` are empty, so the test is
+        made on the fields rather than on the type and the arm is reachable.
+        """
+        imp = self.get_image() if roi is None else WindowManager.current_image   # :370
+        if roi is None:                                           # :371
+            if imp is None:                                       # :372
+                return False
+            roi = imp.roi                                         # :374
+            if roi is None:                                       # :375
+                self.error("The active image does not have a selection.")   # :376
+                return False                                      # :377
+        if roi.type in POLYGON_FAMILY and len(roi.xs) == 0:       # :380-381
+            return False
+        if color is None and roi.stroke_color is not None:        # :382
+            color = roi.stroke_color                              # :383
+        elif color is None and self.default_color is not None:    # :384
+            color = self.default_color                            # :385
+        if line_width < 0:                                        # :386
+            stroke = int(roi.stroke_width)                        # :387
+            line_width = stroke if stroke > 1 else self.default_line_width   # :388
+        if line_width > 100:                                      # :389
+            line_width = 1
+        n = self.get_count()                                      # :390
+        if (n > 0 and not IJ.is_macro() and imp is not None
+                and not self.allow_duplicates):                   # :392
+            roi2 = self.rois[n - 1]                               # :394
+            if roi2 is not None:                                  # :395
+                label = self.list_model[n - 1]                    # :396
+                slice2 = get_slice_number_for(roi2, label)        # :397
+                # `:398`'s fourth conjunct is `!Interpreter.isBatchMode()`, which is the
+                # macro interpreter this port has not got and which is therefore true.
+                # `roi.equals(roi2)` and **not** `roi == roi2`: ij1's `Roi.equals`
+                # (`Roi.java:2403-2412`) compares type, bounds and length where this
+                # dataclass's `==` compares every field, and the stored ROI is a clone
+                # carrying a name and a position the live selection has not got. See
+                # `roi.Roi.equals`, which exists for this statement.
+                if (roi.equals(roi2)
+                        and (slice2 == -1 or slice2 == imp.current_slice)
+                        and imp.id == self.prev_id):              # :398
+                    return False                                  # :399
+        self.allow_duplicates = False                             # :402
+        self.prev_id = imp.id if imp is not None else 0           # :403
+        name = roi.name                                           # :404
+        if is_standard_name(name):                                # :405
+            name = None                                           # :406
+        label = name if name is not None else get_label(imp, roi, -1)    # :407
+        if prompt_for_name:                                       # :408
+            raise NotTranscribed(                                 # :409
+                f"PyFiji has no {BUTTON_REFUSALS['Rename...']} yet")
+        if label is None:                                         # :410
+            return False
+        self.list_model.append(label)                             # :412
+        roi.name = label                                          # :413
+        roi_copy = roi.clone()                                    # :414
+        # `:415-416` — `hasPosition` is three questions and PyFiji can answer two of them:
+        # `getPosition()>0` and `hasHyperStackPosition()`. The third,
+        # `PointRoi.POINTWISE_POSITION`, is ADR 0007 §6's declined subclass, and a plain
+        # `Roi` never carries that sentinel.
+        has_position = roi_copy.position > 0 or roi_copy.hyperstack_position
+        if not has_position and imp is not None and imp.stack_size() > 1:    # :417
+            roi_copy.set_position_from_image(imp)                 # :418
+        if line_width > 1:                                        # :419
+            roi_copy.set_stroke_width(line_width)                 # :420
+        if color is not None:                                     # :421
+            roi_copy.stroke_color = color                         # :422
+        self.rois.append(roi_copy)                                # :423
+        self.update_show_all()                                    # :424
+        self._display()
+        return True                                               # :427
+
+    def add_at(self, imp, roi, n):
+        """add(ImagePlus, Roi, int), RoiManager.java:463-485 — the one `setOverlay` uses.
+
+        **It stores the ROI itself under a label that is not the ROI's name**, which is the
+        shape `get_index` above is written around: `:474-475` prefixes `n-` onto a ROI that
+        already had a name, and `:477-480` then puts the *unprefixed* name back on the object.
+        So a manager filled from an overlay of named ROIs lists `1-spot` and holds `spot`.
+
+        `add(Roi,int)` (`:453-455`) is this method with `imp` null, which is how
+        `setOverlay:2908` calls it; there is one method here and the two-argument door is a
+        `None`.
+
+        `IJ.debugMode` at `:464` is a named absence five other modules share.
+        """
+        if roi is None:                                           # :465
+            return                                                # :466
+        label = roi.name                                          # :467
+        label2 = label                                            # :468
+        if label is None:                                         # :469
+            label = get_label(imp, roi, n)                        # :470
+        elif n >= 0:                                              # :472-473
+            label = f"{n}-{label}"                                # :474
+        if label is None:                                         # :476
+            return                                                # :477
+        self.list_model.append(label)                             # :478
+        roi.name = label2 if label2 is not None else label        # :479-482
+        self.rois.append(roi.clone())                             # :483
+        self._display()
+
+    def set_roi(self, roi, index):
+        """setRoi(Roi, int), RoiManager.java:486-492 — replace, and redraw the overlay.
+
+        `IllegalArgumentException` out of range is ij1's, and it is one of very few places in
+        this class that throws rather than showing a dialog: the method is for callers rather
+        than for buttons.
+        """
+        if index < 0 or index >= len(self.rois):                  # :487
+            raise ValueError(f"setRoi: Index out of range: {index}")   # :488
+        self.rois[index] = roi.clone()                            # :489
+        self.update_show_all()                                    # :490
+        self._display()
+
+    # -- deleting, :551-620 ------------------------------------------------
+    def delete(self, replacing):
+        """delete(boolean), RoiManager.java:551-591 — the Delete button.
+
+        Three arms and PyFiji reaches two of them. With a selection and `replacing` false the
+        method goes straight to the loop; with none, or with `replacing` true over more than
+        one entry, ij1 asks *"Delete all items on the list?"* in a `ij.gui.YesNoCancelDialog`
+        — a class `ij1/analyzer.py:152` and `ij1/filters.py:198` already name as absent, and
+        the refusal here names it too.
+
+        **`!IJ.isMacro() && !macro` is what skips the dialog** (`:561`), so `runCommand
+        ("delete")` deletes everything without asking and the button does not. `self.macro`
+        is the second conjunct and `runCommand` is its only writer.
+
+        `EventQueue.isDispatchThread()` (`:571`) picks between removing in place and removing
+        through `deleteOnEDT` (`:610-620`); both do the same two statements and ADR 0009's §4
+        says the port calls inline, so the fork is a comment.
+        """
+        count = self.get_count()                                  # :552
+        if count == 0:                                            # :553
+            return self.error("The ROI Manager is empty.")        # :554
+        index = self.get_selected_indexes()                       # :555
+        if len(index) == 0 or (replacing and count > 1):          # :556
+            if not IJ.is_macro() and not self.macro:              # :561
+                raise NotTranscribed(                             # :562
+                    "PyFiji has no ij.gui.YesNoCancelDialog, the three-button modal "
+                    "RoiManager.delete puts up to ask \"Delete all items on the list?\" "
+                    "before it empties the list (RoiManager.java:562-566) yet")
+            index = self.get_all_indexes()                        # :568
+        if count == len(index) and not replacing:                 # :570
+            self.rois.clear()                                     # :571
+            self.list_model.clear()                               # :572
+        else:
+            for i in range(count - 1, -1, -1):                    # :574
+                if i in index:                                    # :575-580
+                    del self.rois[i]                              # :582
+                    del self.list_model[i]                        # :583
+        self.selected = ()
+        self.update_show_all()                                    # :588
+        self._display()
+        return True                                               # :591
+
+    def delete_at(self, index):
+        """delete(int), RoiManager.java:595-608 — ij1's public *"Deletes the ROI at 'index'"*.
+
+        **No range error and no dialog**: `index>=count` returns silently (`:597-598`), which
+        is the opposite of `set_roi`'s throw three methods up and is ij1's.
+        """
+        count = self.get_count()                                  # :596
+        if count == 0 or index >= count:                          # :597
+            return                                                # :598
+        del self.rois[index]                                      # :600
+        del self.list_model[index]                                # :601
+        self.selected = tuple(i for i in self.selected if i != index)
+        self.update_show_all()                                    # :605
+        self._display()                                           # :606, repaint()
+
+    def reset(self):
+        """reset(), RoiManager.java:2397-2405 — empty the manager.
+
+        `IJ.isMacOSX() && IJ.isMacro()` setting `ignoreInterrupts` (`:2398-2399`) is ADR
+        0001's platform arm and is not taken. The `listModel!=null` test is the interval
+        `list_model` names.
+        """
+        self.list_model.clear()                                   # :2401
+        self.overlay_template = None                              # :2402
+        self.rois.clear()                                         # :2403
+        self.selected = ()
+        self.update_show_all()                                    # :2404
+        self._display()
+
+    # -- selecting, :700-765 and :2554-2651 --------------------------------
+    def select(self, index):
+        """select(int), RoiManager.java:2554-2556 — `select(null, index)`."""
+        self.select_on(None, index)                               # :2555
+
+    def select_on(self, imp, index):
+        """select(ImagePlus, int), RoiManager.java:2559-2568 — ij1's *"Assigns the ROI at the
+        specified index to 'imp'"*.
+
+            deselect();
+            if (index<0) return;
+            list.setSelectedIndex(index);
+            if (imp==null) imp = WindowManager.getCurrentImage();
+            if (imp!=null) restore(imp, index, true);
+
+        The deselect first is what makes a negative index a *clear*, which is how
+        `From ROI Manager`'s sibling rows end a selection without a second call.
+        """
+        self.deselect()                                           # :2560
+        if index < 0:                                             # :2561
+            return                                                # :2562
+        self.selected = (index,)                                  # :2563
+        self._display()
+        if imp is None:                                           # :2564
+            imp = WindowManager.current_image                     # :2565
+        if imp is not None:                                       # :2566
+            self.restore(imp, index, True)                        # :2567
+
+    def deselect(self):
+        """deselect(), RoiManager.java:2634-2639 — `list.clearSelection()`.
+
+        `IJ.debugMode` (`:2635`) and the `Recorder` line (`:2637`) are named absences this
+        file shares with five other modules.
+        """
+        self.selected = ()                                        # :2636
+        self._display()
+
+    def deselect_roi(self, roi):
+        """deselect(Roi), RoiManager.java:2642-2651 — ij1's *"if it is the only one
+        selected"*, and the test is on the **label**.
+
+            if (indexes.length==1 && listModel.getSize()>0) {
+                String label = (String)listModel.getElementAt(indexes[0]);
+                if (label.equals(roi.getName())) { deselect(); repaint(); }
+            }
+
+        So it clears the selection for a ROI whose *name* matches the selected row's label,
+        which after an `add_at` prefix is not the same question as `get_roi_index`. Both
+        readings are ij1's and they disagree; this is the one the callers use.
+        """
+        indexes = self.get_selected_indexes()                     # :2643
+        if len(indexes) == 1 and len(self.list_model) > 0:        # :2644
+            label = self.list_model[indexes[0]]                   # :2645
+            if label == roi.name:                                 # :2646
+                self.deselect()                                   # :2647
+                self._display()                                   # :2648, repaint()
+
+    def restore(self, imp, index, set_slice):
+        """restore(ImagePlus, int, boolean), RoiManager.java:700-765 — put entry `index` on
+        the image.
+
+        Two halves. The first (`:707-736`) moves the image to the ROI's plane and is an
+        eight-arm ladder; the second decides whether the image gets **the manager's own ROI**
+        or a clone.
+
+        **The `showAllCheckbox` arm hands the object over** (`:736-740`): with *Show All*
+        ticked, `roi.setImage(null)` then `imp.setRoi(roi)`, so the selection the user drags
+        is the manager's entry. With it unticked a clone is made and re-centred if it would
+        fall outside the image. `Roi.setImage` has no counterpart — ADR 0007 §6's `Roi` has
+        no image back-reference at all — and the statement is therefore nothing to make
+        rather than something missing.
+
+        Three of the ladder's arms are not reachable here and each is commented where it sits:
+        two read `PointRoi` (`:720-721`), which ADR 0007 §6 declines, and one reads
+        `Prefs.showAllPoints`, which `ij1/prefs.py` has no entry for.
+
+        `restoreCentered` (`:59`) is a static with one writer — `restoreCentered(boolean)` at
+        `:2920-2922`, which nothing in this tree calls — so the two arms that read it
+        (`:736`, `:745-751`) take their false branch and the `ic.getSrcRect()` recentring is
+        unreachable. Named rather than written, #536's rule.
+        """
+        if index >= len(self.rois):                               # :701
+            return False
+        roi = self.rois[index]                                    # :703
+        if imp is None or roi is None:                            # :704
+            return False
+        if set_slice:                                             # :707
+            hyperstack = _is_hyper_stack(imp)                     # :708
+            position = roi.position                               # :709
+            if hyperstack and roi.hyperstack_position:            # :710
+                imp.set_position(roi.c_position(), roi.z_position(),
+                                 roi.t_position())                # :711
+            elif hyperstack and imp.n_slices == 1:                # :712
+                imp.set_position(imp.position[0], 1, position)    # :713
+            elif hyperstack:                                      # :714
+                # `:715`'s third argument is `imp.getChannel()` again, which is ij1's own
+                # slip — the frame is set from the channel — and is transcribed as written.
+                imp.set_position(imp.position[0], position, imp.position[0])
+            elif roi.z_position() > 0 and imp.n_slices == imp.stack_size():   # :716
+                imp.set_slice(roi.z_position())                   # :717
+            elif position > 0 and position <= imp.stack_size():   # :718
+                imp.set_slice(position)                           # :719
+            # `:720-721` — the `PointRoi` arm, ADR 0007 §6's declined subclass plus
+            # `Prefs.showAllPoints`, which has no entry in `ij1/prefs.py`.
+            else:                                                 # :722
+                label = self.list_model[index]                    # :723
+                n = get_slice_number_for(roi, label)              # :724
+                if 1 <= n <= imp.stack_size():                    # :725
+                    if hyperstack:                                # :726
+                        if imp.n_slices > 1 and n <= imp.n_slices:     # :727
+                            imp.set_position(imp.position[0], n, imp.position[2])   # :728
+                        elif imp.n_frames > 1 and n <= imp.n_frames:   # :729
+                            imp.set_position(imp.position[0], imp.position[1], n)   # :730
+                        else:                                     # :731
+                            imp.set_slice(n)                      # :732, setPosition(n)
+                    else:                                         # :733
+                        imp.set_slice(n)                          # :734
+        if self.show_all_state and not self.no_update_mode:       # :736
+            imp.roi = roi                                         # :738, setRoi(roi)
+            return True                                           # :739
+        roi2 = roi.clone()                                        # :741
+        r = roi2.bounds_rect()                                    # :742
+        width, height = imp.width, imp.height                     # :743
+        if (r[0] >= width or r[1] >= height
+                or (r[0] + r[2]) < 0 or (r[1] + r[3]) < 0):       # :753
+            if roi2.type != roi_module.POINT:                     # :754
+                roi2.set_location((width - r[2]) // 2, (height - r[3]) // 2)   # :755
+        # `:757-761` — `setRoi(roi2, false)` then clear the flag, or `setRoi(roi2, true)`.
+        # The boolean is `updateDisplay`, and the selection here is a plain field with no
+        # repaint hanging off it, so the two arms are the same assignment and the only live
+        # difference is the clear.
+        if self.no_update_mode:                                   # :757
+            self.no_update_mode = False                           # :759
+        imp.roi = roi2                                            # :758, :761
+        return True                                               # :762
+
+    # -- the overlay, :1993-2032 and :2686-2805 ----------------------------
+    def new_overlay(self):
+        """newOverlay(), RoiManager.java:2774-2789 — **and it is one statement here.**
+
+        `OverlayLabels.createOverlay()` and the seven property writes under it are the five
+        fields ADR 0007 §6 declines, so an overlay is `[]` and `overlay_template`'s two reads
+        (`:782-786`) have nothing to copy. See the module docstring; `overlay_labels.py` is
+        where the ruling that would change this lives.
+        """
+        return []                                                 # :2775
+
+    def _remove_overlay(self, imp):
+        """removeOverlay(ImagePlus), RoiManager.java:2791-2794.
+
+        `imp.getCanvas()!=null` is the guard, and it is the one that decides whether the
+        manager writes the **canvas's** `showAllList` or the image's own overlay — see
+        `_set_overlay`.
+        """
+        if imp is not None and imp.get_canvas() is not None:      # :2792
+            self._set_overlay(imp, None)                          # :2793
+
+    def _set_overlay(self, imp, overlay):
+        """setOverlay(ImagePlus, Overlay), RoiManager.java:2796-2807 — **the private one, and
+        it writes the canvas rather than the image.**
+
+            ImageCanvas ic = imp.getCanvas();
+            if (ic==null) {
+                if (imp.getOverlay()==null) imp.setOverlay(overlay);
+                return;
+            }
+            ic.setShowAllList(overlay);
+            imp.draw();
+
+        The fork is the whole method. An image with a window gets the manager's ROIs in
+        `ImageCanvas.showAllList`, which `image_canvas` paints beside the image's own overlay
+        and which `Image ▸ Overlay ▸ Remove Overlay` clears separately; an image **without**
+        one gets them in `imp.overlay` — and only if that was empty, so the manager never
+        overwrites an overlay it did not put there.
+
+        Not to be confused with `set_overlay(overlay)` below, which is the public one two
+        rows depend on and which does not write an image at all.
+        """
+        if imp is None:                                           # :2797
+            return
+        ic = imp.get_canvas()                                     # :2799
+        if ic is None:                                            # :2800
+            if imp.overlay is None:                               # :2801
+                imp.set_overlay(overlay)                          # :2802
+            return                                                # :2803
+        ic.show_all_list = overlay                                # :2805
+        imp.draw()                                                # :2806
+
+    def show_all(self, mode):
+        """showAll(int), RoiManager.java:1993-2015 — the four modes.
+
+        **`imp.deleteRoi()` at `:2003` is the statement that moves `To ROI Manager`'s
+        `img.roi` key**, and it is three calls down from the row: `setOverlay(Overlay)` ends
+        on `setEditMode(null,true)`, which calls this with `LABELS`, which sets `showAll` true
+        at `:2001` and deletes the image's selection at `:2003`. Nothing in the row's own two
+        files mentions a selection.
+
+        `LABELS` and `NO_LABELS` both mean *show*; the difference between them is a label
+        property, so the two arms are identical here. Named rather than merged, because a
+        caller still has to pass the right one for the day they are not.
+        """
+        imp = WindowManager.current_image                         # :1994
+        if imp is None:                                           # :1995
+            return
+        show_all = mode == SHOW_ALL                               # :1997
+        if show_all:                                              # :1998
+            self.image_id = imp.id                                # :1999
+        if mode in (LABELS, NO_LABELS):                           # :2000
+            show_all = True                                       # :2001
+        if show_all:                                              # :2002
+            imp.delete_roi()                                      # :2003
+        if mode == SHOW_NONE:                                     # :2004
+            self._remove_overlay(imp)                             # :2005
+            self.image_id = 0                                     # :2006
+        elif self.get_count() > 0:                                # :2007
+            rois = self.get_rois_as_array()                       # :2008
+            overlay = self.new_overlay()                          # :2009
+            for roi in rois:                                      # :2010-2011
+                overlay.append(roi)
+            self._set_overlay(imp, overlay)                       # :2012
+
+    def update_show_all(self):
+        """updateShowAll(), RoiManager.java:2016-2032 — what every mutation ends on.
+
+        Three arms over one question: with *Show All* unticked, or with nothing in the list,
+        the canvas's list is cleared; otherwise it is rebuilt from scratch. The rebuild is
+        `showAll`'s `elif` arm again and ij1 spells it twice; it is spelled twice here too,
+        because the two differ in what they do first and folding them would need an argument
+        neither method makes.
+        """
+        imp = WindowManager.current_image                         # :2017
+        if imp is None:                                           # :2018
+            return
+        if self.show_all_state:                                   # :2019
+            if self.get_count() > 0:                              # :2020
+                rois = self.get_rois_as_array()                   # :2021
+                overlay = self.new_overlay()                      # :2022
+                for roi in rois:                                  # :2023-2024
+                    overlay.append(roi)
+                self._set_overlay(imp, overlay)                   # :2025
+            else:
+                self._remove_overlay(imp)                         # :2027
+        else:
+            self._remove_overlay(imp)                             # :2029
+
+    def set_edit_mode(self, imp, edit_mode):
+        """setEditMode(ImagePlus, boolean), RoiManager.java:2653-2658 — **and `imp` is never
+        read.**
+
+            showAllCheckbox.setState(editMode);
+            labelsCheckbox.setState(editMode);
+            showAll(editMode?LABELS:SHOW_NONE);
+
+        Three statements, none of which touches the argument: `showAll` reads
+        `WindowManager.getCurrentImage()` for itself. The parameter is kept because both
+        callers pass `null` (`setOverlay:2909,2912`) and a reader who saw it dropped would
+        look for where it went.
+        """
+        self.show_all_state = edit_mode                           # :2654
+        self.labels_state = edit_mode                             # :2655
+        self.show_all(LABELS if edit_mode else SHOW_NONE)         # :2656
+        self._display()
+
+    def set_overlay(self, overlay):
+        """setOverlay(Overlay), RoiManager.java:2902-2914 — **`Image ▸ Overlay ▸ To ROI
+        Manager`'s whole second half.**
+
+            if (overlay==null) { overlayTemplate = null; return; }
+            reset();
+            overlayTemplate = overlay.create();
+            setEditMode(null, false);
+            for (int i=0; i<overlay.size(); i++) add(overlay.get(i), i+1);
+            setEditMode(null, true);
+            runCommand("show all");
+
+        Seven statements and the row's measured cell turns on three of them:
+
+        * `reset()` is why `roiman` goes to the overlay's size and not to a running total;
+        * the `add(roi, i+1)` loop is why the labels read `1-`, `2-`, … (see `add_at`);
+        * `setEditMode(null, true)` reaches `showAll(LABELS)` reaches `imp.deleteRoi()`,
+          which is why `img.roi` goes to `none`.
+
+        `overlay.create()` (`:2908`) copies the five label properties and no ROIs; with ADR
+        0007 §6 there is nothing to copy, so `overlay_template` is given the empty list the
+        copy would have been. The field is read nowhere — see the module docstring.
+        """
+        if overlay is None:                                       # :2903
+            self.overlay_template = None                          # :2904
+            return
+        self.reset()                                              # :2907, :2397
+        self.overlay_template = []                                # :2908, overlay.create()
+        self.set_edit_mode(None, False)                           # :2909
+        for i, roi in enumerate(overlay):                         # :2910
+            self.add_at(None, roi, i + 1)                         # :2911
+        self.set_edit_mode(None, True)                            # :2912
+        self.run_command("show all")                              # :2913
+
+    def move_rois_to_overlay(self, imp):
+        """moveRoisToOverlay(ImagePlus), RoiManager.java:2686-2703 — `From ROI Manager`'s
+        second half, and it **adds** rather than replaces.
+
+            Overlay overlay = imp.getOverlay();
+            if (overlay==null) overlay = newOverlay();
+            for (...) overlay.add((Roi)rois[i].clone());
+            if (overlayTemplate!=null) overlay.drawLabels(...);
+            imp.setOverlay(overlay);
+            if (imp.getCanvas()!=null) setOverlay(imp, null);
+
+        So an image that already had an overlay keeps it and gains the manager's ROIs on top.
+        The last two statements are the pair that makes the hand-over one-way: the ROIs go
+        into the image's own overlay and the canvas's *Show All* list is cleared, so they stop
+        being the manager's copy and start being the image's.
+
+        `overlay.drawLabels(overlayTemplate.getDrawLabels())` (`:2698-2699`) is one of the two
+        reads of `overlay_template` and is ADR 0007 §6's declined property.
+        """
+        if imp is None:                                           # :2687
+            return                                                # :2688
+        rois = self.get_rois_as_array()                           # :2689
+        overlay = imp.overlay                                     # :2691
+        if overlay is None:                                       # :2692
+            overlay = self.new_overlay()                          # :2693
+        for roi in rois:                                          # :2694-2697
+            overlay.append(roi.clone())
+        imp.set_overlay(overlay)                                  # :2700
+        if imp.get_canvas() is not None:                          # :2701
+            self._set_overlay(imp, None)                          # :2702
+
+    # -- the three input paths a click takes, :210-340 and :2838-2892 ------
+    def action_performed(self, label):
+        """actionPerformed(ActionEvent), RoiManager.java:210-293 — the button and popup
+        dispatcher, by `getActionCommand()`.
+
+        **Thirty-four** `command.equals` tests over one string — `grep -c "command.equals"`
+        over `:210-293` — of which this port answers **four**: `Add [t]`, `Delete`, `Deselect`
+        and `More »`, whose body is a widget placement `ui/roi_manager.py` owns. The rest
+        raise out of `BUTTON_REFUSALS` and `_popup_refusal`, which is why those are tables: a
+        ladder of thirty-four arms with twenty-nine raises in it is unreadable, and a reader
+        asking *what can this window do* should be able to count a dict.
+
+        `allowRecording = true` (`:215`) and its clear at `:292` bracket the whole method so
+        that a button press records a macro line where the same verb reached from
+        `runCommand` does not. PyFiji has no `Recorder`; the bracket is named here because it
+        is the only thing the first and last statements of this method do.
+
+        **`e.getActionCommand()` is the label and not the verb**, which is why this takes a
+        string and `run_command` takes another: the same action has two spellings
+        (`"Add [t]"` here, `"add"` there) and ij1 keeps them apart on purpose — `:217` calls
+        `runCommand("add")` rather than adding, so the button goes through the macro door and
+        the macro door does not go through the button.
+        """
+        if label is None:                                         # :212
+            return                                                # :213
+        if label == "Add [t]":                                    # :216
+            self.run_command("add")                               # :217
+        elif label == "Delete":                                   # :220
+            self.delete(False)                                    # :221
+        elif label == "Deselect":                                 # :243
+            self.deselect()                                       # :244
+        elif label in BUTTON_REFUSALS:
+            raise NotTranscribed(f"PyFiji has no {BUTTON_REFUSALS[label]} yet")
+        elif label == "More »":
+            # `:245-248` — the popup is shown at the panel's x and the button's y. A widget
+            # placement and therefore `ui/roi_manager.py`'s; reaching it here would mean the
+            # window had asked the model to open its own menu.
+            return
+        elif label in POPUP_ITEMS:
+            raise NotTranscribed(self._popup_refusal(label))
+        # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
+        # does nothing at all. `overlay_commands.OverlayCommands.run` found the same shape and
+        # took the same reading: silence is the transcription.
+
+    @staticmethod
+    def _popup_refusal(label):
+        """The sentence for one of the twenty-four `More »` items.
+
+        Six of them are a method of this class and `POPUP_METHODS` names it; the other
+        eighteen reach somewhere else entirely — `ij.plugin.RoiInterpolator`, `IJ.run`, a
+        browser — and are named by the item rather than by a method, because naming a method
+        that is not this class's would make `claim_audit` read the sentence as a claim about a
+        class PyFiji might already have.
+        """
+        if label in POPUP_METHODS:
+            return f"PyFiji has no {POPUP_METHODS[label]} yet"
+        return (f"PyFiji has no ROI Manager More >> {label} item, one of the twenty-four "
+                f"RoiManager.addPopupMenu installs at RoiManager.java:177-200 yet")
+
+    def item_state_changed(self, source, state):
+        """itemStateChanged(ItemEvent), RoiManager.java:301-340 — the two checkboxes.
+
+        `source` is `"show all"` or `"labels"`, which is `e.getSource()==showAllCheckbox`
+        made into an argument: the widgets are in `ui/` and the identity test cannot cross the
+        seam, so the window says which of its two boxes moved.
+
+        **`okToSet()` is `return false`** (`:343-346`), with its real body commented out in
+        ij1 — *"!(IJ.isMacOSX()&&IJ.isJava18())"*. So the three arms that read it
+        (`:304-305`, `:319-320`, `:332-335`) are dead in 1.54p on every platform, and
+        `firstTime` (`:64`) is a field whose only readers are two of them. Transcribed as the
+        constant it is, which is `line_width_adjuster.is_polygon_roi`'s shape.
+
+        The `Recorder` lines (`:307-313`, `:326-331`) and the `recordShowAll` flag they gate
+        are named absences.
+        """
+        if source == "show all":                                  # :303
+            self.show_all_state = state
+            self.show_all(SHOW_ALL if state else SHOW_NONE)       # :306
+            self._display()
+            return                                                # :315
+        if source == "labels":                                    # :317
+            self.labels_state = state
+            edit_state = state                                    # :321
+            show_all_state = self.show_all_state                  # :322
+            if not show_all_state and not edit_state:             # :323
+                self.show_all(SHOW_NONE)                          # :324
+            else:
+                self.show_all(LABELS if edit_state else NO_LABELS)     # :326
+            self._display()
+            return                                                # :338
+
+    def value_changed(self, selected_indexes):
+        """valueChanged(ListSelectionEvent), RoiManager.java:2838-2880 — a click on a list
+        row.
+
+        `getValueIsAdjusting()` (`:2839`) is Swing's *the user is still dragging*; Qt's
+        `selectionChanged` fires once per settled selection, so there is nothing to filter and
+        the window emits only the settled one.
+
+        **Only a single selection restores anything** (`:2851`): select two rows and the image
+        is untouched. `imageID` is written on that same arm, which is what lets
+        `windowActivated` below notice that a different image has come forward.
+
+        `Roi.setPreviousRoi` (`:2856`) is `roi.set_previous_roi`, which exists; it is what
+        `Edit ▸ Selection ▸ Restore Selection` would read. `ResultsTable.selectRow`
+        (`:2859`) is named absent — `ij1/results_table.py` has no selection at all, because
+        the row highlight is `ij.text.TextPanel`'s and no row writes it.
+        """
+        self.selected = tuple(sorted(selected_indexes))
+        if self.get_count() == 0:                                 # :2841
+            return                                                # :2845
+        if len(self.selected) == 0:                               # :2847
+            self.image_id = 0                                     # :2848
+            return                                                # :2849
+        if WindowManager.current_image is not None:               # :2851
+            if len(self.selected) == 1:                           # :2852
+                imp = self.get_image()                            # :2853
+                if imp is not None:                               # :2854
+                    roi = imp.roi                                 # :2855
+                    if roi is not None:                           # :2856
+                        roi_module.set_previous_roi(roi)          # :2857
+                self.restore(imp, self.selected[0], True)         # :2859
+                self.image_id = imp.id if imp is not None else 0  # :2861
+
+    def window_activated(self):
+        """windowActivated(WindowEvent), RoiManager.java:2884-2892 — **it drops the overlay
+        when a different image is in front.**
+
+            if (imageID!=0 && imp.getID()!=imageID) {
+                showAll(SHOW_NONE);
+                if (okToSet()) showAllCheckbox.setState(false);
+                deselect();
+                imageID = 0;
+            }
+
+        `okToSet()` is false (see `item_state_changed`), so the checkbox keeps its state while
+        the overlay goes — a manager whose *Show All* is ticked over image A, brought forward
+        over image B, shows nothing and still reads ticked. That is ij1's and it is the kind
+        of thing a transcription has to keep.
+
+        `super.windowActivated(e)` (`:2885`) is `ui/plug_in_frame.PlugInFrame.window_activated`
+        and is the window's; this is the override's body.
+        """
+        imp = WindowManager.current_image                         # :2886
+        if imp is None:                                           # :2887
+            return
+        if self.image_id != 0 and imp.id != self.image_id:        # :2888
+            self.show_all(SHOW_NONE)                              # :2889
+            self.deselect()                                       # :2891
+            self.image_id = 0                                     # :2892
+
+    # -- the macro door, :2223-2325 ----------------------------------------
+    def run_command(self, cmd):
+        """runCommand(String), RoiManager.java:2223-2325 — a second `run(String)`-shaped
+        dispatcher, which `macro_fork`'s `DISPATCH_LITERALS` counts.
+
+        Thirty verbs, **eight** of which this port executes (`RUN_COMMAND_VERBS`); the other
+        twenty-two are `_RUN_COMMAND_LADDER`, the two sets are disjoint, and
+        `tests/test_roi_manager.py` derives both figures. **The two kinds of no are kept
+        apart**: a verb ij1's ladder has and PyFiji does not raises, and a verb ij1's ladder
+        does not have answers `False` (`:2322`), which is ij1's contract and what
+        `setOverlay:2913`'s caller would read.
+
+        `macro = true` for the duration (`:2225`, `:2323`) is what makes `delete` skip its
+        confirmation dialog; that is the field's whole purpose and `delete:561` is its one
+        reader.
+
+        `IJ.shiftKeyDown()`/`altKeyDown()` (`:2228-2229`) are read for the `add` verb and both
+        answer false here — `ij1/ij.py` has no key state, because PyFiji's modifier keys reach
+        a command through `ui/` and no row asks for them. So `add` takes the plain arm, which
+        is the arm `Add [t]` wants.
+        """
+        cmd = cmd.lower()                                         # :2224
+        self.macro = True                                         # :2225
+        ok = True                                                 # :2226
+        try:
+            if cmd == "add":                                      # :2227
+                # `:2228-2235` — `Interpreter.isBatchMode()` zeroes both modifiers, and both
+                # are already false here. See the docstring.
+                self.add(False, False)                            # :2234
+            elif cmd in ("add & draw", "update", "update2"):      # :2238-2242
+                self._refuse_verb(cmd)
+            elif cmd == "delete":                                 # :2243
+                self.delete(False)                                # :2244
+            elif cmd in ("measure", "draw", "fill", "label", "and", "or", "combine",
+                         "xor", "split", "sort"):                 # :2245-2269
+                self._refuse_verb(cmd)
+            elif cmd.startswith("multi measure") or cmd.startswith("multi-measure"):
+                self._refuse_verb("multi measure")                # :2270-2271
+            elif cmd == "multi plot":                             # :2272
+                self._refuse_verb(cmd)
+            elif cmd == "show all":                               # :2274
+                if WindowManager.current_image is not None:       # :2275
+                    self.show_all(SHOW_ALL)                       # :2276
+                    self.show_all_state = True                    # :2277
+                    self._display()
+            elif cmd == "show none":                              # :2279
+                if WindowManager.current_image is not None:       # :2280
+                    self.show_all(SHOW_NONE)                      # :2281
+                    self.show_all_state = False                   # :2282
+                    self._display()
+            elif cmd in ("show all with labels",                  # :2283
+                         "show all without labels"):              # :2289
+                self._refuse_verb(cmd)
+            # **`"all" in cmd` is greedy and the order above is what contains it**, which is
+            # the one thing a reordering of this ladder would break silently: ij1 tests the
+            # four `show all*` verbs *before* this arm, so `"show all"` reaches `:2274` and
+            # not this one. A transcription that sorted the arms by what it had built would
+            # turn `runCommand("show all")` into a deselect.
+            elif cmd == "deselect" or "all" in cmd:               # :2294
+                self.deselect()                                   # :2296
+                # `:2297`'s `IJ.wait(50)` is a sleep around an AWT repaint and has no
+                # counterpart; `:2295`'s `IJ.isMacOSX()` arm is ADR 0001's platform test.
+            elif cmd == "reset":                                  # :2298
+                self.reset()                                      # :2299
+            elif cmd == "debug":                                  # :2300
+                # `:2301-2303` are three commented-out lines in ij1 — the whole arm is
+                # empty, so matching the verb and doing nothing *is* the transcription.
+                pass
+            elif cmd == "enable interrupts":                      # :2305
+                self.ignore_interrupts = False                    # :2306
+            elif cmd in ("remove channel info", "remove slice info",
+                         "remove frame info", "list", "interpolate rois"):   # :2307-2318
+                self._refuse_verb(cmd)
+            else:
+                ok = False                                        # :2321-2322
+        finally:
+            self.macro = False                                    # :2323
+        return ok                                                 # :2324
+
+    @staticmethod
+    def _refuse_verb(cmd):
+        """One of `_RUN_COMMAND_LADDER`'s verbs, named by the method it stops on.
+
+        A method rather than a raise per arm, for `action_performed`'s reason: a
+        **thirty**-arm ladder with twenty-two raises in it is unreadable, and the table is
+        what a reader counts. Thirty is `len(_RUN_COMMAND_LADDER) + len(RUN_COMMAND_VERBS)`
+        and the two sets are disjoint, which `tests/test_roi_manager.py` asserts rather than
+        restates. The lookup cannot miss — every caller above passes a literal this table
+        holds, and that test asserts the two sets against each other rather than trusting it.
+        """
+        raise NotTranscribed(f"PyFiji has no {_RUN_COMMAND_LADDER[cmd]} yet")
+
+    # -- the frame's two overrides, :2041-2054 and :2660-2683 --------------
+    def get_image(self):
+        """getImage(), RoiManager.java:2041-2049 — `WindowManager.getCurrentImage()` **with a
+        dialog**.
+
+            if (imp==null) { error("There are no images open."); return null; }
+            else return imp;
+
+        The error is why `_add_roi` picks between this and the bare `WindowManager` read on
+        its first statement; see that method.
+        """
+        imp = WindowManager.current_image                         # :2042
+        if imp is None:                                           # :2043
+            self.error("There are no images open.")               # :2044
+            return None                                           # :2045
+        return imp                                                # :2047
+
+    def error(self, msg):
+        """error(String), RoiManager.java:2050-2054 — `new MessageDialog(this, "ROI Manager",
+        msg)`, `Macro.abort()`, `return false`.
+
+        **Routed through `IJ.error` and that is a declared divergence**, in two places. ij1
+        constructs the dialog directly with *this window* as its parent where `IJ.error` uses
+        the main window, and `IJ.error` also writes `lastErrorMessage` where a bare
+        `MessageDialog` does not. The first is invisible to every channel this tree grades;
+        the second is visible to `IJ.get_error_message()`, and it is taken on purpose, because
+        the alternative is a second spelling of *a message the user has to dismiss* and #92's
+        whole finding is that PyFiji records those on one channel rather than drawing them.
+
+        No path reached by any of this row's three cells comes through here — the three
+        callers are `delete` on an empty manager, `_add_roi` with no selection and
+        `get_image` with no image.
+        """
+        IJ.error("ROI Manager", msg)                              # :2051
+        macro.abort()                                             # :2052
+        return False                                              # :2053
+
+    def close(self):
+        """close(), RoiManager.java:2660-2683 — ij1's own *"Overrides PlugInFrame.close()"*.
+
+        `super.close()` is the window's, so what is here is the five statements after it. Two
+        of them are named absences — `resetMultiMeasureResults` (`:2663`, two statics
+        `ij1/analyzer.py:148-149` already names) and `Prefs.saveLocation` (`:2664`, and
+        `ij1/prefs.py` has no location family at all, which is
+        `line_width_adjuster.LOC_KEY`'s reading) — and the third is the early return that
+        makes the rest of the method unreachable for most closes.
+
+        **The guard is why this is buildable at all** (`:2665-2666`): with *Show All*
+        unticked, or under a macro, the method returns four statements in. The arm below it
+        asks whether to keep the manager's ROIs as an overlay, in a `GenericDialog` whose OK
+        and Cancel labels are **swapped** — `setOKLabel("Discard")`,
+        `setCancelLabel("Save as Overlay")` — and that dialog is what this refuses on.
+        """
+        global instance
+
+        instance = None                                           # :2662
+        if not self.show_all_state or IJ.macro_running():         # :2665
+            return                                                # :2666
+        n = self.get_count()                                      # :2667
+        imp = WindowManager.current_image                         # :2668
+        if imp is None or (imp.get_canvas() is not None
+                           and imp.get_canvas().show_all_list is None):   # :2669
+            return                                                # :2670
+        if n > 0:                                                 # :2671
+            raise NotTranscribed(                                 # :2672-2679
+                "PyFiji has no RoiManager.close's Save the N displayed ROIs as an overlay? "
+                "GenericDialog, whose OK and Cancel labels are swapped to Discard and Save "
+                "as Overlay (RoiManager.java:2672-2679) yet")
+        imp.draw()                                                # :2682
+
+
+#: `runCommand`'s verbs that exist in ij1's ladder and not here, `verb -> sentence`. Read by
+#: `run_command`'s penultimate arm, and separate from `BUTTON_REFUSALS` because the two
+#: tables answer different questions: that one is *what does this widget do*, this one is
+#: *what does this macro verb do*, and ij1 spells the same action differently in each.
+#:
+#: Declared after the class because three of the sentences name methods and one names a
+#: module-level constant, and because `RUN_COMMAND_VERBS` above is the complement a test
+#: reads against `:2223-2325`.
+_RUN_COMMAND_LADDER = {
+    "add & draw": "RoiManager.addAndDraw (RoiManager.java:537-549)",
+    "update": f"{BUTTON_REFUSALS['Update']}",
+    "update2": f"{BUTTON_REFUSALS['Update']}",
+    "measure": f"{BUTTON_REFUSALS['Measure']}",
+    "draw": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
+    "fill": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
+    "label": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
+    "and": "RoiManager.and (RoiManager.java:1736-1781)",
+    "or": "RoiManager.combine (RoiManager.java:1660-1673)",
+    "combine": "RoiManager.combine (RoiManager.java:1660-1673)",
+    "xor": "RoiManager.xor (RoiManager.java:1783-1794)",
+    "split": "RoiManager.split (RoiManager.java:1975-1991)",
+    "sort": "RoiManager.sort (RoiManager.java:1802-1818)",
+    "multi measure": "RoiManager.multiMeasure (RoiManager.java:1100-1207)",
+    "multi plot": "RoiManager.multiPlot (RoiManager.java:1268-1336)",
+    "show all with labels": (
+        "RoiManager.showAll's LABELS mode as a distinct state, which needs the five "
+        "Overlay label properties ADR 0007 section 6 declines (RoiManager.java:2283-2288)"),
+    "show all without labels": (
+        "RoiManager.showAll's NO_LABELS mode as a distinct state, which needs the five "
+        "Overlay label properties ADR 0007 section 6 declines (RoiManager.java:2289-2293)"),
+    "remove channel info": "RoiManager.removePositions (RoiManager.java:1828-1897)",
+    "remove slice info": "RoiManager.removePositions (RoiManager.java:1828-1897)",
+    "remove frame info": "RoiManager.removePositions (RoiManager.java:1828-1897)",
+    "list": "RoiManager.listRois (RoiManager.java:1034-1039)",
+    "interpolate rois": "RoiManager.interpolateRois (RoiManager.java:295-299)",
+}
 
 
 # ---------------------------------------------------------------------------
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one label this class answers — `IJ_Props.txt:362`'s `tools05`. **No `MENU_ROWS` and no
-#: `MENU_COMMAND`**: `executer._register_module` reads that as a module which registers a
-#: refusal and no command.
+#: The one label this class answers — `IJ_Props.txt:362`'s `tools05`. `MENU_ROWS` and not
+#: `MENU_GAPS` as of [#537](https://github.com/aseeber/PyFiji/issues/537).
 #:
-#: `ij1/overlay_commands.py`'s `MENU_GAPS` holds `From ROI Manager` and `To ROI Manager` and
-#: names *this class* as what they wait on. Three labels, two tables, one window — and the two
-#: over there are the reason the sentence above may not spell the class's own name.
-MENU_GAPS = {
-    "ROI Manager...": NOT_TRANSCRIBED_SENTENCE,       # IJ_Props.txt:362 tools05
+#: **No `BUILT_LABELS`**, which `executer.ROW_DECLARATIONS` requires only of a module whose
+#: `MENU_ROWS` holds more than one label: this one holds one and a click runs it.
+#:
+#: `ij1/overlay_commands.py` holds `From ROI Manager` and `To ROI Manager`, which are this
+#: class's other two rows and are declared over there because that is the class a click on
+#: them enters. Three labels, two tables, one window.
+MENU_ROWS = {
+    "ROI Manager...": "",                             # IJ_Props.txt:362 tools05
 }
+
+#: The class those labels run — `executer.ROW_DECLARATIONS`' second name.
+MENU_COMMAND = RoiManager

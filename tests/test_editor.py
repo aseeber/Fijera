@@ -858,9 +858,15 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # one plus #528's two, which is the same arithmetic written one term longer rather than a
     # new figure: the entry's size at raising time is still 31 and still the thing that would
     # move if somebody re-ran history.
-    assert ranked[MECHANISM] == 20
+    # **19 since [#537](https://github.com/aseeber/PyFiji/issues/537)**, which took one more --
+    # `ROI Manager...`, the entry's largest backing class at 2,987 lines. The subtraction below
+    # is now this ticket's nine plus #499's one, #528's two and #537's one; the entry's size at
+    # raising time is still 31 and the arithmetic is one term longer again rather than a new
+    # figure. **The entry has lost four labels in four tickets and is still the largest**, which
+    # is the clause under it doing the work the figure cannot.
+    assert ranked[MECHANISM] == 19
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 11, "the entry, plus #499's one and #528's two"
+    assert 31 - ranked[MECHANISM] == 12, "the entry, plus #499's one, #528's two and #537's one"
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1021,7 +1027,20 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # retiring with its mechanism still absent, and a name paid with a re-file; this is
     # **two rows paid out of an entry too big to empty**, which is the case a queue with one
     # dominant name will produce most often and had somehow not produced yet.
-    assert len(live) == 76
+    #
+    # **76 -> 73 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, three rows on
+    # **two** names, and it is the first landing in this ledger where the queue falls by three.
+    # `ROI Manager...` is the dominant entry's again, and `From ROI Manager` and `To ROI
+    # Manager` are `ij.plugin.frame.RoiManager`'s whole group — so the vocabulary **does** move
+    # for the first time in five tickets, 34 -> 33, and it moves by a retirement with no
+    # arrival. Four consecutive flat tickets reached that state four different ways and this
+    # fifth one is the plain case none of them was: **a name whose every label ran on the
+    # commit that built it**. That is the eighth entry retired for being paid in full, after
+    # #536's seventh — and the contrast with that one is the whole reading, because #536's
+    # mechanism was built completely and freed **no** label while this one freed both of its.
+    # A mechanism's price and a mechanism's yield are two measurements, and two consecutive
+    # retirements have now taken opposite extremes of the second.
+    assert len(live) == 73
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1111,7 +1130,16 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # this is a landing and a re-filing in one commit, which neither pin can see **alone** —
     # the queue reads *nothing happened* and this figure reads *a mechanism was paid*, and
     # only the pair says what it was.
-    assert len(declared) == 34
+    # **34 -> 33 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, one retired by
+    # building it (`ij.plugin.frame.RoiManager`) and nothing arriving — the same bookkeeping as
+    # the entry directly above and the **opposite** event. #536's name was paid in full and its
+    # labels went to an existing entry because none of them ran; this one was paid in full and
+    # both of its labels **ran**, so the vocabulary falls by one and the queue falls by two on
+    # the same departure. The pair of pins reads `-1, -2` here where it read `-1, 0` there, and
+    # that difference is the only thing in either file that distinguishes *paid and re-filed*
+    # from *paid and discharged*. Two consecutive tickets have now produced one each, which is
+    # as clean a control as this ledger is going to get.
+    assert len(declared) == 33
 
 
 # ===========================================================================
@@ -1187,7 +1215,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # it worth an entry is the pair below, which **both hold** — the new module's six `def`s
     # raise nothing, so a file can arrive here and be invisible to the other two pins. Every
     # earlier arrival in this ledger brought at least one raiser with it.
-    assert port_barrier.MODULES == 268
+    # **268 -> 269 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, and it is the
+    # second `ui/` file to move this pin after #526's adapter: `src/pyfiji/ui/roi_manager.py`,
+    # the frame for a model that lives in `ij1/`. The entry above is one ij1 file for one ij1
+    # file; this one is **one ij1 file for two PyFiji files**, because `RoiManager extends
+    # PlugInFrame` and ADR 0009 forbids `ij1/` to import Qt. So the pin's blind spot has a
+    # mirror: a landing can add no file at all (four entries above) and a landing can add two
+    # for one class, and neither is visible in a count that reads *modules*.
+    assert port_barrier.MODULES == 269
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1236,7 +1271,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Nothing arrived because the class the ticket built has no refusal in it. A mechanism
     # can leave `MECHANISM_NAMES` and move this pin by zero in both directions at once,
     # which is the #518 entry above with the causes swapped.
-    assert port_barrier.REFUSING_DEFS == 300
+    # **300 -> 306 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the largest
+    # single rise this pin has had, on the commit that makes **three** rows run. Six of the
+    # seven arrivals are built methods of `ij1/roi_manager.RoiManager` naming the statement
+    # each one cannot reach, and the seventh is `overlay_commands.to_roi_manager`'s. One def
+    # left — `RoiManager.run`, the single-raise class door. So this is the #526 entry above
+    # reaching its limit case: a 2,987-line class bought nine methods deep enough to answer
+    # three rows, and every statement under those nine that is still absent had to find a
+    # raise of its own. A refusal at the door is one def; a refusal *inside a transcription*
+    # is one def per statement, and paying a large class converts the first into the second.
+    assert port_barrier.REFUSING_DEFS == 306
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1272,6 +1316,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # neither of these does. Read together they say a mechanism was paid without a raiser
     # moving — which no single one of the three could say, and which is this trio's own
     # argument for being three literals rather than one.
+    # **92 holds with [#537](https://github.com/aseeber/PyFiji/issues/537)** against
+    # `REFUSING_DEFS` 300 -> 306, and for a reason neither entry above has: one whole-body
+    # refusal **left** and one **arrived**. `RoiManager.run` was the single-raise class door
+    # #301 argued for, and `RoiManager._refuse_verb` is the one-raise `def` the thirty-one-arm
+    # `runCommand` ladder looks its verbs up in. Same idiom, opposite purposes — a door closing
+    # on a whole class, and twenty-two doors opening one per verb — and this pin cannot tell
+    # the two apart, which is exactly what it is for and exactly its limit.
     assert port_barrier.WHOLE_BODY_REFUSALS == 92
 
 
@@ -1400,7 +1451,18 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # and a row left; here a row's gap emptied and the module's did not. Seven entries, and
     # the only reading that fits all of them is still the pin's own: it counts exposure, and
     # a landing moves it in whichever direction its module was already pointing.
-    assert silent_arms.ROW_EXPOSURE == 172
+    #
+    # **172 -> 175 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the largest
+    # move this ledger has had and the first where **every** joining row is one the ticket
+    # landed. Derived against a worktree of the base commit: `undeclared arrived: ['From ROI
+    # Manager', 'ROI Manager...', 'To ROI Manager']`, `undeclared left: []`, with `modules`
+    # 105 -> 105 and `rows` 233 -> 233. Only the partition moved — `declared` 61 -> 58 — so a
+    # `+3` here and a `-3` in the queue are the same three rows counted from opposite ends.
+    # Eight entries now, and this is the one that finally makes the ledger's standing sentence
+    # exact rather than hedged: the pin does not *fail* to track the queue, it tracks whatever
+    # share of a landing's rows were already sitting on a named-absence module, which here is
+    # all of them and in #528 was none.
+    assert silent_arms.ROW_EXPOSURE == 175
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -61,6 +61,15 @@ MANAGER = "ROI Manager..."
 SYNC = "Synchronize Windows"
 OURS = (CURVE, MANAGER, SYNC)
 
+#: The two of the three that still refuse. `ROI Manager...` **runs** as of
+#: [#537](https://github.com/aseeber/PyFiji/issues/537), which built
+#: `ij.plugin.frame.RoiManager`'s model and window — so this file's claim narrows from
+#: *three rows, one mechanism* to *two rows, one mechanism, and the third is the counting
+#: argument it was always making*: the entry it left is `a non-image top-level window`,
+#: and the two `Image ▸ Overlay` rows that left with it were on a different entry
+#: entirely. `tests/test_roi_manager.py` is that row's oracle.
+REFUSING = (CURVE, SYNC)
+
 #: `label -> (module, class, the .java file's stem)`. The classes are read back off the
 #: inventory below rather than trusted from here.
 MODULES = {
@@ -130,8 +139,14 @@ def test_all_three_rows_refuse_by_the_one_mechanism_and_none_registers_a_command
     `MENU_GAPS` and no `MENU_ROWS` is what `executer._register_module` reads as *a module
     which registers a refusal and no command*, and `COMMANDS[label][0] is NeedsMechanism` is
     the other end of it.
+
+    **Two of the three, since [#537](https://github.com/aseeber/PyFiji/issues/537)**, and
+    the third is asserted here in the mirror-image shape rather than dropped: `ROI
+    Manager...` has `MENU_ROWS`, a `MENU_COMMAND` and **no `MENU_GAPS` at all**, which is
+    what `_register_module` reads as a module with no gaps. A test that merely stopped
+    looking at it would pass on a module that had declared both.
     """
-    for label in OURS:
+    for label in REFUSING:
         module, _, _ = MODULES[label]
         assert label in module.MENU_GAPS, label
         assert not hasattr(module, "MENU_ROWS"), label
@@ -140,19 +155,34 @@ def test_all_three_rows_refuse_by_the_one_mechanism_and_none_registers_a_command
         assert executer.MECHANISM_GAPS[label].startswith(MECHANISM), label
         assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
 
+    module, klass, _ = MODULES[MANAGER]
+    assert module.MENU_ROWS == {MANAGER: ""}
+    assert module.MENU_COMMAND is klass
+    assert not hasattr(module, "MENU_GAPS")
+    assert MANAGER not in executer.MECHANISM_GAPS
+    assert executer.is_built(executer.COMMANDS[MANAGER][0], MANAGER)
+
 
 def test_each_class_door_says_the_sentence_its_row_door_registers():
     """One sentence, two doors. **No `_refuse` helper**, which is #301's finding applied:
     `claim_audit.refusing_functions` grades a whole `def`, so a `run` whose body is a *call*
     reads as a transcription. Here the `raise` is the body, so the two doors agree by
     construction rather than by two spellings kept equal.
+
+    `ROI Manager...` left this loop with #537 and `NOT_TRANSCRIBED_SENTENCE` went with it —
+    there is no sentence to keep in step once the `run` is a transcription. The
+    `_refuse`-helper half still applies to the module and is asserted below for all three,
+    because a built module acquiring one would be the same defect.
     """
-    for label in OURS:
+    for label in REFUSING:
         module, klass, _ = MODULES[label]
         with pytest.raises(NotTranscribed) as caught:
             klass().run("")
         assert module.NOT_TRANSCRIBED_SENTENCE in str(caught.value), label
+    for label in OURS:
+        module, _, _ = MODULES[label]
         assert not hasattr(module, "_refuse"), label
+    assert not hasattr(MODULES[MANAGER][0], "NOT_TRANSCRIBED_SENTENCE")
 
 
 def test_the_mechanism_queue_gained_three_labels_and_no_name():
@@ -164,8 +194,12 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     is the assertion `report_mechanism_queue` goes red without.
     """
     live = cs.live_refusals()
-    for label in OURS:
+    for label in REFUSING:
         assert cs.mechanism_named(live[label]) == MECHANISM, label
+    # `ROI Manager...` left the entry with #537 and is asserted *gone* rather than skipped,
+    # which is the half of the claim that can still fail: a row that ran and kept a refusal
+    # would sit in both tables at once.
+    assert MANAGER not in live
     ranked = collections.Counter(cs.mechanism_named(s) for s in live.values())
     assert None not in ranked
     assert ranked.most_common(1)[0][0] == MECHANISM
@@ -385,7 +419,22 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # unmoved reading for these three rows comes from a landing of a shape the eleven before it
     # did not have, which is as strong as *the queue's largest entry moves where these rows are
     # not* gets.
-    assert ranked[MECHANISM] == 20
+    #
+    # **20 -> 19 with [#537](https://github.com/aseeber/PyFiji/issues/537), and the label
+    # that left is one of this submenu's own three.** Every entry above it records the
+    # entry moving where these rows are not; this is the first time it moves *because* of
+    # one, and it is the thirteenth reading of a line that had made the opposite claim
+    # twelve times. The claim was never that these rows cannot move it — it was that a
+    # landing somewhere else does not — and the way this one differs from all twelve is
+    # that the class built is the one three of this file's own assertions are about.
+    #
+    # The ticket moved **three** labels and only this one came out of this entry: `From ROI
+    # Manager` and `To ROI Manager` were filed under `ij.plugin.frame.RoiManager`, the
+    # entry-that-is-a-class, which retired whole. So a reader taking the fall of one as the
+    # size of the landing would be short by two, which is the arithmetic
+    # `test_exactly_one_declared_mechanism_is_itself_a_menu_rows_backing_class` below was
+    # written to make visible and has now had to make.
+    assert ranked[MECHANISM] == 19
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which
@@ -452,7 +501,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # and this one left a *subclass* of it, and what stops `Curve Fitting...` and
     # `ROI Manager...` is still a `PlugInFrame` window. Twelve consecutive names have now
     # retired without touching them, four of those from inside `ij.gui`.
-    assert len(cs.MECHANISM_NAMES) == 34
+    # **34 -> 33 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, and the
+    # streak of twelve ends on the thirteenth: `ij.plugin.frame.RoiManager` retired by
+    # **being built**, one out and none in, and the name is one of *this submenu's own
+    # three rows' backing classes*. Every entry above records a name leaving from somewhere
+    # these rows are not; this one leaves from inside one of them, and `ROI Manager...`
+    # still left the queue by the **other** entry — `a non-image top-level window`, one
+    # line down. So the one landing that finally touches these rows touches them through
+    # the half of the pair this comment had never had to separate.
+    assert len(cs.MECHANISM_NAMES) == 33
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
@@ -530,14 +587,21 @@ def test_the_second_key_is_the_roi_managers_static_and_it_says_which_branch_ran(
     != null`, whose left conjunct is true under the harness's `IJ.run`. So one key of one cell
     decides a branch two calls down: had the batch-mode arm been taken, `:99` would not have
     run and the key would have stayed `none`.
+
+    **The last two lines used to read *neither key is one `snapshot` produces* and half of
+    that expired with [#537](https://github.com/aseeber/PyFiji/issues/537).** `roiman` is
+    produced now, because the object it reads exists; `wins` is not and will not be, for
+    the ruling `command_survey.PRODUCED` states. The two had been one clause in that
+    constant's comment since it was written, and building the manager is what showed they
+    were two — a missing object and a decision. `tests/test_roi_manager.py` is where the
+    key is graded against this cell.
     """
     row = EFFECTS[MANAGER]
     terms = dict(cs.cell_keys(row["obs_a"]))
     assert terms[SECOND_KEY] == "none>0"
     assert dict(cs.cell_keys(row["after_a"]))[SECOND_KEY] == "0"
     assert row["obs_a"] == row["obs_b"]
-    # And PyFiji says so rather than answering it: neither key is one `snapshot` produces.
-    assert SECOND_KEY not in cs.PRODUCED
+    assert SECOND_KEY in cs.PRODUCED
     assert "wins" not in cs.PRODUCED
 
 
@@ -639,7 +703,14 @@ def test_the_stopping_statement_is_the_first_one_of_each_constructor():
         text = java(stem)[line - 1]
         assert SUPER_CALL.match(text), (label, text)
         assert argument in text, (label, text)
-        assert stem + ".java:" + str(line) in module.NOT_TRANSCRIBED_SENTENCE
+        if label in REFUSING:
+            assert stem + ".java:" + str(line) in module.NOT_TRANSCRIBED_SENTENCE
+    # `ROI Manager...` has no sentence to carry the citation since
+    # [#537](https://github.com/aseeber/PyFiji/issues/537), so the third row's half of this
+    # claim moves to where the statement now is: `RoiManager.run`'s own docstring, which
+    # cites the constructor it transcribes. The `super` line is still asserted above for all
+    # three, because that is the fact about ij1 and it does not depend on what PyFiji did.
+    assert "RoiManager.java:87-103" in roi_manager.RoiManager.run.__doc__
 
 
 @needs_tree
@@ -662,46 +733,65 @@ def test_the_three_classes_run_string_is_the_empty_one_they_inherit():
 # 4. The one mechanism in the vocabulary that is also a row
 # ===========================================================================
 
-def test_exactly_one_declared_mechanism_is_itself_a_menu_rows_backing_class():
-    """§2, and it is this ticket's row.
+def test_no_declared_mechanism_is_itself_a_menu_rows_backing_class_any_more():
+    """§2's finding, **discharged** by [#537](https://github.com/aseeber/PyFiji/issues/537).
 
     The vocabulary is free text a human wrote per refusal; the inventory's `klass` column is
-    generated. Intersecting them is what turns *"the ROI Manager is a special case"* into a
-    count, and the count is one.
+    generated. Intersecting them is what turned *"the ROI Manager is a special case"* into a
+    count, and the count was **one** from #329 until #537 built the class. It is zero now,
+    and that is a stronger reading than it looks: the special case was not a quirk of
+    naming, it was a *two-step* — two rows waiting on a class whose own row waited on a
+    third thing — and nothing in the queue could show it, because the queue ranks
+    mechanisms and has no edges.
+
+    The intersection is kept rather than deleted, because a ticket that files a future
+    refusal under another row's backing class rebuilds the shape, and this is the only
+    instrument that would notice.
     """
     backing = {r["klass"] for r in INVENTORY if r["klass"]}
     assert len(backing) == 609
     named = [name for name, _ in cs.MECHANISM_NAMES if name in backing]
-    assert named == ["ij.plugin.frame.RoiManager"]
-    rows = [r["path"] for r in INVENTORY if r["klass"] == named[0]]
-    assert rows == ["Analyze > Tools > " + MANAGER]
+    assert named == []
+    manager_rows = [r["path"] for r in INVENTORY
+                    if r["klass"] == "ij.plugin.frame." + "RoiManager"]
+    assert manager_rows == ["Analyze > Tools > " + MANAGER]
 
 
-def test_the_two_rows_waiting_on_this_class_are_still_waiting_on_it():
-    """The other half of the two-step: `Image ▸ Overlay`'s pair name the class, this row names
-    the window. Three labels, two tables, one absence.
+def test_the_two_rows_that_were_waiting_on_this_class_run_with_it():
+    """The other half of the two-step, discharged with it.
+
+    `Image ▸ Overlay`'s pair named the class and this row named the window; three labels,
+    two tables, one absence. All three run, and they did **not** leave one bucket — which is
+    the arithmetic the ticket that pays a two-step owes, because the queue's own counts
+    cannot show it.
     """
     live = cs.live_refusals()
-    waiting = sorted(label for label, sentence in live.items()
-                     if cs.mechanism_named(sentence) == "ij.plugin.frame.RoiManager")
-    assert waiting == ["From ROI Manager", "To ROI Manager"]
-    assert cs.mechanism_named(live[MANAGER]) == MECHANISM
+    assert not any(cs.mechanism_named(sentence) == "ij.plugin.frame." + "RoiManager"
+                   for sentence in live.values())
+    for label in (MANAGER, "From ROI Manager", "To ROI Manager"):
+        assert label not in live, label
+        assert executer.is_built(executer.COMMANDS[label][0], label), label
 
 
-def test_the_refusal_does_not_quote_the_name_its_own_customers_use():
-    """The mechanical consequence, and the reason the sentence looks like it has a hole.
+def test_the_class_that_may_not_be_named_can_be_named_now():
+    """The mechanical consequence that *was*, and why it has stopped being one.
 
     `mechanism_named` takes the first pattern that matches and the patterns are asserted
-    disjoint over every live refusal, so a sentence carrying this class's dotted name would be
-    filed under the entry its own two customers use. Asserted as *exactly one pattern matches*
-    rather than as *this substring is absent*, because the second would pass on a sentence
-    that had found some other way to collide.
+    disjoint over every live refusal, so while `ij.plugin.frame.RoiManager` was a declared
+    mechanism this row's own sentence could not spell its own class — it would have been
+    filed under the entry its two customers used. The constraint is gone with the entry,
+    and what replaces the assertion is the fact that made it necessary: **no pattern in
+    `MECHANISM_NAMES` matches the class's dotted name at all now**, so the next module that
+    needs to write it may.
+
+    `ij1/calibrator.py` and `generic_dialog.SAME_ROW_ABSENT` state the general rule from the
+    other side and are unaffected; it is this one instance that expired.
     """
-    sentence = roi_manager.NOT_TRANSCRIBED_SENTENCE
-    hits = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, sentence)]
-    assert hits == [MECHANISM]
-    assert "ij.plugin.frame.RoiManager" not in sentence
-    assert "RoiManager.java:88" in sentence
+    dotted = "ij.plugin.frame." + "RoiManager"
+    hits = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, dotted)]
+    assert hits == []
+    # And the row's own module says the class's name freely, where it could not before.
+    assert dotted in roi_manager.__doc__
 
 
 # ===========================================================================

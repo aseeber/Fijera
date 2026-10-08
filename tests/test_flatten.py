@@ -384,12 +384,22 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     behind it. So the queue holds at 76 across a landing where this file's own figure fell,
     and the vocabulary falls where #526 left it larger. The two assertions below move
     independently for the third consecutive ticket, which is the whole reason they are two.
+
+    **[#537](https://github.com/aseeber/PyFiji/issues/537) is the opposite extreme to
+    #536's and in the same two numbers**: one name retired and **three** labels freed,
+    where #536 retired one and freed none. The three did not come out of one entry —
+    `ij.plugin.frame.RoiManager` held two of them and the third was under
+    `a non-image top-level window`, because the retired name was the one entry of that
+    vocabulary that was itself a menu row's backing class. So a ticket can free more rows
+    than the entry it paid for held, and the two assertions below are once again the only
+    way to see it: 76 -> 73 against 34 -> 33.
     """
     live = cs.live_refusals()
-    assert len(live) == 76, "77 before #526; held at 76 across #536, which freed no label"
-    assert len(cs.MECHANISM_NAMES) == 34, (
-        "34 before #526, 35 after it (one retired, two declared), and 34 again after #536 "
-        "(one retired, none declared, both its labels re-filed onto an existing entry)")
+    assert len(live) == 73, "76 across #536, which freed no label; 73 after #537's three"
+    assert len(cs.MECHANISM_NAMES) == 33, (
+        "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
+        "(one retired, none declared), and 33 after #537 (one retired, none declared, "
+        "three labels freed out of two entries)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

@@ -1008,6 +1008,72 @@ class Roi:
             return 2
         return 4
 
+    def get_length(self):
+        """`Roi.getLength()`, Roi.java:340-354 — the **base** class's, which is a perimeter.
+
+            double perimeter = 2.0*width*pw + 2.0*height*ph;
+            if (cornerDiameter > 0) {   // Ramanujan's approximation
+                double a = 0.5*Math.min(cornerDiameter, width)*pw;
+                double b = 0.5*Math.min(cornerDiameter, height)*ph;
+                perimeter += Math.PI*(3*(a+b) - Math.sqrt((3*a+b)*(a+3*b))) - 4*(a+b);
+            }
+
+        `pw` and `ph` are the **ROI's own image**'s pixel dimensions (`:342-346`), read
+        through a back-reference ADR 0007 §6 declines — a `Roi` here does not know which
+        image it is on — so both are 1.0 and the calibration arm is named rather than
+        written. Every caller in this tree measures an uncalibrated selection, which is
+        what makes that safe rather than merely convenient.
+
+        **`PolygonRoi` and `Line` override it and those overrides are declined with the
+        subclass tree**, so a polygon answers its bounding box's perimeter here where ij1
+        answers the sum of its segments. The one reader is `equals` below, and the
+        divergence it causes is stated there.
+
+        Arrived with [#537](https://github.com/aseeber/PyFiji/issues/537), which needed
+        `equals` for `RoiManager.addRoi`'s duplicate test.
+        """
+        perimeter = 2.0 * self.width + 2.0 * self.height          # :347
+        if self.corner_diameter > 0:                              # :348
+            a = 0.5 * min(self.corner_diameter, self.width)       # :349
+            b = 0.5 * min(self.corner_diameter, self.height)      # :350
+            perimeter += (math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
+                          - 4 * (a + b))                          # :351
+        return perimeter                                          # :353
+
+    def equals(self, other):
+        """`Roi.equals(Object)`, Roi.java:2403-2412 — **three fields, not the whole object.**
+
+            if (type!=roi2.getType()) return false;
+            if (!getBounds().equals(roi2.getBounds())) return false;
+            if (getLength()!=roi2.getLength()) return false;
+            return true;
+
+        A **method and not `__eq__`**, which is the one decision in it. This class is a
+        dataclass and `==` is the generated field-by-field comparison, which half the suite
+        reads — `imp.overlay == [Roi(1, 1, 2, 2)]` and its kin — and which is a stronger
+        test than ij1's: two ROIs with the same box and different stroke colours are `==`
+        here and `equals` there. Overriding `__eq__` would quietly widen every one of those
+        assertions, so ij1's question gets ij1's name and Python's keeps Python's.
+
+        `RoiManager.addRoi:398` is the one caller in this tree and it is what the difference
+        is about: the manager stores a **clone** with a position and a name written onto it
+        (`:413-418`), so a field-by-field `==` against the image's live selection answers
+        false and the duplicate test would never fire.
+
+        **Two ROIs that differ only in their vertices compare equal**, because
+        `get_length()` above is the base class's and `PolygonRoi`'s override is declined.
+        That is reachable: two traced selections with the same bounding box. Stated rather
+        than guarded, because the guard would be the subclass ADR 0007 §6 says not to
+        invent.
+        """
+        if not isinstance(other, Roi):                            # :2404
+            return False                                          # :2411
+        if self.type != other.type:                               # :2406
+            return False
+        if self.bounds_rect() != other.bounds_rect():             # :2407
+            return False
+        return self.get_length() == other.get_length()            # :2408-2409
+
     # -- geometry and position, as Duplicator uses them (#94) ---------------
     def is_area(self):
         """`Roi.isArea`, Roi.java:2306-2308.
@@ -1378,6 +1444,52 @@ class Roi:
         else:
             raise TypeError("Roi.setPosition takes 1 or 3 arguments, "
                             f"not {len(args)} (Roi.java:2200, :2221)")
+
+    def set_position_from_image(self, imp):
+        """`Roi.setPosition(ImagePlus)`, Roi.java:2238-2248 — **the third overload, and the
+        one that picks between the other two.**
+
+            if (imp==null) return;
+            if (imp.isHyperStack()) {
+                int channel = imp.getDisplayMode()==IJ.COMPOSITE?0:imp.getChannel();
+                setPosition(channel, imp.getSlice(), imp.getFrame());
+            } else if (imp.getStackSize()>1)
+                setPosition(imp.getCurrentSlice());
+            else
+                setPosition(0);
+
+        Its own method rather than a fourth arm of `set_position` above, because it is a
+        *different* signature in ij1 and because the thing it does is choose: the other two
+        are assignments and this one is the rule for which assignment a stack position makes.
+
+        **A composite hyperstack gets channel 0 and not its channel** (`:2242`), which is ij1
+        saying *every channel* for a ROI added while all of them are displayed at once —
+        the one place in this class where a display mode changes what is stored.
+
+        `isHyperStack()` is `getNDimensions()>3` (`ImagePlus.java:1296-1298`), which ADR
+        0007's shape answers directly; it is spelled out here rather than called because
+        `ij1/image_plus.py` has no such method and adding one for a single caller would put
+        the test on the wrong class.
+
+        [#537](https://github.com/aseeber/PyFiji/issues/537) is what needed it:
+        `RoiManager.addRoi:418` is its one caller in this tree, and the position it writes is
+        what `RoiManager.restore` reads back to move the image to the right slice.
+        """
+        from pyfiji.ij1.composite_image import COMPOSITE          # noqa: PLC0415
+
+        if imp is None:                                           # :2239
+            return                                                # :2240
+        dimensions = 2                                            # ImagePlus.java:1302
+        for extent in (imp.n_channels, imp.n_slices, imp.n_frames):    # :1304-1306
+            if extent > 1:
+                dimensions += 1
+        if dimensions > 3:                                        # :2241, isHyperStack()
+            c = 0 if imp.display_mode == COMPOSITE else imp.position[0]   # :2242
+            self.set_position(c, imp.position[1], imp.position[2])        # :2243
+        elif imp.stack_size() > 1:                                # :2244
+            self.set_position(imp.current_slice)                  # :2245
+        else:
+            self.set_position(0)                                  # :2247
 
     def c_position(self):
         """`Roi.getCPosition`, Roi.java:2253-2255 — the field, plainly."""

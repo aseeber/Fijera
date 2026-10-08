@@ -1847,7 +1847,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # **76 with [#526](https://github.com/aseeber/PyFiji/issues/526)**: one label left, and
     # it is the only one of the four its retired mechanism gated that ran. The other three
     # re-filed, which is why the queue falls by one where the name fell by four.
-    assert sum(counts) == len(live) == 76, (
+    # **73 with [#537](https://github.com/aseeber/PyFiji/issues/537)**: three labels left on
+    # one landing, out of **two** entries — `ij.plugin.frame.RoiManager`, which retired
+    # whole and held two of them, and `a non-image top-level window`, which keeps nineteen
+    # and held the third. The vocabulary falls 34 -> 33, one retired and none declared.
+    #
+    # So this is the first entry here where the queue falls by *more* than the retired
+    # name's own group, and the cause is the shape #329 recorded and nothing had ever had to
+    # count: the retired name was itself a menu row's backing class, and that row was filed
+    # under the other entry. One landing, two entries, three rows.
+    assert sum(counts) == len(live) == 73, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2392,7 +2401,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # same one #316's paragraph above states: a row that stops **at** the
                        # superclass's call names the class without a number, and only a row
                        # stopping **inside** it gives it a line.
-                       "Fitter.java", "RoiManager.java", "SyncWindows.java",
+                       #
+                       # **`RoiManager.java` left with
+                       # [#537](https://github.com/aseeber/PyFiji/issues/537)**, and it is the
+                       # first departure from this set where the sentence that cited the file
+                       # was the refusing class's **own** `super(title)` note. All three of
+                       # #329's arrivals were that shape; one of the three has now been paid,
+                       # and what paid it is the class being built rather than the citation
+                       # being re-pointed, so the file leaves without any other sentence
+                       # changing. The two that remain — `Fitter.java` and `SyncWindows.java`
+                       # — are the same shape still waiting, which is what makes this a
+                       # measurement of the shape rather than of the ticket: three files
+                       # arrived together on one argument and they do not leave together.
+                       "Fitter.java", "SyncWindows.java",
                        # **Forty-three as of
                        # [#320](https://github.com/aseeber/PyFiji/issues/320)**, whose
                        # three rows add **two** — one per refusal, and both the refusing

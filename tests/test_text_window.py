@@ -1268,13 +1268,30 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # own coarseness through a *call* a dozen times and this is the first time through
     # **inheritance**, which is the sharper case: there is no statement anywhere to narrow.
     # No row reaches the class at all, which is the measurement in its module docstring.
-    assert census["refuses"] == 768, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **768 -> 802 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, `+34`, more
+    # than four times the largest rise this census had recorded — and **three of the
+    # thirty-four are methods that were here before and did not change a character.**
+    # `GelAnalyzer.update_roi_list`, `ScaleBar.restore_overlay_scale_bar` and
+    # `ScaleBar.save_and_delete_overlay_scale_bar` go `built -> refuses` because
+    # `ij1/roi_manager.py` now defines `add`, `delete` and `reset`, and this walk's **name
+    # fallback** resolves a bare `add(...)` to any class that has one. `--method
+    # GelAnalyzer.update_roi_list` prints `RoiManager._refuse_verb`, `RoiManager.add` and
+    # `RoiManager.delete` among its nine, and not one of those three modules imports the
+    # manager.
+    #
+    # Every entry above records the fallback as a thing that *moved a verdict the ticket was
+    # about*. This is the first where it moves verdicts on **classes the ticket never
+    # touched**, and the mechanism is the plainest one possible: a transcription whose method
+    # names are English verbs is a magnet for every unresolved call in the tree. Read a jump
+    # of this size as *one class with common method names landed*, and read the three movers
+    # as the cost of the fallback rather than as three rows that got worse.
+    assert census["refuses"] == 802, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
-                                      "764 at #526 and 768 at #536")
+                                      "764 at #526, 768 at #536 and 802 at #537")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1395,11 +1412,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # is exactly why they land here and the other four land in `refuses` above: this census
     # separated one new class's six methods by what each of them reaches, and the line it
     # drew is inheritance.
-    assert census["built"] == 739, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **739 -> 760 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, `+21`, and the
+    # arithmetic is the finding rather than the figure: **24** methods arrive on this side and
+    # **3** leave it, the three the `refuses` assertion above names. The 24 are `Roi.equals`,
+    # `Roi.get_length`, `Roi.set_position_from_image` and twenty-one of `RoiManager`'s —
+    # `<init>`, the eleven getters, `error`, `get_image`, `is_selected`, `new_overlay`,
+    # `selected`, `_popup_refusal` and `_set_instance_and_show`.
+    #
+    # **Fifty-five methods arrived in this census and twenty-four of them are barriers**, so
+    # the class landed with rather more than half its new surface able to reach a refusal.
+    # That is what a partial transcription of a 2,987-line class looks like from here and it
+    # is the honest picture: the methods that answer a question about the list are barriers,
+    # and the methods that *do* something to an image are not, because every one of those ends
+    # in a statement the ticket declined.
+    assert census["built"] == 760, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
-                                    "732 at #525, 733 at #528, 735 at #526 and 739 at #536")
+                                    "732 at #525, 733 at #528, 735 at #526, 739 at #536 and "
+                                    "760 at #537")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1530,7 +1561,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # first column cannot see: `0 6` means *a name left and nothing re-filed onto a survivor
     # whose reach changed*, and `GenericDialog.addPanel`'s six readings did not move because
     # the labels that joined it were already reaching its site through the same class.
-    assert len(by) == 34, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **34 -> 33 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, 6 rows out, 0 in
+    # — and this is the **first** entry in this ledger where the first column is *not* zero on
+    # a departure with no arrival: `git diff --numstat` reads `25 31`, because 25 of the 198
+    # survivors moved. Every one of the 25 is a `sealed` reading and every one moves by the
+    # same `+2`; the eight that do not move are the eight whose `sealed` reach is already
+    # 1, 2 or 3 rows. The other five readings of every survivor are byte-identical.
+    #
+    # So the three-way reading above gains a fourth case and it is the one the two entries
+    # directly above declare they cannot see: a name left, nothing re-filed, and the survivors
+    # moved anyway — because `sealed` is the one reading that asks what **PyFiji** has built,
+    # so a landing moves it everywhere the newly-unsealed rows can walk. `0 6` meant *a name
+    # left and nothing re-filed*; `25 31` means *a name left and the port grew under the whole
+    # table*. The two rows that newly reach are `Hide Overlay` and `Show Overlay`, neither of
+    # which this ticket landed and both of which already ran.
+    assert len(by) == 33, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1543,9 +1588,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "35 at #526 (one retired by landing, two declared) -- the "
                            "first landing in this list to leave the vocabulary LARGER, "
                            "because the name it paid gated four labels and only one ran -- "
-                           "and 34 at #536 (one retired by landing, two re-filed onto an "
+                           "34 at #536 (one retired by landing, two re-filed onto an "
                            "entry already here), the first landing in this list to free NO "
-                           "label at all")
+                           "label at all, and 33 at #537 (one retired by landing, both its "
+                           "labels running), the first whose first numstat column is not "
+                           "zero on a departure with no arrival")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1595,7 +1642,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # refusing while `Ij.save_as`, `Ij.save_as_tiff` and `Commands.save` started being able
     # to. A boundary that moves is supposed to move this column, and six rows is what one
     # landing in `ij.io.FileSaver`'s callers costs a window class on the far side of the tree.
-    assert by[MECHANISM]["sealed"] == (356, 66)
+    # **`sealed` moves (356, 66) -> (358, 64) with
+    # [#537](https://github.com/aseeber/PyFiji/issues/537)**, and this entry's mechanism was
+    # not touched by that ticket either — the second instance of exactly the reading the pair
+    # exists to make possible, and the first in the **other** direction. Two rows crossed from
+    # *does not reach* to *reaches*, because building `ij1/roi_manager.py` gave
+    # `Image ▸ Overlay ▸ Hide Overlay` and `Show Overlay` a callee where they had a sentence,
+    # so the walk from them now gets somewhere instead of stopping at a module boundary. Those
+    # two rows move this reading on **25 of the table's 33 entries at once**, not just on this
+    # one: #517's six rows were a boundary moving in one direction, and this is two rows
+    # moving it the other way across every entry they can walk to.
+    assert by[MECHANISM]["sealed"] == (358, 64)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are
