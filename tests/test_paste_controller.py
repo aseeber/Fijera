@@ -595,9 +595,18 @@ def test_the_class_backs_nine_rows_and_the_refusal_census_sees_six(app):
     #
     # #406's *"the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1"* gets its first group
     # of **one** here, and it is the largest class in the prediction's population.
-    assert len(refusing) == 5
-    assert sorted(set(by_label) - refusing) == ["Color Threshold...", "Line Width... ",
-                                                PASTE_CONTROL, "ROI Manager..."]
+    #
+    # **5 -> 4 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, which builds this
+    # class's subclass body for `Commands...`. #406's *"the entry will fall in groups of 8, 6,
+    # 3, 2, 2, 2 and 1"* gets its **second** group of one, back to back with #537's, and the
+    # two together are what the prediction got wrong: it assumed each window *class* would be
+    # paid at once, and `PlugInFrame`'s nine labels are coming off one subclass body at a time.
+    # A prediction about groups is a prediction about what a ticket is shaped like, and these
+    # tickets are shaped like bodies rather than like classes.
+    assert len(refusing) == 4
+    assert sorted(set(by_label) - refusing) == ["Color Threshold...", "Commands...",
+                                                "Line Width... ", PASTE_CONTROL,
+                                                "ROI Manager..."]
 
 
 def test_no_row_this_class_backs_is_left_unanswered(app):

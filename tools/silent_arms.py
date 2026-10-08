@@ -1555,7 +1555,37 @@ POPULATION_FLOOR = 412
 #: items since #329 and a row has never had to run for its module to be scanned. One commit, four
 #: figures: `modules` 105 -> 105, `rows` 233 -> 233, `declared` 61 -> 58, `undeclared`
 #: 172 -> 175. Only the partition moved, and only a derivation can see that.
-ROW_EXPOSURE = 175
+#: **175 -> 177 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, two rows, and the
+#: +2 is one phenomenon: `Channels Tool...` and `Commands...` both ran, so both left
+#: `MECHANISM_GAPS`, and both modules go on naming absences underneath them. `declared` 58 ->
+#: 56 and `undeclared` 175 -> 177 out of an unmoved `rows` 233, with the module census
+#: unmoved at 105 — the sign-reversed queue again, exactly as the entry above describes, on
+#: two rows instead of three.
+#:
+#: **What is worth recording is what nearly happened to the module census instead.** Both of
+#: those files carried `BLOCK_MARKER` at `a891a58`, as the heading of the section listing what
+#: each class had left to build, and this ticket rewrote both docstrings and retitled that
+#: heading in both — because after the landing the section is no longer about what is *not*
+#: transcribed, it is about what is left.
+#: `ij1/frame_commands.py` stayed in the corpus anyway, by `INLINE_MARKER` in one phrase of
+#: `closed`'s docstring, **and that phrase is about `ij1/benchmark.py`'s filter half rather
+#: than about this file at all**. `ij1/channels.py` had no second marker and fell straight out:
+#: a file naming a dozen absences — `TrimmedButton`, `HTMLDialog`, every `Recorder` statement,
+#: `runMacroFile`, five key listeners, ij1's dead `id` field — left this tool's corpus, and the
+#: pin went to **176**, which reads as the ordinary +1 of a single row running. A module
+#: silently leaving and a row silently joining cancel to a number that looks like progress.
+#:
+#: It was caught by deriving the module membership rather than the total, and `channels` now
+#: spells `INLINE_MARKER` in as many words with a paragraph saying why — spelled here by its
+#: name and not by its value, because this file is forbidden its own markers and that rule is
+#: about ledger prose exactly as much as about fixtures. The general form, which
+#: is this tool's own subject turned on itself: **corpus membership is a grep, so a docstring
+#: edit is a scope edit**, and the one file here whose membership survived its edit survived
+#: on a sentence nobody wrote for that purpose. Recorded rather than repaired — a corpus that
+#: inferred intent instead of grepping a marker is what #195 built this tool to avoid — but a
+#: reader should take the 105 as *files that still say the word* and not as *files with
+#: absences in them*.
+ROW_EXPOSURE = 177
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -897,3 +897,12 @@ def set_mode(imp, mode):
     imp.display_mode = mode                                        # :528
     if mode == GRAYSCALE:                                          # :541-542
         imp.color_model = grayscale()
+    # `:543`'s `Channels.updateChannels()` — **transcribed since #71 and unreachable until
+    # [#535](https://github.com/aseeber/PyFiji/issues/535)**, because the window it refreshes
+    # did not exist. A no-op whenever no `Channels Tool...` window is open, which is every
+    # session that has not clicked that row and every test that has not built one.
+    # `ij1/channels.update_channels` carries the rest; the import is local because `channels`
+    # imports this module.
+    from pyfiji.ij1 import channels
+
+    channels.update_channels()                                     # :543

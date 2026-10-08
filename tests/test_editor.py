@@ -864,9 +864,18 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # raising time is still 31 and the arithmetic is one term longer again rather than a new
     # figure. **The entry has lost four labels in four tickets and is still the largest**, which
     # is the clause under it doing the work the figure cannot.
-    assert ranked[MECHANISM] == 19
+    # **17 since [#535](https://github.com/aseeber/PyFiji/issues/535)**, which took two more --
+    # `Channels Tool...` and `Commands...`, one from each of the two sibling frame classes'
+    # groups. The subtraction below is now this ticket's nine plus #499's one, #528's two,
+    # #537's one and #535's two; the entry's size at raising time is still 31 and the
+    # arithmetic is one term longer again rather than a new figure. **The entry has lost six
+    # labels in five tickets and is still the largest**, and the margin is now 17 to
+    # `ij.macro.Interpreter`'s 7 -- so the clause under it has had to do less work each time
+    # and is still the thing that would catch a landing big enough to unseat it.
+    assert ranked[MECHANISM] == 17
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 12, "the entry, plus #499's one, #528's two and #537's one"
+    assert 31 - ranked[MECHANISM] == 14, (
+        "the entry, plus #499's one, #528's two, #537's one and #535's two")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1040,7 +1049,22 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # mechanism was built completely and freed **no** label while this one freed both of its.
     # A mechanism's price and a mechanism's yield are two measurements, and two consecutive
     # retirements have now taken opposite extremes of the second.
-    assert len(live) == 73
+    #
+    # **73 -> 71 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, two rows on
+    # **one** name, and the vocabulary is flat again at 33 by a **fifth** route none of the
+    # four above describes: a ticket that wrote a new name into `MECHANISM_NAMES`, derived the
+    # queue, found the entry would have counted **zero**, and took it out again. The absence
+    # is real — `CompositeImage.getActiveChannels`, in `ij1/channels.ACTIVE_CHANNELS_SENTENCE`
+    # — and it sits inside a row that *runs*, so no label names it and this table never sees
+    # it. `tools/command_survey.py`'s retired-entry comment carries the rule it cost:
+    # **a mechanism name is bought by a label, and an arm of a built row has no label to pay
+    # with.**
+    #
+    # So five consecutive tickets have now left this vocabulary flat and the fifth is the only
+    # one where flatness was a *decision* rather than an outcome. The four before it did not
+    # add a name; this one added one and reversed itself, which is a different fact about the
+    # same number and is the reason the route is worth counting separately.
+    assert len(live) == 71
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1222,7 +1246,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # PlugInFrame` and ADR 0009 forbids `ij1/` to import Qt. So the pin's blind spot has a
     # mirror: a landing can add no file at all (four entries above) and a landing can add two
     # for one class, and neither is visible in a count that reads *modules*.
-    assert port_barrier.MODULES == 269
+    # **269 -> 271 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, two files for
+    # two rows, and it is the first entry here where this pin moves and the other two do not
+    # move at all. Both arrivals are `ui/`, which is ADR 0009 rather than a choice: `ij1/` may
+    # not import Qt, so each `PlugInFrame`/`PlugInDialog` subclass body is one object in ij1
+    # and two files here. See `port_barrier.MODULES`' own ledger for why the two refusal pins
+    # held, and for the defect that finding cost.
+    assert port_barrier.MODULES == 271
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1280,6 +1310,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # three rows, and every statement under those nine that is still absent had to find a
     # raise of its own. A refusal at the door is one def; a refusal *inside a transcription*
     # is one def per statement, and paying a large class converts the first into the second.
+    # **306 holds with [#535](https://github.com/aseeber/PyFiji/issues/535)** across a landing
+    # that makes two rows run, deletes two whole `NOT_TRANSCRIBED_SENTENCE`s and names five
+    # new absences — the **first** time this pin has held while a mechanism was paid. Every
+    # one of those five routes through `channels._refuse` or `frame_commands._refuse`, two
+    # module-level raisers already inside the 306, and the two deleted class doors were calls
+    # rather than raises and had never been in it. The entry above prices a 2,987-line class
+    # at six arrivals; this one shows the same pin reading zero for two whole windows, so the
+    # six was a measurement of that class's *idiom* at least as much as of its size.
     assert port_barrier.REFUSING_DEFS == 306
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
@@ -1323,6 +1361,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `runCommand` ladder looks its verbs up in. Same idiom, opposite purposes — a door closing
     # on a whole class, and twenty-two doors opening one per verb — and this pin cannot tell
     # the two apart, which is exactly what it is for and exactly its limit.
+    # **92 holds with [#535](https://github.com/aseeber/PyFiji/issues/535)** against
+    # `REFUSING_DEFS` *also* holding, which is the one combination this trio had never shown:
+    # every entry above moves at least one of the three. It took a defect to learn what the
+    # stillness meant — a `raise` spelled inline in `ui/channels.py` put both pins up by one
+    # until it was routed through the module's declared raiser — so the pair held because of
+    # a convention and not because nothing was added. A pin that is flat for a good reason and
+    # a pin that is flat for a bad one read identically here.
     assert port_barrier.WHOLE_BODY_REFUSALS == 92
 
 
@@ -1462,7 +1507,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # exact rather than hedged: the pin does not *fail* to track the queue, it tracks whatever
     # share of a landing's rows were already sitting on a named-absence module, which here is
     # all of them and in #528 was none.
-    assert silent_arms.ROW_EXPOSURE == 175
+    # **175 -> 177 with [#535](https://github.com/aseeber/PyFiji/issues/535)**, two rows that
+    # ran out of `MECHANISM_GAPS` onto modules that still name absences — the sign-reversed
+    # queue, as above. The entry worth reading is in `silent_arms.ROW_EXPOSURE`'s own ledger:
+    # this ticket retitled the heading carrying `silent_arms.BLOCK_MARKER` in both modules,
+    # `ij1/channels.py` fell out of the tool's corpus as a result, and the pin read a plausible
+    # **176** until the module membership was derived rather than the total.
+    assert silent_arms.ROW_EXPOSURE == 177
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
