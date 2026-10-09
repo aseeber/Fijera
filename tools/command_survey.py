@@ -1933,35 +1933,47 @@ MECHANISM_NAMES = (
     # header records that a computed advance is wrong for 10 to 64 of its 224 characters at
     # every size in both styles, because Java2D grid-fits through the face's own hinting.
     ("an unmeasured Java2D advance", r"unmeasured Java2D advance"),
-    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s **one**, over the one unbuilt row
-    # of `Analyze > Tools` at the specimen-dependent tier -- `Grid...`.
+    # ~~`ij.gui.ShapeRoi`~~ IS RETIRED BY
+    # [#548](https://github.com/aseeber/PyFiji/issues/548), **by being built**:
     #
-    # **Named for the class, which most of this table is named for a method to avoid, and here
-    # the class is the right unit for `ij.io.FileOpener`'s reason: PyFiji has no line of it
-    # (that entry retired at [#510]; the reasoning is what is cited, not the entry).**
-    # ADR 0007 §6 declined `ij.gui.Overlay` and kept a list of `Roi`; it did not decline
-    # `ShapeRoi`, which is a *selection* with a `java.awt.Shape` inside it and a `COMPOSITE`
-    # type, and `ij1/roi.py` carries that type as a number with nothing behind it. So this is
-    # not a method of a class this project builds -- it is a class in a package this project
-    # builds two neighbours of, and naming `ij.gui.Roi` instead would price the data model at
-    # one row the way `ImagePlus.flatten` says not to.
+    #     ("ij.gui.ShapeRoi", r"ij\.gui\.ShapeRoi")
     #
-    # **The absence has been spelled in this tree since #94 and this is the first row to wait
-    # on it**, which is `GenericDialog.addPanel`'s shape exactly: `ij1/duplicator.py:695`
-    # refuses `cropRoi`'s edge clip by this name and says in as many words that it is an *arm*
-    # of a built row rather than a row's whole gap. What changed is a row, not a reading --
-    # `Grid.drawGrid:127` is `new ShapeRoi(shape)` and there is nothing else in the method
-    # above it.
+    # It was [#367](https://github.com/aseeber/PyFiji/issues/367)'s **one**, over the one
+    # unbuilt row of `Analyze > Tools` at the specimen-dependent tier -- `Grid...` -- and it
+    # was declared with the prediction written into it that *"landing it turns this row green,
+    # which is not true of four other entries here"*. **That prediction is discharged
+    # exactly**: one label was on it, the label runs, and `report_mechanism_queue`'s standing
+    # sentence -- *one label here is one label that runs the day that mechanism lands* -- is
+    # exact for the third time, after #537's two-of-two and #539's one-of-one, against
+    # #541's entry freeing none of two and #534's freeing one of four.
     #
-    # **Landing it turns this row green, which is not true of four other entries here** and is
-    # worth saying because the reference makes it checkable rather than hopeful:
-    # `docs/wayfinder/grid-reference.tsv` grades 4,227 cells of this row against ij1 and
-    # disagrees on none, with 810 gated -- and every gated cell is `:127` or below it.
-    # `docs/wayfinder/grid-rows.md` §7 is the list.
+    # **It is not one of this table's *bets*** and that is worth keeping apart from the
+    # retirement kind: a bet is an entry over more than one row, saying they wait on the same
+    # thing, and `a displayed ResultsTable`, `ij.gui.ImageRoi` and `ij.plugin.frame.RoiManager`
+    # are the three this table has settled. An entry with one label cannot be wrong about
+    # which rows move. What it can be wrong about is *where the row stops*, and the reference
+    # below is what made that checkable rather than hopeful.
     #
-    # **`mechanism_reach.SITES` points at `ij.gui.ShapeRoi`'s constructor**, which is an ij1
-    # node and so needs none of the apologies the growth pass and `PrinterJob` carry.
-    ("ij.gui.ShapeRoi", r"ij\.gui\.ShapeRoi"),
+    # **It was named for the class where most of this table is named for a method, and the
+    # retirement is what shows that was the right unit.** `ij1/shape_roi.py` is 338 lines
+    # against ij1's 1,212 and it does not build `or`/`and`/`xor`/`not`, `roiToShape`, the
+    # parser, the flattener, the drawing or the `float[]` door -- so an entry named
+    # `ShapeRoi(Shape)` would have retired on the same commit and an entry named
+    # `ij.gui.ShapeRoi` *also* retires, because **no label ever waited on the rest of it**.
+    # The five other sentences in this tree that name this class (`ij1/duplicator.py:706`,
+    # `ij1/resizer.py:247`, `ij1/roi.py`'s two in `float_polygon`, `ij1/roi_scaler.py:152`)
+    # are all arms of built rows and none is a `MENU_GAPS` label, which is why the queue falls
+    # by one and the class's absences do not become a new entry: **a mechanism name is bought
+    # by a label**, which is the rule #535 wrote down when it declined to declare one for an
+    # arm of `Channels Tool...`.
+    #
+    # The retirement is cheap to check and the reference is why: `docs/wayfinder/
+    # grid-reference.tsv` graded 4,227 cells with 870 gated at #367 and grades **5,037 with
+    # 60** now, on the same table, un-re-measured. The 810 that moved are every cell at
+    # `Grid.java:127` or below it.
+    #
+    # `mechanism_reach.SITES` loses `("ij.gui.ShapeRoi", "<init>")` on this commit, which is
+    # that tool's own rule for a paid name.
     # `Edit > Options > Roi Defaults...` and the ROI popup's,
     # [#502](https://github.com/aseeber/PyFiji/issues/502) -- one label, two rows, and the
     # name that **replaces** the growth pass this table retired on the same commit. It is

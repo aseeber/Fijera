@@ -420,15 +420,23 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # name, and one label freed with its name retiring. None of them is this one, and this
     # is the only one where the survivor's reason for keeping the name is invisible to both
     # of these assertions.
-    assert len(live) == 69, (
+    # **68 after #548's one**, and it is the fifth arrangement a second time rather than a
+    # seventh: `ij.gui.ShapeRoi` gated exactly one label, `Analyze > Tools > Grid...` runs,
+    # and the name retires, so both numbers fall by one for the same single reason. What is
+    # new beside #539's is where the *survivors* were. Five sentences in `src/pyfiji/` still
+    # name this class and every one of them is an **arm** of a row that runs, so none could
+    # keep the entry alive — the mirror of #538's entry directly above, where a second
+    # refusing **label** kept a paid name. A queue row is a label; an arm has none.
+    assert len(live) == 68, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
-        "70 after #539's one; 69 after #538's one")
-    assert len(cs.MECHANISM_NAMES) == 32, (
+        "70 after #539's one; 69 after #538's one; 68 after #548's one")
+    assert len(cs.MECHANISM_NAMES) == 31, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
-        "declared, its one label freed), and 32 again after #538, which paid "
-        "`a listener registry` without retiring it")
+        "declared, its one label freed), 32 again after #538, which paid "
+        "`a listener registry` without retiring it, and 31 after #548 (one retired, "
+        "none declared, its one label freed)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

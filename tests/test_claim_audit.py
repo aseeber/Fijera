@@ -2297,7 +2297,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # docstring and neither joins on its account — both have been members from
             # elsewhere for many tickets, which is why an arrival here is a statement about
             # one sentence and never about one module.
-            "Grid." + "drawGrid",
+            # **~~`Grid.` + `drawGrid`~~ LEFT with
+            # [#548](https://github.com/aseeber/PyFiji/issues/548)**, which built
+            # `ij.gui.ShapeRoi` and deleted the `MENU_GAPS` sentence that named it — the
+            # departure this set's docstring calls the ordinary one, *a residue entry is a
+            # debt a row carries, and a row that runs carries none*, a third time after
+            # `GenericDialog.show_dialog` and `ResultsTable`.
+            #
+            # **What it takes with it is the overload blindness recorded above.** The entry's
+            # own note says `transcribes` answered on `draw_grid`, the no-argument dispatch,
+            # while the sentence cited the `Shape` overload that raises — so the name joined
+            # on a method the sentence was not about. The landing removes that entry without
+            # removing the blindness: `ij1/shape_roi.py` builds `ShapeRoi(Shape)` and not
+            # `ShapeRoi(Roi)`, and `mechanism_reach.SITES`' `("ij.gui.ShapeRoi", "<init>")`
+            # key could not tell those two apart either. Two instruments, two tables, one
+            # coarseness — **a predicate over names cannot see a Java overload** — and this
+            # ticket met it in both on the same commit.
             # **#389's one, and it is the first entry here whose cited method is the class's
             # *whole* row rather than one arm of it.** `Stack` + `Plotter.run` is named
             # because the sentence's second clause is about *where in `run` the refusal

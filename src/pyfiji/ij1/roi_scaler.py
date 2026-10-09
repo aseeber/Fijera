@@ -62,10 +62,12 @@ row.
 
 WHAT IS REFUSED, AND WHY EACH ONE IS A DIFFERENT CLASS
 ======================================================
-`scale`'s first three lines dispatch to three private methods, each for a `Roi` subclass
-PyFiji does not have: `scaleShape` for a `ShapeRoi` (ADR 0007 declines it), `scaleText` for
-a `TextRoi` (`Font.deriveFont`), `scaleImage` for an `ImageRoi` (a processor inside a
-selection). Below them, the `LINE` and `POINT` arms build a `Line`/`Arrow`/`PointRoi`, which
+`scale`'s first three lines dispatch to three private methods, one per `Roi` subclass, and
+**the three refuse for three different reasons now that two of the subclasses exist**:
+`scaleShape` for a `ShapeRoi` (the class is built — `ij1/shape_roi.py`, #548 — and the
+`java.awt.geom.AffineTransform` it scales the path with is not), `scaleText` for a `TextRoi`
+(`Font.deriveFont`), `scaleImage` for an `ImageRoi` (a processor inside a selection). Below
+them, the `LINE` and `POINT` arms build a `Line`/`Arrow`/`PointRoi`, which
 are constructors and not geometry — a PyFiji `Roi` carries a `type` where ij1 carries a
 class, so the geometry is transcribable and the construction is not.
 
@@ -150,9 +152,11 @@ def scale(roi, xscale: float, yscale: float, centered: bool):
     if roi.type == COMPOSITE:                                   # :56-57
         raise NotTranscribed(
             "RoiScaler.scaleShape:123-142 scales a ij.gui.ShapeRoi with a "
-            "java.awt.geom.AffineTransform over its java.awt.Shape, and ADR 0007 declines "
-            "the shape ROI -- PyFiji has no Area arithmetic. Only a COMPOSITE selection "
-            "reaches it")
+            "java.awt.geom.AffineTransform over its java.awt.Shape, and PyFiji has no "
+            "general affine transform -- shape_roi.Path.translated is the translate the "
+            "constructor needs and nothing else, so a scale would have to invent the "
+            "narrowing. The class itself has been built since #548; only a COMPOSITE "
+            "selection reaches this")
     if roi.subtype == SUBTYPE_TEXT:                             # :58-59
         raise NotTranscribed(
             "RoiScaler.scaleText:144-153 scales a ij.gui.TextRoi by deriving a new "

@@ -46,8 +46,8 @@ import grid_survey as sv  # noqa: E402
 import mechanism_reach as mr  # noqa: E402
 
 from pyfiji.ij1 import (  # noqa: E402
-    duplicator, executer, grid, macro, overlay as overlay_module, prefs,
-    roi as roi_module, shortfall, window_manager,
+    duplicator, executer, generic_dialog, grid, macro, overlay as overlay_module, prefs,
+    roi as roi_module, shape_roi, shortfall, window_manager,
 )
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -60,6 +60,7 @@ EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 
 #: `IJ_Props.txt:366`, and **no trailing space**.
 LABEL = "Grid..."
+MENU_PATH = "Analyze > Tools > Grid..."
 
 #: `docs/wayfinder/command-effects.tsv:374`, the `img.ovl` term on each specimen. Written out
 #: here so that §2 compares two independent readings rather than one value fetched twice, and
@@ -108,6 +109,34 @@ def _clean():
             prefs._session[prefs.GRID_OPTIONS.name] = stored
 
 
+@pytest.fixture
+def staged(request, tmp_path, sample_row_state):
+    """One specimen's precondition, no row run — `tests/test_selection_rows.py`'s fixture.
+
+    `cs.precondition` builds the image `command_effects.js` drove this row on, including the
+    `ovl=1:4,4,8,8` the cell was recorded against, which is the entry state §3's finding is
+    about: one ROI of the user's own, and `drawGrid`'s null arm would destroy it.
+    """
+    which = getattr(request, "param", "a")
+    cs.precondition(which, tmp_path / which)
+    return window_manager.WindowManager.current_image
+
+
+def _drive_click(label):
+    """One row, on the arm `command_effects.js` drove every row on.
+
+    The thread name is what makes `Macro.getOptions()` answer at all (`Macro.java:86-95`),
+    and the options string carries no key any of this dialog's six labels would match — so
+    every `get_next_choice` and `get_next_number` reads its own field back.
+    """
+    threading.current_thread().name = "Run$_test_grid"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
+        executer.run(label)
+    finally:
+        macro.set_options(None)
+
+
 def cells(reference, group, specimen=None, state=None, door=None):
     """Every `field -> value` the reference recorded for one drive."""
     out = {}
@@ -125,72 +154,109 @@ def cells(reference, group, specimen=None, state=None, door=None):
 
 
 # ---------------------------------------------------------------------------
-# 1. the row, the refusal, and the vocabulary
+# 1. the row, the class it waited on, and the vocabulary it took with it
 # ---------------------------------------------------------------------------
 
-def test_the_row_is_a_mechanism_gap_on_shaperoi_and_the_props_file_keys_it():
-    """`MENU_GAPS` and no `MENU_ROWS` — `executer._register_module`'s invariant."""
+def test_the_row_runs_and_the_props_file_keys_it():
+    """`MENU_ROWS` and no `MENU_GAPS` — `executer._register_module`'s invariant, swapped.
+
+    The declaration a mechanism landing moves, and it is a swap rather than an addition
+    because gaps and rows share one `claimed` dict: a module naming `Grid...` in both would
+    collide with itself at import and raise `MisdeclaredRows`.
+    """
     props = io.open(PROPS, encoding="utf-8", newline="").read()
     assert 'tools09="Grid...",ij.plugin.Grid' in props
-    assert grid.MENU_GAPS == {LABEL: grid.NOT_TRANSCRIBED_SENTENCE}
-    assert not hasattr(grid, "MENU_ROWS")
-    assert not hasattr(grid, "MENU_COMMAND")
-    assert executer.COMMANDS[LABEL][0] is executer.NeedsMechanism
-    assert executer.COMMANDS[LABEL][1] is executer.MECHANISM_GAPS[LABEL]
+    assert grid.MENU_ROWS == {LABEL: ""}
+    assert grid.MENU_COMMAND is grid.Grid
+    assert not hasattr(grid, "MENU_GAPS")
+    assert not hasattr(grid, "NOT_TRANSCRIBED_SENTENCE")
+    assert LABEL not in executer.MECHANISM_GAPS
+    # `classify_row`'s whole `runs` branch, spelled out rather than called: that function
+    # wants an inventory row and `cs.pyfiji_rows()` boots `prefs` itself, which this module
+    # has already done at import. What it asks of a registered command is these two lines.
+    factory, argument = executer.COMMANDS[LABEL]
+    assert factory is grid.Grid
+    assert argument == ""
+    assert factory.__name__ not in cs.REFUSALS
+    assert cs.is_built(factory, LABEL)
     assert not LABEL.endswith(" "), "IJ_Props.txt:366 spells it without a trailing space"
 
 
-def test_the_mechanism_is_declared_and_it_is_the_class_duplicator_already_names():
-    """The vocabulary entry, in both directions, and its second reader.
+def test_the_mechanism_name_retired_with_the_row_and_the_arms_that_keep_it_are_not_labels():
+    """The vocabulary entry leaves in both tables, and the five sentences that stay do not.
 
     `command_survey.MECHANISM_NAMES` makes an undeclared mechanism red and a declared one
-    with no row dead vocabulary, so this row and that entry arrive together. What the *class*
-    is not is new: `ij1/duplicator.py:706` has refused `cropRoi`'s edge clip on the same
-    absence since #94 — on an **arm** of a built row, under its own exception and naming a
-    method rather than the class, which is why that sentence is not a second label on this
-    mechanism. `mechanism_reach.SITES` still has to see the constructor both of them reach.
+    with no live refusal *dead vocabulary*, so the name has to go on the commit that frees
+    its last label — and `mechanism_reach.SITES` is bound to that table in both directions,
+    so its key goes with it.
+
+    **What does not go is the class's other absences.** `ij1/duplicator.py:706` has refused
+    `cropRoi`'s edge clip on `ShapeRoi.and` since #94, and four more sentences name this class
+    elsewhere; every one of them is an **arm** of a row that runs, under its own exception,
+    so none is a `MENU_GAPS` label and none could have kept the entry alive. A mechanism name
+    is bought by a label — #535's rule — and this is the reading of it from the other end.
     """
-    assert cs.mechanism_named(grid.NOT_TRANSCRIBED_SENTENCE) == "ij.gui.ShapeRoi"
-    on_mechanism = {label for label, sentence in executer.MECHANISM_GAPS.items()
-                    if cs.mechanism_named(sentence) == "ij.gui.ShapeRoi"}
-    assert on_mechanism == {LABEL}
-    assert mr.SITES["ij.gui.ShapeRoi"] == frozenset({("ij.gui.ShapeRoi", "<init>")})
+    assert "ij.gui.ShapeRoi" not in dict(cs.MECHANISM_NAMES)
+    assert "ij.gui.ShapeRoi" not in mr.SITES
+    assert cs.mechanism_named("PyFiji has no ij.gui.ShapeRoi yet") is None
+    live = {label for label, sentence in executer.MECHANISM_GAPS.items()
+            if "ShapeRoi" in sentence}
+    assert live == set()
     source = io.open(ROOT / "src" / "pyfiji" / "ij1" / "duplicator.py",
                      encoding="utf-8", newline="").read()
     assert '"ShapeRoi.and, through java.awt.geom.Area "' in source
-    assert cs.mechanism_named("ShapeRoi.and, through java.awt.geom.Area") is None
+    assert not hasattr(shape_roi, "and_"), (
+        "the boolean operators are named in shape_roi's docstring and not built; "
+        "java.awt.geom.Area is what ADR 0007 §6 declines")
 
 
-def test_a_click_refuses_before_the_class_is_built():
-    """`MENU_GAPS` takes no class, so `Executer` answers the label and `run` never runs.
+def test_a_click_now_reaches_the_statement_the_row_waited_on():
+    """`Grid.drawGrid:127`, and both arms of the method it is in.
 
-    **The other half of the module's headline.** ij1 at this point has drawn a grid onto the
-    user's overlay — `showDialog:182` is the listener call and `:183` is the dialog — and
-    PyFiji has not, because it never reached `showDialog`. On the `None` type it has done
-    worse than draw; see §3.
-    """
-    factory, arg = executer.COMMANDS[LABEL]
-    with pytest.raises(shortfall.NotTranscribed) as excinfo:
-        factory().run(arg)
-    assert "ij.gui.ShapeRoi" in str(excinfo.value)
-    assert str(excinfo.value).endswith(" yet")
-    assert not executer.is_built(factory, LABEL)
+    Two calls, one object: the same method deletes on a `None` and builds a `COMPOSITE` on a
+    path. That is the whole of what made this row's stopping point unusual, and it is asserted
+    here rather than described because the two arms are three lines apart in ij1.
 
-
-def test_the_refusal_is_the_first_statement_of_the_shape_arm():
-    """`drawGrid:127`, and the arm above it runs.
-
-    Two calls, one object: the same method refuses on a path and returns on a `None`. That is
-    the whole of what makes this row's refusal position unusual, and it is asserted here
-    rather than described because the two arms are three lines apart in ij1.
+    **The empty path is the one input where `Roi.java:147-148`'s floor fires.**
+    `new GeneralPath().getBounds()` is `(0, 0, 0, 0)` and `super(s.getBounds())` turns that
+    into a one-pixel box; `Grid` cannot produce it, because `linesV` and `linesH` are at least
+    one on every arm that reaches a builder.
     """
     assert "new ShapeRoi(shape)" in java(GRID_JAVA, 127, 127)
     imp = sv._image("a")
     plugin = grid.Grid()
     plugin.imp = imp
     plugin.draw_grid_shape(None)                 # the null arm returns
-    with pytest.raises(shortfall.NotTranscribed):
-        plugin.draw_grid_shape(grid.Path())      # the shape arm raises on an empty path
+    assert imp.overlay is None
+    plugin.draw_grid_shape(grid.Path())          # the shape arm builds one
+    assert len(imp.overlay) == 1
+    built = imp.overlay[0]
+    assert built.type == roi_module.COMPOSITE
+    assert built.name == grid.GRID
+    assert built.bounds_rect() == (0, 0, 1, 1)
+    assert shape_roi.get_shape(built).segments == []
+
+
+def test_the_constructor_is_the_bounds_the_shift_and_the_type():
+    """`ShapeRoi(Shape)`, ShapeRoi.java:91-97 — four statements and all four are asserted.
+
+    `super(s.getBounds())` takes the integer box, `at.translate(-x,-y)` shifts the stored path
+    to its own origin, and `type = COMPOSITE` overwrites the `RECTANGLE` the `super` call made.
+    The shift is what makes `getShape()` readable back: `tools/grid_reference.js:331-333` reads
+    the path off a real `ShapeRoi` the same way, which is why `path.*` compares at all.
+    """
+    assert "super(s.getBounds());" in java(SHAPEROI_JAVA, 92, 92)
+    assert "at.translate(-x, -y);" in java(SHAPEROI_JAVA, 94, 94)
+    assert "type = COMPOSITE;" in java(SHAPEROI_JAVA, 96, 96)
+    path = grid.Path()
+    path.move_to(4.0, 6.0)
+    path.line_to(14.0, 26.0)
+    built = shape_roi.new(path)
+    assert built.bounds_rect() == (4, 6, 10, 20)
+    assert built.type == roi_module.COMPOSITE
+    assert shape_roi.get_shape(built).segments == [("M", 0.0, 0.0), ("L", 10.0, 20.0)]
+    assert path.segments == [("M", 4.0, 6.0), ("L", 14.0, 26.0)], (
+        "the constructor transforms a copy; ij1's AffineTransform does too")
 
 
 # ---------------------------------------------------------------------------
@@ -229,12 +295,14 @@ def test_the_two_cells_are_still_what_command_effects_records():
         assert cell == "img.ovl=" + stripped
 
 
-def test_pyfiji_computes_the_same_grid_and_stops_one_statement_short(reference):
-    """PyFiji's own answer for the recorded click, and where it ends.
+def test_pyfiji_computes_the_same_grid_and_now_leaves_the_same_object(reference):
+    """PyFiji's own answer for the recorded click, object included.
 
     Every number that produced that `0,0,64,64` box is here — the tile, the offsets, the two
     counts and the path — and the box itself, which is `ShapeRoi.java:92`'s
-    `super(s.getBounds())`. What is not here is the object.
+    `super(s.getBounds())`. **What used to be missing was the object**, and the last assertion
+    is the one this ticket added: the `overlay` cell is the running Fiji's own, read off an
+    `ImagePlus` whose overlay a PyFiji click filled.
     """
     answers = sv._drive_run({"group": "run", "specimen": "a", "door": "run",
                              "state": "lines"})
@@ -245,7 +313,41 @@ def test_pyfiji_computes_the_same_grid_and_stops_one_statement_short(reference):
     assert answers["nodes"] == want["nodes"] == "81"
     assert answers["roi.box"] == want["roi.box"] == "0,0,64,64"
     assert answers["path.md5"] == want["path.md5"]
-    assert set(answers["_gated"]) >= {"roi.type", "roi.name", "overlay"}
+    assert "_gated" not in answers, "the `lines` state has no gate left at all"
+    assert answers["overlay"] == want["overlay"] == "2;0:4,4,8,8:-;9:0,0,64,64:|GRID|"
+    assert answers["roi.type"] == want["roi.type"] == str(roi_module.COMPOSITE)
+    assert answers["roi.name"] == want["roi.name"] == grid.GRID
+    assert answers["roi.stroke"] == want["roi.stroke"] == "65535"
+    assert answers["roi.strokeWidth"] == want["roi.strokeWidth"] == "0.0"
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_committed_cell_is_what_a_pyfiji_click_leaves_on_both_specimens(staged, request):
+    """#150's landing rule: the row runs and its `command-effects.tsv` cell is asserted.
+
+    Driven the way `command_effects.js` drove every row — macro options set and the thread
+    renamed so `Macro.getOptions()` answers — against the reference precondition's own
+    single overlay ROI. The cell is pulled out of the committed TSV and compared, and then
+    compared to a literal, so neither the cell nor the drive can rot alone.
+
+    **This is the arm where ij1's own listener runs twice** (§5), and the `|GRID|` name is
+    what keeps that from leaving two grids: `drawGrid:140`'s `overlay.remove(GRID)` takes out
+    every match before `:143` adds one.
+    """
+    which = request.node.callspec.params["staged"]
+    before = sv._overlay_cell(staged)
+    assert before == "1;0:4,4,8,8:-"
+    _drive_click(LABEL)
+    want = (CELL_A if which == "a" else CELL_B).split("=", 1)[1]
+    got = ";".join(part.rsplit(":", 1)[0]
+                   for part in sv._overlay_cell(staged).split(";"))
+    assert got == want
+    assert got == ("2;0:4,4,8,8;9:0,0,64,64" if which == "a"
+                   else "2;0:4,4,8,8;9:0,0,96,64")
+    grid_roi = staged.overlay[overlay_module.get_index(staged.overlay, grid.GRID)]
+    assert grid_roi.type == roi_module.COMPOSITE
+    assert grid_roi.stroke_color == grid.CYAN
+    assert len(shape_roi.get_shape(grid_roi).segments) == 36
 
 
 # ---------------------------------------------------------------------------
@@ -288,10 +390,11 @@ def test_cancel_cannot_restore_what_the_same_statement_nulled(reference):
 def test_a_whole_grid_none_click_destroys_the_users_overlay_and_pyfiji_agrees(reference):
     """The same finding through the row rather than through the statement.
 
-    `grid=None` reaches `drawGrid:258`'s `drawGrid(null)` and the click completes. **This is
-    the one path of this row PyFiji can execute end to end**, which is what makes the refusal
-    protective rather than merely absent: a PyFiji click on `Grid...` answers
-    `NeedsMechanism` and touches nothing.
+    `grid=None` reaches `drawGrid:258`'s `drawGrid(null)` and the click completes. **It was
+    the one path of this row PyFiji could execute end to end**, which is what made the
+    refusal protective rather than merely absent — and #548 bought the defect with the
+    mechanism: the last two lines are the row a user actually clicks, destroying the ROI the
+    reference says ij1 destroys.
     """
     want = cells(reference, "overlay", "a", "one", "run/None")
     assert want["overlay"] == "null"
@@ -300,10 +403,18 @@ def test_a_whole_grid_none_click_destroys_the_users_overlay_and_pyfiji_agrees(re
                              "state": "one"})
     assert got["overlay"] == want["overlay"]
     assert got["overlay.null"] == want["overlay.null"] == "true"
-    # And the row a user actually clicks never gets there.
-    factory, arg = executer.COMMANDS[LABEL]
-    with pytest.raises(shortfall.NotTranscribed):
-        factory().run(arg)
+    # And the row a user actually clicks gets there now, through `Executer`.
+    imp = sv._image("a")
+    sv._entry_overlay(imp, 1, False)
+    window_manager.WindowManager.set_temp_current_image(imp)
+    threading.current_thread().name = "Run$_test_grid"
+    macro.set_options("grid=None")
+    try:
+        executer.run(LABEL)
+    finally:
+        macro.set_options(None)
+        window_manager.WindowManager.set_temp_current_image(None)
+    assert imp.overlay is None, "the user's own ROI, removed by a row asked to remove a grid"
 
 
 # ---------------------------------------------------------------------------
@@ -546,8 +657,13 @@ def test_every_coordinate_goes_through_a_float(reference):
     assert got["path.tail"] == "L 64.0 60.88889"
     exact = 4 + 8 * (512.0 / 72.0)
     assert repr(exact) == "60.888888888888886"
-    assert grid._format_float(exact) == "60.88889"
-    assert grid._f32(exact) != exact
+    # `shape_roi.float_text` and `shape_roi.f32`, which were `grid._format_float` and
+    # `grid._f32` until #548 moved `Path` to the class that builds one. Public names now,
+    # because two modules read them and an underscore that crosses a module boundary is an
+    # underscore that has stopped meaning anything.
+    assert shape_roi.float_text(exact) == "60.88889"
+    assert shape_roi.f32(exact) != exact
+    assert grid.Path is shape_roi.Path and grid.f32 is shape_roi.f32
 
 
 def test_the_box_is_the_shift_the_shaperoi_constructor_applies(reference):
@@ -720,10 +836,34 @@ def test_pyfiji_agrees_with_every_ungated_cell(reference):
     """The whole diff, run inside the suite.
 
     **The gates are asserted as a set and not as a number**, because a count would pass a
-    gate that moved to a different field. Every one of them is `Grid.java:127` or below it,
-    except `SECOND_CALL`, which is the macro arm's second listener call and is the module
-    docstring's §5.
+    gate that moved to a different field. Six of them were `Grid.java:127` or below it and
+    left with #548; what is left is `SECOND_CALL` alone, which is the macro arm's second
+    listener call and is the module docstring's §5 — a divergence between two doors of this
+    reference rather than anything PyFiji has not built.
     """
     assert sv.compare() == 0
-    assert set(sv.GATED) == {"roi.type", "roi.float", "roi.name", "roi.stroke",
-                             "roi.strokeWidth", "overlay"} | set(sv.SECOND_CALL_FIELDS)
+    assert set(sv.GATED) == set(sv.SECOND_CALL_FIELDS)
+    assert not {"roi.type", "roi.float", "roi.name", "roi.stroke", "roi.strokeWidth",
+                "overlay"} & set(sv.GATED)
+
+
+def test_the_once_doors_cut_is_restored_and_the_two_doors_differ_by_one_call():
+    """`grid_survey._drive_prologue` replaces `GenericDialog.show_dialog` and puts it back.
+
+    The instrument's own promise, asserted because its failure mode is silent and global: a
+    `show_dialog` left monkeypatched would make every later test in this process read a
+    dialog that cannot show, and nothing else in the suite would say why.
+
+    The second half is the difference the cut exists to make. The `once` door runs
+    `dialogItemChanged` **once** and the `run` door runs it **twice** — `:1510`'s dispose
+    calls the first registered listener again — so on `random` the two doors see different
+    offsets and on `lines` they see the same grid.
+    """
+    before = generic_dialog.GenericDialog.show_dialog
+    sv._drive_prologue({"group": "once", "specimen": "a", "state": "lines"})
+    assert generic_dialog.GenericDialog.show_dialog is before
+    once = sv._drive_once({"group": "once", "specimen": "a", "door": "dialogItemChanged",
+                           "state": "random"})
+    run = sv._drive_run({"group": "run", "specimen": "a", "door": "run", "state": "random"})
+    assert (once["xstart"], once["ystart"]) != (run["xstart"], run["ystart"])
+    assert set(run["_gated"]) == set(sv.SECOND_CALL_FIELDS)
