@@ -538,7 +538,7 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # now had both — a name leaving from inside a row that still refuses, and a name leaving
     # with the row it gated — and these three are unmoved either way, which is the point the
     # assertion exists to make: the alphabet's size says nothing about which rows are left.
-    assert len(cs.MECHANISM_NAMES) == 31
+    assert len(cs.MECHANISM_NAMES) == 32
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

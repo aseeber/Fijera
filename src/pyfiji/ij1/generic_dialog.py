@@ -236,6 +236,55 @@ PEER_CHOICE_SCREEN_HEIGHT = 22
 #: panel measures 111 and not 101 for a 43 px OK and a 53 px Cancel.
 BUTTON_HGAP = 5
 
+# -- the seventh and eighth peers, [#545](https://github.com/aseeber/PyFiji/issues/545)
+# `SLIDER_ABSENT` used to say *"docs/wayfinder/awt-peer-metrics.tsv has rows for Button,
+# Checkbox, Choice, Label, Panel and TextField and has never held a seventh"*. It does
+# now: `tools/awt_dialog_peers.js` grew a `Scrollbar`, a `TextArea` and a `SliderPanel`
+# section and the table went 190 rows -> 279. **The 190 reproduced byte for byte**, which
+# is the only control available on whether this JVM, this font and this desktop are still
+# the ones #37 measured 500 tickets ago, and `git diff --numstat` reading `89 0` is where
+# that was read.
+
+#: A **horizontal** `java.awt.Scrollbar`, which is the only orientation `addSlider` builds
+#: (`GenericDialog.java:952`). Not a formula and not a font metric: the sweep moved the
+#: value, the visible amount, both ends of the range and the font size from 10 px to 16,
+#: and got `50 x 17` **nineteen times out of nineteen**. A vertical one is `17 x 50`, the
+#: same two numbers transposed, so what is measured here is one Windows system metric
+#: rather than anything AWT computes — which is why this is a pair of constants where
+#: every other peer in this block is a rule with a pad in it.
+#:
+#: `GUI.fixScrollbar` (`GUI.java:264-267`) is the only other thing `addSlider` does to it
+#: and it sets a background colour, so it cannot move a size.
+PEER_SCROLLBAR_LONG = 50
+PEER_SCROLLBAR_THICK = 17
+
+#: `java.awt.TextArea`, which `addTextAreas` builds at `new Font("SansSerif", Font.PLAIN,
+#: (int)(14*Prefs.getGuiScale()))` (`:840`) — 14 under ADR 0001's 1.0 scale, and the one
+#: place in this class where a component picks its own face instead of the dialog's.
+#:
+#: Both axes are `n * per + 20`, and the pad is the same 20 in each. Measured per size
+#: rather than interpolated, for `PEER_ROW_HEIGHTS`' reason — the width sequence repeats
+#: 6 and 7 and 8 before it jumps, so a reader who divided 132 by 14 would get 9.43 and be
+#: wrong at every size.
+#:
+#: **Two things the sweep settled that a reading of `:828-858` would have got wrong.**
+#: The `scrollbars` argument moves the preferred size by **nothing** — `SCROLLBARS_NONE`,
+#: `_BOTH`, `_VERTICAL_ONLY` and `_HORIZONTAL_ONLY` are all `132 x 340` at `(20, 14)` —
+#: so `:832-839`'s suffix-on-the-content trick cannot change a dialog's width, only what
+#: the user can drag. And the **content** moves it by nothing either, exactly as a
+#: `TextField`'s does not: twenty `W`s and twenty lines both measure `132 x 340`.
+PEER_TEXTAREA_PAD = 20
+PEER_TEXTAREA_CHAR_WIDTHS = {10: 6, 11: 6, 12: 7, 13: 7, 14: 8, 15: 8, 16: 9}
+PEER_TEXTAREA_ROW_HEIGHTS = {10: 13, 11: 14, 12: 15, 13: 16, 14: 16, 15: 17, 16: 19}
+#: `(family, pixel_size)` — `addTextAreas`' own font, in `Cell.font`'s shape.
+TEXT_AREA_FONT = ("SansSerif", 14)
+
+#: `GridBagConstraints.ipadx` at `addSlider`'s scrollbar cell (`:1006`). The one `ipad`
+#: value ij1's `GenericDialog` ever sets, and `arrange_grid` had no term for it until
+#: #545 — which is half of why that method's panel could not be laid out. It makes the
+#: scrollbar **135** px wide, not 50, and the measured `SliderPanel` bounds say so.
+SLIDER_IPADX = 85
+
 #: A bare `java.awt.Dialog`'s decoration insets on this Windows, top/left/bottom/right.
 #: Windows', not ij1's — a platform value in the sense `CONTEXT.md` warns about, so a
 #: themed or differently-scaled desktop will legitimately contradict it.
@@ -417,22 +466,71 @@ def checkbox_size(text, measure, font=None):
     return (advance(text, measure, font) + PEER_CHECKBOX_PAD, peer_row_height(font))
 
 
-def panel_size(sizes, hgap):
-    """A `Panel` under `FlowLayout(align, hgap, 0)`, from its children's own sizes.
+def scrollbar_size(horizontal=True):
+    """`java.awt.Scrollbar`'s, which depends on nothing — `#545`.
+
+    Every other function in this block takes a `measure` because every other peer here
+    is sized from text. This one takes an orientation and no font at all, because the
+    sweep in `docs/wayfinder/awt-peer-metrics.tsv` moved the value, the visible amount,
+    both ends of the range **and** the font size from 10 px to 16 and the answer was
+    `50 x 17` every time. `addSlider` only ever builds the horizontal one (`:952`); the
+    vertical arm is here because the two numbers transposing is what says this is a
+    system metric rather than a coincidence at one orientation.
+    """
+    return ((PEER_SCROLLBAR_LONG, PEER_SCROLLBAR_THICK) if horizontal
+            else (PEER_SCROLLBAR_THICK, PEER_SCROLLBAR_LONG))
+
+
+def text_area_size(rows, columns, font=None):
+    """`java.awt.TextArea`'s — `columns*w + 20` by `rows*h + 20`, both pads the same.
+
+    **Not a `measure` consumer, and that is measured rather than assumed.** A `Label` is
+    sized from the advance of its actual string; a `TextArea` is sized from its *column
+    count* and ignores its content exactly as a `TextField` does — twenty `W`s and twenty
+    newlines are both `132 x 340` at `(20, 14)`. So the per-character width is a property
+    of the font alone and is tabulated here rather than asked of the measurer, which is
+    also what keeps this function's answer the same under all three of
+    `tests/`' measurers.
+
+    `font` is `(family, pixel_size)` and defaults to `TEXT_AREA_FONT`, because
+    `addTextAreas` is the only caller and it sets `SansSerif 14` itself (`:840`).
+    """
+    size = TEXT_AREA_FONT[1] if font is None else font[1]
+    if size not in PEER_TEXTAREA_CHAR_WIDTHS:
+        raise NotTranscribed(
+            f"no measured TextArea peer at {size} px; docs/wayfinder/awt-peer-metrics.tsv "
+            f"sweeps {min(PEER_TEXTAREA_CHAR_WIDTHS)}-{max(PEER_TEXTAREA_CHAR_WIDTHS)} and "
+            "neither sequence is linear, so this cannot be interpolated")
+    return (columns * PEER_TEXTAREA_CHAR_WIDTHS[size] + PEER_TEXTAREA_PAD,
+            rows * PEER_TEXTAREA_ROW_HEIGHTS[size] + PEER_TEXTAREA_PAD)
+
+
+def panel_size(sizes, hgap, vgap=0):
+    """A `Panel` under `FlowLayout(align, hgap, vgap)`, from its children's own sizes.
 
     `sum(widths) + hgap * (n + 1)` — the gap at both ends as well as between, which
     `FlowLayout.preferredLayoutSize` does and which a reading of "gap between items"
-    gets wrong by two gaps. Height is the tallest child; `vgap` is 0 at all three
-    call sites, so it never adds a row.
+    gets wrong by two gaps. Height is the tallest child plus `vgap * 2`, by the same
+    rule on the other axis.
+
+    ~~*"`vgap` is 0 at all three call sites, so it never adds a row."*~~ — true of the
+    three panels this module builds and **not** of the one it does not:
+    [#545](https://github.com/aseeber/PyFiji/issues/545) measured a bare `new Panel()`,
+    which is `addTextAreas`' (`:830`) and whose default layout is `FlowLayout(CENTER, 5,
+    5)`, and the same OK+Cancel pair that is `111 x 23` under `FlowLayout(CENTER, 5, 0)`
+    is `111 x 33` under it. Ten pixels, both ends, exactly as the hgap behaves. The
+    parameter defaults to 0 so the three built callers are untouched; it is spelled out
+    rather than left for the next ticket because the sentence above was an assumption
+    that happened to be true and now has a counter-example in the table beside it.
 
     Takes sizes rather than cells so the caller decides how each child is measured —
     the three panels ij1 builds here hold, between them, a `Button`, a `TrimmedButton`,
     two `TextField`s and a `Label`, and only the button row is homogeneous.
     """
     if not sizes:
-        return (hgap * 2, 0)
+        return (hgap * 2, vgap * 2)
     return (sum(w for w, _ in sizes) + hgap * (len(sizes) + 1),
-            max(h for _, h in sizes))
+            max(h for _, h in sizes) + vgap * 2)
 
 
 def grid_panel_size(sizes, rows, columns, hgap, vgap):
@@ -671,6 +769,57 @@ def slider_parameters(label, min_value, max_value, default_value, step_size=None
             d2s(default_value / scale, digits))                 # :987
 
 
+def slider_columns(min_value, max_value, digits):
+    """How wide `addSlider` makes its text field — `:924-932` and `:983-985`.
+
+    The **one** thing `slider_parameters` left out, and it was left out because it sizes
+    a widget rather than computing a value: while `add_slider` refused there was nothing
+    for it to size. It takes the three numbers in the **private** overload's units, so
+    `min_value` and `max_value` are already multiplied by `scale` — which is what makes
+    the `minValue<0.0` test fire for `Rotate...`'s -900 and not for a caller who passed
+    -90 and a scale of 10 to the public one.
+
+        int columns = 4 + digits - 2;        :924
+        if (columns < 4) columns = 4;        :925
+        if (minValue<0.0) columns++;         :926
+        String mv = IJ.d2s(maxValue,0);      :927
+        if (mv.length()>4 && digits==0)      :928-929
+            columns += mv.length()-4;
+        ...
+        if (IJ.isWindows()) columns -= 2;    :983
+        if (columns<1) columns = 1;          :984-985
+
+    **`4 + digits - 2` is written as ij1 writes it** and not as `digits + 2`, because the
+    two agree only until somebody changes one of the literals and the `< 4` floor two
+    lines down is what the `4` is paired with.
+
+    **The `mv.length()>4 && digits==0` arm has no caller in ij1's tree and is transcribed
+    anyway.** It wants a whole-stepped slider whose scaled maximum prints wider than four
+    characters; the widest any of the eleven rows reaches is
+    `CircularRoiMaker`'s `imp.getWidth()/2`, which would need an image **20,000 px wide**.
+    It is the arm a twelfth caller takes and reading it later off a refusal is how it gets
+    guessed — `slider_parameters`' note on `:869` is the same argument.
+
+    **`columns -= 2` on Windows**, which ADR 0001 pins, and it is the same two pixels'
+    worth of trap as `add_numeric_field`'s: five of the five live callers come out one or
+    two columns narrower than the arithmetic above alone would say, and
+    `docs/wayfinder/awt-peer-metrics.tsv`'s `SliderPanel` rows are measured at the
+    narrowed counts — `Rotate...` and `Translate...` at 3, the other three at 2.
+    """
+    columns = 4 + digits - 2                                    # :924
+    if columns < 4:                                             # :925
+        columns = 4
+    if min_value < 0.0:                                         # :926
+        columns += 1
+    mv = d2s(max_value, 0)                                      # :927
+    if len(mv) > 4 and digits == 0:                             # :928-929
+        columns += len(mv) - 4
+    columns -= 2                                                # :983
+    if columns < 1:                                             # :984-985
+        columns = 1
+    return columns
+
+
 # -- the cells, and GridBagLayout's two-column anchored case -------------------
 
 class Cell:
@@ -684,12 +833,14 @@ class Cell:
     __slots__ = ("kind", "text", "items", "columns", "selected", "children",
                  "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
                  "font", "color", "state", "hgap", "align", "browse", "drop_target",
-                 "enabled", "grid", "x", "y", "w", "h", "screen_h")
+                 "enabled", "grid", "bag", "ipadx", "rows",
+                 "x", "y", "w", "h", "screen_h")
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
                  text=None, items=None, columns=None, selected=0, children=(),
                  fill=NONE, font=None, color=None, state=False,
-                 hgap=0, align=LEFT, browse=None, drop_target=False, grid=None):
+                 hgap=0, align=LEFT, browse=None, drop_target=False, grid=None,
+                 bag=False, ipadx=0, rows=None):
         self.kind = kind
         self.text = text
         self.items = list(items) if items is not None else None
@@ -725,6 +876,27 @@ class Cell:
         #: their children by different rules, so the shape has to be recorded rather than
         #: inferred from `children`.
         self.grid = grid
+        #: **The third layout a `Panel` cell can have**, and the one
+        #: [#545](https://github.com/aseeber/PyFiji/issues/545) added: `True` when this
+        #: `Panel`'s own layout is a `GridBagLayout` rather than a `FlowLayout` or a
+        #: `GridLayout`. `addSlider` (`:1003-1016`) is ij1's one builder of one here.
+        #:
+        #: It is a flag rather than a shape — where `grid` has to carry
+        #: `(rows, columns, hgap, vgap)` because `GridLayout` is parameterised,
+        #: a `GridBagLayout` is parameterised **entirely by its children's own
+        #: constraints**, which a `Cell` already carries. So the children are the
+        #: description, and `arrange_grid` recurses into them rather than being told
+        #: anything extra. That is also why this is the only one of the three that can
+        #: nest to any depth.
+        self.bag = bag
+        #: `GridBagConstraints.ipadx` — added to this component's **own** preferred
+        #: width before its column is sized, which is why `addSlider`'s scrollbar lays
+        #: out 135 px wide against a 50 px peer. `ipady` has no setter in ij1's
+        #: `GenericDialog` and so has no field here; `SLIDER_IPADX` is the one value.
+        self.ipadx = ipadx
+        #: A `TextArea`'s row count, beside `columns`. Its own slot rather than a reuse
+        #: of `grid`, because `text_area_size` takes the pair and a `Cell` is one kind.
+        self.rows = rows
         self.browse = browse
         #: `tf.setDropTarget(null); new DropTarget(tf, new TextDropTarget(tf))`
         #: (`:308-309`). True on every `addStringField` field and no other, which is
@@ -754,7 +926,18 @@ class Cell:
             return choice_size(self.items, measure, self.font)
         if self.kind == "Checkbox":
             return checkbox_size(self.text, measure, self.font)
+        if self.kind == "Scrollbar":
+            return scrollbar_size()
+        if self.kind == "TextArea":
+            return text_area_size(self.rows, self.columns, self.font)
         if self.kind == "Panel":
+            if self.bag:
+                # A `GridBagLayout`'s preferred size **is** what laying it out
+                # produces, so this is `arrange_grid` on the children and not a
+                # separate rule. The recursion terminates because ij1 nests exactly
+                # one level (`addSlider`'s panel holds a `Scrollbar` and a
+                # `TextField`, neither of which is a container).
+                return arrange_grid(self.children, measure)
             sizes = [c.preferred_size(measure) for c in self.children]
             if self.grid is not None:
                 return grid_panel_size(sizes, *self.grid)
@@ -796,8 +979,11 @@ def column_count(cells):
     overflow a one-column grid.
 
     Floored at `NCOLUMNS` — see that constant for the one shape the derivation alone would
-    get wrong, and `tests/test_generic_dialog_layout.py` for the assertion that no dialog
-    in this tree is that shape.
+    get wrong, and `tests/test_generic_dialog.py` for the assertion that no dialog
+    in this tree is that shape. (~~`tests/test_generic_dialog_layout.py`~~ — a file that has
+    never existed, cited here since #525 and corrected by
+    [#545](https://github.com/aseeber/PyFiji/issues/545), which went looking for it.
+    `range_citations` reads `Foo.java:A-B` and has no clause for a path into `tests/`.)
     """
     by_row = {}
     for cell in cells:
@@ -972,7 +1158,14 @@ def arrange_grid(cells, measure):
             spans[id(cell)] = span
             nxt = col + span
 
-    sizes = {id(cell): cell.preferred_size(measure) for cell in cells}
+    # `ipadx` is added to the component's OWN size, before any column is sized and
+    # before the growth check below reads one — `java.awt.GridBagLayout.GetLayoutInfo`
+    # does it at the same point. It is 0 on every cell but `addSlider`'s scrollbar
+    # (#545), where it is the difference between a 50 px peer and a 135 px widget.
+    sizes = {}
+    for cell in cells:
+        _w, _h = cell.preferred_size(measure)
+        sizes[id(cell)] = (_w + cell.ipadx, _h)
 
     # -- column widths: single-column cells only ------------------------------
     col_w = [0] * ncolumns
@@ -1032,9 +1225,18 @@ def arrange_grid(cells, measure):
             cell.screen_h = (PEER_CHOICE_SCREEN_HEIGHT if cell.kind == "Choice"
                              else h)
         # a Panel's children, laid out by the Panel's own FlowLayout — or by its
-        # GridLayout, which `addCheckboxGroup` is the one caller to build (#378).
+        # GridLayout, which `addCheckboxGroup` is the one caller to build (#378) — or
+        # by its own GridBagLayout, which `addSlider` is the one caller to build (#545).
         for cell in band:
             if cell.kind == "Panel" and cell.children:
+                if cell.bag:
+                    # The same pass, one level down, which is what a GridBagLayout
+                    # inside a GridBagLayout is. The children's `x`/`y` come out
+                    # relative to the panel, exactly as AWT's do — the measured
+                    # `SliderPanel` bounds in `docs/wayfinder/awt-peer-metrics.tsv`
+                    # are read off `panel.doLayout()` and are panel-relative too.
+                    arrange_grid(cell.children, measure)
+                    continue
                 child_sizes = [c.preferred_size(measure) for c in cell.children]
                 if cell.grid is not None:
                     rows_, cols_, hgap_, vgap_ = cell.grid
@@ -1102,6 +1304,20 @@ class GenericDialog:
         self.choice = []
         self.default_values = []
         self.default_text = []
+        #: `addSlider`'s four `Vector`s (`:947-951`), built lazily in ij1 and eagerly
+        #: here — the lazy construction is a null check this class does not need, and
+        #: `number_field` next to it is already eager for the same reason.
+        #:
+        #: `slider_indexes` is the join: a slider's *n*th entry gives the index into
+        #: `number_field` of the field it drives, which is not the same as its own
+        #: index the moment a dialog mixes `addNumericField` and `addSlider` — ij1
+        #: keeps two vectors rather than one for exactly that case, and
+        #: `Process ▸ Noise ▸ Remove Outliers...` is the one row in the eleven that
+        #: builds both kinds of field in one dialog.
+        self.slider = []                                             # :948
+        self.slider_indexes = []                                     # :949
+        self.slider_scales = []                                      # :950
+        self.slider_digits = []                                      # :951
         self.default_strings = []
         self.default_choice_indexes = []
         self.labels = {}                # :62, keyed by component
@@ -1134,6 +1350,13 @@ class GenericDialog:
         self._was_oked = False          # :57, behind the `was_oked` property below
         self.show_dialog_called = False
         self.first_numeric_field = True  # :58
+        #: `private boolean firstSlider = true` (`:59`). `addSlider` clears it at
+        #: `:1001` and **nothing in ij1's tree reads it** — `grep -rn firstSlider ij/`
+        #: answers with the declaration and that one write. Transcribed rather than
+        #: dropped for `slider_parameters`' dead-guard reason: a reader who deleted it
+        #: would have to re-derive that it is dead, and ij1's `firstNumericField` two
+        #: lines above it is the live one it looks exactly like.
+        self.first_slider = True         # :59
         self._gridy = -1                # `c.gridy++` before the first row
         #: `addToSameRow` (`:65`) and `addToSameRowCalled` (`:66`) — the pair
         #: `add_to_same_row` sets. The first is one-shot: every `add*` that has a
@@ -1908,18 +2131,34 @@ class GenericDialog:
     #: own spelling would file this row under it. `mechanism_named` takes the first pattern
     #: that matches and the two are asserted disjoint, so the neighbour is described rather
     #: than named. `ij1/calibrator.py`'s docstring is where the pair is read together.
+    #: **[#545](https://github.com/aseeber/PyFiji/issues/545) measured both halves of this
+    #: sentence away and the method is still not transcribed**, which is the one shape a
+    #: refusal has to be rewritten into rather than struck. It used to read *"a
+    #: java.awt.TextArea PyFiji has no peer metric for, times two, inside a container this
+    #: dialog has no way to place a component in"*, and that was the same two clauses
+    #: `SLIDER_ABSENT` carried. The peer sweep took them both: a `TextArea` is
+    #: `columns*w + 20` by `rows*h + 20` (`text_area_size`), `arrange_grid` recurses into
+    #: a nested container since `Cell.bag`, and `panel_size` grew the `vgap` term that
+    #: `addTextAreas`' bare `new Panel()` is the only caller to need.
+    #:
+    #: **So the sentence had to stop claiming an obstacle it no longer has, and what it
+    #: says instead is a measurement rather than a smaller version of the old claim**:
+    #: building this method would move **no row**, because both labels behind it ask for
+    #: `addPanel` as well — `Calibrator.showDialog:98` then `:103`, and
+    #: `Convolver.showDialog:81` then `:83` — and that is a *different* entry in the
+    #: vocabulary. #549's rule is the one being obeyed here: a refusal whose stated
+    #: obstacle has been removed is a false red, and the cure is to state the obstacle
+    #: that is left rather than to delete the entry.
     TEXT_AREAS_ABSENT = (
         "ij.gui.GenericDialog.addTextAreas (GenericDialog.java:828-858), the two-column "
         "text editor Analyze > Calibrate... fills with measured means and known standards. "
-        "It is a java.awt.TextArea PyFiji has no peer metric for, times two, inside a "
-        "container this dialog has no way to place a component in -- :852-857 give the "
-        "whole thing one grid cell of gridwidth REMAINDER at insets 15,20,0,0, clear the "
-        "same-row flag at :856, and hand AWT's own FlowLayout the job of sizing the pair. "
-        "arrange_grid places cells this repository has measured and "
-        "docs/wayfinder/awt-peer-metrics.tsv sizes them; neither has ever seen a text area "
-        "or a nested layout, so a drawn dialog here would be an invention nothing could "
-        "grade. getNextText (:1476-1490) reads the two back and is the same absence from "
-        "the other end")
+        "Its java.awt.TextArea peer is measured since #545 and the nested container is "
+        "placeable since #545, so what is left is the twenty statements themselves and "
+        "getNextText (:1476-1490), which reads the two back and is the same absence from "
+        "the other end. Building them would move no row: both labels on this sentence ask "
+        "for a Panel the dialog did not make two statements later (Calibrator.java:100, "
+        "Convolver.java:83), so the picture would be complete and the click would stop in "
+        "the same method either way")
 
     def add_text_areas(self, text1, text2, rows, columns):
         """addTextAreas, GenericDialog.java:828-858 — **a refusal, not a stub.**
@@ -1933,16 +2172,20 @@ class GenericDialog:
         [#525](https://github.com/aseeber/PyFiji/issues/525) separated them**, which is the
         line this class is now cut along. That one was two booleans whose absence read as a
         *geometry* PyFiji could not predict, and the prediction turned out to be ten
-        statements of this file's own arithmetic. This one is a widget PyFiji has never
-        measured — `java.awt.TextArea` is in no row of
-        `docs/wayfinder/awt-peer-metrics.tsv` — nested inside a container `arrange_grid`
-        has no cell kind for. Either half alone would be enough, and **neither half is a
-        reading of ij1**: the only instrument that puts a row in
-        `docs/wayfinder/awt-peer-metrics.tsv` is `tools/awt_dialog_peers.js`, which
-        constructs the peer under the bundled JRE and asks Windows how big it came out.
-        `tools/fiji_locks.py --census` files it under *neither* lock, so the measurement is
-        available to anyone at this machine — it is a JVM run that nobody has made, not a
-        line of Java anybody can transcribe.
+        statements of this file's own arithmetic.
+
+        ~~*"This one is a widget PyFiji has never measured — `java.awt.TextArea` is in no
+        row of `docs/wayfinder/awt-peer-metrics.tsv` — nested inside a container
+        `arrange_grid` has no cell kind for. Either half alone would be enough … it is a
+        JVM run that nobody has made, not a line of Java anybody can transcribe."*~~ —
+        [#545](https://github.com/aseeber/PyFiji/issues/545) **made the run**, and it was
+        right about where the cost was and wrong about the size of it: the whole of that
+        paragraph, for this method and for `add_slider` next door and for the `Panel` the
+        two of them share, cost 89 rows in one `jjs` invocation. `java.awt.TextArea` is
+        `columns*w + 20` by `rows*h + 20` and `text_area_size` is the function; the nested
+        container is `Cell.bag`. **So this method is now an ordinary absence and not a
+        gated one**, and `TEXT_AREAS_ABSENT` above is where the reason it is still absent
+        is written down — it is no longer *can't* and is now *would free nothing*.
 
         `:829`'s `if (textArea1!=null) return;` is transcribed as far as a refusal can
         transcribe anything: the guard makes a second call a silent no-op, so a class that
@@ -1987,51 +2230,148 @@ class GenericDialog:
     #: two sentences"* before #355 measured it and found four over **three**, so the pair
     #: has now been wrong about the smaller number twice in a row.
     #:
-    #: **The wording obeys the same disjointness rule**, as `TEXT_AREAS_ABSENT` does:
-    #: `addSlider` also wraps its scrollbar and its text field in a `java.awt.Panel`, which
-    #: is the mechanism `Analyze ▸ Set Scale...` waits on and whose spelling would swallow
-    #: this row if it appeared here. `mechanism_named` takes the first pattern that matches
-    #: and the two are asserted disjoint, so the container is described rather than named.
+    #: ~~`SLIDER_ABSENT`~~ — **struck by [#545](https://github.com/aseeber/PyFiji/issues/545),
+    #: which built the method.** The sentence it carried is kept here because it is the one
+    #: this project's queue was shaped around for 238 tickets and because **one of its two
+    #: clauses was a fact and the other was a line of work**:
     #:
-    #: **What is absent is a peer, not an arithmetic.** `slider_parameters` below is the
-    #: whole of `addSlider(String,double,double,double,double)` except the widgets, measured
-    #: against ij1 by `docs/wayfinder/rotator-reference.tsv`'s `slider` group — so the day a
-    #: `Scrollbar` is measured, this method has its numbers waiting rather than owing them.
-    SLIDER_ABSENT = (
-        "ij.gui.GenericDialog.addSlider (GenericDialog.java:887-1027), the scrollbar-plus-"
-        "text-field pair Image > Transform > Rotate... asks for an angle with and "
-        "Process > Math > Gamma... asks for an exponent with. It is a java.awt.Scrollbar "
-        "PyFiji has no peer metric for -- docs/wayfinder/awt-peer-metrics.tsv has rows for "
-        "Button, Checkbox, Choice, Label, Panel and TextField and has never held a seventh "
-        "-- laid out beside its field inside a nested container at :1002-1016 with ipadx 85 "
-        "and its own GridBagLayout, which arrange_grid has no cell kind for. addNumericField "
-        "is not a substitute and is not a smaller version of this: it is the arm ij1 takes "
-        "when the install IS headless, so building it here would be transcribing the branch "
-        "this machine does not take")
+    #:     "It is a java.awt.Scrollbar PyFiji has no peer metric for -- docs/wayfinder/
+    #:      awt-peer-metrics.tsv has rows for Button, Checkbox, Choice, Label, Panel and
+    #:      TextField and has never held a seventh -- laid out beside its field inside a
+    #:      nested container at :1002-1016 with ipadx 85 and its own GridBagLayout, which
+    #:      arrange_grid has no cell kind for."
+    #:
+    #: Both halves were true and **neither was an obstacle in the sense the sentence
+    #: implied**. The peer was one `jjs` run nobody had made, and it came back `50 x 17`
+    #: under every value, range and font size the sweep could think of — a Windows system
+    #: metric, so the hardest-sounding half of the refusal was a *constant*. The nested
+    #: container was not a new layout engine either: `arrange_grid` already does what a
+    #: `GridBagLayout` does, so the cell kind is **that same function called on the
+    #: children**, and the only term genuinely missing from it was `ipadx`, one addition
+    #: at one line. `Cell.bag`'s own comment is where that is written down.
+    #:
+    #: **What the refusal priced correctly was the measurement and not the code.** The
+    #: method below is 40 statements; the thing that had actually been missing since #307
+    #: was a row in a table. `add_to_same_row`'s tombstone three screens up records the
+    #: opposite error — a refusal that priced a *geometry* as unmeasurable when it was ten
+    #: statements of this file's own arithmetic — and the pair of them is the clearest
+    #: statement this module can make about which absences are expensive: **an absent
+    #: measurement is, an absent transcription is not, and a sentence naming both does not
+    #: tell you which one it is gated on.**
+    #:
+    #: The labels it accumulated, in the order they arrived: `Process ▸ Math ▸ Gamma...`
+    #: ([#307](https://github.com/aseeber/PyFiji/issues/307), which declared the entry),
+    #: `Process ▸ Noise ▸ Remove Outliers...` (whose sentence is `rank_filters`' own),
+    #: `Image ▸ Transform ▸ Rotate... ` ([#431](https://github.com/aseeber/PyFiji/issues/431)),
+    #: `Image ▸ Transform ▸ Translate...` ([#447](https://github.com/aseeber/PyFiji/issues/447))
+    #: and `Process ▸ FFT ▸ Make Circular Selection...`
+    #: ([#355](https://github.com/aseeber/PyFiji/issues/355)).
+    #:
+    #: **#431 and #355 each miscounted them, in the same direction, and the reason outlives
+    #: the constant**: the *sentence*'s labels and the *mechanism*'s labels are two different
+    #: counts, because `Remove Outliers...` names `addSlider` in a sentence of
+    #: `rank_filters`' own. Read both off `command_survey --pane mechanism`, never off a
+    #: comment — which is exactly what this comment is, and is why no number in it is new.
 
     def add_slider(self, label, min_value, max_value, default_value, step_size=None):
-        """addSlider, GenericDialog.java:869-1027 — **a refusal, and three overloads deep.**
+        """addSlider, GenericDialog.java:869-1027 — **built, and three overloads deep.**
 
         `:869` is the four-argument public form, `:887` the one with a step, and `:922` the
         six-argument private one both funnel into. `Rotator.showDialog:149` calls the second
         (`gd.addSlider("Angle:", -90, 90, angle, 0.1)`) and `ImageMath.getGammaValue:167`
-        calls it too (`0.0, 5.0, value, 0.02`); nothing in this tree reaches `:869`, whose
-        own rule — *floating point if the span is `<=5.0` and something is not an integer* —
-        is transcribed in `slider_parameters` below anyway, because it is the arm a third
-        caller would take and reading it later off a refusal is how it gets guessed.
+        calls it too (`0.0, 5.0, value, 0.02`); `CircularRoiMaker.showDialog:38` is the one
+        caller in this tree that reaches `:869`, whose own rule — *floating point if the span
+        is `<=5.0` and something is not an integer* — `slider_parameters` transcribes.
 
-        **Everything this method computes is computed**, and only the widgets raise. That is
-        the opposite of `add_text_areas` next door, and the difference is what is missing:
-        there the *contents* are the widget, here the contents are a number and the widget is
-        how a user types it. `slider_parameters` is that number and its default text;
-        `getNextNumber`'s macro arm (`:1329-1334`) reads the text, so a macro-driven
-        `Rotate...` is one `Macro.getValue` away from working and a click is a peer away.
+        The two public overloads are `slider_parameters`, the field's width is
+        `slider_columns`, and **this method is what is left**: two `Cell`s, a nested
+        `Panel`, and the five `Vector`s `getNextNumber` reads back.
 
-        `default_value` is clamped into `[min_value, max_value]` **before** the scaling, in
-        both public overloads and in opposite order between them (`:870-871` versus
-        `:893-894`), which is one of the three things `slider_parameters` is measured on.
+        WHAT THE WIDGETS COST, NOW THAT THEY ARE MEASURED
+        =================================================
+        A horizontal `java.awt.Scrollbar` is `50 x 17` and depends on nothing —
+        `scrollbar_size`. Inside the panel it lays out **135** px wide, because `:1006`
+        sets `ipadx = 85` and `GridBagLayout` adds that to the component's own width;
+        `arrange_grid` grew the term for it and `Cell.ipadx` is the field.
+
+        The panel itself is a third kind of container for this module (`Cell.bag`), and it
+        is the cheapest of the three: a `GridBagLayout` is parameterised entirely by its
+        children's constraints, so the cell kind is `arrange_grid` recursing. Every number
+        it produces is graded against the peer — `docs/wayfinder/awt-peer-metrics.tsv`'s
+        `SliderPanel` rows are `panel.doLayout()`'s own answer for all five live callers
+        and for a six-wide column sweep, and `tests/test_generic_dialog.py` reads them.
+
+        THE SAME-ROW ARM IS TRANSCRIBED AND NOTHING REACHES IT
+        =====================================================
+        `:936-943` is the pair of arms every `add*` here has, and this one's is the only
+        thing in the method that no caller in ij1's tree exercises: all five pass through
+        `:940-942`. It is written because the arms differ in more than a `gridx` —
+        `c.insets.bottom += 3` in the same-row arm and `c.insets = getInsets(0,0,3,0)` in
+        the other, and then `:1014` takes **3 back off** for the panel, so the panel's
+        bottom inset is the inherited one in the first arm and `0` in the second. A reader
+        who transcribed only the reachable arm would have had to re-derive that.
+
+        `IJ.recording() || macro` at `:1017` gates `saveLabel`, which is `_save_label`
+        here; ij1 calls it conditionally and this calls it always, for the reason
+        `add_numeric_field` does — the recorder is not built, so the macro half is the
+        only live reader and it wants the label either way.
         """
-        raise NotTranscribed(f"PyFiji has no {self.SLIDER_ABSENT}")
+        min_value, max_value, default_value, scale, digits, default_string = (
+            slider_parameters(label, min_value, max_value, default_value, step_size))
+        columns = slider_columns(min_value, max_value, digits)       # :924-932, :983-985
+
+        text = label.replace("_", " ") if "_" in label else label    # :930-932
+        field_label = self._make_label(text)                         # :933
+
+        if self.same_row:                                            # :935-938
+            label_gridx = RELATIVE                                   # :936
+            t, l, b, r = self._insets_now
+            label_insets = (t, l, b + 3, r)                          # :937
+            self.same_row = False                                    # :938
+        else:                                                        # :939-942
+            label_gridx = 0                                          # :940
+            self._gridy += 1                                         # :940
+            label_insets = self._insets(0, 0, 3, 0)                  # :941
+        self._insets_now = label_insets
+        self.cells.append(Cell(                                      # :943-945
+            "Label", gridx=label_gridx, gridy=self._gridy, gridwidth=1, anchor=EAST,
+            insets=label_insets, text=field_label))
+
+        # `new Scrollbar(HORIZONTAL, (int)defaultValue, 1, (int)minValue,
+        # (int)maxValue+1)` (`:953`) — the four numbers are the SCALED ones, which is why
+        # `Rotate...`'s -90..90 arrives as -900..901. None of them moves the peer's size
+        # and all four are kept, because they are what a drag reads and `ui/` is where a
+        # drag lands. `GUI.fixScrollbar` (`:955`) sets a colour on Windows and no size,
+        # and `:954`'s `IJ.debugMode` log is unreachable under ADR 0001's install.
+        from pyfiji.ij1 import float_processor
+        bar = Cell("Scrollbar", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
+                   insets=(0, 0, 0, 0), ipadx=SLIDER_IPADX)
+        bar.selected = float_processor.java_int(default_value)       # :953, the value
+        bar.items = [float_processor.java_int(min_value),            # :953, the range
+                     float_processor.java_int(max_value) + 1, 1]     # and the visible amount
+        self.slider.append(bar)                                      # :956
+
+        tf = Cell("TextField", gridx=1, gridy=0, gridwidth=1, anchor=EAST,
+                  insets=(5, 5, 0, 0), text=default_string, columns=columns)   # :987
+        self.number_field.append(tf)                                 # :993
+        self.slider_indexes.append(len(self.number_field) - 1)       # :994
+        self.slider_scales.append(scale)                             # :995
+        self.slider_digits.append(digits)                            # :996
+        self.default_values.append(default_value / scale)            # :997
+        self.default_text.append(default_string)                     # :998
+        self.first_slider = False                                    # :1000
+
+        # `:1002-1016` — the nested GridBagLayout, constraint for constraint. The two
+        # inset quadruples above are the PANEL's own children's; the panel's insets in
+        # the OUTER grid are `label_insets` with the left zeroed and the bottom's 3
+        # taken back off (`:1021-1022`), which in the normal arm is (0, 0, 0, 0).
+        t, _l, b, r = label_insets
+        self.cells.append(Cell(                                      # :1018-1023
+            "Panel", gridx=RELATIVE, gridy=self._gridy, gridwidth=1, anchor=WEST,
+            insets=(t, 0, b - 3, r), bag=True, children=[bar, tf]))
+        self._insets_now = (t, 0, b - 3, r)
+        self._save_label(tf, label)                                  # :1024-1025
+        return tf
 
     def add_dialog_listener(self, listener):
         """addDialogListener, GenericDialog.java:1169-1173.

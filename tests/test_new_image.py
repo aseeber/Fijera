@@ -910,7 +910,9 @@ def test_add_takes_the_lut_path_on_a_byte_processor_and_not_on_a_short_one():
     # #307**, so the assertion has moved twice and stays on an arm that is still refused: what
     # it is for is that `process_table` answers for the arms with callers and refuses the rest
     # by number, which is #87's caution. `GAMMA` is now refused because
-    # `Process ▸ Math ▸ Gamma...` waits on `GenericDialog.addSlider`, not because nobody has
+    # `Process ▸ Math ▸ Gamma...` waits on `ImageProcessor.gamma` -- it waited on
+    # `GenericDialog.addSlider` until #545 built that and found this behind it -- not
+    # because nobody has
     # got to it — so the match is on the op number, which is what the refusal is keyed on and
     # what does not move when the reason does. `test_image_math.py` owns the wider version
     # over the whole sixteen.

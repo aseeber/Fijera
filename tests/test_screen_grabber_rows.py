@@ -849,7 +849,7 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # run, zero when they re-file) has now been tested four times and held every time.
     # None of them this row's, for the tenth time, and the tenth consecutive ticket to
     # move the figure without touching `java.awt.Robot`.
-    assert len(cs.MECHANISM_NAMES) == 31
+    assert len(cs.MECHANISM_NAMES) == 32
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

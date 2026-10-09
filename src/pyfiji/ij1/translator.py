@@ -416,20 +416,18 @@ def _set_interpolation_method(value: int) -> None:
     INTERPOLATION_METHOD = value
 
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which is `ij1/rotator.py`'s shape and
-#: `executer._register_module`'s invariant requires it: *"no module declares a label in
-#: both"*. A module whose row waits on a mechanism registers the gap and nothing else, and
-#: `register_menu_rows` answers the label with `NeedsMechanism` off `MECHANISM_GAPS` before it
-#: reaches the `NotBuilt` branch.
+#: ~~`MENU_GAPS`, on `generic_dialog.GenericDialog.SLIDER_ABSENT`~~ — **`MENU_ROWS` since
+#: [#545](https://github.com/aseeber/PyFiji/issues/545) built `add_slider`.** This row is
+#: the one of the five that calls it **twice** (`:49`, `:50`), so it is also the first
+#: dialog in this tree with two nested `GridBagLayout` panels in it, and the second one
+#: proves the `_gridy` bookkeeping: both land on rows of their own because the normal arm
+#: increments at `:940` and neither call sets the same-row flag.
 #:
-#: The value is `generic_dialog.GenericDialog.SLIDER_ABSENT` itself rather than a copy of its
-#: words — `rotator.py`'s borrowing, for its reason: the widget belongs to the dialog class,
-#: so the sentence lives there and the row and the refusal cannot drift apart. Two labels on
-#: one sentence is one *source*, which is why the mechanism queue's row count moves here and
-#: its citation count does not — and why `tests/test_translator.py` asserts the two labels
-#: that share this object as a **set** rather than counting to an ordinal.
+#: **`:50` passes `xOffset` where the field is labelled `Y offset:`** — `gd.addSlider("Y
+#: offset:", -100, 100, xOffset, 0.1)`, ij1's own bug and not this port's, so both sliders
+#: open on the remembered *x* value and `tests/test_translator.py` pins it as ij1's.
 #:
-#: **THE TRAILING SPACE IS ON THE OTHER ROW OF THE PAIR THIS TIME, AND IT IS THE INVERSE OF
+#: **THE TRAILING SPACE IS ON THE OTHER ROW OF THE PAIR, AND IT IS THE INVERSE OF
 #: `ROTATE`.** `IJ_Props.txt:198` is `transform07="Translate...",ij.plugin.filter.Translator`
 #: with **no** trailing space, and `:86` is `selection17="Translate... ",ij.plugin.Selection
 #: ("translate")` **with** one — where `:197`/`:85` put the space on the *Transform* row and
@@ -438,6 +436,11 @@ def _set_interpolation_method(value: int) -> None:
 #: claimed `Edit ▸ Selection ▸ Translate... ` instead and collided with nothing, silently.
 #: `docs/wayfinder/imagej1-ui-inventory.md`'s must-preserve list is where the convention
 #: lives, and `tests/test_translator.py` asserts both spellings against the props file.
-MENU_GAPS = {
-    "Translate...": generic_dialog.GenericDialog.SLIDER_ABSENT,   # IJ_Props.txt:198
+MENU_ROWS = {
+    "Translate...": "",                                           # IJ_Props.txt:198
 }
+
+MENU_COMMAND = Translator
+
+#: Every row in `MENU_ROWS`, because the one row is built.
+BUILT_LABELS = tuple(MENU_ROWS)

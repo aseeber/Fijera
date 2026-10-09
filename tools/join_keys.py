@@ -653,9 +653,11 @@ POPULATION = {
     # `rotator_survey.read_env` over `rotator-env.tsv`, keyed on `key`. `accumulators` moves
     # with it for the same reason #366's did — `compare` tallies its groups with
     # `counts.get(row["group"], 0) + 1` — and this one adds a **second** accumulator in the
-    # same function, `gated`, which counts the cells waiting on `GenericDialog.addSlider`
-    # per group. So this is the first of the thirteen to move `accumulators` by two, and the
-    # reason is that a survey whose row refuses has two tallies to keep rather than one.
+    # same function, `gated`, which counts the cells that survey has no driver for, per
+    # group. (The gate was `GenericDialog.addSlider` until #545 built it; `_drive_row` is a
+    # stub and the counter outlived the refusal.) So this is the first of the thirteen to
+    # move `accumulators` by two, and the reason is that a survey which cannot answer part
+    # of its own table has two tallies to keep rather than one.
     #
     # 106 -> 107 with [#411](https://github.com/aseeber/PyFiji/issues/411), a
     # **fourteenth**: `background_subtracter_survey.read_env` over

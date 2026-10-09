@@ -13,26 +13,26 @@ is one call to `ImageProcessor.rotate`, a door this port did not have
     getAngle()                            the static, for `Selection` to read       :195-198
     setNPasses(n)                         empty                                     :200-201
 
-THE ROW STOPS AT A SCROLLBAR, AND EVERYTHING UNDER IT IS BUILT
+THE ROW STOPPED AT A SCROLLBAR, AND THE SCROLLBAR WAS MEASURED
 ==============================================================
 
-`showDialog:149` is `gd.addSlider("Angle:", -90, 90, angle, 0.1)`, and `generic_dialog`'s
-`add_slider` is a **named absence**: `java.awt.Scrollbar` is in no row of
-`docs/wayfinder/awt-peer-metrics.tsv`, and `:1002-1016` nests it beside its text field in a
-`java.awt.Panel` with its own `GridBagLayout` that `arrange_grid` has no cell kind for. So
-`Rotate... ` is a `NeedsMechanism` row on `GenericDialog.addSlider` — the **second** label on
-that mechanism. [#307](https://github.com/aseeber/PyFiji/issues/307) declared it with
-`Process ▸ Math ▸ Gamma...` behind it and wrote down why `addNumericField` is not a
-substitute: it is the arm ij1 takes when the install **is** headless, so building it would be
-transcribing the branch this machine does not take.
+~~*"`showDialog:149` is `gd.addSlider("Angle:", -90, 90, angle, 0.1)`, and `generic_dialog`'s
+`add_slider` is a named absence: `java.awt.Scrollbar` is in no row of
+`docs/wayfinder/awt-peer-metrics.tsv` … So `Rotate... ` is a `NeedsMechanism` row on
+`GenericDialog.addSlider`."*~~ — true from
+[#431](https://github.com/aseeber/PyFiji/issues/431) until
+[#545](https://github.com/aseeber/PyFiji/issues/545), which ran
+`tools/awt_dialog_peers.js` and found a horizontal `java.awt.Scrollbar` is `50 x 17`
+whatever you do to it. **This row runs.** `showDialog` is transcribed end to end, the
+dialog lays out, and `MENU_ROWS` below is where that is declared.
 
-**What that leaves is not nothing, and it is the reason this ticket is not one line.**
-`run(ip)` is `ip.setInterpolationMethod(...)`, a background, and `ip.rotate(angle)` — and
-`ImageProcessor.rotate` was absent from this port until this ticket. It is four overrides,
-three interpolation methods and an RGB detour, `image_processor.rotate` is the transcription,
-and `docs/wayfinder/rotator-reference.tsv` is ij1 answering for it under `jjs` with no Fiji
-running. The mechanism gates the *dialog*; the pixels are measured either way, and the day a
-`Scrollbar` is measured this row turns green without a second reading of `Rotator.java`.
+**The paragraph that follows was written as a prediction and it paid out exactly**, which
+is why it is kept rather than struck: *"The mechanism gates the dialog; the pixels are
+measured either way, and the day a `Scrollbar` is measured this row turns green without a
+second reading of `Rotator.java`."* #545 read no line of `Rotator.java` and this row turned
+green. `run(ip)` is `ip.setInterpolationMethod(...)`, a background, and `ip.rotate(angle)`;
+`image_processor.rotate` is the transcription and `docs/wayfinder/rotator-reference.tsv` is
+ij1 answering for it under `jjs` with no Fiji running.
 
 `generic_dialog.slider_parameters` is the same bargain one level down: everything
 `addSlider` computes, measured, with only the widget missing. Its finding is that **the
@@ -609,22 +609,27 @@ def _set_enlarge(value: bool) -> None:
     ENLARGE = value
 
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which is `ij1/convolver.py`'s shape and
-#: `executer._register_module`'s invariant requires it: *"no module declares a label in
-#: both"*. A module whose row waits on a mechanism registers the gap and nothing else, and
-#: `register_menu_rows` answers the label with `NeedsMechanism` off `MECHANISM_GAPS` before
-#: it reaches the `NotBuilt` branch.
-#:
-#: The value is `generic_dialog.GenericDialog.SLIDER_ABSENT` itself rather than a copy of its
-#: words — `convolver.py`'s borrowing, for its reason: the widget belongs to the dialog
-#: class, so the sentence lives there and the row and the refusal cannot drift apart.
+#: ~~`MENU_GAPS`, on `generic_dialog.GenericDialog.SLIDER_ABSENT`~~ — **`MENU_ROWS` since
+#: [#545](https://github.com/aseeber/PyFiji/issues/545) built `add_slider`.** The row had
+#: waited on that sentence since [#431](https://github.com/aseeber/PyFiji/issues/431), and
+#: what it was waiting for was one `jjs` run: a horizontal `java.awt.Scrollbar` is `50 x 17`
+#: and `show_dialog`'s `:149` had its arithmetic waiting in `slider_parameters` the whole
+#: time.
 #:
 #: **The label carries a trailing space and it is load-bearing.** `IJ_Props.txt:197` is
 #: `transform06="Rotate... ",ij.plugin.filter.Rotator` and `:85` is
 #: `selection16="Rotate...",ij.plugin.Selection("rotate")` — two rows, two classes, one
 #: visible label, and ij1 tells them apart by a character nobody can see.
 #: `docs/wayfinder/imagej1-ui-inventory.md:301` names it in the must-preserve list, and
-#: `enlarge_canvas` above is the method that runs the *other* one.
-MENU_GAPS = {
-    "Rotate... ": generic_dialog.GenericDialog.SLIDER_ABSENT,    # IJ_Props.txt:197
+#: `enlarge_canvas` above is the method that runs the *other* one. **The trailing space
+#: survives the move**, which is the one thing a gap-to-row conversion of this row could
+#: have quietly got wrong: `MENU_GAPS` and `MENU_ROWS` are both keyed on the raw label and
+#: `tests/test_rotator.py` asserts the character rather than the row.
+MENU_ROWS = {
+    "Rotate... ": "",                                            # IJ_Props.txt:197
 }
+
+MENU_COMMAND = Rotator
+
+#: Every row in `MENU_ROWS`, because the one row is built.
+BUILT_LABELS = tuple(MENU_ROWS)

@@ -10,17 +10,29 @@ the prose cites still say what the prose says.
 
 THE ONE DECISION THIS FILE IS ABOUT
 ===================================
-`Image ▸ Transform ▸ Rotate... ` is a **`NeedsMechanism`** row on
+~~*"`Image ▸ Transform ▸ Rotate... ` is a **`NeedsMechanism`** row on
 `GenericDialog.addSlider`, not a built one, and everything under the dialog is built and
-measured anyway. `MUTANTS_WORTH` below is what each of those decisions is worth in cells; a
-mutant that moves nothing is a decision nothing grades.
+measured anyway."*~~ — **the row runs since
+[#545](https://github.com/aseeber/PyFiji/issues/545)**, which measured a `java.awt.Scrollbar`
+and found it `50 x 17` whatever is done to it. `MUTANTS_WORTH` below is what each decision
+under the dialog is worth in cells; a mutant that moves nothing is a decision nothing grades.
 
 WHAT IS NOT TESTED HERE
 =======================
-The dialog. `showDialog:149` refuses, so the reference's `row` and `setup` groups are
-recorded and **not** compared — `--compare` prints them as gated and this file asserts the
-count rather than the contents, which is the number that turns green the day a `Scrollbar`
-is measured.
+~~*"The dialog. `showDialog:149` refuses, so the reference's `row` and `setup` groups are
+recorded and not compared."*~~ — the refusal is gone since
+[#545](https://github.com/aseeber/PyFiji/issues/545) and the 304 cells are **still gated**,
+which is a shortfall that ticket declares rather than hides.
+
+**It is not #548's shape and that is the finding.** There, `grid_survey.GATED` was six
+field names in a dict and paying the mechanism was a deletion, so 810 cells compared with
+nothing re-measured. Here `rotator_survey._drive_row` is a **stub** — `return {"outcome":
+"OK", "gated": True}` — and the 304 cells need a driver *written*: `showDialog` run to
+completion, `dialogItemChanged` fired, and the five statics read back, which is what
+`tools/rotator_reference.js` does on ij1's side. So a gated population is not one kind of
+debt: it can be a predicate that a landing retires for free, or a body nobody has
+transcribed, and only reading the driver tells you which. The assertion below pins the
+count in the direction that fails when somebody writes it.
 
 And `Math.sin`'s last bit. `image_processor.rotate_trig` is the account; the survey proves
 the divergence is the only cause by re-driving with ij1's measured sine, and
@@ -152,7 +164,7 @@ def test_the_only_divergence_is_one_ulp_of_the_sine(reference):
 
 
 def test_the_gated_cells_are_the_dialog_and_only_the_dialog(reference):
-    """304 cells wait on `GenericDialog.addSlider`, and they are the `row` and `setup` groups.
+    """304 cells are gated, and they are the `row` and `setup` groups.
 
     The number is the mechanism's price for this row, and it is asserted so that building the
     slider fails here — which is the direction that matters, because a mechanism that landed
@@ -247,44 +259,97 @@ def test_the_label_carries_a_trailing_space_and_the_selection_rotator_does_not()
     props = io.open(PROPS, encoding="utf-8", newline="").read()
     assert 'transform06="Rotate... ",ij.plugin.filter.Rotator' in props
     assert 'selection16="Rotate...",ij.plugin.Selection("rotate")' in props
-    assert LABEL in rotator.MENU_GAPS
+    assert LABEL in rotator.MENU_ROWS
 
 
 # --------------------------------------------------------------- the row
-def test_the_row_is_declared_as_a_gap_and_not_as_a_command():
-    """`executer._register_module`'s invariant: no module declares a label in both."""
-    assert not hasattr(rotator, "MENU_ROWS")
-    assert not hasattr(rotator, "MENU_COMMAND")
-    assert rotator.MENU_GAPS[LABEL] is generic_dialog.GenericDialog.SLIDER_ABSENT
+def test_the_row_is_declared_as_a_command_and_not_as_a_gap():
+    """`executer._register_module`'s invariant: no module declares a label in both.
 
-
-def test_the_row_refuses_by_naming_the_mechanism():
-    """A click reaches `NeedsMechanism` and the sentence names `addSlider`.
-
-    `tools/command_survey.py`'s `MECHANISM_NAMES` matches on that word, so a refusal that
-    described the widget without naming the method would classify under no mechanism at all
-    and drop out of the queue silently.
+    The polarity flipped with [#545](https://github.com/aseeber/PyFiji/issues/545), which
+    built `GenericDialog.add_slider`. **The trailing space is what this asserts hardest**:
+    a gap-to-row conversion rewrites the dictionary the label keys, and `"Rotate... "` and
+    `"Rotate..."` are two menu rows in two submenus backed by two classes. A conversion
+    that dropped the character would have registered `Edit > Selection`'s row against
+    `ij.plugin.filter.Rotator` and collided with nothing, silently.
     """
-    entry = executer.COMMANDS.get(LABEL) if hasattr(executer, "COMMANDS") else None
-    assert executer.MECHANISM_GAPS.get(LABEL) is not None or entry is not None
-    assert "addSlider" in rotator.MENU_GAPS[LABEL]
-    assert "java.awt.Scrollbar" in rotator.MENU_GAPS[LABEL]
+    assert not hasattr(rotator, "MENU_GAPS")
+    assert rotator.MENU_ROWS == {LABEL: ""}
+    assert rotator.MENU_COMMAND is rotator.Rotator
+    assert rotator.BUILT_LABELS == (LABEL,)
 
 
-def test_the_dialog_stops_at_the_slider_and_not_before_it():
-    """Four statements of `showDialog` run and the fifth raises.
+def test_the_row_no_longer_names_a_mechanism_and_the_queue_agrees():
+    """The landing read from the queue's end, and from the retired name's.
 
-    Driven rather than read, which is `convolver.py`'s rule: the options rewriting at
-    `:140-147` and the constructor at `:148` both complete, so the refusal names the widget
-    the row actually stops at.
+    `GenericDialog.addSlider` was this row's mechanism from
+    [#431](https://github.com/aseeber/PyFiji/issues/431) to #545, and it leaves
+    `MECHANISM_NAMES` and `mechanism_reach.SITES` together — the two-way vocabulary check
+    means a name can only leave both files or neither.
+
+    Asserted in four places a stale claim would survive: the label is out of the live
+    queue, the sentence object is gone from the dialog class, the name is out of the
+    vocabulary, and **any live refusal that still spells `addSlider` says it is built**.
+
+    That last clause is #549's rule as an assertion rather than as a habit, and it is
+    deliberately *not* "no refusal mentions the method". Two sentences legitimately still
+    do: `image_math`'s says `getGammaValue`'s slider lays out and the row stops three
+    modules later, and `generic_dialog.TEXT_AREAS_ABSENT`'s neighbour does the same for its
+    own peer. **A refusal naming a built thing is a false red only when it names it as the
+    obstacle**, so what is checked is that every such sentence cites the ticket that built
+    it — which is the cheapest available proxy for "this clause was re-read after the
+    landing" and the one thing a sentence left stale cannot have.
     """
+    import command_survey as cs
+
+    live = cs.live_refusals()
+    assert LABEL not in live, "the row runs"
+    assert not hasattr(generic_dialog.GenericDialog, "SLIDER_ABSENT")
+    assert "GenericDialog.addSlider" not in dict(cs.MECHANISM_NAMES)
+    for label, sentence in sorted(live.items()):
+        if "addSlider" not in sentence:
+            continue
+        assert "#545" in sentence, (
+            f"{label}'s refusal still names addSlider as an obstacle", sentence)
+        assert cs.mechanism_named(sentence) != "GenericDialog.addSlider"
+
+
+def test_the_dialog_is_built_whole_and_the_slider_is_its_first_row():
+    """~~*"Four statements of `showDialog` run and the fifth raises."*~~ — all of them run.
+
+    Driven rather than read, which is `convolver.py`'s rule, and now driven **past** the
+    statement this test used to stop at. `:149`'s slider, `:150`'s grid-lines field,
+    `:151`'s interpolation choice and `:152`'s background checkbox all become cells, and
+    the slider's is the nested `GridBagLayout` panel
+    [#545](https://github.com/aseeber/PyFiji/issues/545) built.
+
+    Driven under macro options so the method completes without a text measurer:
+    `GenericDialog.show_dialog` returns at `:1509-1512` before `layout`, which is the arm
+    every committed cell of this row was measured on (#502). The click arm wants
+    `generic_dialog.measurer`, which `ui/` supplies and which the layout test below sets
+    for itself.
+    """
+    from pyfiji.ij1 import macro
+
     imp = _image()
     r = rotator.Rotator()
     r.setup("", imp)
-    with pytest.raises(shortfall.NotTranscribed, match="addSlider"):
+    macro.set_options("angle=30")
+    try:
         r.show_dialog(imp, LABEL, None)
+    finally:
+        macro.set_options(None)
     assert r.gd is not None                      # `:148` ran
     assert r.pfr is None                         # `:139`, with the runner absent
+
+    kinds = [c.kind for c in r.gd.cells]
+    assert kinds[0] == "Label" and kinds[1] == "Panel", "the slider is label + panel"
+    panel = r.gd.cells[1]
+    assert panel.bag is True, "its own GridBagLayout, `:1003-1005`"
+    assert [c.kind for c in panel.children] == ["Scrollbar", "TextField"]
+    # the one statement in `addSlider` with a single customer in ij1's tree (`:890-891`)
+    assert panel.children[1].text == "15.00", "`Angle:` buys a second decimal place"
+    assert r.gd.slider_scales == [10.0] and r.gd.slider_digits == [2]
 
 
 def test_a_macro_naming_no_interpolation_is_given_nearest_neighbour():
@@ -301,8 +366,7 @@ def test_a_macro_naming_no_interpolation_is_given_nearest_neighbour():
     r.setup("", imp)
     macro.set_options("angle=30")
     try:
-        with pytest.raises(shortfall.NotTranscribed):
-            r.show_dialog(imp, LABEL, None)
+        r.show_dialog(imp, LABEL, None)
         # **Two spaces, and both are ij1's.** `Macro.setOptions` stores the string with a
         # trailing space, so `:145`'s `macroOptions+" interpolation=None"` concatenates onto
         # one — and the result goes back through `setOptions`, which adds another. Measured:
@@ -321,8 +385,7 @@ def test_the_pre_1_46_boolean_is_rewritten_to_bilinear():
     r.setup("", imp)
     macro.set_options("angle=30 interpolate")
     try:
-        with pytest.raises(shortfall.NotTranscribed):
-            r.show_dialog(imp, LABEL, None)
+        r.show_dialog(imp, LABEL, None)
         assert macro.get_options() == "angle=30 interpolation=Bilinear  "
     finally:
         macro.set_options(None)
@@ -342,8 +405,7 @@ def test_the_word_without_its_leading_space_matches_neither_branch():
     r.setup("", imp)
     macro.set_options("interpolate angle=12")
     try:
-        with pytest.raises(shortfall.NotTranscribed):
-            r.show_dialog(imp, LABEL, None)
+        r.show_dialog(imp, LABEL, None)
         assert macro.get_options() == "interpolate angle=12  interpolation=None "
     finally:
         macro.set_options(None)

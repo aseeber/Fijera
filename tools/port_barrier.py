@@ -2578,9 +2578,28 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: the one combination the three ways-to-read-zero list in the entry above did not cover —
 #: those were three ways for the pin to read **0**, and this is the first landing where whole
 #: bodies left and the file that replaced them brought none.
+#:
+#: **[#545](https://github.com/aseeber/PyFiji/issues/545) is `0, 0, -1`, and the flat
+#: `REFUSING_DEFS` beside a falling `WHOLE_BODY_REFUSALS` is a *fifth* way for that pin to
+#: hold** — one more than #538's entry closed the set at. `GenericDialog.add_slider` stopped
+#: being a whole-body refusal by being built, which is `-1` on the narrow pin and should have
+#: been `-1` on the wide one; it reads `0` because the same commit added
+#: `generic_dialog.text_area_size`, which raises when asked for a font size the peer sweep
+#: did not cover. **So a method that stopped refusing was replaced, in the same file on the
+#: same commit, by a measurer that refuses off the end of its own table** — and the two are
+#: not the same kind of absence at all. The four ways #538 and #548 enumerated were all about
+#: *where the raise is written*: nothing added, routed through an existing raiser, one out and
+#: one in, two out and none in. This one is about **what the raise means**: the departing one
+#: said *PyFiji cannot do this*, and the arriving one says *this table does not go that far*.
+#: A census of spellings cannot tell them apart and the number is, as ever, not the reading.
+#:
+#: `MODULES` holds at 272 against 3,967 defs (3,963 -> 3,967, four arriving: `scrollbar_size`,
+#: `text_area_size`, `slider_columns` and nothing else, with `add_slider` rewritten rather
+#: than added), the blind spot's eighth direction and the cheapest yet — a mechanism paid
+#: entirely inside a file the port already had, with no new module and no new class.
 MODULES = 272               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 303         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 89    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

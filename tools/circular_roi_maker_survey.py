@@ -240,15 +240,28 @@ def _drive_run(row: dict[str, str]) -> dict:
     """`run("")` on the macro arm, the way the oracle drove it.
 
     The options string names no key any of this dialog's labels would match, so
-    `get_next_number` reads the slider's own printed text back — except that PyFiji never
-    gets a slider. The drive therefore stops at `add_slider`, and the answers are the state
-    at that moment: the three fields `run` computed and the selection `:36` already set.
+    `get_next_number` reads the slider's own printed text back.
+
+    ~~*"except that PyFiji never gets a slider. The drive therefore stops at `add_slider`,
+    and the answers are the state at that moment"*~~ —
+    [#545](https://github.com/aseeber/PyFiji/issues/545) built it, so the drive runs the
+    whole method and the answers are the state at `run`'s **return**. The sentence above
+    was describing a stopping point that no longer exists; the `if refused is None: return
+    THREW` guard under it was the live form of the same claim and is deleted with it.
+
+    **The cells did not move, and that is the point worth recording.** Every one of the 405
+    `run` and `divisions` cells compared green before the landing and compares green after,
+    against a reference taken from ij1 running the row end to end — because the three
+    fields `run` computes and the selection `:36` draws are all set *above* the slider, and
+    the macro arm's `getNextNumber` reads back the same radius the field was built with
+    (`GenericDialog.java:1329-1334`). So this survey had been grading the whole row all
+    along and the refusal was never visible in its answers, which is the opposite of
+    `rotator_survey`'s 304 gated cells one module over.
     """
     on_path()
     import threading
 
     from pyfiji.ij1 import circular_roi_maker, macro, window_manager
-    from pyfiji.ij1.shortfall import NotTranscribed
 
     before = 0.0 if row["group"] == "divisions" else float(row["state"].split("=")[1])
     imp = _image(row["specimen"])
@@ -258,19 +271,14 @@ def _drive_run(row: dict[str, str]) -> dict:
     macro.set_options("pyfiji-suppresses-the-dialog")
     window_manager.WindowManager.set_temp_current_image(imp)
     plugin = circular_roi_maker.CircularRoiMaker()
-    refused = None
     try:
         plugin.run("")
-    except NotTranscribed as exc:
-        refused = str(exc)
     finally:
         window_manager.WindowManager.set_temp_current_image(None)
         macro.set_options(None)
         threading.current_thread().name = saved_name
         after = circular_roi_maker.save_radius
         circular_roi_maker.save_radius = 0.0
-    if refused is None:
-        return {"outcome": "THREW", "note": "add_slider did not refuse"}
     w, h, _unit, _pw, _fht = SPECIMENS[row["specimen"]]
     answers = {"outcome": "OK",
                "xcenter": plugin.xcenter,
