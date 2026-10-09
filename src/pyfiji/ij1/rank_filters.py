@@ -161,16 +161,33 @@ NotTranscribed = shortfall.NotTranscribed
 #: transcribed from today, so `NotBuilt`'s *"ij1 answers this row with ij.plugin.filter.
 #: RankFilters"* would be a lie about the row.
 NOT_TRANSCRIBED = {
+    # ~~Named `GenericDialog.addSlider` from [#307](https://github.com/aseeber/PyFiji/issues/307)
+    # to [#545](https://github.com/aseeber/PyFiji/issues/545)~~, which built that widget — so
+    # the sentence now names **the obstacle that was always behind it** and that the old
+    # wording already recorded in its own third clause: *"the row also wants an
+    # ij.process.ImageStatistics nothing in ij1/ builds; the slider is named because it is
+    # the one a walk of ij1's classes can find."*
+    #
+    # That parenthesis turns out to be the whole of why this row did not move when the
+    # slider landed, and it is worth saying plainly: **naming the obstacle a static walk
+    # can see, rather than the one that actually gates the row, buys a sentence that goes
+    # stale the day the visible one is paid.** #549 found the same defect from the other
+    # end (a refusal naming a *class* rather than a statement); this is a refusal naming
+    # the *findable* absence rather than the binding one. Two of `addSlider`'s five labels
+    # had one, which is why retiring that entry cost the vocabulary two new names instead
+    # of saving it one.
     "outliers": (
-        "GenericDialog.addSlider, which `Remove Outliers...` asks for twice — "
-        "gd.addSlider(\"Radius:\", 0.5, 25, radius, 0.5) at RankFilters.java:127 and "
-        "gd.addSlider(\"Threshold:\", 0, maxValue, lastThreshold) at :132 — and it is "
-        "the same widget Process > Math > Gamma... waits on. The threshold slider's "
-        "upper bound is imp.getRawStatistics().stdDev (:128-131), so the row also wants "
-        "an ij.process.ImageStatistics nothing in ij1/ builds; the slider is named "
-        "because it is the one a walk of ij1's classes can find. The filter itself is "
-        "here: rank(plane, radius, OUTLIERS, which, threshold) runs, and the reference's "
-        "`outliers` group is 24 rows of it agreeing with ij1"),
+        "ImagePlus.getRawStatistics (ImagePlus.java:1111-1117), which `Remove Outliers...` "
+        "needs before it can draw its dialog at all: the threshold slider's upper bound is "
+        "imp.getRawStatistics().stdDev (RankFilters.java:128-131), so :132's "
+        "gd.addSlider(\"Threshold:\", 0, maxValue, lastThreshold) cannot be given its "
+        "range. The radius slider at :127 is built since #545 and is no longer what stops "
+        "this. It is SIX LINES and every part of them is here -- ip.setRoi, ip.resetRoi "
+        "and ImageStatistics.getStatistics(ip, AREA+MEAN+MODE+STD_DEV+MIN_MAX, null), all "
+        "of which ij1/image_statistics.py transcribes -- so this is a door rather than a "
+        "subsystem, and it is named as the door. The filter itself is here: rank(plane, "
+        "radius, OUTLIERS, which, threshold) runs, and the reference's `outliers` group is "
+        "24 rows of it agreeing with ij1"),
 }
 #: **`"stretch"` was the second entry and [#358](https://github.com/aseeber/PyFiji/issues/358)
 #: retired it.** It named `ij.plugin.ContrastEnhancer.stretchHistogram(ip, 0.5)`, which

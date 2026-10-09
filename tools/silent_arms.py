@@ -1653,7 +1653,37 @@ POPULATION_FLOOR = 412
 #: `draw_grid` — the gate's **first live specimen** since #195 pinned it at zero, found in
 #: prose written to say the opposite of what the heading says. `GATED["arity"]` is still 0
 #: because the fix was to delete the heading rather than to admit the candidate.
-ROW_EXPOSURE = 179
+#:
+#: **[#545](https://github.com/aseeber/PyFiji/issues/545) is `179 -> 181`, two rows for one
+#: mechanism, and the first draft of it read `198`.** The two that belong here are the
+#: ticket's own — `Rotate... ` and `Make Circular Selection...`, whose modules kept their
+#: markers while their rows left `MENU_GAPS`, which is the entry above's shape exactly.
+#: `Translate...` is the control and did **not** join: `ij1/translator.py` carries no marker
+#: at all, so the same move on the same mechanism on the same commit raises this pin for two
+#: of its three landed rows and not the third. *A landing raises this pin by however many
+#: absences the module keeps* now has a specimen where the answer differs **between rows of
+#: one ticket**.
+#:
+#: The other **seventeen** were `Process ▸ Math`'s entire built set, and they are this
+#: ledger's sharpest warning yet. Nothing about them changed. `ij1/image_math.py` had never
+#: carried a marker, and the ticket's rewrite of `NOT_TRANSCRIBED["gamma"]` described two
+#: *other* modules' refusals using `INLINE_MARKER`'s own two words — **inside a refusal
+#: string rather than a heading**. The module joined the corpus, and nineteen looked for a
+#: moment like a plausible cost for a five-label mechanism.
+#:
+#: (The phrase is described rather than quoted here, and that is this entry's second lesson:
+#: a first draft of this paragraph spelled it out and `tests/test_silent_arms.py` failed on
+#: **this file**, because the sweep's corpus is a grep and a tool's own ledger is text like
+#: any other. `redaction_sweep`'s halves and `claim_audit`'s `"later tick" + "et"` are the
+#: two existing answers; a third is to say what the words were for without writing them.)
+#:
+#: #535's *"corpus membership is a grep, so a docstring edit is a scope edit"* has now fired
+#: from a heading (#548), from a block title (#535) and from **the body of a sentence a user
+#: can see** — and the third is the dangerous one, because a refusal string is the one kind
+#: of prose in this tree written to be read aloud. The fix was *"both refuse by name"*, and
+#: the derivation that caught it was a set difference against a stashed clean tree rather
+#: than the count.
+ROW_EXPOSURE = 181
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

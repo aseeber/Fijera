@@ -658,12 +658,26 @@ def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch
     on both ways a name can leave the vocabulary, two tickets apart, and the second is the
     one worth noting: a plant can be stranded by a mechanism being *paid* or by it being
     *disproved*, and the guard cannot tell them apart, which is exactly why it is a guard and
-    not a comment. The plant now reuses `GenericDialog.addSlider`, the largest entry in the
-    queue at five labels and therefore the one least likely to need a third substitution.
+    not a comment.
+
+    **It caught it a third time at [#545](https://github.com/aseeber/PyFiji/issues/545)**,
+    which built `GenericDialog.addSlider` — and the sentence that had just been written here
+    is the reason this one is worth recording. It said the plant *"now reuses
+    `GenericDialog.addSlider`, the largest entry in the queue at five labels and therefore
+    the one least likely to need a third substitution."* The reasoning was sound and the
+    premise was wrong in a way nothing could see: **a queue entry's size measures how many
+    labels name it, not how hard it is to pay**, and this one turned out to be a `jjs` run
+    nobody had made. Five labels bought it the top of the queue and bought it no durability
+    at all.
+
+    So the plant moves to `a non-image top-level window` — **17 labels**, derived off
+    `live_refusals` rather than remembered — and the honest version of the sentence above is
+    that nothing about an entry predicts when it will be paid, which is why the guard exists
+    and why its comment should stop making forecasts.
     """
     from pyfiji.ij1 import executer as ex
 
-    reused = "GenericDialog." + "addSlider"
+    reused = "a non-image " + "top-level window"
     assert ex.OPEN_SAMPLES_GAPS == {}, "no longer empty; this test's premise needs re-reading"
     before = sum(1 for s in cs.live_refusals().values()
                  if cs.mechanism_named(s) == reused)
@@ -1905,7 +1919,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the entry alive. #538's entry above is the case where a *second refusing label* kept a
     # paid name; this is the case where five refusing **arms** of running rows could not. The
     # equality is what makes those two different: a queue row is a label, and an arm has none.
-    assert sum(counts) == len(live) == 68, (
+    assert sum(counts) == len(live) == 65, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2684,7 +2698,37 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # **private and has one caller**, which is why a bare `:181-189`
                        # would have sent a reader looking for a row's statement and found a
                        # helper instead.
-                       "DirectoryChooser.java", "JavaProperties.java"}, sources
+                       "DirectoryChooser.java", "JavaProperties.java",
+                       # **[#545](https://github.com/aseeber/PyFiji/issues/545)'s two, and
+                       # they arrive on a commit that *pays* a mechanism** — which no pair in
+                       # this set has done before. Every arrival here has come from a new
+                       # refusal; these two come from an old one being rewritten because its
+                       # stated obstacle was built.
+                       #
+                       # `GenericDialog.TEXT_AREAS_ABSENT` used to claim a missing peer and a
+                       # missing cell kind. #545 measured both, so the sentence had to say
+                       # what is left instead, and what is left is that building
+                       # `addTextAreas` would free **no row** — because both labels on it ask
+                       # for `addPanel` two statements later. Saying that is citing
+                       # `Calibrator.java:100` and `Convolver.java:83`, which is a refusal
+                       # naming where the *next* obstacle is rather than where this one is.
+                       #
+                       # So this set has a fourth way of gaining a file, and it is the
+                       # inverse of the #352 route that removes them: a row's sentence got
+                       # **longer** because the mechanism in front of it was paid. Both
+                       # classes were already transcribed under their own refusals; what is
+                       # new is that `generic_dialog`'s sentence now points at them.
+                       "Calibrator.java", "Convolver.java",
+                       # **A third arrives for a different reason**, and it is the one of
+                       # #545's three that is not a rewrite: `rank_filters`' refusal re-filed
+                       # from `GenericDialog.addSlider` onto `ImagePlus.getRawStatistics`,
+                       # and the new sentence has to say where that method is
+                       # (`ImagePlus.java:1111-1117`) because what makes the refusal
+                       # readable is that it is **six lines over parts the port already
+                       # has** -- `setRoi`, `resetRoi` and one `getStatistics` call. A
+                       # citation whose job is to show how small the gap is, which is a use
+                       # this set has not recorded before.
+                       "ImagePlus.java"}, sources
 
 
 # ---------------------------------------------------------------------------

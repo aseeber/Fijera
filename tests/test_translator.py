@@ -301,8 +301,8 @@ def test_the_trailing_space_is_on_the_other_row_of_the_pair_this_time():
     # And the inverse, one ticket over.
     assert props[196] == 'transform06="Rotate... ",ij.plugin.filter.Rotator'
     assert props[84] == 'selection16="Rotate...",ij.plugin.Selection("rotate")'
-    assert LABEL in translator.MENU_GAPS and SELECTION_LABEL not in translator.MENU_GAPS
-    assert "Rotate... " in rotator.MENU_GAPS
+    assert LABEL in translator.MENU_ROWS and SELECTION_LABEL not in translator.MENU_ROWS
+    assert "Rotate... " in rotator.MENU_ROWS
 
 
 def test_the_dialog_initialises_its_second_slider_from_the_first_ones_static():
@@ -357,47 +357,73 @@ def test_the_overlay_half_reduplicates_the_original_on_every_pass():
 
 
 # --------------------------------------------------------------- the row
-def test_the_row_is_declared_as_a_gap_and_not_as_a_command():
+def test_the_row_is_declared_as_a_command_and_not_as_a_gap():
     """`executer._register_module`'s invariant: no module declares a label in both."""
-    assert not hasattr(translator, "MENU_ROWS")
-    assert not hasattr(translator, "MENU_COMMAND")
-    assert translator.MENU_GAPS[LABEL] is generic_dialog.GenericDialog.SLIDER_ABSENT
+    assert not hasattr(translator, "MENU_GAPS")
+    assert translator.MENU_ROWS == {LABEL: ""}
+    assert translator.MENU_COMMAND is translator.Translator
+    assert translator.BUILT_LABELS == (LABEL,)
 
 
-def test_the_row_refuses_by_naming_the_mechanism():
-    """**Two counts, and #431's comment reported the smaller as the larger.**
+def test_the_five_labels_that_waited_on_the_slider_went_three_ways():
+    """**Two counts, and #431's comment reported the smaller as the larger.** Both are zero
+    now, and *how* they got there is what this asserts.
 
-    **Five** labels wait on `GenericDialog.addSlider` since
-    [#355](https://github.com/aseeber/PyFiji/issues/355) and **three** of them share this
-    object; the other two, `Gamma...` and `Remove Outliers...`, name `addSlider` in sentences
-    of their own. Asserted as sets rather than as an ordinal, which is the shape that would
-    have caught the comment `generic_dialog.py` now corrects — and which is why adding the
-    fifth label cost this test one string and no arithmetic.
+    Five labels waited on `GenericDialog.addSlider`;
+    [#545](https://github.com/aseeber/PyFiji/issues/545) built it and they went **three**
+    ways, not one:
+
+    * three run — this row, `Rotate... ` and `Make Circular Selection...`, the three whose
+      sentence was `SLIDER_ABSENT` itself;
+    * `Gamma...` re-filed onto `ImageProcessor.gamma`, because `ImageMath.java:105` is
+      `ip.gamma(gammaValue)` and that arm is a named absence in two processors — the old
+      sentence asserted it *"computes"*, which was the half nothing graded;
+    * `Remove Outliers...` re-filed onto `ij.process.ImageStatistics`, which its own
+      sentence had named in a subordinate clause while calling the slider the mechanism.
+
+    **The shared-object set and the mechanism set were two counts for a reason, and the
+    reason turns out to be the finding.** A label on the dialog class's own sentence was a
+    label whose only obstacle was the dialog; a label with a sentence of its own had room
+    to be stopped by something else, and both of them were. Asserted as sets rather than
+    ordinals, which is the shape #447 introduced and the shape that makes this readable.
     """
     import command_survey as cs
 
-    assert executer.MECHANISM_GAPS.get(LABEL) is not None
-    assert "addSlider" in translator.MENU_GAPS[LABEL]
-    assert "java.awt.Scrollbar" in translator.MENU_GAPS[LABEL]
-    sharing = {label for label, sentence in executer.MECHANISM_GAPS.items()
-               if sentence is generic_dialog.GenericDialog.SLIDER_ABSENT}
-    assert sharing == {"Rotate... ", "Make Circular Selection...", LABEL}
-    on_the_mechanism = {label for label, sentence in cs.live_refusals().items()
-                        if cs.mechanism_named(sentence) == "GenericDialog.addSlider"}
-    assert on_the_mechanism == {"Gamma...", "Remove Outliers...", "Rotate... ",
-                                "Make Circular Selection...", LABEL}
-    assert sharing < on_the_mechanism
+    live = cs.live_refusals()
+    for ran in ("Rotate... ", "Make Circular Selection...", LABEL):
+        assert ran not in live, ran
+    assert cs.mechanism_named(live["Gamma..."]) == "ImageProcessor.gamma"
+    assert cs.mechanism_named(live["Remove Outliers..."]) == "ImagePlus.getRawStatistics"
+    assert not [n for n, _p in cs.MECHANISM_NAMES if n == "GenericDialog.addSlider"]
 
 
-def test_the_dialog_stops_at_the_first_slider_and_not_before_it():
+def test_the_dialog_builds_both_sliders_and_the_second_reads_the_firsts_static():
+    """~~*"stops at the first slider"*~~ — `:48` to `:56` all run since #545.
+
+    The macro arm is driven, so `show_dialog` returns before `layout` wants a measurer
+    (`GenericDialog.java:1509-1512`), and what is asserted is the pair of nested panels
+    rather than a raise. `:50`'s `xOffset` on a `Y offset:` label is ij1's own defect and
+    the two fields open on the same text because of it.
+    """
+    from pyfiji.ij1 import macro
+
     imp = _image()
     t = translator.Translator()
     assert t.setup("", imp) == t.flags
-    with pytest.raises(shortfall.NotTranscribed, match="addSlider"):
+    macro.set_options("x=0 y=0")
+    try:
         t.show_dialog(imp, LABEL, None)
+    finally:
+        macro.set_options(None)
     assert t.gd is not None                      # `:48` ran
     assert t.pfr is None                         # `:44`, with the runner absent
-    assert t.previewing is False                 # `:56` is below the raise
+    assert t.previewing is False                 # `:56` ran and left it false
+
+    panels = [c for c in t.gd.cells if c.kind == "Panel" and c.bag]
+    assert len(panels) == 2, "two sliders, two nested GridBagLayouts"
+    assert [p.gridy for p in panels] == sorted({p.gridy for p in panels}), "rows of their own"
+    first, second = (p.children[1].text for p in panels)
+    assert first == second, "`:50` passes xOffset to the Y field -- ij1's defect"
 
 
 def test_setup_has_no_done_arm_and_reads_exactly_one_field(reference):

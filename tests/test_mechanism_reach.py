@@ -327,7 +327,28 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          #
                          # Its sibling from the same ticket is the control and is not here:
                          # `ij.io.DirectoryChooser`'s constructor has five callers in ij1.
-                         "the JVM's own property table"), (
+                         "the JVM's own property table",
+                         # **[#545](https://github.com/aseeber/PyFiji/issues/545)'s one**,
+                         # and it is this tuple's first arrival caused by a *different*
+                         # mechanism being paid. `GenericDialog.addSlider` was broad — five
+                         # labels — and building it revealed that two of the five had been
+                         # resting on second obstacles nothing had named. One of those,
+                         # `ImageProcessor.gamma`, has a single call site in the whole tree
+                         # (`ImageMath.java:105`) and so reaches one row.
+                         #
+                         # The two entries above found narrow names *inside* a broad one, by
+                         # paying the thing in front. This one found a narrow name **behind**
+                         # a broad one that had never been in front of it at all: `addSlider`
+                         # was simply the obstacle a walk could see, and `Gamma...`'s real
+                         # one was three modules away. So the shape is not a decomposition
+                         # like #482's and #493's — it is a misattribution corrected, and it
+                         # is the first arrival here that says the *queue* was wrong rather
+                         # than coarse.
+                         #
+                         # Its sibling from the same ticket, `ij.process.ImageStatistics`, is
+                         # the control and stays broad: `getStatistics` is reached from most
+                         # of `ij.plugin.filter`.
+                         "ImageProcessor.gamma"), (
         "this test's premise; re-read the pin before editing")
 
     monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.macro.Interpreter",))
@@ -851,16 +872,38 @@ def _seal_the_witness_away(monkeypatch):
     until [#501](https://github.com/aseeber/PyFiji/issues/501) built `ImageWindow.close`,
     `File ▸ Close All` ran, and the pair retired the way its own clause had predicted.
 
-    `ij.plugin.CircularRoiMaker.showDialog` is the fourth host and the first chosen with the
-    test below in hand: `port_barrier` calls it `refuses`,
-    `Process ▸ FFT ▸ Make Circular Selection...` runs *through* it to
-    `GenericDialog.addSlider`, one hop past — and that row is a **live refusal naming that
+    `ij.plugin.CircularRoiMaker.showDialog` was the fourth host and the first chosen with the
+    test below in hand: `port_barrier` called it `refuses`,
+    `Process ▸ FFT ▸ Make Circular Selection...` ran *through* it to
+    `GenericDialog.addSlider`, one hop past — and that row was a **live refusal naming that
     very mechanism**, which is what makes the two readings converge on one plant. `Add
     Selection...` satisfied everything else and not that, and `SEALED_KEEPS`' own note records
-    it as the fourth rejection reason. One hop, as every version of this plant has been.
+    it as the fourth rejection reason.
+
+    `ij.plugin.Hotkeys.removeHotkey` is the **fifth**, and
+    [#545](https://github.com/aseeber/PyFiji/issues/545) is the first move of this plant
+    caused by the host's row being *built* rather than by the host's refusal being paid.
+    `Make Circular Selection...` runs now, so it is no longer a live refusal and the
+    convergence it supplied is gone, while `CircularRoiMaker.showDialog` is as unbuilt as it
+    ever was. The four hosts before it stopped qualifying because the *method* became built;
+    this one stopped qualifying because the *row* did, which is a distinction no earlier move
+    in this docstring had to draw.
+
+    **`Remove Outliers...` on `ij.process.ImageStatistics` was the obvious successor and it
+    does not work**, which is worth a sentence because it looks like it should. It is a live
+    refusal naming its own mechanism — the convergence this plant is built on — but its
+    witness is `RankFilters.showDialog > ImagePlus.getRawStatistics:129`, **one hop**, and
+    this function seals the node one hop *before* the site. When the row's entry point is
+    that node there is nothing in between: the walk starts there whatever `barrier` says, and
+    the sealed reading keeps the witness. Four hosts in a row had a middle by accident and
+    `SEALED_KEEPS`' note never said the plant needed one; it does now.
+
+    `Remove Shortcut...` is the row, `Menus.uninstallPlugin` the mechanism, and the witness
+    is `Hotkeys.run > Hotkeys.removeHotkey:21 > Menus.uninstallPlugin:117` — so the plant is
+    on `removeHotkey`, one hop, as every version of this has been.
     """
     real = mr.barrier
-    hop = ("ij.plugin.CircularRoiMaker", "showDialog")
+    hop = ("ij.plugin.Hotkeys", "removeHotkey")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
 
 
@@ -891,7 +934,13 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     _seal_the_witness_away(monkeypatch)
     found = mr.findings(tree)[0]
     assert _tags(found) == {"sealed-keeps", "second-reading"}, found
-    assert any("Make Circular Selection... -> GenericDialog." + "addSlider" in line
+    # The second reading names the row it derived the complaint from, and it is **not**
+    # `SEALED_KEEPS`' row — which is the whole point of the pair. Asserted as the plant's
+    # own row rather than a literal, so this line moves with `_seal_the_witness_away` and
+    # not with the queue: #545 moved the plant and the old literal
+    # (`Make Circular Selection... -> GenericDialog.addSlider`) named a row that now runs
+    # and a mechanism that no longer exists, so it was asserting a fact about history.
+    assert any("Remove Shortcut... -> Menus." + "uninstallPlugin" in line
                for line in found), found
 
 

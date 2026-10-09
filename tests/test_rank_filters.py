@@ -427,20 +427,39 @@ def test_nine_rows_are_registered_and_run_and_the_tenth_names_its_mechanism():
     assert rf.SETUP_FLAGS == 0x1000000 | 31 | 64
 
 
-def test_the_one_refusal_names_a_mechanism_that_was_already_declared():
-    """Ten rows, **zero** new mechanism names — which no ticket in this queue has managed.
+def test_the_one_refusal_re_filed_onto_the_obstacle_that_was_always_behind_it():
+    """~~*"Ten rows, zero new mechanism names — which no ticket in this queue has
+    managed."*~~ — true when #307 declared `GenericDialog.addSlider`, and
+    [#545](https://github.com/aseeber/PyFiji/issues/545) is where the bill arrived.
 
-    `Process ▸ Math ▸ Gamma...` declared `GenericDialog.addSlider` for #307, and
-    `Remove Outliers...` wants the same widget twice. The assertion is over the sentence
-    rather than over `MECHANISM_NAMES`, because `command_survey`'s own clause is what
-    checks the vocabulary and a second copy here would only ever agree with it.
+    **The old sentence named the slider and already contained the real answer**, in a
+    subordinate clause: *"the row also wants an ij.process.ImageStatistics nothing in ij1/
+    builds; the slider is named because it is the one a walk of ij1's classes can find."*
+    #545 built the slider, that reason expired, and what the row actually stops at came
+    forward. `:127`'s radius slider lays out now; `:132` cannot be given its range, because
+    its upper bound is `imp.getRawStatistics().stdDev` at `:128-131`.
+
+    So the rule this test used to illustrate — *name the obstacle a walk can find* — is
+    the rule that cost two vocabulary entries when the found obstacle was paid. It is
+    still the right rule (#290: a name with no site is a mechanism the ranking is blind
+    to), and the thing to carry is that it makes a label's queue entry an **upper bound**
+    on what paying that entry frees. Asserted over the sentence rather than over
+    `MECHANISM_NAMES`, because `command_survey`'s own clause checks the vocabulary and a
+    second copy here would only ever agree with it.
     """
     with pytest.raises(NotTranscribed) as caught:
         rf._refuse("outliers")
     message = str(caught.value)
-    assert message.startswith("PyFiji has no GenericDialog.addSlider")
-    assert "RankFilters.java:127" in message and ":132" in message
-    assert "getRawStatistics" in message, "the second absence is named and not the name"
+    assert message.startswith("PyFiji has no ImagePlus.getRawStatistics")
+    assert "RankFilters.java:128-131" in message and ":132" in message
+    assert "ImagePlus.java:1111-1117" in message, "where the six lines are"
+    assert "built since #545" in message, "the slider is named as paid, not as the obstacle"
+    # **The name is the door and not the class**, which is #545's own correction: the first
+    # draft said `ij.process.ImageStatistics` and `claim_audit --check` refuted it in one
+    # line, because `ij1/image_statistics.py` transcribes that class whole. Asserted in both
+    # directions so a future rewrite cannot drift back to naming something built.
+    assert "ij.process.ImageStatistics" not in message
+    assert "ImageStatistics.getStatistics" in message, "the call, named as present"
 
     filt = rf.RankFilters()
     assert filt.setup("outliers", None) == rf.SETUP_FLAGS

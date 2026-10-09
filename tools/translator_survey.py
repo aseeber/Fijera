@@ -34,9 +34,11 @@ oracle and its header is the account of what each group is for.
 
 TWO GATES AND THEY ARE DIFFERENT ABSENCES
 =========================================
-`rotator_survey` had one: every cell PyFiji could not answer was waiting on
-`GenericDialog.addSlider`. This one has two, so `compare` counts them by **name** rather than
-only by group -- the `row` and `setup` groups wait on the scrollbar, and six cells of the
+`rotator_survey` had one: every cell PyFiji could not answer was waiting on this file's own
+unwritten driver. (It was `GenericDialog.addSlider` until #545 built that widget; the gate
+survived the mechanism, which is why it is named for the stub now.) This one has two, so
+`compare` counts them by **name** rather than only by group -- the `row` and `setup` groups
+wait on that driver, and six cells of the
 `overlay` group wait on `Roi.setLocation(double,double)`, which no mechanism queue entry
 covers and `ij1/roi.py` refuses inline. A single `gated` total would have let one absence hide
 inside the other's number.

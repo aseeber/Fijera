@@ -799,7 +799,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: only way to tell a `+6` the landing caused from a `+6` the four commits between this
 #: branch and `main` caused: all twenty-six moved rows were read off
 #: `git show main:docs/wayfinder/mechanism-reach.tsv` and the re-derived file, key by key.
-DIGEST = "759aa839fd015f7524cdb00d32204fe9afa5a3071ecd286c01aecac4af0b7397"
+DIGEST = "6590e0bb3e77f3b04b9038a5bfb111e8a1e5907efd2ebf458577fb8428675565"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1171,12 +1171,40 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.IJ", "setAutoThreshold"),                        # IJ.java:1492
         ("ij.IJ", "setStackThreshold"),                       # IJ.java:1512
     }),
-    # `Process ▸ Math ▸ Gamma...`, [#307](https://github.com/aseeber/PyFiji/issues/307). Both
-    # overloads, because `getGammaValue` calls the five-argument one and every other caller in
-    # ij1 calls the four — a walk seeded on only one of them would read a class that reaches
-    # sliders everywhere as reaching none.
-    "GenericDialog.addSlider": frozenset({
-        ("ij.gui.GenericDialog", "addSlider"),                # GenericDialog.java:869,887
+    # ~~`GenericDialog.addSlider`~~ was here from
+    # [#307](https://github.com/aseeber/PyFiji/issues/307) until
+    # [#545](https://github.com/aseeber/PyFiji/issues/545) built the method. Its site was
+    # `("ij.gui.GenericDialog", "addSlider")`, and the comment beside it was right about why
+    # one key covers three overloads and silent about what that key could not say — the same
+    # coarseness #548 recorded for `("ij.gui.ShapeRoi", "<init>")`, here on an arity rather
+    # than a parameter type, and here it costs nothing because all three overloads landed.
+    #
+    # **The two entries below are what the retirement bought**, and they are `SITES` seeing
+    # something `MECHANISM_NAMES` could not: both are the obstacle a label was *actually*
+    # stopped at while its sentence named the slider. Each is a real ij1 method with a node
+    # in the graph, so neither has the growth pass's no-site problem.
+    #
+    # `Process ▸ Math ▸ Gamma...`. `ImageProcessor.gamma` (`:2193`) is a one-line
+    # `process(GAMMA, value)`, so the site that matters is `process` — but `process` is
+    # package-private and per-subclass, and a walk seeded on four `process` nodes would read
+    # every arithmetic row in the tree as waiting on gamma. Seeded on `gamma` alone, which is
+    # the public door and the only one `ImageMath.java:105` opens.
+    "ImageProcessor.gamma": frozenset({
+        ("ij.process.ImageProcessor", "gamma"),               # ImageProcessor.java:2193
+    }),
+    # `Process ▸ Noise ▸ Remove Outliers...`. **One site, and the first draft had two.**
+    # It was keyed on `ij.process.ImageStatistics` with `getStatistics` beside this node,
+    # until `claim_audit --check` pointed out that `ij1/image_statistics.py` transcribes
+    # that class whole — so the second site named something built and the key named a
+    # mechanism that is not absent. The door is what is missing: `ImagePlus.java:1111-1117`,
+    # six lines over parts the port already has.
+    #
+    # Seeding on `getStatistics` would also have been the `addPanel` over-reporting problem
+    # at ten times the width, since most of `ij.plugin.filter` reaches it — a mechanism's
+    # site set wants the narrowest node that *is* the absence, and here the narrow node and
+    # the correct one turned out to be the same node for the same reason.
+    "ImagePlus.getRawStatistics": frozenset({
+        ("ij.ImagePlus", "getRawStatistics"),                 # ImagePlus.java:1111
     }),
     # ~~`a processor-level threshold`~~ (`Process ▸ Math ▸ NaN Background`, #307) was here
     # until [#518](https://github.com/aseeber/PyFiji/issues/518) **refuted** it. Its sites
@@ -2005,7 +2033,28 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # and from four other ij1 callers. A third mechanism was declared and withdrawn
           # inside the same ticket — see `SITES` on `AVI_Reader.openAndReadHeader` — so
           # #500 is one narrow and one broad, not the one-in-three its first draft had.
-          "the JVM's own property table")
+          "the JVM's own property table",
+          # [#545](https://github.com/aseeber/PyFiji/issues/545)'s one, and it is this
+          # tuple's first member that arrived **because a different mechanism was paid**.
+          # `GenericDialog.addSlider` was broad — five labels, and a site every dialog in
+          # the tree can reach — and when it was built, two of its five labels turned out
+          # to have been resting on second obstacles that nothing had named. One of them,
+          # `ImageProcessor.gamma`, reaches exactly one row.
+          #
+          # **So *"a broad mechanism is often a narrow one wearing the name of the thing in
+          # front of it"* has a third instance and a new shape.** #482's and #493's were a
+          # chooser and a window in front of narrow things, found by *paying the front
+          # thing*. This one was found by paying the front thing too — but the narrow thing
+          # behind it was never a sibling of the broad one, it was a **different row's**
+          # obstacle that the broad name had been standing in front of by accident. The
+          # first two were decompositions; this is a misattribution corrected.
+          #
+          # Narrow by the symbol grep `drawColorBar`'s kind: `grep -rn "\.gamma(" ij/`
+          # answers with `ImageMath.java:105` and the declaration at
+          # `ImageProcessor.java:2193`, so `guarded` rules out every row but `Gamma...`.
+          # Its sibling from the same ticket, `ImagePlus.getRawStatistics`, is **not**
+          # here and is the control: that getter has callers all over `ij.plugin.filter`.
+          "ImageProcessor.gamma")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from
@@ -2188,9 +2237,42 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: single hop before the site — that last condition being what lets the fixture plant one node
 #: rather than two, which is why `Close` was rejected in the first place. The unconstrained
 #: probe finds 390, so the *"eleven other candidates"* the line above records was a narrower
-#: query and not a count of what exists. The clause retires when `GenericDialog.addSlider` is
-#: built or when `CircularRoiMaker.showDialog`'s refusals are paid.
-SEALED_KEEPS = ("Make Circular Selection...", "GenericDialog.addSlider")
+#: query and not a count of what exists.
+#:
+#: ~~*"The clause retires when `GenericDialog.addSlider` is built or when
+#: `CircularRoiMaker.showDialog`'s refusals are paid."*~~ —
+#: [#545](https://github.com/aseeber/PyFiji/issues/545) did **both at once**, and the clause
+#: did **not** retire: it was re-homed, which the note had not allowed for. The pin's value
+#: is that two independent readings — the queue's and the walk's — converge on one row, and
+#: that property belongs to no particular row. `Remove Outliers...` has it today for exactly
+#: the reason `Make Circular Selection...` had it before: it is a live refusal whose
+#: `mechanism_named` is the pinned mechanism and whose witness survives the boundary.
+#:
+#: **So the retirement condition was written one level too specific**, and the general form
+#: is the one to carry: this clause retires when no live refusal's row reaches its own
+#: mechanism through a witness the seal preserves **by two hops or more** — which is a
+#: property of the queue being empty, not of any entry in it.
+#:
+#: The *"or more"* is #545's own correction and it cost a re-pin. `Remove Outliers...` on
+#: `ImagePlus.getRawStatistics` was the obvious successor — a live refusal naming its own
+#: mechanism, exactly the convergence this pin is for — and it is **unusable**, because its
+#: witness is `RankFilters.showDialog > ImagePlus.getRawStatistics:129`, a **single hop**.
+#: `tests/test_mechanism_reach.py`'s plant seals the node one hop before the site, and when
+#: the row's entry point *is* that node there is nothing between the two to plant on: the
+#: walk starts there regardless and the sealed reading keeps the witness. So the pin needs a
+#: property the four earlier hosts all had by accident and no note had ever stated — **a
+#: witness long enough to have a middle.**
+#:
+#: `Remove Shortcut...` on `Menus.uninstallPlugin` is the fifth host, chosen from **12**
+#: pairs an exhaustive probe found under the full shape (every live refusal whose row
+#: reaches its own declared mechanism, witness of two hops or more, sealed and unsealed
+#: identical, the hop before the site not already a barrier, and planting a barrier there
+#: deleting the sealed witness). Its witness is
+#: `Hotkeys.run > Hotkeys.removeHotkey:21 > Menus.uninstallPlugin:117`, and the mechanism is
+#: one of `NARROW`'s oldest members — one call site in the whole tree — so the plant has
+#: nowhere to route around to. The probe is `build/`-scratch rather than committed, and the
+#: 12 is a measurement of *today's* queue: it was 8 at #193 and 390 unconstrained.
+SEALED_KEEPS = ("Remove Shortcut...", "Menus.uninstallPlugin")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob

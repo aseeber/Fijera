@@ -342,6 +342,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import fractal_box_counter, line_graph_analyzer, unsharp_mask
     from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
     from pyfiji.ij1 import image_properties, particle_analyzer, printer
+    from pyfiji.ij1 import rotator, translator
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -434,7 +435,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         fft_filter.MENU_ROWS) | set(line_graph_analyzer.MENU_ROWS) | set(
         writer.MENU_ROWS) | set(roi_writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
         avi_writer.MENU_ROWS) | set(printer.MENU_ROWS) | set(
-        particle_analyzer.MENU_ROWS) | set(image_properties.MENU_ROWS), (
+        particle_analyzer.MENU_ROWS) | set(image_properties.MENU_ROWS) | set(
+        rotator.MENU_ROWS) | set(translator.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -469,7 +471,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "nothing about this class moved except which of executer's two tables holds its "
         "label. What the runner buys it is the type gate and one call, and the two filters "
         "whose flag word #525 *did* fix -- ScaleDialog and Calibrator -- are not here, "
-        "because both rows still refuse inside their dialogs")
+        "because both rows still refuse inside their dialogs, and #545's two -- Rotate... and Translate..., the first rows here that arrive because a *peer was measured*: both classes have been transcribed whole since #431 and #447 with setup returning its flag word all along, and what moved is a 50x17 Scrollbar in docs/wayfinder/awt-peer-metrics.tsv three files away. #525's Properties... is the nearest precedent -- a widget landing rather than a transcription -- and the difference is that addToSameRow was ten statements of GenericDialog's own arithmetic while this was a jjs run nobody had made. Make Circular Selection... landed on the same commit and is NOT here, because ij.plugin.CircularRoiMaker is a PlugIn and not a PlugInFilter, which is what this partition is for")
     # **[#502](https://github.com/aseeber/PyFiji/issues/502)'s two are the first here that
     # `is_filter` was always right about and nobody could ask.** `Printer` and
     # `ParticleAnalyzer` have had `setup` methods in this tree since #308 and #301; what kept
@@ -710,10 +712,21 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # `NeedsMechanism`, so a fixed flag word moved this count by nothing — which is the shape
     # of a defect that the queue cannot see, and `tests/test_plugin_filter_flags.py` is where
     # it is now visible.
-    assert len(filters) == 90
-    # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
-    # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
-    # reaches the runner at all.
+    #
+    # **90 -> 92 with [#545](https://github.com/aseeber/PyFiji/issues/545)**, and the two are
+    # `Rotate... ` and `Translate...`. Like `Properties...` above, neither class moved: both
+    # have been transcribed whole under a refusal since #431 and #447, both `setup`s have
+    # returned their real flag word all along, and what changed is which of `executer`'s two
+    # tables holds the label. Unlike `Properties...`, the thing that moved it was not a
+    # widget this module could have built — it was a **measurement**, one `jjs` run that put
+    # a `java.awt.Scrollbar` in `docs/wayfinder/awt-peer-metrics.tsv` for the first time.
+    assert len(filters) == 92
+    # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
+    # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
+    # reaches the runner at all. `image_math`'s and `rank_filters`' tables are the two #545
+    # re-filed rather than emptied — `Gamma...` onto `ImageProcessor.gamma` and
+    # `Remove Outliers...` onto `ImagePlus.getRawStatistics` — so both are still non-empty
+    # and this assertion still has something to say.
     assert set(image_math.MENU_GAPS).isdisjoint(filters)
     assert set(rank_filters.MENU_GAPS).isdisjoint(filters)
     assert set(analyzer.MENU_GAPS).isdisjoint(filters)

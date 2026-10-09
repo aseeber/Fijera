@@ -1314,3 +1314,288 @@ def test_an_empty_message_is_a_spacer_with_no_leading_gap():
     assert d.add_message("").insets == (0, 20, 0, 0)
     assert d.add_message("drag and drop target",
                          ("SansSerif", 10)).insets == (10, 20, 0, 0)
+
+
+# ------------------------------------------- the Scrollbar, TextArea and nested panel (#545)
+#
+# Every assertion below is read **off `docs/wayfinder/awt-peer-metrics.tsv`** rather than
+# written out, for `_peer_rows`' reason one level up: a peer row is the only evidence here
+# that is not this repository agreeing with itself, and a number copied out of it into a
+# test is the same number copied twice. The `SliderPanel` rows are `panel.doLayout()`'s own
+# answer under the bundled JRE, so what these tests ask is whether `arrange_grid` is a
+# `GridBagLayout`.
+
+
+def _peer(kind, detail):
+    """The one row with this `kind` and `detail`, or an `AssertionError` naming both.
+
+    Looked up rather than indexed, because the sweep appends and a positional read would
+    silently follow the wrong row the next time somebody adds a section.
+    """
+    hits = [r for r in _peer_rows() if r["kind"] == kind and r["detail"] == detail]
+    assert len(hits) == 1, (kind, detail, len(hits))
+    return hits[0]
+
+
+def test_the_peer_sweep_grew_three_sections_and_kept_the_190_rows_it_had():
+    """The control for the whole ticket, and the reason the new rows were **appended**.
+
+    [#545](https://github.com/aseeber/PyFiji/issues/545) re-ran `tools/awt_dialog_peers.js`
+    about 500 tickets after #37 wrote it, on the same desktop and the same bundled JRE, and
+    the first 190 rows came back **byte for byte** -- `git diff --numstat` read `89 0`. That
+    is the only available evidence that the font, the theme and the Windows build this
+    project's whole dialog model rests on have not moved underneath it, and it is worth more
+    than any single new row.
+
+    Asserted as a shape rather than as the diff itself, which only a working tree can see:
+    the counts the older test above pins are unchanged, and the three new kinds are here.
+    """
+    peers = _peer_rows()
+    assert len([r for r in peers if r["kind"] == "Label"]) == 15
+    assert len([r for r in peers if r["kind"] == "TextField"]) == 15
+    assert len([r for r in peers if r["kind"] == "Scrollbar"]) == 18
+    assert len([r for r in peers if r["kind"] == "TextArea"]) == 32
+    assert len([r for r in peers if r["kind"] == "SliderPanel"]) == 33
+    assert len([r for r in peers if r["kind"] == "PlainPanel"]) == 6
+
+
+def test_a_horizontal_scrollbar_is_one_size_whatever_you_do_to_it():
+    """`scrollbar_size`, and the sweep is the assertion rather than the illustration.
+
+    Eleven `Scrollbar` rows move the value, the visible amount and both ends of the range --
+    including the five menu rows' own numbers, a range of 1 and a range of 100,000 -- and
+    seven more move the font from 10 px to 16. **All eighteen horizontal ones are `50 x 17`**,
+    which is what makes this a constant rather than `PEER_TEXTFIELD_PAD`'s kind of rule.
+
+    The vertical row is the control: `17 x 50`, the same two numbers transposed, which says
+    the peer is reading one Windows system metric and not computing anything.
+    """
+    horizontal = [r for r in _peer_rows()
+                  if r["kind"] == "Scrollbar" and not r["detail"].startswith("VERTICAL")]
+    assert len(horizontal) == 17
+    assert {(int(r["prefW"]), int(r["prefH"])) for r in horizontal} == {(50, 17)}
+    assert gd.scrollbar_size() == (50, 17)
+    assert gd.scrollbar_size() == (gd.PEER_SCROLLBAR_LONG, gd.PEER_SCROLLBAR_THICK)
+
+    vertical = _peer("Scrollbar", "VERTICAL value=0 visible=1 min=0 max=100")
+    assert (int(vertical["prefW"]), int(vertical["prefH"])) == (17, 50)
+    assert gd.scrollbar_size(horizontal=False) == (17, 50)
+
+
+def test_a_text_area_is_sized_by_its_column_count_and_not_by_its_contents():
+    """`text_area_size`, against every `TextArea` row the sweep took.
+
+    Three findings are asserted here and none of them is a reading of `:828-858`:
+
+    * the **scrollbars argument does nothing to the size** -- `SCROLLBARS_NONE`, `_BOTH`,
+      `_VERTICAL_ONLY` and `_HORIZONTAL_ONLY` are one number at `(20, 14)`, so `:832-839`'s
+      suffix-on-the-content trick cannot change a dialog's width;
+    * the **content does nothing either**, exactly as a `TextField`'s does not;
+    * both axes are `n * per + 20`, with the *same* pad on each.
+    """
+    none = _peer("TextArea", "rows=20 columns=14 SCROLLBARS_NONE  (Calibrator.java:98)")
+    assert (int(none["prefW"]), int(none["prefH"])) == (132, 340)
+    for bars in ("BOTH", "VERTICAL_ONLY", "HORIZONTAL_ONLY"):
+        row = _peer("TextArea", "rows=20 columns=14 SCROLLBARS_" + bars)
+        assert (int(row["prefW"]), int(row["prefH"])) == (132, 340), bars
+    for text in ('text="WWWWWWWWWWWWWWWWWWWW"', "text=20 lines"):
+        row = _peer("TextArea", "rows=20 columns=14 SCROLLBARS_NONE " + text)
+        assert (int(row["prefW"]), int(row["prefH"])) == (132, 340), text
+
+    # the two sweeps, each against the function
+    for cols in range(1, 7):
+        row = _peer("TextArea", f"sweep rows=20 columns={cols} SCROLLBARS_NONE")
+        assert gd.text_area_size(20, cols) == (int(row["prefW"]), int(row["prefH"]))
+    for rows in range(1, 7):
+        row = _peer("TextArea", f"sweep rows={rows} columns=14 SCROLLBARS_NONE")
+        assert gd.text_area_size(rows, 14) == (int(row["prefW"]), int(row["prefH"]))
+    # and the font sweep, which is why the two tables are tables
+    for px in range(10, 17):
+        row = _peer("TextArea",
+                    f"sweep rows=20 columns=14 SCROLLBARS_NONE SansSerif px={px}")
+        assert gd.text_area_size(20, 14, ("SansSerif", px)) == (int(row["prefW"]),
+                                                                int(row["prefH"]))
+    # off the end of the swept range is a refusal and not an interpolation
+    with pytest.raises(gd.NotTranscribed):
+        gd.text_area_size(20, 14, ("SansSerif", 17))
+
+
+def test_a_plain_panels_vgap_lands_at_both_ends_the_way_its_hgap_does():
+    """`panel_size`'s new third term, and the row that refutes the old docstring.
+
+    `addTextAreas` wraps its areas in a bare `new Panel()` (`:830`), whose layout is
+    `FlowLayout(CENTER, 5, 5)` -- **vgap 5**, where all three panels `panel_size` was written
+    for pass 0. The same OK+Cancel pair is `111 x 23` under the committed
+    `FlowLayout(CENTER,5,0)` row and `111 x 33` under the default: same width, ten pixels
+    taller, which is the gap at both ends.
+
+    Asserted against both rows at once, because the claim is a *difference* between two
+    panels holding identical children and either one alone would be a number.
+    """
+    flat = _peer("Panel", "FlowLayout(CENTER,5,0) OK+Cancel")
+    plain = _peer("PlainPanel", "new Panel() + OK + Cancel  (default FlowLayout, vgap 5)")
+    assert int(flat["prefW"]) == int(plain["prefW"]) == 111
+    assert int(flat["prefH"]) == 23 and int(plain["prefH"]) == 33
+
+    kids = [(43, 23), (53, 23)]
+    assert gd.panel_size(kids, 5) == (111, 23)
+    assert gd.panel_size(kids, 5, 5) == (111, 33)
+    # and the two text-area panels the next ticket will want
+    one = _peer("PlainPanel", "new Panel() + one TextArea(20,14)")
+    assert gd.panel_size([gd.text_area_size(20, 14)], 5, 5) == (int(one["prefW"]),
+                                                                int(one["prefH"]))
+    two = _peer("PlainPanel", "new Panel() + two TextArea(20,14)  (Calibrator.java:98)")
+    assert gd.panel_size([gd.text_area_size(20, 14)] * 2, 5, 5) == (int(two["prefW"]),
+                                                                    int(two["prefH"]))
+
+
+#: `(label, min, max, default, step)` for each of the five `addSlider` calls a menu row
+#: makes, with the `detail` its `SliderPanel` rows carry. The `CircularRoiMaker` entry is
+#: the four-argument overload (`step=None`); `RankFilters`' is the radius slider at `:127`,
+#: whose row still refuses on `ImagePlus.getRawStatistics` at the *second* one.
+SLIDER_ROWS = (
+    ("Angle:", -90, 90, 15.0, 0.1, 'Rotate... Angle: columns=3 text="15.00"'),
+    ("X offset:", -100, 100, 0.0, 0.1, 'Translate... X offset: columns=3 text="0.0"'),
+    ("Value:", 0.0, 5.0, 1.0, 0.02, 'Gamma... Value: columns=2 text="1.00"'),
+    ("Radius:", 0, 32, 16.0, None,
+     'Make Circular Selection... Radius: columns=2 text="16"'),
+    ("Radius:", 0.5, 25, 2.0, 0.5, 'Remove Outliers... Radius: columns=2 text="2.0"'),
+)
+
+
+def test_the_slider_panel_reproduces_the_peers_own_layout_for_all_five_callers():
+    """**The ticket's whole claim, and it is graded rather than argued.**
+
+    `tools/awt_dialog_peers.js` builds `addSlider`'s panel constraint for constraint
+    (`:1002-1016`), parents it into a packed `Frame`, calls `panel.doLayout()` and writes
+    down what AWT did. This asserts that `arrange_grid` produces the same three rectangles
+    for every one of the five callers -- the panel's preferred size, the scrollbar's bounds
+    and the field's bounds, `x`, `y`, `w` and `h`.
+
+    What makes it a real test of the **engine** rather than of five numbers is that the two
+    cells disagree about everything a `GridBagLayout` has to reconcile: the scrollbar is
+    `WEST` with no insets and `ipadx = 85`, the field is `EAST` with `Insets(5,5,0,0)` and
+    none, and the row's height is the field's `23 + 5` while the scrollbar's own is `17`. A
+    layout that dropped `ipadx`, that anchored in the uninset band, or that centred on the
+    wrong height gets a different answer for at least one of the twelve numbers.
+    """
+    for label, lo, hi, default, step, detail in SLIDER_ROWS:
+        panel_row = _peer("SliderPanel", detail + " (panel preferred)")
+        bar_row = _peer("SliderPanel", detail + " (scrollbar bounds x,y,w,h)")
+        field_row = _peer("SliderPanel", detail + " (field bounds x,y,w,h)")
+
+        d = gd.GenericDialog("t", measure)
+        d.add_slider(label, lo, hi, default, step)
+        panel = [c for c in d.cells if c.kind == "Panel"][-1]
+        assert panel.bag is True, label
+        assert panel.preferred_size(measure) == (int(panel_row["prefW"]),
+                                                 int(panel_row["prefH"])), label
+
+        gd.arrange_grid(panel.children, measure)
+        bar, field = panel.children
+        assert (bar.x, bar.y, bar.w, bar.h) == (
+            int(bar_row["prefW"]), int(bar_row["prefH"]),
+            int(bar_row["minW"]), int(bar_row["minH"])), label
+        assert (field.x, field.y, field.w, field.h) == (
+            int(field_row["prefW"]), int(field_row["prefH"]),
+            int(field_row["minW"]), int(field_row["minH"])), label
+
+
+def test_the_column_sweep_makes_the_sliders_panel_width_a_rule():
+    """Six column counts against six measured panels, which is what separates the rule
+    from the five values the test above checks.
+
+    The scrollbar's bounds are identical in all six -- `ipadx` does not care how wide the
+    field is -- and only the panel's width and the field's width move, by exactly the
+    `TextField` peer's 7 px per column.
+    """
+    for cols in range(1, 7):
+        panel_row = _peer("SliderPanel", f"sweep columns={cols} (panel preferred)")
+        field_row = _peer("SliderPanel", f"sweep columns={cols} (field bounds x,y,w,h)")
+        bar = gd.Cell("Scrollbar", gridx=0, gridy=0, gridwidth=1, anchor=gd.WEST,
+                      insets=(0, 0, 0, 0), ipadx=gd.SLIDER_IPADX)
+        field = gd.Cell("TextField", gridx=1, gridy=0, gridwidth=1, anchor=gd.EAST,
+                        insets=(5, 5, 0, 0), text="1", columns=cols)
+        assert gd.arrange_grid([bar, field], measure) == (int(panel_row["prefW"]),
+                                                          int(panel_row["prefH"])), cols
+        assert (field.x, field.w) == (int(field_row["prefW"]),
+                                      int(field_row["minW"])), cols
+        assert (bar.x, bar.w) == (0, gd.PEER_SCROLLBAR_LONG + gd.SLIDER_IPADX), cols
+
+
+def test_ipadx_widens_the_component_and_not_the_gap_around_it():
+    """`ipadx`'s one live value, isolated -- because `arrange_grid` could have added it to
+    the column instead of to the cell and would still lay the five rows out correctly.
+
+    The two are told apart by where the *scrollbar* ends: added to the component it is
+    135 px wide and the field starts at 140; added to the column it would be 50 px wide
+    inside a 135 px band and the field would still start at 140. The measured bounds say
+    135, so the component is what grows -- which is `java.awt.GridBagLayout`'s rule and the
+    reason `Cell.ipadx` is read in `arrange_grid`'s `sizes` pass rather than in `col_w`.
+    """
+    bar = _peer("SliderPanel",
+                'Rotate... Angle: columns=3 text="15.00" (scrollbar bounds x,y,w,h)')
+    assert int(bar["minW"]) == gd.PEER_SCROLLBAR_LONG + gd.SLIDER_IPADX == 135
+
+    plain = gd.Cell("Scrollbar", gridx=0, gridy=0, gridwidth=1, anchor=gd.WEST,
+                    insets=(0, 0, 0, 0))
+    assert plain.preferred_size(measure) == (50, 17), "ipadx is not part of the peer"
+    gd.arrange_grid([plain], measure)
+    assert plain.w == 50
+    padded = gd.Cell("Scrollbar", gridx=0, gridy=0, gridwidth=1, anchor=gd.WEST,
+                     insets=(0, 0, 0, 0), ipadx=gd.SLIDER_IPADX)
+    gd.arrange_grid([padded], measure)
+    assert padded.w == 135
+
+
+def test_slider_columns_is_ij1s_arithmetic_and_the_measured_panels_agree_with_it():
+    """`slider_columns`, `:924-932` and `:983-985`, against the `detail` each measured
+    panel carries.
+
+    The sweep's `detail` column names the column count the oracle built its `TextField`
+    with, and those counts were worked out from ij1's source by hand when the script was
+    written. This asserts the transcription produces the same five -- so the function and
+    the picture cannot drift apart, and a `columns -= 2` dropped on Windows shows up as a
+    14 px error in two of the five panels rather than as nothing.
+    """
+    for label, lo, hi, default, step, detail in SLIDER_ROWS:
+        mn, mx, _d, _scale, digits, text = gd.slider_parameters(label, lo, hi, default,
+                                                                step)
+        assert f"columns={gd.slider_columns(mn, mx, digits)} " in detail, label
+        assert 'text="' + text + '"' in detail, label
+
+    # `minValue<0.0` reads the SCALED minimum (`:926`), which is the one way a caller of the
+    # public overload can be surprised: `Rotate...` passes -90 and the test is on -900.
+    assert gd.slider_columns(-900.0, 900.0, 2) == 3
+    assert gd.slider_columns(0.0, 900.0, 2) == 2, "the sign bit is the whole difference"
+    # the arm with no caller in ij1's tree, transcribed anyway (`:928-929`)
+    assert gd.slider_columns(0.0, 20000.0, 0) == 3, "mv is 5 characters and digits is 0"
+    assert gd.slider_columns(0.0, 900.0, 0) == 2, "mv is 3, so the arm does not fire"
+
+
+def test_a_second_slider_lands_on_a_row_of_its_own():
+    """`Translate...` calls `addSlider` twice (`:49`, `:50`), so it is the first dialog in
+    this tree with two nested `GridBagLayout` panels -- and the thing worth asserting is the
+    bookkeeping between them, not the geometry, which the test above already grades.
+
+    Neither call sets the same-row flag, so `:940`'s `c.gridy++` runs both times and the
+    four cells land on two rows. The `slider_indexes` join is asserted too: it is an index
+    into `number_field`, which is the same as the slider's own index only while no
+    `addNumericField` shares the dialog.
+    """
+    d = gd.GenericDialog("t", measure)
+    d.add_slider("X offset:", -100, 100, 0.0, 0.1)
+    d.add_slider("Y offset:", -100, 100, 0.0, 0.1)
+    rows = sorted({c.gridy for c in d.cells})
+    assert len(rows) == 2, "two sliders, two rows"
+    assert len(d.slider) == len(d.number_field) == 2
+    assert d.slider_indexes == [0, 1]
+    assert d.slider_scales == [10.0, 10.0]
+    assert d.slider_digits == [1, 1]
+
+    # and with a numeric field in front, where the two indexes stop agreeing
+    e = gd.GenericDialog("t", measure)
+    e.add_numeric_field("Count:", 3, 0)
+    e.add_slider("X offset:", -100, 100, 0.0, 0.1)
+    assert len(e.slider) == 1 and len(e.number_field) == 2
+    assert e.slider_indexes == [1], "the join is into number_field, not into slider"

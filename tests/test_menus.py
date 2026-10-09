@@ -5429,7 +5429,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # moved one step and the tree behind it moved a great deal
                                   # -- which is the distinction this arm and the
                                   # `NeedsMechanism` count below it exist to keep apart.
-                                  - len(rotator.MENU_GAPS)
+                                  - len(rotator.MENU_ROWS)
                                   # **`- len(background_subtracter.MENU_ROWS)` as of
                                   # [#411](https://github.com/aseeber/PyFiji/issues/411)**,
                                   # one row off `NotBuilt` and one onto `runs` — and it is
@@ -5612,14 +5612,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # The pair is worth the line because it is the first time
                                   # this arithmetic has carried **two** terms waiting on one
                                   # `NotTranscribed` object: `rotator.MENU_GAPS` and this one
-                                  # are both `generic_dialog.GenericDialog.SLIDER_ABSENT` by
-                                  # identity, so a `Scrollbar` peer would move both of these
-                                  # terms and no other, and `Image > Transform` would go from
-                                  # four rows running to six in one commit.
+                                  # were both `generic_dialog.GenericDialog.SLIDER_ABSENT`
+                                  # by identity, so a `Scrollbar` peer would move both of
+                                  # these terms and no other, and `Image > Transform` would
+                                  # go from four rows running to six in one commit.
                                   #
-                                  # It does not move `- UNBUILT_ARMS`: the module declares no
-                                  # `BUILT_LABELS`, because none of its one label is built.
-                                  - len(translator.MENU_GAPS)
+                                  # **[#545](https://github.com/aseeber/PyFiji/issues/545)
+                                  # measured the peer and the prediction paid out exactly**:
+                                  # both terms swapped `MENU_GAPS` for `MENU_ROWS` with the
+                                  # total unmoved, and `Image > Transform` went four to six.
+                                  # #331's arrangement again, and the first time it has paid
+                                  # on a *pair* of terms predicted together by name.
+                                  - len(translator.MENU_ROWS)
                                   # **`- len(paste_controller.MENU_ROWS)` as of
                                   # [#330](https://github.com/aseeber/PyFiji/issues/330)**,
                                   # one row off `NotBuilt` and onto `runs` — and it is the
@@ -6108,7 +6112,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 48 → 47 still somebody's to
                                   # build, and `Process ▸ FFT` keeps the last ticket its
                                   # submenu key has.
-                                  - len(circular_roi_maker.MENU_GAPS)
+                                  - len(circular_roi_maker.MENU_ROWS)
                                   # **`- len(composite_converter.MENU_ROWS)` as of
                                   # [#357](https://github.com/aseeber/PyFiji/issues/357)**,
                                   # one row off `NotBuilt` and one onto `runs` — and the
@@ -6376,7 +6380,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # what the bare tree ran before any of this, each `+` is a ticket that built something, and
     # a correction is neither. It is its own term so that the day an arm is built it comes off
     # this subtraction and goes onto the additions, which is where a reader can see it.
+    # **[#545](https://github.com/aseeber/PyFiji/issues/545) adds three**, and they are the
+    # first terms on this side whose `len()` is read off a dict that was `MENU_GAPS` on the
+    # commit before. Every `+` here is a ticket that transcribed something and this one did
+    # too — `GenericDialog.add_slider` — but the three modules it moved transcribed nothing
+    # new between them: `Rotator`, `Translator` and `CircularRoiMaker` were built whole
+    # under their refusals, and what arrived was a 50x17 peer measurement three files away.
+    #
+    # **Their `NotBuilt` terms stay subtractions and that is the point.** A `NeedsMechanism`
+    # row and a running row are both "not `NotBuilt`", so the other side of this partition
+    # cannot see the landing at all; only this side moves. The first draft of #545 flipped
+    # the signs over there instead and the running total came out six short — two per row,
+    # which is what a term costs when it is moved rather than added.
     assert counted["runs"] == (RUNNING_ROWS + 10 + len(filters3d.MENU_ROWS)
+                               + len(rotator.MENU_ROWS)
+                               + len(translator.MENU_ROWS)
+                               + len(circular_roi_maker.MENU_ROWS)
                                + len(simple_commands.BUILT_LABELS)
                                # **`+ len(xy_coordinates.MENU_ROWS)` as of
                                # [#516](https://github.com/aseeber/PyFiji/issues/516)**, one
@@ -7951,7 +7970,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: one is three rows deep and both its keys — `Analyze > Tools @ invariant` and
 #: `Image > Overlay @ invariant` — keep two rows each. So the ledger now has its cleanest
 #: statement of what this count is not: it is not a measure of how much a landing moved.
-BACKLOG_GROUPS = 39
+BACKLOG_GROUPS = 37
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9055,7 +9074,7 @@ BACKLOG_GROUPS = 39
 #: So this pin's next move is blocked behind the hardest entry in the vocabulary, and a reader
 #: watching it hold should not read that as this submenu being short of work. Derived by
 #: querying `backlog_rows` in the suite for that key, not inferred from the group count.
-BACKLOG_ROWS = 109
+BACKLOG_ROWS = 106
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10273,8 +10292,8 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: appearing. The attribution to `('class', 'ij.plugin.Grid')` is not an inference: it is the
 #: class-key census falling 24 -> 23 with the submenu census flat, and `Grid` having had
 #: exactly one backlog row.
-TICKETS = 40
-TICKETS_BY_CLASS = 23
+TICKETS = 37
+TICKETS_BY_CLASS = 20
 TICKETS_BY_SUBMENU = 17
 
 
@@ -10763,7 +10782,7 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # one-row class moves this gap when its row's span-only key **survives** it and does not
     # when that key dissolves too — which is the discrimination this subtraction exists for,
     # and #516's entry could not see it, because there the span-only key went with the row.
-    assert TICKETS - len(span_only) == 6, "computed, because writing it down went stale twice"
+    assert TICKETS - len(span_only) == 5, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -10914,7 +10933,7 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # could not: a class can be in `spanning` and still be invisible to the rivals, if the
     # rows it spans with are the same label. There is nothing to re-key when the last row
     # goes, so `spanning` membership on its own has never been the separation condition.
-    assert len(span_only) == 34
+    assert len(span_only) == 32
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -11008,7 +11027,7 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # have reduced a two-class key to one, three left a ticket somebody can take and **two**
     # left a row nobody can — the entry above's *"the count is the only thing they have in
     # common"* holding at five.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 4
+    assert sum(1 for v in owed.values() if len(v) > 1) == 3
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under
@@ -11598,7 +11617,7 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # measurement that says the score cannot tell those apart. The group count holds for the
     # reason `BACKLOG_GROUPS` does: `Edit > Options @ invariant` keeps fourteen rows and
     # `<roipopup> @ invariant` keeps three.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (39, 33)
+    assert score(lambda r: (r["submenu"], r["tier"])) == (37, 33)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -11867,7 +11886,7 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # same event: a spanning class can cost it two keys or one, depending on whether its
     # survivors re-key, and the chosen rule moved by one both times.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (39, 5)
+                 else (r["submenu"], r["tier"])) == (37, 5)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

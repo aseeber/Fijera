@@ -105,8 +105,17 @@ def _clean():
 def drive(imp):
     """`run("")` on the macro arm, the way `command_effects.js` drove every row.
 
-    Returns the plugin instance and the `NotTranscribed` the row refused with. The options
-    string names no key this dialog's one label would match; it does not get that far.
+    Returns `(plugin, refusal_or_None)`. ~~*"Returns the plugin instance and the
+    `NotTranscribed` the row refused with"*~~ — the row **runs** since
+    [#545](https://github.com/aseeber/PyFiji/issues/545), so the refusal is `None` today
+    and the second element is kept rather than dropped for one reason: every caller below
+    binds it, and a helper that changed arity would have turned a readable *"the row no
+    longer refuses"* into five signature errors.
+
+    The options string names no key this dialog's one label would match, which is what
+    makes `getNextNumber` fall back to the field's own `defaultText` (`:1329-1334`) — the
+    string `slider_parameters` computes, and the whole reason that function existed while
+    the widget did not.
     """
     threading.current_thread().name = "Run$_test_circular_roi_maker"
     macro.set_options("pyfiji-suppresses-the-dialog")
@@ -119,7 +128,7 @@ def drive(imp):
     finally:
         window_manager.WindowManager.set_temp_current_image(None)
         macro.set_options(None)
-    raise AssertionError("the row did not refuse at add_slider")
+    return plugin, None
 
 
 # ===========================================================================
@@ -175,63 +184,77 @@ def test_every_cell_of_the_reference_agrees(reference):
 # 2. The row refuses, and the selection it leaves is a running Fiji's
 # ===========================================================================
 
-def test_the_row_is_a_mechanism_gap_on_the_slider_and_the_props_file_keys_it():
-    """`MENU_GAPS` and no `MENU_ROWS` — `executer._register_module`'s invariant."""
+def test_the_row_is_a_command_on_the_built_slider_and_the_props_file_keys_it():
+    """`MENU_ROWS` and no `MENU_GAPS` — `executer._register_module`'s invariant, flipped by
+    [#545](https://github.com/aseeber/PyFiji/issues/545)."""
     props = io.open(PROPS, encoding="utf-8", newline="").read()
     assert 'fft10="Make Circular Selection...",ij.plugin.CircularRoiMaker' in props
-    assert circular_roi_maker.MENU_GAPS == {
-        LABEL: generic_dialog.GenericDialog.SLIDER_ABSENT}
-    assert not hasattr(circular_roi_maker, "MENU_ROWS")
-    assert not hasattr(circular_roi_maker, "MENU_COMMAND")
-    assert executer.COMMANDS[LABEL][0] is executer.NeedsMechanism
-    assert executer.COMMANDS[LABEL][1] is executer.MECHANISM_GAPS[LABEL]
+    assert circular_roi_maker.MENU_ROWS == {LABEL: ""}
+    assert not hasattr(circular_roi_maker, "MENU_GAPS")
+    assert circular_roi_maker.MENU_COMMAND is circular_roi_maker.CircularRoiMaker
+    assert LABEL not in executer.MECHANISM_GAPS
+    assert executer.is_built(circular_roi_maker.CircularRoiMaker, LABEL)
     assert not LABEL.endswith(" "), "IJ_Props.txt:320 spells it without a trailing space"
 
 
-def test_the_sentence_is_shared_and_the_mechanism_is_the_larger_count():
-    """Membership, not an ordinal — #447's correction, applied one row on.
+def test_the_five_labels_on_the_slider_went_three_ways_and_this_is_one_of_the_three():
+    """Membership, not an ordinal — #447's correction, read after the landing.
 
-    **The sentence and the mechanism are two different counts**, and #431 read the smaller
-    as the larger. `SLIDER_ABSENT` is one sentence with three labels; `addSlider` is one
-    mechanism with **five**, because `Process ▸ Math ▸ Gamma...` and
-    `Process ▸ Noise ▸ Remove Outliers...` each name it in a sentence of their own. Both
-    sets are asserted, so a sixth label joining either fails here whichever door it came in
-    by.
+    **The sentence and the mechanism were two different counts**, and #431 read the smaller
+    as the larger. `SLIDER_ABSENT` was one sentence with three labels and `addSlider` one
+    mechanism with five, the extra two naming it in sentences of their own.
+    [#545](https://github.com/aseeber/PyFiji/issues/545) built the method and the two
+    counts came apart *again*, in the direction the distinction predicted: **all three of
+    the sentence's labels run, and neither of the other two does.**
+
+    A label on the dialog class's own sentence had one obstacle and it was the dialog. A
+    label with its own sentence had room to be stopped by something else, and both were —
+    `Gamma...` by `ImageProcessor.gamma` and `Remove Outliers...` by
+    `ij.process.ImageStatistics`. So the two-count distinction was never bookkeeping; it
+    was the queue recording which refusals had been written by the class that owned the
+    widget and which by a caller guessing at its own obstacle.
     """
     import command_survey as cs
 
-    on_sentence = {label for label, sentence in executer.MECHANISM_GAPS.items()
-                   if sentence is generic_dialog.GenericDialog.SLIDER_ABSENT}
-    assert on_sentence == {LABEL, "Rotate... ", "Translate..."}
-    assert rotator.MENU_GAPS["Rotate... "] is \
-        generic_dialog.GenericDialog.SLIDER_ABSENT
-    assert translator.MENU_GAPS["Translate..."] is \
-        generic_dialog.GenericDialog.SLIDER_ABSENT
-    on_mechanism = {label for label, sentence in executer.MECHANISM_GAPS.items()
-                    if cs.mechanism_named(sentence) == "GenericDialog.addSlider"}
-    assert on_mechanism == on_sentence | {"Gamma...", "Remove Outliers..."}
-    assert (len(on_sentence), len(on_mechanism)) == (3, 5)
+    live = cs.live_refusals()
+    for ran in (LABEL, "Rotate... ", "Translate..."):
+        assert ran not in live, ran
+        assert ran not in executer.MECHANISM_GAPS, ran
+    assert {label for label in live
+            if cs.mechanism_named(live[label]) in ("ImageProcessor.gamma",
+                                                   "ImagePlus.getRawStatistics")} == {
+        "Gamma...", "Remove Outliers..."}
+    assert not hasattr(generic_dialog.GenericDialog, "SLIDER_ABSENT")
 
 
-def test_a_click_refuses_before_the_class_is_built():
-    """`MENU_GAPS` takes no class, so `Executer` answers the label and `run` never runs.
+def test_a_click_now_draws_the_roi_the_refusal_used_to_stop_in_front_of():
+    """**The asymmetry this module was built around, closed.**
 
-    The other half of the module's headline: ij1 at this point has already replaced the
-    selection and PyFiji has not, because PyFiji never reached `showDialog`. Asserted on an
-    image that carries a selection, so a port that *did* reach `drawRoi` would lose it here.
+    ij1's `showDialog:36` is an unguarded `drawRoi()` and `:38` is the slider, so a refusal
+    at `:38` landed *between* the two: ij1 threw the user's selection away and PyFiji did
+    not. For 190 tickets this port was **kinder than ij1** on this row, which is a
+    divergence in the user's favour and still a divergence — the module docstring is where
+    it is written up.
+
+    Asserted in the direction that matters: an image carrying a selection has it
+    **replaced** now, which is what `command-effects.tsv:324` recorded a running Fiji
+    doing, and a port that re-introduced the refusal would fail here rather than silently
+    preserve something ij1 destroys.
     """
+    import command_survey as cs
+
     imp = sv._image("a")
     imp.roi = roi_module.Roi(32, 32, 16, 16)
     threading.current_thread().name = "Run$_test_circular_roi_maker"
     macro.set_options("pyfiji-suppresses-the-dialog")
     window_manager.WindowManager.set_temp_current_image(imp)
     try:
-        with pytest.raises(shortfall.NotTranscribed) as caught:
-            executer.run(LABEL)
+        executer.run(LABEL)
     finally:
         window_manager.WindowManager.set_temp_current_image(None)
-    assert "Scrollbar" in str(caught.value)
-    assert imp.roi.bounds_rect() == (32, 32, 16, 16)
+        macro.set_options(None)
+    assert imp.roi.bounds_rect() != (32, 32, 16, 16), "`:36`'s drawRoi ran"
+    assert cs.roi_string(imp.roi) == CELL_A
 
 
 @pytest.mark.parametrize("name,cell", [("a", CELL_A), ("b", CELL_B)])
@@ -240,15 +263,15 @@ def test_the_class_leaves_the_selection_a_running_fiji_recorded(name, cell):
 
     ij1's row draws at `showDialog:36`, refuses nothing, and draws a second time from the
     listener — which under macro options reads the slider's own printed text and therefore
-    the same radius. So the selection at PyFiji's refusal is the selection at ij1's return,
-    and this is the assertion that says the two are the same object description rather than
-    the same idea.
+    the same radius. **Both draws happen here now** (#545), where before the landing only
+    the cell's *value* matched and it matched because PyFiji had stopped before the first
+    one rather than after the second. Same cell, and for the first time the same reason.
     """
     import command_survey as cs
 
     imp = sv._image(name)
     plugin, refused = drive(imp)
-    assert "Scrollbar" in str(refused)
+    assert refused is None, "the row runs since #545"
     assert cs.roi_string(imp.roi) == cell
     assert plugin.radius == (16.0 if name == "a" else 24.0)
 
@@ -353,21 +376,29 @@ def test_the_fork_is_get_options_and_not_is_macro():
     `ij.plugin.XYCoordinates` asks both questions one line apart and #408 is the ticket
     that found the row forking on the one nothing on screen can set. Here there is only the
     options string, so a thread whose name does not start with `Run$_` takes the arm that
-    shows a dialog — which is what this asserts by the refusal's *position*: with no
-    options the row still stops at `add_slider`, because `:36` runs either way.
+    **shows a dialog**.
+
+    ~~*"which is what this asserts by the refusal's position: with no options the row still
+    stops at `add_slider`."*~~ — [#545](https://github.com/aseeber/PyFiji/issues/545) built
+    the slider, so there is no refusal to read a position off and the fork has to be shown
+    another way. It is shown by the *click* arm being the one that wants a text measurer:
+    `GenericDialog.show_dialog` returns at `:1509-1512` under macro options and reaches
+    `layout` without them, so the `ValueError` naming `ui/generic_dialog.py` **is** the
+    evidence that this drive took the non-macro arm. `:36`'s `drawRoi` runs either way and
+    is asserted before it.
     """
     assert "Macro.getOptions()!=null" in java(CRM_JAVA, 22, 22)
     assert "IJ.isMacro" not in io.open(CRM_JAVA, encoding="utf-8", newline="").read()
     imp = sv._image("a")
     window_manager.WindowManager.set_temp_current_image(imp)
     try:
-        with pytest.raises(shortfall.NotTranscribed):
+        with pytest.raises(ValueError, match="needs a text measurer"):
             circular_roi_maker.CircularRoiMaker().run("")
     finally:
         window_manager.WindowManager.set_temp_current_image(None)
-    assert imp.roi.bounds_rect() == (16, 16, 32, 32)
-    # `:30` is below `showDialog()`, so the refusal took the static with it: ij1 would have
-    # written 16.0 here and PyFiji never reaches the statement.
+    assert imp.roi.bounds_rect() == (16, 16, 32, 32), "`:36` ran above the dialog"
+    # `:30` is below `showDialog()`, so a drive that cannot lay the dialog out still never
+    # reaches the statement: ij1 would have written 16.0 here.
     assert circular_roi_maker.save_radius == 0.0
 
 

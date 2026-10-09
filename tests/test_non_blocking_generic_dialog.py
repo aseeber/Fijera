@@ -176,15 +176,23 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     refusals = cs.live_refusals()
     for label in ("Macro... ", "Virtual Stack..."):
         assert cs.mechanism_named(refusals[label]) == "GenericDialog.addPanel"
-    # `Fonts...` did not move: `ij.plugin.Text` is still untranscribed, and the statement that
-    # would stop it if it were is `addSlider`, an entry five other labels already name.
+    # `Fonts...` did not move: `ij.plugin.Text` is still untranscribed, so the row stops at
+    # its window and never reaches `Text.java:55`'s slider.
+    #
+    # ~~*"the statement that would stop it if it were is `addSlider`, an entry five other
+    # labels already name."*~~ — [#545](https://github.com/aseeber/PyFiji/issues/545) built
+    # `addSlider` and retired the entry, which **strengthens** the clause above rather than
+    # weakening it: the sentence that would have stopped `Fonts...` second has been paid, so
+    # the window is now the only thing in front of this row and the line-order assertion in
+    # the test above is measuring a distance to a statement that would no longer refuse.
     assert cs.mechanism_named(refusals["Fonts..."]) == "a non-image top-level window"
     counts = {}
     for sentence in refusals.values():
         name = cs.mechanism_named(sentence)
         counts[name] = counts.get(name, 0) + 1
     assert counts["GenericDialog.addPanel"] == 4
-    assert counts["GenericDialog.addSlider"] == 5
+    assert "GenericDialog.addSlider" not in counts, "retired by being built at #545"
+    assert "GenericDialog.addSlider" not in names
 
 
 def test_the_batch_refusals_still_tell_their_two_rows_apart():

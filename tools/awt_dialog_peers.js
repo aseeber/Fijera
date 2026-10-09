@@ -222,6 +222,257 @@ row("Choice", "in Dialog, after pack (preferred)", post.width, post.height,
 row("Choice", "in Dialog, after pack (bounds)", b2.width, b2.height, "", "", "");
 d2.dispose();
 
+// ===========================================================================
+// THE SEVENTH, EIGHTH AND NINTH KINDS -- #545
+// ===========================================================================
+// Everything above is #37's and is unchanged; everything below is new, and it
+// exists because three `GenericDialog` methods gate eleven menu rows on a peer
+// nobody had asked Windows about. `generic_dialog.GenericDialog.SLIDER_ABSENT`
+// said it in as many words -- *"docs/wayfinder/awt-peer-metrics.tsv has rows for
+// Button, Checkbox, Choice, Label, Panel and TextField and has never held a
+// seventh"*. These sections are that seventh, eighth and ninth.
+//
+// The sections are APPENDED rather than interleaved on purpose: the 190 rows
+// above have to come out byte-identical to the committed table, which is the
+// only available control on whether this JVM, this font and this desktop are
+// still the ones #37 measured. A row inserted in the middle would have made
+// that diff unreadable.
+
+var Scrollbar = Java.type("java.awt.Scrollbar");
+var TextArea = Java.type("java.awt.TextArea");
+var GridBagLayout = Java.type("java.awt.GridBagLayout");
+var GridBagConstraints = Java.type("java.awt.GridBagConstraints");
+var Insets = Java.type("java.awt.Insets");
+var BorderLayout = Java.type("java.awt.BorderLayout");
+
+// -- Scrollbar, for GenericDialog.addSlider:952 ------------------------------
+// `new Scrollbar(Scrollbar.HORIZONTAL, (int)defaultValue, 1, (int)minValue,
+// (int)maxValue+1)` -- the four numbers are the SCALED ones, which is why
+// `Rotate...`'s -90..90 arrives here as -900..901. `GUI.fixScrollbar` (:264-267)
+// is the only other thing done to it and it sets a background colour, so it
+// cannot move a size.
+//
+// The question this sweep answers is whether a horizontal Scrollbar's preferred
+// size depends on ANY of its four numbers or on the font. If it does not, the
+// port needs one constant rather than a rule -- and a constant nobody swept is
+// exactly CONTEXT.md's hundred-and-thirty-fourth caution.
+function scrollbarRow(detail, orient, value, visible, min, max, fnt) {
+    var sb = new Scrollbar(orient, value, visible, min, max);
+    var holder = new Frame("sb");
+    holder.setLayout(null);
+    holder.add(sb);
+    if (fnt !== null) sb.setFont(fnt);
+    holder.pack();
+    var p = sb.getPreferredSize();
+    var m = sb.getMinimumSize();
+    row("Scrollbar", detail, p.width, p.height, m.width, m.height, "");
+    holder.dispose();
+}
+
+// the five menu rows' own numbers, each named by the caller that produces it
+scrollbarRow("HORIZONTAL value=150 visible=1 min=-900 max=901  (Rotator.java:149)",
+             Scrollbar.HORIZONTAL, 150, 1, -900, 901, font);
+scrollbarRow("HORIZONTAL value=0 visible=1 min=-1000 max=1001  (Translator.java:49)",
+             Scrollbar.HORIZONTAL, 0, 1, -1000, 1001, font);
+scrollbarRow("HORIZONTAL value=50 visible=1 min=0 max=251  (ImageMath.java:171)",
+             Scrollbar.HORIZONTAL, 50, 1, 0, 251, font);
+scrollbarRow("HORIZONTAL value=16 visible=1 min=0 max=33  (CircularRoiMaker.java:38)",
+             Scrollbar.HORIZONTAL, 16, 1, 0, 33, font);
+scrollbarRow("HORIZONTAL value=4 visible=1 min=1 max=51  (RankFilters.java:127)",
+             Scrollbar.HORIZONTAL, 4, 1, 1, 50, font);
+
+// the sweep: each of the four numbers moved on its own, then the orientation
+scrollbarRow("HORIZONTAL value=0 visible=1 min=0 max=1", Scrollbar.HORIZONTAL, 0, 1, 0, 1, font);
+scrollbarRow("HORIZONTAL value=0 visible=1 min=0 max=100000",
+             Scrollbar.HORIZONTAL, 0, 1, 0, 100000, font);
+scrollbarRow("HORIZONTAL value=0 visible=1000 min=0 max=2000",
+             Scrollbar.HORIZONTAL, 0, 1000, 0, 2000, font);
+scrollbarRow("HORIZONTAL value=0 visible=0 min=0 max=0", Scrollbar.HORIZONTAL, 0, 0, 0, 0, font);
+scrollbarRow("VERTICAL value=0 visible=1 min=0 max=100", Scrollbar.VERTICAL, 0, 1, 0, 100, font);
+scrollbarRow("HORIZONTAL default constructor", Scrollbar.HORIZONTAL, 0, 10, 0, 100, null);
+
+// and the font sweep, because every other kind here turned out to have one
+for (var px = 10; px <= 16; px++)
+    scrollbarRow("HORIZONTAL value=150 visible=1 min=-900 max=901 px=" + px,
+                 Scrollbar.HORIZONTAL, 150, 1, -900, 901,
+                 new Font("Dialog", Font.PLAIN, px));
+
+// -- addSlider's nested GridBagLayout panel, GenericDialog.java:1002-1016 ----
+// Built here EXACTLY as ij1 builds it, constraint for constraint:
+//
+//     pc.gridx=0; pc.gridy=0; pc.gridwidth=1; pc.ipadx=85; pc.anchor=WEST;
+//     panel.add(s, pc);
+//     pc.ipadx=0; pc.gridx=1; pc.insets=new Insets(5,5,0,0); pc.anchor=EAST;
+//     panel.add(tf, pc);
+//
+// `ipadx` is the whole reason this cannot be `panel_size`: GridBagLayout adds it
+// to the component's preferred width BEFORE the column is sized, and nothing in
+// `arrange_grid` has ever seen one. The panel is parented into a packed Frame so
+// its children have peers, then laid out, so the `x/y/w/h` columns below are the
+// layout's own answer and not arithmetic of ours.
+//
+// The `detail` column names the TEXT FIELD'S COLUMN COUNT, which is ij1's
+// `int columns = 4 + digits - 2; if (columns<4) columns=4; if (minValue<0.0)
+// columns++; ... if (IJ.isWindows()) columns -= 2;` (:924-932, :983-985) worked
+// through for each caller. Those counts are transcribed in
+// `generic_dialog.slider_columns` and the rows here are what grade the PICTURE
+// they produce; `docs/wayfinder/rotator-reference.tsv`'s `slider` group grades
+// the arithmetic itself off a real `GenericDialog`.
+function sliderPanelRows(detail, sbArgs, columns, text, fnt) {
+    var sb = new Scrollbar(Scrollbar.HORIZONTAL, sbArgs[0], sbArgs[1],
+                           sbArgs[2], sbArgs[3]);
+    var tf = new TextField(text, columns);
+    var panel = new Panel();
+    var pgrid = new GridBagLayout();
+    var pc = new GridBagConstraints();
+    panel.setLayout(pgrid);
+    pc.gridx = 0; pc.gridy = 0;
+    pc.gridwidth = 1;
+    pc.ipadx = 85;
+    pc.anchor = GridBagConstraints.WEST;
+    panel.add(sb, pc);
+    pc.ipadx = 0;
+    pc.gridx = 1;
+    pc.insets = new Insets(5, 5, 0, 0);
+    pc.anchor = GridBagConstraints.EAST;
+    panel.add(tf, pc);
+
+    var holder = new Frame("slider");
+    holder.setLayout(new BorderLayout());
+    holder.setFont(fnt);
+    holder.add(panel, BorderLayout.CENTER);
+    holder.pack();
+    sb.setFont(fnt); tf.setFont(fnt);
+    panel.setSize(panel.getPreferredSize());
+    panel.doLayout();
+
+    var pp = panel.getPreferredSize();
+    row("SliderPanel", detail + " (panel preferred)", pp.width, pp.height, "", "", "");
+    var bs = sb.getBounds();
+    row("SliderPanel", detail + " (scrollbar bounds x,y,w,h)",
+        bs.x, bs.y, bs.width, bs.height, "");
+    var bt = tf.getBounds();
+    row("SliderPanel", detail + " (field bounds x,y,w,h)",
+        bt.x, bt.y, bt.width, bt.height, "");
+    holder.dispose();
+}
+
+sliderPanelRows("Rotate... Angle: columns=3 text=\"15.00\"",
+                [150, 1, -900, 901], 3, "15.00", font);
+sliderPanelRows("Translate... X offset: columns=3 text=\"0.0\"",
+                [0, 1, -1000, 1001], 3, "0.0", font);
+sliderPanelRows("Gamma... Value: columns=2 text=\"1.00\"",
+                [50, 1, 0, 251], 2, "1.00", font);
+sliderPanelRows("Make Circular Selection... Radius: columns=2 text=\"16\"",
+                [16, 1, 0, 33], 2, "16", font);
+sliderPanelRows("Remove Outliers... Radius: columns=2 text=\"2.0\"",
+                [4, 1, 1, 50], 2, "2.0", font);
+// the column sweep, so the panel's width is a rule rather than five values
+for (var sc = 1; sc <= 6; sc++)
+    sliderPanelRows("sweep columns=" + sc, [150, 1, -900, 901], sc, "1", font);
+
+// -- TextArea, for GenericDialog.addTextAreas:841 ----------------------------
+// `new TextArea(text, rows, columns, scrollbars)` at `new Font("SansSerif",
+// Font.PLAIN, (int)(14*Prefs.getGuiScale()))` -- 14 under ADR 0001's 1.0 scale,
+// and SansSerif rather than the dialog's own Dialog 12, which is the one place
+// in this class where a component picks its own face.
+//
+// `scrollbars` arrives as a SUFFIX ON text1 (`:832-839`), so all three values are
+// reachable from a caller that never names the constant; every one is swept.
+var SANS = new Font("SansSerif", Font.PLAIN, 14);
+function textAreaRow(detail, text, rows_, cols_, bars, fnt) {
+    var ta = new TextArea(text, rows_, cols_, bars);
+    var holder = new Frame("ta");
+    holder.setLayout(null);
+    holder.add(ta);
+    ta.setFont(fnt);
+    holder.pack();
+    var p = ta.getPreferredSize();
+    var m = ta.getMinimumSize();
+    row("TextArea", detail, p.width, p.height, m.width, m.height, "");
+    holder.dispose();
+}
+
+// the eight ij1 callers' own (rows, columns), named by the one that produces each
+textAreaRow("rows=20 columns=14 SCROLLBARS_NONE  (Calibrator.java:98)",
+            "", 20, 14, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=10 columns=30 SCROLLBARS_NONE  (Convolver.java:81)",
+            "", 10, 30, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=5 columns=28 SCROLLBARS_NONE  (Commands.java:99)",
+            "", 5, 28, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=12 columns=48 SCROLLBARS_NONE  (ResultsTableMacros.java:52)",
+            "", 12, 48, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=15 columns=50 SCROLLBARS_NONE  (Startup.java:61)",
+            "", 15, 50, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=15 columns=60 SCROLLBARS_NONE  (BatchProcessor.java:134)",
+            "", 15, 60, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=20 columns=40 SCROLLBARS_NONE  (PlotDialog.java:245)",
+            "", 20, 40, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=5 columns=30 SCROLLBARS_NONE  (RoiProperties.java:193)",
+            "", 5, 30, TextArea.SCROLLBARS_NONE, SANS);
+// the three scrollbar modes on one shape, which is what :832-839 can reach
+textAreaRow("rows=20 columns=14 SCROLLBARS_BOTH",
+            "", 20, 14, TextArea.SCROLLBARS_BOTH, SANS);
+textAreaRow("rows=20 columns=14 SCROLLBARS_VERTICAL_ONLY",
+            "", 20, 14, TextArea.SCROLLBARS_VERTICAL_ONLY, SANS);
+textAreaRow("rows=20 columns=14 SCROLLBARS_HORIZONTAL_ONLY",
+            "", 20, 14, TextArea.SCROLLBARS_HORIZONTAL_ONLY, SANS);
+// the sweep: rows alone, then columns alone, so each term is separable
+for (var tr = 1; tr <= 6; tr++)
+    textAreaRow("sweep rows=" + tr + " columns=14 SCROLLBARS_NONE",
+                "", tr, 14, TextArea.SCROLLBARS_NONE, SANS);
+for (var tc = 1; tc <= 6; tc++)
+    textAreaRow("sweep rows=20 columns=" + tc + " SCROLLBARS_NONE",
+                "", 20, tc, TextArea.SCROLLBARS_NONE, SANS);
+// does the CONTENT move it, the way it does not for a TextField?
+textAreaRow("rows=20 columns=14 SCROLLBARS_NONE text=\"WWWWWWWWWWWWWWWWWWWW\"",
+            "WWWWWWWWWWWWWWWWWWWW", 20, 14, TextArea.SCROLLBARS_NONE, SANS);
+textAreaRow("rows=20 columns=14 SCROLLBARS_NONE text=20 lines",
+            "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20",
+            20, 14, TextArea.SCROLLBARS_NONE, SANS);
+// and the font sweep, at the dialog's own face as well as SansSerif 14
+for (var tp = 10; tp <= 16; tp++)
+    textAreaRow("sweep rows=20 columns=14 SCROLLBARS_NONE SansSerif px=" + tp,
+                "", 20, 14, TextArea.SCROLLBARS_NONE,
+                new Font("SansSerif", Font.PLAIN, tp));
+
+// -- the PLAIN Panel, whose vgap is the term `panel_size` assumes away --------
+// `addTextAreas` wraps its areas in a bare `new Panel()` (`:830`), whose layout
+// is `FlowLayout()` = `FlowLayout(CENTER, 5, 5)` -- **vgap 5**, where all three
+// panels `panel_size` was written for pass 0 and its docstring says so
+// (*"vgap is 0 at all three call sites, so it never adds a row"*). These rows
+// are what tell a 5 from a 0 at the one call site that has one.
+function plainPanelRow(detail, kids, fnt) {
+    var panel = new Panel();
+    var holder = new Frame("pp");
+    holder.setLayout(null);
+    holder.add(panel);
+    for (var i = 0; i < kids.length; i++) { panel.add(kids[i]); kids[i].setFont(fnt); }
+    holder.pack();
+    var p = panel.getPreferredSize();
+    row("PlainPanel", detail, p.width, p.height, "", "", "");
+    holder.dispose();
+}
+plainPanelRow("new Panel() + one TextArea(20,14)",
+              [new TextArea("", 20, 14, TextArea.SCROLLBARS_NONE)], SANS);
+plainPanelRow("new Panel() + two TextArea(20,14)  (Calibrator.java:98)",
+              [new TextArea("", 20, 14, TextArea.SCROLLBARS_NONE),
+               new TextArea("", 20, 14, TextArea.SCROLLBARS_NONE)], SANS);
+plainPanelRow("new Panel() + one TextArea(10,30)  (Convolver.java:81)",
+              [new TextArea("", 10, 30, TextArea.SCROLLBARS_NONE)], SANS);
+// the control: the same panel holding Buttons, where the committed
+// FlowLayout(CENTER,5,0) rows above give a vgap of 0 to compare against
+plainPanelRow("new Panel() + OK + Cancel  (default FlowLayout, vgap 5)",
+              [new Button("  OK  "), new Button("Cancel")], font);
+// -- addPanel's own callers, measured but NOT yet built (#545) ---------------
+// These are here so the ticket that builds `addPanel` has its numbers rather
+// than owing them. The 45-column field is `BatchConverter.addPanels`' and
+// `BatchProcessor.addPanels`' input/output path field.
+plainPanelRow("new Panel() + Button(\"Input...\") + TextField(45)",
+              [new Button("Input..."), new TextField("", 45)], font);
+plainPanelRow("new Panel() + Button(\"Browse...\") + TextField(45)",
+              [new Button("Browse..."), new TextField("", 45)], font);
+
 w.close();
 f.dispose();
 print("wrote " + OUT);

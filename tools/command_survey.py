@@ -967,18 +967,41 @@ MECHANISM_NAMES = (
     # row will not run the day this mechanism lands*, recorded six tickets before #541
     # discharged it. The entry stays because the sentence is still where the walk stops.
     ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
-    # [#307](https://github.com/aseeber/PyFiji/issues/307)'s two, and they are the two ways a
-    # row can be unbuildable when its *arithmetic* is already here.
+    # ~~`GenericDialog.addSlider`~~ IS **RETIRED BY BEING BUILT**,
+    # [#545](https://github.com/aseeber/PyFiji/issues/545) — and it is this table's first
+    # retirement that leaves the vocabulary **larger** than it found it.
     #
-    # `Process ▸ Math ▸ Gamma...` computes with one more arm of a switch that has twelve; what
-    # it cannot do is ask for its number. `getGammaValue` (`ImageMath.java:166-175`) is
-    # `gd.addSlider("Value:", 0.0, 5.0, value, 0.02)` on every install that is not headless,
-    # and a slider is not a widget `GenericDialog` can be talked into with the fields PyFiji
-    # has — `addNumericField` is the *headless* arm of that same `if`, so building it would be
-    # transcribing the branch this machine does not take. Named for the method because that is
-    # the node `mechanism_reach` can find, and because #290's ruling was that a name with no
-    # site is a mechanism the ranking is blind to.
-    ("GenericDialog.addSlider", r"addSlider"),
+    # [#307](https://github.com/aseeber/PyFiji/issues/307) declared it with the words *"the two
+    # ways a row can be unbuildable when its arithmetic is already here"*, and five labels
+    # accumulated on it: `Gamma...`, `Remove Outliers...`, `Rotate... `, `Translate...` and
+    # `Make Circular Selection...`. #545 measured the peer (`jjs tools/awt_dialog_peers.js`,
+    # 190 rows -> 279, a horizontal `Scrollbar` being `50 x 17` under every value, range and
+    # font size), gave `arrange_grid` an `ipadx` term and a recursion, and built the method.
+    #
+    # **Three of the five run and two do not, and the two are the finding.** `Gamma...` and
+    # `Remove Outliers...` each had a *second* obstacle that no sentence in this tree bound
+    # them to, and each is declared below as its own entry: `ImageProcessor.gamma`, whose
+    # `GAMMA` arm is a named absence in two processors while `image_math`'s refusal asserted
+    # the arm *"computes"*, and `ImagePlus.getRawStatistics`, which `rank_filters`' refusal
+    # mentioned in a subordinate clause while naming the slider as the mechanism.
+    #
+    # So the rule this entry leaves behind is sharper than the one it was declared under:
+    # **a refusal names the obstacle a walk of ij1's classes can find, and that is not always
+    # the obstacle that binds the row.** #290's ruling is why it points at a findable node at
+    # all; the cost of that ruling is paid here, once, in two names. A queue entry's label
+    # count is an upper bound on what retiring it frees, and this is the first measurement of
+    # how loose that bound gets.
+    # **The second name was `ij.process.ImageStatistics` for about an hour and
+    # `claim_audit --check` refuted it**, which is that instrument doing the one thing it
+    # exists for: `ij1/image_statistics.py` transcribes the class whole — `get_statistics`,
+    # `std_dev`, the four per-type arms — so a refusal naming it claimed a wait on something
+    # the port had already built. What `Remove Outliers...` actually lacks is the **door**:
+    # `ImagePlus.getRawStatistics` (`ImagePlus.java:1111-1117`), six lines whose body is
+    # `setRoi`/`resetRoi` and one `ImageStatistics.getStatistics` call, every part of which
+    # is here. Recorded because the wrong name was chosen by reading a refusal sentence
+    # written when neither was built, and the sentence had aged into naming the wrong half.
+    ("ImageProcessor.gamma", r"ImageProcessor\.gamma"),
+    ("ImagePlus.getRawStatistics", r"ImagePlus\.getRawStatistics|getRawStatistics"),
     # ~~`a processor-level threshold`~~ IS RETIRED BY
     # [#518](https://github.com/aseeber/PyFiji/issues/518), AND IT IS THE **FIRST** ENTRY
     # THIS TABLE HAS LOST BECAUSE THE MECHANISM TURNED OUT NOT TO EXIST:
