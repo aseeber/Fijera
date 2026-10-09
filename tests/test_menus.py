@@ -6168,7 +6168,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # *do not read the backlog count as the oracle.* Two
                                   # counts here move by one and every other count in this
                                   # file by none.
-                                  - len(grid.MENU_GAPS)
+                                  #
+                                  # **`- len(grid.MENU_ROWS)` as of
+                                  # [#548](https://github.com/aseeber/PyFiji/issues/548)**,
+                                  # which built `ij.gui.ShapeRoi` and made the row run. The
+                                  # `len()` is **the same number** — a module declares its
+                                  # label in `MENU_GAPS` or in `MENU_ROWS` and never both —
+                                  # so this subtraction is untouched and the matching
+                                  # `+ len(grid.MENU_ROWS)` appears in the `runs` sum below.
+                                  # The paragraph above said five pins hold and that is now
+                                  # out of date in one direction only: `BACKLOG_ROWS` and
+                                  # `TICKETS` fall by one each, because the row **leaves**
+                                  # the backlog rather than changing promise inside it.
+                                  - len(grid.MENU_ROWS)
                                   # **`- len(stack_plotter.MENU_GAPS)` as of
                                   # [#389](https://github.com/aseeber/PyFiji/issues/389)**,
                                   # one row off `NotBuilt` and **none** onto `runs` — the
@@ -6592,6 +6604,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # in this sum can say. Three rows of one submenu, adjacent
                                # here, and every one of them is a `1`.
                                + len(event_listener.MENU_ROWS)
+                               # **`+ len(grid.MENU_ROWS)` as of
+                               # [#548](https://github.com/aseeber/PyFiji/issues/548)**, and
+                               # the term it balances **did not change value**: line 6171 was
+                               # `- len(grid.MENU_GAPS)` and is `- len(grid.MENU_ROWS)` now,
+                               # one row either way, because a mechanism landing *swaps* a
+                               # module's declaration rather than adding to it
+                               # (`executer._register_module`'s invariant). That is #331's
+                               # arrangement paying out a fourth time and the first on a
+                               # module whose own gap table **disappears**, where #510's and
+                               # #539's swapped a term inside a submenu constant.
+                               #
+                               # `Analyze ▸ Tools ▸ Grid...` is the sixth `MENU_GAPS` term in
+                               # the subtraction above to become a `MENU_ROWS` one, and the
+                               # only one so far whose mechanism retired on the same commit
+                               # — so this `+1` and the `-1` in `MECHANISM_NAMES` are the
+                               # same row counted in two tables.
+                               + len(grid.MENU_ROWS)
                                # tenth**, on the shortest tuple this arithmetic has: #358's
                                # one row runs, `contrast_enhancer.BUILT_LABELS` is the whole
                                # of its `MENU_ROWS`, it declares no `MENU_GAPS` and
@@ -9009,7 +9038,24 @@ BACKLOG_GROUPS = 39
 #: plain script answer about a different tree, because the fixtures are what leave
 #: `executer.COMMANDS` registered. A backlog figure derived outside the suite is a figure
 #: about a different registry.
-BACKLOG_ROWS = 110
+#:
+#: **110 -> 109 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, and
+#: `BACKLOG_GROUPS` holds at 39 for a **fifth** consecutive landing by a fifth route — and
+#: this one is the narrowest the hold can be. The key is
+#: `('Analyze > Tools', 'specimen-dependent')`, it held **two** rows, and after the landing it
+#: holds **one**: `Calibration Bar...`, `ij.plugin.CalibrationBar`. The four routes above were
+#: two keys each keeping rows (#537), the same (#535), two keys fifteen and four deep losing
+#: one each (#539), and a seven-deep key losing one (#538); this is a **two**-deep key losing
+#: one, so the group survives by a single row and the next landing in this submenu at this
+#: tier takes `BACKLOG_GROUPS` with it.
+#:
+#: Which is worth stating now rather than when it happens, because the surviving row cannot
+#: be taken: `Calibration Bar...` is `NeedsMechanism` on `Java2D's antialiased coverage`
+#: (#526), one of the two names in the queue that needs a rasteriser matched pixel for pixel.
+#: So this pin's next move is blocked behind the hardest entry in the vocabulary, and a reader
+#: watching it hold should not read that as this submenu being short of work. Derived by
+#: querying `backlog_rows` in the suite for that key, not inferred from the group count.
+BACKLOG_ROWS = 109
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10202,8 +10248,33 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: says the separation this ledger is waiting for needs a class that stops spanning while
 #: keeping rows in **two** submenus that are each already keyed, and neither of these was
 #: ever going to be it.
-TICKETS = 41
-TICKETS_BY_CLASS = 24
+#: **41/24/17 -> 40/23/17 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, and it
+#: is the entry above's shape a second consecutive time with the spanning clause taken out of
+#: it: `('class', 'ij.plugin.Grid')` had **one** backlog row, `Analyze > Tools > Grid...`, and
+#: it empties completely. `TICKETS_BY_SUBMENU` holds for a **third** consecutive landing, now
+#: by three different routes — a class that stopped spanning (#526), a spanning class whose
+#: rows were one label (#539), and a one-row class that was never spanning at all.
+#:
+#: **The `measures` clause is what made this a class key, and the span-only control is where
+#: that shows.** `Grid` is not spanning — its one row sits at one path — so the `spans`-only
+#: rule would have filed it under `Analyze > Tools @ specimen-dependent`, a submenu key that
+#: has `LineGraphAnalyzer`, `XYCoordinates`, `ScaleBar` and `CalibrationBar` in it and is not
+#: going anywhere. Hence `len(span_only)` does **not** move, 34 both sides, and the gap
+#: assertion below falls 7 -> 6. That is the first entry in this ledger where the chosen rule
+#: loses a key and the rival loses none *because the row was never shared*, rather than
+#: because the rival re-keyed it — the opposite of #516's one-row class, which dissolved under
+#: both.
+#:
+#: **Derived from the other side**, and said plainly because the entries above were derived by
+#: restoring the row: these four figures are what `tickets()` and `backlog_rows()` answer in
+#: the suite *after* the landing, read against pins each of which was itself derived before it.
+#: That is sound for a single-row landing — one row left, so one key can have emptied — and it
+#: would not be for a multi-row one, where a fall of one could be two keys emptying and one
+#: appearing. The attribution to `('class', 'ij.plugin.Grid')` is not an inference: it is the
+#: class-key census falling 24 -> 23 with the submenu census flat, and `Grid` having had
+#: exactly one backlog row.
+TICKETS = 40
+TICKETS_BY_CLASS = 23
 TICKETS_BY_SUBMENU = 17
 
 
@@ -10683,7 +10754,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # span, which is the entry above's arithmetic restated at its two extremes in one landing:
     # four rows off a hub move this number by nothing, and one row off a one-row class moves
     # it by one. The number is about which classes empty and never about how many rows ran.
-    assert TICKETS - len(span_only) == 7, "computed, because writing it down went stale twice"
+    # **7 -> 6 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, and it is the
+    # #516 entry above **inverted**. There a one-row class moved both schemes together,
+    # because the class was its own ticket under either rule. `ij.plugin.Grid` is a one-row
+    # class too and moves only the chosen rule: it is not spanning, so the `spans`-only key
+    # files its row under `Analyze > Tools @ specimen-dependent`, a submenu key four other
+    # classes still fill, and `len(span_only)` holds at 34 while `TICKETS` falls. So a
+    # one-row class moves this gap when its row's span-only key **survives** it and does not
+    # when that key dissolves too — which is the discrimination this subtraction exists for,
+    # and #516's entry could not see it, because there the span-only key went with the row.
+    assert TICKETS - len(span_only) == 6, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -10915,7 +10995,20 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # landings that have reduced a two-class key to one, three left a ticket somebody can
     # take and one left a row nobody can; the third entry called the count *"the only thing
     # the three have in common"* and the fourth does not change that.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 5
+    # **5 -> 4 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, a **fifth** of the
+    # narrower shape and the first whose key is in `Analyze`: under the `spans`-only rule
+    # `('submenu', 'Analyze > Tools', 'specimen-dependent')` held exactly **two** classes,
+    # `ij.plugin.Grid` and `ij.plugin.CalibrationBar`, and building `Grid...` leaves
+    # `CalibrationBar` alone in it. `len(span_only)` is unmoved at 34 — the key survives and
+    # only its plurality is gone — which is every entry above's signature and is what makes
+    # this clause and the gap assertion two readings of one event rather than two facts.
+    #
+    # The survivor is the kind nobody can take yet: `Analyze > Tools > Calibration Bar...` is
+    # `NeedsMechanism` on `Java2D's antialiased coverage` (#526), so of the five landings that
+    # have reduced a two-class key to one, three left a ticket somebody can take and **two**
+    # left a row nobody can — the entry above's *"the count is the only thing they have in
+    # common"* holding at five.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 4
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under

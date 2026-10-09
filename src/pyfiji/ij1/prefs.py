@@ -1620,10 +1620,17 @@ PLOT_OPTIONS = Key(
 #: `.gel.options`' static-initialiser one.
 #:
 #: DECLARED DIVERGENCE, and it is `GEL_OPTIONS`': `set` below is session-scoped by ADR 0011,
-#: so PyFiji never commits this over the team's file where Fiji does on quit. The row that
-#: would write it refuses at `ij.gui.ShapeRoi` before `saveSettings` can run
-#: ([#367](https://github.com/aseeber/PyFiji/issues/367)), so today nothing in PyFiji reaches
-#: either end of the key through a click; `tools/grid_survey.py` drives both directly.
+#: so PyFiji never commits this over the team's file where Fiji does on quit.
+#:
+#: **A click reaches both ends of this key since
+#: [#548](https://github.com/aseeber/PyFiji/issues/548)**, which built `ij.gui.ShapeRoi` and
+#: made `Analyze > Tools > Grid...` run. This note used to say the row stopped at that class
+#: before `saveSettings` could run, and `claim_audit` is what caught the sentence — twice,
+#: because the first rewrite quoted the old wording and a quoted claim is still a claim.
+#: What now gates the write is ij1's own
+#: `!isMacro` (`Grid.java:44-45`, `:150-151`), so a **scripted** click reads neither this key
+#: nor the static beside it and a hand-driven one reads and writes both.
+#: `tools/grid_survey.py` drives both directly, which is how the key is graded either way.
 GRID_OPTIONS = Key(
     ".grid.options", "Lines,Cyan,-",
     load="Grid.java:262, inside getSettings",

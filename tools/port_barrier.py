@@ -2545,9 +2545,42 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: added (#536), what was added routed through an existing `_refuse` (#535), and one `def`
 #: left while one arrived (#538). None of the three is *"no refusal moved"*, and only the
 #: derivation can say which it was.
-MODULES = 271               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 305         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 91    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **[#548](https://github.com/aseeber/PyFiji/issues/548) is `+1, -2, -2`, and the barrier
+#: census beside it moves by exactly one method in one direction** — derived, not assumed: a
+#: `Graph` built over `git archive HEAD src/pyfiji` and one over the worktree give
+#: `arrived: []`, `left: []`, `flipped: [(('Rotator', 'draw_grid_lines'), 'refuses',
+#: 'built')]`, with `built` 767 -> 768 and `refuses` 803 -> 802.
+#:
+#: **Two whole-body refusals left and the census noticed one of them**, which is the entry's
+#: whole reading. `ij1/grid._refuse` and `Rotator.draw_grid_lines`' raise are the two, and
+#: they are the mechanism's two sites: one is the row that waited on `ij.gui.ShapeRoi` and the
+#: other is a method of a different class whose refusal named the same absence and nothing
+#: else. `Rotator.draw_grid_lines` flips because every call under it now resolves clean.
+#: `Grid.drawGrid` **does not**, and it is the method the ticket rewrote — nine statements in
+#: place of one `_refuse()` — reading `refuses` on both sides with **290 refusals behind it**,
+#: nearest `ij1/image_roi.py:335`'s `draw`. The null arm's `self.imp.draw()` is the call, this
+#: walk resolves a call by its bare method name, and `ImagePlus.draw` therefore reaches
+#: `ImageRoi.draw`'s Java2D refusal — a **cross-class homonym**, #538's `notify_listeners`
+#: finding again and from the other end: there the homonym *moved* a method from `built` to
+#: `refuses` on one new statement, here it holds one at `refuses` across a landing that
+#: deleted its only raise. The statement that gates it has been in `Grid.drawGrid`'s null arm
+#: since #367 and the refusal it reaches arrived at #519, so the method whose row runs is
+#: invisible here and the method no row reaches is the one that moved.
+#:
+#: `MODULES` 271 -> 272 for the eighth direction the blind spot has: `ij1/shape_roi.py` is a
+#: whole new file for a class ij1 has 1,212 lines of, and the pin reads the same `+1` it reads
+#: for a four-statement constructor (#541). `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` fall
+#: **together and by two**, 305 -> 303 and 91 -> 89, which is the shape #538's entry above
+#: calls the *cleanest separation this trio has produced* seen from its complement: two whole
+#: bodies left and **nothing arrived**, because `ij1/shape_roi.py` contains no `raise` at all.
+#: A module built to retire a mechanism name can be a module with no refusal in it, and that is
+#: the one combination the three ways-to-read-zero list in the entry above did not cover —
+#: those were three ways for the pin to read **0**, and this is the first landing where whole
+#: bodies left and the file that replaced them brought none.
+MODULES = 272               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 303         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 89    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

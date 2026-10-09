@@ -1308,14 +1308,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # mechanism this ticket built is the one that cannot be resolved in principle. A reader
     # of `refuses` should take `+1` here as *"one more method a walk cannot clear"* and not as
     # one more thing a row can hit.
-    assert census["refuses"] == 803, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **803 -> 802 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, and it is the
+    # paragraph above read backwards. That landing built `ij.gui.ShapeRoi`, and the one method
+    # whose verdict moved is `Rotator.draw_grid_lines`, which had a whole-body raise naming
+    # that class and now resolves clean. `Grid.drawGrid` -- the method whose *row* started
+    # running, nine statements where there was one `_refuse()` -- did **not** move, because
+    # its null arm's `self.imp.draw()` reaches `ImageRoi.draw` by the same bare-name rule the
+    # paragraph above describes. So the homonym has now moved this census in both directions
+    # on consecutive mechanism landings, and on neither of them was the method it moved the
+    # method the ticket was about.
+    assert census["refuses"] == 802, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
-                                      "764 at #526, 768 at #536, 802 at #537 and "
-                                      "803 at #538")
+                                      "764 at #526, 768 at #536, 802 at #537, "
+                                      "803 at #538 and 802 at #548")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1478,12 +1488,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `claim_audit.transcribed_classes`. The last of those three is the subscriber that makes
     # the whole bus do something a user can see, and this census cannot see it because it
     # lives in `ui/`.
-    assert census["built"] == 767, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **767 -> 768 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, one method,
+    # and it is the *second* half of the pair the entry above opened. `Rotator.draw_grid_lines`
+    # moves `refuses -> built` because its whole-body raise named `ij.gui.ShapeRoi` and
+    # nothing else, and that class landed. `Grid.drawGrid` -- the method whose **row** started
+    # running on the same commit -- does not move, for the bare-name reason above. So this
+    # census read `+1` on a landing whose row runs and `-1` on the row-running landing before
+    # it, and in neither case was the moved method the one the ticket was about.
+    assert census["built"] == 768, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
                                     "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
-                                    "760 at #537 and 767 at #538")
+                                    "760 at #537, 767 at #538 and 768 at #548")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1642,7 +1660,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # So the four-way reading above gains a **fifth** case: a name left, nothing re-filed, and
     # the survivors moved **down**, because the port grew across a row rather than under one.
     # The row that moves is the row that *calls* the built method, not the row that waited.
-    assert len(by) == 32, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **32 -> 31 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, 6 rows out,
+    # 0 in, and `git diff --numstat` reads `23 29` -- the third entry here whose first column
+    # is not zero on a departure with no arrival, and the **second** where the surviving
+    # `sealed` readings move down. Twenty-two of the thirty surviving entries fall by exactly
+    # `-4`, one (`an overlay's label properties`) by `-3`, and eight by `0`; the other five
+    # readings move by zero on every entry. It is the entry above's *seal across a row* at
+    # four times the size, and the `-3` is what the arithmetic can say without a second walk:
+    # four rows lost their only route through `ShapeRoi.<init>` and at that one mechanism one
+    # of the four has a second route that does not pass through it.
+    assert len(by) == 31, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1661,7 +1688,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "labels running), the first whose first numstat column is not "
                            "zero on a departure with no arrival, and 32 at #539 (one "
                            "retired by landing, its one label running), the first whose "
-                           "surviving sealed readings move DOWN")
+                           "surviving sealed readings move DOWN, and 31 at #548 (one retired by landing, its "
+                           "one label running), the second whose surviving sealed "
+                           "readings move DOWN and the first to move them by four")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1748,7 +1777,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # entries that did not move at all are the eight #537's note names — reach 1, 2 or 3
     # rows, with nothing downstream to be downstream of. Three behaviours on one column from
     # one commit, and only a per-entry derivation separates them.
-    assert by[MECHANISM]["sealed"] == (361, 61)
+    # **(361, 61) -> (357, 65) with [#548](https://github.com/aseeber/PyFiji/issues/548)**,
+    # and for the third consecutive landing this entry's own mechanism was not the one paid:
+    # that ticket built `ij.gui.ShapeRoi`. Four rows stopped reaching here, which is the
+    # modal move -- twenty-two of the thirty surviving entries fall by exactly four and
+    # eight do not move at all -- so this entry is at the common case for once, where the
+    # entry above records it four short of it.
+    #
+    # The direction is the entry two above's, not this one's: `sealed` closes the walk at the
+    # port's own refusals, so **sealing a node across a walk cuts rows off** where unsealing
+    # one below a row lets them through. `ShapeRoi.<init>` was the node, four rows reached the
+    # rest of the queue through it, and they stopped. `guarded` is unmoved at `(421, 1)` a
+    # third time, which is still the half saying the boundary moved and the ij1 call graph
+    # did not.
+    assert by[MECHANISM]["sealed"] == (357, 65)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

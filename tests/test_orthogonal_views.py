@@ -622,19 +622,33 @@ def test_the_row_answers_needs_mechanism_through_the_registry():
     assert not executer.is_built(entry[0], LABEL)
 
 
-def test_the_second_mechanism_is_named_in_the_module_rather_than_in_the_sentence():
-    """`setOverlay:777` is `new ShapeRoi(path)` and the sentence deliberately does not say so.
+def test_the_second_mechanism_was_named_in_the_module_and_has_since_been_paid():
+    """`setOverlay:777` is `new ShapeRoi(path)` and the sentence deliberately never said so.
 
     `mechanism_named` returns the **first** `MECHANISM_NAMES` entry a sentence matches, so a
-    sentence naming both would file this row under whichever sits higher in that tuple and
-    make the queue's count a count of something else. The class is spelled in the module
-    docstring and in `docs/wayfinder/orthogonal-views-rows.md` §6 instead, and this asserts
-    both halves of that decision.
+    sentence naming both would have filed this row under whichever sat higher in that tuple
+    and made the queue's count a count of something else. The class was spelled in the module
+    docstring and in `docs/wayfinder/orthogonal-views-rows.md` §6 instead.
+
+    **[#548](https://github.com/aseeber/PyFiji/issues/548) built `ij.gui.ShapeRoi` for
+    `Analyze ▸ Tools ▸ Grid...` and retired the name**, so the last assertion is now the
+    other way round — and that is the decision discharged rather than contradicted: the row
+    did not move, the queue's count stayed a count of rows one mechanism turns green, and
+    the ordering hazard this test was written about never had to be tested. What is left of
+    `setOverlay:777` for this row is `shape_roi.new`, which is built, so the second mechanism
+    is **paid** and `a listener registry` is the whole of what this label waits on.
     """
     assert "ShapeRoi" not in ov.NOT_TRANSCRIBED_SENTENCE
     assert "ij.gui.ShapeRoi" in ov.__doc__
     assert "new ShapeRoi(path)" in java(777, 777)
-    assert cs.mechanism_named("ij.gui.ShapeRoi") == "ij.gui.ShapeRoi"
+    assert cs.mechanism_named("ij.gui.ShapeRoi") is None
+    assert "ij.gui.ShapeRoi" not in dict(cs.MECHANISM_NAMES)
+    from pyfiji.ij1 import roi as roi_module, shape_roi
+
+    path = shape_roi.Path()
+    path.move_to(0.0, 4.0)
+    path.line_to(8.0, 4.0)
+    assert shape_roi.new(path).type == roi_module.COMPOSITE
 
 
 # ---------------------------------------------------------------------------

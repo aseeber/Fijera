@@ -1,4 +1,11 @@
-# `Analyze ▸ Tools ▸ Grid...` refuses at a selection class one statement above its own dialog, and the arm that never reaches it is the arm that deletes
+# `Analyze ▸ Tools ▸ Grid...` stopped at a selection class one statement above its own dialog, and the arm that never reached it is the arm that deletes
+
+> **§1 to §10 are [#367](https://github.com/aseeber/PyFiji/issues/367) and are written in the
+> present tense of a row that refuses. [#548](https://github.com/aseeber/PyFiji/issues/548)
+> built `ij.gui.ShapeRoi` and the row runs; §11 is that landing and is where every figure
+> above is re-read.** The earlier sections are kept as they were rather than rewritten,
+> because what they record is a *measurement taken at a refusal* and §11.1 is about what that
+> measurement turned out to be worth.
 
 [#367](https://github.com/aseeber/PyFiji/issues/367). One row, `Grid...`
 (`IJ_Props.txt:366`, `tools09`), backed by `ij.plugin.Grid` — 288 lines, eleven methods, two
@@ -373,3 +380,188 @@ rather than on a row of its own, under `UnclippableRoi` and naming `ShapeRoi.and
 the class. That is why it is not a second label on this mechanism, and why
 `mechanism_reach.SITES` carries the constructor both of them reach rather than the one door
 this row uses.
+
+---
+
+## 11. The mechanism, paid — [#548](https://github.com/aseeber/PyFiji/issues/548)
+
+**The row runs.** `ij1/shape_roi.py` is `ij.gui.ShapeRoi`'s constructor and its accessor,
+`Grid.drawGrid:126-144` is nine statements rather than one `_refuse()`, and `Grid...` is in
+`MENU_ROWS`. The prediction §10 wrote onto the entry is discharged exactly: one label was on
+the name, the label runs, and the name retires from `MECHANISM_NAMES` (32 → 31) and from
+`mechanism_reach.SITES` on the same commit.
+
+| | before | after |
+| --- | --- | --- |
+| this row | `NeedsMechanism` | **`runs`** |
+| reference cells compared / agreeing / gated | 4,227 / 4,227 / 870 | **5,037 / 5,037 / 60** |
+| `MECHANISM_NAMES`, the mechanism queue | 32, 69 labels | **31, 68 labels** |
+| `port_barrier` pins | 271 / 305 / 91 | **272 / 303 / 89** |
+| `port_barrier` barrier census | 767 / 803 / 5 | **768 / 802 / 5** — one method, `Rotator.drawGridLines` |
+| `silent_arms.ROW_EXPOSURE` | 179 | **179** |
+| `BACKLOG_ROWS` / `BACKLOG_GROUPS` / `TICKETS` | 110 / 39 / 41 | **109 / 39 / 40** |
+| `mechanism-reach.tsv` (`git diff --numstat`) | — | **23 in, 29 out** |
+
+### 11.1 Eight hundred and ten cells moved and not one was re-measured
+
+`docs/wayfinder/grid-reference.tsv` is byte-for-byte the table #367 took under `jjs`. It has
+carried ij1's answer for `roi.type`, `roi.float`, `roi.name`, `roi.stroke`, `roi.strokeWidth`
+and `overlay` on every drive since the day it was written, and nothing had ever asked PyFiji
+for them. `grid_survey.GATED` lost those six entries and `--compare` answered **5,037
+compared, 5,037 agree, 0 disagree**.
+
+That is what a reference taken *at* a refusal is worth: the gate list was the shape of the
+absence, so paying the absence is a deletion from a dict and the diff is the test. The one
+gate left — `SECOND_CALL`, ten fields on two states — was never about the refusal, and §5 is
+still its account: the `once` door runs `dialogItemChanged` once and the `run` door runs it
+twice.
+
+**The instrument needed a new cut to keep those two doors apart.** `_drive_prologue` used to
+stop between the calls for free, by catching the raise at `:127`. It now replaces
+`GenericDialog.show_dialog` with a raiser for the duration of one drive and puts it back —
+deleting `Grid.showDialog:183` rather than working around it — and `tests/test_grid.py`
+asserts the restoration, because a `show_dialog` left monkeypatched would make every later
+test in the process read a dialog that cannot show.
+
+### 11.2 The `GeneralPath` went home, and the absence is what had lodged it in a plugin
+
+`Path` was `ij1/grid.py`'s from #367 to #548, and that module said why in as many words: the
+path is ij1's **data** and `ShapeRoi` was the absent **artefact**, so refusing at the
+container would have put every coordinate the row computes out of a test's reach. The
+reasoning was right and it expires at the landing — ij1's constructor *builds* a
+`GeneralPath` (`ShapeRoi.java:95`), so the class that holds one is where it belongs, and a
+`shape_roi` importing a path from a plugin would have been the dependency the wrong way
+round.
+
+`grid._f32` and `grid._format_float` went with it as `shape_roi.f32` and
+`shape_roi.float_text`: public, because two modules read them now and an underscore that
+crosses a module boundary has stopped meaning anything.
+
+### 11.3 Landing a type makes three sentences elsewhere false, and only one tool catches them
+
+`roi.COMPOSITE` has been `9` since #54 with nothing behind it, and three places in this tree
+said so in passing. All three had to move and they were found by three different means:
+
+* **`claim_audit --check`** found `prefs.GRID_OPTIONS`' note, which said the row that would
+  write the key stopped at the class before `saveSettings` could run, and a ledger comment in
+  `tests/test_analyze_tools_rows.py`. It then found the **rewrite**, because the first draft
+  quoted the old wording — and it found this bullet's first draft too, for quoting it again.
+  A quoted claim is still a claim, three times in one ticket.
+* **`silent_arms --check`** found the new comment on `roi.draw_pixels`' terminal raise: it
+  spelled `INLINE_MARKER`'s value, in a scope every path out of which raises, which is the one
+  population that tool had measured as empty. It also found the first live specimen the
+  `arity` gate has had since #195 pinned it at zero — a `NOT TRANSCRIBED` heading in
+  `ij1/grid.py` reading *"nothing in this class"*, matched against that module's own
+  zero-argument `draw_grid`. The fix was to delete the heading, which is honest: nothing of
+  `ij.plugin.Grid` is missing.
+* **Nothing at all** found `roi.draw_roi`'s *"a `COMPOSITE` selection is refused earlier than
+  that, because PyFiji has no `ShapeRoi` to ask"*, which is now false in both halves — the
+  class exists and the type reaches the raise. It was found by reading the file.
+
+The raise itself stays, and the reason is sharper than the sentence it replaces:
+`ShapeRoi.draw` is `g2d.draw(aTx.createTransformedShape(shape))` and `ShapeRoi.drawPixels`
+walks a `PathIterator` **flattened at `this.flatness`**, which is `java.awt.geom`'s
+subdivision of a cubic to a declared deviation. A `Circles` grid is nothing but cubics.
+
+### 11.4 Nothing paints it, and that is not this ticket's shortfall
+
+`ui/canvas.py` paints the slice and the drag rectangle and **never reads `imp.overlay`**
+(`image_plus.py:2712-2714` says so). So a clicked `Grid...` puts ij1's own `COMPOSITE` ROI on
+the image and the user sees no grid — exactly as they see no overlay from any other row that
+writes one. The one path that would draw it is `ImagePlus.flatten`, and that is where
+`roi.draw_roi`'s refusal is reachable from.
+
+### 11.5 What the landing bought in defects
+
+§3's finding is ij1's and PyFiji now reproduces it. While this row answered `NeedsMechanism`
+it could reach neither arm of `drawGrid`, so the overlay destruction measured here was ij1's
+alone and §3b called the asymmetry *"in the user's favour"*. It is gone. A refusal is a defect
+this port has not inherited yet, and the ticket that pays the mechanism buys the defect with
+it — `tests/test_grid.py` drives `grid=None` through `Executer` on the one-ROI entry state and
+asserts the user's own ROI is destroyed.
+
+### 11.6 What is still refused, and which rows it would free
+
+`ij1/shape_roi.py` is 338 lines against ij1's 1,212, and the retirement is still correct
+because **no label was on the rest of it**:
+
+| absent | named at | what it would free |
+| --- | --- | --- |
+| `or`/`and`/`xor`/`not`, `unaryOp` (`:193-268`) | `duplicator.py:706`, `resizer.py:247`, `roi_scaler.py:152`, `roi.py:1418-1438` | arms of four rows that **run**; `java.awt.geom.Area`, declined by ADR 0007 §6 |
+| `roiToShape`, `ShapeRoi(Roi)` (`:120-133`, `:269-354`) | `duplicator.py:706` | `Duplicator.cropRoi`'s edge clip |
+| `getMask`, the `getFloatPolygon` family (`:1034-1061`, `:1110-1199`) | `plugin_filter_runner.py:304`, `polygon_filler.py:55` | a composite selection as a filter mask |
+| `draw`, `drawPixels` (`:932-1032`) | `roi.py`'s two raises | `Flatten`, `Edit ▸ Draw` on a composite |
+| `makeShapeFromArray`, the `float[]` constructor (`:135-154`, `:355-419`) | `roi_decoder.py:524` | `SUBTYPE`-free composite ROIs out of a `.roi` blob |
+
+**#293 is not moved by this.** Twelve of its `Edit ▸ Selection` rows are filed against
+subclasses of the selection class, and the ones that would come here want the boolean
+operators — `Selection.java`'s `or`, `and`, `xor`, `not` paths — which are the first row of
+the table above. The constructor is not the statement any of them stops on.
+
+### 11.7 The reach table says `-4` on twenty-two entries and `-3` on one
+
+`mechanism_reach --write` drops six rows (`ShapeRoi`'s six readings), adds none, and rewrites
+twenty-three. Every rewrite is the **`sealed`** reading and no other: `name`, `class`,
+`method`, `guarded` and `partial` move by **zero on all thirty-one entries**. Twenty-two
+`sealed` readings fall by exactly 4 and eight do not move at all, which is #539's direction —
+a node sealed *across* a walk cuts it off — at four times the size.
+
+The odd one out is `an overlay's label properties`, which falls by **3**. The arithmetic says
+what that means without a second walk: four rows lost their only route to the rest of the
+queue when `ShapeRoi.<init>` became built, and at that one mechanism one of the four has a
+second route that does not pass through it.
+
+**And the `<init>` key could not have told the truth here.** Its own comment said the site set
+names *both* constructors so that `Duplicator.cropRoi`'s arm is not ruled out. The `Shape`
+overload is built and the `Roi` one is not, the key cannot tell them apart, and the entry
+retires anyway — correctly, because the retirement rule is about labels and no label was on
+the unbuilt half. A reach table keyed on `(class, method)` has no column for an overload, and
+this is the first landing where that coarseness and the retirement rule point opposite ways.
+
+### 11.8 The barrier census moves one method, and it is not the one whose row runs
+
+`port_barrier`'s `built`/`refuses`/`unresolved` goes 767/803/5 → **768/802/5**, derived by
+building a `Graph` over `git archive HEAD src/pyfiji` and one over the worktree: `arrived:
+[]`, `left: []`, `flipped: [(('Rotator', 'draw_grid_lines'), 'refuses', 'built')]`.
+
+**`Grid.drawGrid` does not move**, and it is the method the ticket rewrote — nine statements
+in place of one `_refuse()`. It reads `refuses` either way with **290 refusals behind it**,
+nearest `ij1/image_roi.py:335`'s `draw`: the null arm's `self.imp.draw()` is the call, that
+walk resolves a call by its bare method name, and `ImagePlus.draw` reaches `ImageRoi.draw`'s
+Java2D refusal.
+
+A **cross-class homonym** — #538's `notify_listeners` finding from the other end. There it
+moved a method from `built` to `refuses` on one new statement; here it holds a method at
+`refuses` across a landing that deleted its only raise. The statement that gates it has been
+in `drawGrid`'s null arm since #367 and the refusal it reaches arrived at #519, so **the
+method whose row runs is invisible to this census and the method no click reaches is the one
+that moved.**
+
+### 11.8a The second site: `Rotator.drawGridLines`
+
+`ij.plugin.Grid` was the only *label* on this mechanism and not the only *statement*.
+`Rotator.drawGridLines:113-136` refused with a sentence that named `ij.gui.ShapeRoi` and
+nothing else, and the other twenty-three lines of it were never absent — a `GeneralPath` of
+`2*lines` segments, four `float` divisions, `setName`, `setStrokeWidth(0)` and
+`overlay.add`. It is transcribed here, because **a refusal whose stated obstacle has been
+removed is a false red, which is the same defect as a false green read from the other end.**
+
+It frees an arm and no row: `Image ▸ Transform ▸ Rotate... ` stops at
+`GenericDialog.addSlider` (#545) long before a preview pass exists to call this, and `run:76`
+calls it only on `!gd.wasOKed()`. `docs/wayfinder/rotator-reference.tsv` carries `gridLines`
+as a *field* on 68 drives and has no cell for the path, so what grades it is
+`Rotator.java:113-136` and `tests/test_rotator.py` reading that file — said plainly rather
+than implied, because every other number in this document came out of a measurement.
+
+`roi.float_polygon`'s two sentences and `ij1/orthogonal_views.py`'s *"PyFiji has no
+`ij.gui.ShapeRoi`"* paragraph are the other prose this site set made stale; both are
+corrected rather than built, because what they name is the **flattener** and `setOverlay:777`
+respectively, and neither of those is this landing's.
+
+### 11.9 One figure in `ij1/grid.py` was wrong since #367
+
+Its module docstring said a centred `Crosses` grid on a 64-pixel square has a path box of
+`-3,-3,71,71`. `docs/wayfinder/grid-reference.tsv:465` says `-3,-3,70,70`, and so does §6 of
+this document. The crosses span `-3` to `67`, which is seventy. A hand-copied number beside a
+derived one, and only the derived one was ever graded — which is the whole argument for
+deriving them.

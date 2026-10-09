@@ -1,8 +1,9 @@
 """TRANSCRIPTION — ij/plugin/Grid.java, and `Analyze ▸ Tools ▸ Grid...`.
 
-Two hundred and eighty-eight lines of ij1, eleven methods, two statics — and the row stops at
-a selection class, one statement *above* the dialog that is supposed to ask for it. For
-[#367](https://github.com/aseeber/PyFiji/issues/367); findings in
+Two hundred and eighty-eight lines of ij1, eleven methods, two statics — and **the row runs**
+since [#548](https://github.com/aseeber/PyFiji/issues/548) built the selection class it used
+to stop at, one statement *above* the dialog that is supposed to ask for it. For
+[#367](https://github.com/aseeber/PyFiji/issues/367) and #548; findings in
 `docs/wayfinder/grid-rows.md`.
 
     run(arg)                  four statements, and two of them read the overlay       :38-46
@@ -17,22 +18,29 @@ a selection class, one statement *above* the dialog that is supposed to ask for 
     getSettings()             one `Prefs.get` and five assignments                   :261-277
     saveSettings()            one `Prefs.set` and one static                         :279-286
 
-THE REFUSAL IS A SELECTION CLASS AND IT IS REACHED BEFORE THE DIALOG IS SHOWN
-=============================================================================
+THE STATEMENT THIS ROW WAITED ON, AND IT IS REACHED BEFORE THE DIALOG IS SHOWN
+==============================================================================
 
-`drawGrid:127` is `Roi roi = new ShapeRoi(shape)`, and PyFiji has no `ij.gui.ShapeRoi` — the
-same absence `ij1/duplicator.py:706` refuses `cropRoi`'s edge clip at, and ADR 0007's
-`Roi`-with-a-type carries `COMPOSITE` as a number with no class behind it. So this is a
-`NeedsMechanism` row on `ij.gui.ShapeRoi`, and `NOT_TRANSCRIBED_SENTENCE` below is what a
-click says.
+`drawGrid:127` is `Roi roi = new ShapeRoi(shape)`, and for one hundred and eighty-one tickets
+PyFiji had no `ij.gui.ShapeRoi`: ADR 0007's `Roi`-with-a-type carried `COMPOSITE` as a number
+with no class behind it, and this row was the whole of `command_survey.MECHANISM_NAMES`'
+entry for that name. `ij1/shape_roi.py` is the class now — the constructor and the accessor,
+with the boolean operators still refused on `java.awt.geom.Area` — so `:126-144` is
+transcribed below and a click builds the grid ij1 builds.
 
-**What makes the refusal's position unusual is that it is above the dialog.**
+**What makes the statement's position unusual is that it is above the dialog.**
 `showDialog:182` is a bare `dialogItemChanged(gd, null)` and `:183` is `gd.showDialog()`, so
 ij1 computes the grid, builds the path and puts a `ShapeRoi` on the user's overlay *before*
 the window the user would cancel it from exists. `ij.plugin.CircularRoiMaker` is the near
 neighbour — `showDialog:36` draws before `:38`'s slider — and one word separates them: that
 one replaces the **selection**, which `:41-46` puts back; this one replaces the **overlay**,
 and `:184-192` puts it back only on one of two arms. §1 of the rows doc is that asymmetry.
+
+**And the asymmetry that used to be in the user's favour is gone with the refusal.** While
+this row answered `NeedsMechanism` it could not reach either arm, so the overlay destruction
+§3 of the rows doc measures was ij1's and not PyFiji's. It is both now. That is what landing
+a mechanism costs and it is the right cost: a port whose fidelity is measured against a
+running Fiji inherits the defects it reproduces.
 
 THE ARM THAT NEVER BUILDS A ShapeRoi IS THE ARM THAT DELETES
 =============================================================
@@ -62,11 +70,14 @@ And `showDialog:184-192`'s cancel arm cannot put it back, because its guard is
 `cancel.restorable` in the `overlay` group — `false` for the one-ROI entry state on both
 specimens, `true` for the two-ROI one.
 
-**This is the only arm of the row PyFiji can execute end to end**, and it is therefore the
-one the refusal hides: `NeedsMechanism` answers before `Executer` builds the class, so a
-PyFiji click on `Grid...` cannot destroy an overlay where ij1's does. That asymmetry is in
-the user's favour and it is the second time this submenu pair has produced one —
-`circular_roi_maker`'s module docstring is the first.
+**This was the only arm of the row PyFiji could execute end to end**, and it was therefore
+the one the refusal hid: `NeedsMechanism` answered before `Executer` built the class, so a
+PyFiji click on `Grid...` could not destroy an overlay where ij1's did. #548 ends that, and
+the sentence is kept rather than deleted because the asymmetry it recorded is the shape of
+every mechanism gap in this tree — **a refusal is a defect this port has not inherited yet,
+and the ticket that pays the mechanism buys the defect with it.** `circular_roi_maker`'s
+module docstring is the other instance and its row still refuses, so the pair is now one of
+each.
 
 SIX NAMES, FIVE CONSTANTS, AND TWO OF THE CONSTANTS ARE THE SAME NUMBER
 ========================================================================
@@ -92,8 +103,14 @@ THE NODE COUNT IS A COUNT OF PATH ELEMENTS AND NOT OF NODES ON THE IMAGE
 `Center grid on image` is what makes that exact, because `:228` is
 `xstart = (int)Math.round((width%tileWidth)/2.0)` and a tile that divides the width gives a
 remainder of zero. Measured: a 64x64 image with `area=64` and `center` reports **81** nodes
-where 64 are on the image, and with `Crosses` the path's box is `-3,-3,71,71` on a 64-pixel
+where 64 are on the image, and with `Crosses` the path's box is `-3,-3,70,70` on a 64-pixel
 square. The `carea64` and `ccross` cases are those two.
+
+(That last figure said `-3,-3,71,71` from #367 until #548 read it against the table it is
+taken from: `docs/wayfinder/grid-reference.tsv:465` is `-3,-3,70,70`, and so is
+`docs/wayfinder/grid-rows.md` §6, which had it right all along. The crosses span `-3` to
+`67` on a 64-pixel side, which is seventy. A hand-copied number beside a derived one, and
+only the derived one was ever graded.)
 
 THE RANDOM ARM IS A ROW WITH NO REPEATABLE ANSWER, AND THE SEED IS WHERE IT IS GRADED
 ======================================================================================
@@ -134,23 +151,39 @@ Three things it does not carry, all named in the rows doc §6:
   reaches `getCheckboxes()`, and `:208-209`'s `centerCheckbox.setState(false)` is transcribed
   under a null that is ij1's own on this arm.
 
-NOT TRANSCRIBED
-===============
+WHAT LEFT THIS FILE, AND THE ABSENCE IS WHAT HAD PUT IT THERE
+==============================================================
 
-`new ShapeRoi(shape)` at `:127`, and nothing else. `GeneralPath` is here as `Path` below —
-the three methods this row calls on it and the two `java.awt.geom` rules a `ShapeRoi` reads
-off it — because the path is ij1's **data** and `ShapeRoi` is the absent **artefact**, and
+**This module's `BLOCK_MARKER` section went with its refusal**, and that is deliberate rather
+than tidy: `tools/silent_arms.py` greps for that heading, so a file carrying one is a file
+claiming something of its class is missing, and nothing of `ij.plugin.Grid` is. All eleven
+methods run — nine of them did at #367, and the two-armed `drawGrid` and everything
+downstream of it do now. A heading reading *"nothing"* would have been a claim the tool reads
+as a claim, and it fired on exactly that before this sentence replaced it: the `arity` gate
+matched `drawGrid(Shape)` against this module's own zero-argument `draw_grid`.
+
+So `Grid...` is the first row in six landings **not** to join `ROW_EXPOSURE` on the commit
+that makes it run — not because the pin was argued down but because the module stopped naming
+an absence on the same commit the row stopped refusing. #535's hazard (*"corpus membership is
+a grep, so a docstring edit is a scope edit"*) run the right way up.
+
+What left this file is `Path`. `GeneralPath` lived here from #367 to #548 — *"the
+three methods this row calls on it and the two `java.awt.geom` rules a `ShapeRoi` reads off
+it"* — because the path is ij1's **data** and `ShapeRoi` was the absent **artefact**, and
 refusing at the container would have put every coordinate this row computes out of reach.
+That was the right place for exactly as long as the artefact was missing: ij1's constructor
+*builds* a `GeneralPath` (`ShapeRoi.java:95`), so the class that holds one is where it goes,
+and `ij1/shape_roi.py` is where it is. This module imports `Path` and `f32` from there and
+spells neither.
 """
 from __future__ import annotations
 
 import math
-import struct
 import time
 
-from pyfiji.ij1 import java_random, macro, overlay as overlay_module, prefs
+from pyfiji.ij1 import java_random, macro, overlay as overlay_module, prefs, shape_roi
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.shape_roi import Path, f32
 
 #: `:13` — the preference `getSettings` reads and `saveSettings` writes, dotted, so ij1 stores
 #: it under `.grid.options`. `prefs.GRID_OPTIONS` is the registry entry and carries the
@@ -172,6 +205,13 @@ CROSS_SIZE = 0.1
 #: `java.awt.Color` and falls back to `Color.cyan` for anything else (`:128`), which is
 #: reachable from a macro and from nothing else.
 COLORS = ("Red", "Green", "Blue", "Magenta", "Cyan", "Yellow", "Orange", "Black", "White")
+
+#: `:128`'s `Color.cyan`, as the `(r, g, b)` triple ADR 0007 §6 makes a colour in this package.
+#: The **default** argument of `Colors.getColor(String,Color)` and not a value the row usually
+#: takes — `Cyan` is in `COLORS` above and matches the chain's own `"cyan"` arm, so this is
+#: reached only by a name no colour is spelled with, which a macro can send (`bogus`, in
+#: `tools/grid_survey.py`'s cases: `color=Chartreuse`) and the dialog cannot.
+CYAN = (0, 255, 255)
 
 #: `:18` — the six `Grid type:` choices. **Six names and five constants**, see the module
 #: docstring: `:17`'s `CIRCLES` and `NONE` are both `4`, so `TYPES[NONE]` is `"Circles"` and
@@ -198,168 +238,6 @@ save_area_per_point = 0.0
 #: `:169` — the dialog's title, which is the row's label including the ellipsis. ij1 usually
 #: drops it (`Make Circular Selection...` opens `Circular ROI`); this class does not.
 DIALOG_TITLE = "Grid..."
-
-#: The sentence a click on this row answers with, and the one `MENU_GAPS` below hands to
-#: `NeedsMechanism`. One spelling, so the class door and the row door cannot drift —
-#: `avi_writer.NOT_TRANSCRIBED_SENTENCE`'s contract.
-#:
-#: `ij.gui.ShapeRoi` is first because that is what `command_survey.MECHANISM_NAMES` matches on,
-#: and a sentence that buried it would drop the row out of the mechanism queue silently. It is
-#: the same absent class `duplicator.crop_roi` names, reached here by a different statement.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.gui.ShapeRoi, which Grid.drawGrid:127 builds as new ShapeRoi(shape) from the "
-    "GeneralPath the five draw methods fill -- reached at showDialog:182, one statement "
-    "above the dialog it would be cancelled from, so ij1 has already replaced the overlay "
-    "when PyFiji refuses; every number that produces the path is transcribed below and "
-    "graded whole by docs/wayfinder/grid-reference.tsv")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `avi_writer._refuse`'s contract, and `xy_writer._refuse`'s after it: `MENU_GAPS` hands its
-    value to `NeedsMechanism`, which wraps it in *"PyFiji has no … yet"*, and a second spelling
-    inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
-
-
-def _f32(value: float) -> float:
-    """One `double` through a `float`, which is what every coordinate of a `GeneralPath` is.
-
-    `GeneralPath` is `Path2D.Float` (`GeneralPath.java`'s whole class), so `moveTo(double,
-    double)` narrows on the way in and a reader of `drawLines:92` — `float xoff = (float)
-    (xstart+i*tileWidth)` — is looking at the *second* narrowing of the same number. `arrow.py`
-    carries the same helper for the same reason and names the pixel it costs.
-    """
-    return struct.unpack("f", struct.pack("f", value))[0]
-
-
-class Path:
-    """`java.awt.geom.GeneralPath`, reduced to the four methods this row calls on one.
-
-    **Not a port of Java2D**, and the module docstring's last section is the ruling: the path
-    is ij1's own data and `ShapeRoi` is the artefact PyFiji has not got, so refusing at
-    `new GeneralPath()` would have put every coordinate `dialogItemChanged` computes out of a
-    test's reach while refusing at `new ShapeRoi` puts none of them there. What this class has
-    is the segment list, the float narrowing each coordinate takes, and the two rules a
-    `ShapeRoi` constructor reads off a shape — `getBounds2D` and `getBounds`. It has no winding
-    rule, no `contains`, no `intersects` and no rasteriser.
-
-    Segments are `(op, *coords)` with `op` in `M`, `L`, `C`, `Z`, which is
-    `PathIterator.SEG_MOVETO`, `SEG_LINETO`, `SEG_CUBICTO` and `SEG_CLOSE` — the four kinds
-    `drawLines`, `drawCrosses` and `drawCircles` between them produce.
-    """
-
-    def __init__(self):
-        self.segments: list[tuple] = []
-
-    def move_to(self, x, y):
-        self.segments.append(("M", _f32(x), _f32(y)))
-
-    def line_to(self, x, y):
-        self.segments.append(("L", _f32(x), _f32(y)))
-
-    def curve_to(self, x1, y1, x2, y2, x3, y3):
-        self.segments.append(("C", _f32(x1), _f32(y1), _f32(x2), _f32(y2),
-                              _f32(x3), _f32(y3)))
-
-    def close_path(self):
-        self.segments.append(("Z",))
-
-    def coordinates(self):
-        """Every stored coordinate pair, control points included.
-
-        `Path2D.Float.getBounds2D` walks the flat `floatCoords` array, so a cubic's two control
-        points are inside the box whether or not the curve reaches them — which is why a
-        `Circles` grid's box is the square through the control points and not the circle's."""
-        for seg in self.segments:
-            for i in range(1, len(seg), 2):
-                yield seg[i], seg[i + 1]
-
-    def bounds_2d(self):
-        """`Path2D.Float.getBounds2D()` — min and max over the coordinate array, in `float`.
-
-        The width and height are `float` subtractions and are widened afterwards, which is what
-        `bounds` below has to reproduce: `(double)(x2f-x1f)` is not `(double)x2f-(double)x1f`.
-        """
-        xs = []
-        ys = []
-        for x, y in self.coordinates():
-            xs.append(x)
-            ys.append(y)
-        if not xs:
-            return 0.0, 0.0, 0.0, 0.0
-        x1, x2 = min(xs), max(xs)
-        y1, y2 = min(ys), max(ys)
-        return x1, y1, _f32(x2 - x1), _f32(y2 - y1)
-
-    def bounds(self):
-        """`Rectangle2D.Float.getBounds()` — floor the origin, ceiling the far corner.
-
-            double x1 = Math.floor(x);        double y1 = Math.floor(y);
-            double x2 = Math.ceil(x + width); double y2 = Math.ceil(y + height);
-
-        The far corner is `x + width` and **not** the maximum the walk found, so the float
-        subtraction above is inside the ceiling. For the integral coordinates this row produces
-        the two agree; for a `Circles` grid on a calibrated image they need not.
-        """
-        x, y, w, h = self.bounds_2d()
-        if w < 0 or h < 0:
-            return 0, 0, 0, 0
-        x1 = math.floor(x)
-        y1 = math.floor(y)
-        x2 = math.ceil(x + w)
-        y2 = math.ceil(y + h)
-        return int(x1), int(y1), int(x2 - x1), int(y2 - y1)
-
-    def translated(self, dx, dy):
-        """`AffineTransform.translate(dx,dy).createTransformedShape(this)` back into a
-        `GeneralPath` — `ShapeRoi.java:93-95`, which is the only transform this row's path ever
-        takes.
-
-        The shift is a whole number of pixels and the intermediate is a `Path2D.Double`, so the
-        arithmetic is exact and the narrowing happens once, on the way back into the float
-        path."""
-        out = Path()
-        for seg in self.segments:
-            if seg[0] == "Z":
-                out.segments.append(seg)
-                continue
-            coords = []
-            for i in range(1, len(seg), 2):
-                coords.append(_f32(seg[i] + dx))
-                coords.append(_f32(seg[i + 1] + dy))
-            out.segments.append((seg[0], *coords))
-        return out
-
-    def text(self) -> str:
-        """The canonical spelling `tools/grid_reference.js` digests, one segment per `;`.
-
-        `Float.toString` is Java's shortest round-tripping decimal for a `float` and
-        `repr(numpy.float32)` is not, so the coordinates go out through `float_repr` in the
-        survey rather than through `repr` here — this returns the segments and the survey owns
-        the spelling."""
-        return ";".join(" ".join([seg[0]] + [_format_float(v) for v in seg[1:]])
-                        for seg in self.segments)
-
-
-def _format_float(value: float) -> str:
-    """`java.lang.Float.toString(float)` — the shortest decimal that round-trips **as a
-    float**, which is not Python's shortest decimal for the same number as a double.
-
-    `repr(1.0)` is `1.0` on both sides and `repr(_f32(0.1))` is `0.10000000149011612` here
-    against `0.1` in Java. `numpy.float32.__repr__` gives Java's answer for every value in this
-    reference, because both are the same "shortest decimal that recovers these 32 bits" rule.
-    """
-    import numpy as np
-
-    text = repr(np.float32(value))
-    if text.startswith("np.float32(") and text.endswith(")"):    # numpy >= 2
-        text = text[len("np.float32("):-1]
-    if "." not in text and "e" not in text and "E" not in text and "n" not in text:
-        text += ".0"
-    return text
 
 
 class Grid:
@@ -472,7 +350,7 @@ class Grid:
             r = 1
         if self.bold and self.type == TYPES[POINTS]:             # :52
             r *= 1.5
-        kappa = _f32(0.5522847498)                               # :53
+        kappa = f32(0.5522847498)                               # :53
         path = Path()                                            # :54
         for h in range(self.lines_v):                            # :55
             for v in range(self.lines_h):                        # :56
@@ -538,11 +416,11 @@ class Grid:
         width = self.imp.width                                   # :89
         height = self.imp.height                                 # :90
         for i in range(self.lines_v):                            # :91
-            xoff = _f32(self.xstart + i * self.tile_width)       # :92
+            xoff = f32(self.xstart + i * self.tile_width)       # :92
             path.move_to(xoff, 0.0)                              # :93
             path.line_to(xoff, height)                           # :94
         for i in range(self.lines_h):                            # :96
-            yoff = _f32(self.ystart + i * self.tile_height)      # :97
+            yoff = f32(self.ystart + i * self.tile_height)      # :97
             path.move_to(0.0, yoff)                              # :98
             path.line_to(width, yoff)                            # :99
         return path                                              # :101
@@ -564,7 +442,7 @@ class Grid:
         width = self.imp.width                                   # :106
         _height = self.imp.height                                # :107 — read and never used
         for i in range(self.lines_h):                            # :108
-            yoff = _f32(self.ystart + i * self.tile_height)      # :109
+            yoff = f32(self.ystart + i * self.tile_height)      # :109
             path.move_to(0.0, yoff)                              # :110
             path.line_to(width, yoff)                            # :111
         return path                                              # :113
@@ -589,21 +467,32 @@ class Grid:
                 imp.setOverlay(overlay);
             }
 
-        **The null arm is the whole of `Grid type: None` and it runs here.** Its defect is the
-        module docstring's second section: `overlay.size()>1` counts everybody's ROIs, so the
-        surgical `remove(GRID)` and the total `setOverlay(null)` are chosen between on a number
-        that says nothing about whether there is a grid to remove.
+        **The null arm is the whole of `Grid type: None`.** Its defect is the module
+        docstring's second section: `overlay.size()>1` counts everybody's ROIs, so the surgical
+        `remove(GRID)` and the total `setOverlay(null)` are chosen between on a number that
+        says nothing about whether there is a grid to remove.
 
-        **The shape arm stops at the first statement.** `new ShapeRoi(shape)` is
-        `NOT_TRANSCRIBED_SENTENCE`; `:128-144` are transcribed as the docstring above and
-        reached by nothing, which is why the stroke colour, the 5000-node bold ceiling and the
-        `remove`-then-`add` are stated here rather than in five dead statements below.
+        **The shape arm stopped at its first statement from #367 to #548**, and `:128-144`
+        were a docstring. They are nine statements now and the docstring above is ij1's source
+        rather than this port's excuse.
 
         **`bold` is capped at 5000 nodes** (`:129`) and the width is `2.0/magnification`
         (`:131-134`) — and `imp.getCanvas()` is null without a window, so every measured bold
         grid has a stroke width of exactly `2.0`. The magnification arm is a display fact and
-        is the one thing in this method a headless reference cannot separate from its default.
+        is the one thing in this method a headless reference cannot separate from its default;
+        `image_plus.get_canvas` answers `None` for an image with no window and PyFiji's windows
+        hold no magnification a `ShapeRoi` could read, so `mag` is `1.0` and `width/mag` is a
+        division this port takes and never changes a number with.
+
+        **`overlay.remove(GRID)` runs before the add and `getIndex` is not consulted**, so a
+        second click replaces the grid rather than stacking one on it — and because
+        `Overlay.remove(String)` takes out *every* match (`overlay.remove_named`'s asymmetry
+        with `get_index`, which finds only the last), the macro arm's **two** listener calls
+        leave one grid rather than two. That is the one place this row depends on that pair
+        being deliberately asymmetric.
         """
+        from pyfiji.ij1.roi_defaults_dialog import get_color     # Colors.getColor(String,Color)
+
         if shape is None:                                        # :117
             overlay = self.imp.overlay                           # :118
             if overlay is not None:                              # :119
@@ -613,7 +502,23 @@ class Grid:
                 else:                                            # :123
                     self.imp.set_overlay(None)                   # :124
         else:                                                    # :126
-            _refuse()                                            # :127 — the refusal
+            roi = shape_roi.new(shape)                           # :127
+            roi.stroke_color = get_color(self.color, CYAN)       # :128
+            if self.bold and self.lines_v * self.lines_h < 5000:          # :129
+                ic = self.imp.get_canvas()                       # :130
+                mag = ic.get_magnification() if ic is not None else 1.0   # :131
+                width = 2.0                                      # :132
+                if mag < 1.0:                                    # :133
+                    width = width / mag                          # :134
+                roi.set_stroke_width(width)                      # :135
+            IJ.show_status(f"{self.lines_v * self.lines_h} nodes")        # :137
+            overlay = self.imp.overlay                           # :138
+            if overlay is not None:                              # :139
+                overlay_module.remove_named(overlay, GRID)       # :140
+            else:                                                # :141
+                overlay = []                                     # :142, new Overlay()
+            overlay_module.add_named(overlay, roi, GRID)         # :143
+            self.imp.set_overlay(overlay)                        # :144
 
     def show_dialog(self) -> bool:
         """showDialog, Grid.java:148-195 — the prologue, six widgets, and a draw above them.
@@ -995,21 +900,21 @@ def _lt(left: float, right: float) -> bool:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which is `ij1/circular_roi_maker.py`'s shape and
-#: `executer._register_module`'s invariant requires it: *"no module declares a label in both"*.
-#: A module whose row waits on a mechanism registers the gap and nothing else, and
-#: `register_menu_rows` answers the label with `NeedsMechanism` off `MECHANISM_GAPS` before it
-#: reaches the `NotBuilt` branch.
+#: **`MENU_GAPS` from #367 to #548 and `MENU_ROWS` since.** The swap is the whole of what a
+#: mechanism landing does to a module's declarations, and `executer._register_module`'s
+#: invariant is why it is a swap and not an addition: *"no module declares a label in both"*,
+#: enforced because gaps and rows share one `claimed` dict and a module declaring `Grid...`
+#: twice would collide with itself at import.
 #:
-#: The value is this module's own sentence rather than `generic_dialog`'s, because the absent
-#: artefact belongs to no dialog: `ij.gui.ShapeRoi` is a selection class, and the row that
-#: needs it is the row that draws. Read the number of labels on the mechanism off
-#: `command_survey --pane mechanism`, never off a comment — #431's mistake and #447's
-#: correction.
+#: **No `BUILT_LABELS`**, which `executer.is_built`'s `label not in rows` fallthrough makes
+#: right for a one-label module: the click `command-effects.tsv:374` recorded completes here,
+#: which is `gel_analyzer.BUILT_LABELS`' rule for what makes a label built.
 #:
 #: **The label carries no trailing space** and there is no homonym in `IJ_Props.txt` to
-#: disambiguate it from: `tools09` is the only row named `Grid...`.
-MENU_GAPS = {
+#: disambiguate it from: `tools09` is the only row named `Grid...`. The argument is the empty
+#: string, which is `IJ_Props.txt`'s bare class name, and `run` ignores it.
+MENU_ROWS = {
     # IJ_Props.txt:366, tools09
-    "Grid...": NOT_TRANSCRIBED_SENTENCE,
+    "Grid...": "",
 }
+MENU_COMMAND = Grid

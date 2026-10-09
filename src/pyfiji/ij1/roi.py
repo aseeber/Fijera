@@ -849,6 +849,28 @@ class Roi:
     #: not this field.
     zero_transparent: bool = False
 
+    # -- what a ShapeRoi carries, and #548 is what produced one -----------------
+    #
+    # One field, where `ImageRoi` took three and `TextRoi` took three — because the type
+    # constant was already here. `COMPOSITE` has been `9` since #54 and the module docstring
+    # above has said since then that it *"was bolted on at 9 because `ShapeRoi` arrived
+    # later"*; this is the thing that was behind it.
+
+    #: `ShapeRoi.java:50`'s `private Shape shape` — an `ij1/shape_roi.py:Path` here, which is
+    #: `java.awt.geom.GeneralPath` reduced to its segment list and the two `Path2D` rules the
+    #: constructor reads off one.
+    #:
+    #: **Stored in the selection's own coordinates and not the image's**, which is
+    #: `ShapeRoi.java:93-95`: the constructor translates the caller's shape by `(-x, -y)`, so
+    #: `x`/`y` above are the shift and `shape` starts at the origin. `getShapeAsArray` is the
+    #: method that adds it back (`:751-753`, `getXBase()`/`getYBase()`), and it is one of this
+    #: port's named absences — so every reader here undoes the shift itself and
+    #: `shape_roi.get_shape`'s own note says which two they are.
+    #:
+    #: `None` for every `Roi` that is not a composite, which is every `Roi` this port made
+    #: before #548.
+    shape: object | None = None
+
     #: `Roi.listenersNotified` (`Roi.java:126`), `private boolean` — **a latch, and the only
     #: per-object state any of ij1's four registries keeps.**
     #:
@@ -1417,8 +1439,9 @@ class Roi:
         if self.type == OVAL:                                     # OvalRoi:337-339
             raise NotTranscribed(
                 "OvalRoi.getFloatPolygon:337-339 flattens a java.awt.geom.Ellipse2D through "
-                "ij.gui.ShapeRoi, which ADR 0007 declines -- PyFiji has no shape ROI and no "
-                "Area arithmetic. It is not the mask trace roi.polygon answers: ij1 gives 24 "
+                "ShapeRoi.getFloatPolygon, which ij1/shape_roi.py declines -- the class is "
+                "built as of #548 and its FLATNESS subdivision of a curve is not. "
+                "It is not the mask trace roi.polygon answers: ij1 gives 24 "
                 "ellipse points where that gives 20 staircase corners, measured as "
                 "env.fpoly.oval against env.poly.oval in docs/wayfinder/xy-writer-env.tsv")
         if self.type == LINE:                                     # Line:509-539
@@ -1426,8 +1449,9 @@ class Roi:
         if self.corner_diameter > 0:                              # :574-576
             raise NotTranscribed(
                 "Roi.getFloatPolygon:574-576 sends a rounded rectangle through "
-                "ij.gui.ShapeRoi, which ADR 0007 declines -- PyFiji has no shape ROI and "
-                "no Area arithmetic. Only a corner_diameter above zero reaches it")
+                "ShapeRoi.getFloatPolygon, which ij1/shape_roi.py declines -- the class is "
+                "built as of #548 and its FLATNESS subdivision of a curve is not. "
+                "Only a corner_diameter above zero reaches it")
         if self.xs:                                               # PolygonRoi's override
             return [float(v) for v in self.xs], [float(v) for v in self.ys]
         if self.type != RECTANGLE:
@@ -1903,8 +1927,19 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
     subclasses and each override is a different Java2D primitive; the measurement in
     `raster_painter` is that `drawRect` and an axis-aligned `drawLine` are the ones whose
     antialiased output is the un-antialiased output, so the others are refused by the
-    painter when it is asked for them rather than by a type test here. A `COMPOSITE`
-    selection is refused earlier than that, because PyFiji has no `ShapeRoi` to ask.
+    painter when it is asked for them rather than by a type test here.
+
+    **A `COMPOSITE` selection used to be refused earlier than that and is not any more.**
+    This sentence read *"because PyFiji has no `ShapeRoi` to ask"* until
+    [#548](https://github.com/aseeber/PyFiji/issues/548), which built the class — so a
+    composite now reaches the test below, answers it, and is refused *here*, by the type arm,
+    exactly like the other six. `ShapeRoi.draw` (`ShapeRoi.java:932-976`) is
+    `g2d.draw(aTx.createTransformedShape(shape))`: one Java2D stroke of a transformed path,
+    with the flattening inside the rasteriser rather than in ij1's code, and nothing in
+    `docs/wayfinder/flatten-reference.tsv` measures a curve. `Analyze ▸ Tools ▸ Grid...` is
+    the row that produces one, and it reaches no painter: `ui/canvas.py` draws `self.roi` and
+    no overlay at all, so the grid is as invisible as every other overlay this port holds and
+    this raise is reachable only through `ImagePlus.flatten`.
     """
     if roi is None:
         p.set_color(ROI_COLOR)
@@ -2313,7 +2348,18 @@ def draw_pixels(plane, roi, value, line_width: int = 1):
         close = roi.type in (POLYGON, FREEROI, TRACED_ROI)    # PolygonRoi.java:334-335
         return image_processor.draw_polyline(plane, list(roi.xs), list(roi.ys),
                                              value, width, close)
+    # **This sentence used to end *"and COMPOSITE is the type no PyFiji selection carries"*
+    # and [#548](https://github.com/aseeber/PyFiji/issues/548) made that false** — `shape_roi`
+    # builds one and `Analyze > Tools > Grid...` puts it on an overlay. What stops it here is
+    # not the type's absence but `ShapeRoi.drawPixels`' own body (`ShapeRoi.java:1000-1032`),
+    # which walks a `PathIterator` **flattened at `this.flatness`**, one `ip` segment call per
+    # step: the flattener is `java.awt.geom`'s subdivision of a cubic to a declared deviation,
+    # it is the largest thing `ij1/shape_roi.py` declines, and a `Circles` grid is nothing but
+    # cubics. So the only type reachable here is the one whose refusal had to be re-worded, and
+    # the re-wording is the finding rather than the raise. (Phrased without either of
+    # `silent_arms`' two marker strings on purpose: this scope's every exit raises, which is
+    # the one place that tool says a narration and a raise must not both stand.)
     raise shortfall.NotTranscribed(
         f"Roi.drawPixels on a selection of type {roi.type} is not transcribed; "
-        f"ij1/roi.py is one class where ij1 has eleven, and COMPOSITE is the type no "
-        f"PyFiji selection carries")
+        f"ij1/roi.py is one class where ij1 has eleven, and ShapeRoi.drawPixels is a "
+        f"PathIterator flattened at ShapeRoi.flatness, which PyFiji has no flattener for")

@@ -1628,6 +1628,31 @@ POPULATION_FLOOR = 412
 #: `tests/test_silent_arms.py` caught the first draft of **this paragraph** spelling it, two
 #: tickets after it caught #526's. Twice in three landings, in the same file, in prose
 #: explaining the sweep: a ledger entry about a corpus is inside that corpus.)
+#:
+#: **[#548](https://github.com/aseeber/PyFiji/issues/548) is the sixth consecutive mechanism
+#: landing and the first in six to leave this pin alone**, which is the counter-example the
+#: paragraph above asked for without knowing it. `Grid...` left `grid.MENU_GAPS` for
+#: `MENU_ROWS` exactly as the five before it did, and it did **not** join the exposed set —
+#: because `ij1/grid.py` left the corpus on the same commit. That module's `BLOCK_MARKER`
+#: section existed to say `new ShapeRoi(shape)` was missing; `ij1/shape_roi.py` built it, so
+#: the section had nothing to name and was deleted, and a module with neither marker is not a
+#: module this sweep looks at.
+#:
+#: **The structural reason above holds and the exception sharpens it.** A mechanism landing
+#: raises this pin when the module's *other* absences outlive the row's, which is the common
+#: case; it leaves the pin alone when the row's refusal was the module's only one. `#539`'s
+#: `roi_defaults_dialog` is the near miss from the other side — it stayed in the corpus on
+#: `get_color_name`'s `Colors.colors2` raise, an absence that ticket never touched — and this
+#: one is what the same landing looks like with no second marker to be saved by. So the shape
+#: to read is not *"a landing raises this pin"* but *"a landing raises this pin by however
+#: many absences the module keeps"*, and zero is a value of that.
+#:
+#: The first draft of this ticket's edit made the opposite mistake and `--check` printed it:
+#: it kept the heading and wrote *"nothing in this class"* under it, which the `arity` gate
+#: read as a claim that `drawGrid(Shape)` is absent beside this module's own zero-argument
+#: `draw_grid` — the gate's **first live specimen** since #195 pinned it at zero, found in
+#: prose written to say the opposite of what the heading says. `GATED["arity"]` is still 0
+#: because the fix was to delete the heading rather than to admit the candidate.
 ROW_EXPOSURE = 179
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin

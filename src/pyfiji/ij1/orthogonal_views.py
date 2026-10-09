@@ -61,12 +61,18 @@ a click that registered one object eight times and heard two of them would still
 eleven-row defect for the six, which is why the row refuses rather than runs deaf.
 
 **Paying it alone would not make this row faithful**, and that is said here rather than left
-to be discovered by whoever pays it. `setOverlay:777` is `Roi roi = new ShapeRoi(path)` and
-PyFiji has no `ij.gui.ShapeRoi` — the absent class `ij1/grid.py` and `duplicator.crop_roi` name —
-so the three crosshairs `updateCrosses` draws are a second mechanism, one this row reaches
-three times per redraw. `docs/wayfinder/text-window.md`'s corrected rule is the one that
-applies: a mechanism group's size is an upper bound, and this label names the registry
-*and nothing else* only in the sense that the registry is the statement a click reaches first.
+to be discovered by whoever pays it. `setOverlay:777` is `Roi roi = new ShapeRoi(path)`, and
+that statement **stopped being a second mechanism** at
+[#548](https://github.com/aseeber/PyFiji/issues/548): `ij1/shape_roi.new` is that
+constructor, built for `Analyze ▸ Tools ▸ Grid...` and reached from here by the same
+`GeneralPath` of straight segments the crosshairs are. This paragraph said *"PyFiji has no
+`ij.gui.ShapeRoi`"* until then and the sentence is kept, corrected, rather than deleted,
+because what it predicted is what happened in reverse: a second mechanism this row would
+have had to pay was paid by a different row before this one was taken. What is left of it is
+`roi.draw_roi`'s COMPOSITE arm, which nothing on this row's path reaches — `ui/canvas.py`
+paints no overlay at all. `docs/wayfinder/text-window.md`'s corrected rule still applies: a
+mechanism group's size is an upper bound, and this label names the registry *and nothing
+else* only in the sense that the registry is the statement a click reaches first.
 
 WHAT IS TRANSCRIBED, AND WHY IT IS THE WHOLE OF THE ROW'S PRODUCT
 ==================================================================
@@ -93,15 +99,22 @@ computed off a number a reader would have written down as an integer. Both langu
 the same way and the cell agrees; what would have been wrong is a transcription that
 simplified the ratio.
 
-`ij.gui.ShapeRoi` IS NOT WHAT THIS ROW IS FILED UNDER, AND THE ORDER IS THE REASON
+`ij.gui.ShapeRoi` WAS NOT WHAT THIS ROW WAS FILED UNDER, AND THE REASON WAS RIGHT
 ==================================================================================
 
 `command_survey.mechanism_named` matches `MECHANISM_NAMES` in tuple order and returns the
-first hit, so a sentence naming both would file this row under whichever entry sits higher.
-`NOT_TRANSCRIBED_SENTENCE` therefore names the registry and describes the selection class
-without spelling it, and this docstring spells it instead — the queue's number is a count of
-rows a mechanism turns green **the day it lands**, and landing `ShapeRoi` alone would turn
-this row green on nothing.
+first hit, so a sentence naming both would have filed this row under whichever entry sat
+higher. `NOT_TRANSCRIBED_SENTENCE` therefore named the registry and described the selection
+class without spelling it, and this docstring spelled it instead — the queue's number is a
+count of rows a mechanism turns green **the day it lands**, and landing `ShapeRoi` alone
+would have turned this row green on nothing.
+
+**[#548](https://github.com/aseeber/PyFiji/issues/548) landed `ShapeRoi` alone and this row
+did not move**, which is that argument discharged rather than merely stated. `Grid...` was
+the only label on the name, it ran, the entry retired, and this row's position in the queue
+is exactly where it was — so the ordering hazard the section was written about never had to
+be tested, and the thing it was protecting (a count of rows a mechanism turns green) held
+to the row.
 """
 from __future__ import annotations
 

@@ -1161,7 +1161,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `Commands.java` has no `Recorder` call anywhere in its 192 lines. **Two sibling window
     # classes in one package, and only one of them records** — which is ij1's own division
     # between a window that changes an image and a window that runs other rows.
-    assert (recorder_hits, total) == (66, 271)
+    # **66 of 272 with [#548](https://github.com/aseeber/PyFiji/issues/548)**: the
+    # denominator gains `src/pyfiji/ij1/shape_roi.py` and the numerator does not move, which
+    # is the plainest reading this pin has had. `ShapeRoi.java` contains no `Recorder` call in
+    # its 1,212 lines — a selection class records nothing, because recording happens where a
+    # *command* runs — so a whole new `ij.gui` module is a denominator-only arrival. The entry
+    # above is the interesting case (a module already in the denominator joining the numerator
+    # when its row ran); this is the dull one, and the pair is what the ratio is for.
+    assert (recorder_hits, total) == (66, 272)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
