@@ -516,7 +516,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # still left the queue by the **other** entry — `a non-image top-level window`, one
     # line down. So the one landing that finally touches these rows touches them through
     # the half of the pair this comment had never had to separate.
-    assert len(cs.MECHANISM_NAMES) == 33
+    # **33 -> 32 with [#539](https://github.com/aseeber/PyFiji/issues/539)**:
+    # `Toolbar.repaintTool` retired by **being built**, one out and none in, and the streak
+    # this comment keeps counting **resumes** — the name left `ij.gui.Toolbar`, a class none
+    # of this submenu's three rows goes near, and none of them moved. What makes the entry
+    # worth a line beside the twelve before it is the *size*: this name was declared at #502
+    # as the growth pass's replacement and was paid for three tuples and a rectangle, so a
+    # mechanism's presence in that vocabulary says where a row stops and nothing at all
+    # about what it would cost to free it. The entry above is this
+    # comment's one counter-example and it stays the only one: #537's name was a backing
+    # class of a row in this submenu, and this one is a class none of them reaches.
+    assert len(cs.MECHANISM_NAMES) == 32
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

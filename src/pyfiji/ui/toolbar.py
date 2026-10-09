@@ -4,6 +4,7 @@ A pure painting surface: it owns no appearance of its own and forwards everythin
 to `pyfiji.ij1`. The progress bar moved to `pyfiji.ui.status_bar`, where the rest
 of the status row now lives.
 """
+from PySide6.QtCore import QRect
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QWidget
 
@@ -23,6 +24,21 @@ class Toolbar(QWidget):
         self._icons = fiji_toolset.icons_for_draw_toolbar(self.toolset)
         self.setFixedSize(toolbar.TOOLBAR_W, toolbar.TOOLBAR_H)
         self.setMouseTracking(True)
+        # `Toolbar.java:142` — `instance = this`, in ij1's own constructor, which is what
+        # makes `Toolbar.getInstance()` answer at all. `toolbar.repaint_tool` is the one
+        # caller `ij1/` has for it; see `toolbar.repaint_listener` for why the far end
+        # takes a rectangle rather than this object.
+        toolbar.repaint_listener = self.repaint_button
+
+    def repaint_button(self, x, y, w, h):
+        """`Toolbar.repaintTool`'s far end — `toolbar.repaint_listener`.
+
+        A repaint *request* where ij1 paints on the spot, because a `QPainter` on a widget
+        is only legal inside `paintEvent`. Qt clips `paintEvent` to the region it schedules,
+        so `draw_toolbar` below walks all twenty-one slots and writes this one button's
+        pixels — which is what `drawButton(g, tool)` does in ij1.
+        """
+        self.update(QRect(x, y, w, h))
 
     def paintEvent(self, _):
         # Toolbar.java:293-294 sets both hints. TEXT_ANTIALIASING is unconditional

@@ -3088,7 +3088,7 @@ ANALYZER_POPUP_ROWS = (("Measure", None),)
 #: `runs`. `len(profiler.MENU_GAPS)`' shape (a `MENU_GAPS`-only module, no matching addition
 #: below) with `ANALYZER_ROWS`' complication: the label is drawn at two paths, so this figure
 #: is one short of the rows and `ROI_DEFAULTS_POPUP_ROWS` carries the other.
-ROI_DEFAULTS_ROWS = len(roi_defaults_dialog.MENU_GAPS)
+ROI_DEFAULTS_ROWS = len(roi_defaults_dialog.MENU_ROWS)
 
 #: The ROI popup row this class answers with the label `ROI_DEFAULTS_ROWS` has already
 #: counted: `<roipopup> > Roi Defaults...`, which `image_canvas.ROI_POPUP_ROWS` gives no
@@ -7396,6 +7396,38 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # plainest case on this side — two rows that run, with no arm
                                # either can be wrong about.
                                + len(text_writer.MENU_ROWS)
+                               # **`+ ROI_DEFAULTS_ROWS + len(ROI_DEFAULTS_POPUP_ROWS)` as of
+                               # [#539](https://github.com/aseeber/PyFiji/issues/539)**, two
+                               # rows, and it is `+ len(printer.MENU_ROWS)`'s shape above —
+                               # a term that arrived as a `MENU_GAPS`-only subtraction growing
+                               # a matching addition — with the complication #302 named.
+                               # That entry is spelled as *"the arithmetic's first term where
+                               # a class leaves `NotBuilt` entire, refuses at the row, and is
+                               # drawn twice"*; it is still drawn twice and it no longer
+                               # refuses, so the `NotBuilt` side does not move at all and this
+                               # side moves by **two**, where #502's pair of labels moved
+                               # printer's and profiler's by one each. It is the first addend
+                               # on this side that needs a popup tuple to be right.
+                               #
+                               # **`ROI_DEFAULTS_ROWS` changed its `len()` and not its value**,
+                               # `len(roi_defaults_dialog.MENU_GAPS)` to
+                               # `len(roi_defaults_dialog.MENU_ROWS)`, which is #331's
+                               # arrangement paying out a third time after #510's and #535's
+                               # — and the first of the three where the swap happens on a
+                               # *subtraction* term rather than inside a submenu constant.
+                               #
+                               # `UNBUILT_ARMS` is untouched and that needs the sentence,
+                               # because this row **does** have an unbuilt arm:
+                               # `dialogItemChanged:58`'s `Roi.setDefaultGroup` above group 0
+                               # wants `Roi.getGroupColor`'s Glasbey LUT. It is not an
+                               # *argument* arm — `RoiDefaultsDialog.run` ignores `arg`
+                               # entirely — so `command_survey.is_built` was never going to be
+                               # wrong about it, and `UNBUILT_ARMS` counts rows that read as
+                               # running and raise on the argument they are registered with.
+                               # This one raises only on a macro key naming a group it is not
+                               # already on, which no click and no committed cell supplies.
+                               + ROI_DEFAULTS_ROWS
+                               + len(ROI_DEFAULTS_POPUP_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7495,8 +7527,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # term, which is what the spelling was always for. A `+ 1` on both sides would have left
     # this edit invisible; the named tuple makes the row's change of bucket readable in the
     # arithmetic itself.
-    assert counted["NeedsMechanism"] == (len(executer.MECHANISM_GAPS)
-                                        + len(ROI_DEFAULTS_POPUP_ROWS)), (
+    # **~~`+ len(ROI_DEFAULTS_POPUP_ROWS)`~~ left this side with
+    # [#539](https://github.com/aseeber/PyFiji/issues/539), and the population is now
+    # *empty*.** `Roi Defaults...` runs, so no refusing label this tree draws sits at more
+    # than one path and the two sides count the same thing again — a **label** table and a
+    # **row** bucket, equal by coincidence for the second time in this test's life and for
+    # the same reason as the first. The equality is therefore back to what it was before
+    # #327, and it is back to being the weaker assertion: it will break on the next refusing
+    # label drawn twice, which is what both addends existed to make visible rather than
+    # absorbable. `command_survey.report_mechanism_queue` still prints `labels` and
+    # `tests/test_roi_defaults.py` still pins the population as a **set**, now empty, from
+    # the other side — the one place that records that today's agreement is a fact about the
+    # queue and not about the derivation.
+    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS), (
         "every mechanism gap a command module names is a row of the bare tree, and every "
         "NeedsMechanism row here is one of them — no install, so no script: entries")
     # **Two mechanisms where there was one, which is what a further entry naming something
@@ -8895,7 +8938,20 @@ BACKLOG_GROUPS = 39
 #: the pins behave the same. So the thing that keeps a group alive is **how many rows the key
 #: had**, not how many the ticket took — and a reader watching `BACKLOG_ROWS` alone would have
 #: seen two identical-looking falls that differ by one row and by nothing else.
-BACKLOG_ROWS = 113
+#: **113 -> 111 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, two rows, and
+#: they are **one label at two paths** — the first landing this pin has recorded where the
+#: two rows are the same string. Derived by putting the row back: `MECHANISM_GAPS` and
+#: `COMMANDS` restored in memory and the backlog re-queried, which gives
+#: `rows 113 -> 111`, `key groups 39 -> 39`, `class groups 64 -> 63`, keys
+#: `Edit > Options @ invariant 15 -> 14` and `<roipopup> @ invariant 4 -> 3`.
+#:
+#: **So `BACKLOG_GROUPS` holds for the third consecutive landing** and for a reason the two
+#: entries above did not have available: there both keys survived because each kept rows of
+#: its own; here the two keys are fifteen and four deep and a two-row landing takes one from
+#: each. A landing that took two rows out of *one* fifteen-deep key would look identical in
+#: this pin and different in every other, which is the sharpest form yet of its own standing
+#: sentence — this count is not a measure of how much a landing moved.
+BACKLOG_ROWS = 111
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10067,8 +10123,29 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `Curve Fitting...` and `Synchronize Windows`. Read beside #526's entry above, where one
 #: row moved **two** keys: the rival schemes agree here for the first time in four landings
 #: by both not moving.
-TICKETS = 42
-TICKETS_BY_CLASS = 25
+#: **42/25/17 -> 41/24/17 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, and
+#: the key that empties is a **class** ticket that empties completely:
+#: `('class', 'ij.gui.RoiDefaultsDialog')`, whose two backlog rows were the whole of it.
+#: Derived by putting the row back — `MECHANISM_GAPS` and `COMMANDS` restored in memory and
+#: the backlog re-queried — which gives the class census `64 -> 63` with that one entry
+#: going `2 -> 0`.
+#:
+#: **It was keyed by class for the reason #526's was, and it leaves for the opposite one.**
+#: This class is *spanning*: its two rows are one label drawn at `Edit > Options` and at
+#: `<roipopup>`, two different groups, so `ticket_key` could not key it by submenu. #526's
+#: spanning class stopped spanning and its siblings' ticket moved into an existing submenu
+#: key, so `TICKETS_BY_CLASS` fell and `TICKETS_BY_SUBMENU` held. Here `TICKETS_BY_CLASS`
+#: falls and `TICKETS_BY_SUBMENU` holds **again**, by a different route: there was no
+#: sibling to re-key, because a spanning class whose rows are one label has no rows left
+#: when the label runs.
+#:
+#: So the rival schemes have now not separated since #508, and the two landings that came
+#: closest are a spanning class that *shrank* and a spanning class that *vanished* — which
+#: says the separation this ledger is waiting for needs a class that stops spanning while
+#: keeping rows in **two** submenus that are each already keyed, and neither of these was
+#: ever going to be it.
+TICKETS = 41
+TICKETS_BY_CLASS = 24
 TICKETS_BY_SUBMENU = 17
 
 
@@ -10690,7 +10767,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # keeps three backlog rows and leaves `spanning` anyway, because the row that went was
     # the only one in its group — so the rivals are asked something for the first time in
     # twenty-one landings, and they answer by re-keying the three survivors.
-    assert len(span_only) == 35
+    #
+    # **35 -> 34 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, one key, and it
+    # is a `spanning` class **emptying** rather than shrinking: `ij.gui.RoiDefaultsDialog`'s
+    # two backlog rows are one label drawn at `Edit > Options` and at `<roipopup>`, so it was
+    # keyed by class under both rules and it leaves under both. The clause buys nothing, for
+    # the *emptying* reason a sixth time — and this one adds the sub-case the five before it
+    # could not: a class can be in `spanning` and still be invisible to the rivals, if the
+    # rows it spans with are the same label. There is nothing to re-key when the last row
+    # goes, so `spanning` membership on its own has never been the separation condition.
+    assert len(span_only) == 34
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -11352,7 +11438,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # of them removes the class's only pair. The pair count is blind to a class with one key
     # and sees a class with two the moment it drops to one, which is the smallest movement
     # this score can make and the one the ledger had not measured.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (39, 34)
+    # **(39, 34) -> (39, 33) with [#539](https://github.com/aseeber/PyFiji/issues/539)**:
+    # two rows leave, the group count holds and the pair count falls by one — the
+    # *complement* of the entry above. There `ij.plugin.OverlayCommands` dropped from two
+    # keys to one; here `ij.gui.RoiDefaultsDialog` drops from two keys to **none**, because
+    # both of its rows are the same label and both went at once. So the pair count moves by
+    # one whether a two-key class loses one key or loses both, and this landing is the
+    # measurement that says the score cannot tell those apart. The group count holds for the
+    # reason `BACKLOG_GROUPS` does: `Edit > Options @ invariant` keeps fourteen rows and
+    # `<roipopup> @ invariant` keeps three.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (39, 33)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -11613,8 +11708,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # than the rows that moved, which is exactly the property the chosen rule was chosen to
     # avoid — and it is the first time the rivals have differed from it by a figure rather
     # than by an argument.
+    # **(40, 5) -> (39, 5) with [#539](https://github.com/aseeber/PyFiji/issues/539)**, one
+    # key for two rows and the pair count unmoved. `ij.gui.RoiDefaultsDialog` is in
+    # `spanning` and its two rows are one label, so under this rival they sat in one
+    # `(klass, tier)` key and that key empties — where the entry above saw a spanning class
+    # lose *two* keys for one row. The two landings together are this rival's range on the
+    # same event: a spanning class can cost it two keys or one, depending on whether its
+    # survivors re-key, and the chosen rule moved by one both times.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (40, 5)
+                 else (r["submenu"], r["tier"])) == (39, 5)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

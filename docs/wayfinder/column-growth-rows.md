@@ -45,7 +45,7 @@ behind it.
 | `Plots...` | `_refuse("set")` on `:69-71` → removed, then `:73-111` untranscribed | **runs** (transcribed here) |
 | `Set Measurements...` | `_refuse("set")`; `doSetDialog:149-231` is one line | `an unbuilt arm` |
 | `Analyze Particles...` | `showDialog:360`, then `ANALYSIS_ABSENT` in `run(ip)` | `an unbuilt arm` |
-| `Roi Defaults...` | `dialogItemChanged:50-51`, the toolbar repaint | `Toolbar.repaintTool` |
+| `Roi Defaults...` | ~~`dialogItemChanged:50-51`, the toolbar repaint~~ nowhere — runs to `:69` | ~~`Toolbar.repaintTool`~~ **runs** (#539, §10) |
 
 ---
 
@@ -158,7 +158,10 @@ which is `ij1/avi_writer.py:853-861`'s shape and is required: `executer.is_built
 `True` for a one-label module without it, and the row would read as running — #141's eleven
 rows exactly.
 
-**`Roi Defaults...`** is the one that keeps a mechanism, and it is the sharp case. Its two
+**`Roi Defaults...`** ~~is the one that keeps a mechanism~~ *was* the one that kept a
+mechanism, until [#539](https://github.com/aseeber/PyFiji/issues/539) built
+`Toolbar.repaintTool` — §10. The paragraph below is the state it was filed in, and it is the
+sharp case. Its two
 arms hit two different walls: a click cannot draw the dialog (`arrange_grid`'s fourth, over
 by one pixel on ij1's own advances), and the macro arm reaches `dialogItemChanged`, whose
 third statement is `Toolbar.repaintTool(POINT)` and `(WAND)` (`RoiDefaultsDialog.java:50-51`).
@@ -282,3 +285,76 @@ transcription in, twice, netting zero.
   list and the three measurers are in `tests/test_{fft,profiler,printer,roi_defaults}.py`.
   It is now a ticket about **drawing dialogs** and not about any row's cell, which is the
   honest form of it.
+
+---
+
+## 10. The seventh row, paid — [#539](https://github.com/aseeber/PyFiji/issues/539)
+
+`Roi Defaults...` **runs.** It was the one of #502's seven labels that kept a registry
+refusal, and §5 above is where the argument for keeping it is written: without one, a click
+writes `Roi.defaultColor`, `notifyListeners` swallows the raise into a log line nobody reads,
+and the row reports success with three of four settings unwritten. That argument held for
+exactly as long as the listener raised.
+
+**What `Toolbar.repaintTool` turned out to be.** The refusal sentence described the obstacle
+as *"`ui/toolbar.py` repaints the whole strip from `paintEvent` with no per-tool region for a
+repaint to name"*. That sentence is still true of `paintEvent` and was never the obstacle:
+Qt clips a paint to the region it schedules, so a whole-strip painter under a one-button clip
+writes one button. The missing thing was the **request**, and the sentence was looking at the
+painter. The price:
+
+    ij1/toolbar.py   three ("C", ROI_COLOR) tuples -> ("C", "ROI"), resolved in `_icon`
+                     beside ("C", "FG") and ("C", None), which have been sentinels since
+                     the dropper was drawn
+                     `tool_index`, ij1's `toolIndex` switch (Toolbar.java:1084-1103)
+                     `repaint_listener` / `get_instance` / `repaint_tool`
+    ui/toolbar.py    `repaint_button`, one `self.update(QRect(...))`, installed in the
+                     constructor where ij1 does `instance = this` (Toolbar.java:142)
+
+`roi.set_color`'s docstring had predicted that shape in as many words since #302 — *"what is
+wanted is `("C", "ROI")` beside them plus a repaint hook, and not a rebuild of the tables"* —
+and the only thing this landing adds to the prediction is the clip.
+
+**The divergence that is left.** ij1 paints *immediately*, on a `Graphics` AWT hands out for
+a live component at any moment; Qt schedules. Same pixels, different instant, and nothing in
+this port can observe the difference — `tests/test_toolbar_vs_fiji.py` grades the strip and
+not the moment it was drawn.
+
+**The row's one unbuilt arm.** `dialogItemChanged:58`'s `Roi.setDefaultGroup` sets a colour
+as well as a number (`Roi.java:1814`), and `getGroupColor` above group 0 is the Glasbey LUT
+out of the install's `luts/` directory — declared absent since #302 and still declined, now
+on ADR 0017's line alone. It is unreachable from the row's own defaults: `default_group`
+starts at 0 and `:57`'s `group != currentGroup` sends an unchanged group down the rename arm,
+which is the arm the committed cell was measured on and the arm a click takes.
+
+**And `:63` reads the widget, so a macro cannot rename a group through this row at all.**
+`nameField.getText()`, not `getNextString`; `showDialog` under macro options is `dispose()`
+and nothing else (`GenericDialog.java:1509-1512`), so no options string ever reaches a
+`TextField`. `docs/wayfinder/empty-cells.tsv`'s asked-for re-drive for this row —
+*"`group=1 name=foo`"* — would therefore not have written a name, and that is a correction to
+a re-drive nobody has run rather than to one somebody has.
+
+### The figures
+
+| pin | before | after | why |
+|---|---|---|---|
+| mechanism queue | 71 | 70 | one label |
+| `MECHANISM_NAMES` | 33 | 32 | `Toolbar.repaintTool` retired, **because the mechanism landed** |
+| `mechanism-reach.tsv` | 33 × 6 | 32 × 6 | `24 30` — six rows out, twenty-four `sealed` rewrites |
+| `port_barrier.REFUSING_DEFS` | 306 | 305 | one inline raise left; `MODULES` and `WHOLE_BODY_REFUSALS` hold |
+| barrier census | 760 / 802 | 760 / 802 | **unmoved**, on a commit that makes a row run |
+| `silent_arms.ROW_EXPOSURE` | 177 | 178 | the ticket's own row joined the blind spot |
+| `BACKLOG_ROWS` | 113 | 111 | one label, two paths |
+| `BACKLOG_GROUPS` | 39 | 39 | both keys keep rows (15 → 14, 4 → 3) |
+| `TICKETS` | 42 | 41 | `('class', 'ij.gui.RoiDefaultsDialog')` empties |
+
+Every one of the backlog figures was **derived** by putting the row back — `MECHANISM_GAPS`
+and `COMMANDS` restored in memory and the backlog re-queried — rather than attributed.
+
+The `sealed` reading is the one worth reading twice. All twenty-four surviving entries move
+by exactly **-1**, where #537's moved by `+2`, and the row that leaves is
+`Edit > Options > Colors...` — a row this ticket never opened. `ij.plugin.Colors.run` reaches
+`Toolbar.setForegroundColor` and `setBackgroundColor`, whose bodies call `repaintTool`
+(`Toolbar.java:945`, `:948`, `:965`), and a `sealed` walk stops where PyFiji has built the
+method. So building `repaintTool` sealed a route *out of* a row rather than opening one into
+it: the row that moves is the row that **calls** the method, not the row that waited on it.

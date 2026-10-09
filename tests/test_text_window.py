@@ -1575,7 +1575,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # left and nothing re-filed*; `25 31` means *a name left and the port grew under the whole
     # table*. The two rows that newly reach are `Hide Overlay` and `Show Overlay`, neither of
     # which this ticket landed and both of which already ran.
-    assert len(by) == 33, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **33 -> 32 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, 6 rows out, 0
+    # in, and `git diff --numstat` reads `24 30` — the second entry here whose first column
+    # is not zero on a departure with no arrival, and the first where the surviving `sealed`
+    # readings move **down**. All 24 fall by exactly `-1` where #537's 25 rose by `+2`, and
+    # the cause is the same mechanism read the other way: `sealed` stops where PyFiji has
+    # built the method *and everything it needs*, so a landing either unseals a node **below**
+    # a row (the walk opens, #537) or seals one **across** it (the walk is cut off, here).
+    # Three nodes newly cross — `Toolbar.getInstance`, `repaintTool`, `toolIndex` — and the
+    # row that leaves is `Edit > Options > Colors...`, which this ticket never opened and
+    # which reaches them through `Toolbar.setForegroundColor`/`setBackgroundColor`.
+    #
+    # So the four-way reading above gains a **fifth** case: a name left, nothing re-filed, and
+    # the survivors moved **down**, because the port grew across a row rather than under one.
+    # The row that moves is the row that *calls* the built method, not the row that waited.
+    assert len(by) == 32, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1592,7 +1606,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "entry already here), the first landing in this list to free NO "
                            "label at all, and 33 at #537 (one retired by landing, both its "
                            "labels running), the first whose first numstat column is not "
-                           "zero on a departure with no arrival")
+                           "zero on a departure with no arrival, and 32 at #539 (one "
+                           "retired by landing, its one label running), the first whose "
+                           "surviving sealed readings move DOWN")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1652,7 +1668,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # two rows move this reading on **25 of the table's 33 entries at once**, not just on this
     # one: #517's six rows were a boundary moving in one direction, and this is two rows
     # moving it the other way across every entry they can walk to.
-    assert by[MECHANISM]["sealed"] == (358, 64)
+    # **`sealed` moves (358, 64) -> (357, 65) with
+    # [#539](https://github.com/aseeber/PyFiji/issues/539)**, and this entry's mechanism
+    # was not touched by that ticket either — the **third** instance of the reading this
+    # pair exists to make possible, and the first where the row count goes *down*. One
+    # row crossed from *reaches* to *does not*: `Edit > Options > Colors...`, which
+    # reaches `Toolbar.repaintTool` through `setForegroundColor`/`setBackgroundColor`,
+    # and that method is now built, so the walk seals there. It moves this reading on
+    # **all 24 surviving entries at once** and by the same `-1`, exactly as #537's two
+    # rows moved 25 of them by `+2`. `guarded` does not move, which is the half that
+    # says the boundary moved and the ij1 call graph did not.
+    assert by[MECHANISM]["sealed"] == (357, 65)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

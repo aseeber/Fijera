@@ -12,8 +12,8 @@ module out of the bake-off prototype; two had drifted and are corrected
 import os
 
 from pyfiji.ij1 import prefs
+from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.imagej import BACKGROUND
-from pyfiji.ij1.roi import ROI_COLOR
 from pyfiji.painter import Painter
 
 # --------------------------------------------------------------------------
@@ -116,6 +116,36 @@ def tool_id(index):
         return _TOOL_IDS[index]
     return index + 3                                            # :1122
 
+
+#: `Toolbar.toolIndex(int tool)`, `Toolbar.java:1084-1103` — the **other** direction, and
+#: ij1 spells it as a second switch rather than inverting the first. It is not quite the
+#: inverse of `_TOOL_IDS`: `LINE`, `POLYLINE` and `FREELINE` all answer 4 (one slot, three
+#: modes), so the map is many-to-one going this way and `tool_id` can only ever name the
+#: one `Toolbar.lineType` starts on.
+_TOOL_INDICES = {RECTANGLE: 0, OVAL: 1, POLYGON: 2, FREEROI: 3,    # :1086-1089
+                 LINE: 4, POLYLINE: 4, FREELINE: 4,                # :1090-1092
+                 POINT: 6, WAND: 7, TEXT: 8, MAGNIFIER: 9,         # :1093-1096
+                 HAND: 10, DROPPER: 11, ANGLE: 5, UNUSED: 12}      # :1097-1100
+
+
+def tool_index(tool):
+    """`Toolbar.toolIndex`'s answer for a tool id — `Toolbar.java:1084-1103`.
+
+    The inverse journey to `tool_id`: takes ij1's id (what `Toolbar.POINT` is) and gives
+    the strip index everything else in this module speaks (what `button_x` takes).
+    `default: return tool - 2` (`:1101`) lands `CUSTOM1 = 15` on index 13, which is the
+    first slot after the 9 px gap and the x `drawButton` computes for it (`:336-339`).
+
+    **The two switches are not each other's inverse and that is ij1's**: `toolID` reads an
+    *x* it has already subtracted the gap from, so its `default: return index+3` counts
+    from a slot numbering this one does not use. The two meet on the fifteen cases they
+    both spell out — which includes `POINT` and `WAND`, the only ids anything here passes
+    — and part company only on the custom slots, where nothing in PyFiji asks either.
+    """
+    if tool in _TOOL_INDICES:
+        return _TOOL_INDICES[tool]
+    return tool - 2                                             # :1101
+
 # Toolbar.showMessage, Toolbar.java:614-697 — verbatim, including the "alt or
 # long click" hints that no longer match any Alt check in 1.54u.
 TOOL_STATUS = [
@@ -148,7 +178,12 @@ TOOL_STATUS = [
 #   ('RECT'|'OVAL', x, y, w, h)   origin-relative; spans w+1 px like java.awt
 #   ('FILL', x, y, w, h)          fillRect, origin-relative
 #   ('TRI', x, y)                 drawTriangle() (Toolbar.java:478-482)
-#   ('C', rgb | None | 'FG')      setColor; None = background, 'FG' = foreground
+#   ('C', rgb | None | 'FG' | 'ROI')
+#                                 setColor; None = background, 'FG' = foreground,
+#                                 'ROI' = Roi.getColor() — all three resolved by
+#                                 `_icon` at *draw* time, which is what makes
+#                                 `repaint_tool` able to show a colour the strip was
+#                                 not built with ([#539](https://github.com/aseeber/PyFiji/issues/539))
 TOOL_ICONS = {
     0: [("OFF", 0, 0), ("RECT", -1, 1, 17, 13), ("TRI", 16, 16)],
     1: [("OFF", 0, 0), ("OVAL", 0, 1, 17, 13), ("TRI", 16, 16)],
@@ -169,14 +204,21 @@ TOOL_ICONS = {
         ("M", 10, 11), ("D", 10, 8), ("M", 9, 7), ("D", 9, 6), ("DOT", 8, 5),
         ("DDOT", 13, -2), ("DDOT", 16, 10)],
     # POINT and WAND switch to Roi.getColor() mid-icon — ij1's own dependency
-    # (Toolbar.java:417 and :428), which is why this module imports ROI_COLOR
-    # rather than defining a yellow of its own. POINT is the one slot whose icon
-    # depends on a *preference*, so both of its forms live further down and this
-    # entry is filled in from MULTI_POINT_MODE.
+    # (Toolbar.java:417 and :428), which is why this module names the ROI colour
+    # rather than defining a yellow of its own. **The name is the `'ROI'` sentinel
+    # and not the value**: ij1 calls `Roi.getColor()` inside `drawButton`, so an icon
+    # built once and repainted later shows whatever the colour is *now*, which is the
+    # whole reason `RoiDefaultsDialog.java:50-51` can repaint these two slots and get a
+    # different picture. Resolving the value in here instead (`("C", ROI_COLOR)`, which
+    # is what #302 found and #539 corrected) binds it at import and makes those two
+    # lines of ij1 unhonourable.
+    #
+    # POINT is the one slot whose icon depends on a *preference*, so both of its forms
+    # live further down and this entry is filled in from MULTI_POINT_MODE.
     6: None,
     7: [("OFF", 2, 1), ("DOT", 4, 0), ("M", 2, 0), ("D", 3, 1), ("D", 4, 2),
         ("M", 0, 0), ("D", 1, 1), ("M", 0, 2), ("D", 1, 3), ("D", 2, 4),
-        ("DOT", 0, 4), ("M", 3, 3), ("D", 15, 15), ("C", ROI_COLOR),
+        ("DOT", 0, 4), ("M", 3, 3), ("D", 15, 15), ("C", "ROI"),
         ("M", 1, 2), ("D", 3, 2), ("M", 2, 1), ("D", 2, 3), ("C", TB_TOOL)],
     8: [("OFF", 0, 0), ("M", 1, 16), ("D", 9, 0), ("D", 16, 16), ("M", 0, 16),
         ("D", 2, 16), ("M", 15, 16), ("D", 17, 16), ("M", 4, 10), ("D", 13, 10)],
@@ -277,7 +319,7 @@ def _point_ops(cx, cy):
     return [("C", TB_TOOL),
             ("M", cx - 3, cy), ("D", cx + 3, cy),
             ("M", cx, cy - 3), ("D", cx, cy + 3),
-            ("C", ROI_COLOR), ("DOT", cx, cy), ("DOT", cx - 1, cy - 1)]
+            ("C", "ROI"), ("DOT", cx, cy), ("DOT", cx - 1, cy - 1)]
 
 
 # Toolbar.java:411-412 — drawPoint(1,3) (9,0) (15,5) (10,11) (2,13). No colour
@@ -294,7 +336,7 @@ SINGLE_POINT_ICON = [
     ("OFF", 0, 0), ("M", 1, 8), ("D", 6, 8), ("D", 6, 6), ("D", 10, 6),
     ("D", 10, 10), ("D", 6, 10), ("D", 6, 9), ("M", 8, 1), ("D", 8, 5),
     ("M", 11, 8), ("D", 15, 8), ("M", 8, 11), ("D", 8, 15), ("M", 8, 8),
-    ("D", 8, 8), ("C", ROI_COLOR), ("M", 7, 7), ("D", 9, 7), ("M", 7, 8),
+    ("D", 8, 8), ("C", "ROI"), ("M", 7, 7), ("D", 9, 7), ("M", 7, 8),
     ("D", 9, 8), ("M", 7, 9), ("D", 9, 9), ("C", TB_TOOL), ("TRI", 16, 16),
 ]
 
@@ -342,6 +384,72 @@ def button_x(index):
     if index > GAP_INDEX:
         x -= BUTTON_WIDTH - GAP_SIZE
     return x
+
+
+# --------------------------------------------------------------------------
+# Repainting one tool — Toolbar.java:1069-1081
+# --------------------------------------------------------------------------
+#: `Toolbar.getInstance()`'s far end, installed by `ui/toolbar.Toolbar.__init__` where ij1
+#: assigns `instance = this` in its own constructor (`Toolbar.java:142`). The seam shape is
+#: `imagej.to_front_listener`'s and the reason is the same: `ij1/` holds no toolkit, so the
+#: only thing it can do with a widget is ask the application to repaint part of it.
+#:
+#: It takes the button's rectangle `(x, y, w, h)` rather than a tool id, because the
+#: rectangle is the part of `drawButton` that is arithmetic and the rest is painting.
+repaint_listener = None
+
+
+def get_instance():
+    """`Toolbar.getInstance()`, `Toolbar.java:285` — `return instance`, nullable.
+
+    Collapsed into the listener for `imagej.to_front`'s reason: ij1 reaches the singleton
+    for a dozen things and `ij1/` reaches it for one. **The null arm is not decorative** —
+    ij1's `instance` is null before `new Toolbar()` and under `--headless`, and PyFiji's
+    equivalent is a `ij1/` driven by the test suite with no `MainWindow`. `repaintTool`'s
+    `if (tb!=null)` (`:1071`) is the guard both need.
+    """
+    return repaint_listener
+
+
+def repaint_tool(tool):
+    """`Toolbar.repaintTool(int)`, `Toolbar.java:1069-1081`.
+
+        Toolbar tb = getInstance();
+        if (tb!=null) {
+            Graphics g = tb.getGraphics();
+            if (IJ.debugMode) IJ.log("Toolbar.repaintTool: "+tool+" "+g);
+            if (g==null) return;
+            if (dscale>1.0) tb.setStrokeWidth((Graphics2D)g);
+            ((Graphics2D)g).setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
+            tb.drawButton(g, tool);
+            if (g!=null) g.dispose();
+        }
+
+    **ij1 paints here and this asks for a paint, and that is the divergence.** AWT hands
+    out a `Graphics` for a live component at any moment, so `repaintTool` draws one button
+    immediately and outside the paint cycle; Qt has no such handle — a `QPainter` on a
+    widget is only valid inside `paintEvent` — so what crosses the seam is the button's
+    rectangle and Qt schedules the repaint. The *pixels* are the same ones either way:
+    `drawButton(g, tool)` covers exactly `fill3DRect(x, 1, buttonWidth, buttonHeight-1)`
+    plus the icon inside it (`:336-340`), which is this rectangle, and Qt clips
+    `ui/toolbar.paintEvent` to the region it was given — so the strip's `draw_toolbar` call
+    writes one button's worth of pixels even though it walks all twenty-one slots.
+
+    What is **not** transcribed, and neither is reachable here: `:1073`'s `IJ.debugMode`
+    log, and `:1075`'s `dscale>1.0` stroke width, which is `Prefs.getGuiScale()` above 1
+    and ADR 0001 pins this port to the 1.0 install `docs/wayfinder/` measured.
+
+    The `tool` argument is an **id** and not a strip index — its two callers outside this
+    class are `RoiDefaultsDialog.java:50-51`, which pass `Toolbar.POINT` and `Toolbar.WAND`
+    — so it goes through `tool_index` exactly as `drawButton`'s first statement does.
+    """
+    tb = get_instance()                                         # :1070
+    if tb is None:                                              # :1071
+        return
+    index = tool_index(tool)                                    # :336 (drawButton)
+    # `:337-339`'s x, and `fill3DRect(g, x, 1, buttonWidth, buttonHeight-1, ...)` at `:340`
+    # is where the other three come from. `button_x` is already that arithmetic.
+    tb(button_x(index), 1, BUTTON_WIDTH, BUTTON_HEIGHT - 1)
 
 
 def tool_at(x):
@@ -480,7 +588,15 @@ def _icon(p: Painter, ops, ix, iy, fg, bg):
             _triangle(p, ox + op[1], oy + op[2])
         elif k == "C":
             c = op[1]
-            p.set_color(bg if c is None else fg if c == "FG" else c)
+            # Three sentinels, all resolved here rather than in the table, because all
+            # three are things ij1 calls a *getter* for inside `drawButton`:
+            # `getBackgroundColor()` (`:435`), `getForegroundColor()` (`:437`) and
+            # `Roi.getColor()` (`:417`, `:428`, `:493`). `fg`/`bg` arrive as arguments
+            # because `draw_toolbar` has to read the preferences after `prefs.load`;
+            # `ROI` is read straight off `ij1/roi.py`'s global, which is the module ij1
+            # reads it from too.
+            p.set_color(bg if c is None else fg if c == "FG"
+                        else roi_module.get_color() if c == "ROI" else c)
 
 
 def _pts(op, ox, oy):
