@@ -42,9 +42,10 @@ which `ij1/generic_dialog.py` has not got. **The button is built and wired anywa
 window missing a button is a different window from Fiji's and ADR 0018 §3 would rather a click
 say what is absent than do nothing at all.
 """
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QGridLayout, QListWidget, QPushButton
 
-from pyfiji.ij1 import frame_commands, imagej
+from pyfiji.ij1 import executer, frame_commands, imagej
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.plug_in_frame import PlugInFrame
@@ -57,11 +58,22 @@ class CommandsWindow(PlugInFrame):
     """`Plugins ▸ Utilities ▸ Commands...`, and the sixth window class through
     `ui/command_thread.Marshal.plug_in_frame`.
 
+    **The one window class in the port with a signal of its own.** `ui/command_thread.py`
+    owns every seam `ij1/` can push across, and this is not one of those: nothing in `ij1/`
+    knows this window exists, the emitter is this class's own `commandExecuting`, and the
+    receiver is this class's own list. A seam on `Marshal` would be a seam from `ij1/` to
+    `ui/` with no `ij1/` end. See `command_executing` for what it carries and why half of
+    that method stays on the worker's thread.
+
     ij1's layout, top to bottom (`:66-77`): a `GridBagLayout` holding the `java.awt.List` at
     row 0 and the `Edit` `Button` at row 2. `Commands.java:32-83` is the constructor this is
     the second half of — `ij1/frame_commands.Commands.run` is the first half and the door a
     click opens.
     """
+
+    #: `(entries)` — `commandExecuting`'s widget half, posted to the GUI thread. Private
+    #: because it has no caller outside this class and is not a seam anything else may use.
+    _rows_changed = Signal(object)
 
     def __init__(self, entries, parent=None):
         """`new Commands()`, Commands.java:32-83, minus the four statements named next door.
@@ -74,10 +86,12 @@ class CommandsWindow(PlugInFrame):
         super().__init__(frame_commands.WINDOW_TITLE, parent)       # :33, super("Commands")
 
         #: `:29`, `private String command` — the label the user picked **in this window**,
-        #: set by `:125` and cleared by `:150`. Its one reader is `commandExecuting`, which
-        #: nothing calls; declared here anyway because the field is what makes a click on row
-        #: five not move row five, and a window that dropped it would have to grow it back on
-        #: the day the registry lands. `None` is ij1's implicit `null`.
+        #: set by `:125` and cleared by `:150`. Its one reader is `command_executing` below,
+        #: and the field was declared here one ticket before that method had a publisher,
+        #: *"because a window that dropped it would have to grow it back on the day the
+        #: registry lands"*. The registry landed at
+        #: [#538](https://github.com/aseeber/PyFiji/issues/538) and it did not have to.
+        #: `None` is ij1's implicit `null`.
         self.command = None                                         # :29
 
         # `:38`'s `instance = this` is the assignment in `frame_commands.Commands.run`: ij1
@@ -85,6 +99,13 @@ class CommandsWindow(PlugInFrame):
         WindowManager.add_window(self)                              # :39
 
         self.list = QListWidget(self)                               # :40
+        # `:63` — `Executer.addCommandListener(this)`, ij1's own `this` and its own place in
+        # the constructor: `executer.run` calls `listener.command_executing(cmd)` exactly as
+        # `Executer.java:60` calls `CommandListener.commandExecuting`, so the thing in the
+        # list is the window. Safe above `:64` because everything the callback touches —
+        # `self.list` and the connection on the line before it — exists by here.
+        self._rows_changed.connect(self.set_entries)
+        executer.add_command_listener(self)                         # :63
         # `:64`'s `GUI.scale(list)` — the font, which is the only thing `GUI.scale` does to a
         # `java.awt.List`. `ui/color_picker.py` takes the same font for the same statement.
         self.list.setFont(ij_font(imagej.UI_FONT_SIZE))
@@ -181,6 +202,39 @@ class CommandsWindow(PlugInFrame):
         finally:
             self.list.clearSelection()                              # :134
 
+    def command_executing(self, command):
+        """`commandExecuting`, Commands.java:138-152 — the `CommandListener` half.
+
+        `frame_commands.command_executing` is the whole computation and this is the two
+        statements that are a widget: read the rows, write them back. The arithmetic was
+        built and graded one ticket before anything could call it — see that function, and
+        the module docstring's last section for why the caller arrived separately.
+
+        **Returns `command` unchanged, which is the contract and not a convenience.**
+        `executer.run` walks the chain and runs whatever the last listener hands back
+        (`Executer.java:57-63`), so a listener that returned `None` here would cancel every
+        command in the session; ij1 returns `cmd2` at `:151` for the same reason.
+
+        `self.command` is `:150`'s `command = null`, cleared by the model and stored back
+        here, so a click on row five does not move row five under the pointer and the clear
+        happens exactly where ij1 puts it.
+
+        **Reading the rows is done on the calling thread and writing them is not**, which is
+        `ui/command_thread.py`'s hop arriving in a window rather than in the `Marshal`. Every
+        menu click runs its command on `executer.do_command`'s thread and ij1's `:144-148`
+        mutates a `java.awt.List` straight from it; AWT tolerates that and Qt does not. The
+        read above it is a `QListWidget.item(i).text()` and is the one half that cannot wait,
+        because the chain at `Executer.java:57-63` is synchronous and the answer is this
+        method's return value — so the model is computed where ij1 computes it and only the
+        widget write is posted. `_rows_changed` is `AutoConnection` for that module's reason:
+        `executer.run` called synchronously (a test, a macro) still sees the rows move before
+        it returns, and only the threaded door queues.
+        """
+        entries, self.command = frame_commands.command_executing(    # :139-150
+            self.entries(), command, self.command)
+        self._rows_changed.emit(entries)                             # :144-148
+        return command                                               # :151
+
     def _edit(self):
         """`actionPerformed`, Commands.java:86-117 — the `Edit` button, which refuses.
 
@@ -209,9 +263,18 @@ class CommandsWindow(PlugInFrame):
         `super.close()` first (`:176`) — hide plus `WindowManager.removeWindow` — then the
         statics. `frame_commands.closed` is the statics half and it is the one statement that
         outlives the window: `instance = null`, which is what makes the row work a second
-        time. The last three are the ij1 module's named absences, and the preference write is
-        the one ADR 0007 §7 has not ruled on — `frame_commands.stored_value` is the value it
-        would store.
+        time. `:178` is here rather than next door because the thing the registry holds is
+        **this object**; the last two are the ij1 module's named absences, and the preference
+        write is the one ADR 0007 §7 has not ruled on — `frame_commands.stored_value` is the
+        value it would store.
+
+        **`:178` is load-bearing and not symmetry.** `Executer.listeners` is a `static
+        Vector` and `executer._command_listeners` is its module-level list, so a window left
+        in it outlives its own `close()`: every later command would reach `commandExecuting`,
+        which reads and rewrites a `QListWidget` that `super().close()` has already hidden.
+        `tests/conftest.py`'s `_no_leaked_event_listeners` is the suite-wide form of the same
+        hazard and says why a leaked registry entry is worse than a leaked door.
         """
         super().close()                                             # :176
         frame_commands.closed()                                     # :177
+        executer.remove_command_listener(self)                      # :178

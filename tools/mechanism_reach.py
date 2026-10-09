@@ -757,7 +757,49 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: does not clear it). #537 recorded *"a landing's `sealed` delta names rows that already
 #: ran"*; this is the same sentence with the sign flipped, and the two together say `sealed`
 #: is a reading of the **call graph's new boundaries** and never of the ticket's subject.
-DIGEST = "4399f78c22182959021c6fae788031c55cdedc16d39a04e950c9c8c6f43889df"
+#: **Moved again by [#538](https://github.com/aseeber/PyFiji/issues/538), and this one is
+#: neither a swap nor an arrival: the vocabulary did not move at all.** `a listener registry`
+#: keeps its key and loses every one of its four sites, because the ticket **built** them —
+#: `IJ.addEventListener`, `Executer.addCommandListener`, `ImagePlus.addImageListener` and
+#: `Roi.addRoiListener` are all in the port now — and the row still refusing on that name
+#: wants six AWT registries instead. So the asset moves on an entry whose name no instrument
+#: can see move, which is the one shape neither #527's swap nor #529's could produce. Four
+#: nodes out, two in.
+#:
+#: **The reading that moves is `name`, by 291 rows**: 420/2 to 129/293, the largest single
+#: movement any entry on this list has recorded. That is #527's direction and not #529's —
+#: the third swap splits the tie the second one described — and the reason is plain once
+#: seen: the old sites were four methods on `ij.IJ`, `ij.Executer`, `ij.ImagePlus` and
+#: `ij.gui.Roi`, four of the most-mentioned class names in the tree, so a textual reading
+#: said *"reached"* of nearly everything. The new ones are two constructors on two display
+#: classes. `class`, `method` and `guarded` do not move; `partial` moves by one row and
+#: `sealed` by twelve.
+#:
+#: **And `sealed` rose by exactly six on twenty-two of the thirty-one other entries**, on
+#: unchanged site sets, which is the second thing this landing measured and the one nobody
+#: asked for. `sealed` prunes on `claim_audit.transcribes`; #538 transcribed eleven ij1
+#: methods across four files, and the arithmetic of that is six fewer rows ruled out
+#: **everywhere** rather than on the entry that gained them. A reading whose discrimination
+#: is a measure of its own incompleteness (this file's standing ruling) gets *less*
+#: discriminating as the port gets more complete, uniformly — which is #372's "13 for every
+#: one of the 28" arriving a second time, from a commit that built code rather than one that
+#: changed the walk.
+#:
+#: The other nine entries are the ledger's own control group and they split two ways. Eight
+#: do not move at all, and they are the eight #537's entry above already named — `ImageJ.quit`,
+#: `Menus.uninstallPlugin`, `java.awt.Robot` and five more, whose `sealed` reach is 1, 2 or 3
+#: rows, so there is nothing downstream of them for a newly-unsealed method to be downstream
+#: *of*. The ninth is `a non-image top-level window`, which moves by **four** rather than six
+#: because its own site set already reached past two of the eleven methods that landed —
+#: `tests/test_text_window.py` is where that figure is pinned, and the gap between its four
+#: and the common six is the honest measure of how much of this landing that entry had
+#: already been counting.
+#:
+#: **Derived against a worktree of the base commit rather than attributed**, which is the
+#: only way to tell a `+6` the landing caused from a `+6` the four commits between this
+#: branch and `main` caused: all twenty-six moved rows were read off
+#: `git show main:docs/wayfinder/mechanism-reach.tsv` and the re-derived file, key by key.
+DIGEST = "acf212aa11287a2d72d5ebc259b69974f671f38a105b2a94ebfbfe2b88a5f4bd"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -954,17 +996,39 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.plugin.frame.Editor", "<init>"),                 # Editor.java:125,129
         ("ij.text.TextWindow", "<init>"),                     # TextWindow.java:44,56
     }),
-    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s one name, for
-    # `Plugins ▸ Utilities ▸ Monitor Events...`. **Four sites and the row wants all four**,
-    # which is why the mechanism is named for the registry rather than for a class: each is a
-    # `Vector` and an `add` in a different ij1 file, and `EventListener.run` subscribes to
-    # every one of them (`:15-18`) before it logs a line. A site set naming one would let a
-    # walk report the row as reaching *the* mechanism on a quarter of it.
+    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s one name, and **the only entry
+    # on this list whose site set has been replaced outright while the name stayed.**
+    #
+    # #321 pointed it at ij1's own four registries — `IJ.addEventListener` (`IJ.java:2528`),
+    # `Executer.addCommandListener` (`Executer.java:265`), `ImagePlus.addImageListener`
+    # (`ImagePlus.java:3072`) and `Roi.addRoiListener` (`Roi.java:2920`) — because
+    # `EventListener.run` subscribes to every one of them (`:15-18`) before it logs a line,
+    # and a site set naming one would have let a walk report that row as reaching *the*
+    # mechanism on a quarter of it. [#538](https://github.com/aseeber/PyFiji/issues/538)
+    # **built all four**, with eleven of ij1's thirty-eight firing sites, and
+    # `Monitor Events...` runs. Those four nodes are therefore things this port has, and a
+    # reading taken on them would measure a mechanism nobody is waiting on — which matters
+    # here and not in the abstract, because `sealed` seals on `claim_audit.transcribes` and
+    # would have quietly started ruling rows out for the wrong reason.
+    #
+    # The name survives because `Orthogonal Views` still names it and still means it:
+    # `Orthogonal_Views.addListeners:168-177` subscribes one object to **eight** registries
+    # and #538 supplied two, leaving six that are `java.awt.Component`'s and
+    # `java.awt.Window`'s — mouse, mouse-motion, key, window, mouse-wheel, focus. None of
+    # those six is an ij1 method and none can be a node, which is `Show LUT`'s situation two
+    # entries down; the ij1 statements that **are** the subsystem are the two constructors
+    # that install them on ij1's side, `ImageCanvas.<init>:105-107` (mouse, mouse-motion,
+    # key) and `ImageWindow.<init>:95-101` (focus, window, mouse-wheel). Between them they
+    # install all six and nothing else does.
+    #
+    # So this entry is the specimen for a thing nothing else here records: **a mechanism
+    # name can outlive every one of its sites.** `command_survey.MECHANISM_NAMES` holds the
+    # vocabulary flat across the swap and this file moves by four nodes out and two in,
+    # which is why the two assertions that tie the files together are on the **key sets**
+    # and not on the values.
     "a listener registry": frozenset({
-        ("ij.IJ", "addEventListener"),                        # IJ.java:2528
-        ("ij.Executer", "addCommandListener"),                # Executer.java:265
-        ("ij.ImagePlus", "addImageListener"),                 # ImagePlus.java:3072
-        ("ij.gui.Roi", "addRoiListener"),                     # Roi.java:2920
+        ("ij.gui.ImageCanvas", "<init>"),                     # ImageCanvas.java:105-107
+        ("ij.gui.ImageWindow", "<init>"),                     # ImageWindow.java:95-101
     }),
     # `Image ▸ Color ▸ Show LUT`, [#335](https://github.com/aseeber/PyFiji/issues/335), and
     # **the one site set here that is deliberately narrower than its mechanism.** What that row

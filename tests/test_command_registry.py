@@ -1879,7 +1879,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # name also freed every label it gated, so the sentence was exact there too; what is
     # new here is that the group was a **single** label, so the queue's fall and the
     # vocabulary's are one and the same event with no second fact underneath either.
-    assert sum(counts) == len(live) == 70, (
+    # **69 with [#538](https://github.com/aseeber/PyFiji/issues/538)**: one label,
+    # `Plugins > Utilities > Monitor Events...`, off a mechanism that gated two. The other
+    # one did not re-file and did not move — `Orthogonal Views` names the same mechanism and
+    # a disjoint set of registries — so this is the one shape #526's entry above could not
+    # produce: the name is paid, the queue falls by one, and the vocabulary is flat because
+    # the survivor still wants the *name* and no longer wants any of its sites.
+    #
+    # **It is also the first entry here where a paid name keeps its key**, which matters to
+    # this assertion rather than to the queue: the equality holds because the survivor is
+    # still a live refusal naming a live `MECHANISM_NAMES` key, and it would have broken on
+    # a landing that retired the name while a second row still named it. Nothing in the tree
+    # would have caught that — the two halves of this equality are counted from the same
+    # table — so what protects it is the rule the retirement note states, that a name leaves
+    # only when no label is left naming it.
+    assert sum(counts) == len(live) == 69, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

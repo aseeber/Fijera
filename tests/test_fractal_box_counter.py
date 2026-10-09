@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import fractal_box_counter_survey as fs                                  # noqa: E402
 
 from pyfiji.ij1 import (analyzer, curve_fitter, executer, fractal_box_counter as fbc,  # noqa: E402
-                        image_processor, plugin_filter)
+                        image_processor, plugin_filter, roi as roi_module)
 from pyfiji.ij1.shortfall import NotTranscribed                          # noqa: E402
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p"
@@ -618,7 +618,12 @@ def test_a_click_on_a_non_binary_image_clears_the_selection_and_then_refuses():
     from pyfiji.ij1.ij import IJ
 
     imp = fs._image("graded")
-    imp.roi = object()                      # any truthy selection; `delete_roi` clears it
+    # A real `Roi` and not `object()` as of
+    # [#538](https://github.com/aseeber/PyFiji/issues/538): `delete_roi` announces the
+    # deletion on the `RoiListener` bus (`ImagePlus.java:2198-2199`), so the field has to hold
+    # what ij1's holds. It still only needs to be *a* selection — the test is that the click
+    # clears it.
+    imp.roi = roi_module.Roi(x=0, y=0, width=4, height=4)
     f = fbc.FractalBoxCounter()
     f.setup("", imp)
     IJ.get_error_message()

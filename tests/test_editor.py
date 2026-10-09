@@ -1071,7 +1071,24 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # neither number needs a second fact to explain it. The five routes above are flat-by-
     # swap, flat-by-nothing-moving, flat-by-rows-paid-under-a-surviving-name, flat-by-a-name-
     # added-and-reversed, and one-out-none-in; this is one-out-one-label-freed.
-    assert len(live) == 70
+    # **70 -> 69 with [#538](https://github.com/aseeber/PyFiji/issues/538)**, one row, and a
+    # **seventh** route to a flat vocabulary that none of the six above describes: the name
+    # was *paid* — `a listener registry`'s four sites are all built — and it stays anyway,
+    # because a second row names it and means six other registries. The six routes were a
+    # name coming apart, a name retiring with its mechanism still absent, a name paid with a
+    # re-file, two rows paid out of an entry too big to empty, a name added and reversed, and
+    # one-out-one-label-freed. This one is **a name whose sites were all replaced while the
+    # name did not move**, which is visible in `mechanism_reach.SITES` (four nodes out, two
+    # in) and invisible here by construction.
+    #
+    # It is also the first entry in this ledger where the queue falls and `MECHANISM_NAMES`
+    # holds for a reason *no instrument in the tree can print*. Every earlier flat reading
+    # had a visible cause: a name that was never added, or a name added and taken out again,
+    # or rows paid under a name other rows still wanted for the same thing. Here the second
+    # row wants the same **word** and a disjoint set of **registries**, and nothing asks that
+    # question — `mechanism_reach --check` asks whether a declared name has a site and never
+    # whether the site is still something PyFiji lacks.
+    assert len(live) == 69
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1267,6 +1284,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # not import Qt, so each `PlugInFrame`/`PlugInDialog` subclass body is one object in ij1
     # and two files here. See `port_barrier.MODULES`' own ledger for why the two refusal pins
     # held, and for the defect that finding cost.
+    # **271 holds with [#538](https://github.com/aseeber/PyFiji/issues/538)**, a landing that
+    # put four registries, eleven firing sites and **twenty-three new `def`s** into six
+    # existing files and added none. That is the blind spot reached from a seventh direction
+    # and the one that prices it at its widest: a mechanism can be paid in full, across four
+    # ij1 classes, without this pin moving at all — because where a transcription goes is
+    # decided by where ij1 keeps the state, and ij1 keeps each registry in the class that
+    # owns it. The entry directly above (#539) is one method in one file and reads the same
+    # zero; 3,941 defs became 3,963 and this number did not move.
     assert port_barrier.MODULES == 271
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
@@ -1340,6 +1365,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # and the pin moves by exactly one. So the pin is a census of **spellings** — had
     # `roi_defaults_dialog` followed `thread_lister._refuse`'s one-raiser contract, paying
     # the identical mechanism would have moved it by zero.
+    # **305 holds with [#538](https://github.com/aseeber/PyFiji/issues/538)**, one def out
+    # and one in, **in the same file on the same commit**: `event_listener._refuse` goes
+    # because the row runs, and `EventListener.event_occurred` arrives refusing one arm of
+    # five on `IJ.getToolName`. Derived against a worktree of the base commit as `left:
+    # [event_listener._refuse], arrived: [EventListener.event_occurred], flipped: []`. The
+    # pair below it falls by one on the same two defs, which is the sharpest separation
+    # these two pins have recorded — every earlier entry had at least one of them moving.
+    #
+    # Read with the entry directly above, this closes the set: a zero here means *nothing
+    # added* (#536), or *routed through an existing raiser* (#535), or *one out and one in*
+    # (this one), and the reading is not in the number. #539's `-1` is the only one of the
+    # four that a reader could have taken at face value.
     assert port_barrier.REFUSING_DEFS == 305
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
@@ -1390,7 +1427,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # until it was routed through the module's declared raiser — so the pair held because of
     # a convention and not because nothing was added. A pin that is flat for a good reason and
     # a pin that is flat for a bad one read identically here.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 92
+    # **92 -> 91 with [#538](https://github.com/aseeber/PyFiji/issues/538)** against
+    # `REFUSING_DEFS` **flat at 305**, which is the cleanest separation these two pins have
+    # had: `event_listener._refuse` leaves (the third one-raiser `_refuse` paid out of
+    # existence, after #529's and #528's two) and `EventListener.event_occurred` arrives in
+    # the same file on the same commit, raising inside one arm of five. One def out, one def
+    # in, and the only thing that moved is whether the body is *all* refusal — so a reader
+    # of `REFUSING_DEFS` alone would have read this landing as touching no refusal at all.
+    # The arriving arm is `IJ.getToolName`, which the row that now runs cannot reach: the
+    # three `IJEventListener` ids with no publisher in this port are the two colours and the
+    # tool, and the tool is the one whose *body* also needs something absent.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 91
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1540,7 +1587,18 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # again, and the smallest step it can take. Worth one line for what it is **not**: the
     # module answers two menu paths with one label, and the pin moves by one, because one
     # `MENU_ROWS` key is one row here however many places it is drawn.
-    assert silent_arms.ROW_EXPOSURE == 178
+    # **178 -> 179 with [#538](https://github.com/aseeber/PyFiji/issues/538)**, and the row
+    # that joined is again the row the ticket landed — `Monitor Events...`, off
+    # `event_listener.MENU_GAPS` onto `MENU_ROWS`, on a module that keeps naming absences.
+    # **Five consecutive landings of the same shape**, which turns the #526 entry above from
+    # a specimen into a rule: a ticket that pays a mechanism deletes the row's gap entry and
+    # keeps every reason the module had written down for the arms it still does not build.
+    # Here those are `Toolbar.setTool`, `Toolbar.setForegroundColor` and
+    # `ImageListener.imageSaved` — three things ij1 has and this port does not, every one of
+    # them still absent and still named. So the common case for a mechanism landing is that
+    # this pin goes **up**, and the entries above that read `0` and `-1` are the unusual ones.
+    # Reading a rise as a regression would make this an argument for leaving absences unnamed.
+    assert silent_arms.ROW_EXPOSURE == 179
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

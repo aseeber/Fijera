@@ -1526,7 +1526,19 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # successor entry; this is the second, and the two together say the shape is a habit
         # of re-filing rather than a coincidence.
         "Thread" + "Lister.run",
-        "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
+        # **`Event` + `Listener.run` left with [#538](https://github.com/aseeber/PyFiji/issues/538)**,
+        # which built the four listener registries and made that row run. The departure is
+        # the ordinary kind — the sentence it lived in was deleted — but the *arrivals* are
+        # the entry worth keeping, because there were four and this set has none of them.
+        # The first draft of `orthogonal_views.NOT_TRANSCRIBED_SENTENCE` named the two
+        # registries #538 built and the two ij1 constructors that install the six it did not,
+        # to say plainly which half had been paid; all four are things this port transcribes,
+        # all four landed here, and the sentence was rewritten rather than the set widened.
+        # **This set catching four names at once is what stopped a refusal from reading as a
+        # progress report**, which is the nearest thing it has had to a positive control:
+        # every other entry here arrived because somebody wrote a sentence and nobody read it
+        # back, and this one arrived and was gone inside the hour.
+        "Bench" + "mark.analyzeParticles",
         "Control" + "Panel", "Window" + "Manager",
         "IJ." + "currentMemory",
         # #358's two -- and it is one now.

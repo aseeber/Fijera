@@ -52,10 +52,18 @@ the absence is one name: `Toolbar.setForegroundColor` (`Toolbar.java:937-952`). 
 `IJ_Prefs.txt` and there is no setter in the file — `grep -n "def set_foreground_color"
 src/pyfiji/ij1/toolbar.py` answers with nothing — because ij1's setter's tail is a toolbar
 repaint over every icon whose string contains `C123`, a `ColorPicker.update()` call back into
-this window, `setRoiColor` and two `IJEventListener` notifications, and
-`ij1/event_listener.py` already refuses that last family under *a listener registry*. A
-handler that read the pixel and then could not store it would be a click that does nothing,
-which ADR 0018 §3 is about, so the family is named rather than half-built.
+this window, `setRoiColor` and two `IJEventListener` notifications. A handler that read the
+pixel and then could not store it would be a click that does nothing, which ADR 0018 §3 is
+about, so the setter is named rather than half-built.
+
+**The last clause of that sentence named the wrong thing and
+[#538](https://github.com/aseeber/PyFiji/issues/538) deleted it rather than softening it.**
+It read *"and `ij1/event_listener.py` already refuses that last family under a listener
+registry"*, which stopped being true the moment that module stopped refusing anything: the
+`IJEventListener` bus is built, `IJ.notify_event_listeners` is live, and `closed()` below
+calls it. What is still absent is `Toolbar.setForegroundColor` **itself** — the method, not
+the notification inside it — and with the registry built, that method is now the whole of why
+three of the five `IJEventListener` events have no publisher in this port.
 
 `editColor()` (`:372-380`) is the double-click arm and stops one class earlier: it is
 `new ColorChooser(...)`, the same absence `ij1/lut_editor.py` records for
@@ -90,9 +98,11 @@ WHAT IS NOT TRANSCRIBED
   has no location family at all, so the window is centred on every open and remembers
   nothing. `ij1/line_width_adjuster.py` carries the same absence and the evidence that it
   costs its cell nothing; `LOC_KEY` below carries this row's version of that evidence.
-* **`IJ.notifyEventListeners(IJEventListener.COLOR_PICKER_CLOSED)`** (`:64`) — a notification
-  `ij1/event_listener.py` already refuses under *a listener registry*, and the one statement
-  of `close()` that is neither the superclass's nor the static's.
+* ~~**`IJ.notifyEventListeners(IJEventListener.COLOR_PICKER_CLOSED)`** (`:64`)~~ — **built by
+  [#538](https://github.com/aseeber/PyFiji/issues/538)**, and it is the one statement of
+  `close()` that is neither the superclass's nor the static's. `tools/silent_arms.py` is what
+  caught this bullet still standing after the call went live, which is the gate working on
+  the commit that made it wrong.
 * **`addKeyListener(IJ.getInstance())`** (`:35`, and `ColorCanvas.java`-side at `:262`) — the
   main window's key handling, which is `ui/main_window`'s and not a per-window registration
   in this port. `ij1/line_width_adjuster.py` names the same absence.
@@ -571,13 +581,36 @@ def closed():
         IJ.notifyEventListeners(IJEventListener.COLOR_PICKER_CLOSED);
 
     `super.close()` is `ui/plug_in_dialog.PlugInDialog.close` — hide plus
-    `WindowManager.removeWindow` — and the last two statements are the module docstring's two
-    named absences. What is here is the one statement that outlives the window:
-    `instance = null` (`:62`), which is what makes the row work a second time.
+    `WindowManager.removeWindow`. What is here is the statement that outlives the window —
+    `instance = null` (`:62`), which is what makes the row work a second time — and, as of
+    [#538](https://github.com/aseeber/PyFiji/issues/538), `:64`.
+
+    **`:64` is the first of the five `IJEventListener` events to get a publisher in this
+    port, and for a while it will be one of two.** The other four are fired from
+    `Toolbar.setTool2` (`Toolbar.java:870-904`, notify at `:901`),
+    `Toolbar.setForegroundColor` (`:937-955`, notify at `:942`),
+    `Toolbar.setBackgroundColor` (`:961-969`, notify at `:967`)
+    and `TextWindow.close`'s `Log` arm (`:330`); of
+    those, `ij1/toolbar.py` has none of the three toolbar methods — it is a painting and
+    geometry module and `FOREGROUND_COLOR` is a constant with no setter, which this module's
+    own docstring has said since #499 — and the fourth is `ui/text_window.close`'s, which
+    #538 also built. So a `Monitor Events...` session can hear *"Color picker closed"* and
+    *"Log window closed"* and cannot hear a colour or a tool change, and the reason is that
+    nothing in this port changes a colour or a tool through ij1's own setter.
+
+    `Prefs.saveLocation(LOC_KEY, getLocation())` (`:63`) stays the module docstring's named
+    absence, and it is **above** the notify in ij1, so a listener here is called one
+    statement earlier than ij1's would be with the preference written in between. Nothing
+    reads it; stated rather than reordered.
     """
+    from pyfiji.ij1 import event_listener
+    from pyfiji.ij1.ij import IJ
+
     global instance
 
     instance = None                                              # :62
+    # `:63` — Prefs.saveLocation. See the docstring.
+    IJ.notify_event_listeners(event_listener.COLOR_PICKER_CLOSED)   # :64
 
 
 class ColorPicker:
