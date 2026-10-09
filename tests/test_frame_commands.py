@@ -287,14 +287,14 @@ def test_the_divider_scan_collapses_two_cases_into_one_answer():
     assert frame_commands.divider_index(("a", "b")) == 0, "ij1 throws; this returns ij1's 0"
 
 
-def test_command_executing_is_built_and_has_no_publisher():
-    """`commandExecuting`, `:138-152` — the `CommandListener` half.
+def test_command_executing_is_the_models_half_and_quit_is_exempt():
+    """`commandExecuting`, `:138-152` — the `CommandListener` half, as arithmetic.
 
-    **Nothing calls it.** `:63`'s `Executer.addCommandListener(this)` is the subscription and
-    PyFiji publishes no command events, which is `a listener registry` and is the mechanism
-    `ij1/event_listener.py` refuses on. The module docstring used to say that paying that
-    registry would not move this row *"because the window is in front of it either way"*; the
-    window landed, so the registry is now in front of exactly this one method.
+    This function had **no caller at all** from the commit that wrote it until
+    [#538](https://github.com/aseeber/PyFiji/issues/538) built
+    `executer.add_command_listener`; the test below is the one that grades it with a
+    publisher in front of it. Kept separate because the two ask different questions: this one
+    asks what the rewrite computes and that one asks whether a command reaches it.
 
     `"Quit"` is exempt and **returns before the field is cleared** (`:139-140`), so a Quit
     between a click and its execution leaves `command` set — ij1's ordering, kept.
@@ -359,6 +359,45 @@ def test_the_window_holds_the_entries_and_shows_twenty_rows(listening):
     assert win.list.width() >= 0 and win.sizeHint().height() > 0
     from pyfiji.ui import frame_commands as ui_frame_commands
     assert ui_frame_commands.VISIBLE_ROWS == 20
+
+
+def test_the_window_subscribes_to_the_command_bus_and_a_run_reorders_its_list(listening):
+    """`Commands.java:63` and `:178` — the statement neither landing could pay alone.
+
+    Two tickets wrote the two halves of this and each wrote down that the other half was
+    missing. [#535](https://github.com/aseeber/PyFiji/issues/535) built the window with no
+    registry in the tree and predicted that paying `a listener registry` *"would not move
+    this row — the window is in front of it either way"*, which was right about the **row**
+    and silent about this **statement**.
+    [#538](https://github.com/aseeber/PyFiji/issues/538) built the registry with no
+    `CommandListener` anywhere to subscribe. They met on `main`.
+
+    What is asserted is the whole round trip and not the registration: run a command through
+    `executer.run` — the synchronous door, which is where `Executer.java:57-63` walks the
+    chain — and the label it ran is at the top of the window's list afterwards. The
+    connection is `AutoConnection`, so a synchronous run is delivered before `run` returns
+    and only `do_command`'s thread queues; this test takes the synchronous door for that
+    reason and `ui/frame_commands.CommandsWindow.command_executing` is where the split is
+    argued.
+
+    **`:178` is asserted by the second half** and it is not symmetry: the registry is a
+    module-level list, so a window left in it would go on rewriting a hidden `QListWidget`
+    for the rest of the session. `tests/conftest.py`'s `_no_leaked_event_listeners` is the
+    same hazard at suite scope.
+    """
+    executer.run(COMMANDS)
+    win = frame_commands.instance
+    assert executer.get_listener_count() == 1, ":63, and exactly one per window"
+    assert win.entries()[0] != "Invert", "the list opens on reset()'s twelve"
+
+    executer.run("Invert")
+    assert win.entries()[0] == "Invert", ":144-148, through the bus"
+    assert win.command is None, ":150's `command = null`, stored back on the window"
+
+    win.close()
+    assert executer.get_listener_count() == 0, ":178"
+    executer.run("Invert")
+    assert win.entries()[0] == "Invert", "and nothing wrote the hidden list again"
 
 
 def test_the_edit_button_refuses_by_name_and_the_dialogs_arithmetic_is_built(listening):

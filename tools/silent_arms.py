@@ -1607,7 +1607,28 @@ POPULATION_FLOOR = 412
 #: So the hazard the entry above records is real and the thing that protected this file from
 #: it is the same thing that protected `ij1/frame_commands.py`: a second marker, somewhere
 #: nobody was editing.
-ROW_EXPOSURE = 178
+#: **178 -> 179 with [#538](https://github.com/aseeber/PyFiji/issues/538), and the row that
+#: joined is again the row that ticket landed** — `Monitor Events...`, off
+#: `event_listener.MENU_GAPS` and onto `MENU_ROWS`, on a module that still carries items of
+#: the kind `INLINE_MARKER` names. That is the **fifth consecutive** landing to raise this
+#: pin by its own row, which is what finally makes the shape a rule rather than four
+#: coincidences: the common case for a ticket that pays a mechanism is that the pin goes
+#: *up*, and the entries above that read `0` and `-1` are the unusual ones.
+#:
+#: The reason is structural rather than a habit. A module that refuses a row has a reason
+#: written down for every arm it does not build; building the row deletes the *gap entry* and
+#: keeps the reasons, because the reasons were never about the row — here they are
+#: `Toolbar.setTool`, `Toolbar.setForegroundColor` and `ImageListener.imageSaved`, three
+#: things ij1 has that this port does not, all still absent and all still declared. **A pin
+#: that counts rows standing beside items of the kind `INLINE_MARKER` names will rise on
+#: almost every mechanism landing**, and reading a rise as a regression would make it an
+#: argument for leaving those items unwritten.
+#:
+#: (The marker is named by the constant and never spelled, for this file's own reason —
+#: `tests/test_silent_arms.py` caught the first draft of **this paragraph** spelling it, two
+#: tickets after it caught #526's. Twice in three landings, in the same file, in prose
+#: explaining the sweep: a ledger entry about a corpus is inside that corpus.)
+ROW_EXPOSURE = 179
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -1725,10 +1746,21 @@ ROW_EXPOSURE = 178
 #: reached for deliberately and the first time one ticket has reached for it twice — which
 #: is the honest reading of why this pin is a count and not a list: three rejections moved,
 #: two ways, and the only thing they have in common is the commit.
+#: **`corrected` went 4 -> 5 with [#538](https://github.com/aseeber/PyFiji/issues/538)**, and
+#: the fifth is the first of the five that is a plain **discharge** rather than a repair:
+#: `ij1/color_picker.py`'s bullet for `IJ.notifyEventListeners(COLOR_PICKER_CLOSED)` is
+#: struck through because the statement **got built**, where #358's was a note somebody
+#: noticed, #527's was a correct absence with a wrong reason and #537's two were a class
+#: arriving under sentences written while it was absent. The strike idiom now has three
+#: distinct causes sitting in one gate, which is the honest reading of what it marks: *a
+#: sentence that was true when written and is not now*. This tool cannot tell the three
+#: apart, so the gate's number is a count of corrections made and not of defects avoided.
+#: That ticket's own `stale` finding was printed by this tool against the commit that caused
+#: it: the module named the notification absent at `:93` and called it live at `:601`.
 GATED = {
     "bounded": 5,
     "subject": 10,
-    "corrected": 4,
+    "corrected": 5,
     "arity": 0,
 }
 

@@ -33,6 +33,7 @@ import convert_survey as cs                                       # noqa: E402
 from pyfiji.ij1 import menus, prefs                               # noqa: E402
 from pyfiji.ij1.converter import Converter, SUPPORTED_CONVERSIONS  # noqa: E402
 from pyfiji.ij1.ij import IJ, Ij, d2s                             # noqa: E402
+from pyfiji.ij1.roi import Roi                                    # noqa: E402
 from pyfiji.ij1.image_converter import (ImageConverter,           # noqa: E402
                                         UnsupportedConversion)
 from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
@@ -493,12 +494,22 @@ def test_the_command_unlocks_even_when_the_conversion_raises():
 
 
 def test_a_selection_survives_the_type_change():
-    """`Converter.convert` deletes the ROI at :50 and restores it at :141-142."""
+    """`Converter.convert` deletes the ROI at :50 and restores it at :141-142.
+
+    **The selection was a four-tuple stand-in until
+    [#538](https://github.com/aseeber/PyFiji/issues/538)**, and it had to become a real
+    `Roi`: `ImagePlus.delete_roi` now announces the deletion on the `RoiListener` bus
+    (`ImagePlus.java:2198-2199`), and a tuple has no `notify_listeners`. ij1's `roi` field is
+    a `Roi` on every path, so the stand-in was standing for something the type system of the
+    port had never been asked about — and the first statement to ask found it. The identity
+    check is what this test is for either way, so it is asserted with `is`.
+    """
     imp = ImagePlus.from_array("s", np.zeros((8, 8), np.uint16))
-    imp.roi = (1, 2, 3, 4)
+    selection = Roi(x=1, y=2, width=3, height=4)
+    imp.roi = selection
     WindowManager.set_current_image(imp)
     Converter().run("8-bit")
-    assert imp.roi == (1, 2, 3, 4)
+    assert imp.roi is selection
     assert imp.image_type == GRAY8
 
 

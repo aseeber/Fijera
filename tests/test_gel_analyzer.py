@@ -1043,7 +1043,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # the only unanswerable key either cell carries, and neither touches an image at all. So a
     # window landing contributes rows here whether its windows do anything or not, and the
     # size of the arrival measures the number of **windows**, never the depth of the rows.
-    assert len(unanswerable) == 98, "built rows with an unanswerable key in their cell"
+    # **98 -> 99 with [#538](https://github.com/aseeber/PyFiji/issues/538)**, one arrival —
+    # `Monitor Events...`, whose cell is `wins=Results|Log; log=EventListener started \n`.
+    # Both of its keys are the `log=`/`wins=` pair #528's two rows brought in, so the split
+    # this ledger records holds a sixth time with no new *kind* of key.
+    #
+    # **And this row is the sharpest case the ledger has of why an unanswerable cell is not
+    # an unevidenced row** — it is the first where the cell is unanswerable *and* the row is
+    # under-determined by it even when read by hand. `:19`'s log line is the last statement of
+    # `EventListener.run`, so a method that logged and did nothing else would reproduce both
+    # keys exactly; what distinguishes the row from that stub is the four registry
+    # subscriptions, which no cell has a key for and no serialiser could grow one for.
+    # `tests/test_utilities_rows.py` asserts the registries beside the line for that reason,
+    # and `tests/test_event_listener.py` grades what they then hear. An unanswerable cell is
+    # not an unevidenced row, for the eighth time, and here it is not even a *sufficient* one.
+    assert len(unanswerable) == 99, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1250,6 +1264,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # what a row looks like when ij1's own guard answered it, and
                              # which of two such rows lands here is decided by which notice
                              # call PyFiji can speak rather than by anything in the cell.
+                             # **#538's one, and it is the first row on this list whose cell
+                             # is unanswerable *and* insufficient.** `Monitor Events...` has
+                             # `wins=Results|Log; log=EventListener started \n`, both of
+                             # them keys this instrument cannot read — and even read by hand
+                             # the cell cannot tell the row from a one-line stub, because
+                             # `:19`'s log line is the last statement of `EventListener.run`
+                             # and the four registry subscriptions above it have no key in
+                             # any cell. Sixteenth reading: a cell this instrument cannot
+                             # check at all is sometimes a cell **nobody** can check the row
+                             # against, and the answer is a test that asserts the state the
+                             # observable does not carry (`tests/test_utilities_rows.py`).
+                             "Monitor Events...",
                              "Montage to Stack...",
                              # **#518's one**, and it takes this list's commonest shape
                              # (`log`, `threw`, `wins`) from a row whose *mechanism was
@@ -1558,8 +1584,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.
-    assert list(shapes.values()).count(("log", "wins")) == 3, (
-        "and three are a window and a log line with no throw")
+    # **Three -> four with [#538](https://github.com/aseeber/PyFiji/issues/538)**, and the
+    # fourth is `Monitor Events...` — the same `log`-and-`wins`-without-a-throw shape as
+    # `LUT... ` and the two `TextReader` rows, reached a fourth way. The three above it log
+    # because a *window* they opened wrote a line; this one logs because the row's whole
+    # product is the line, and the window in `wins=` is the Log window that line created. So
+    # the shape is the same and the causality is inverted, which is as far as a key tuple can
+    # see and exactly as far as this ledger claims to.
+    assert list(shapes.values()).count(("log", "wins")) == 4, (
+        "and four are a window and a log line with no throw")
     assert shapes["Text Image... "] == shapes["XY Coordinates... "] == ("log", "wins")
     assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
     # #321's, and the shortest cell on the list: a window and nothing else, where the ten

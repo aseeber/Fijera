@@ -16,7 +16,7 @@ import pytest
 
 from pyfiji.ij1 import (benchmark, command_finder, control_panel, event_listener,
                         executer, frame_commands, image_plus, java_properties,
-                        memory_monitor, menus, progress_bar, thread_lister)
+                        memory_monitor, menus, progress_bar, roi, thread_lister)
 from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -34,7 +34,12 @@ ROWS = {
     # `tests/test_menus.py` holds at eight across the move because this module swapped a
     # `MENU_GAPS` entry for a `MENU_ROWS` one, which is exactly what that constant predicted.
     "Commands...": (frame_commands, "runs"),             # utilities03
-    "Monitor Events...": (event_listener, "refuses"),    # utilities05
+    # **`refuses` -> `runs` with [#538](https://github.com/aseeber/PyFiji/issues/538)**, which
+    # built all four of ij1's listener registries and eleven of its firing sites. The
+    # submenu's **third** running row, the first to cross out of `MECHANISM_GAPS` on a
+    # mechanism rather than on a window body, and the second in two commits to leave #321's
+    # eight-`len()` term in `tests/test_menus.py` unmoved.
+    "Monitor Events...": (event_listener, "runs"),       # utilities05
     "Monitor Memory...": (memory_monitor, "refuses"),     # utilities06
     "ImageJ Properties": (java_properties, "refuses"),   # utilities12
     "Threads": (thread_lister, "refuses"),               # utilities13
@@ -60,8 +65,10 @@ def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
             # **`module.MENU_COMMAND` rather than a named class** since
             # [#535](https://github.com/aseeber/PyFiji/issues/535): this submenu had exactly
             # one running row for 214 tickets and the assertion could name its class, and now
-            # it has two. The registry's own second declaration is what both rows are keyed
-            # on, so a third running row here costs this test nothing.
+            # it has **three** — #535's `Commands...` and
+            # [#538](https://github.com/aseeber/PyFiji/issues/538)'s `Monitor Events...`.
+            # The third arrived two commits after the generalisation and cost this test
+            # nothing, which is what that rewrite was for.
             assert factory is module.MENU_COMMAND, label
         else:
             assert factory is executer.NeedsMechanism, label
@@ -70,8 +77,9 @@ def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
                    for label in ROWS)
 
 
-def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two():
-    """The ticket's headline, derived: seven refusals, four declared mechanisms, one new.
+def test_the_six_refusals_name_three_mechanisms_and_four_rows_share_one():
+    """#321's headline, derived — **and it is one row smaller as of
+    [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is why the name changed.
 
     The tally is the finding. Four of the seven rows stop at **the same** absence — a window
     that is not an image — which is why a submenu of eight unrelated classes costs the
@@ -86,10 +94,19 @@ def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two()
     who the sharers are, so a third makes somebody decide rather than quietly widening a
     name written for one row.
 
-    The two are not near neighbours and that is the point of recording them together:
-    `EventListener.run` subscribes to **four** registries before it logs a line, and
-    `Orthogonal_Views.addListeners:168-177` subscribes to **seven** before it reads a pixel.
-    Neither can be built until something in this port publishes an ij1 event.
+    The two are not near neighbours, and **#538 is what that bought.** `EventListener.run`
+    subscribes to four registries before it logs a line; `Orthogonal_Views.addListeners
+    :168-177` subscribes to **eight** before it reads a pixel, of which exactly those four
+    overlap in *kind* and only two in identity. So the name was paid for one sharer and kept
+    by the other, the set below goes from two members to one, and the sentence that would
+    have had to be deleted if this test had pinned emptiness is instead one element shorter.
+    That is the whole argument for pinning the set, arriving two tickets after it was made.
+
+    **A third sharer would still make somebody decide** — and the decision #538 had to take
+    is now on the record rather than hypothetical: `a listener registry` does not retire,
+    because six AWT registries are still six registries, and `mechanism_reach.SITES` swaps
+    all four of its nodes for the two ij1 constructors that install those six. A mechanism
+    name can outlive every one of its sites, which nothing else in this tree records.
     """
     import tools.command_survey as survey
 
@@ -120,12 +137,13 @@ def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two()
         #: `MECHANISM_NAMES` entirely, because this was its last live refusal; it is **not**
         #: paid, and `ij1/image_plus.py` still declines it for the clicked arm.
         "Benchmark": "IJ.setAutoThreshold",
-        "Monitor Events...": "a listener registry",
     }
     # And who else names it — the set rather than its emptiness, for the reason above.
+    # **Two members until #538**; `Monitor Events...` left by running and the row that
+    # joined at #375 is the only one left.
     sharers = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
                      if survey.mechanism_named(sentence) == "a listener registry")
-    assert sharers == ["Monitor Events...", "Orthogonal Views"], sharers
+    assert sharers == ["Orthogonal Views"], sharers
 
 
 # ---------------------------------------------------------------------------
@@ -350,20 +368,42 @@ def test_the_nine_sentences_this_class_would_log():
     assert event_listener.roi_modified(None, 6) == "ROI modified: , DELETED"
 
 
-def test_the_monitor_events_row_refuses_before_the_log_line_it_could_write():
-    """The row's recorded observable is a Log window and one line; `IJ.log` is built.
+def test_the_monitor_events_row_runs_and_the_cell_cannot_tell_it_from_a_one_line_stub():
+    """**The inverse of the test that stood here**, which asserted that the row refuses four
+    statements above a line PyFiji could write. [#538](https://github.com/aseeber/PyFiji/issues/538)
+    wrote the four statements.
 
-    So the refusal is four statements above something PyFiji can do, and this asserts that
-    the four registrations are what stops it rather than the line.
+    The committed cell is `command-effects.tsv:393` — `wins=Results|Log;
+    log=EventListener started \\n` — and `:19`'s log line is the **last** statement of `run`,
+    so a method that logged and did nothing else would reproduce the cell exactly. That is
+    why this asserts the registries as well: #150's landing rule asks for the cell, and here
+    the cell is the weaker half of the question. `tests/test_event_listener.py` grades what
+    the four registries then *do*.
     """
     executer._register_command_modules()
     before = len(IJ.logs)
-    with pytest.raises(NotTranscribed) as excinfo:
-        event_listener.EventListener().run("")
-    assert "listener registry" in str(excinfo.value)
-    assert len(IJ.logs) == before, "the refusal is above :19's IJ.log"
-    IJ.log("EventListener started")
-    assert IJ.logs[-1] == "EventListener started", "and the line itself is buildable"
+    sizes = (len(IJ.event_listeners), executer.get_listener_count(),
+             len(image_plus.get_listeners()), len(roi.get_roi_listeners()))
+
+    listener = event_listener.EventListener()
+    listener.run("")
+
+    assert IJ.logs[before:] == ["EventListener started"]           # :19, the cell
+    assert (len(IJ.event_listeners), executer.get_listener_count(),
+            len(image_plus.get_listeners()),
+            len(roi.get_roi_listeners())) == tuple(n + 1 for n in sizes)
+    assert all(listener in registry for registry in
+               (IJ.event_listeners, image_plus.get_listeners(),
+                roi.get_roi_listeners()))                          # :15, :17, :18
+
+    # `:41-47` is the only way a session ends, and the only caller of the four `remove_*`
+    # methods in the tree. Called directly here because the one statement that reaches it is
+    # `ui/text_window.close`'s `Log` arm, which wants a window.
+    listener.event_occurred(event_listener.LOG_WINDOW_CLOSED)
+    assert (len(IJ.event_listeners), executer.get_listener_count(),
+            len(image_plus.get_listeners()),
+            len(roi.get_roi_listeners())) == sizes
+    assert IJ.statuses[-1] == "Log window closed; EventListener stopped"   # :46
 
 
 # ---------------------------------------------------------------------------

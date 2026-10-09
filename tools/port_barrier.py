@@ -2520,9 +2520,34 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **A row can start running with this census byte-identical**, and that is the clearest
 #: statement available that `built`/`refuses` is a reading of what a static walk can clear
 #: and not of what a click can do.
+#: **And then all three held but one** ([#538](https://github.com/aseeber/PyFiji/issues/538)),
+#: on a landing that built four listener registries, eleven of ij1's thirty-eight firing
+#: sites and **twenty-three new `def`s against one removed** (3,941 -> 3,963, derived off the
+#: two graphs rather than off the diff, which counts a changed signature as an arrival).
+#: `MODULES` does not move because ij1 keeps each registry in the class that owns it, so all
+#: twenty-three went into six files that already existed — `ij1/event_listener.py`,
+#: `executer.py`, `ij.py`, `image_plus.py`, `roi.py` and `ui/frame_commands.py` — which is
+#: the blind spot's **seventh** direction and the one that prices it at its widest: the entry
+#: directly above records one method in one file, and this one records four registries across
+#: four classes plus a window's subscription in a fifth file, and the pin cannot tell those
+#: two apart.
+#: `REFUSING_DEFS` does not move because `event_listener._refuse` left and
+#: `EventListener.event_occurred` arrived **in the same file on the same commit**, one whole
+#: body out and one single arm in; so `WHOLE_BODY_REFUSALS` falls alone, 92 -> 91, which is
+#: the cleanest separation this trio has produced. Derived against a worktree of the base
+#: tree rather than attributed: `left: ['ij1/event_listener.py:_refuse']`,
+#: `arrived: ['ij1/event_listener.py:EventListener.event_occurred']`, `flipped: []`.
+#:
+#: **Read against #539 directly above, the pair settles what `REFUSING_DEFS` holding means.**
+#: That entry is the positive control for #535 — one absence paid, spelled inline, pin `-1`.
+#: This one is a whole class's refusal paid and a narrower one written in the same file, pin
+#: `0`. So the three ways this pin can read zero are now all on the record: nothing was
+#: added (#536), what was added routed through an existing `_refuse` (#535), and one `def`
+#: left while one arrived (#538). None of the three is *"no refusal moved"*, and only the
+#: derivation can say which it was.
 MODULES = 271               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 305         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 91    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

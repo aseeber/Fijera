@@ -487,6 +487,46 @@ def _no_leaked_toolbar_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_event_listeners():
+    """Empty ij1's four listener registries after every test
+    ([#538](https://github.com/aseeber/PyFiji/issues/538)).
+
+    **The same hazard as the eight door fixtures above and a different shape**, which is why
+    it is a ninth fixture and not a line in one of them. A door is one slot: leaving it
+    installed lets a later test open a window. A registry is a *list*, and leaving an entry in
+    it lets a later test be **narrated** — `Plugins ▸ Utilities ▸ Monitor Events...` subscribes
+    one object to all four, and from then on every `ImagePlus.show`, every `flush`, every
+    rename, every selection change and **every command any later test runs** appends a line to
+    `IJ.logs`. Several tests in this suite assert `IJ.logs` by index or by length.
+
+    So this one is not a desktop hazard, it is an ordering hazard, and it is the **second**
+    fixture here whose failure mode is a *wrong assertion* rather than a hung suite.
+    `_no_leaked_toolbar_door` directly above is the first, and it got there the opposite way:
+    its leak paints no window because the thing on the far side of the door is a rectangle.
+    This one's leak paints no window because the thing on the far side is a **log line**.
+    Seven doors in this family exist to stop a window opening; the last two exist to stop a
+    later test reading a different answer, and that is a different fixture family wearing the
+    same name. The four are
+    cleared rather than reset to a fresh object for `ij1/image_plus.clipboard`'s reason:
+    `image_plus._listeners` and `roi._listeners` are module globals that other modules read
+    through the module, so rebinding the name here would leave a live caller holding the old
+    list. `IJ.event_listeners` is an attribute of the one `Ij` instance and is cleared the
+    same way, for symmetry rather than necessity.
+
+    Nothing resets them *before* a test, which is the whole family's arrangement and its
+    reason: a test that subscribes should be able to look at what it registered.
+    """
+    from pyfiji.ij1 import executer, image_plus, roi
+    from pyfiji.ij1.ij import IJ
+
+    yield
+    IJ.event_listeners.clear()
+    executer._command_listeners.clear()
+    image_plus._listeners.clear()
+    roi._listeners.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

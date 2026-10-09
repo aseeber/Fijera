@@ -82,10 +82,16 @@ current image and returns without a window — and only `run` below can carry th
 rows run display-free through `IJ.run(label)` and never through a click, which costs
 nothing: a click has a display by construction.
 
-NOT TRANSCRIBED, and each would be a lie if stubbed: the `CommandListener` chain
-(`:57-63`) — which is nevertheless how #113 measured this class, since a listener
-reads the resolution of a click and can cancel it before anything happens, and
-`tools/repeat_reference.js` is that probe — the `Recorder` bracket (`:65-69`),
+**The `CommandListener` chain (`:57-63`) was the first name on the NOT TRANSCRIBED list
+below from #29 to [#538](https://github.com/aseeber/PyFiji/issues/538) and it is now in
+`run`.** The sentence that held it there — *"each would be a lie if stubbed"* — was right
+about a stub and said nothing about a build: what made it unbuildable was that no module
+here could subscribe, and `ij1/event_listener.py` now does. It is also how #113 measured
+this class in the first place, since a listener reads the resolution of a click and can
+cancel it before anything happens, and `tools/repeat_reference.js` is that probe — so the
+one bus this file carries is the one its own reference already drove.
+
+NOT TRANSCRIBED, and each would be a lie if stubbed: the `Recorder` bracket (`:65-69`),
 `IJ.setKeyUp(ALL_KEYS)` on success (`:71-73`, and PyFiji tracks no modifier keys to
 set up, which is also why `:39`'s `setKeyUp(VK_SHIFT)` is named in `start` rather than
 built), and
@@ -150,6 +156,56 @@ DERIVED_FROM: dict[str, str] = {}
 #: repeats, and neither can a `<popup>` row — those go through
 #: `MacroInstaller.actionPerformed` with no `Executer` in the path at all.
 _previous_command: str | None = None
+
+#: `Executer.listeners` (`Executer.java:21`), `private static Vector` — **the one of ij1's
+#: four listener registries that is not a notification.** A `CommandListener` is handed the
+#: command string and hands one *back* (`CommandListener.java:14`): return it and ij1 runs
+#: it, return a different one and ij1 runs **that**, return `null` and ij1 runs **nothing**.
+#: So this list sits in the control flow of every command in the tree rather than beside it,
+#: which is why `event_listener.py` called it the expensive member of the four long before
+#: there was a list here to be expensive.
+#:
+#: `Executer.listener` at `:20` — a `private static CommandListener` singular, beside the
+#: `Vector` — has **no reader and no writer anywhere in ij1**
+#: (`grep -n "listener" ij/Executer.java` gives the declaration and nothing else), so it is
+#: declared here as an absence rather than as a field: a second slot that predates the vector
+#: and that nothing has used since.
+_command_listeners: list = []
+
+
+def add_command_listener(listener):
+    """`Executer.addCommandListener(CommandListener)`, Executer.java:265-267.
+
+        listeners.addElement(listener);
+
+    Module-level over a module-level list because ij1's is a `static` over a `static`: one
+    chain per process, consulted by every `Executer`, which is what `get_command` and
+    `set_as_repeat_command` are the other two instances of in this file.
+    """
+    _command_listeners.append(listener)                              # :266
+
+
+def remove_command_listener(listener):
+    """`Executer.removeCommandListener(CommandListener)`, Executer.java:270-272.
+
+        listeners.removeElement(listener);
+
+    `Vector.removeElement` on an absent element is `false` and not an exception, which the
+    membership test reproduces — `ij.Ij.remove_event_listener` says why that matters.
+    """
+    if listener in _command_listeners:                               # Vector.removeElement
+        _command_listeners.remove(listener)                          # :271
+
+
+def get_listener_count():
+    """`Executer.getListenerCount()`, Executer.java:274-276 — `return listeners.size()`.
+
+    Public in ij1 with **no caller in ij1**, which is why it is here: it is the only way a
+    macro or a plugin can ask whether anything is intercepting commands, and transcribing a
+    registry without its size accessor would leave `Executer`'s public surface one method
+    short of the three it actually offers.
+    """
+    return len(_command_listeners)                                   # :275
 
 
 def get_command():
@@ -369,6 +425,37 @@ class Executer:
         # is what says this return happens rather than an error being swallowed later.
         if self.command is None:
             return None
+
+        # `:57-63` — the `CommandListener` chain, and **the only listener bus in ij1 that
+        # can change what happens next**::
+        #
+        #     if (listeners.size()>0) synchronized (listeners) {
+        #         for (int i=0; i<listeners.size(); i++) {
+        #             CommandListener listener = (CommandListener)listeners.elementAt(i);
+        #             command = listener.commandExecuting(command);
+        #             if (command==null) return;
+        #         }
+        #     }
+        #
+        # Three things are transcribed and each is load-bearing. The assignment is ij1's:
+        # `command` is **rewritten** by every listener in turn, so the second listener sees
+        # the first one's answer and the label that finally reaches `COMMANDS` below need
+        # not be the label that was clicked. The `None` test is a cancel and it returns
+        # before the lookup, the recorder and the `finally`, so a cancelled command leaves
+        # the temp current image exactly as `:55-56`'s empty-slot return does. And the
+        # `listeners.size()>0` guard is ij1's own hot-path test, kept because this runs
+        # above **every** command in the tree.
+        #
+        # The index loop is `ij.Ij.notify_event_listeners`' and for its reason: ij1 re-reads
+        # `size()` each turn, so a listener may unsubscribe from inside its own callback.
+        if _command_listeners:                                      # :57
+            i = 0
+            while i < len(_command_listeners):                      # :58
+                listener = _command_listeners[i]                    # :59
+                self.command = listener.command_executing(self.command)   # :60
+                if self.command is None:                            # :61
+                    return None
+                i += 1
 
         entry = COMMANDS.get(self.command)
         if entry is None:

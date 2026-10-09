@@ -100,15 +100,6 @@ are below. What is named rather than built, in ij1's own order:
 * `:62` and `:65` and `:74` — `addKeyListener(ij)` on the frame, the list and the button.
   The main window's key handling, which `ij1/color_picker.py` names as absent for the same
   three statements and for the same reason.
-* `:63` — `Executer.addCommandListener(this)`, **the one statement of this constructor with
-  no counterpart at all**: PyFiji publishes no command events, which is `a listener registry`
-  and is the mechanism `ij1/event_listener.py` refuses on. `command_executing` below is the
-  method that registry would call, built as a function over the list's entries and reachable
-  from nothing — ij1's `:138-152` with its publisher named. The module docstring used to say
-  that paying `a listener registry` would not move this row because *"the window is in front
-  of it either way"*; that is now the other way round and is the sharper statement of the two.
-  **The window was in front of the registry, and paying the window leaves the registry in
-  front of one method.**
 * `:79` — `Dimension size = getSize()`, assigned and never read. **Dead in ij1**, like
   `ColorGenerator.colors` in `ij1/color_picker.py` and `Channels.id` next door; named because
   a reader diffing the two files needs to find it and its deadness is the finding.
@@ -127,9 +118,36 @@ are below. What is named rather than built, in ij1's own order:
   `ij.macro.Interpreter`, declared since [#70](https://github.com/aseeber/PyFiji/issues/70).
   `Debug Mode` and `Hyperstack` are the only two entries of this list that are not menu
   labels, and they are the only two a click cannot run.
-* `:178` — `Executer.removeCommandListener(this)`, the other half of `:63`.
 * `:179` and `:189` — `Prefs.saveLocation` and `Prefs.set`, the two writes the paragraph above
   declines to make.
+
+`:63` AND `:178` ARE THE PAIR THE PREVIOUS DRAFT OF THIS SECTION GOT WRONG
+===========================================================================
+They were two of the bullets above until
+[#538](https://github.com/aseeber/PyFiji/issues/538), and the sentence that held them there
+is worth keeping because it was **right and then stopped being right in the other file**.
+It said `Executer.addCommandListener(this)` was *"the one statement of this constructor with
+no counterpart at all"* and that `command_executing` below was *"built as a function over the
+entries and reachable from nothing"*. Both were true when written. #538 built
+`executer.add_command_listener` for `Plugins ▸ Utilities ▸ Monitor Events...`, four hundred
+lines away in a class this row never mentions, and the second sentence stopped being true
+without a character of this file changing.
+
+**So this is the first statement in the port that neither of the two landings that paid it
+could have paid alone**, and the ordering is the finding rather than the code: #535 built the
+window with the registry absent and wrote down that *"paying `a listener registry` would not
+move this row — the window is in front of it either way"*, which was exactly correct about
+the **row** and said nothing about the statement; #538 built the registry with the window
+absent and had no `CommandListener` in the tree to subscribe. The two met on `main` with one
+statement left over, and `ui/frame_commands.CommandsWindow.command_executing` is it.
+Every other statement this port has built was payable by the commit that named it.
+
+`:178`'s `Executer.removeCommandListener(this)` comes with it and is where the pair is
+load-bearing rather than tidy: ij1's list is a `static Vector` and so is this one, so a
+window closed without it would go on rewriting a `QListWidget` that `close()` has already
+hidden, on the next command any caller runs. `closed` below is still the statics half and
+`:177` is still all of it — the removal is the window's, because the thing in the list is
+the window.
 """
 from __future__ import annotations
 
@@ -371,10 +389,13 @@ def command_executing(entries, command, clicked=None):
         command = null;
         return cmd2;
 
-    **Nothing calls this**, and that is the module docstring's finding rather than an omission:
-    `:63`'s `Executer.addCommandListener(this)` is the subscription and PyFiji publishes no
-    command events. Built as a function over the entries so that the method is here, graded,
-    on the day the registry lands — a `CommandListener` is one method and this is it.
+    **`ui/frame_commands.CommandsWindow.command_executing` is the one caller**, and it became
+    one at [#538](https://github.com/aseeber/PyFiji/issues/538) rather than at the commit that
+    wrote this function: `:63`'s `Executer.addCommandListener(this)` is the subscription, and
+    until that ticket built `executer.add_command_listener` there was nothing in the tree to
+    subscribe to. Written as a function over the entries so that the method would be here,
+    graded, on the day the registry landed — a `CommandListener` is one method and this is it —
+    and the module docstring's last section is what that day turned out to cost.
 
     Returns `(entries, command)`: the new list and `:150`'s `command = null`, which is the
     field this method clears and the next click sets. ij1 returns `cmd2` unchanged at `:151`
@@ -499,8 +520,11 @@ def closed():
         ... Prefs.set(CMDS_KEY, cmds);
 
     `super.close()` is `ui/plug_in_frame.PlugInFrame.close` — hide plus
-    `WindowManager.removeWindow` — and the last three statements are the module docstring's
-    named absences. What is here is the one statement that outlives the window:
+    `WindowManager.removeWindow` — and the last **two** statements are the module docstring's
+    named absences, `:178` having joined the built half at
+    [#538](https://github.com/aseeber/PyFiji/issues/538). It is not here, because the thing
+    the registry holds is the *window*: `ui/frame_commands.CommandsWindow.close` makes that
+    call beside this one. What is here is the one statement that outlives the window:
     `instance = null` (`:177`), which is what makes the row work a second time.
     """
     global instance

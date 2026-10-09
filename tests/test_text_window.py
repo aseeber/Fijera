@@ -1285,13 +1285,37 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # names are English verbs is a magnet for every unresolved call in the tree. Read a jump
     # of this size as *one class with common method names landed*, and read the three movers
     # as the cost of the fallback rather than as three rows that got worse.
-    assert census["refuses"] == 802, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **802 -> 803 with [#538](https://github.com/aseeber/PyFiji/issues/538)**, `+1` net over
+    # three movements, and the one that is not arithmetic is the finding.
+    # `EventListener.run` leaves (`-1`, it runs), `EventListener.event_occurred` arrives
+    # (`+1`, `IJ.getToolName`), and **`ImagePlus.delete_roi` moves `built -> refuses`** —
+    # a method this port has had since #29, whose only change is one statement announcing a
+    # selection it was already deleting.
+    #
+    # It refuses because `notify_listeners` is a **cross-class homonym** and one of the three
+    # classes that has it refuses: `GenericDialog.notify_listeners` (`GenericDialog.java:1848`)
+    # sits behind 285 refusals and has since long before this ticket, and this census resolves
+    # a call by its bare method name, so `self.roi.notify_listeners(DELETED)` reaches it.
+    # ij1 has the same three names on the same three classes — `ImagePlus.java:3043`,
+    # `Roi.java:2882`, `GenericDialog.java:1848` — so the collision is ij1's and not this
+    # port's spelling. `Roi.notify_listeners` and `ImagePlus.notify_listeners` themselves read
+    # `built`, because the call *they* make (`listener.roi_modified` / `listener.image_opened`)
+    # is a name only `EventListener` has.
+    #
+    # That is `silent_arms.RULED`'s cross-class homonym a third time, and the first one to
+    # move a census verdict. It is also what a **listener registry** does to a static walk by
+    # construction: the receiver at a firing site is whatever subscribed, so the one
+    # mechanism this ticket built is the one that cannot be resolved in principle. A reader
+    # of `refuses` should take `+1` here as *"one more method a walk cannot clear"* and not as
+    # one more thing a row can hit.
+    assert census["refuses"] == 803, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
-                                      "764 at #526, 768 at #536 and 802 at #537")
+                                      "764 at #526, 768 at #536, 802 at #537 and "
+                                      "803 at #538")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1302,6 +1326,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `instanceof`, so the walk can neither reach a raise through it nor rule one out. A
     # method whose whole body is one call into a module this census cannot key on is neither
     # `built` nor `refuses` — which is the honest answer and is why the column exists.
+    #
+    # **5 holds with [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is worth a
+    # line because that ticket built four listener registries and this is the column a
+    # registry ought to fill: a firing site's receiver is chosen at run time by whoever
+    # subscribed, which is the definition of a call a static walk cannot resolve. It does not
+    # land here, and the reason is the entry above — the walk resolves by **method name**, so
+    # `listener.image_opened(...)` is not *unresolved*, it is *resolved to every class that
+    # has an `image_opened`*, which today is one. This column counts calls with **no**
+    # candidate; a registry produces calls with too many, and those go to `refuses`.
     assert census["unresolved"] == 5, "4 from #375 to #529, and #528 is the first move"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1425,12 +1458,32 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # is the honest picture: the methods that answer a question about the list are barriers,
     # and the methods that *do* something to an image are not, because every one of those ends
     # in a statement the ticket declined.
-    assert census["built"] == 760, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **760 -> 767 with [#538](https://github.com/aseeber/PyFiji/issues/538)**, `+7`: eight
+    # methods that resolve, less one that stopped. The eight are `EventListener`'s five
+    # callbacks (`command_executing`, `image_opened`, `image_closed`, `image_updated`,
+    # `roi_modified`), `EventListener.run` moving `refuses -> built`, and
+    # `ImagePlus.notify_listeners` and `Roi.notify_listeners` arriving. The one that stopped
+    # is `ImagePlus.delete_roi`, and the entry above is where that is argued.
+    #
+    # **Twenty-three `def`s arrived in that landing and eight of them are here**, which is
+    # this section's module-function blind spot reached by the commit that prices it widest.
+    # Fifteen are invisible, and they divide two ways. Twelve are module-level functions
+    # where ij1 has `static` methods — `IJ.addEventListener`'s three siblings on `Ij`,
+    # `image_plus.add_image_listener`, `roi.add_roi_listener`,
+    # `executer.add_command_listener` and their `remove`/`get` kin — the absence this
+    # section has recorded since #375. The other three are invisible for a reason no entry
+    # here has had: `event_listener.edt`, `event_listener._packed_rgb` and
+    # `ui/frame_commands.CommandsWindow.command_executing` are not ij1 methods **of a
+    # transcribed class** at all, and `transcribed_methods` walks
+    # `claim_audit.transcribed_classes`. The last of those three is the subscriber that makes
+    # the whole bus do something a user can see, and this census cannot see it because it
+    # lives in `ui/`.
+    assert census["built"] == 767, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
-                                    "732 at #525, 733 at #528, 735 at #526, 739 at #536 and "
-                                    "760 at #537")
+                                    "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
+                                    "760 at #537 and 767 at #538")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1678,7 +1731,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # **all 24 surviving entries at once** and by the same `-1`, exactly as #537's two
     # rows moved 25 of them by `+2`. `guarded` does not move, which is the half that
     # says the boundary moved and the ij1 call graph did not.
-    assert by[MECHANISM]["sealed"] == (357, 65)
+    # **(357, 65) -> (361, 61) with [#538](https://github.com/aseeber/PyFiji/issues/538)**,
+    # and this entry's mechanism was again not the one touched: that ticket paid
+    # `a listener registry`. Four rows crossed here, and **twenty-three of the other
+    # thirty-one entries moved too** — by exactly six each, against twelve for the mechanism
+    # that was paid and four here. `sealed` closes the walk at the port's own refusals, #538
+    # transcribed eleven ij1 methods across four classes, and a boundary that moves moves
+    # this column almost everywhere at once. That is #372's *"13 for every one of the 28"* a
+    # second time, and the first time it has come from a commit that **built code** rather
+    # than one that changed the walk — so the uniformity is a property of the reading and
+    # not of that ticket.
+    #
+    # **This entry is four where the common case is six, and the gap is the measurement.**
+    # Its own site set already reached past two of the eleven methods that landed, so two of
+    # the six were rows this entry had been counting as *reached* all along. The eight
+    # entries that did not move at all are the eight #537's note names — reach 1, 2 or 3
+    # rows, with nothing downstream to be downstream of. Three behaviours on one column from
+    # one commit, and only a per-entry derivation separates them.
+    assert by[MECHANISM]["sealed"] == (361, 61)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

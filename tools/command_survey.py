@@ -1671,34 +1671,34 @@ MECHANISM_NAMES = (
     # `java.awt.print.PrinterJob` there would have no node in the class graph, which #290
     # measured as a reading that goes red rather than quiet.
     ("java.awt.print.PrinterJob", r"java\.awt\.print\.PrinterJob"),
-    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s **one**, over one of
-    # `Plugins > Utilities`' eight rows -- and the reason it is only one is the ticket's
-    # finding: seven of those eight rows end in a **window that is not an image**, which
-    # `a non-image top-level window` above has named since this table existed, and the
-    # eighth's window is the one PyFiji has.
+    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s **one**, raised for
+    # `Monitor Events...` and **kept by a different row**, which is the entry's whole
+    # interest now.
     #
-    # `Monitor Events...` is the row, and it is the one whose recorded observable PyFiji
-    # could otherwise produce: `command-effects.tsv:393` is `wins=Results|Log; log=
-    # EventListener started`, and `IJ.log` is built. What stops it is one statement
-    # earlier -- `EventListener.run` subscribes to four listener registries (`:15-18`)
-    # before it logs, and PyFiji publishes no ij1 event at all.
+    # #321's argument was that the gap is the **registry** and not the four emitters: the
+    # four lists are three lines each, and building them without their publishers would give
+    # that row a click that registers four objects and hears nothing for ever -- #141's
+    # eleven-row defect, and worse than a refusal by ADR 0018 §2's own reading. It was not
+    # named for a class either, because `ij.IJEventListener`, `ij.CommandListener`,
+    # `ij.ImageListener` and `ij.gui.RoiListener` are **four** interfaces and that row waited
+    # on all four at once.
     #
-    # **Named for the registry and not for the four emitters**, which is
-    # `a menu bar that gains a row after the build`'s shape: the four lists are three
-    # lines each, and building them without their publishers would give this row a click
-    # that registers four objects and hears nothing for ever -- #141's eleven-row defect,
-    # and worse than a refusal by ADR 0018 §2's own reading. Not named for a class either:
-    # `ij.IJEventListener`, `ij.CommandListener`, `ij.ImageListener` and
-    # `ij.gui.RoiListener` are **four** interfaces and the row waits on all four at once,
-    # so one of them in this column would price a quarter of the gap.
+    # [#538](https://github.com/aseeber/PyFiji/issues/538) paid it on #321's own terms: four
+    # registries **and** eleven of ij1's thirty-eight firing sites, so the click hears
+    # something on each bus. `Monitor Events...` runs and the entry stays, because
+    # `Orthogonal Views` names it and means six registries the first row never touched --
+    # `Orthogonal_Views.addListeners:168-177` subscribes to eight, of which #538 supplied the
+    # two that are ij1's and six are `java.awt.Component`'s and `java.awt.Window`'s.
     #
-    # **`mechanism_reach.SITES` has four nodes for it, and it had to**: that tool's `--check`
-    # fails a name declared here with no site there, in as many words -- *"so this reading is
-    # silently blind to it"* -- so #290's *"a name here with no site there is a mechanism the
-    # ranking would have been blind to"* is enforced rather than advisory. All four are ij1
-    # methods (`IJ.addEventListener`, `Executer.addCommandListener`,
-    # `ImagePlus.addImageListener`, `Roi.addRoiListener`), unlike the growth pass and
-    # `PrinterJob` two entries up, so there was a node to point at.
+    # **So this entry is the one specimen in this table of a name that outlived every one of
+    # its sites**, and `mechanism_reach.SITES` moved by four out and two in while this tuple
+    # did not move at all. That tool's `--check` fails a name declared here with no site
+    # there, in as many words -- *"so this reading is silently blind to it"* -- which is what
+    # forces the two files to be edited together; what it does **not** check is whether the
+    # sites are still things PyFiji lacks, and #538 is the ticket that found out it has to be
+    # asked by hand. The two nodes now are `ij.gui.ImageCanvas.<init>` and
+    # `ij.gui.ImageWindow.<init>`, the ij1 statements that install the six AWT registries,
+    # for `Show LUT`'s reason: no `addMouseListener` is an ij1 method and none can be a node.
     ("a listener registry", r"listener registr"),
     # [#335](https://github.com/aseeber/PyFiji/issues/335)'s **one**, over one of
     # `Image > Color`'s six rows -- and the reason it is only one is the ticket's finding:

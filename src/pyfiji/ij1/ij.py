@@ -745,6 +745,14 @@ class Ij:
         self.log_listener = None
         self.progress_listener = None
         self.beep_listener = None
+        #: `IJ.eventListeners` (`IJ.java:79`), `private static Vector`. **Not one of the
+        #: four `*_listener` slots above and the difference is the point**: those are one
+        #: seam each, set by `ui/` and read by this class; this is a registry a *plugin*
+        #: subscribes to, holds as many objects as ask, and is walked by
+        #: `notify_event_listeners`. `ij1/event_listener.py` is the one subscriber in the
+        #: tree, as it is the one `implements IJEventListener` in ij1's
+        #: (`grep -rl "implements.*IJEventListener" ij/`).
+        self.event_listeners: list = []
         self.statuses: list[str] = []
         self.logs: list[str] = []
         self.progress: list[float] = []
@@ -2238,6 +2246,74 @@ class Ij:
         if ok:                                                    # :2168
             fs.update_image_plus(path, TIFF)                      # :2169
         return ok                                                 # :2170
+
+    # -- the IJEventListener bus, IJ.java:79, :2528-2542 -------------------
+    def add_event_listener(self, listener):
+        """`IJ.addEventListener(IJEventListener)`, IJ.java:2528-2530.
+
+            eventListeners.addElement(listener);
+
+        **The shortest of the four registries and the one with the fewest publishers
+        here.** `event_listener.IJEventListener` names five events; `color_picker.closed`
+        and `ui/text_window`'s `Log` arm are the only two statements in this port that
+        reach `notify_event_listeners`, because the other three are fired from
+        `Toolbar.setTool2` (`Toolbar.java:870-904`, the notify at `:901` and under a
+        `!previousName.equals(getToolName())` guard — the private method the public
+        `setTool(String)` at `:743` ends in), `Toolbar.setForegroundColor` (`:937-955`,
+        notify at `:942`) and `Toolbar.setBackgroundColor` (`:961-969`, notify at `:967`),
+        and `ij1/toolbar.py` has none of those three methods — it is a painting and
+        geometry module, and
+        `toolbar.FOREGROUND_COLOR` is a constant read once out of `IJ_Prefs.txt` with no
+        setter, which `ij1/color_picker.py`'s docstring has said since #499.
+
+        ij1's is `static` on a class; this is an attribute of the one `Ij` instance,
+        which is the same thing for the same reason `logs` is — see the module's `IJ`.
+        """
+        self.event_listeners.append(listener)                     # :2529
+
+    def remove_event_listener(self, listener):
+        """`IJ.removeEventListener(IJEventListener)`, IJ.java:2532-2534.
+
+            eventListeners.removeElement(listener);
+
+        `Vector.removeElement` removes the **first** occurrence and returns `false` when
+        there is none; `list.remove` raises `ValueError` instead, so the membership test
+        is what makes the two agree. A double unsubscribe is silent in ij1 and is silent
+        here, which matters because `EventListener.event_occurred`'s `LOG_WINDOW_CLOSED`
+        arm is the only caller and a second Log close would otherwise raise.
+        """
+        if listener in self.event_listeners:                      # Vector.removeElement
+            self.event_listeners.remove(listener)                 # :2533
+
+    def notify_event_listeners(self, event_id):
+        """`IJ.notifyEventListeners(int)`, IJ.java:2536-2542 — **synchronous, unlike
+        `ImagePlus`'s.**
+
+            synchronized (eventListeners) {
+                for (int i=0; i<eventListeners.size(); i++) {
+                    IJEventListener listener = (IJEventListener)eventListeners.elementAt(i);
+                    listener.eventOccurred(eventID);
+                }
+            }
+
+        Three of ij1's four buses call their listeners on the caller's thread and one
+        does not — `ImagePlus.notifyListeners` wraps its loop in
+        `EventQueue.invokeLater` (`ImagePlus.java:3046`). That asymmetry is ij1's, is
+        measured in `ij1/image_plus.notify_listeners`, and is the whole reason
+        `EventListener`'s image sentences carry an `(EDT)` suffix and its other five do
+        not.
+
+        The index loop is ij1's and is not a Python idiom by accident: `elementAt(i)`
+        against a freshly read `size()` is what lets a listener unsubscribe **itself**
+        from inside its own callback without the walk dying, which is exactly what
+        `EventListener` does on `LOG_WINDOW_CLOSED`. A `for listener in
+        self.event_listeners` would mutate the list under its own iterator.
+        """
+        i = 0                                                     # :2538
+        while i < len(self.event_listeners):                      # :2538
+            listener = self.event_listeners[i]                    # :2539
+            listener.event_occurred(event_id)                     # :2540
+            i += 1                                                # :2538
 
 
 def update_extension(path, extension):
