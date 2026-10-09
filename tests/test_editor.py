@@ -1064,7 +1064,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # one where flatness was a *decision* rather than an outcome. The four before it did not
     # add a name; this one added one and reversed itself, which is a different fact about the
     # same number and is the reason the route is worth counting separately.
-    assert len(live) == 71
+    # **71 -> 70 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, one label and
+    # one retired name, and it is the **sixth** consecutive ticket to leave this vocabulary
+    # no larger — by a sixth route, and the plainest of the six: an entry whose group was
+    # exactly one label, paid in full, so the queue and the vocabulary fall by one each and
+    # neither number needs a second fact to explain it. The five routes above are flat-by-
+    # swap, flat-by-nothing-moving, flat-by-rows-paid-under-a-surviving-name, flat-by-a-name-
+    # added-and-reversed, and one-out-none-in; this is one-out-one-label-freed.
+    assert len(live) == 70
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1163,7 +1170,15 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # that difference is the only thing in either file that distinguishes *paid and re-filed*
     # from *paid and discharged*. Two consecutive tickets have now produced one each, which is
     # as clean a control as this ledger is going to get.
-    assert len(declared) == 33
+    # **33 -> 32 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, one retired by
+    # building it (`Toolbar.repaintTool`) and nothing arriving, and the pair of pins reads
+    # `-1, -1` where #537's read `-1, -2` and #536's `-1, 0`. That completes the small
+    # table this comment has been assembling: a name paid in full frees as many labels as it
+    # gated, and the three entries now cover **none** of them (#536), **two of two** (#537)
+    # and **one of one** (this). The sentence is a bound for the first and exact for the
+    # other two; what separates this one from #537 is the group size, one label against two,
+    # so here the queue's fall and the vocabulary's are the same single event.
+    assert len(declared) == 32
 
 
 # ===========================================================================
@@ -1318,7 +1333,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # rather than raises and had never been in it. The entry above prices a 2,987-line class
     # at six arrivals; this one shows the same pin reading zero for two whole windows, so the
     # six was a measurement of that class's *idiom* at least as much as of its size.
-    assert port_barrier.REFUSING_DEFS == 306
+    # **306 -> 305 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, one def, and
+    # it is the entry above's positive control. That one records the pin holding at 306
+    # across five new absences because every one routed through a module-level `_refuse`;
+    # this one pays a single absence that happened to be spelled as its own inline `raise`,
+    # and the pin moves by exactly one. So the pin is a census of **spellings** — had
+    # `roi_defaults_dialog` followed `thread_lister._refuse`'s one-raiser contract, paying
+    # the identical mechanism would have moved it by zero.
+    assert port_barrier.REFUSING_DEFS == 305
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1513,7 +1535,12 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # this ticket retitled the heading carrying `silent_arms.BLOCK_MARKER` in both modules,
     # `ij1/channels.py` fell out of the tool's corpus as a result, and the pin read a plausible
     # **176** until the module membership was derived rather than the total.
-    assert silent_arms.ROW_EXPOSURE == 177
+    # **177 -> 178 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, one row, the
+    # ticket's own, onto a module that still names `Colors.colors2` — the sign-reversed queue
+    # again, and the smallest step it can take. Worth one line for what it is **not**: the
+    # module answers two menu paths with one label, and the pin moves by one, because one
+    # `MENU_ROWS` key is one row here however many places it is drawn.
+    assert silent_arms.ROW_EXPOSURE == 178
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

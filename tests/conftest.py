@@ -457,6 +457,36 @@ def _no_leaked_roi_manager_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_toolbar_door():
+    """Shut `ij.gui.Toolbar`'s door after every test
+    ([#539](https://github.com/aseeber/PyFiji/issues/539)).
+
+    **The quietest member of this family and the only one whose leak paints no window.**
+    `toolbar.repaint_listener` is `Toolbar.getInstance()`'s far end, and the thing that comes
+    through it is a rectangle rather than a dialog — so a leaked one does not open anything on
+    anybody's desktop. What it does instead is ask a `QWidget` belonging to a dead `MainWindow`
+    to repaint, from whatever thread the next test's `Edit ▸ Options ▸ Roi Defaults...` runs
+    on, which is the same Qt rule broken in a way nothing in the suite can see.
+
+    The *readable* failure is the other direction and it is why this exists: `repaint_tool`'s
+    null arm (`Toolbar.java:1071`) is ij1's own `--headless` behaviour and PyFiji's
+    *no-`MainWindow`* behaviour, and a test asserting that a row paints nothing would pass or
+    fail on whether an earlier module had built a window. ADR 0018 §3's rule — nothing
+    reachable by test order — applied to a listener whose two states are *silently does
+    nothing* and *silently does something*.
+
+    There is no static beside it, which is the one way this door is simpler than the seven
+    `_no_leaked_*` fixtures above: ij1's `Toolbar.instance` **is** the component, so the
+    listener is both halves at once, where `color_picker` and `roi_manager` each need a door
+    *and* a static reset.
+    """
+    from pyfiji.ij1 import toolbar
+
+    yield
+    toolbar.repaint_listener = None
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

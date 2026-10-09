@@ -1585,7 +1585,29 @@ POPULATION_FLOOR = 412
 #: inferred intent instead of grepping a marker is what #195 built this tool to avoid — but a
 #: reader should take the 105 as *files that still say the word* and not as *files with
 #: absences in them*.
-ROW_EXPOSURE = 177
+#: **177 -> 178 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, one row, and it
+#: is the ticket's own: `--rows` gives `roi_defaults_dialog 1 Roi Defaults...`, which was not
+#: there before, so `declared` 56 -> 55 and `undeclared` 177 -> 178 out of an unmoved `rows`
+#: 233, with the module census unmoved at 105 — the sign-reversed queue again, on one row
+#: where #537's entry had three and #535's two.
+#:
+#: **One label and one row, where the module answers two menu paths.** `Roi Defaults...` is on
+#: the menu bar and on the ROI popup, and `ImageCanvas.addRoiPopupMenu` passes a null action
+#: command so the popup sends the same string — one `MENU_ROWS` key, one row here. Worth
+#: saying because the entries above all read a `+n` as *n rows ran*, and this is the first one
+#: where a reader counting menu paths would have expected `+2`.
+#:
+#: **What keeps the module in the corpus is an absence the ticket never touched**:
+#: `get_color_name`'s `Colors.colors2` raise, which has been there since #302 and is about a
+#: capitalised colour name no caller in this tree passes. The entry above worried that a
+#: docstring edit is a scope edit, and this landing rewrote `roi_defaults_dialog`'s docstring
+#: heavily — including deleting the sentence that `--check` flagged as *stale* on the first
+#: run, which named `getStringFields` as absent beside a live call to it. The module stayed in
+#: the corpus through all of that, on a marker in a function the ticket had no reason to open.
+#: So the hazard the entry above records is real and the thing that protected this file from
+#: it is the same thing that protected `ij1/frame_commands.py`: a second marker, somewhere
+#: nobody was editing.
+ROW_EXPOSURE = 178
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

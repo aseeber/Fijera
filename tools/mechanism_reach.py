@@ -724,7 +724,40 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: walk gets moves for the rows that gained a **callee**, not for the rows that gained an
 #: answer — which is the sharpest specimen this ledger has of `sealed` measuring the port and
 #: `name` measuring ij1.
-DIGEST = "54d55086498c9897faaf5fe4d107b2b2de93c7a7837114788628c87af214fb37"
+#: [#539](https://github.com/aseeber/PyFiji/issues/539) retires `Toolbar.repaintTool`, 33
+#: mechanisms to **32**, and `git diff --numstat` reads `24 30`: the entry's six readings
+#: deleted and **twenty-four rewritten lines, every one of them a `sealed` row** — the
+#: surviving entries' other five readings do not move at all.
+#:
+#: **And every one of the twenty-four moves by exactly `-1`**, where #537's moved by `+2`.
+#: That is this ledger's first *fall*, and the direction is the whole finding: `sealed`
+#: stops where PyFiji has built the method and everything it needs, so a landing can seal a
+#: node either *below* a row (which opens the walk, #537) or *across* it (which cuts the
+#: walk off). Three nodes newly cross the barrier here — `Toolbar.getInstance`,
+#: `Toolbar.repaintTool` and `Toolbar.toolIndex` — and they sit on the way out of one row.
+#:
+#: **The row that left is `Edit ▸ Options ▸ Colors...`, which this ticket never opened.**
+#: Derived rather than inferred, by re-running the walk with those three nodes forced
+#: outside the barrier, with `ij.macro.Interpreter` as the probe (one of the twenty-four):
+#: `was 332, now 331, left ['Colors... @ Edit > Options > Colors...']`, joined none.
+#: `ij.plugin.Colors.run` reaches `Toolbar.setForegroundColor` and
+#: `setBackgroundColor`, whose bodies are `repaintTool(DROPPER)` and `repaintTool(i)`
+#: (`Toolbar.java:945`, `:948`, `:965`). `grep -rn "repaintTool" ij/` gives **thirteen** hits
+#: in exactly **two** files — `ij/gui/Toolbar.java` and `ij/gui/RoiDefaultsDialog.java` — so
+#: the method has one caller outside its own class and that caller is the row this ticket
+#: landed, while every route that *loses* reach goes through the eleven inside `Toolbar`.
+#: The row that moves is the row that **calls** the method this ticket built, not the row
+#: that waited on it.
+#:
+#: `Roi Defaults...` — the row that waited on it, and the one that now runs — moves by
+#: **zero** under every reading, because its own route to each site never went through
+#: `Toolbar` and `RoiDefaultsDialog.dialogItemChanged` does *not* cross the barrier even now
+#: (`barrier(("ij.gui.RoiDefaultsDialog", "dialogItemChanged"))` is still false: `sealed`
+#: wants *"built, and everything it needs"*, and this method's `get_string_fields` chain
+#: does not clear it). #537 recorded *"a landing's `sealed` delta names rows that already
+#: ran"*; this is the same sentence with the sign flipped, and the two together say `sealed`
+#: is a reading of the **call graph's new boundaries** and never of the ticket's subject.
+DIGEST = "4399f78c22182959021c6fae788031c55cdedc16d39a04e950c9c8c6f43889df"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1457,9 +1490,23 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # apology goes with it, and the name that arrives in the same commit
     # (`Toolbar.repaintTool`, below) is a real ij1 method with a real body. The
     # re-derivation is six rows out and six rows in, 43 mechanisms both sides.
-    "Toolbar.repaintTool": frozenset({
-        ("ij.gui.Toolbar", "repaintTool"),                    # Toolbar.java:1069
-    }),
+    # ~~`"Toolbar.repaintTool": frozenset({("ij.gui.Toolbar", "repaintTool")})`~~ left this
+    # table with [#539](https://github.com/aseeber/PyFiji/issues/539), the **fourth**
+    # subtraction here and the *first* of the four for the ordinary reason -- the mechanism
+    # landed and the row runs. The three before it all left because no live refusal named
+    # them any more, which is why this one needs no paragraph defending its site: it had the
+    # good site, `Toolbar.java:1069` with a real body, and the site is what a reader went and
+    # built. The three before it are the table's recurring apology and this is the table
+    # working.
+    #
+    # **It arrived and left on the two ends of the same argument.** It was written in as the
+    # growth pass's replacement, in the comment above, on the grounds that *the site is the
+    # mechanism rather than a stand-in for it* -- and that held: the row did stop at `:50-51`.
+    # What the entry could not say is how big `repaintTool` is, and the answer is three
+    # `("C", ROI_COLOR)` tuples becoming `("C", "ROI")` plus a rectangle crossing the
+    # `ij1/`-to-`ui/` seam. A reach table ranks *where* a name is reachable from and has no
+    # column for what paying it costs; #510's `ij.io.FileOpener` moved a name upward for the
+    # same blind spot read the other way round.
     # ~~`"ij.gui.MultiLineLabel"`~~ left this table with
     # [#507](https://github.com/aseeber/PyFiji/issues/507), the **third** subtraction here and
     # the second for the entry above's reason rather than for *the mechanism landed*:

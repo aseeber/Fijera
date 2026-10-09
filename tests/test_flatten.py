@@ -403,12 +403,21 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # that now runs, and took it out again. So `len(live)` moved and `len(MECHANISM_NAMES)` did
     # not, for a reason neither assertion can see on its own and neither could have seen at all
     # if the name had been left in.
-    assert len(live) == 71, (
-        "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two")
-    assert len(cs.MECHANISM_NAMES) == 33, (
+    # **70 after #539's one**, and it is a *fifth* arrangement and the only one of the five
+    # where both numbers fall by one for the same single reason: `Toolbar.repaintTool` gated
+    # exactly one label, that label runs, and the name retires. #526 was one row from a name
+    # that gated four, #536 a retirement that freed none, #537 three rows across two entries,
+    # #535 two rows under a surviving name. #537's name also freed every label it gated,
+    # so group size and payout coincided there too; what is only true here is that both
+    # of *these* numbers fall by one, because the group was a single label.
+    assert len(live) == 70, (
+        "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
+        "70 after #539's one")
+    assert len(cs.MECHANISM_NAMES) == 32, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
-        "(one retired, none declared), and 33 after #537 (one retired, none declared, "
-        "three labels freed out of two entries)")
+        "(one retired, none declared), 33 after #537 (one retired, none declared, "
+        "three labels freed out of two entries), and 32 after #539 (one retired, none "
+        "declared, its one label freed)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

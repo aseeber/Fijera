@@ -201,55 +201,81 @@ def test_the_two_doors_name_two_mechanisms_and_that_is_the_reading():
     `report_mechanism_queue`'s published meaning decides which one the table carries: *one
     label here is one label that runs the day that mechanism lands*. Landing the growth pass
     would leave this row exactly where it is; landing the toolbar repaint would let its
-    measured arm finish. So the registry names the toolbar, and the two authored strings
-    saying **different** things is what this now asserts.
+    measured arm finish.
+
+    **[#539](https://github.com/aseeber/PyFiji/issues/539) landed the toolbar repaint and
+    the sentence paid out exactly**: one label named it and that one label runs. What this
+    test now holds is the *other* half of #502's ruling — the click arm's raise is
+    unchanged, and it is still not a verdict. So the row is in `MENU_ROWS`, `MECHANISM_GAPS`
+    has nothing for it, and `arrange_grid` still refuses to draw its dialog.
     """
-    assert cs.mechanism_named(MECHANISM_GAPS[LABEL]) == "Toolbar.repaintTool"
-    assert "column-growth pass" not in MECHANISM_GAPS[LABEL]
+    assert LABEL not in MECHANISM_GAPS
     factory, argument = COMMANDS[LABEL]
-    assert factory is NeedsMechanism
-    assert argument == MECHANISM_GAPS[LABEL]
-    assert not is_built(factory, LABEL)
+    assert factory is rdd.RoiDefaultsDialog and factory is not NeedsMechanism
+    assert argument == rdd.MENU_ROWS[LABEL] == ""
+    assert is_built(factory, LABEL)
+    assert "Toolbar.repaintTool" not in {n for n, _ in cs.MECHANISM_NAMES}, (
+        "retired from the vocabulary on the commit that built it")
     generic_dialog.measurer = lambda: real
     with pytest.raises(NotTranscribed) as exc:
         rdd.RoiDefaultsDialog().run("")
     assert "column-growth pass" in str(exc.value), "the click arm, unchanged"
 
 
-def test_the_macro_arm_stops_at_the_toolbar_and_the_swallow_is_why_the_row_must_refuse():
-    """**The sharp half of #502's ruling for this row**, and the reason it is the one of the
-    seven labels that ticket re-read that stays in `MECHANISM_GAPS`.
+def test_the_swallow_is_still_there_and_this_row_no_longer_needs_it():
+    """~~**The sharp half of #502's ruling for this row**, and the reason it is the one of
+    the seven labels that ticket re-read that stays in `MECHANISM_GAPS`.~~
 
     `GenericDialog.notifyListeners` catches a listener's exception, beeps and logs it
     (`GenericDialog.java:1859-1863`) — transcribed, because a modal dialog over the input is
-    worse than a logged error. So `dialog_item_changed`'s `NotTranscribed` does **not** leave
-    the click: without a registry refusal the row would report success having written
-    `Roi.defaultColor` and none of the three settings below the repaint.
+    worse than a logged error. **That was the argument for keeping a registry refusal here**:
+    without one, the row would report success having written `Roi.defaultColor` and none of
+    the three settings below the repaint, and a row that under-performs silently is worse
+    than one that refuses (ADR 0018 §2).
 
-    A row that under-performs silently is worse than one that refuses, which is ADR 0018 §2.
-    Asserted twice — the listener raising when called directly, and the same call swallowed
-    into one log line when it goes through `notify_listeners`, which is the path
-    `dispose`'s `finalizeRecording` takes under macro options.
+    The argument stops applying when the listener stops raising, which is what #539 did, and
+    this test is kept rather than deleted because **the swallow is still live for every other
+    `DialogListener` in the tree**. So it asserts both halves at once: this row's listener
+    returns `True` through `notify_listeners` and logs nothing, and a listener that *does*
+    raise is still swallowed into one `ERROR: ` line rather than propagating.
     """
     gd, _snapshot = rdd.roi_defaults_dialog()
-    with pytest.raises(NotTranscribed, match="toolbar icon"):
-        rdd.RoiDefaultsDialog().dialog_item_changed(gd, None)
+    assert rdd.RoiDefaultsDialog().dialog_item_changed(gd, None) is True
     IJ.logs.clear()
-    gd.add_dialog_listener(rdd.RoiDefaultsDialog())
-    gd.notify_listeners(None)
+
+    gd2, _ = rdd.roi_defaults_dialog()
+    gd2.add_dialog_listener(rdd.RoiDefaultsDialog())
+    gd2.notify_listeners(None)
+    assert IJ.logs == [] and IJ.beeps == 0, "nothing to swallow any more"
+
+    class _Raiser:
+        def dialog_item_changed(self, gd, event):
+            raise NotTranscribed("PyFiji has no something yet")
+
+    gd3, _ = rdd.roi_defaults_dialog()
+    gd3.add_dialog_listener(_Raiser())
+    gd3.notify_listeners(None)
     assert len(IJ.logs) == 1 and IJ.logs[0].startswith("ERROR: "), (
-        "swallowed and logged, not raised -- which is what the MENU_GAPS entry is for")
+        "GenericDialog.java:1859-1863 is unchanged; only this row stopped needing it")
 
 
-def test_both_owned_rows_are_still_shown_and_refuse_by_the_mechanism():
+def test_both_owned_rows_are_still_shown_and_now_run():
     """#302's destination criterion as a test rather than only as a tool run: one label at
-    two paths, and both of them answer."""
+    two paths, and both of them answer.
+
+    ~~both of them `NeedsMechanism`~~ — both of them **run** as of #539. The label leaves
+    `backlog_rows` entirely, which is the shape of this assertion's change: a row that runs
+    is not in a bucket, it is out of the backlog.
+    """
     ours, commands = cs.pyfiji_rows()
     backlog = {r["path"]: r["bucket"] for r in cs.backlog_rows(ours, commands)}
     shown = {r["path"] for r in ours}
     for path in OWNED_PATHS:
         assert path in shown, path
-        assert path in backlog and backlog[path] == "NeedsMechanism", path
+        assert path not in backlog, path
+    for row in ours:
+        if row["path"] in OWNED_PATHS:
+            assert cs.classify_row(row, commands) == "runs", row["path"]
 
 
 def test_the_mechanism_queue_is_keyed_by_label_so_two_of_its_entries_are_two_rows():
@@ -269,12 +295,15 @@ def test_the_mechanism_queue_is_keyed_by_label_so_two_of_its_entries_are_two_row
     two. **[#508](https://github.com/aseeber/PyFiji/issues/508) built `Measure` and took
     both of its rows out at once**, which is the first time this set has shrunk and is the
     one direction the paragraph above never considered: it was written against a set that
-    could only grow. The undercount is back to one and `Roi Defaults...` is the whole of it.
+    could only grow. The undercount went back to one and `Roi Defaults...` was the whole of
+    it.
 
-    Pinned as the **set** and not as the gap, per `docs/agents/testing-instruments.md`'s
-    rule for a count under a declined change: a second multi-path refusal makes this red and
-    somebody decides whether the pane should count rows, which is a change to a graded
-    derivation and not this ticket's.
+    **[#539](https://github.com/aseeber/PyFiji/issues/539) built this row and the set is now
+    empty**, so the pane's promise is exact for the first time since it was written: every
+    label in the mechanism queue sits at exactly one path, and *"N rows are transcribed and
+    still refuse"* counts rows as well as labels. That is a property of today's queue and not
+    of the derivation — the next refusing label that lands on two paths makes it false again
+    — which is why the assertion is still the **set** and not a number.
     """
     ours, commands = cs.pyfiji_rows()
     live = cs.live_refusals()
@@ -284,33 +313,46 @@ def test_the_mechanism_queue_is_keyed_by_label_so_two_of_its_entries_are_two_row
             paths.setdefault(row["command"], []).append(row["path"])
     assert set(paths) == set(live)
     multi = {label for label, seen in paths.items() if len(seen) > 1}
-    assert multi == {LABEL}
+    assert multi == set()
     assert sum(len(seen) for seen in paths.values()) == len(live) + len(multi)
 
 
 # ===========================================================================
 # 3. The macro arm: the identity write, then the toolbar
 # ===========================================================================
-def test_the_macro_arm_reaches_the_listener_and_stops_where_the_toolbar_repaint_is():
+def test_the_macro_arm_reaches_the_listener_and_now_runs_it_to_the_end():
     """#144's fork, both arms answered and by different names.
 
     Under macro options `GenericDialog.show_dialog` disposes without laying anything out
     (`:1509-1512`), and `dispose -> finalize_recording` calls `dialogItemChanged(gd, None)`
     once — which is `docs/wayfinder/empty-cells.tsv`'s reading of why the reference's cell is
-    empty. So this arm gets past the geometry and stops four statements later, at the two
-    `Toolbar.repaintTool` calls PyFiji cannot honour.
+    empty. ~~So this arm gets past the geometry and stops four statements later, at the two
+    `Toolbar.repaintTool` calls PyFiji cannot honour.~~ It gets past the geometry and runs
+    the listener whole.
 
-    **`finalize_recording` swallows it**, exactly as ij1 does (`GenericDialog.java:1581-1586`
-    beeps and logs rather than covering the input with a window), so the observable is a beep
-    and a log line and *not* a raise. Asserted as such: a test that expected an exception here
-    would be asserting a divergence from ij1's own error handling.
+    **The two repaints are the observable** and they go through `toolbar.repaint_listener`,
+    which is `Toolbar.getInstance()`'s far end — so this test installs one and reads the two
+    rectangles. `Toolbar.POINT` is tool id 7 at strip index 6 and `WAND` is id 8 at index 7,
+    which is `toolIndex`'s switch (`Toolbar.java:1093-1094`) and the whole reason the two
+    numbers are not each other.
+
+    No beep and no log: the swallow at `GenericDialog.java:1581-1586` has nothing to catch.
     """
-    macro.set_options("color=yellow width=0 group=0 name=[0 = no group]")
-    rdd.RoiDefaultsDialog().show_dialog()
-    assert IJ.beeps == 1
-    assert len(IJ.logs) == 1
-    assert "toolbar icon that re-reads Roi.getColor()" in IJ.logs[0]
-    assert "RoiDefaultsDialog.java:50-51" in IJ.logs[0]
+    painted = []
+    toolbar.repaint_listener = lambda *rect: painted.append(rect)
+    try:
+        macro.set_options("color=yellow width=0 group=0 name=[0 = no group]")
+        rdd.RoiDefaultsDialog().show_dialog()
+    finally:
+        toolbar.repaint_listener = None
+    assert IJ.beeps == 0
+    assert IJ.logs == []
+    assert painted == [(toolbar.button_x(6), 1, toolbar.BUTTON_WIDTH,
+                        toolbar.BUTTON_HEIGHT - 1),
+                       (toolbar.button_x(7), 1, toolbar.BUTTON_WIDTH,
+                        toolbar.BUTTON_HEIGHT - 1)]
+    assert toolbar.tool_index(toolbar.POINT) == 6
+    assert toolbar.tool_index(toolbar.WAND) == 7
 
 
 def test_the_macro_arm_writes_the_colour_it_read_which_is_why_the_cell_is_empty():
@@ -358,35 +400,73 @@ def test_the_macro_arm_writes_the_colour_it_read_which_is_why_the_cell_is_empty(
 # ===========================================================================
 # 4. The divergence: a colour that reaches every selection and no toolbar icon
 # ===========================================================================
-def test_set_color_reaches_every_selection_and_neither_toolbar_icon():
-    """`RoiDefaultsDialog.java:50-51` repaints `Toolbar.POINT` and `Toolbar.WAND` because
+class _ColourRecorder:
+    """Every `set_color` one icon's op walk makes, in order, and nothing else.
+
+    `toolbar._icon` is the only place a `("C", ...)` sentinel is resolved, so the pen is
+    where the question has to be asked: a table holding `("C", "ROI")` says nothing about
+    what gets painted until something walks it. Every other primitive is a no-op here —
+    this records colours, not pixels, and `tests/test_toolbar_vs_fiji.py` is where the
+    pixels are graded against Fiji's own strip.
+    """
+
+    def __init__(self):
+        self.colours = []
+
+    def set_color(self, c):
+        self.colours.append(c)
+
+    def __getattr__(self, _name):
+        return lambda *args, **kwargs: None
+
+
+def _colours_drawn(ops):
+    rec = _ColourRecorder()
+    toolbar._icon(rec, ops, 0, 0, (255, 255, 255), (0, 0, 0))
+    return rec.colours
+
+
+def test_set_color_reaches_every_selection_and_both_toolbar_icons():
+    """~~`RoiDefaultsDialog.java:50-51` repaints `Toolbar.POINT` and `Toolbar.WAND` because
     both icons are drawn in `Roi.getColor()`. PyFiji cannot honour those two lines, and the
     reason is not the repaint — it is that `ij1/toolbar.py` does
     `from pyfiji.ij1.roi import ROI_COLOR` and resolves the *value* into its op tables at
-    import.
+    import.~~
 
-    Measured in both directions, because the claim is a split: the readers that resolve the
-    global at call time follow the write, and the three baked op lists do not. The op
+    **The prediction this test's old body carried paid out as written.** It said: *"the op
     vocabulary already carries the shape a fix would take — slot 19's dropper has
     `("C", "FG")`, a sentinel `draw_toolbar` resolves when it paints — so what is wanted is
-    a `("C", "ROI")` beside it and not a rebuild of the tables.
+    a `("C", "ROI")` beside it and not a rebuild of the tables."*
+    [#539](https://github.com/aseeber/PyFiji/issues/539) is that sentence and nothing else:
+    three tuples.
+
+    Measured in both directions still, because the claim is still a split and the split just
+    moved: no op list holds a *colour* for the ROI slots at all now, so there is nothing to
+    go stale, and what a repaint draws is whatever `roi.get_color()` answers when `_icon`
+    asks. Asserted at the pen rather than at the table — a `Painter` that records
+    `set_color` is the only thing that can tell a resolved sentinel from a baked one.
     """
     yellow, red = (255, 255, 0), (255, 0, 0)
     assert roi_module.get_color() == yellow
-    assert ("C", yellow) in toolbar.TOOL_ICONS[7]
-    assert ("C", yellow) in toolbar.MULTI_POINT_ICON
-    assert ("C", yellow) in toolbar.SINGLE_POINT_ICON
+    # the sentinel, in all three tables, and no literal colour beside it
+    assert ("C", "ROI") in toolbar.TOOL_ICONS[7]
+    assert ("C", "ROI") in toolbar.MULTI_POINT_ICON
+    assert ("C", "ROI") in toolbar.SINGLE_POINT_ICON
+    for ops in (toolbar.TOOL_ICONS[7], toolbar.MULTI_POINT_ICON,
+                toolbar.SINGLE_POINT_ICON):
+        assert ("C", yellow) not in ops and ("C", red) not in ops
 
+    assert _colours_drawn(toolbar.TOOL_ICONS[7]).count(yellow) == 1
     roi_module.set_color(red)
     # the readers that follow, all three resolving the module global when they run
     assert roi_module.get_color() == red
     assert roi_module.Roi().color() == red
     assert roi_module.ROI_COLOR == red
-    # and the three op lists that cannot, still holding the colour this process launched with
-    assert ("C", red) not in toolbar.TOOL_ICONS[7]
-    assert ("C", yellow) in toolbar.TOOL_ICONS[7]
-    assert ("C", yellow) in toolbar.MULTI_POINT_ICON
-    assert ("C", yellow) in toolbar.SINGLE_POINT_ICON
+    # and the three op lists, which now follow it too — one `("C", "ROI")` each
+    assert _colours_drawn(toolbar.TOOL_ICONS[7]).count(red) == 1
+    assert _colours_drawn(toolbar.SINGLE_POINT_ICON).count(red) == 1
+    # five `drawPoint` calls, two ROI-colour dots each, one `("C", "ROI")` per call
+    assert _colours_drawn(toolbar.MULTI_POINT_ICON).count(red) == 5
     assert toolbar.icon_ops(6) is toolbar.MULTI_POINT_ICON
 
 
@@ -603,3 +683,139 @@ def test_the_listener_is_installed_before_the_dialog_is_shown():
     dialog = rdd.RoiDefaultsDialog()
     gd.add_dialog_listener(dialog)
     assert gd.dialog_listeners == [dialog]
+
+
+# ===========================================================================
+# 8. The listener's lower half, and `Toolbar.repaintTool` — #539
+# ===========================================================================
+def test_the_statements_below_the_repaint_are_seventeen_lines_and_twelve_semicolons():
+    """The count the retired `MENU_GAPS` sentence got wrong, derived off the pinned tree.
+
+    That sentence said *"the eighteen statements below it"*. `:53-69` is **seventeen** lines;
+    twelve of them end in a semicolon and the other two statements are the `if` at `:57` and
+    the one at `:64`, which is fourteen statements and not eighteen. Derived here rather than
+    retyped, because a hand count inside a refusal sentence is invisible to every ratchet in
+    the tree — `claim_audit` reads the sentence for the *class* it names and never for its
+    arithmetic.
+    """
+    lines = JAVA.split("\n")[52:69]                       # :53-69, 1-based inclusive
+    assert len(lines) == 17
+    assert lines[0].strip().startswith("Roi.setDefaultStrokeWidth(")
+    assert lines[-1].strip() == "return true;"
+    assert sum(1 for ln in lines if ln.rstrip().endswith(";")) == 12
+    assert sum(1 for ln in lines if ln.strip().startswith("if (")) == 2
+
+
+def test_get_string_fields_was_never_absent_and_the_listener_takes_element_zero():
+    """The second correction the retired sentence carried: it named `gd.getStringFields()`
+    among the things *"behind it and unwritten"*, and `GenericDialog.get_string_fields` had
+    been built with the rest of the getter family.
+
+    `:55-56` takes element 0 and casts it to `TextField`. This dialog has exactly one string
+    field, so the index is not a search — asserted, because a dialog that grew a second one
+    would make `[0]` a silent choice rather than the only one.
+    """
+    gd, _snapshot = rdd.roi_defaults_dialog()
+    fields = gd.get_string_fields()
+    assert len(fields) == 1
+    assert fields[0].text == "0 = no group"
+    assert "stringFields.get(0)" in JAVA
+
+
+def test_repaint_tool_is_the_buttons_rectangle_and_the_null_arm_is_headless():
+    """`Toolbar.repaintTool`, `Toolbar.java:1069-1081`, both arms.
+
+    With no listener installed — ij1's `getInstance()==null`, which is `--headless` there and
+    *no `MainWindow`* here — it returns having done nothing, and that is `:1071`'s `if`. With
+    one, what crosses is `fill3DRect(g, x, 1, buttonWidth, buttonHeight-1)`'s rectangle
+    (`:340`), computed from the tool **id** through `toolIndex` exactly as `drawButton`'s
+    first statement does.
+
+    The two tools this row repaints are the discriminating pair: ids 7 and 8 land on indices
+    6 and 7, so a transcription that passed the id straight to `button_x` would paint the
+    wand where the point tool is and the text tool where the wand is.
+    """
+    assert toolbar.repaint_listener is None
+    assert toolbar.get_instance() is None
+    toolbar.repaint_tool(toolbar.POINT)                   # :1070-1071, the quiet return
+
+    seen = []
+    toolbar.repaint_listener = lambda *rect: seen.append(rect)
+    try:
+        assert toolbar.get_instance() is not None
+        toolbar.repaint_tool(toolbar.POINT)
+        toolbar.repaint_tool(toolbar.WAND)
+        toolbar.repaint_tool(toolbar.DROPPER)             # Toolbar.java:945's own caller
+    finally:
+        toolbar.repaint_listener = None
+    assert seen == [(181, 1, 30, 30), (211, 1, 30, 30), (331, 1, 30, 30)]
+    assert [toolbar.tool_index(t) for t in
+            (toolbar.POINT, toolbar.WAND, toolbar.DROPPER)] == [6, 7, 11]
+
+
+def test_the_rename_arm_runs_and_the_group_change_arm_is_the_rows_one_unbuilt_arm():
+    """`:57-68`, both arms, which is everything the retired sentence left unwritten — and
+    they do **not** both run.
+
+    The `else` arm is a *rename*: the group is unchanged, the field's text differs from the
+    display name, so `Roi.setGroupName` takes it and `nameChanges` goes true, which is the
+    only thing that reaches `saveGroupNames` at `:40-41`. It runs — and **it cannot be
+    reached by a macro at all**, which corrects `docs/wayfinder/empty-cells.tsv`'s asked-for
+    re-drive (*"group=1 name=foo"*). `:63` is `nameField.getText()`, the **widget**, not
+    `getNextString`; and `showDialog` under macro options is `dispose()` and nothing else
+    (`GenericDialog.java:1509-1512`), so no options string ever reaches a `TextField`. A
+    `name=` key in that re-drive would be read by nobody, the field would still hold
+    `getGroupName(group)`, and `:64`'s comparison would be false. The only writer of this arm
+    is a human typing, which is why the test types.
+
+    The `if` arm is a *group change*, and `:58`'s `Roi.setDefaultGroup(group)` sets a colour
+    as well as a number (`Roi.java:1814`) — `getGroupColor` above 0 is the **Glasbey LUT out
+    of the install's `luts/` directory**, declared absent since
+    [#302](https://github.com/aseeber/PyFiji/issues/302) and still declined on ADR 0017's
+    line. So this row runs with an unbuilt arm in it, and the arm is unreachable from the
+    row's own defaults: `default_group` starts at 0, so an options string that does not name
+    `group=` — which is every click and the committed cell — takes the `else`.
+
+    Asserted in that shape rather than hidden: the raise is the row's, not the library's,
+    and a reader should find out here rather than from `tests/test_menu_marks.py`.
+    """
+    dialog = rdd.RoiDefaultsDialog()
+    assert roi_module.get_default_group() == 0
+
+    # the `else` arm, which is the one a click takes: group unchanged, name edited
+    macro.set_options("color=yellow width=0 group=0 name=foo")
+    gd, _snapshot = rdd.roi_defaults_dialog()
+    gd.macro, gd.macro_options = True, macro.get_options()
+    assert gd.get_string_fields()[0].text == "0 = no group"
+    assert dialog.dialog_item_changed(gd, None) is True
+    assert dialog.name_changes is False, (
+        "group 0 is out of Roi.setGroupName's 1..255 range, so the write is dropped")
+
+    roi_module.set_group_names(",,bar")
+    roi_module.default_group = 3                   # already there; the `else` arm
+    macro.set_options("color=yellow width=0 group=3 name=foo")
+    gd2, _ = rdd.roi_defaults_dialog()
+    gd2.macro, gd2.macro_options = True, macro.get_options()
+    assert gd2.get_string_fields()[0].text == "bar"
+    # `name=foo` in the options reaches nothing: `:63` reads the widget. The field still
+    # holds `getGroupName(3)`, so the comparison is false and no rename happens.
+    assert dialog.dialog_item_changed(gd2, None) is True
+    assert dialog.name_changes is False
+    assert roi_module.get_group_name(3) == "bar"
+    # a human typing, which is the arm's only writer. A fresh dialog because the five read
+    # indices advance per call — ij1 rewinds them in `notifyListeners` (`:1853`) and a
+    # direct call does not.
+    gd3, _ = rdd.roi_defaults_dialog()
+    gd3.macro, gd3.macro_options = True, macro.get_options()
+    gd3.get_string_fields()[0].text = "foo"
+    assert dialog.dialog_item_changed(gd3, None) is True
+    assert dialog.name_changes is True
+    assert roi_module.get_group_name(3) == "foo"
+
+    # the `if` arm, which needs a group this session is not already on
+    roi_module.default_group = 0
+    gd4, _ = rdd.roi_defaults_dialog()
+    gd4.macro, gd4.macro_options = True, macro.get_options()
+    with pytest.raises(NotTranscribed, match="Roi.getGroupColor"):
+        dialog.dialog_item_changed(gd4, None)
+

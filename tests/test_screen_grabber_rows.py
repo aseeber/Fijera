@@ -832,7 +832,16 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # **three** labels leave where #536's paid-in-full name freed none. None of them this
     # row's, for the eighth time, and the eighth consecutive ticket to move the figure
     # without touching `java.awt.Robot`.
-    assert len(cs.MECHANISM_NAMES) == 33
+    # **33 -> 32 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, a **twelfth**
+    # reading and the one that completes the pair the tenth and eleventh opened:
+    # `Toolbar.repaintTool` paid in full with **one** label leaving, where #536's freed
+    # none of its two and #537's freed both of its own (the queue fell by three there,
+    # because the third row was filed under a different entry). None, two of two and
+    # one of one: the payout is the entry's own group size when the name is paid and
+    # the rows run, and zero when they re-file.
+    # None of them this row's, for the ninth time, and the ninth consecutive ticket to
+    # move the figure without touching `java.awt.Robot`.
+    assert len(cs.MECHANISM_NAMES) == 32
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),
