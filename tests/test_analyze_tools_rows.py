@@ -318,7 +318,10 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # [#367](https://github.com/aseeber/PyFiji/issues/367)**, which ends the run of two the
     # entry above began -- and it is the first arrival since #406 that is **not** a window at
     # all. `Analyze > Tools > Grid...` is this submenu's own row, the first to arrive from
-    # inside it since these three landed, and it waits on `ij.gui.ShapeRoi`: a selection class,
+    # inside it since these three landed, and it waited on `ij.gui.ShapeRoi` -- a selection
+    # class, built and retired by
+    # [#548](https://github.com/aseeber/PyFiji/issues/548), which is why the clause is past
+    # tense and the entry it names is a strike-through in `MECHANISM_NAMES` now --
     # so the largest entry cannot grow by it however many `Analyze > Tools` rows are left. The
     # alphabet grows and the entry does not, which is #318's signature rather than #451's --
     # and the pair of them is what this assertion is for, because *a row in this submenu* is
@@ -526,7 +529,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # about what it would cost to free it. The entry above is this
     # comment's one counter-example and it stays the only one: #537's name was a backing
     # class of a row in this submenu, and this one is a class none of them reaches.
-    assert len(cs.MECHANISM_NAMES) == 32
+    # **32 -> 31 with [#548](https://github.com/aseeber/PyFiji/issues/548)**:
+    # `ij.gui.ShapeRoi` retired by **being built**, one out and none in — and the streak this
+    # comment keeps counting ends for the second time, because the label it freed is
+    # `Analyze > Tools > Grid...`, a row of **this submenu**. #537's entry above is the other
+    # end of the same distinction: that name was a *backing class* of one of these three
+    # rows, and this one is the backing class of a fourth row beside them. So the submenu has
+    # now had both — a name leaving from inside a row that still refuses, and a name leaving
+    # with the row it gated — and these three are unmoved either way, which is the point the
+    # assertion exists to make: the alphabet's size says nothing about which rows are left.
+    assert len(cs.MECHANISM_NAMES) == 31
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

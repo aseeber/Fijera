@@ -1893,7 +1893,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # would have caught that — the two halves of this equality are counted from the same
     # table — so what protects it is the rule the retirement note states, that a name leaves
     # only when no label is left naming it.
-    assert sum(counts) == len(live) == 69, (
+    # **68 with [#548](https://github.com/aseeber/PyFiji/issues/548)**: one label,
+    # `Analyze > Tools > Grid...`, out of a one-label entry that retires with it — the same
+    # shape #539 produced two entries above, and the second time the queue's fall and the
+    # vocabulary's (32 -> 31) are one event.
+    #
+    # **What is new is where the name's other readers were.** `ij.gui.ShapeRoi` is named by
+    # six sentences in `src/pyfiji/`, five of which survive the landing untouched
+    # (`duplicator`'s `cropRoi` edge clip, `resizer`, `roi_scaler`, and `roi.float_polygon`'s
+    # two arms) — and not one of them is a `MENU_GAPS` label, so not one of them could keep
+    # the entry alive. #538's entry above is the case where a *second refusing label* kept a
+    # paid name; this is the case where five refusing **arms** of running rows could not. The
+    # equality is what makes those two different: a queue row is a label, and an arm has none.
+    assert sum(counts) == len(live) == 68, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

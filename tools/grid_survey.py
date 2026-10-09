@@ -13,22 +13,31 @@ is a width, a height and a calibration, and the recipe is five lines mirrored be
 file and `tools/grid_reference.js`. Findings in `docs/wayfinder/grid-rows.md`
 ([#367](https://github.com/aseeber/PyFiji/issues/367)).
 
-THE ROW REFUSES AT `new ShapeRoi` AND THE GATES ARE WHAT THAT COSTS
-===================================================================
+THE ROW RAN OUT OF REFUSAL AND THE GATES WENT WITH IT
+======================================================
 
-`GATED` below is **not empty**, and that is this reference's one real asymmetry.
-`Grid.drawGrid:127` is `new ShapeRoi(shape)`; everything above it — the six-way dispatch, the
-five path builders, the whole of `dialogItemChanged`'s arithmetic and both arms of the
-overlay bookkeeping when the shape is null — is transcribed and compared. Everything the
-`ShapeRoi` is then *used for* (`:128-144`: its colour, its stroke width, its name, and the
-overlay it is added to) cannot be, because the object does not exist.
+`GATED` below carried **six** fields from [#367](https://github.com/aseeber/PyFiji/issues/367)
+to [#548](https://github.com/aseeber/PyFiji/issues/548), and that was this reference's one
+real asymmetry: `Grid.drawGrid:127` was `new ShapeRoi(shape)` and PyFiji had no such class, so
+everything above it compared and everything the `ShapeRoi` was then *used for* (`:128-144`:
+its colour, its stroke width, its name, and the overlay it is added to) could not, because
+the object did not exist. `ij1/shape_roi.py` is the object; the six entries are gone and
+`810` previously gated cells now compare.
 
-**`path.*` and `roi.box` are on the compared side of that line and it is worth saying why.**
-The path is ij1's data and `ij1/grid.py`'s `Path` builds it; the box is
-`ShapeRoi.java:92`'s `super(s.getBounds())`, which is `java.awt.geom.Path2D`'s rule and not
-ij1's, and the path has to know it anyway — what `getShape()` hands back is the path shifted
-by exactly that origin, so a comparison that could not compute the box could not compare a
-single coordinate either.
+**What makes that a measurement rather than a claim is that no reference row moved.** The
+table was taken in #367 under `jjs`, carries ij1's answer for all six fields on every drive,
+and has sat in the tree ungraded for 181 tickets. `--compare` after this landing is the first
+time anything asked PyFiji for them.
+
+**`path.*` and `roi.box` were on the compared side of that line all along, and it is worth
+saying why** — because it is the reason the six could be ungated with no new measurement.
+The path is ij1's data and `Path` builds it; the box is `ShapeRoi.java:92`'s
+`super(s.getBounds())`, which is `java.awt.geom.Path2D`'s rule and not ij1's, and the path had
+to know it anyway: what `getShape()` hands back is the path shifted by exactly that origin, so
+a comparison that could not compute the box could not compare a single coordinate either. The
+difference the landing makes is **where PyFiji reads them from** — `_state_cells` asked the
+plugin for its path and now asks the image's overlay for its ROI, which is the oracle's own
+`gridRoi(imp)` and one hop further from the code under test.
 
 WHERE THE TWO SIDES GENUINELY DISAGREE, AND IT IS FOUR CELLS
 =============================================================
@@ -67,28 +76,32 @@ MISSING = "<absent>"
 #: repeatable answer to compare — see the module docstring of `ij1/grid.py`.
 SEED = 367
 
-#: The one reason that is not about the refusal: `GenericDialog.showDialog` disposes without
-#: showing under macro options and `dispose:1948` calls the first listener a second time
-#: (`generic_dialog.finalize_recording`), so a scripted click runs `dialogItemChanged` twice
-#: and `Grid.java:231-232` draws a second pair of doubles off the stream. PyFiji refuses
-#: inside the **first** call, so on the `random` and `both` states its offsets are the first
-#: pair and ij1's are the second. The `once` group is the ungated reading of the same
-#: arithmetic, and `docs/wayfinder/grid-rows.md` §5 is the account.
+#: The one reason that was never about the refusal, and therefore **the only one left after
+#: [#548](https://github.com/aseeber/PyFiji/issues/548)**: `GenericDialog.showDialog` disposes
+#: without showing under macro options and `dispose:1948` calls the first listener a second
+#: time (`generic_dialog.finalize_recording`), so a scripted click runs `dialogItemChanged`
+#: twice and `Grid.java:231-232` draws a second pair of doubles off the stream. The two groups
+#: are two different numbers of listener calls — `once` is one and `run` is two — so on the
+#: `random` and `both` states `once`'s offsets are the first pair and `run`'s are the second.
+#: `docs/wayfinder/grid-rows.md` §5 is the account.
+#:
+#: The sentence said *"which PyFiji's refusal is inside the first of"* until #548, which is
+#: how the gate was reached rather than why it exists; the gate survives the landing unchanged
+#: because the `once` door is still one call and ij1's is still two.
 SECOND_CALL = ("Grid.java:231-232 through GenericDialog.dispose -- the macro arm's second "
-               "listener call, which PyFiji's refusal is inside the first of")
+               "listener call, which the `once` group's single call does not take")
 
-#: Every field below `Grid.drawGrid:127`'s `new ShapeRoi(shape)`, with the statement that
-#: produces it. **Per field and not per case**: the same cells compare for `grid=None`, where
-#: no shape is built and the null arm runs end to end in PyFiji, so the gate is applied by
-#: `_drive_*` only on the drives that reached the refusal.
+#: **Six entries left this table at [#548](https://github.com/aseeber/PyFiji/issues/548) and
+#: nothing replaced them**, which is the clearest statement this reference can make about what
+#: building `ij.gui.ShapeRoi` bought. They were `roi.type`, `roi.float`, `roi.name`,
+#: `roi.stroke`, `roi.strokeWidth` and `overlay`, each gated on a statement of
+#: `Grid.drawGrid:126-144` that had nothing to run on — *"everything the `ShapeRoi` is then
+#: **used for** cannot be compared, because the object does not exist"*. The object exists, so
+#: all six compare, and `810` cells moved from the gated side of this file to the compared
+#: side on one commit without a single reference row being re-measured.
+#:
+#: What is left is the one gate that was never about the refusal.
 GATED = {
-    "roi.type": "Grid.java:127, new ShapeRoi(shape) -- ij.gui.ShapeRoi, the refusal itself",
-    "roi.float": "Grid.java:127, Roi.getFloatBounds on the ShapeRoi the refusal did not build",
-    "roi.name": "Grid.java:143, overlay.add(roi, GRID) -- below the refusal",
-    "roi.stroke": "Grid.java:128, roi.setStrokeColor -- below the refusal",
-    "roi.strokeWidth": "Grid.java:129-136, the bold arm -- below the refusal",
-    "overlay": "Grid.java:138-144, the add half of the overlay bookkeeping -- below the "
-               "refusal",
     "xstart": SECOND_CALL,
     "ystart": SECOND_CALL,
     "linesV": SECOND_CALL,
@@ -325,20 +338,43 @@ def _md5_8(text: str) -> str:
     return hashlib.md5(text.encode("utf-8")).hexdigest()[:8]
 
 
-def _path_cells(path) -> dict:
+def _grid_roi(imp):
+    """The oracle's `gridRoi(imp)` — the overlay's last ROI named `|GRID|`, or `None`.
+
+    `Overlay.getIndex` searches **backwards** (`ij1/overlay.get_index`), which is the
+    asymmetry `Grid.drawGrid:140` relies on; it matters here only in that the reader and the
+    writer agree about which match they mean.
+    """
+    on_path()
+    from pyfiji.ij1 import overlay as overlay_module
+    from pyfiji.ij1.grid import GRID
+
+    if imp.overlay is None:
+        return None
+    index = overlay_module.get_index(imp.overlay, GRID)
+    return None if index < 0 else imp.overlay[index]
+
+
+def _path_cells(roi) -> dict:
     """The five `path.*` cells, spelled the way `tools/grid_reference.js` spells them.
 
-    The reference reads the path back off the `ShapeRoi` it was handed to, and
-    `ShapeRoi.java:93-95` shifts it by the integer origin of its own bounds — so the
-    comparable object is `path.translated(-x, -y)` and `roi.box` is the shift.
+    **Read off the `ShapeRoi` on the image**, which is what the oracle's `pathCells(roi)` does
+    (`roi.getShape().getPathIterator(null)`). `ShapeRoi.java:93-95` stores the path shifted to
+    the integer origin of its own bounds, so what `shape_roi.get_shape` hands back is already
+    the comparable object and `roi.box` is the shift. Until #548 this function was handed
+    `plugin.grid_path()` and did the translation itself, which was the closest a port with no
+    `ShapeRoi` could get to asking the same question.
     """
-    if path is None:
+    if roi is None:
         return {"path.n": "absent"}
-    x, y, w, h = path.bounds()
-    moved = path.translated(-x, -y)
+    on_path()
+    from pyfiji.ij1 import shape_roi
+
+    moved = shape_roi.get_shape(roi)
     text = moved.text()
     segs = moved.segments
     ops = "".join(s[0] for s in segs)
+    x, y, w, h = roi.bounds_rect()
     return {"path.n": str(len(segs)),
             "path.ops": (ops[:20] + "..." + str(len(ops))) if len(ops) > 40 else ops,
             "path.md5": _md5_8(text),
@@ -349,17 +385,31 @@ def _path_cells(path) -> dict:
 
 def _seg_text(seg) -> str:
     on_path()
-    from pyfiji.ij1.grid import _format_float
+    from pyfiji.ij1.shape_roi import float_text
 
-    return " ".join([seg[0]] + [_format_float(v) for v in seg[1:]])
+    return " ".join([seg[0]] + [float_text(v) for v in seg[1:]])
 
 
-def _state_cells(plugin, imp, path, refused: bool) -> dict:
-    """Every number `dialogItemChanged` left behind, plus the path it built.
+def _d2s(value) -> str:
+    """`Double.toString(double)` for the values this reference reaches, which are integral.
 
-    `path` is `plugin.grid_path()` re-evaluated after the refusal, which is the same call
-    `draw_grid` made: the instance's fields are exactly as the raise left them and `grid_path`
-    reads no stream. For the drives that never reached a builder it is `None`.
+    `roi.float` is `Roi.getFloatBounds` over a `ShapeRoi`, whose `bounds` field is `None`
+    (`super(s.getBounds())` takes the integer overload), so all four components are whole
+    numbers and `repr(float(n))` is Java's answer for every one of them. The two spellings
+    part at `1.0E7`, which no box here comes near, and `agrees` would not rescue a string
+    cell if they did — so this is a narrowing that is checked by the reference rather than
+    assumed: 135 `roi.float` cells and 135 `roi.strokeWidth` cells compare as text.
+    """
+    return repr(float(value))
+
+
+def _state_cells(plugin, imp) -> dict:
+    """Every number `dialogItemChanged` left behind, plus what the draw put on the image.
+
+    The oracle's `stateCells(plugin, imp)`, including its shape: read the sixteen fields, the
+    node count and the overlay, then find the grid ROI and emit `roi.box = "null"` and nothing
+    else when there is not one. **The fork is on the ROI and not on the type**, because
+    `grid=None` and a gate that refused the area both leave the overlay without one.
     """
     names = ["tileWidth", "tileHeight", "xstart", "ystart", "linesV", "linesH",
              "pixelWidth", "pixelHeight", "units", "isMacro", "type",
@@ -373,15 +423,30 @@ def _state_cells(plugin, imp, path, refused: bool) -> dict:
         out[name] = str(value).lower() if isinstance(value, bool) else value
     out["nodes"] = str(plugin.lines_v * plugin.lines_h)
     out["overlay"] = _overlay_cell(imp)
-    out.update(_path_cells(path))
-    if path is None:
+    roi = _grid_roi(imp)
+    out.update(_path_cells(roi))
+    if roi is None:
         out["roi.box"] = "null"
-    if refused:
-        # `:128-144` never ran, so the six cells below `new ShapeRoi` have no answer here.
-        out["_gated"] = {k: GATED[k] for k in
-                         ("roi.type", "roi.float", "roi.name", "roi.stroke",
-                          "roi.strokeWidth", "overlay")}
+        return out
+    out["roi.type"] = str(roi.type)
+    out["roi.float"] = ",".join(_d2s(v) for v in roi.float_bounds())
+    out["roi.name"] = "null" if roi.name is None else roi.name
+    out["roi.stroke"] = _colour_cell(roi.stroke_color)
+    out["roi.strokeWidth"] = _d2s(roi.stroke_width)
     return out
+
+
+def _colour_cell(colour) -> str:
+    """The oracle's `colorCell` — `c.getRGB() & 0xffffff`, or `null`.
+
+    A colour is an `(r, g, b)` triple in this package (ADR 0007 §6, `roi_defaults_dialog.
+    AWT_COLORS`), so the packing is here and the alpha `getRGB` would carry is the byte the
+    mask throws away on both sides.
+    """
+    if colour is None:
+        return "null"
+    r, g, b = colour
+    return str((r << 16) | (g << 8) | b)
 
 
 _CASES: dict[tuple, dict] = {}
@@ -458,18 +523,46 @@ def _drive_statics() -> dict:
     return answers
 
 
+class _StopAtTheDialog(Exception):
+    """`Grid.showDialog:183` deleted, for the `once` group — see `_drive_prologue`.
+
+    Not a `NotTranscribed` and not an `AssertionError`: it is this instrument saying where it
+    cut the method, and naming it is what keeps `_drive_prologue`'s `except` from swallowing a
+    real failure one statement earlier.
+    """
+
+
+def _stop_at_the_dialog(self, *args, **kwargs):
+    raise _StopAtTheDialog
+
+
 def _drive_prologue(row: dict[str, str]):
-    """`show_dialog()` under macro options, caught at the refusal.
+    """`show_dialog()` under macro options, stopped before the dialog it would show.
 
     One drive serves the `dialog` and `once` groups: `showDialog:152-168` is the prologue,
-    `:169-176` the six widgets, and `:182` the listener call that raises. Nothing between
-    them can be reached separately, and nothing between them is optional.
+    `:169-176` the six widgets, and `:182` the listener call that draws. Nothing between them
+    can be reached separately, and nothing between them is optional.
+
+    **`Grid.showDialog:183` is cut off here, and until #548 it cut itself off.** The `once`
+    door is `dialogItemChanged` invoked exactly once, and `:183`'s `gd.showDialog()` is where
+    the second call comes from: under macro options `GenericDialog.show_dialog` disposes at
+    `:1510` and `dispose:1948` calls the first registered listener again (the module docstring
+    above, and `docs/wayfinder/grid-rows.md` §5). While `:127` refused, catching the raise
+    stopped the method between the two calls for free. It has to be done on purpose now, and
+    the honest way to do it is to take out the statement rather than to work around it — so
+    `GenericDialog.show_dialog` is replaced for the duration of this one drive by a raiser,
+    and the `run` group two functions down calls the real one.
+
+    **The replacement is on the class and not on the instance**, because `Grid.showDialog:169`
+    constructs its own dialog and there is nothing for a caller to reach into. It is restored
+    in the `finally`, and `tests/test_grid.py` asserts the restoration — an instrument that
+    could leave `GenericDialog.show_dialog` monkeypatched would make every later test in the
+    process read a dialog that never shows.
     """
     on_path()
     import threading
 
-    from pyfiji.ij1 import macro
-    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1 import generic_dialog, macro
 
     imp = _image(row["specimen"])
     options = CASES.get(row["state"], "pyfiji-suppresses-the-dialog")
@@ -478,15 +571,17 @@ def _drive_prologue(row: dict[str, str]):
     saved_name = threading.current_thread().name
     threading.current_thread().name = "Run$_grid"
     macro.set_options(options)
-    refused = False
+    real_show = generic_dialog.GenericDialog.show_dialog
+    generic_dialog.GenericDialog.show_dialog = _stop_at_the_dialog
     try:
         plugin.show_dialog()
-    except NotTranscribed:
-        refused = True
+    except _StopAtTheDialog:
+        pass
     finally:
+        generic_dialog.GenericDialog.show_dialog = real_show
         macro.set_options(None)
         threading.current_thread().name = saved_name
-    return plugin, imp, refused
+    return plugin, imp
 
 
 def _drive_dialog(row: dict[str, str]) -> dict:
@@ -498,7 +593,7 @@ def _drive_dialog(row: dict[str, str]) -> dict:
     reason: a one-line mapping of a value this table already grades separately is not a second
     transcription of the method.
     """
-    plugin, imp, _refused = _drive_prologue(row)
+    plugin, imp = _drive_prologue(row)
     cal = imp.calibration
     w, h, _unit, _pw, _ph = SPECIMENS[row["specimen"]]
     return {"outcome": "OK",
@@ -513,27 +608,31 @@ def _drive_dialog(row: dict[str, str]) -> dict:
 
 
 def _drive_once(row: dict[str, str]) -> dict:
-    plugin, imp, refused = _drive_prologue(row)
-    path = plugin.grid_path() if refused else None
+    plugin, imp = _drive_prologue(row)
     answers = {"outcome": "OK", "returned": "true"}
-    answers.update(_state_cells(plugin, imp, path, refused))
+    answers.update(_state_cells(plugin, imp))
     return answers
 
 
 def _drive_run(row: dict[str, str]) -> dict:
     """`run("")` on the macro arm, with the recorded click's own precondition on the overlay.
 
-    **The four gated cells are here.** ij1's `showDialog` reaches `gd.showDialog()`, which
-    under options disposes and calls the listener a second time; PyFiji raises inside the
-    first. Only `random` and `both` can tell the two apart — every other case's second call
-    writes the numbers the first one did — so the gate is applied to those two states only,
-    and the `once` group is the ungated reading.
+    **The ten gated cells are here and they are the only ones left in this file.** ij1's
+    `showDialog` reaches `gd.showDialog()`, which under options disposes and calls the listener
+    a second time, and `Grid.java:231-232` draws a second pair of doubles off the stream. Only
+    `random` and `both` can tell the two apart — every other case's second call writes the
+    numbers the first one did — so the gate is applied to those two states only, and the `once`
+    group is the ungated reading.
+
+    **PyFiji runs both calls now**, where until #548 it raised inside the first; what is gated
+    is still exactly the same ten fields on the same two states, because the divergence was
+    never the refusal. It was `_drive_once`'s door and this one being two different numbers of
+    listener calls, which is ij1's arrangement and not this port's.
     """
     on_path()
     import threading
 
     from pyfiji.ij1 import grid as grid_module, macro, roi as roi_module, window_manager
-    from pyfiji.ij1.shortfall import NotTranscribed
 
     imp = _image(row["specimen"])
     imp.set_overlay([roi_module.Roi(4, 4, 8, 8)])
@@ -544,36 +643,31 @@ def _drive_run(row: dict[str, str]) -> dict:
     macro.set_options(options)
     window_manager.WindowManager.set_temp_current_image(imp)
     plugin = _fresh(imp)
-    refused = False
     try:
         plugin.run("")
-    except NotTranscribed:
-        refused = True
     finally:
         window_manager.WindowManager.set_temp_current_image(None)
         macro.set_options(None)
         threading.current_thread().name = saved_name
         after_area = grid_module.save_area_per_point
         grid_module.save_area_per_point = saved_area
-    path = plugin.grid_path() if refused else None
     answers = {"outcome": "OK",
                "isMacro": str(plugin.is_macro).lower(),
                "gridOnEntry": "null" if plugin.grid_on_entry is None else "?",
                "saveAreaPerPoint": after_area}
-    answers.update(_state_cells(plugin, imp, path, refused))
+    answers.update(_state_cells(plugin, imp))
     if row["state"] in ("random", "both"):
-        gated = dict(answers.get("_gated", {}))
-        for field in SECOND_CALL_FIELDS:
-            gated[field] = GATED[field]
-        answers["_gated"] = gated
+        answers["_gated"] = {field: GATED[field] for field in SECOND_CALL_FIELDS}
     return answers
 
 
 def _drive_overlay(row: dict[str, str]) -> dict:
     """`drawGrid(null)` alone, and then the same entry state through a whole `grid=None` run.
 
-    **Both doors run to completion in PyFiji**, which is the point: the arm that refuses is
-    the arm that draws, and the arm that deletes has no `ShapeRoi` in it.
+    **Both doors ran to completion in PyFiji before this class was built**, which was the
+    point the group was written to make: the arm that refused was the arm that draws, and the
+    arm that deletes has no `ShapeRoi` in it. Both still run; what the group measures now is
+    the arm by itself rather than the only arm available.
     """
     on_path()
     import threading

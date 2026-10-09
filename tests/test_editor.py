@@ -1088,7 +1088,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # row wants the same **word** and a disjoint set of **registries**, and nothing asks that
     # question — `mechanism_reach --check` asks whether a declared name has a site and never
     # whether the site is still something PyFiji lacks.
-    assert len(live) == 69
+    # **68 with [#548](https://github.com/aseeber/PyFiji/issues/548)**: one label,
+    # `Analyze > Tools > Grid...`, out of a one-label entry that retires with it, so the
+    # queue and the vocabulary fall together for the second time in this ledger (#539 is the
+    # first). The route is the plainest one there is and is worth a line only because of what
+    # it rules out: five sentences in `src/pyfiji/` still name `ij.gui.ShapeRoi`, and not one
+    # of them could keep the entry alive, because an **arm** of a row that runs is not a
+    # label. The entry above is the case where a second refusing *label* kept a paid name.
+    assert len(live) == 68
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1195,7 +1202,13 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # and **one of one** (this). The sentence is a bound for the first and exact for the
     # other two; what separates this one from #537 is the group size, one label against two,
     # so here the queue's fall and the vocabulary's are the same single event.
-    assert len(declared) == 32
+    # **32 -> 31 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, `ij.gui.ShapeRoi`
+    # retired by building it and nothing arriving, and the pair reads `-1, -1` a second time.
+    # So the small table this comment assembles now has two entries at **one of one** and the
+    # sentence is exact in three of its four rows -- which is the point at which *one label
+    # here is one label that runs* stops being a bound worth hedging and starts being the
+    # rule, with #536's none-of-two as the single exception and its reason written on it.
+    assert len(declared) == 31
 
 
 # ===========================================================================
@@ -1292,7 +1305,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # decided by where ij1 keeps the state, and ij1 keeps each registry in the class that
     # owns it. The entry directly above (#539) is one method in one file and reads the same
     # zero; 3,941 defs became 3,963 and this number did not move.
-    assert port_barrier.MODULES == 271
+    # **271 -> 272 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, and it is the
+    # entry above's exact complement: one new file, `src/pyfiji/ij1/shape_roi.py`, for a class
+    # ij1 has 1,212 lines of, against #538's four registries across four ij1 classes that
+    # moved this pin by nothing. The pin reads `+1` for a 338-line module and `+1` for #541's
+    # four-statement constructor and `0` for both of those, so the blind spot has been priced
+    # from eight directions now and the reading is the same every time: this number counts
+    # **files**, and where a transcription goes is decided by where ij1 keeps the state.
+    assert port_barrier.MODULES == 272
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1377,7 +1397,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # added* (#536), or *routed through an existing raiser* (#535), or *one out and one in*
     # (this one), and the reading is not in the number. #539's `-1` is the only one of the
     # four that a reader could have taken at face value.
-    assert port_barrier.REFUSING_DEFS == 305
+    # **305 -> 303 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, two defs out
+    # and **none in**, derived against a worktree of the base commit. The two are
+    # `grid._refuse` and `Rotator.draw_grid_lines`' raise -- the mechanism's two sites, one a
+    # row and one a method of a different class whose refusal named the same absence -- and
+    # nothing arrived because `ij1/shape_roi.py` contains no `raise` at all. The pair below
+    # falls by the same two, which is #538's separation run the other way: there one def left
+    # and one arrived so only the lower pin moved; here both move together, because a module
+    # built to retire a mechanism name can be a module with no refusal in it. That is the
+    # fourth way this pin can read, after the three the entries above close.
+    assert port_barrier.REFUSING_DEFS == 303
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1437,7 +1466,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # The arriving arm is `IJ.getToolName`, which the row that now runs cannot reach: the
     # three `IJEventListener` ids with no publisher in this port are the two colours and the
     # tool, and the tool is the one whose *body* also needs something absent.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 91
+    # **91 -> 89 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, both pins
+    # falling by the **same two** defs -- `grid._refuse` and `Rotator.draw_grid_lines`' raise,
+    # the mechanism's two sites -- and nothing arriving at either. Read against the entry
+    # above, the pair has now produced both of its clean readings on consecutive mechanism
+    # landings: there one def out and one in moved only this pin, here two whole bodies out
+    # and none in move both by two. What makes the second possible is that `ij1/shape_roi.py`
+    # has no `raise` in it, which is the first new module in this ledger's history that does
+    # not.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 89
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

@@ -57,15 +57,18 @@ whole, because it is the one place this class edits the options string a macro h
 with *nearest neighbour*, where a click rotates with bilinear — the static default at `:24`.
 The two arms of the row disagree about the pixels before either of them reaches one.
 
-WHAT IS NOT HERE, AND BOTH ARE NAMED RATHER THAN APPROXIMATED
-==============================================================
+WHAT IS NOT HERE, AND IT IS NOW ONE THING RATHER THAN TWO
+==========================================================
 
-**`drawGridLines` (`:113-136`) needs `ij.gui.ShapeRoi`**, which ADR 0007 declines and
-`ij1/roi.py` already refuses by name for `getFloatPolygon`'s rounded-rectangle arm. It builds
-a `java.awt.geom.GeneralPath` of `2*lines` segments and wraps it in a `ShapeRoi`. It is
-called from `run:76` **only when the dialog has not been OKed** — that is, on a preview pass —
-so no completed click reaches it; the preview is the `PlugInFilterRunner` arm this port does
-not drive.
+**`drawGridLines` (`:113-136`) was the first of two and is built as of
+[#548](https://github.com/aseeber/PyFiji/issues/548).** Its refusal named `ij.gui.ShapeRoi`,
+*"which ADR 0007 declines"*, and that was the whole obstacle — the class landed for
+`Analyze ▸ Tools ▸ Grid...` and the other twenty-three lines of this method were never
+absent. Nothing it does is reachable from a completed click (`run:76` calls it only on the
+**preview** pass, which is the `PlugInFilterRunner` arm this port does not drive) and nothing
+measures its output, so what grades it is `Rotator.java:113-136` and `tests/test_rotator.py`
+reading that file. Transcribed anyway, because a refusal whose stated obstacle has gone is a
+false red and this project's whole method is that a signal means something.
 
 **`enlargeCanvas` (`:96-111`) is four `IJ.run` calls into three other rows**, two of which
 are themselves unbuilt: `Select All` (`ij.plugin.Selection`), `Rotate...` — the *selection*
@@ -91,7 +94,10 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import generic_dialog, image_processor, macro, plugin_filter, shortfall
+from pyfiji.ij1 import (
+    generic_dialog, image_processor, macro, overlay as overlay_module, plugin_filter,
+    shape_roi, shortfall,
+)
 
 #: `:11` — `public static final String GRID = "|GRID|"`, the name `drawGridLines` puts on the
 #: grid ROI so `Overlay.remove(String)` can take it back out again. **Public and read from
@@ -507,13 +513,54 @@ class Rotator:
 
         Called from `run:76` only when the dialog has not been OKed, so no completed click
         reaches it.
+
+        **THIS METHOD REFUSED FROM #388 TO
+        [#548](https://github.com/aseeber/PyFiji/issues/548), AND ITS SENTENCE NAMED THE ONLY
+        THING THAT WAS MISSING.** It read *"wraps it in `ij.gui.ShapeRoi`, which ADR 0007
+        declines — PyFiji has no shape ROI"*; `ij1/shape_roi.py` is the shape ROI, built for
+        `Analyze ▸ Tools ▸ Grid...`, and nothing else in these twenty-four lines was ever
+        absent. So the method is transcribed rather than re-worded: a refusal whose stated
+        obstacle has been removed is a false red, which is the same defect as a false green
+        read from the other end.
+
+        **It is the one statement outside `ij.plugin.Grid` that #548 frees**, and it frees an
+        *arm* rather than a row — `Image ▸ Transform ▸ Rotate... ` stops at
+        `GenericDialog.addSlider` ([#545](https://github.com/aseeber/PyFiji/issues/545)) long
+        before a preview pass exists to call this, and the `gridLines` default is `1`
+        (`Rotator.java:14`). `docs/wayfinder/rotator-reference.tsv` carries `gridLines` as a
+        *field* on 68 drives and has no cell for the path this builds, so what grades the
+        arithmetic is the Java above and `tests/test_rotator.py` reading it — not a measured
+        answer, and said so rather than implied.
+
+        **`setStrokeWidth(0)` is not a no-op**: `Roi.setStrokeWidth` floors at zero and the
+        zero case is *"no stroke at all"* rather than a zero-width one, so it clears
+        `scale_stroke_width` by not setting it. `Grid.drawGrid:135` passes `2.0` at the same
+        statement and is the contrast.
         """
-        raise shortfall.NotTranscribed(
-            "Rotator.drawGridLines:113-136 builds a java.awt.geom.GeneralPath of 2*lines "
-            "segments and wraps it in ij.gui.ShapeRoi, which ADR 0007 declines -- PyFiji "
-            "has no shape ROI, and ij1/roi.py already refuses getFloatPolygon's rounded "
-            "arm by the same name. It is reached from run:76 only on a preview pass, "
-            "because a click that has been OKed takes the other side of !gd.wasOKed()")
+        if self.overlay is None:                                 # :114
+            return                                               # :115
+        overlay_module.remove_named(self.overlay, GRID)          # :116
+        if lines == 0:                                           # :117
+            return                                               # :118
+        path = shape_roi.Path()                                  # :119
+        width = float(self.imp.width)                            # :120
+        height = float(self.imp.height)                          # :121
+        # `:122-125` — **`float` division on `float` locals**, which is what `:120-121`'s
+        # declarations are for: the same expression over `imp.getWidth()` directly would be
+        # `int/int` and truncate. `shape_roi.f32` is the narrowing each of the four takes.
+        xinc = shape_roi.f32(width / lines)                      # :122
+        yinc = shape_roi.f32(height / lines)                     # :123
+        xstart = shape_roi.f32(xinc / 2.0)                       # :124
+        ystart = shape_roi.f32(yinc / 2.0)                       # :125
+        for i in range(lines):                                   # :126
+            path.move_to(xstart + xinc * i, 0.0)                 # :127
+            path.line_to(xstart + xinc * i, height)              # :128
+            path.move_to(0.0, ystart + yinc * i)                 # :129
+            path.line_to(width, ystart + yinc * i)               # :130
+        roi = shape_roi.new(path)                                # :132
+        roi.name = GRID                                          # :133, setName
+        roi.set_stroke_width(0)                                  # :134
+        self.overlay.append(roi)                                 # :135, overlay.add(roi)
 
     @staticmethod
     def get_angle() -> float:

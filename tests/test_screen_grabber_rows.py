@@ -841,7 +841,15 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # the rows run, and zero when they re-file.
     # None of them this row's, for the ninth time, and the ninth consecutive ticket to
     # move the figure without touching `java.awt.Robot`.
-    assert len(cs.MECHANISM_NAMES) == 32
+    # **32 -> 31 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, a
+    # **thirteenth** reading and the twelfth's shape repeated: `ij.gui.ShapeRoi` paid in full
+    # with **one** label leaving. Two consecutive one-of-one payouts put the little table this
+    # comment keeps at none, two-of-two, one-of-one, one-of-one -- so the rule it was
+    # assembling (the payout is the entry's own group size when the name is paid and the rows
+    # run, zero when they re-file) has now been tested four times and held every time.
+    # None of them this row's, for the tenth time, and the tenth consecutive ticket to
+    # move the figure without touching `java.awt.Robot`.
+    assert len(cs.MECHANISM_NAMES) == 31
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

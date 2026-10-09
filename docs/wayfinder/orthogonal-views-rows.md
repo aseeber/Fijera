@@ -144,15 +144,22 @@ reaches a coordinate in this class. `aniso` is the one specimen where `brat` and
 
     Roi roi = new ShapeRoi(path);
 
-and PyFiji has no `ij.gui.ShapeRoi` — the same absent selection class `ij1/grid.py` refuses
-`Grid...` at and `duplicator.crop_roi` names for its edge clip. This row reaches it **three
-times per redraw**, once per image.
+and PyFiji had no `ij.gui.ShapeRoi` when this was written — the same absent selection class
+`ij1/grid.py` refused `Grid...` at and `duplicator.crop_roi` names for its edge clip. This
+row reaches it **three times per redraw**, once per image.
 
-It is deliberately kept out of `NOT_TRANSCRIBED_SENTENCE`. `command_survey.mechanism_named`
+It was deliberately kept out of `NOT_TRANSCRIBED_SENTENCE`. `command_survey.mechanism_named`
 returns the **first** `MECHANISM_NAMES` entry a sentence matches, so a sentence naming both
-would file this row under whichever sits higher in that tuple and make the queue's count a
-count of something else. The queue's number is *labels a mechanism turns green the day it
-lands*, and landing `ShapeRoi` alone would turn this row green on nothing.
+would have filed this row under whichever sat higher in that tuple and made the queue's count
+a count of something else. The queue's number is *labels a mechanism turns green the day it
+lands*, and landing `ShapeRoi` alone would have turned this row green on nothing.
+
+> **[#548](https://github.com/aseeber/PyFiji/issues/548) landed `ShapeRoi` alone and this row
+> did not move**, which is that argument discharged rather than merely stated. `Grid...` was
+> the only label on the name, it ran, `ij.gui.ShapeRoi` retired from `MECHANISM_NAMES` and
+> from `mechanism_reach.SITES`, and this row's queue position is exactly where it was. So
+> the second mechanism is **paid**: `shape_roi.new` is `setOverlay:777`'s constructor, and
+> what `addListeners:168-177` waits on is the whole of what this label waits on.
 
 What that costs is stated rather than hidden, and `text-window.md`'s corrected rule is the
 form: **a mechanism group's size is an upper bound, and a fall is the number of its sentences

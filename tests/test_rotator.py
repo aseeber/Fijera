@@ -42,7 +42,8 @@ sys.path.insert(0, str(ROOT / "src"))
 import rotator_survey as sv  # noqa: E402
 
 from pyfiji.ij1 import (  # noqa: E402
-    executer, generic_dialog, image_processor, rotator, shortfall,
+    executer, generic_dialog, image_plus, image_processor, roi as roi_module, rotator,
+    shape_roi, shortfall,
 )
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -369,13 +370,63 @@ def test_a_line_selection_is_not_a_selection_and_still_allows_enlarging():
         assert r.can_enlarge is want, shape
 
 
-def test_the_two_unbuilt_methods_name_what_they_need():
-    """`enlargeCanvas` and `drawGridLines`, both unreachable from a completed click."""
+def test_the_one_unbuilt_method_names_what_it_needs():
+    """`enlargeCanvas`, and it is the **one** left.
+
+    `drawGridLines` was the other until
+    [#548](https://github.com/aseeber/PyFiji/issues/548): its refusal named `ij.gui.ShapeRoi`
+    and nothing else, that class landed for `Analyze ▸ Tools ▸ Grid...`, and the method is
+    transcribed. A refusal whose stated obstacle has gone is a false red.
+    """
     r = rotator.Rotator()
     with pytest.raises(shortfall.NotTranscribed, match="ij.plugin.Selection"):
         r.enlarge_canvas()
-    with pytest.raises(shortfall.NotTranscribed, match="ShapeRoi"):
-        r.draw_grid_lines(1)
+
+
+def test_the_grid_lines_are_at_band_centres_and_the_division_is_float():
+    """`drawGridLines(int)`, Rotator.java:113-136 — read off the Java rather than measured.
+
+    `docs/wayfinder/rotator-reference.tsv` carries `gridLines` as a **field** on every drive
+    and has no cell for the path this builds, because `run:76` calls it only on the preview
+    pass. So the oracle here is the source: four `float` divisions, `2*lines` segments, the
+    `ShapeRoi` box, and the two early returns.
+
+    **The lines are at the centres of `lines` bands**, not at their edges — `xstart` is half
+    a band in — which is the module's own finding and the thing a reader would get wrong.
+    `24/4` gives `xinc 6` and `xstart 3`; `18/4` gives `yinc 4.5` and `ystart 2.25`, and that
+    quarter-pixel is what the `float` division buys: `int/int` would have given `4`.
+    """
+    source = java(ROTATOR_JAVA, 113, 136)
+    assert "float xinc = width/lines;" in source
+    assert "float xstart = xinc/2f;" in source
+    assert "roi.setStrokeWidth(0);" in source
+
+    imp = image_plus.ImagePlus("b8", sv.build("b8"))
+    assert (imp.width, imp.height) == (24, 18)
+    r = rotator.Rotator()
+    r.imp = imp
+
+    # `:114-115` — a null overlay returns before anything is built.
+    r.overlay = None
+    assert r.draw_grid_lines(4) is None
+
+    r.overlay = []
+    r.draw_grid_lines(4)
+    assert len(r.overlay) == 1
+    grid_roi = r.overlay[0]
+    assert grid_roi.name == rotator.GRID == "|GRID|"
+    assert grid_roi.type == roi_module.COMPOSITE
+    assert grid_roi.stroke_width == 0.0
+    assert grid_roi.scale_stroke_width is False, "setStrokeWidth(0) sets no scale flag"
+    assert grid_roi.bounds_rect() == (0, 0, 24, 18)
+    segments = shape_roi.get_shape(grid_roi).segments
+    assert len(segments) == 2 * 4 * 2, "a moveTo and a lineTo per line, in both axes"
+    assert segments[0] == ("M", 3.0, 0.0) and segments[1] == ("L", 3.0, 18.0)
+    assert segments[2] == ("M", 0.0, 2.25) and segments[3] == ("L", 24.0, 2.25)
+
+    # `:116` removes every `|GRID|` before `:117`'s early return, so `lines=0` clears.
+    r.draw_grid_lines(0)
+    assert r.overlay == []
 
 
 def test_set_n_passes_and_the_dead_field_are_both_transcribed():

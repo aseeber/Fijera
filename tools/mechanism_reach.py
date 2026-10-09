@@ -799,7 +799,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: only way to tell a `+6` the landing caused from a `+6` the four commits between this
 #: branch and `main` caused: all twenty-six moved rows were read off
 #: `git show main:docs/wayfinder/mechanism-reach.tsv` and the re-derived file, key by key.
-DIGEST = "acf212aa11287a2d72d5ebc259b69974f671f38a105b2a94ebfbfe2b88a5f4bd"
+DIGEST = "759aa839fd015f7524cdb00d32204fe9afa5a3071ecd286c01aecac4af0b7397"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1739,21 +1739,28 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.TextRoi", "updateBounds"),                   # TextRoi.java:489
         ("ij.gui.TextRoi", "stringWidth"),                    # TextRoi.java:544
     }),
-    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s one, and it is the constructor
-    # rather than the class's other 1,100 lines: `Grid.drawGrid:127` is
-    # `new ShapeRoi(shape)`, the `Shape` overload, and the row stops on the object rather
-    # than on anything it would then be asked. An ij1 node, so this entry needs none of the
-    # apologies `GridBagLayout's column-growth pass` and `java.awt.print.PrinterJob` carry.
+    # **`"ij.gui.ShapeRoi"` was an entry here from
+    # [#367](https://github.com/aseeber/PyFiji/issues/367) to
+    # [#548](https://github.com/aseeber/PyFiji/issues/548)**, and it retires with its
+    # `command_survey.MECHANISM_NAMES` entry on the commit that built the class:
     #
-    # **Both constructors are here**, because `ShapeRoi(Shape)` and `ShapeRoi(Roi)` are the
-    # two doors ij1's own tree uses and `ij.plugin.Duplicator.cropRoi:684-687` reaches the
-    # second — a second reader of this absence, on an *arm* of a built row rather than on a
-    # row of its own (`ij1/duplicator.py:695`). A site set that saw only the `Shape` door
-    # would rule that arm out and say this mechanism gates one row where it gates the arm
-    # too.
-    "ij.gui.ShapeRoi": frozenset({
-        ("ij.gui.ShapeRoi", "<init>"),                        # ShapeRoi.java:91,100
-    }),
+    #     "ij.gui.ShapeRoi": frozenset({
+    #         ("ij.gui.ShapeRoi", "<init>"),                    # ShapeRoi.java:91,100
+    #     }),
+    #
+    # Its own comment is worth keeping for what the retirement did to it. It said the site set
+    # names *both* constructors, because `ShapeRoi(Shape)` and `ShapeRoi(Roi)` are the two
+    # doors ij1's own tree uses and `ij.plugin.Duplicator.cropRoi:684-687` reaches the second,
+    # so *"a site set that saw only the `Shape` door would rule that arm out and say this
+    # mechanism gates one row where it gates the arm too"*. **The `<init>` key could not tell
+    # the two apart and that is exactly why the entry retires with one of them unbuilt**:
+    # `ij1/shape_roi.new` is the `Shape` overload, `roiToShape` and the `Roi` overload are
+    # still named absences, and `ij1/duplicator.py:706` still refuses `cropRoi`'s edge clip.
+    # A reach table keyed on `(class, method)` has no column for an overload, and here that
+    # coarseness and the retirement rule point opposite ways: the walk cannot see that half
+    # the node is still missing, and the queue is right anyway, because **no label was on the
+    # half that is missing**. The site set is retired by `MECHANISM_NAMES`' rule and not by
+    # its own, which is the vocabulary clause doing what it is for.
     # **`"CompositeImage.getActiveChannels"` was written here by
     # [#535](https://github.com/aseeber/PyFiji/issues/535) and removed before it landed**,
     # with its `command_survey.MECHANISM_NAMES` entry and for that entry's reason: the

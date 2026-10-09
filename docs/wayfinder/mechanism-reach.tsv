@@ -4,7 +4,7 @@ AVI_Reader's RIFF demuxer	class	422	0	422
 AVI_Reader's RIFF demuxer	method	422	0	422
 AVI_Reader's RIFF demuxer	guarded	421	1	422
 AVI_Reader's RIFF demuxer	partial	397	25	422
-AVI_Reader's RIFF demuxer	sealed	337	85	422
+AVI_Reader's RIFF demuxer	sealed	333	89	422
 FileSaver.saveAsZip's ZipOutputStream wrap	name	30	392	422
 FileSaver.saveAsZip's ZipOutputStream wrap	class	422	0	422
 FileSaver.saveAsZip's ZipOutputStream wrap	method	11	411	422
@@ -16,31 +16,31 @@ GenericDialog.addPanel	class	422	0	422
 GenericDialog.addPanel	method	422	0	422
 GenericDialog.addPanel	guarded	421	1	422
 GenericDialog.addPanel	partial	397	25	422
-GenericDialog.addPanel	sealed	338	84	422
+GenericDialog.addPanel	sealed	334	88	422
 GenericDialog.addSlider	name	322	100	422
 GenericDialog.addSlider	class	422	0	422
 GenericDialog.addSlider	method	422	0	422
 GenericDialog.addSlider	guarded	421	1	422
 GenericDialog.addSlider	partial	399	23	422
-GenericDialog.addSlider	sealed	340	82	422
+GenericDialog.addSlider	sealed	336	86	422
 GenericDialog.addTextAreas	name	322	100	422
 GenericDialog.addTextAreas	class	422	0	422
 GenericDialog.addTextAreas	method	422	0	422
 GenericDialog.addTextAreas	guarded	421	1	422
 GenericDialog.addTextAreas	partial	397	25	422
-GenericDialog.addTextAreas	sealed	337	85	422
+GenericDialog.addTextAreas	sealed	333	89	422
 IJ.selectWindow	name	405	17	422
 IJ.selectWindow	class	422	0	422
 IJ.selectWindow	method	422	0	422
 IJ.selectWindow	guarded	421	1	422
 IJ.selectWindow	partial	397	25	422
-IJ.selectWindow	sealed	337	85	422
+IJ.selectWindow	sealed	333	89	422
 IJ.setAutoThreshold	name	405	17	422
 IJ.setAutoThreshold	class	422	0	422
 IJ.setAutoThreshold	method	422	0	422
 IJ.setAutoThreshold	guarded	421	1	422
 IJ.setAutoThreshold	partial	397	25	422
-IJ.setAutoThreshold	sealed	337	85	422
+IJ.setAutoThreshold	sealed	333	89	422
 ImageJ.quit	name	174	248	422
 ImageJ.quit	class	422	0	422
 ImageJ.quit	method	10	412	422
@@ -52,7 +52,7 @@ Java2D's antialiased coverage	class	422	0	422
 Java2D's antialiased coverage	method	422	0	422
 Java2D's antialiased coverage	guarded	421	1	422
 Java2D's antialiased coverage	partial	397	25	422
-Java2D's antialiased coverage	sealed	337	85	422
+Java2D's antialiased coverage	sealed	333	89	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422
@@ -64,49 +64,49 @@ TiffDecoder.getTiffInfo	class	422	0	422
 TiffDecoder.getTiffInfo	method	422	0	422
 TiffDecoder.getTiffInfo	guarded	421	1	422
 TiffDecoder.getTiffInfo	partial	397	25	422
-TiffDecoder.getTiffInfo	sealed	337	85	422
+TiffDecoder.getTiffInfo	sealed	333	89	422
 a listener registry	name	129	293	422
 a listener registry	class	422	0	422
 a listener registry	method	422	0	422
 a listener registry	guarded	421	1	422
 a listener registry	partial	397	25	422
-a listener registry	sealed	346	76	422
+a listener registry	sealed	342	80	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
 a modal message box	method	422	0	422
 a modal message box	guarded	421	1	422
 a modal message box	partial	404	18	422
-a modal message box	sealed	338	84	422
+a modal message box	sealed	334	88	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
-a non-image top-level window	sealed	361	61	422
+a non-image top-level window	sealed	357	65	422
 a plugins directory PyFiji may write into	name	83	339	422
 a plugins directory PyFiji may write into	class	422	0	422
 a plugins directory PyFiji may write into	method	422	0	422
 a plugins directory PyFiji may write into	guarded	421	1	422
 a plugins directory PyFiji may write into	partial	400	22	422
-a plugins directory PyFiji may write into	sealed	337	85	422
+a plugins directory PyFiji may write into	sealed	333	89	422
 an ImageIO encoder	name	12	410	422
 an ImageIO encoder	class	422	0	422
 an ImageIO encoder	method	422	0	422
 an ImageIO encoder	guarded	421	1	422
 an ImageIO encoder	partial	397	25	422
-an ImageIO encoder	sealed	337	85	422
+an ImageIO encoder	sealed	333	89	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422
 an overlay's label properties	guarded	421	1	422
 an overlay's label properties	partial	398	24	422
-an overlay's label properties	sealed	338	84	422
+an overlay's label properties	sealed	335	87	422
 an unmeasured Java2D advance	name	15	407	422
 an unmeasured Java2D advance	class	422	0	422
 an unmeasured Java2D advance	method	422	0	422
 an unmeasured Java2D advance	guarded	421	1	422
 an unmeasured Java2D advance	partial	397	25	422
-an unmeasured Java2D advance	sealed	342	80	422
+an unmeasured Java2D advance	sealed	338	84	422
 ij.gui.HistogramWindow	name	3	419	422
 ij.gui.HistogramWindow	class	422	0	422
 ij.gui.HistogramWindow	method	2	420	422
@@ -118,43 +118,37 @@ ij.gui.ImageWindow's replacing constructor	class	422	0	422
 ij.gui.ImageWindow's replacing constructor	method	422	0	422
 ij.gui.ImageWindow's replacing constructor	guarded	421	1	422
 ij.gui.ImageWindow's replacing constructor	partial	397	25	422
-ij.gui.ImageWindow's replacing constructor	sealed	345	77	422
+ij.gui.ImageWindow's replacing constructor	sealed	341	81	422
 ij.gui.Plot	name	12	410	422
 ij.gui.Plot	class	422	0	422
 ij.gui.Plot	method	422	0	422
 ij.gui.Plot	guarded	421	1	422
 ij.gui.Plot	partial	397	25	422
-ij.gui.Plot	sealed	337	85	422
+ij.gui.Plot	sealed	333	89	422
 ij.gui.ProfilePlot	name	16	406	422
 ij.gui.ProfilePlot	class	422	0	422
 ij.gui.ProfilePlot	method	422	0	422
 ij.gui.ProfilePlot	guarded	421	1	422
 ij.gui.ProfilePlot	partial	397	25	422
-ij.gui.ProfilePlot	sealed	337	85	422
+ij.gui.ProfilePlot	sealed	333	89	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	397	25	422
-ij.gui.RoiProperties	sealed	337	85	422
-ij.gui.ShapeRoi	name	29	393	422
-ij.gui.ShapeRoi	class	422	0	422
-ij.gui.ShapeRoi	method	422	0	422
-ij.gui.ShapeRoi	guarded	421	1	422
-ij.gui.ShapeRoi	partial	397	25	422
-ij.gui.ShapeRoi	sealed	337	85	422
+ij.gui.RoiProperties	sealed	333	89	422
 ij.io.DirectoryChooser	name	90	332	422
 ij.io.DirectoryChooser	class	422	0	422
 ij.io.DirectoryChooser	method	422	0	422
 ij.io.DirectoryChooser	guarded	421	1	422
 ij.io.DirectoryChooser	partial	400	22	422
-ij.io.DirectoryChooser	sealed	337	85	422
+ij.io.DirectoryChooser	sealed	333	89	422
 ij.macro.Interpreter	name	416	6	422
 ij.macro.Interpreter	class	422	0	422
 ij.macro.Interpreter	method	422	0	422
 ij.macro.Interpreter	guarded	421	1	422
 ij.macro.Interpreter	partial	397	25	422
-ij.macro.Interpreter	sealed	337	85	422
+ij.macro.Interpreter	sealed	333	89	422
 ij.plugin.GifWriter	name	30	392	422
 ij.plugin.GifWriter	class	422	0	422
 ij.plugin.GifWriter	method	11	411	422
@@ -166,7 +160,7 @@ java.awt.Graphics2D's own rasterisation	class	422	0	422
 java.awt.Graphics2D's own rasterisation	method	422	0	422
 java.awt.Graphics2D's own rasterisation	guarded	421	1	422
 java.awt.Graphics2D's own rasterisation	partial	397	25	422
-java.awt.Graphics2D's own rasterisation	sealed	342	80	422
+java.awt.Graphics2D's own rasterisation	sealed	338	84	422
 java.awt.Robot	name	3	419	422
 java.awt.Robot	class	422	0	422
 java.awt.Robot	method	3	419	422
@@ -190,4 +184,4 @@ the toolbar's macro-tool slots	class	422	0	422
 the toolbar's macro-tool slots	method	422	0	422
 the toolbar's macro-tool slots	guarded	421	1	422
 the toolbar's macro-tool slots	partial	397	25	422
-the toolbar's macro-tool slots	sealed	337	85	422
+the toolbar's macro-tool slots	sealed	333	89	422

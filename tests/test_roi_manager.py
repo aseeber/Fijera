@@ -174,8 +174,11 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # [#539](https://github.com/aseeber/PyFiji/issues/539) retired `Toolbar.repaintTool`
     # by building it — this test's two memberships above are what it owns (the retired
     # name gone, the window name kept) and the total is context, which is why it moves
-    # here for a ticket that touched neither of them.
-    assert len(names) == 32
+    # here for a ticket that touched neither of them. **31** since
+    # [#548](https://github.com/aseeber/PyFiji/issues/548) retired `ij.gui.ShapeRoi` the same
+    # way -- two consecutive landings now, each retiring a one-label entry by building it,
+    # and neither of them touching this row's two memberships.
+    assert len(names) == 31
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

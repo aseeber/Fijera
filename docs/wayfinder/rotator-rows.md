@@ -243,9 +243,16 @@ different points and a transcription that shared one expression between them mov
 
 ## 10. What is named rather than built
 
-* **`drawGridLines` (`:113-136`)** needs `ij.gui.ShapeRoi` over a `java.awt.geom.GeneralPath`,
-  which ADR 0007 declines. `run:76` reaches it only when the dialog has **not** been OKed — a
-  preview pass — so no completed click does.
+* ~~**`drawGridLines` (`:113-136`)** needs `ij.gui.ShapeRoi` over a
+  `java.awt.geom.GeneralPath`, which ADR 0007 declines.~~ **Built by
+  [#548](https://github.com/aseeber/PyFiji/issues/548)**, which landed `ij.gui.ShapeRoi` for
+  `Analyze ▸ Tools ▸ Grid...`. The sentence above named the only thing that was missing and
+  the other twenty-three lines of the method never were, so it is transcribed rather than
+  re-worded — *a refusal whose stated obstacle has gone is a false red*. `run:76` still
+  reaches it only when the dialog has **not** been OKed, a preview pass, so no completed
+  click does, and `docs/wayfinder/rotator-reference.tsv` has no cell for the path it builds:
+  what grades it is `Rotator.java:113-136` and `tests/test_rotator.py` reading that file,
+  which is the one figure in this document that is not a measurement.
 * **`enlargeCanvas` (`:96-111`)** is four `IJ.run` calls into three other menu rows, two of
   them unbuilt (`ij.plugin.Selection`). Its second call is `IJ.run(imp, "Rotate...", ...)` —
   the *selection* rotator, a different class at the same visible label, which `IJ_Props.txt`
