@@ -100,40 +100,87 @@ TWO STATICS THIS ROW WRITES THAT NOTHING IN PYFIJI READS, AND ONE THAT MISSES TH
 read them, and PyFiji's `Roi` is a dataclass with no `group` field. That is `options.py`'s
 ruling applied — storing the value is this row's job, having a reader is another row's.
 
-The one that is a **divergence rather than a gap** is the colour. `roi.set_color` rebinds a
-module global that `Roi.color`, `draw_roi` and `overlay_commands` all resolve at call time,
-so it reaches every selection exactly as `Roi.java:1302` does — and it reaches neither of
-the two toolbar icons drawn in the same colour, because `ij1/toolbar.py` imports `ROI_COLOR`
-and resolves it *into* its op tables at import (`TOOL_ICONS[7]`, `_point_ops`). Those two
-icons are precisely what `:50-51` repaints. See `roi.set_color` for the shape a fix takes:
-closing it is a ticket rather than a line, it is not this row's — paying it would not make
-this row work — and the divergence is measured in `tests/test_roi_defaults.py` rather than
-asserted to be harmless.
+~~The one that is a **divergence rather than a gap** is the colour.~~ It was, from
+[#302](https://github.com/aseeber/PyFiji/issues/302) to
+[#539](https://github.com/aseeber/PyFiji/issues/539). `roi.set_color` rebinds a module
+global that `Roi.color`, `draw_roi` and `overlay_commands` all resolve at call time, so it
+reaches every selection exactly as `Roi.java:1302` does — and it used to reach neither of
+the two toolbar icons drawn in the same colour, because `ij1/toolbar.py` imported
+`ROI_COLOR` and resolved it *into* its op tables at import (`TOOL_ICONS[7]`, `_point_ops`).
+Those two icons are precisely what `:50-51` repaints. The tables now carry `("C", "ROI")`
+and `toolbar._icon` resolves it at draw time beside `("C", "FG")` and `("C", None)`, which
+is the fix `roi.set_color`'s own docstring had named for four tickets: *"what is wanted is
+`("C", "ROI")` beside them plus a repaint hook, and not a rebuild of the tables."*
+
+THE ROW RUNS, AND WHAT IT COST WAS THREE TUPLES AND A RECTANGLE
+===============================================================
+`Toolbar.repaintTool` was a `command_survey.MECHANISM_NAMES` entry gating **this one
+label**, and what it turned out to be is: three `("C", ROI_COLOR)` tuples becoming
+`("C", "ROI")`, one `tool_index` table ij1 already spells twice, and a listener that hands
+`ui/toolbar.py` a button's rectangle. The entry's own sentence had described the obstacle
+as *"ui/toolbar.py repaints the whole strip from paintEvent with no per-tool region"* —
+which is still a true sentence about `paintEvent` and was never a wall, because Qt clips a
+paint to the region it schedules, so the whole-strip painter under a one-button clip writes
+one button. The missing thing was the **request**, and the sentence was looking at the
+painter.
+
+The entry's sentence also carried one absence that was never one. It said the statements
+below the repaint were unwritten *"— the stroke width, the group, the group names and
+`gd.getStringFields()` —"*, and the last of those four has been built since the getter
+family landed: `generic_dialog.get_string_fields` is `generic_dialog.py:2117`, with
+`ij1/distribution.py` as its other caller. The sentence was reasoned from `string_field`
+being a list with no obvious accessor, and nobody grepped. `tools/silent_arms.py` found it
+the moment the listener below became a live caller, which is that instrument working
+exactly as its docstring says it does — an absence sentence that outlived the thing it
+described.
+
+TWO THINGS THE LOWER HALF SETTLED THAT NOBODY HAD READ
+======================================================
+**`:63` reads the widget, so a macro cannot rename a group through this row.** It is
+`nameField.getText()` and not `getNextString`, and `showDialog` under macro options is
+`dispose()` and nothing else (`GenericDialog.java:1509-1512`) — no options string ever
+reaches a `TextField`. So `docs/wayfinder/empty-cells.tsv`'s asked-for re-drive for this
+row, *"drive it with `group=1 name=foo` and assert prefs reads `+group.names=...`"*, would
+not have written a name: `name=foo` is read by nobody, the field still holds
+`getGroupName(group)`, and `:64`'s comparison is false. The arm's only writer is a human
+typing, which is a thing this row cannot yet show and `tests/test_roi_defaults.py` reaches
+by setting the field.
+
+**`:58` is this row's one unbuilt arm.** `Roi.setDefaultGroup` sets a colour as well as a
+number (`Roi.java:1814`), and `getGroupColor` above group 0 is the Glasbey LUT out of the
+install's `luts/` directory — declared absent since #302 and still declined, now on ADR
+0017's line alone rather than on *"the row above it refuses"*, which stopped being true
+here. It is unreachable from the row's own defaults: `default_group` starts at 0 and `:57`'s
+`group != currentGroup` sends an unchanged group down the rename arm, which is the arm the
+committed cell was measured on and the arm a click takes.
 
 WHAT IS NOT TRANSCRIBED
 =======================
-`dialogItemChanged` below `:49`, which is where the repaint is and where this stops. What
-that leaves out is `:53`'s `setDefaultStrokeWidth`, `:54`'s group read, `:55-56`'s
-`getStringFields()`/`nameField` pair — `generic_dialog` has no accessor for the string
-fields, one list away from the `string_field` it keeps — and `:57-68`'s two-armed
-group-or-rename branch. Every one of them is below the row's refusal twice over: a click
-never reaches the listener at all, because `show_dialog` raises in `layout()` before
-`dispose()` can call it.
+Nothing of `dialogItemChanged`: `:44-70` runs whole, `:53` to `:69` included.
+
+What is still absent is **a click's picture**: `show_dialog` raises in `layout()`, on
+`arrange_grid`'s growth pass, a 1 px margin under ij1's own advances. That gates the
+dialog's pixels and not the row's verdict, and
+[#502](https://github.com/aseeber/PyFiji/issues/502) is the ruling — it re-read all seven
+labels standing on that raise and found that `GenericDialog.show_dialog` returns at
+`:1509-1512` before `pack()`, so ij1 lays out none of them on the arm every committed cell
+was measured on. `File ▸ Page Setup...`, `Image ▸ Adjust ▸ Reslice [/]...` and
+`Edit ▸ Selection ▸ Enlarge...` are the precedents: three rows, one wall, and all three
+run.
 
 **And #325's *"nothing is written before the raise"* does not hold here**, which is worth
-saying rather than implying: `Roi.setColor` at `:48` is *above* `:49`, so the listener moves
-a static before it stops. What it writes on the measured arm is the colour the dialog was
-opened with — the identity arm's own value — so the write is observable only as a rebind of
-`roi.ROI_COLOR` to what it already held, and `tests/test_roi_defaults.py` drives the *other*
-arm (`color=red`) to show that the write is real rather than claiming nothing happened.
-
-`Toolbar.repaintTool` is not transcribed anywhere in PyFiji: `ui/toolbar.py` repaints the
-whole strip from `paintEvent` and has no per-tool region, which is the *other* half of why
-`:50-51` cannot be honoured and the half that is cheap to fix.
+keeping now that the raise is gone: `Roi.setColor` at `:48` is *above* `:49`, so the
+listener moved a static before it stopped, and that is why the row's committed cell could
+never have told the two states apart. What it writes on the measured arm is the colour the
+dialog was opened with — the identity arm's own value — so the write is observable only as
+a rebind of `roi.ROI_COLOR` to what it already held, and `tests/test_roi_defaults.py`
+drives the *other* arm (`color=red`) to show that the write is real rather than claiming
+nothing happened.
 """
 from __future__ import annotations
 
 from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1 import toolbar
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -335,40 +382,71 @@ class RoiDefaultsDialog:
             roi_module.save_group_names()                        # :41
 
     def dialog_item_changed(self, gd, event):
-        """dialogItemChanged, RoiDefaultsDialog.java:44-70 — as far as `:48`, and then the
-        toolbar.
+        """dialogItemChanged, RoiDefaultsDialog.java:44-70 — whole, as of
+        [#539](https://github.com/aseeber/PyFiji/issues/539).
 
         Reached only under macro options, where `GenericDialog.show_dialog` disposes without
         laying anything out and `finalize_recording` calls this once with a `None` event.
-        A click never gets here: `layout()` raises first. Both arms of #144's fork therefore
-        answer this row by name, and with *different* names.
+        A click still never gets here — `layout()` raises first, on the one-pixel margin
+        `tests/test_roi_defaults.py` measures — and #502 is the ruling that says so without
+        making the row refuse: *"ij1 lays out none of the seven on the arm the reference
+        took"*, so the layout gates a picture and not a verdict.
 
-        **`Roi.setColor` at `:48` runs before the raise**, so this listener writes a static
-        and then stops; the module docstring says what that is worth on the measured arm and
-        what it is on any other. `:49`'s test — `color.equals(Roi.getColor())` — is a
-        tautology one line after `setColor(color)` assigned it (`Colors.getColor` cannot
-        return null, so not even the NPE arm is live), and ij1 wrote it as a test anyway;
-        transcribed as the unconditional it is, with the raise where the repaint would be.
+        `:49`'s test — `color.equals(Roi.getColor())` — is a tautology one line after
+        `setColor(color)` assigned it (`Colors.getColor` cannot return null, so not even the
+        NPE arm is live), and ij1 wrote it as a test anyway; transcribed as the test it is,
+        because the two repaints are the only thing it guards and a reader asking why they
+        are unconditional deserves to find ij1's answer rather than ours.
 
-        The statements below the raise are named in the module docstring, and
-        `gd.getStringFields()` is the one of them that is a PyFiji absence rather than a
-        consequence: `generic_dialog` keeps `string_field` and exposes no accessor, so
-        whoever pays the layout wants that getter too.
+        **`event` is read nowhere, here or in ij1.** The `AWTEvent` parameter is
+        `DialogListener`'s interface and this implementation ignores it, which is why the
+        `None` `finalize_recording` passes is not a divergence.
+
+        Two readings corrected here, both of which had been written down as facts:
+
+        * *"`gd.getStringFields()` is a PyFiji absence"* — it is not and was not.
+          `GenericDialog.get_string_fields` is at `generic_dialog.py:2117`, built with the
+          rest of the getter family, and `ij1/distribution.py` is its other caller. The
+          sentence was reasoned from `string_field` being a list with no obvious accessor
+          and nobody grepped.
+        * *"the **eighteen** statements below it"* — `:53-69` is **seventeen** lines, twelve
+          of which end in a semicolon, and the other two statements are the `if`s at `:57`
+          and `:64`. Both figures are derived off the pinned tree in
+          `tests/test_roi_defaults.py` rather than counted again by eye, which is how the
+          first count got to be eighteen.
         """
-        # `:45` reads `currentGroup`, and `:57` — below the raise — is its only reader. Named
-        # rather than made: `roi.get_default_group` has no side effect, so a call whose value
-        # is thrown away would read as an effect that is not one.
+        current_group = roi_module.get_default_group()           # :45
         cname = gd.get_next_choice()                             # :46
         color = get_color(cname, YELLOW)                         # :47
         roi_module.set_color(color)                              # :48
-        # `:49-52`, and the raise stands where `Toolbar.repaintTool(POINT)` and `(WAND)` do.
-        raise NotTranscribed(
-            "PyFiji has no toolbar icon that re-reads Roi.getColor() after the strip is "
-            "built, which is what RoiDefaultsDialog.java:50-51 repaints: ij1/toolbar.py "
-            "resolves ROI_COLOR into TOOL_ICONS[7] and _point_ops at import, so the wand "
-            "and both point icons keep the colour the process launched with, and "
-            "ui/toolbar.py repaints the whole strip from paintEvent with no per-tool "
-            "region for Toolbar.repaintTool to name")
+        if color == roi_module.get_color():                      # :49
+            toolbar.repaint_tool(toolbar.POINT)                  # :50
+            toolbar.repaint_tool(toolbar.WAND)                   # :51
+        roi_module.set_default_stroke_width(gd.get_next_number())   # :53
+        group = int(gd.get_next_number())                        # :54
+        # `:55-56`. ij1 takes element 0 of the `Vector` and casts it to `TextField`; this
+        # dialog has exactly one string field, so the index is not a search. The cast has
+        # no counterpart — `generic_dialog.Cell` is one class for every widget and `text`
+        # is the slot `getText`/`setText` reach.
+        string_fields = gd.get_string_fields()                   # :55
+        name_field = string_fields[0]                            # :56
+        if 0 <= group <= 255 and group != current_group:         # :57
+            roi_module.set_default_group(group)                  # :58
+            name = _group_name(group)                            # :59
+            # `:60`'s `nameField.setText(name)` writes the **widget**, so the group's name
+            # appears in the field as soon as the number changes. Under macro options the
+            # dialog is never shown and `finalize_recording` calls this listener once, so
+            # nothing reads the field back — `getNextString` is never called by this class
+            # at all, `:63` being the only reader and it being the *other* arm. A write with
+            # no reader on the measured arm and a visible one on any other.
+            name_field.text = name                               # :60
+        else:                                                    # :61
+            name = _group_name(group)                            # :62
+            name2 = name_field.text                              # :63
+            if name2 is not None and name2 != name:              # :64
+                roi_module.set_group_name(group, name2)          # :65
+                self.name_changes = True                         # :66
+        return True                                              # :69
 
 
 def get_color(name, default_color):
@@ -444,10 +522,20 @@ def _awt(name):
 #: and `docs/wayfinder/roi-popup.tsv`, whose row 1 sends the same string because
 #: `addPopupItem`'s third argument is `null`.
 #:
-#: **Not `MENU_ROWS`, and there is no `MENU_COMMAND` either** — `profiler.LABELS` and
+#: ~~**Not `MENU_ROWS`, and there is no `MENU_COMMAND` either** — `profiler.LABELS` and
 #: `gel_analyzer` are the precedent: `MENU_ROWS` is the table of labels a click *runs*, and
-#: this one does not.
+#: this one does not.~~ It does, as of
+#: [#539](https://github.com/aseeber/PyFiji/issues/539): `Toolbar.repaintTool` is built and
+#: `dialogItemChanged` runs to its `return true`. The name is kept — `LABELS` rather than
+#: `MENU_ROWS` directly — because `tests/test_roi_defaults.py` and `docs/wayfinder/` both
+#: read it, and because the popup row and the menu row are two rows on one string.
 LABELS = {"Roi Defaults...": ""}
+
+#: The one label a click runs, and `MENU_COMMAND` arrives with it. `printer.py:495-497` is
+#: the shape; there is no `BUILT_LABELS` because this module registers one label and
+#: `executer.is_built` reads that table only for a class with more than one.
+MENU_ROWS = dict(LABELS)
+MENU_COMMAND = RoiDefaultsDialog
 
 #: One entry, two rows. ~~The sentence names `GridBagLayout's column-growth pass`~~ — it
 #: named it until [#502](https://github.com/aseeber/PyFiji/issues/502), which drove the row
@@ -473,16 +561,31 @@ LABELS = {"Roi Defaults...": ""}
 #: The layout reading is not lost: `arrange_grid`'s fourth dialog and its one-pixel margin
 #: are `tests/test_roi_defaults.py`'s, measured under three measurers, and a click still
 #: cannot draw this dialog.
-MENU_GAPS = {
-    "Roi Defaults...":
-        "Toolbar.repaintTool, which RoiDefaultsDialog.java:50-51 calls twice -- for POINT "
-        "and for WAND -- after dialogItemChanged has set the new default colour at :48. "
-        "ij1/toolbar.py resolves ROI_COLOR into TOOL_ICONS[7] and _point_ops at import, so "
-        "the wand and both point icons keep the colour the process launched with, and "
-        "ui/toolbar.py repaints the whole strip from paintEvent with no per-tool region for "
-        "a repaint to name. It is the third statement of the listener and the measured arm "
-        "reaches it: GenericDialog.show_dialog returns at :1509-1512 under macro options and "
-        "finalize_recording then calls the listener once. The eighteen statements below it "
-        "-- the stroke width, the group, the group names and gd.getStringFields() -- are "
-        "behind it and unwritten",
-}
+#:
+#: ~~`MENU_GAPS = {"Roi Defaults...": "Toolbar.repaintTool, which
+#: RoiDefaultsDialog.java:50-51 calls twice -- for POINT and for WAND -- after
+#: dialogItemChanged has set the new default colour at :48. ij1/toolbar.py resolves
+#: ROI_COLOR into TOOL_ICONS[7] and _point_ops at import, so the wand and both point icons
+#: keep the colour the process launched with, and ui/toolbar.py repaints the whole strip
+#: from paintEvent with no per-tool region for a repaint to name. ..."}`~~ **stood here
+#: from [#502](https://github.com/aseeber/PyFiji/issues/502) to
+#: [#539](https://github.com/aseeber/PyFiji/issues/539)**, and it is struck rather than
+#: deleted because three of its clauses are still true and one was never a wall:
+#:
+#: * *"ij1/toolbar.py resolves ROI_COLOR into TOOL_ICONS[7] and `_point_ops` at import"* —
+#:   true when written, and #539's whole fix. The tables carry `("C", "ROI")` now, which is
+#:   the sentinel vocabulary `("C", "FG")` and `("C", None)` had used since the dropper was
+#:   drawn, so the fix cost **three tuples** and the sentence had been naming a one-line
+#:   binding as though it were a subsystem.
+#: * *"ui/toolbar.py repaints the whole strip from paintEvent with no per-tool region"* —
+#:   still true of `paintEvent`, and it was **never the obstacle**: Qt clips a paint to the
+#:   region it schedules, so a full-strip `draw_toolbar` under a one-button clip writes one
+#:   button. The clause described the painter where the missing thing was the *request*.
+#: * *"the eighteen statements below it ... gd.getStringFields() ... are behind it and
+#:   unwritten"* — the count was seventeen lines, and `get_string_fields` was already
+#:   built (`generic_dialog.py:2117`). See `dialog_item_changed`.
+#:
+#: What the entry got right is the one thing nothing else recorded: the measured arm really
+#: does reach `:50-51`, and `ADR 0018 §2`'s argument for refusing there — a click that
+#: writes one of four settings and reports success — was correct for as long as the repaint
+#: was missing. It stops applying the moment the listener runs to `:69`, which is now.

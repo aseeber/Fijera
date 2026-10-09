@@ -1868,7 +1868,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # row of the queue is a live refusal and every live refusal is a row, so a mechanism with
     # no refusing label has no row to be counted in and would make the two sides of this
     # equation disagree about nothing at all.
-    assert sum(counts) == len(live) == 71, (
+    # **70 with [#539](https://github.com/aseeber/PyFiji/issues/539)**: one label left, out of
+    # one entry, and the entry **retires with it** — `Toolbar.repaintTool` gated exactly this
+    # label and no other, so the vocabulary falls 33 -> 32 and the queue falls by the entry's
+    # whole group. That is `report_mechanism_queue`'s standing sentence satisfied *exactly*
+    # rather than as an upper bound: one label here, one label that runs.
+    #
+    # Every entry above is one of the other two shapes — a name retired while other rows
+    # still wanted it (#526, #537) or rows paid under a name that stays (#528, #535). #537's
+    # name also freed every label it gated, so the sentence was exact there too; what is
+    # new here is that the group was a **single** label, so the queue's fall and the
+    # vocabulary's are one and the same event with no second fact underneath either.
+    assert sum(counts) == len(live) == 70, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2257,7 +2268,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # is already here from other rows -- so a class can leave this set while
                        # keeping a row in the queue, which is the distinction the
                        # docstring says a count could not show.
-                       "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
+                       "Profiler.java",
+                       # ~~`RoiDefaultsDialog.java`~~ **left with
+                       # [#539](https://github.com/aseeber/PyFiji/issues/539)**, by this set's
+                       # first reason again — its one citing row runs — and it is the file
+                       # whose entry above — the one headed *"Twenty-four files as of
+                       # #302"* — calls it *"the refusing class's own file"*. So the set loses one of the few members that were the subject
+                       # of their own sentence rather than the place an arm stopped, which is
+                       # the departure that makes the rule plainest: a class's file is in here
+                       # because a sentence names it and leaves when that sentence does,
+                       # whether or not the class is still in the tree. `ij1/toolbar.py` is
+                       # where the paid mechanism landed and `Toolbar.java` was **never** in
+                       # this set — the sentence named `RoiDefaultsDialog.java:50-51`, the
+                       # call site, not `Toolbar.java:1069`, the body.
+                       "Printer.java",
                        "MemoryMonitor.java",
                        # ~~`PlugInFrame.java`~~ **left with
                        # [#535](https://github.com/aseeber/PyFiji/issues/535)**, by the same

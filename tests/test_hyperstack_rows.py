@@ -321,7 +321,12 @@ def test_no_row_anywhere_is_filed_under_the_column_growth_pass_any_more():
     `pack()`, so under the options string `tools/command_effects.js` drives every row with,
     **ij1 lays out none of the seven dialogs that entry named**. Four of the seven now run,
     two are `an unbuilt arm`, and `Roi Defaults...` moved to `Toolbar.repaintTool`, which is
-    the wall its own listener hits three statements in.
+    the wall its own listener hits three statements in — **and
+    [#539](https://github.com/aseeber/PyFiji/issues/539) built that, so five of the seven now
+    run** and the two `an unbuilt arm` rows are the whole remainder. The row that moved is
+    therefore the clearest evidence this test's correction was right: it stood on this raise,
+    refused by a *different* name, had that name paid, and runs with the raise still in front
+    of a click.
 
     Kept in this file and renamed rather than deleted, because this is where the seven were
     enumerated and a reader arriving at #378's and #317's arithmetic needs the correction in

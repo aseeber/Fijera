@@ -938,6 +938,34 @@ MECHANISM_NAMES = (
     # the same reading `GenericDialog.addSlider` below is named by, and it is the reading
     # that keeps `claim_audit` quiet — `transcribes(ij.IJ, setAutoThreshold)` is false, so
     # this name is resolvable offline and pays no residue entry.
+    #
+    # **[#539](https://github.com/aseeber/PyFiji/issues/539) read this entry and did not pay
+    # it, and the reading is the finding.** That ticket batched it with
+    # `Toolbar.repaintTool` and `TiffDecoder.getTiffInfo` as *"three small statements"*. The
+    # other two are; this one is not, in both directions:
+    #
+    # * **What it costs.** `Benchmark` passes `"Default"`, so `IJ.java:1499`'s `stack` test is
+    #   false and the arm taken is `ip.setAutoThreshold(String)` —
+    #   `ImageProcessor.java:594-613` parses the modifiers, `:615-625` resolves the name, and
+    #   `:631-676` is the arithmetic: a `convertToByte(true)`, `getStats()`,
+    #   `AutoThresholder.getThreshold` (`AutoThresholder.java:43`, the seventeen algorithms
+    #   `ij1/auto_thresholder.py` declares and refuses), an inverted-LUT/dark-background fork,
+    #   and then `setThreshold` or `scaleAndSetThreshold` (`:752`), whose `RED_LUT` lut-update
+    #   is the arm `ij1/image_plus.set_threshold` refuses on its own account — as is
+    #   `IJ.java:1507`, the `method==null` branch this row does not take. So the static is
+    #   three lines and everything under it is a subsystem.
+    # * **What it buys: nothing.** `report_mechanism_queue`'s sentence — *one label here is
+    #   one label that runs the day that mechanism lands* — is an **upper bound** here and
+    #   #541's entry is the precedent. `Benchmark.analyzeParticles:101` is
+    #   `IJ.run(imp, "Analyze Particles...", ...)` two statements later, and
+    #   `ij1/particle_analyzer.py:546` is `BUILT_LABELS = ()` — so the row would stop two
+    #   statements further on, and `run:52`, `:56`, `:64`, `:70` and `:80` would each stop it
+    #   again (`Unsharp Mask...`, `ip.snapshot`, `ip.rotate`, `ip.scale`,
+    #   `ResultsTable.addValue(String,String)`).
+    #
+    # Written on the entry rather than acted on, which is #324's arrangement: *this entry's
+    # row will not run the day this mechanism lands*, recorded six tickets before #541
+    # discharged it. The entry stays because the sentence is still where the walk stops.
     ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
     # [#307](https://github.com/aseeber/PyFiji/issues/307)'s two, and they are the two ways a
     # row can be unbuildable when its *arithmetic* is already here.
@@ -1193,6 +1221,26 @@ MECHANISM_NAMES = (
     # it is one `FileInfo` per IFD — the offset, the type and the geometry `ij.io.FileOpener`
     # now reads — and `ij1/file_info.py:290-294` names the three decoder fields it leaves out
     # on purpose. So the entry is a transport and not 881 lines of tag parsing.
+    #
+    # **[#539](https://github.com/aseeber/PyFiji/issues/539) read this entry and did not pay
+    # it, and left the reading on it.** The transport is as small as the paragraph above
+    # says — `tifffile` gives `page.dataoffsets` and `opener._file_type` already decides the
+    # type, so one `FileInfo` per page is a projection and not a decoder. What that paragraph
+    # does not price is the **second** absence, which this row's own module names in its
+    # docstring and which a landing has to pay in the same commit:
+    # `FileInfoVirtualStack.open:120` is `new ImagePlus(fi.fileName, this)`, and `this` is
+    # the class's `VirtualStack` half — `getProcessor(n)` at `:198-236`, `getSize`,
+    # `getWidth`/`getHeight`, `getSliceLabel`, `deleteSlice` — none of which is transcribed.
+    # ADR 0007's `image_plus.PlaneSource` is the seam it would land on (its own docstring
+    # says so: *"Stands in for `ij.ImageStack`"*), and `FilePlanes` beside it is keyed on one
+    # **path per plane**, where a multi-IFD TIFF is one path at many offsets. So the stack
+    # half is a new `PlaneSource` and not a reuse of that one.
+    #
+    # The entry stays named for the decoder because that is where the walk stops (`:82`,
+    # forty lines above `:120`) and a sentence may name one mechanism — but a reader pricing
+    # this row off the entry alone will under-estimate it, which is the same blind spot
+    # `Toolbar.repaintTool`'s retirement recorded from the other end on the same commit: this
+    # table ranks *where* a name is reachable from and has no column for what paying it costs.
     ("TiffDecoder.getTiffInfo", r"TiffDecoder\.getTiffInfo"),
     ("ImageJ.quit", r"ImageJ\.quit"),
     ("IJ.selectWindow", r"IJ\.selectWindow"),
@@ -1940,7 +1988,31 @@ MECHANISM_NAMES = (
     # with a real body, so this one needs none of the apologies the growth pass carried: the
     # site is the mechanism rather than a stand-in for it, which is the half of #290's
     # ruling the retired entry could never satisfy.
-    ("Toolbar.repaintTool", r"Toolbar\.repaintTool"),
+    # ~~`("Toolbar.repaintTool", r"Toolbar\.repaintTool")`~~ **was an entry here from
+    # [#502](https://github.com/aseeber/PyFiji/issues/502) to
+    # [#539](https://github.com/aseeber/PyFiji/issues/539).** It was declared on the commit
+    # that retired the growth
+    # pass -- the swap the paragraphs above describe -- and it is retired now the ordinary
+    # way, *because the mechanism landed*: `ij1/toolbar.repaint_tool` is
+    # `Toolbar.java:1069-1081`, `ij1/roi_defaults_dialog.dialog_item_changed` runs to its
+    # `return true`, and `Roi Defaults...` is in `MENU_ROWS`.
+    #
+    # **It is the one entry here that was itself a *correction* of an entry retired for
+    # naming nothing, and that then got retired for being paid**, which is what makes the
+    # pair worth reading together. The growth pass left because no live refusal named it; this name was
+    # written to take its place and name the thing a reader would actually have to build;
+    # and when somebody built that thing it cost three tuples, a fifteen-case table ij1
+    # already spells twice, and a listener. So the substitution was correct -- the row really
+    # did stop at `:50-51` and not at the layout -- and the *price* the name implied was
+    # wrong by about two orders of magnitude, which is a thing this table has no column for.
+    #
+    # `report_mechanism_queue`'s standing sentence -- *one label here is one label that runs
+    # the day that mechanism lands* -- is **satisfied exactly**: one label, and it runs.
+    # #541's seventh entry freed none of two and #534's freed one of four, so for both of
+    # those the sentence was an upper bound; #537's freed two of two and this one frees one
+    # of one, so for both of those it is exact. What makes this entry the plainest of the
+    # four is that its group was a SINGLE label: the queue and the vocabulary fall by one
+    # each, and no second fact is needed to explain either number.
     # **`CompositeImage.getActiveChannels` was written into this table by
     # [#535](https://github.com/aseeber/PyFiji/issues/535) and taken out again before it
     # landed**, and the reason is a rule this table had never had to state, because no ticket

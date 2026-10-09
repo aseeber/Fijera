@@ -2484,8 +2484,44 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: files here. Two files for two rows is this pin's cleanest reading yet, and it is the one
 #: landing where the blind-spot notes above do not apply in either direction — nothing was
 #: added inside an existing file and nothing was added outside `src/pyfiji`.
+#: **[#539](https://github.com/aseeber/PyFiji/issues/539) is `0`, `-1`, `0`, and it is the
+#: smallest move this ledger has recorded on a commit that makes a row run.** Derived by
+#: **stashing the whole diff** and re-running against the base tree — #543's arrangement,
+#: cheaper than a worktree here because nothing under `build/` is read: `arrived: []`,
+#: `left: [RoiDefaultsDialog.dialog_item_changed]`, flipped none. `MODULES` holds at 271 against
+#: three new `def`s in `ij1/` — `toolbar.tool_index`, `toolbar.get_instance`,
+#: `toolbar.repaint_tool`, all three inside `src/pyfiji/ij1/toolbar.py`, with a fourth,
+#: `ui/toolbar.Toolbar.repaint_button`, on the far side of the seam in a file this walk
+#: already had — which is the blind spot's **sixth**
+#: direction and the one that prices it most cheaply: the mechanism was a method of a class
+#: this port already had a file for, so there was nowhere else for it to go. #538's entry
+#: made the same observation about four registries in five existing files; this is one method
+#: in one.
+#:
+#: **`REFUSING_DEFS` falls by one and `WHOLE_BODY_REFUSALS` holds**, and the two separate
+#: because the raise that left was *inline*, the last statement of a nine-statement transcription, so it was in
+#: the 306 and never in the 92. Read against #535's finding directly above — *the thing this
+#: pin is sensitive to is the spelling of a refusal and not the count of absences* — this
+#: landing is that sentence's positive control: **one absence was paid and the pin moved by
+#: exactly one**, because that absence happened to have been spelled as its own `raise`
+#: rather than routed through a module-level `_refuse`. Had `roi_defaults_dialog` followed
+#: `thread_lister._refuse`'s one-raiser contract the way `channels` does, paying the same
+#: mechanism would have moved this pin by **zero**. The pin is a census of spellings; the
+#: queue is the census of absences.
+#:
+#: The barrier census moves `built` and `refuses` by **nothing at all**, 760 and 802 both
+#: sides, on a commit that makes a row run — where #537's moved by 21 and 34 and #541's by
+#: 4 and 4. The three new `toolbar` defs call
+#: `roi.get_color`, a dict lookup and a listener, and none of the three reaches a refusal —
+#: so they join `built` — while the walk already read `toolbar.draw_toolbar` and its
+#: neighbours as built, and `RoiDefaultsDialog.dialog_item_changed` went from *refuses*
+#: (its own inline raise) to *refuses* (`gd.get_next_choice` reaches `GenericDialog`, which
+#: has `add_slider` in it — #541's inheritance coarseness arriving through a plain call).
+#: **A row can start running with this census byte-identical**, and that is the clearest
+#: statement available that `built`/`refuses` is a reading of what a static walk can clear
+#: and not of what a click can do.
 MODULES = 271               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 306         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 305         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

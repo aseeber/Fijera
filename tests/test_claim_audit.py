@@ -1360,8 +1360,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     # named because the row stopped there, on an arm nothing measures. The set's two
     # departure causes are therefore the two halves of #290's naming rule, and both of
     # them arrived as departures rather than as arrivals.
+    # **~~`GenericDialog.show_dialog`~~ LEFT with
+    # [#539](https://github.com/aseeber/PyFiji/issues/539)**, and it is the set's cleanest
+    # departure: the **sixth** shape, admitted at #324 because `FFT Options...`' ruling named
+    # it to argue that the macro arm of a dialog runs, and it survived that row's landing
+    # because `Roi Defaults...`' ruling made the identical argument in the identical words.
+    # #539 built `Toolbar.repaintTool`, that row runs, and its `MENU_GAPS` sentence was
+    # deleted — so the name goes with the last sentence that needed it.
+    #
+    # **The argument itself did not go anywhere, and that is what the departure measures.**
+    # The same sentence — *"`GenericDialog.show_dialog` returns at `:1509-1512` before
+    # `pack()`"* — is still in `ij1/roi_defaults_dialog.py`'s module docstring and in
+    # `tools/command_survey.py`'s retired-entry block, because it is still the reason a click
+    # cannot draw this dialog and the row runs anyway. This set reads **refusal sentences**
+    # and not prose, so a name can be argued at length in three files and owe nothing, which
+    # is the discipline the whole set exists to enforce: a residue entry is a debt a *row*
+    # carries, and a row that runs carries none.
     assert ca.owed_by_a_prose_ruling() == frozenset({
-        "GenericDialog." + "show_dialog",
         # **`Results` + `Table` LEFT with
         # [#516](https://github.com/aseeber/PyFiji/issues/516)**, by the
         # `Menus.getCommands` route above: the four `SimpleCommands` sentences that named

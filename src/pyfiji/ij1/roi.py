@@ -252,22 +252,25 @@ def get_color():
 def set_color(c):
     """`Roi.setColor(Color)`, Roi.java:1937-1943 — `ROIColor = c`, and one line of ij1.
 
-    **Reaches every selection and neither of the two toolbar icons that show the same
-    colour**, which is the divergence #302 found and could not close from this file.
-    `ij1/toolbar.py` does `from pyfiji.ij1.roi import ROI_COLOR` at import and resolves
-    the value *into* its op tables there — `TOOL_ICONS[7]`'s `("C", ROI_COLOR)` for the
-    wand, and `_point_ops`, which builds both point icons — so a rebind here cannot move
-    them, and repainting draws the colour the process launched with.
+    ~~**Reaches every selection and neither of the two toolbar icons that show the same
+    colour**~~ — it reached neither from
+    [#302](https://github.com/aseeber/PyFiji/issues/302) to
+    [#539](https://github.com/aseeber/PyFiji/issues/539), because `ij1/toolbar.py` did
+    `from pyfiji.ij1.roi import ROI_COLOR` at import and resolved the value *into* its op
+    tables there — `TOOL_ICONS[7]`'s `("C", ROI_COLOR)` for the wand, and `_point_ops`,
+    which builds both point icons — so a rebind here could not move them and repainting
+    drew the colour the process launched with.
 
     That is exactly the pair `RoiDefaultsDialog.java:50-51` repaints
-    (`Toolbar.repaintTool(Toolbar.POINT)`, `(WAND)`), so the two lines of ij1 that exist to
-    make this write visible on the toolbar are the two PyFiji cannot honour. The op
-    vocabulary already has the shape a fix would take — slot 19's dropper carries
-    `("C", "FG")` and `("C", None)`, sentinels `draw_toolbar` resolves at *draw* time — so
-    what is wanted is `("C", "ROI")` beside them plus a repaint hook, and not a rebuild of
-    the tables. That is a ticket of its own and it belongs to whoever wants the toolbar to
-    follow the colour; `tests/test_roi_defaults.py` measures the divergence rather than
-    asserting it is harmless.
+    (`Toolbar.repaintTool(Toolbar.POINT)`, `(WAND)`). The prediction this docstring carried
+    — *"the op vocabulary already has the shape a fix would take ... what is wanted is
+    `("C", "ROI")` beside them plus a repaint hook, and not a rebuild of the tables"* —
+    **paid out exactly as written**: #539 is three tuples and a listener, and the only thing
+    it added to the prediction is that `ui/toolbar.py`'s whole-strip `paintEvent` was never
+    in the way, because Qt clips a paint to the region it schedules.
+
+    `tests/test_roi_defaults.py` measured the divergence in both directions rather than
+    asserting it was harmless, which is what let the fix be graded against the same test.
 
     The readers this *does* reach all resolve the global at call time: `Roi.color`
     (`:1302`'s fallback), `draw_roi`, and `overlay_commands`' `Add Selection...`.
@@ -360,21 +363,34 @@ def get_group_color(group):
     file reader: the `static` that caches the palette across calls, `IJ.log("LUT not
     found")`, and `glasbeyLut.getRGB(group)`.
 
-    It is **not** built, deliberately, and #353's rule is why: `set_default_group` is this
-    method's only caller, the `Roi Defaults...` row above it is refused
-    (`roi_defaults_dialog.MENU_GAPS`), and nothing else in the tree reads a group colour —
+    It is **not** built, deliberately, and #353's rule was why: `set_default_group` is this
+    method's only caller, ~~the `Roi Defaults...` row above it is refused
+    (`roi_defaults_dialog.MENU_GAPS`)~~, and nothing else in the tree reads a group colour —
     so building it would change a number nothing reads and re-verdict no row. The other
     half of the reason is the *reading*: the palette would come out of the install's
     `luts/` directory rather than out of this repository, so the first test of it would be
     asserting against somebody's Fiji.app. `IJ.get_directory("luts")` is built (#70,
     `ij.py:228-232`) and answers this desktop's path.
 
+    **The struck clause stopped being true at
+    [#539](https://github.com/aseeber/PyFiji/issues/539)** and the conclusion did not move.
+    `Roi Defaults...` runs, and `RoiDefaultsDialog.dialogItemChanged:58` calls
+    `Roi.setDefaultGroup(group)` — so this raise is now an **unbuilt arm inside a row that
+    runs**, reachable by a macro string naming `group=N` for an `N` above 0 that is not the
+    session's current group. It is **not** reachable by a click on that row's own defaults:
+    `default_group` starts at 0 and `:57`'s `group != currentGroup` sends an unchanged group
+    down the rename arm, which is the arm the committed cell was measured on and the arm
+    `tests/test_menu_marks.py` drives. The second half of the reason above is untouched and
+    is now the whole of it: this would be the only number in the tree read out of somebody's
+    `Fiji.app/luts/`, and ADR 0017's line between *the install* and *this repository* is
+    where it belongs.
+
     A colour invented for group 3 would still be a confident wrong answer of the kind
     `roi_decoder` refuses to give, which is why the branch is named rather than guessed at.
 
-    Reached only from `set_default_group` here, which the `Roi Defaults...` refusal sits
-    above. ij1's other caller is the *instance* `setGroup` (`:1892`), which has no
-    counterpart because PyFiji's `Roi` has no `group` field — see the block comment above.
+    Reached only from `set_default_group` here. ij1's other caller is the *instance*
+    `setGroup` (`:1892`), which has no counterpart because PyFiji's `Roi` has no `group`
+    field — see the block comment above.
     """
     if group > 0:                                                # :1903
         raise NotTranscribed(
