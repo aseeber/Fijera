@@ -343,9 +343,12 @@ def test_the_population_is_four_times_the_tickets_figure():
     # [#431](https://github.com/aseeber/PyFiji/issues/431): `rotator_survey.read_env` keys
     # `rotator-env.tsv` on `key`, the thirteenth of that shape. `accumulators` moves by
     # **two** this time, 8 -> 10, which no earlier ticket has done: `compare` tallies its
-    # groups the usual way *and* tallies a second dict beside it — `gated`, the cells waiting
-    # on `GenericDialog.addSlider`. A survey whose row refuses has two counters because it
-    # has two answers to report.
+    # groups the usual way *and* tallies a second dict beside it — `gated`, the cells the
+    # survey has no driver for. (They waited on the slider until
+    # [#545](https://github.com/aseeber/PyFiji/issues/545) built it; `rotator_survey.
+    # _drive_row` is still a stub, so the counter is live and the reason has changed.) A
+    # survey that cannot answer part of its own table has two counters because it has two
+    # answers to report.
     #
     # 106 -> 107, 43 -> 44 and 81 -> 82 with
     # [#411](https://github.com/aseeber/PyFiji/issues/411):
@@ -395,7 +398,8 @@ def test_the_population_is_four_times_the_tickets_figure():
     # two tallies over the **same** vocabulary (cells per group, gated per group);
     # `translator_survey.compare` keeps a third over a different one -- gated cells per
     # **gate** -- because it is the first survey in the tree whose subject waits on two
-    # absences at once. 488 cells wait on `GenericDialog.addSlider` and 19 on
+    # absences at once. 488 cells wait on that survey's own unwritten slider driver -- the
+    # widget is built since #545 and `translator_survey` has not been re-driven -- and 19 on
     # `Roi.setLocation(double,double)`, and a single `gated` total would have let either hide
     # inside the other's number. So an accumulator is a count per key, and this entry adds
     # that *which* key is a design decision the tool can see.

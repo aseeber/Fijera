@@ -1095,7 +1095,7 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # it rules out: five sentences in `src/pyfiji/` still name `ij.gui.ShapeRoi`, and not one
     # of them could keep the entry alive, because an **arm** of a row that runs is not a
     # label. The entry above is the case where a second refusing *label* kept a paid name.
-    assert len(live) == 68
+    assert len(live) == 65
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1208,7 +1208,7 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # sentence is exact in three of its four rows -- which is the point at which *one label
     # here is one label that runs* stops being a bound worth hedging and starts being the
     # rule, with #536's none-of-two as the single exception and its reason written on it.
-    assert len(declared) == 31
+    assert len(declared) == 32
 
 
 # ===========================================================================
@@ -1474,7 +1474,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # and none in move both by two. What makes the second possible is that `ij1/shape_roi.py`
     # has no `raise` in it, which is the first new module in this ledger's history that does
     # not.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 89
+    assert port_barrier.WHOLE_BODY_REFUSALS == 88
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1635,7 +1635,7 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # them still absent and still named. So the common case for a mechanism landing is that
     # this pin goes **up**, and the entries above that read `0` and `-1` are the unusual ones.
     # Reading a rise as a regression would make this an argument for leaving absences unnamed.
-    assert silent_arms.ROW_EXPOSURE == 179
+    assert silent_arms.ROW_EXPOSURE == 181
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

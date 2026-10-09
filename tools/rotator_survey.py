@@ -452,14 +452,28 @@ def _drive_rotate(row: dict[str, str]) -> dict:
 
 
 def _drive_row(row: dict[str, str]) -> dict:
-    """The `row` and `setup` groups, and **both of them stop at the same statement.**
+    """The `row` and `setup` groups — **a stub, and since #545 it is the only reason they
+    are gated.**
 
-    `showDialog:149` is `gd.addSlider`, which `generic_dialog.add_slider` refuses by name —
-    so PyFiji has no answer for any of these cells and the comparison says so rather than
-    inventing one. What the reference recorded is what the mechanism would turn green.
+    ~~*"`showDialog:149` is `gd.addSlider`, which `generic_dialog.add_slider` refuses by
+    name — so PyFiji has no answer for any of these cells."*~~ — PyFiji has an answer now.
+    [#545](https://github.com/aseeber/PyFiji/issues/545) built `add_slider`, `showDialog`
+    runs end to end, and what holds these 304 cells back is **this function** rather than
+    anything the port lacks.
 
-    This is not a hole in the diff: `compare()` counts these cells separately and prints
-    them as **gated**, so the table's own size is what says how much of the row is waiting.
+    It is left stubbed deliberately and the shortfall is declared rather than smoothed:
+    driving them wants `showDialog` run to completion and `dialogItemChanged` fired so the
+    five statics can be read back, which is `tools/rotator_reference.js`'s whole trick on
+    ij1's side and a transcription nobody has made. Writing it is the next ticket here.
+
+    **The contrast with [#548](https://github.com/aseeber/PyFiji/issues/548) is worth the
+    line**: `grid_survey.GATED` was six field names in a dict, so paying that mechanism was
+    a deletion and 810 cells compared with nothing re-measured. A gated population can be a
+    *predicate* a landing retires for free or a *body* nobody has written, and the count
+    alone does not say which — `tests/test_rotator.py`'s header is where that is read.
+
+    `compare()` counts these cells separately and prints them as **gated**, so the table's
+    own size is what says how much of the row is waiting.
     """
     return {"outcome": "OK", "gated": True}
 

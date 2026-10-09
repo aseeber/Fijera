@@ -1542,7 +1542,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Control" + "Panel", "Window" + "Manager",
         "IJ." + "currentMemory",
         # #358's two -- and it is one now.
-        "ij.process." + "Image" + "Statistics",
+        #
+        # **[#545](https://github.com/aseeber/PyFiji/issues/545) takes the class out and puts
+        # three methods in**, which is this set's first swap of a *granularity* rather than a
+        # name. That ticket's first draft declared `ij.process.ImageStatistics` as a mechanism
+        # for `Remove Outliers...`, and `claim_audit --check` refuted it in one line:
+        # `ij1/image_statistics.py` transcribes that class whole, so the claim named something
+        # built. The mechanism was renamed to `ImagePlus.getRawStatistics` -- the six-line
+        # door, `ImagePlus.java:1111-1117` -- and the class's own entry here went with the
+        # sentence that had carried it.
+        #
+        # The three arrivals are what the two *rewritten* refusals now name, and all three are
+        # the fourth shape (a method named as the thing a caller asks for):
+        # `ImageStatistics.getStatistics`, back after leaving at #352 by the route its own
+        # paragraph below predicted -- a sentence naming it was written again --
+        # and `FloatProcessor.process` and `ShortProcessor.process`, which
+        # `image_math.NOT_TRANSCRIBED["gamma"]` names because `ImageProcessor.gamma` is
+        # `process(GAMMA, value)` and those two arms are where the absence actually is.
+        "Float" + "Processor.process",
+        "Image" + "Statistics.getStatistics",
+        "Short" + "Processor.process",
         # **#392's one, and it is the sixth shape arriving from a sentence that was *narrowed*
         # rather than written.** `image_statistics.NOT_TRANSCRIBED["limit"]` used to say the
         # bit was clear in ij1's default word and stop; #392 built the one row that sets it,

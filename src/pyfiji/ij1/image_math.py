@@ -202,11 +202,38 @@ SET_RGB_PROMPT = "Value (0-255): "
 #: `test_every_arm_of_the_menu_row_is_built_or_named` can assert the table covers exactly
 #: `IJ_Props.txt`'s nineteen args minus the two built ones — a count no prose can keep true.
 NOT_TRANSCRIBED: dict[str, str] = {
-    "gamma": ("ImageMath's gamma arm (ImageMath.java:97-105) computes, but its dialog cannot "
-              "be built: getGammaValue (ImageMath.java:166-175) is gd.addSlider(\"Value:\", "
-              "0.0, 5.0, value, 0.02) on every install that is not headless "
-              "(GenericDialog.java:887), and PyFiji's GenericDialog has no slider — so the "
-              "row has no way to be given the one number it needs"),
+    # ~~*"ImageMath's gamma arm (ImageMath.java:97-105) **computes**, but its dialog cannot
+    # be built: getGammaValue is gd.addSlider(...) and PyFiji's GenericDialog has no
+    # slider"*~~ — [#307](https://github.com/aseeber/PyFiji/issues/307)'s wording, and
+    # [#545](https://github.com/aseeber/PyFiji/issues/545) built the slider and found the
+    # **first clause false**. The arm does not compute here: `:105` is `ip.gamma(gammaValue)`,
+    # which is `ImageProcessor.java:2193`'s `process(GAMMA, value)`, and `GAMMA` is a
+    # declared absence in at least two of the four processors —
+    # `float_processor.process:433` and `short_processor.process:266` both name it and both
+    # say *"have no caller in PyFiji"*, which was true right up until this row needed one.
+    #
+    # So this row waited 238 tickets on a widget while the arithmetic behind it was absent
+    # too, and nothing could see that because the sentence asserted the opposite. **A
+    # refusal that says what a row *does* have is a claim like any other and wants the same
+    # oracle**; this one had none, and `ImageProcessor.gamma`'s own `NotTranscribed` was
+    # three modules away saying the opposite in as many words.
+    #
+    # **The first draft of the sentence below said the two processor arms were "named
+    # absences" and that phrase cost 17 rows**, because it is `silent_arms.INLINE_MARKER`
+    # verbatim and this module had never carried one: writing it here put `ij1/image_math.py`
+    # into that sweep's corpus, and `ROW_EXPOSURE` rose by `Process ▸ Math`'s whole built set
+    # rather than by anything that had changed. #535's *"corpus membership is a grep, so a
+    # docstring edit is a scope edit"*, met for the first time from **inside** a refusal
+    # string rather than a heading — and the reason the wording is "refuse by name" instead.
+    # The phrase is a convention for a module's own absences; these two belong to
+    # `float_processor` and `short_processor`, which carry it themselves.
+    "gamma": ("ImageProcessor.gamma (ImageProcessor.java:2193), which ImageMath's gamma arm "
+              "calls at ImageMath.java:105 and which is process(GAMMA, value) over the four "
+              "processors -- FloatProcessor.process's GAMMA arm (:472-477) and "
+              "ShortProcessor.process's (:518-523) both refuse by name in ij1/ today. "
+              "getGammaValue (ImageMath.java:166-175) is built since #545: its "
+              "gd.addSlider(\"Value:\", 0.0, 5.0, value, 0.02) lays out, so the row can be "
+              "given its number and then has nothing to do with it"),
     # ~~`nan`~~ named `a processor-level threshold` from
     # [#307](https://github.com/aseeber/PyFiji/issues/307) until
     # [#518](https://github.com/aseeber/PyFiji/issues/518), which **built the arm without

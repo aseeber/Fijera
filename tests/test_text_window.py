@@ -1318,14 +1318,28 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # paragraph above describes. So the homonym has now moved this census in both directions
     # on consecutive mechanism landings, and on neither of them was the method it moved the
     # method the ticket was about.
-    assert census["refuses"] == 802, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **802 -> 801 with [#545](https://github.com/aseeber/PyFiji/issues/545)**, and after two
+    # landings whose moving method was somebody else's, this one is the control: the single
+    # flip is `GenericDialog.add_slider`, `refuses -> built`, which is **the method the
+    # ticket is about**. Derived with a `Graph` over `git archive HEAD src/pyfiji` against
+    # one over the worktree — `arrived: []`, `left: []`, `flipped: [(('GenericDialog',
+    # 'add_slider'), 'refuses', 'built')]` — so `built` rises by the same one, 768 -> 769.
+    #
+    # It is worth having the trio read together. #538 moved a method the ticket never
+    # touched, by a homonym; #548 moved a different method the ticket never touched, by the
+    # same homonym, while the method whose row started running did not move at all; and #545
+    # moves exactly the method it built and nothing else. The census is not unreliable — it
+    # is answering a question about *name resolution* that only sometimes coincides with the
+    # question a ticket is asking, and these three commits are the three available answers.
+    assert census["refuses"] == 801, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
                                       "764 at #526, 768 at #536, 802 at #537, "
-                                      "803 at #538 and 802 at #548")
+                                      "803 at #538, 802 at #548 and 801 at #545")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1496,12 +1510,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # running on the same commit -- does not move, for the bare-name reason above. So this
     # census read `+1` on a landing whose row runs and `-1` on the row-running landing before
     # it, and in neither case was the moved method the one the ticket was about.
-    assert census["built"] == 768, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **768 -> 769 with [#545](https://github.com/aseeber/PyFiji/issues/545)**, the `+1` whose
+    # `-1` is asserted above, and the two are one method: `GenericDialog.add_slider`. The
+    # sentence directly above ends *"in neither case was the moved method the one the ticket
+    # was about"* — #545 is the case where it is, and it is the first in three.
+    assert census["built"] == 769, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
                                     "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
-                                    "760 at #537, 767 at #538 and 768 at #548")
+                                    "760 at #537, 767 at #538, 768 at #548 and 769 at #545")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1669,7 +1687,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # four times the size, and the `-3` is what the arithmetic can say without a second walk:
     # four rows lost their only route through `ShapeRoi.<init>` and at that one mechanism one
     # of the four has a second route that does not pass through it.
-    assert len(by) == 31, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 32, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1731,7 +1749,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # subsystem under one key. So the flat entries really were cheap, #517 measured the
     # cheapness one statement too early, and the ledger's rule survives with a caveat about
     # *when* the price is read rather than an exception to it.
-    assert len(flat) == 8, "sealed still discriminates on 31 of the 39"
+    # **8 -> 9 with [#545](https://github.com/aseeber/PyFiji/issues/545)**, and the arrival
+    # is `ImageProcessor.gamma` — a mechanism with a single call site in the whole ij1 tree
+    # (`ImageMath.java:105`), so `sealed` has nothing to discriminate between. It joins the
+    # flat set the way #493's three did, by being narrow rather than by being cheap.
+    #
+    # What is new is **where it came from**: it was not declared by a ticket that found a
+    # new absence, it was declared by a ticket that *paid* a broad one and found this behind
+    # it. `GenericDialog.addSlider` had five labels and was anything but flat; two of those
+    # labels turn out to have been resting on obstacles their own sentences named only in
+    # passing. So this set can grow by a retirement, which the paragraphs above — all of
+    # them about declarations and re-filings — had no entry for.
+    assert len(flat) == 9, "sealed still discriminates on 31 of the 40"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six

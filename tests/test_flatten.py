@@ -427,16 +427,31 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # name this class and every one of them is an **arm** of a row that runs, so none could
     # keep the entry alive — the mirror of #538's entry directly above, where a second
     # refusing **label** kept a paid name. A queue row is a label; an arm has none.
-    assert len(live) == 68, (
+    # **65 after #545's three**, and it is the *seventh* arrangement — the first where the
+    # queue falls and the vocabulary **rises**. `GenericDialog.addSlider` gated five labels
+    # and was retired by being built; three ran (`Rotate... `, `Translate...`,
+    # `Make Circular Selection...`) and two did not, because each of the two had a second
+    # obstacle its sentence had never named. `Gamma...` re-filed onto `ImageProcessor.gamma`
+    # and `Remove Outliers...` onto `ij.process.ImageStatistics`, both newly declared.
+    #
+    # So the six arrangements above all assumed a retirement costs the vocabulary one or
+    # nothing. This is the measurement of the other direction, and the general statement it
+    # licenses is the one #545's own `MECHANISM_NAMES` comment makes: **a mechanism's label
+    # count is an upper bound on what retiring it frees, and the gap is however many of its
+    # labels were resting on an obstacle nobody had written down.** Here the bound was five
+    # and the payout three.
+    assert len(live) == 65, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
-        "70 after #539's one; 69 after #538's one; 68 after #548's one")
-    assert len(cs.MECHANISM_NAMES) == 31, (
+        "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
+        "three of five")
+    assert len(cs.MECHANISM_NAMES) == 32, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
         "declared, its one label freed), 32 again after #538, which paid "
-        "`a listener registry` without retiring it, and 31 after #548 (one retired, "
-        "none declared, its one label freed)")
+        "`a listener registry` without retiring it, 31 after #548 (one retired, "
+        "none declared, its one label freed), and 32 after #545 -- one retired and "
+        "TWO declared, the first landing in this ledger to leave the vocabulary larger")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

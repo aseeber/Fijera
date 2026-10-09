@@ -12,28 +12,27 @@ reaches **one statement after it has already replaced the selection**. For
     drawRoi()                 `new OvalRoi(x, y, r*2, r*2)` and `setRoi`       :57-63
     showRadius()              a status line with four arms and one literal     :65-81
 
-THE REFUSAL IS THE SECOND STATEMENT OF THE DIALOG AND THE FIRST ONE CHANGED THE IMAGE
-=====================================================================================
+THE REFUSAL WAS THE SECOND STATEMENT OF THE DIALOG AND THE FIRST ONE CHANGED THE IMAGE
+======================================================================================
 
-`showDialog:38` is `gd.addSlider("Radius:", 0, imp.getWidth()/2, radius)`, and
-`generic_dialog`'s `add_slider` is a named absence: `java.awt.Scrollbar` is in no row of
-`docs/wayfinder/awt-peer-metrics.tsv`. So this is a `NeedsMechanism` row on
-`GenericDialog.addSlider`, the same sentence `Image ▸ Transform ▸ Rotate... ` and
-`Image ▸ Transform ▸ Translate...` wait on — `generic_dialog.GenericDialog.SLIDER_ABSENT`,
-whose **third** label this is. The *mechanism* is the larger count and is now **five**,
-because `Process ▸ Math ▸ Gamma...` and `Process ▸ Noise ▸ Remove Outliers...` each name
-`addSlider` in a sentence of their own; read both off `command_survey --pane mechanism` and
-never off a comment, which is #431's mistake and #447's correction.
+~~*"`showDialog:38` is `gd.addSlider("Radius:", 0, imp.getWidth()/2, radius)`, and
+`generic_dialog`'s `add_slider` is a named absence … So this is a `NeedsMechanism` row on
+`GenericDialog.addSlider`."*~~ — true from
+[#355](https://github.com/aseeber/PyFiji/issues/355) until
+[#545](https://github.com/aseeber/PyFiji/issues/545) measured the peer and built the
+method. **This row runs**, and `MENU_ROWS` below is where that is declared.
 
-**What makes this one different from those three is the statement above the refusal.**
-`Rotate... ` rewrites a macro options string and builds a dialog object; `Translate...`
-reads two statics. Both leave the image exactly as they found it. Here `showDialog:36` is
-an unguarded `drawRoi()`, which calls `imp.setRoi` — so **ij1 has already thrown away
-whatever selection was on the image before it asks for the widget PyFiji does not have**,
-and `:41-46`'s cancel arm exists precisely to put it back. A `MENU_GAPS` row answers
-before `Executer` builds the class, so PyFiji's refusal is a no-op where ij1's same point
-is not. That asymmetry is this row's, it is in favour of the user, and it is the reason
-the whole class is transcribed under a refusal rather than left at the door.
+**The asymmetry the rest of this section is about is what the landing closes, and it is
+worth keeping because it was the sharpest argument for building the class under a
+refusal.** `showDialog:36` is an unguarded `drawRoi()`, which calls `imp.setRoi` — so ij1
+threw away whatever selection was on the image *before* it asked for the widget PyFiji did
+not have, and `:41-46`'s cancel arm exists precisely to put it back. A `MENU_GAPS` row
+answers before `Executer` builds the class, so PyFiji's refusal was a no-op where ij1's
+same point was not: the port was **kinder than ij1** on this row for 190 tickets, which is
+a divergence in the user's favour and still a divergence. Both statements run now and in
+ij1's order, so the cancel arm is reachable and the asymmetry is gone. It is recorded
+rather than deleted because *a refusal that lands between two statements inherits neither*
+is the general form, and this is the only measured instance of it in the tree.
 
 `ij.plugin.SpecifyROI` is the near miss and one word is the difference: its `drawRoi` at
 `SpecifyROI.java:99-100` is guarded by `roi==null`, so *Specify* only draws when there is
@@ -386,20 +385,28 @@ class CircularRoiMaker:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which is `ij1/rotator.py`'s and
-#: `ij1/translator.py`'s shape and `executer._register_module`'s invariant requires it:
-#: *"no module declares a label in both"*. A module whose row waits on a mechanism
-#: registers the gap and nothing else, and `register_menu_rows` answers the label with
-#: `NeedsMechanism` off `MECHANISM_GAPS` before it reaches the `NotBuilt` branch.
+#: ~~`MENU_GAPS`, on `generic_dialog.GenericDialog.SLIDER_ABSENT`~~ — **`MENU_ROWS` since
+#: [#545](https://github.com/aseeber/PyFiji/issues/545) built `add_slider`.**
 #:
-#: The value is `generic_dialog.GenericDialog.SLIDER_ABSENT` itself rather than a copy of
-#: its words — `rotator.py`'s borrowing, for its reason: the widget belongs to the dialog
-#: class, so the sentence lives there and the row and the refusal cannot drift apart. Read
-#: the number of labels on it off `command_survey --pane mechanism`, never off a comment.
+#: **This is the one of the five whose refusal was a smaller effect than ij1's, and the
+#: landing is what closes that.** `showDialog:36` is an unguarded `drawRoi()` one statement
+#: above the slider, so ij1 had already replaced the user's selection before it asked for
+#: the widget, and a refusal here stopped *between* the two — the module docstring's
+#: `:41-46` cancel arm is the thing that could not run. It runs now, so the row's two
+#: halves are back in ij1's order.
 #:
-#: **The label carries no trailing space**, unlike `Rotate... ` two entries down the same
+#: It is also the one of the five that reaches `addSlider`'s **four-argument** overload
+#: (`:38`, `gd.addSlider("Radius:", 0, imp.getWidth()/2, radius)`), which is why
+#: `docs/wayfinder/circular-roi-maker-reference.tsv`'s `slider` group and not
+#: `rotator-reference.tsv`'s is what grades `slider_parameters` on this path.
+#:
+#: **The label carries no trailing space**, unlike `Rotate... `, which shared this
 #: sentence, and there is no homonym anywhere in `IJ_Props.txt` to disambiguate it from.
-MENU_GAPS = {
-    # IJ_Props.txt:320, fft10
-    "Make Circular Selection...": generic_dialog.GenericDialog.SLIDER_ABSENT,
+MENU_ROWS = {
+    "Make Circular Selection...": "",                    # IJ_Props.txt:320, fft10
 }
+
+MENU_COMMAND = CircularRoiMaker
+
+#: Every row in `MENU_ROWS`, because the one row is built.
+BUILT_LABELS = tuple(MENU_ROWS)

@@ -17,12 +17,6 @@ GenericDialog.addPanel	method	422	0	422
 GenericDialog.addPanel	guarded	421	1	422
 GenericDialog.addPanel	partial	397	25	422
 GenericDialog.addPanel	sealed	334	88	422
-GenericDialog.addSlider	name	322	100	422
-GenericDialog.addSlider	class	422	0	422
-GenericDialog.addSlider	method	422	0	422
-GenericDialog.addSlider	guarded	421	1	422
-GenericDialog.addSlider	partial	399	23	422
-GenericDialog.addSlider	sealed	336	86	422
 GenericDialog.addTextAreas	name	322	100	422
 GenericDialog.addTextAreas	class	422	0	422
 GenericDialog.addTextAreas	method	422	0	422
@@ -47,6 +41,18 @@ ImageJ.quit	method	10	412	422
 ImageJ.quit	guarded	1	421	422
 ImageJ.quit	partial	1	421	422
 ImageJ.quit	sealed	1	421	422
+ImagePlus.getRawStatistics	name	383	39	422
+ImagePlus.getRawStatistics	class	422	0	422
+ImagePlus.getRawStatistics	method	422	0	422
+ImagePlus.getRawStatistics	guarded	421	1	422
+ImagePlus.getRawStatistics	partial	397	25	422
+ImagePlus.getRawStatistics	sealed	333	89	422
+ImageProcessor.gamma	name	278	144	422
+ImageProcessor.gamma	class	422	0	422
+ImageProcessor.gamma	method	19	403	422
+ImageProcessor.gamma	guarded	1	421	422
+ImageProcessor.gamma	partial	1	421	422
+ImageProcessor.gamma	sealed	1	421	422
 Java2D's antialiased coverage	name	84	338	422
 Java2D's antialiased coverage	class	422	0	422
 Java2D's antialiased coverage	method	422	0	422
