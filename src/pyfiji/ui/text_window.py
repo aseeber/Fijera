@@ -546,8 +546,21 @@ class TextWindow(QWidget):
           because every one of them has `tp.setResultsTable(...)` behind it. `save_contents`
           below is that method.
 
-        `Log` and `Debug` stay dormant: `IJ.log` does not use this class and there is no
-        `IJ.setDebugMode`.
+        `Debug` stays dormant, and so do three of the `Log` arm's four statements: `IJ.log`
+        does not use this class, there is no `IJ.setDebugMode`, and `:329`'s
+        `IJ.log("\\Closed")` is a `TextPanel` **directive** — the string tells the Log window
+        to close — which is circular inside the close itself and which this port has no
+        directive parser to read.
+
+        **`:330` is live as of [#538](https://github.com/aseeber/PyFiji/issues/538)** and is
+        the second of the five `IJEventListener` events to get a publisher here. It is also
+        the one that *unsubscribes* a listener: `EventListener.event_occurred`'s
+        `LOG_WINDOW_CLOSED` arm (`EventListener.java:41-47`) removes itself from all four
+        registries and shows a status line, so this one statement is the only way a
+        `Monitor Events...` session ends — and the only call in the tree that exercises the
+        four `remove_*` methods. Three of the four dormant statements above it and the one
+        live statement is the one with a reader, which is the ordinary shape of this port
+        rather than a convenience: what gets built is what something asks for.
 
         The three unconditional statements at the bottom run on every path.
         **`textPanel.flush()` (`:339`) is the one with an observable afterlife**: it nulls
@@ -559,7 +572,7 @@ class TextWindow(QWidget):
         arrangement and carries its hazard: the hide is done directly rather than through
         `QWidget.close()`, which would re-enter `closeEvent` and back into here.
         """
-        from pyfiji.ij1 import analyzer
+        from pyfiji.ij1 import analyzer, event_listener
         from pyfiji.ij1.ij import IJ
 
         title = self.get_title()
@@ -571,8 +584,10 @@ class TextWindow(QWidget):
             # `ij1/text_window.remembered_geometry` is the other end of the same absence.
         elif title == text_window.LOG_TITLE:                    # :323
             # `:324-327` two Prefs writes; `:328` IJ.setDebugMode(false); `:329`
-            # IJ.log("\\Closed"); `:330` IJ.notifyEventListeners(LOG_WINDOW_CLOSED). Dormant.
-            pass
+            # IJ.log("\\Closed"), the TextPanel directive that closes the window — circular
+            # at this point and with no directive parser here to read it. All four stay
+            # dormant; `:330` is live as of #538. See the docstring.
+            IJ.notify_event_listeners(event_listener.LOG_WINDOW_CLOSED)   # :330
         elif title == text_window.DEBUG_TITLE:                  # :331
             # `:332` Prefs.saveLocation(DEBUG_LOC_KEY, getLocation()). Dormant.
             pass

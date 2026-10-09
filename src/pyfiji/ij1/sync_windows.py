@@ -58,13 +58,15 @@ IJ.getInstance()` (`:93`), the `instance` singleton and `WindowManager.toFront` 
 `ImagePlus.addImageListener(this)` (`:111`), `Executer.addCommandListener(this)` (`:112`) and
 `show()` (`:113`).
 
-**Two of those are global listener registries, and PyFiji already has a name for that.**
-`ij1/event_listener.py` refuses `Plugins ▸ Utilities ▸ Monitor Events...` under **a listener
-registry**, and this class subscribes to two of the same kind one statement apart. It is named
-here and **not** in the refusal below, for `memory_monitor.NOT_TRANSCRIBED_SENTENCE`'s rule —
-one sentence names one mechanism — and because it would be the wrong one: both calls are
-`:111-112`, nineteen statements below where the click stops. A row names what it reaches
-first.
+**Two of those are global listener registries, and PyFiji has both** as of
+[#538](https://github.com/aseeber/PyFiji/issues/538) — `image_plus.add_image_listener` and
+`executer.add_command_listener`, with eleven of ij1's thirty-eight firing sites behind them.
+They were named here and **not** in the refusal below, for
+`memory_monitor.NOT_TRANSCRIBED_SENTENCE`'s rule — one sentence names one mechanism — and
+because naming them would have been the wrong call: both are `:111-112`, nineteen statements
+below where the click stops, and a row names what it reaches first. That judgement is now
+testable rather than argued, because the thing it declined to name has been built and this
+row has not moved. The window is still what is in front of it.
 
 Then the class, which is a cursor and slice broadcaster. Method extents below are the brace
 walk's, not an eye's — `tools/macro_fork.py`'s `_method_spans` over the pinned file:

@@ -20,9 +20,10 @@ share is something else, and it is the finding:
 | `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
 | `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `the JVM's own property table` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then) |
 | `Benchmark` | `ij.plugin.Benchmark` | `IJ.setAutoThreshold(imp, "Default")`, `:98` | refuses | `IJ.setAutoThreshold` ([#527](https://github.com/aseeber/PyFiji/issues/527); `imp.paste()` at `:97` and a floating paste selection until then) |
-| `Monitor Events...` | `ij.plugin.EventListener` | `IJ.addEventListener`, `:15` | refuses | **a listener registry** |
+| `Monitor Events...` | `ij.plugin.EventListener` | — | **runs** ([#538](https://github.com/aseeber/PyFiji/issues/538)) | ~~a listener registry~~, paid |
 
-**Eight rows, seven refusals, one new mechanism name.** Read the figures off
+**Eight rows, six refusals, one new mechanism name**, and one of the two rows that run was
+the one this submenu's own ticket raised the name for. Read the figures off
 `.venv/Scripts/python.exe tools/command_survey.py --pane mechanism`; the table above is what
 each row's own module declares and `tests/test_utilities_rows.py` derives the tally from the
 registry rather than from this file.
@@ -259,14 +260,10 @@ tree still named, so retiring it cost `MECHANISM_NAMES` an entry and gained it o
 **the mechanism itself is not built**: `ij1/image_plus.py` declines the clicked arm by name
 and a `do_command` click reaches the refusal.
 
-**The one new name is `a listener registry`, for `Monitor Events...`** — and that row is the
-one whose whole recorded observable PyFiji could otherwise produce: `command-effects.tsv:393`
-is `wins=Results|Log; log=EventListener started`, and `IJ.log` is built (`ij.py:788`). What
-stops it is one statement earlier. `EventListener.run` subscribes to four registries before it
-logs (`:15-18`) — `IJ.addEventListener`, `Executer.addCommandListener`,
-`ImagePlus.addImageListener`, `Roi.addRoiListener` — and PyFiji publishes no ij1 event at all.
-
-Named for the **registry** and not for the four emitters, and not for a class:
+**The one new name was `a listener registry`, for `Monitor Events...`, and
+[#538](https://github.com/aseeber/PyFiji/issues/538) paid it on #321's own terms.** #321 named
+the gap at the **registry** rather than at the four emitters, on three grounds, and the
+landing had to satisfy all three:
 
 * Building the four lists without their publishers would give this row a click that registers
   four objects and hears nothing, for ever. That is
@@ -277,13 +274,32 @@ Named for the **registry** and not for the four emitters, and not for a class:
   one would price a quarter of the gap.
 * `Executer.addCommandListener` is the expensive member and not the cheap one: a listener may
   **rewrite or veto** the command it is handed (`:75-78` returns the command string), so
-  `ij1/executer.run` would gain a filter above every command in the tree.
+  `ij1/executer.run` gains a filter above every command in the tree — which it now has, at
+  `Executer.java:57-63`'s own position.
 
-The nine sentences this class would log **are** transcribed — the colour hex off
-`Color.getRGB()`'s alpha byte, the tool-name suffix test, the four image events with their
-`(EDT)` marker, the `commandExecuting` line that says *executed* and ends with a stray
-` command`, and the ROI table whose `"UNKNOWN"` is an initialiser with no `default:` arm. They
-are the class's whole subject, and what is absent is not the strings.
+So the four registries landed with **eleven of ij1's thirty-eight firing sites**, and every
+absent site is absent because *the ij1 method that fires it* is not transcribed here, not the
+statement inside it. By bus: `IJEventListener` 2 of 8 (the rest are `Toolbar.setTool2` and the
+two colour setters), `CommandListener` 1 of 1, `ImageListener` 6 of 9, `RoiListener` 2 of 20
+(the rest are drag and arrow-key handlers on a `PolygonRoi` family this port has none of).
+`tests/test_event_listener.py` derives those four totals off the pinned 1.54p tree rather than
+restating them.
+
+**The row's own observable is not what grades it**, and that is this label's lasting finding.
+`command-effects.tsv:393` is `wins=Results|Log; log=EventListener started`, and `:19`'s log
+line is the **last** statement of `run` — so a method that logged and did nothing else would
+reproduce the committed cell exactly. The four subscriptions above it have no key in any cell
+and no serialiser could grow one, so `tests/test_utilities_rows.py` asserts the registries
+beside the line and `tests/test_event_listener.py` grades what they then hear.
+
+**Two of ij1's own arms turned out to be dead, and both are in this class.** `imageSaved`
+(`:67-69`) overrides nothing — `ij.ImageListener` declares three methods and has it commented
+out at `ImageListener.java:15` — and `ImagePlus.notifyListeners`' `SAVED` arm dispatches only
+to an `ij.ImageListenerAdapter`, which `grep -rn "ImageListenerAdapter" ij/` shows has no
+subclass anywhere in 1.54p. And `edt()` is a **constant**: `ImagePlus.notifyListeners` runs its
+loop inside `EventQueue.invokeLater`, so the four image callbacks are always on the dispatch
+thread and `" (not EDT)"` is a string ij1 cannot print. The nine transcribed sentences are
+therefore eight the row can ever log.
 
 ## 7. What is not done
 

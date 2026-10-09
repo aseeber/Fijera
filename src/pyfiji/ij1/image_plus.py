@@ -45,6 +45,28 @@ from pyfiji.ij1.lut import Lut, grayscale
 # ImageProcessor.NO_THRESHOLD, ImageProcessor.java:48.
 NO_THRESHOLD = -808080.0
 
+#: `ImagePlus.java:58` — `protected static final int OPENED=0, CLOSED=1, UPDATED=2,
+#: SAVED=3`, the four ids `notify_listeners` switches on.
+#:
+#: **`SAVED` is the one of the four that reaches nothing in ij1**, which is measured and not
+#: an opinion: `ImagePlus.notifyListeners`' `SAVED` arm (`:3062-3065`) has
+#: `listener.imageSaved(imp)` **commented out** and calls it only on an
+#: `ij.ImageListenerAdapter`, and `grep -rn "ImageListenerAdapter" ij/` over the whole 1.54p
+#: tree answers with that class's own file and those two lines and nothing else — the adapter
+#: has no subclass in ij1. `ij.ImageListener` itself declares three methods and has
+#: `//default void imageSaved(ImagePlus imp) { }` commented out at `ImageListener.java:15`.
+#: So `ImagePlus.setFileInfo:920`'s `notifyListeners(SAVED)` is a live call into an arm that
+#: can select no listener, and `EventListener.imageSaved` overrides nothing and is never
+#: called. The id is transcribed because the switch has four cases; see `notify_listeners`.
+OPENED, CLOSED, UPDATED, SAVED = 0, 1, 2, 3
+
+#: `ImagePlus.listeners` (`ImagePlus.java:90`), `private static Vector` — the `ImageListener`
+#: registry, and **the busiest of ij1's four**: nine statements in this file and one in
+#: `CompositeImage` fire into it. A module global for `clipboard`'s reason, which is ij1's
+#: `static`; `image_plus.add_image_listener` is spelled out at every call site so a
+#: `from ... import` cannot bind the value instead of the slot.
+_listeners: list = []
+
 #: `ImagePlus.show`'s only way to open a window: set by `ui/`, taking the
 #: `ImagePlus` and returning the window (which `show` keeps as `imp.win`).
 #: Module-level rather than per-image, unlike `repaint_listener` — ij1's `show`
@@ -2609,15 +2631,58 @@ class ImagePlus:
         return True                                            # :2232
 
     def delete_roi(self):
-        """ImagePlus.deleteRoi, ImagePlus.java:1710-1723.
+        """ImagePlus.deleteRoi, ImagePlus.java:2189-2204.
+
+        **The range read `:1710-1723` until
+        [#538](https://github.com/aseeber/PyFiji/issues/538)**, and `:1710` is
+        `new PixelGrabber(img,x,y,1,1,false)` inside `getPixel`'s `COLOR_256` arm — four
+        hundred and seventy-nine lines from this method, in a different method, about a
+        different thing. It was wrong from the day the method was written and nothing could
+        read it; the emitter is what made somebody open the file. `set_title` two hundred
+        lines down was wrong the same way and was found the same way, which is two in one
+        commit and the second pair this port has had — the rule stays
+        `tools/line_citations.py`'s: **grep the signature, never count off a window.**
 
         `Converter.convert` deletes the ROI before converting and puts it back
         afterwards (`Converter.java:49-50, 141-142`), so a selection survives a
         type change. ij1 also saves it to `Roi.previousRoi` so `Edit ▸ Selection ▸
         Restore Selection` can recover it; there is no such command here yet, so
         the save is not reproduced and the round trip through `Converter` is.
+
+        **`roi.notifyListeners(DELETED)` (`:2199`) is built as of #538 and is one of the two
+        `RoiListener` firing sites this port can reach**, the other being
+        `Roi.set_stroke_width`. The ROI bus is the thinnest of the four here and the reason
+        is structural rather than an omission: of its sixteen firing sites in ij1, eleven are
+        in `nudge`, `nudgeCorner` and `handleMouseDrag` on `Roi` and its four subclasses —
+        drag and arrow-key handlers this port has none of, on a `PolygonRoi`/`EllipseRoi`/
+        `Line`/`RotatedRectRoi` family it has none of either (`ij1/roi.py` is one class
+        discriminated by `type`) — and three more are in `ImagePlus.setRoi`,
+        `createNewRoi` and `restoreRoi`, which do not exist here. So **`CREATED` has no
+        publisher at all**: `Monitor Events...` can hear a selection changed and a selection
+        deleted and cannot hear one made, which is a fact about where this port's selections
+        come from (an assignment to `imp.roi`) and not about the registry.
+
+        `:2192`'s `saveRoi` stays absent for the `previousRoi` reason above; `:2193-2197`'s
+        `RoiManager` deselect because `ij.plugin.frame.RoiManager` is its own
+        `command_survey` mechanism name; and `:2201-2203`'s `ip.resetRoi()` and `draw()`
+        were absent before this ticket and stay absent, named here rather than quietly
+        inherited. The notify is `:2198-2199`'s, **above** the `roi = null` it announces, so
+        the listener is handed the selection that is going — which is what lets
+        `EventListener.roi_modified` print its title at all.
         """
-        self.roi = None
+        from pyfiji.ij1 import roi as roi_module
+
+        if self.roi is None:                                   # :2190-2191
+            return
+        # `:2192`'s saveRoi and `:2193-2197`'s RoiManager deselect — see the docstring.
+        if self.roi is not None:                               # :2198
+            # ij1 passes nothing: `Roi.notifyListeners` reads its own `imp` back reference
+            # (`Roi.java:2890`), which this port's value-object `Roi` does not carry, so the
+            # image is handed over here instead. `Roi.notify_listeners` is where that is
+            # argued.
+            self.roi.notify_listeners(roi_module.DELETED, self)   # :2199
+        self.roi = None                                        # :2200
+        # `:2201-2202`'s ip.resetRoi() and `:2203`'s draw() — see the docstring.
 
     def set_overlay(self, overlay):
         """setOverlay(Overlay), ImagePlus.java:3379-3385 — **and it un-hides.**
@@ -3767,8 +3832,13 @@ class ImagePlus:
           *and* every slice's pixels.
         * `:2325`, `ContrastAdjuster.update()` — a static whose body is
           `if (instance!=null) instance.doUpdate()`, and this port opens no B&C window.
-        * `:2330`, `notifyListeners(UPDATED)`, which is `update_and_draw`'s own named
-          absence: PyFiji has no `ImageListener` registry at all.
+        `:2330`, `notifyListeners(UPDATED)`, is built as of
+        [#538](https://github.com/aseeber/PyFiji/issues/538) and is the **unguarded** one of
+        the four `UPDATED` sites this port reaches: `:301`, `:330` and `:1211` each test
+        `listeners.size()>0` first and this does not, so a revert walks an empty registry
+        where an `updateAndDraw` does not. The asymmetry is ij1's and is the clearest
+        statement in the four files of what ij1 thinks an emitter costs — it guards the two
+        calls a filter makes per slice and leaves alone the one a user makes once.
         """
         import copy
 
@@ -3810,6 +3880,7 @@ class ImagePlus:
         self.repaint_window()                                      # :2327
         IJ.show_status("")                                         # :2328
         self.changes = False                                       # :2329
+        self.notify_listeners(UPDATED)                             # :2330
 
     def set_processor(self, title, arr, image_type=None):
         """ImagePlus.setProcessor, ImagePlus.java:754-771 + setProcessor2 :773-815.
@@ -3824,6 +3895,17 @@ class ImagePlus:
         Observable behaviour reproduced: `title=None` leaves the title unchanged
         (`:774`), a single-image call resets the current slice to 1 (`:767-768`),
         and the ROI is dropped only when the dimensions change (`:792`).
+
+        **`notifyListeners(UPDATED)` at `:778-779` is built as of
+        [#538](https://github.com/aseeber/PyFiji/issues/538)**, and it is the one of the
+        nine `ImagePlus` firing sites that **no docstring here had named** — the other eight
+        were each written down as absent when their method was transcribed, and this one was
+        passed over in silence, which is `tools/silent_arms.py`'s subject reached from the
+        side it cannot see: there was no sentence to go stale. It is guarded by
+        `getWindow()!=null` and not by `listeners.size()>0`, so it is the *only* `UPDATED`
+        site of the three reachable here that pays for an empty registry, and it is also the
+        earliest: it fires with `this.ip` replaced and the stack, the type and the dimensions
+        still those of the outgoing image.
         """
         arr = np.asarray(arr)
         if arr.ndim != 2:
@@ -3833,6 +3915,13 @@ class ImagePlus:
             self.title = title
         if image_type is None:
             image_type = type_for_dtype(arr.dtype)
+        # `:778`'s test is `getWindow()!=null` and is read off `win` here, which `show`
+        # assigns and `is_visible` already reads — not off `repaint_listener`, which is
+        # `draw()`'s seam and which `update_and_draw`'s docstring maps `:328`'s `win!=null`
+        # onto. The two agree on every image this port makes; they are two spellings because
+        # ij1 writes two, and a statement is partly *which* call it makes.
+        if self.win is not None:                             # :778
+            self.notify_listeners(UPDATED)                   # :779
         self.planes = ArrayPlanes(arr)
         self._stack = None                  # :52's field, assigned by :765
         self._set_type(image_type)
@@ -4250,9 +4339,15 @@ class ImagePlus:
         0007's plane source replaces), `saveRoi` on the outgoing image (`Roi.state`, the same
         gap `set_current_image` names), and `addBatchModeImage` (`ij1/macro.py` says why).
 
-        NOT transcribed: `waitTillActivated` (`:520-521`); the overlay and ROI hand-off
-        (`:516-518`), which need a canvas `ij1/` cannot reach; and `notifyListeners(OPENED)`
-        (`:535`), which has no listeners.
+        **`notifyListeners(OPENED)` (`:535`) is built as of
+        [#538](https://github.com/aseeber/PyFiji/issues/538)** and is the last statement of
+        the method in ij1 too. It is **below** the batch-mode return at `:502`, which is the
+        half worth keeping in mind: an image shown head-less — every image a reference drive
+        or this suite makes — takes `:500`'s `setTempCurrentImage` and announces nothing, so
+        `Image opened:` is a line about a *window*, not about an image existing.
+
+        NOT transcribed: `waitTillActivated` (`:520-521`); and the overlay and ROI hand-off
+        (`:516-518`), which need a canvas `ij1/` cannot reach.
         """
         from pyfiji.ij1 import macro
         from pyfiji.ij1.window_manager import WindowManager
@@ -4272,6 +4367,7 @@ class ImagePlus:
 
         self.win = show_listener(self)                    # :509-515
         IJ.show_status(status_message)                    # :519
+        self.notify_listeners(OPENED)                     # :535
 
     # -- the two ways an image leaves the screen ---------------------------
     def close(self):
@@ -4435,12 +4531,15 @@ class ImagePlus:
         `Slice_Label` prop, and ADR 0007 keeps that flag as `has_stack` alone —
         `materialise_stack` is where the pair is described.
 
-        `notifyListeners(CLOSED)` (`:2487`) is above the guard, so ij1 announces a close it
-        then declines to perform. `a listener registry` is a `command_survey` mechanism name
-        in its own right (`ij.plugin.Orthogonal_Views` is the row behind it), and there is no
-        registry here to announce into.
+        `notify_listeners(CLOSED)` (`:2487`) is above the guard, so ij1 announces a close it
+        then declines to perform — **a locked image announces a close it does not have**,
+        and that statement is built as of
+        [#538](https://github.com/aseeber/PyFiji/issues/538), above the guard where ij1
+        writes it rather than below it where it would be tidier. It is the one firing site
+        in the four registries whose *position* relative to a return is the observable:
+        move it one line down and a locked image stops saying anything.
         """
-        # `:2487` — notifyListeners(CLOSED). See the docstring.
+        self.notify_listeners(CLOSED)                     # :2487
         if self.locked:                                   # :2488
             return
         # `:2489` — `ip = null`, and `:2492-2501`'s stack teardown. See the docstring.
@@ -4453,7 +4552,14 @@ class ImagePlus:
 
     # -- title -------------------------------------------------------------
     def set_title(self, title):
-        """ImagePlus.setTitle, ImagePlus.java:1184-1200.
+        """ImagePlus.setTitle, ImagePlus.java:1192-1213.
+
+        **The range read `:1184-1200` until
+        [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is the tail of
+        `getShortTitle` in the pinned 1.54p tree and stops three lines before the statement
+        this method is now most interesting for. Found by building the emitter: a line
+        number nobody reads is a claim with no oracle, which is `set_location`'s finding one
+        module over and this is the fourth site to repeat it.
 
         `Converter.run` calls `imp.setTitle(imp.getTitle())` — the same string
         back — for one reason, stated in its own comment at `Converter.java:31`:
@@ -4461,9 +4567,29 @@ class ImagePlus:
         for is the side effect. Reproduced as a listener call rather than dropped,
         because the `Window` menu's size column is a real surface and dropping the
         call would leave it stale with nothing to point at.
+
+        **And that same call is why `:1209`'s `titleChanged` test is transcribed rather
+        than folded away.** `Converter` passes the title back unchanged, so `titleChanged`
+        is `False` and this bus stays quiet — which is the difference between *"the window
+        menu needs repainting"* and *"the image changed"*, and ij1 reports only the second.
+        An `Image updated:` line therefore means a **renamed** image here, which is the one
+        of the three `UPDATED` sites whose name says the least about what happened.
+        `:1199-1207`'s window-title rebuild is `repaint_window`'s, as it was — **and it
+        runs one statement later here than in ij1**, which is forced rather than chosen:
+        ij1 composes the window's caption from the *parameter* at `:1207`
+        (`win.setTitle(title+virtual+global+scale)`) and only then assigns the field at
+        `:1210`, while `repaint_window` re-reads `self.title` through `ui/image_window`. So
+        the field has to be written before the repaint or the window would be laid out with
+        the name it is losing. The comparison at `:1209` is taken before the assignment, as
+        ij1's is, because `this.title` is its left operand.
         """
-        self.title = title
-        self.repaint_window()
+        if title is None:                                      # :1193-1194
+            return
+        title_changed = title != self.title                    # :1209
+        self.title = title                                     # :1210
+        self.repaint_window()                                  # :1195-1208, moved; see above
+        if title_changed and _listeners:                       # :1211
+            self.notify_listeners(UPDATED)                     # :1212
 
     # -- where the bytes are going ------------------------------------------
     def get_file_info(self):
@@ -4679,20 +4805,112 @@ class ImagePlus:
           slice under a plain `ImageWindow` is a window rebuild, and `pyfiji.ui`'s repaint
           re-reads the image's shape every time rather than patching a widget in.
 
-        `notifyListeners(UPDATED)` (`:331`) is the one line with nowhere to go: PyFiji has
-        no `ImageListener` registry at all, so there is no half-built seam here — the day one
-        arrives, this is a call site it will need.
+        **`notifyListeners(UPDATED)` (`:330`) is built as of
+        [#538](https://github.com/aseeber/PyFiji/issues/538)**, and it is one of the two
+        sites in `ImagePlus` where ij1 guards the call on `listeners.size()>0` — the other
+        is `draw(int,int,int,int)` at `:301`, and the only other guarded site in the four
+        registries is `setTitle:1211`. That guard is ij1's own answer to what an emitter
+        costs the code that fires it: this method runs once per filter per slice, and the
+        test it is paid with is a `len()` on an empty list. The guard is reproduced rather
+        than dropped, because dropping it would make a method ij1 guards cost more here than
+        there — see the `--durations` note in `tests/test_event_listener.py`.
+
+        Both halves of the enclosing `if (win!=null)` (`:328-331`) are the same seam as
+        `draw()`'s: `repaint_listener is not None`. So an image nobody showed updates nothing
+        and announces nothing, which is what keeps this off every head-less filter run.
 
         Built by [#433](https://github.com/aseeber/PyFiji/issues/433) for
         `Shadows.update` (`Shadows.java:53`), which is the first transcribed statement in
         this port to call it.
         """
+        if self.repaint_listener is not None:                 # :328
+            if _listeners:                                    # :330
+                self.notify_listeners(UPDATED)                # :330
         self.draw()                                           # :333
 
     def repaint_window(self):
         """ImagePlus.repaintWindow, ImagePlus.java:1466-1469 — no-op with no window."""
         if self.repaint_listener is not None:
             self.repaint_listener(self)
+
+    def notify_listeners(self, event_id):
+        """`ImagePlus.notifyListeners(int)`, ImagePlus.java:3043-3070 — **the one of ij1's
+        four buses that does not run on the caller's thread.**
+
+            protected void notifyListeners(final int id) {
+                if (temporary) return;
+                final ImagePlus imp = this;
+                EventQueue.invokeLater(new Runnable() { public void run() {
+                    for (int i=0; i<listeners.size(); i++) {
+                        ImageListener listener = (ImageListener)listeners.elementAt(i);
+                        switch (id) {
+                            case OPENED:  listener.imageOpened(imp);  break;
+                            case CLOSED:  listener.imageClosed(imp);  break;
+                            case UPDATED: listener.imageUpdated(imp); break;
+                            case SAVED:   //listener.imageSaved(imp);
+                                if (listener instanceof ImageListenerAdapter)
+                                    ((ImageListenerAdapter)listener).imageSaved(imp);
+                                break;
+                        }
+                    }
+                }});
+            }
+
+        THE `invokeLater` IS WHY `edt()` IS A CONSTANT, WHICH IS THE WHOLE FINDING
+        ========================================================================
+        `EventListener.edt()` (`EventListener.java:71-73`) is
+        `EventQueue.isDispatchThread()?" (EDT)":" (not EDT)"` and is called from exactly the
+        four methods this bus dispatches to. Those four bodies run **inside** the `Runnable`
+        above, which the event queue runs **on** the dispatch thread by construction — so
+        `isDispatchThread()` is true every time it is asked and `" (not EDT)"` is a string
+        ij1 cannot print. The suffix is not a report about where the image changed; it is a
+        report about where this method put the callback, and the answer never varies.
+
+        That is the ruling `ij1/event_listener.image_event`'s docstring left to *"whoever
+        builds the emitters"*, and it is taken by measurement rather than by convenience.
+        The answer is `True`, it is decided in `event_listener.edt` where ij1 decides it —
+        the listener asks, this method does not tell it — and the formatter keeps both arms
+        because `edt()` has both. The interface stays one argument wide for the same reason:
+        `ImageListener.imageOpened(ImagePlus)` takes the image and nothing else.
+
+        **PyFiji calls the listeners inline, which is a declared divergence and ADR 0009
+        §4's own rule** — *"`ij1/` calls its listeners synchronously, as ij1 does"*, with the
+        hop to the GUI thread living in `ui/command_thread`. What ij1 buys with `invokeLater`
+        is the EDT guarantee, and the guarantee is reproduced as its result. What it also
+        buys is **ordering**, and that is not reproduced: ij1 runs the callbacks after the
+        firing method has returned to the event loop, and this runs them before the next
+        statement. One call site makes the difference reachable rather than theoretical —
+        `flush()` fires `CLOSED` and then nulls the image, so an ij1 listener is handed an
+        already-flushed `ImagePlus` and a PyFiji one is handed an intact one. Neither reads
+        anything the flush moves (`title` survives it), which is why the divergence is
+        stated here rather than worked around.
+
+        ADR 0009's Context says ij1 *"marshals in exactly one place"* and names
+        `StackWindow.setSlidersEnabled`. This is a second place. The two are different in
+        kind — that one defers a **widget** touch AWT forbids off the event thread, this one
+        defers a **third-party callback** — and amending an ADR is not this ticket's to do,
+        so the conflict is recorded on
+        [#538](https://github.com/aseeber/PyFiji/issues/538) and the sentence left standing.
+
+        NOT TRANSCRIBED: `:3044-3045`'s `if (temporary) return`. `setTemporary`
+        (`ImagePlus.java:171-176`) has no counterpart here — `ImagePlus.__init__`'s docstring
+        has named it absent since #35 — so there is no field for the guard to read and no
+        image in this port that could set it.
+        """
+        i = 0                                                      # :3049
+        while i < len(_listeners):                                 # :3049
+            listener = _listeners[i]                               # :3050
+            if event_id == OPENED:                                 # :3052
+                listener.image_opened(self)                        # :3053
+            elif event_id == CLOSED:                               # :3055
+                listener.image_closed(self)                        # :3056
+            elif event_id == UPDATED:                              # :3058
+                listener.image_updated(self)                       # :3059
+            # `:3061-3065`, the `SAVED` arm: `listener.imageSaved(imp)` is commented out in
+            # ij1 and the live statement selects an `ImageListenerAdapter`, of which the
+            # 1.54p tree has no instance. Transcribed as the arm that selects nothing —
+            # see `SAVED` at the top of this module for the grep that says so.
+            i += 1                                                 # :3049
 
     def window_title(self, mag=1.0):
         return title_bar(self.title, mag)
@@ -4701,6 +4919,42 @@ class ImagePlus:
         w, h, nC, nZ, nT = self.dimensions()
         return (f"<ImagePlus {self.title!r} {w}x{h} "
                 f"c={nC} z={nZ} t={nT} {self.bit_depth()}-bit>")
+
+
+def add_image_listener(listener):
+    """`ImagePlus.addImageListener(ImageListener)`, ImagePlus.java:3072-3074.
+
+        listeners.addElement(listener);
+
+    Module-level over the module global because ij1's is `static` over a `static`: one
+    registry for the application, which is what makes `Orthogonal_Views` hear about an image
+    it never opened.
+    """
+    _listeners.append(listener)                                      # :3073
+
+
+def remove_image_listener(listener):
+    """`ImagePlus.removeImageListener(ImageListener)`, ImagePlus.java:3076-3078.
+
+        listeners.removeElement(listener);
+
+    The membership test is `Vector.removeElement`'s `false`-on-absent; `ij.Ij
+    .remove_event_listener` carries the argument for all four registries.
+    """
+    if listener in _listeners:                                       # Vector.removeElement
+        _listeners.remove(listener)                                  # :3077
+
+
+def get_listeners():
+    """`ImagePlus.getListeners()`, ImagePlus.java:3080-3082 — `return listeners`.
+
+    **ij1 hands out the live `Vector`, not a copy**, so a caller can empty the registry
+    through a getter; the list is returned here for the same reason, because narrowing it to
+    a copy would be a different method. `logImageListeners` (`:3086-3096`), its one ij1
+    neighbour, is not transcribed: it is a debug dump that asks `li instanceof Window` of
+    each entry and PyFiji's listeners are not windows.
+    """
+    return _listeners                                                # :3081
 
 
 #: `Hashtable`'s no-argument capacity, which is what `new Properties()` builds

@@ -410,14 +410,25 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # #535 two rows under a surviving name. #537's name also freed every label it gated,
     # so group size and payout coincided there too; what is only true here is that both
     # of *these* numbers fall by one, because the group was a single label.
-    assert len(live) == 70, (
+    # **69 after #538's one**, and it is a *sixth* arrangement and the only one of the six
+    # where the queue falls and the vocabulary holds because the name was **paid and kept**.
+    # `a listener registry` gated two labels, one of them ran, and the second
+    # (`Image > Stacks > Orthogonal Views`) wants six AWT registries the first never
+    # touched — so the entry survives with every one of its `mechanism_reach` sites
+    # replaced. The five arrangements above are a name that gated four paying one row, a
+    # retirement that freed none, three rows across two entries, two rows under a surviving
+    # name, and one label freed with its name retiring. None of them is this one, and this
+    # is the only one where the survivor's reason for keeping the name is invisible to both
+    # of these assertions.
+    assert len(live) == 69, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
-        "70 after #539's one")
+        "70 after #539's one; 69 after #538's one")
     assert len(cs.MECHANISM_NAMES) == 32, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
-        "three labels freed out of two entries), and 32 after #539 (one retired, none "
-        "declared, its one label freed)")
+        "three labels freed out of two entries), 32 after #539 (one retired, none "
+        "declared, its one label freed), and 32 again after #538, which paid "
+        "`a listener registry` without retiring it")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

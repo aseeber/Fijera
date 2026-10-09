@@ -790,8 +790,15 @@ CITATION_DEBT: dict[str, tuple[int, str]] = {
             "the same wrong span, which is one mistake copied and not three"),
     "ImageJ.itemStateChanged@346-347":
         (1, "#235: `itemStateChanged` is :391-401; :346-347 is inside `modifiers`"),
-    "ImagePlus.deleteRoi@1710-1723":
-        (1, "#235: `deleteRoi` is :2189-2204, 479 lines from the cited start"),
+    # **`ImagePlus.deleteRoi@1710-1723` left with
+    # [#538](https://github.com/aseeber/PyFiji/issues/538)**, which corrected it to
+    # `:2189-2204` while building the `DELETED` notify into that method. #235 recorded it as
+    # `479 lines from the cited start` — the largest span error in the whole debt — and
+    # nothing had read it in the three years of tickets since, because `:1710` is a live line
+    # of a real file and only a tool that knows where methods *begin* can tell. The entry's
+    # own retirement is what this debt is for: it is a list of known-wrong citations that
+    # somebody is expected to come back to, and the `DEAD DEBT ENTRY` finding is how it says
+    # one has been.
     "ImagePlus.getProp@1512-1518":
         (1, "#235: `getProp` is :1556-1565, 44 lines from the cited start"),
     "ImagePlus.isThreshold@3060-3062":

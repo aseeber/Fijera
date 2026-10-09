@@ -3164,9 +3164,21 @@ FFT_ROWS = (len(fft.MENU_ROWS) + len(getattr(fft, "MENU_GAPS", {})))
 #: where this one named none and so could not be. A prediction about an invariant is cheaper
 #: to be right about than a prediction about a population, and only the second kind teaches
 #: anything when it fails.
+#: **And a third payout, [#538](https://github.com/aseeber/PyFiji/issues/538)**, one commit
+#: after the second: `event_listener` moved its one label from `MENU_GAPS` to `MENU_ROWS`,
+#: that `len()` went from reading the first table to reading the second, and this total did
+#: not move. The `runs` addition below goes 2 -> 3 in the same commit.
+#:
+#: **Two payouts of the same prediction on consecutive commits is what the arrangement was
+#: bought for and it had never been exercised twice running.** #535's entry above spends its
+#: argument on *invariant predictions are cheaper to be right about than population ones*;
+#: this one is the cheap kind paying out again with no new sentence to write, which is the
+#: whole claim a term made of `len()`s makes about itself. Three of the eight read a
+#: `MENU_ROWS` now and five read a `MENU_GAPS`, and nothing in this file had to be
+#: re-counted for either crossing.
 UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
                       + len(thread_lister.MENU_GAPS)
-                      + len(event_listener.MENU_GAPS)
+                      + len(event_listener.MENU_ROWS)
                       + len(benchmark.MENU_GAPS)
                       + len(control_panel.MENU_GAPS)
                       + len(frame_commands.MENU_ROWS)
@@ -6558,6 +6570,28 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # above is unmoved at eight across both, which is that
                                # constant's own prediction paying out for the first time.
                                + len(frame_commands.MENU_ROWS)
+                               # **`+ len(event_listener.MENU_ROWS)` as of
+                               # [#538](https://github.com/aseeber/PyFiji/issues/538)**, the
+                               # **third** of #321's eight to run, so the submenu term above
+                               # reads five gap tables and three row tables where it read six
+                               # and two, and `UTILITIES_ROWS_321` does not move. That is the
+                               # arrangement those eight `len()`s were written for, exercised
+                               # on **two consecutive commits**: a term made of `len()`s pays
+                               # when a label crosses *inside* it, and nothing in this file
+                               # had to be re-counted to let either of them.
+                               #
+                               # The two terms beside it are what price this one. The eight
+                               # rows of this submenu have now crossed at three very
+                               # different costs: `command_finder` crossed with **nothing
+                               # built** (a class transcribed since #15 and a window already
+                               # on screen, so #321 added a `MENU_ROWS` and a seam), #535's
+                               # `frame_commands` crossed with a `PlugInFrame` subclass body,
+                               # and this one crossed with four registries and eleven firing
+                               # sites across five files — **none of them in
+                               # `ij1/event_listener.py`**, which is the part no other term
+                               # in this sum can say. Three rows of one submenu, adjacent
+                               # here, and every one of them is a `1`.
+                               + len(event_listener.MENU_ROWS)
                                # tenth**, on the shortest tuple this arithmetic has: #358's
                                # one row runs, `contrast_enhancer.BUILT_LABELS` is the whole
                                # of its `MENU_ROWS`, it declares no `MENU_GAPS` and
@@ -8951,7 +8985,31 @@ BACKLOG_GROUPS = 39
 #: each. A landing that took two rows out of *one* fifteen-deep key would look identical in
 #: this pin and different in every other, which is the sharpest form yet of its own standing
 #: sentence — this count is not a measure of how much a landing moved.
-BACKLOG_ROWS = 111
+#: **111 -> 110 with [#538](https://github.com/aseeber/PyFiji/issues/538)**, one row —
+#: `Plugins > Utilities > Monitor Events...` — with `BACKLOG_GROUPS` flat at 39 and `TICKETS`
+#: flat at 41 **on both of its spellings**, 24 by class and 17 by submenu. That last part is
+#: the entry worth keeping: `ij.plugin.EventListener` had exactly one backlog row, so it was
+#: never `spanning` and was never a class key at all — the row's ticket was
+#: `Plugins > Utilities @ invariant`, a submenu key that keeps six of its seven
+#: (`Benchmark`, `Control Panel...`, `ImageJ Properties`, `Monitor Memory...`, `Search...`
+#: and `Threads`). So a class leaving the backlog **entirely** moved `TICKETS_BY_CLASS` by
+#: zero, which is the exact complement of #526's finding: there a class left `spanning` and
+#: `TICKETS_BY_CLASS` fell while `TICKETS_BY_SUBMENU` held. The two together say what the
+#: rival schemes actually disagree about, and it is not how many rows a class has — it is
+#: how many *groups* it has.
+#:
+#: **So `BACKLOG_GROUPS` holds for a fourth consecutive landing**, by a fourth route: #537's
+#: two keys each kept rows of their own, #535's did too, #539's two keys were fifteen and
+#: four deep and lost one each, and here a seven-deep key loses one. Four landings, four
+#: reasons, one number — which is this pin's standing sentence demonstrated rather than
+#: asserted: it is not a measure of how much a landing moved.
+#:
+#: All four were derived by running `backlog_rows`/`backlog_groups`/`tickets` **inside the
+#: suite** rather than by reading the keys, and that was not pedantry: the same calls in a
+#: plain script answer about a different tree, because the fixtures are what leave
+#: `executer.COMMANDS` registered. A backlog figure derived outside the suite is a figure
+#: about a different registry.
+BACKLOG_ROWS = 110
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

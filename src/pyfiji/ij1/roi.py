@@ -78,6 +78,26 @@ RESIZING = 2
 NORMAL = 3
 MOVING_HANDLE = 4
 
+# `ij.gui.RoiListener`'s six transition ids, RoiListener.java:9-14. **A third small-int
+# space on a `Roi`, after the eleven types and the five states above**, and the one most
+# worth keeping apart from `MOVING`: `MOVING` is 1 as a *state* and `MOVED` is 2 as an
+# *event*, so a transcription that reused one for the other would be wrong by one at the
+# only site that reads both (`Roi.handleMouseDrag:1298`, `state==MOVING?MOVED:MODIFIED`).
+# The names a listener prints are `event_listener.ROI_EVENT_NAMES`, which is keyed on these.
+CREATED = 1
+MOVED = 2
+MODIFIED = 3
+EXTENDED = 4
+COMPLETED = 5
+DELETED = 6
+
+#: `Roi.listeners` (`Roi.java:75`), `private static Vector` — the `RoiListener` registry,
+#: shared by every selection in the application, which is why `notify_listeners` below is an
+#: *instance* method over a module global: ij1's is an instance method over a `static`, and
+#: the listener is handed `roi.imp` rather than the roi, so one registry hears about all of
+#: them.
+_listeners: list = []
+
 # Roi.java:71 — `protected static Color ROIColor =
 #                    Prefs.getColor(Prefs.ROICOLOR, Color.yellow);`
 # (`:72` until #302, which read the line while building the setter below. `:72` is
@@ -207,6 +227,43 @@ group_names_changed = False
 #: delegates to `ImagePlus.restoreRoi` (`ImagePlus.java:2261-2283`), which is where the
 #: `getPreviousRoi` call and the will-it-fit test live.
 previous_roi = None
+
+
+def add_roi_listener(listener):
+    """`Roi.addRoiListener(RoiListener)`, Roi.java:2920-2922.
+
+        listeners.addElement(listener);
+
+    `static` in ij1 and module-level here for `previous_roi`'s reason: one registry for the
+    application, so a listener registered before any selection exists hears about every
+    selection made afterwards — which is what `Monitor Events...` needs, since it subscribes
+    at click time and the user draws later.
+    """
+    _listeners.append(listener)                                      # :2921
+
+
+def remove_roi_listener(listener):
+    """`Roi.removeRoiListener(RoiListener)`, Roi.java:2924-2926.
+
+        listeners.removeElement(listener);
+
+    The membership test is `Vector.removeElement`'s `false`-on-absent; `ij.Ij
+    .remove_event_listener` carries the argument for all four registries.
+    """
+    if listener in _listeners:                                       # Vector.removeElement
+        _listeners.remove(listener)                                  # :2925
+
+
+def get_roi_listeners():
+    """`Roi.getListeners()`, Roi.java:2928-2930 — `return listeners`, the live `Vector`.
+
+    Named `get_roi_listeners` and not `get_listeners` because `image_plus.get_listeners` is
+    the `ImageListener` one and the two are module-level functions in a port where ij1 has
+    two same-named statics on two classes. #195's overload rule is about one class's
+    methods; this is the cross-class case `silent_arms.RULED` records, and the rename is
+    stated rather than silent so a reader of `ImagePlus.getListeners` finds its twin.
+    """
+    return _listeners                                                # :2929
 
 
 def set_previous_roi(roi):
@@ -792,6 +849,24 @@ class Roi:
     #: not this field.
     zero_transparent: bool = False
 
+    #: `Roi.listenersNotified` (`Roi.java:126`), `private boolean` — **a latch, and the only
+    #: per-object state any of ij1's four registries keeps.**
+    #:
+    #: `notifyListeners(CREATED)` returns without doing anything when it is already set and
+    #: sets it otherwise (`:2883-2887`), so one selection announces its own creation **at
+    #: most once in its lifetime** however many times something asks. The other five ids are
+    #: not latched and may repeat without limit. The one writer outside that method is
+    #: `clone()` at `:850`, which clears it on the copy — so a cloned selection is new again
+    #: and may announce itself, which is what makes `Edit ▸ Selection ▸ Restore Selection`'s
+    #: `MODIFIED` and a fresh drag's `CREATED` two different events rather than one.
+    #:
+    #: Nothing in this port can set it yet, because `CREATED` is fired from
+    #: `ImagePlus.setRoi:2094` and `createNewRoi:2184` and neither exists here —
+    #: `ImagePlus.delete_roi`'s docstring is where that is accounted for. The field is
+    #: transcribed anyway because `notify_listeners` below reads it on every call and a
+    #: method whose first branch has no field to test would be a different method.
+    listeners_notified: bool = False
+
     def update_wide_line(self, width):
         """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
         to the selection under it.
@@ -827,22 +902,60 @@ class Roi:
         self.set_stroke_width(width)                          # :2048
         # `:2049-2052` — the alpha-77 stroke colour. See the docstring: named, not assigned.
 
-    def set_stroke_width(self, width):
-        """`Roi.setStrokeWidth(float)`, Roi.java:2071-2084 — the two fields it moves.
+    def set_stroke_width(self, width, imp=None):
+        """`Roi.setStrokeWidth(float)`, Roi.java:2071-2089 — the two fields it moves, and
+        **the only `RoiListener` firing site in this class the port can reach.**
 
         Transcribed for the one thing a plain assignment would miss: any width above
         zero also sets `scaleStrokeWidth`, which is options bit 8192 in the blob. ij1's
         `setUnscalableStrokeWidth` (`:2105-2108`) is the same call followed by clearing
         it, and is not transcribed because nothing here calls it.
 
-        NOT TRANSCRIBED: the `usingDefaultStroke` early return (`:2073-2074`), the
-        `wideLine` cap/join choice and `notifyListeners` — PyFiji has no default stroke,
-        no `BasicStroke` and no Roi listeners.
+        **The range read `:2071-2084` until
+        [#538](https://github.com/aseeber/PyFiji/issues/538)** and the method ends at
+        `:2089`; the five lines it stopped short of are the `notify` test and the call.
+
+        THE PREDICATE IS THREE TERMS AND IS TAKEN BEFORE THE WRITE
+        =========================================================
+            boolean notify = listeners.size()>0 && isLine() && getStrokeWidth()!=strokeWidth;
+            ...assign...
+            if (notify) notifyListeners(RoiListener.MODIFIED);
+
+        Every term earns its place. `listeners.size()>0` is the empty-registry guard —
+        the fourth and last site in the four files to carry one, and the only one outside
+        `ImagePlus`. `isLine()` means **an area selection never reports a width change at
+        all**, which is `update_wide_line`'s guard arriving from the other side: the Line
+        Width widget does nothing to a rectangle, so there is nothing to announce. And the
+        inequality means an idempotent write is silent, so dragging the widget back to the
+        width it already had reports nothing.
+
+        The predicate is evaluated **above** the assignment and read **below** it, which is
+        why it is a local and not an `if` around the call: by the time ij1 asks, the field
+        already holds the new value and the comparison would be against itself.
+
+        `imp` is `notify_listeners`' parameter, for its reason — ij1 reads `this.imp` and
+        this port's `Roi` has no such field. `line_width_adjuster.item_state_changed` is the
+        one PyFiji path that reaches a width change, through `update_wide_line`, and it has
+        no image to pass at that point either, so the default stands and a listener is
+        handed `None` — which `EventListener.roi_modified` prints as the empty string, by
+        `EventListener.java:90`'s own null test.
+
+        NOT TRANSCRIBED: the `usingDefaultStroke` early return (`:2073-2074`) and the
+        `wideLine` cap/join choice — PyFiji has no default stroke and no `BasicStroke`.
         """
-        width = max(float(width), 0.0)
+        width = max(float(width), 0.0)                        # :2072-2073
         if width > 0.0:                                       # :2076-2078
             self.scale_stroke_width = True
-        self.stroke_width = width
+        # `:2080`. `getStrokeWidth()` (`:2112-2114`) is `stroke.getLineWidth()` or `0f` —
+        # ij1 keeps no width field at all and reads it back off the `BasicStroke` — and
+        # `stroke_width` here is that reading, which `getStrokeWidth`'s own note above
+        # (*"zero means no stroke at all"*) is why. So this is the same comparison, and it
+        # is taken while the field still holds the outgoing value.
+        notify = (bool(_listeners) and self.is_line()          # :2080
+                  and self.stroke_width != width)              # :2080
+        self.stroke_width = width                             # :2081-2086
+        if notify:                                            # :2087
+            self.notify_listeners(MODIFIED, imp)              # :2088
 
     def set_fill_color(self, colour):
         """`Roi.setFillColor(Color)`, Roi.java:1984-1988 — **and it clears the other one.**
@@ -1532,17 +1645,75 @@ class Roi:
         return self.frame
 
     def clone(self):
-        """`(Roi)roi.clone()` — a shallow field copy, which is what `Object.clone` gives.
+        """`(Roi)roi.clone()`, Roi.java:840-856 — a shallow field copy with **one field
+        deliberately not copied**.
 
-        `Roi.clone()` (`:2549-2560`) also nulls the cached mask, the clipboard and the
-        listener list on the copy; PyFiji's Roi has none of those, so `replace` with no
-        changes is the whole of it. The tuples in `xs`/`ys` are immutable, so the copy shares
-        them safely where ij1's would share the arrays unsafely.
+        **This docstring cited `:2549-2560` and described a method that is not there**, both
+        corrected by [#538](https://github.com/aseeber/PyFiji/issues/538). `:2549-2560` is
+        `setProperties`/`getProperties`, seventeen hundred lines down; and the claim that
+        clone *"also nulls the cached mask, the clipboard and the listener list on the copy"*
+        is false of all three — `:841-853` is `super.clone()`, `setImage(null)`, the stroke,
+        the fill and stroke colours, `imageID`, `listenersNotified = false` and a `bounds`
+        clone, and it touches no mask, no clipboard and no listener list (the listener list
+        is `static`; there is one for the application and a copy could not have its own).
+        Found by building the registry, which is what gave `listenersNotified` a reader.
 
-        `Duplicator` clones in three places (`:94`, `:107`, `:579`) and `Overlay.crop`
-        (`:233`) in a fourth, every one of them so that moving the copy to the origin does
-        not move the selection the user can still see."""
-        return replace(self)
+        That one line is now reproduced rather than absent: `listeners_notified` is cleared
+        on the copy (`:850`), so **a clone may announce `CREATED` even when its original
+        already has**. `Duplicator` clones in three places (`:94`, `:107`, `:579`) and
+        `Overlay.crop` (`:233`) in a fourth, every one of them so that moving the copy to the
+        origin does not move the selection the user can still see — and every one of them
+        therefore hands out a selection that is new to the bus.
+
+        `r.setImage(null)` at `:843` has no counterpart: PyFiji's `Roi` carries no back
+        reference to an image, which is why `notify_listeners` below takes the image as an
+        argument where ij1 reads `this.imp`.
+
+        The tuples in `xs`/`ys` are immutable, so the copy shares them safely where ij1's
+        would share the arrays unsafely."""
+        return replace(self, listeners_notified=False)                # :850
+
+    # -- the RoiListener bus, Roi.java:75, :2882-2930 ----------------------
+    def notify_listeners(self, event_id, imp=None):
+        """`Roi.notifyListeners(int)`, Roi.java:2882-2892.
+
+            public void notifyListeners(int id) {
+                if (id==RoiListener.CREATED) {
+                    if (listenersNotified) return;
+                    listenersNotified = true;
+                }
+                synchronized (listeners) {
+                    for (int i=0; i<listeners.size(); i++) {
+                        RoiListener listener = (RoiListener)listeners.elementAt(i);
+                        listener.roiModified(imp, id);
+                    }
+                }
+            }
+
+        **The latch is the first four lines and it is asymmetric**: `CREATED` is at most
+        once per object and the other five ids are unlimited, so a selection dragged ten
+        times reports ten `MOVED`s and one `CREATED`. See `listeners_notified` above for the
+        one writer that undoes it.
+
+        `imp` is a parameter here where ij1 reads its own `this.imp` field (`:2890`). ij1's
+        `Roi` holds a back reference to the image it was put on, set by `setImage` and
+        nulled by `clone`; this port's `Roi` is a value object with no such field — which is
+        why `roi_decoder` can build one with no image at all — so the caller supplies it.
+        The default is `None`, which is a reachable value in ij1 too: `roiModified`'s own
+        null test (`EventListener.java:90`) prints the **empty string** for it, and that is
+        the sentence `event_listener.roi_modified(None, ...)` produces.
+
+        The index loop is `ij.Ij.notify_event_listeners`'s and for its reason.
+        """
+        if event_id == CREATED:                                       # :2883
+            if self.listeners_notified:                               # :2884
+                return                                                # :2885
+            self.listeners_notified = True                            # :2886
+        i = 0                                                         # :2889
+        while i < len(_listeners):                                    # :2889
+            listener = _listeners[i]                                  # :2890
+            listener.roi_modified(imp, event_id)                      # :2891
+            i += 1                                                    # :2889
 
     def end_paste(self):
         """`Roi.endPaste()`, Roi.java:1770-1777 — **two statements and both are provably

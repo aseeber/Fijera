@@ -32,26 +32,33 @@ THE REFUSAL IS A LISTENER REGISTRY AND IT IS REACHED BEFORE THE FIRST PIXEL
 ===========================================================================
 
 `run:110` is `addListeners(canvas)`, and `addListeners:168-177` is eight statements that
-subscribe this one object to **seven** registries:
+subscribe this one object to **eight** registries — the count read `seven` here and in
+`NOT_TRANSCRIBED_SENTENCE` until [#538](https://github.com/aseeber/PyFiji/issues/538), which
+had to count them to know which it had paid; the class implements twelve interfaces
+(`:21-22`) and subscribes to eight of them, and neither number is seven:
 
     canvas.addMouseListener(this);          canvas.addMouseMotionListener(this);
     canvas.addKeyListener(this);            win.addWindowListener(this);
     win.addMouseWheelListener(this);        win.addFocusListener(this);
     ImagePlus.addImageListener(this);       Executer.addCommandListener(this);
 
-PyFiji publishes no ij1 event at all — `ij1/event_listener.py`'s sentence is the declaration,
-and `ij1/executer.py:85` says of the `CommandListener` chain that *each would be a lie if
-stubbed*. So this is a `NeedsMechanism` row on `a listener registry`, and
-`NOT_TRANSCRIBED_SENTENCE` below is what a click says.
+**#538 built the bottom row and nothing else, and that is the useful split rather than an
+arbitrary one.** `ImagePlus.addImageListener` and `Executer.addCommandListener` are ij1's own
+registries, on ij1 classes this port transcribes; the six above them are
+`java.awt.Component`'s and `java.awt.Window`'s, installed on ij1's side by
+`ImageCanvas.<init>:105-107` and `ImageWindow.<init>:95-101` and delivered by AWT's event
+loop. So this row still refuses on `a listener registry` and the registries it waits on are a
+disjoint set from the ones it waited on before: **a mechanism name can outlive every one of
+its sites**, which is what `mechanism_reach.SITES` records for this entry.
 
 **The class's own first sentence is why the registries are not decoration.** ij1's javadoc
 opens *"This plugin projects **dynamically** orthogonal XZ and YZ views of a stack"*, and the
-dynamism is the seven subscriptions: `mouseDragged` moves the crosshair, `mouseWheelMoved`
+dynamism is the eight subscriptions: `mouseDragged` moves the crosshair, `mouseWheelMoved`
 steps it, `imageUpdated` re-reads the display range, `commandExecuting` intercepts `In`, `Out`
 and `Flip Vertically` before ij1 runs them, and `windowActivated`/`focusGained`/`focusLost`
-keep the three windows stuck together. Building the seven lists without their publishers would
-give this row a click that registers one object seven times and hears nothing for ever, which
-is #141's eleven-row defect and is worse than a refusal by ADR 0018 §2's own reading.
+keep the three windows stuck together. Two of those eight can now be served and six cannot;
+a click that registered one object eight times and heard two of them would still be #141's
+eleven-row defect for the six, which is why the row refuses rather than runs deaf.
 
 **Paying it alone would not make this row faithful**, and that is said here rather than left
 to be discovered by whoever pays it. `setOverlay:777` is `Roi roi = new ShapeRoi(path)` and
@@ -118,14 +125,25 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: a reader meets it, and it is kept out of the sentence so the queue's count stays a count of
 #: rows one mechanism would turn green. Read the number of labels on either name off
 #: `command_survey --pane mechanism`, never off a comment.
+#:
+#: **A third thing is kept out of it as of [#538](https://github.com/aseeber/PyFiji/issues/538),
+#: and `tools/claim_audit.py` is why.** The first draft of this sentence named the two
+#: registries that ticket **built** (`ImagePlus.addImageListener :175`,
+#: `Executer.addCommandListener :176`) and the two ij1 constructors that install the six it
+#: did not (`ImageCanvas.<init>:105-107`, `ImageWindow.<init>:95-101`), to say plainly which
+#: half had been paid. All four are classes or methods this port transcribes, so all four
+#: landed in that tool's residue — the bucket for *a prose refusal naming something PyFiji
+#: already has*. The rule it is enforcing is the right one and the sentence was the wrong
+#: place for the detail: a refusal says what is missing, and which neighbours exist belongs
+#: in this module's docstring and in `mechanism_reach.SITES`' comment, where both now are.
 NOT_TRANSCRIBED_SENTENCE = (
     "a listener registry — Orthogonal_Views.addListeners:168-177 subscribes one object to "
-    "seven of them in eight statements (addMouseListener :169, addMouseMotionListener :170, "
-    "addKeyListener :171, addWindowListener :172, addMouseWheelListener :173, "
-    "addFocusListener :174, ImagePlus.addImageListener :175, Executer.addCommandListener "
-    ":176) at run:110, eight statements above the getStack that would feed them, and PyFiji "
-    "publishes no ij1 event at all; "
-    "the seven are what makes this row the dynamic view its own javadoc calls it, and one "
+    "eight of them in eight statements, and the six PyFiji still has none of are the AWT "
+    "ones (addMouseListener :169, addMouseMotionListener :170, addKeyListener :171, "
+    "addWindowListener :172, addMouseWheelListener :173, addFocusListener :174), where "
+    "ui/canvas.py paints and routes no event at all, so run:110 is still where a click "
+    "stops, eight statements above the getStack that would feed it; "
+    "the eight are what makes this row the dynamic view its own javadoc calls it, and one "
     "statement further on the crosshair wants a selection class this port has no line of, so "
     "the registries are where a click stops and not the whole of what the row needs; every "
     "pixel it would have produced is transcribed below and graded whole by "
