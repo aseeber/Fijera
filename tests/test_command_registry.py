@@ -1919,7 +1919,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the entry alive. #538's entry above is the case where a *second refusing label* kept a
     # paid name; this is the case where five refusing **arms** of running rows could not. The
     # equality is what makes those two different: a queue row is a label, and an arm has none.
-    assert sum(counts) == len(live) == 65, (
+    #
+    # **64 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, a third
+    # one-label entry retired by being built, and the one of the three whose name was
+    # read by **nothing else in `src/pyfiji/` at all** -- `file_saver._OTHER_FORMATS`
+    # held the only spelling and it left with the arm. So the three cases are now a
+    # second label keeping a paid name, five refusing arms failing to, and no other
+    # reader at all; the equality holds across all three because it counts labels.
+    assert sum(counts) == len(live) == 64, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

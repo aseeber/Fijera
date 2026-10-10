@@ -282,6 +282,13 @@ FILTERS = {
     # over. Without this the reading would find every case three times and report a
     # collision that is the table's shape rather than a defect.
     "asked": lambda r: r["field"] == "asked",
+    # The same table's second, from [#546](https://github.com/aseeber/PyFiji/issues/546), and
+    # the **first filter here that fixes a group as well as a field**. `diff` is a field name
+    # only the `bytes` group has, so `r["field"] == "diff"` alone would already be exact
+    # today — the group test is written anyway, because the day another group gains a column
+    # of that name the reading would start finding two cases under one key and report the
+    # collision as a defect in the survey rather than as a widened table.
+    "diff": lambda r: r["group"] == "bytes" and r["field"] == "diff",
 }
 
 # The `reads` half of an inert collision: the columns the caller actually takes off the joined
@@ -942,8 +949,20 @@ POPULATION = {
     # the set. Two entries above record that pair holding while the trio moved; this is the
     # first where `measured` and `tables` move **with** the trio and the pair still does
     # not, which separates the two readings that had always travelled together.
-    "sites": 140,
-    "groups": 115,
+    # **#546 moves `sites`, `groups` and `measured` by one and leaves `files`, `tables` and
+    # `accumulators` flat — the first entry here where `measured` and `tables` come apart.**
+    # `writer_survey.diff_by_case` is a new keyed read in a file this population already
+    # counts, over an asset it already counts, so `files` and `tables` cannot move; and
+    # `accumulators` does not either, for the reason two entries above give twice — the
+    # counter in `compare` is the one that was already there. `measured` moves because it
+    # counts **joins this walk can re-derive**, not the assets they land in, and this is a
+    # second measurable join over `writer-reference.tsv` rather than a second file.
+    #
+    # Every entry before this moved `files` with `sites` and `groups`, because every new join
+    # had happened to arrive in a new file. This one separates the readings: the trio counts
+    # **joins**, and a tool can gain one without gaining a module or a table.
+    "sites": 141,
+    "groups": 116,
     "files": 75,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
@@ -1069,7 +1088,7 @@ POPULATION = {
     # it by key, which is the distinction the entry above sharpened from the other side and
     # this is the first entry where the two tables of **one survey** land on opposite sides
     # of it.
-    "measured": 110,
+    "measured": 111,
     "tables": 110,
     "colliding": 1,
 }
@@ -1706,7 +1725,9 @@ KEYED = (
     # recorded past the chooser, whether its own case reached one — which is the asymmetry
     # that survey's docstring states. Every other three-column key here is a window
     # census's `(label, pass)` plus nothing; this one is three because the reference has
-    # five groups over six specimens and a case is only identified by all three.
+    # five groups over six specimens — six since
+    # [#546](https://github.com/aseeber/PyFiji/issues/546) — and a case is only identified by
+    # all three.
     #
     # It resolves to the same asset the comparison reads, which is the shape that makes it
     # checkable: a duplicate `(group, case, specimen, field)` would make one case grade
@@ -1714,6 +1735,25 @@ KEYED = (
     # unique for the same reason this row exists.
     Keyed('writer_survey', 'asked_by_case', ('group', 'case', 'specimen'), 'rows',
           "r['field'] == 'asked'", 'asset:writer-reference.tsv|asked'),
+    # **A second one beside it, on the same three columns of the same table, from
+    # [#546](https://github.com/aseeber/PyFiji/issues/546)** — and the pair is the clearest
+    # specimen this table has of why a `Keyed` row names the *filter* as well as the key.
+    # `diff_by_case` builds `(group, case, specimen) -> the bytes group's diff cell`, which is
+    # ij1's verdict on whether that format's bytes are a function of the image alone; `agrees`
+    # reads it to decide whether to zero the four clock bytes before comparing an archive, and
+    # to decide whether a `md5` cell may answer with the `CLOCK` sentinel at all.
+    #
+    # Same tool, same function family, same reference, same three columns — and a **different
+    # row set**, because the two filters select different `field` values out of one table. A
+    # census that collapsed these two would be saying the comparison consults one thing where
+    # it consults two, and the second is the one that decides what gets excused.
+    #
+    # It also makes this the first asset in this table read on the same key by two joins whose
+    # *groups* differ: `asked` lives in `asks`/`guard` and `diff` only in `bytes`, so neither
+    # join can ever see the other's rows.
+    Keyed('writer_survey', 'diff_by_case', ('group', 'case', 'specimen'), 'rows',
+          "r['group'] == 'bytes' and r['field'] == 'diff'",
+          'asset:writer-reference.tsv|diff'),
     Keyed('window_census', 'findings', ('label', 'pass'), "driven(read('order'))", '',
           'asset:window-census.order.tsv|driven'),
     Keyed('window_census', 'findings', ('label', 'pass'), "driven(read('reset'))", '',

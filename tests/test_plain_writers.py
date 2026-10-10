@@ -67,7 +67,23 @@ needs_tree = pytest.mark.skipif(
 
 #: `label -> the `writer.ARGUMENTS` key`, read off the module so that an arm moving between
 #: `BUILT_ARMS` and `PATH_ARMS` moves this list with it rather than leaving a stale one.
-LABELS = {writer.LABELS[arg]: arg for arg in writer.BUILT_ARMS}
+#:
+#: **Intersected with the reference's own arms since
+#: [#546](https://github.com/aseeber/PyFiji/issues/546)**, and the correction is the kind
+#: this file's header warns about from the other direction. `BUILT_ARMS` alone was the right
+#: derivation for as long as *built* and *has no codec in it* were the same set — #494 built
+#: all six and nothing else. #546 built `zip`, which is a `TiffEncoder` inside a `Deflater`,
+#: so `BUILT_ARMS` grew a seventh arm this reference has never measured and three tests here
+#: started asking `plain-writers-reference.tsv` about a row that is not in it. A derived list
+#: can go stale by its *source* widening under it, which is the failure a typed list cannot
+#: have and this one just did.
+#:
+#: So the second term is `plain_writers_survey.FORMATS`, the eight-key table whose seven
+#: distinct methods are this reference's whole subject. An arm that leaves `BUILT_ARMS` still
+#: leaves this list; an arm that joins it only joins here if the oracle measures it.
+_MEASURED_METHODS = {method for method, _extension in survey.FORMATS.values()}
+LABELS = {writer.LABELS[arg]: arg for arg in writer.BUILT_ARMS
+          if writer.ARGUMENTS[arg] in _MEASURED_METHODS}
 
 ROWS = {r["label"]: r for r in cs.effects()}
 

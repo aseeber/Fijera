@@ -349,9 +349,17 @@ def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
     # precondition gives every specimen one — so two of the four re-filed onto a name the
     # vocabulary already had. Still four gaps and still seven rows: what moved is which
     # mechanism each gap names, which this file's split is deliberately blind to.
+    #
+    # **And [#546](https://github.com/aseeber/PyFiji/issues/546) moved the wall**, which
+    # is the first time anything has: eight and three. `ZIP...` was said to stop at a
+    # *compression codec*, and the measurement that settled it found the codec was
+    # already here -- `java.util.zip.Deflater` is zlib, and so is Python's, byte for
+    # byte on all six specimens. What was missing was four header records. So the line
+    # #494 drew is still a property of the output and was one format too generous:
+    # *compressed* and *not reproducible* turn out to be different sets.
     assert set(writer.MENU_ROWS) == {"Tiff...", "Raw Data...", "LUT...", "Text Image...",
-                                     "BMP...", "PGM...", "FITS..."}
-    assert len(writer.MENU_GAPS) == 4 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
+                                     "BMP...", "PGM...", "FITS...", "ZIP..."}
+    assert len(writer.MENU_GAPS) == 3 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
 
 
 # ------------------------------- 5. nothing else in 1.54p reaches either class, and what follows

@@ -177,8 +177,14 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # here for a ticket that touched neither of them. **31** since
     # [#548](https://github.com/aseeber/PyFiji/issues/548) retired `ij.gui.ShapeRoi` the same
     # way -- two consecutive landings now, each retiring a one-label entry by building it,
-    # and neither of them touching this row's two memberships.
-    assert len(names) == 32
+    # and neither of them touching this row's two memberships. **32 again** after
+    # [#545](https://github.com/aseeber/PyFiji/issues/545), which retired one and declared
+    # two, and **31** since [#546](https://github.com/aseeber/PyFiji/issues/546) retired
+    # `FileSaver.saveAsZip's ZipOutputStream wrap` by building it -- so this number has now
+    # gone down, down, up and down across four consecutive landings while the two
+    # memberships this test owns have not moved once. That is the whole argument for keeping
+    # the total here as context and asserting the memberships as the claim.
+    assert len(names) == 31
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

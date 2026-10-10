@@ -106,6 +106,28 @@ def test_pyfiji_agrees_with_every_cell_of_the_committed_reference():
     assert survey.compare() == 0
 
 
+def test_the_bytes_group_has_no_pyfiji_side_for_exactly_the_arms_that_still_refuse():
+    """`writer_survey`'s `NO_ENCODER` sentinel, pinned to the table that decides it.
+
+    `--compare` admits that sentinel wherever the arm raises, which is a reading of the code
+    and would go on passing the day an encoder landed and somebody forgot to delete it. So
+    the set it is admitted for is asserted here against `writer.PATH_ARMS` — the table that
+    says which formats are still waiting — and against `BUILT_ARMS` from the other side.
+
+    Today that is `gif`, `jpeg` and `png`, and the two arms with a PyFiji side are `tiff` and
+    `zip`. A format that stops refusing and keeps the sentinel is red here; so is one that
+    starts.
+    """
+    want = set(writer.PATH_ARMS) & set(survey.BYTE_ARGS)
+    assert want == {"gif", "jpeg", "png"}
+    got = {row["case"] for row in survey.read_reference()
+           if row["group"] == "bytes"
+           and survey.case_answers(row).get(row["field"]) == survey.NO_ENCODER}
+    assert got == want
+    assert set(survey.BYTE_ARGS) - want == {"tiff", "zip"}
+    assert {"tiff"} | (set(writer.BUILT_ARMS) & set(survey.BYTE_ARGS)) == {"tiff", "zip"}
+
+
 def test_the_reference_is_the_shape_its_finding_claims():
     """Sixty-six `asks` cases, and **exactly two** answer before the chooser.
 
@@ -149,7 +171,24 @@ def test_the_env_table_says_the_run_measured_ij1_and_not_this_desktop():
     # loads the preferences, so a run that had not loaded them by the end would mean the
     # `asks` group never reached one.
     assert env["prefs.loadedByAsks"] == "true"
-    assert env["options.set"] == str(len(writer.ARGUMENTS) * len(survey.SPECIMEN_ORDER))
+    # `asks` sets one per argument per specimen; `bytes`
+    # ([#546](https://github.com/aseeber/PyFiji/issues/546)) sets one per format per specimen
+    # **twice**, because every one of its cases is written a second time 2.1 s later. Both
+    # terms are `len()`s of the tables they count, so an argument or a format joining either
+    # group moves this line without anybody editing it.
+    assert env["options.set"] == str(
+        len(writer.ARGUMENTS) * len(survey.SPECIMEN_ORDER)
+        + 2 * len(survey.BYTE_ARGS) * len(survey.SPECIMEN_ORDER))
+    assert env["bytes.gapMs"] == "2100", (
+        "a gap under 2 s cannot guarantee two DOS timestamps differ, and the `diff` cells "
+        "are the whole evidence that a ZIP's clock bytes are the only ones that move")
+    assert env["bytes.cases"] == str(len(survey.BYTE_ARGS) * len(survey.SPECIMEN_ORDER))
+    # Four of the five formats are a function of the image and one is not. Read off the
+    # reference rather than spelled, so the day a sixth format joins the group this says what
+    # the measurement says.
+    assert env["bytes.stable"] == str(sum(
+        1 for r in survey.read_reference()
+        if r["group"] == "bytes" and r["field"] == "diff" and r["value"] == "none"))
 
 
 # ------------------------------------------- 2. the two rows that answer before the chooser
@@ -195,7 +234,7 @@ def test_every_other_arm_reaches_the_chooser_and_stops_for_want_of_a_dialog(arg)
 
 @pytest.mark.parametrize("arg", sorted(writer.ARGUMENTS))
 def test_the_path_arms_split_into_four_that_refuse_and_seven_that_write(arg, tmp_path):
-    """A caller who supplies a path is waiting on the encoder — for the four that are left.
+    """A caller who supplies a path is waiting on the encoder — for the three that are left.
 
     `Converter`'s pattern, and the half of it #449 did **not** move: what moved is which
     sentence a caller with *no* path gets.
@@ -206,12 +245,24 @@ def test_the_path_arms_split_into_four_that_refuse_and_seven_that_write(arg, tmp
     fork is read off `writer.BUILT_ARMS` rather than spelled here, so an arm moving between
     the two tables moves which half of this test it takes with it. Both halves are asserted:
     a built arm writes a file whose first byte exists, and a gap arm raises naming its class.
+
+    **`zip` is the eighth and the one that does not write where it was told**
+    ([#546](https://github.com/aseeber/PyFiji/issues/546)): `saveAsZip` appends `.zip` to the
+    path it was handed (`FileSaver.java:298-299`), so the file is beside the name rather than
+    at it. A `stat` on the argument would read this arm as having written nothing, which is
+    the same trap `writer_reference.js` lists a directory to avoid — so this half globs the
+    directory rather than naming the file.
     """
     method = writer.ARGUMENTS[arg]
     if arg == "tiff" or arg in writer.BUILT_ARMS:
-        path = tmp_path / f"x{arg}.dat"
+        target = tmp_path / arg
+        target.mkdir()
+        path = target / f"x{arg}.dat"
         assert getattr(FileSaver(survey.build("g8")), method)(str(path)) is True
-        assert path.stat().st_size > 0, f"{arg} returned true and wrote nothing"
+        written = sorted(target.iterdir())
+        assert len(written) == 1, f"{arg} left {[p.name for p in written]}"
+        assert written[0].stat().st_size > 0, f"{arg} returned true and wrote nothing"
+        assert written[0].name == (f"x{arg}.dat.zip" if arg == "zip" else f"x{arg}.dat")
         return
     ij_name = file_saver._OTHER_FORMATS[method][0]
     with pytest.raises(NotTranscribed, match=re.escape(ij_name)):
@@ -410,13 +461,13 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     would satisfy the set equality and not the count.
     """
     assert len(writer.ARGUMENTS) == 11
-    assert len(writer.MENU_GAPS) == 4 and len(writer.MENU_ROWS) == 7
+    assert len(writer.MENU_GAPS) == 3 and len(writer.MENU_ROWS) == 8
     assert set(writer.MENU_GAPS) == {writer.LABELS[a] for a in writer.PATH_ARMS}
     assert set(writer.MENU_ROWS) == {writer.LABELS[a] for a in writer.BUILT_ARMS} | {
         writer.LABELS["tiff"]}
     assert set(writer.MENU_GAPS) | set(writer.MENU_ROWS) == set(writer.LABELS.values())
     assert not set(writer.MENU_GAPS) & set(writer.MENU_ROWS)
-    assert len(set(writer.MENU_GAPS.values())) == 4, "four distinct sentences"
+    assert len(set(writer.MENU_GAPS.values())) == 3, "three distinct sentences"
     named = set()
     for label, sentence in writer.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] is sentence
@@ -438,14 +489,24 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     # name was too coarse. `png`/`jpeg` stop at the same *statement*, which is a sign the name
     # is right and the two rows really are one mechanism's. A pin that could not tell those
     # apart would have read #494 as progress and this as a regression.
-    assert len(named) == 3 < len(writer.MENU_GAPS)
+    #
+    # **And [#546](https://github.com/aseeber/PyFiji/issues/546) built `zip`, which leaves
+    # three rows on two names and the collision still the whole of the difference.** The row
+    # that left was the one with a name of its own, so the ratio moved from four-on-three to
+    # three-on-two and the *shape* — one mechanism answering two labels — did not. That is
+    # what makes this an inequality rather than a pair of numerals: `len(named)` is the number
+    # of things that would have to be paid, and it has never once been the number of rows.
+    assert len(named) == 2 < len(writer.MENU_GAPS)
     assert (cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["png"]])
             == cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["jpeg"]]))
+    assert "zip" not in writer.PATH_ARMS, (
+        "ZIP... runs since #546; a name back in this table would mean the container "
+        "stopped being written, not that the queue grew")
     assert not {n for n in named if "ImageWriter" in n}, (
         "ij.io.ImageWriter was transcribed whole by #89; no row waits on it")
 
 
-def test_four_sentences_lead_with_the_encoder_and_the_seven_rows_have_none_at_all():
+def test_three_sentences_lead_with_the_encoder_and_the_eight_rows_have_none_at_all():
     """The tail used to carry the second gap; #482 made the second gap the whole sentence.
 
     Until then each value read *"ij.io.SaveDialog, which FileSaver.saveAsX … before <the
@@ -475,7 +536,7 @@ def test_four_sentences_lead_with_the_encoder_and_the_seven_rows_have_none_at_al
         assert sentence.startswith(name), arg
         assert cs.mechanism_named(sentence) == name, arg
         assert " " in sentence
-    assert len(writer.PATH_ARMS) == 4
+    assert len(writer.PATH_ARMS) == 3
     assert not set(writer.PATH_ARMS) & set(writer.BUILT_ARMS)
     assert "tiff" not in writer.PATH_ARMS and "tiff" not in writer.BUILT_ARMS
 
@@ -498,11 +559,12 @@ def test_four_sentences_lead_with_the_encoder_and_the_seven_rows_have_none_at_al
         "the table held exactly one bare mechanism value and it was this row's")
 
 
-def test_the_eleven_rows_are_the_submenus_eleven_and_seven_of_them_run():
+def test_the_eleven_rows_are_the_submenus_eleven_and_eight_of_them_run():
     """`command_survey`'s own view of the submenu, and the bucket every one of them is in.
 
-    **One ran until [#494](https://github.com/aseeber/PyFiji/issues/494); seven do now.**
-    `is_built` is asked of every one of the seven rather than of `Tiff...` alone, because
+    **One ran until [#494](https://github.com/aseeber/PyFiji/issues/494); seven did until
+    [#546](https://github.com/aseeber/PyFiji/issues/546); eight do now.**
+    `is_built` is asked of every one of the eight rather than of `Tiff...` alone, because
     that is the predicate the partition's `runs` bucket is computed from and it is the only
     thing here that could tell a registered label from a running one.
     """
@@ -513,7 +575,7 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_seven_of_them_run():
     assert len(ours) == 11
     assert {r["label"] for r in ours} == set(writer.LABELS.values())
     assert writer.MENU_COMMAND is writer.Writer
-    assert len(writer.BUILT_LABELS) == 7
+    assert len(writer.BUILT_LABELS) == 8
     assert set(writer.BUILT_LABELS) == set(writer.MENU_ROWS)
     for label in writer.BUILT_LABELS:
         factory, argument = executer.COMMANDS[label]

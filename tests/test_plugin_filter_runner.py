@@ -720,7 +720,14 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # tables holds the label. Unlike `Properties...`, the thing that moved it was not a
     # widget this module could have built — it was a **measurement**, one `jjs` run that put
     # a `java.awt.Scrollbar` in `docs/wayfinder/awt-peer-metrics.tsv` for the first time.
-    assert len(filters) == 92
+    #
+    # **92 -> 93 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, and
+    # `ZIP...` is the entry above's shape a third time with the measurement one step
+    # further out: `ij.plugin.filter.Writer` has been transcribed whole since #449 and
+    # its `setup` has returned the real flag word for every one of the eleven arms all
+    # along, so what moved the label between `executer`'s two tables was six archives
+    # Fiji's own JVM wrote. A class can gain a row here without gaining a line.
+    assert len(filters) == 93
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. `image_math`'s and `rank_filters`' tables are the two #545

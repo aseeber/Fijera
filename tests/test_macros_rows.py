@@ -1168,7 +1168,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # *command* runs — so a whole new `ij.gui` module is a denominator-only arrival. The entry
     # above is the interesting case (a module already in the denominator joining the numerator
     # when its row ran); this is the dull one, and the pair is what the ratio is for.
-    assert (recorder_hits, total) == (66, 272)
+    # **66 of 273 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, the same
+    # denominator-only arrival from a module that could not have joined the numerator *in
+    # principle*: `ij1/zip_output_stream.py` stands in for a JDK type, and the `Recorder` is
+    # ij1's. #548's new module had a `Recorder`-free ij1 class behind it and this one has no
+    # ij1 class at all, so the ratio's denominator is now measurably not a count of ij1
+    # classes — which nothing had said about it before.
+    assert (recorder_hits, total) == (66, 273)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
