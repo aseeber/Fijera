@@ -2632,9 +2632,24 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: absence than the whole-body refusal it replaced, and three narrow ones in place of one wide
 #: one is the trade #545's fifth-way entry described from the other side. `WHOLE_BODY_REFUSALS`
 #: holds at 88 and is the pin that says so — none of the three arrivals is a whole body.
-MODULES = 273               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 306         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
+#: [#547](https://github.com/aseeber/PyFiji/issues/547) is `+1, -1, -1`, which is **#548's
+#: `+1, -2, -2` at one def instead of two** and the simplest shape this trio can take: one
+#: whole-body refusal became a transcription, so the two refusal pins lose the **same single
+#: def** and the module count rises for the file the landing added. #548's two defs were two
+#: methods in two files; here `sync_windows.SyncWindows.run` is both falls by itself, and the
+#: new module — `ui/sync_windows.py` — contains no `raise NotTranscribed` at all, so nothing
+#: arrives at either refusal pin to offset the departure.
+#:
+#: **`MODULES` moves by the route #535 and #537 already recorded and nothing is new about
+#: it**, which is worth an entry only because it is the first repeat: ADR 0009 forbids `ij1/`
+#: to import Qt, so a `PlugInFrame` subclass body is one object in ij1 and two files here, and
+#: the `ij1/` half of this one already existed as a refusal module. So the landing's only new
+#: file is the widget. Ten entries in, the reading has not changed since #538 fixed it: this
+#: number counts **files**, and where a transcription goes is decided by where ij1 keeps the
+#: state and by what ADR 0009 will let a layer import.
+MODULES = 274               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 305         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 87    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

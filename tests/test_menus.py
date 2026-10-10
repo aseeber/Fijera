@@ -3488,14 +3488,21 @@ HYPERSTACK_ROWS_317_RUN = (len(hyper_stack_converter.MENU_ROWS)
 ANALYZE_TOOLS_ROWS_329 = (len(fitter.MENU_GAPS)
                           + len(getattr(roi_manager, "MENU_ROWS", {}))
                           + len(getattr(roi_manager, "MENU_GAPS", {}))
-                          + len(sync_windows.MENU_GAPS))
+                          + len(getattr(sync_windows, "MENU_ROWS", {}))
+                          + len(getattr(sync_windows, "MENU_GAPS", {})))
 
 #: The one of those three that runs, spelled as the same `len()` so that a label moving into
 #: or out of a gap changes this and not `ANALYZE_TOOLS_ROWS_329` — `HYPERSTACK_ROWS_317_RUN`'s
 #: arrangement, arriving on this term with #537. It is the eleventh `_RUN` constant and the
 #: first on a submenu term that had none at all, which is why `counted["runs"]` moves here
 #: for the first time since #329 wrote the term.
-ANALYZE_TOOLS_ROWS_329_RUN = len(getattr(roi_manager, "MENU_ROWS", {}))
+#: **[#547](https://github.com/aseeber/PyFiji/issues/547) adds the second addend**, and the
+#: pair above is #331's arrangement paying out for the second time on this one term: the
+#: `sync_windows` line moved from a bare `MENU_GAPS` to the `getattr` pair in the same commit
+#: and `ANALYZE_TOOLS_ROWS_329` did not change value. Two of this submenu's three rows now run
+#: and the `NotBuilt` subtraction has still never had to move.
+ANALYZE_TOOLS_ROWS_329_RUN = (len(getattr(roi_manager, "MENU_ROWS", {}))
+                              + len(getattr(sync_windows, "MENU_ROWS", {})))
 
 #: `Plugins ▸ Macros`' three remaining rows,
 #: [#320](https://github.com/aseeber/PyFiji/issues/320) — the **tenth** submenu term. Three
@@ -9086,7 +9093,25 @@ BACKLOG_GROUPS = 37
 #: complement of #549, where a one-row class emptied its class key and the submenu key
 #: survived. A ticket count is a count of **keys**, and a landing moves it only when it takes
 #: the last row of one.
-BACKLOG_ROWS = 105
+#: **105 -> 104 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and
+#: `BACKLOG_GROUPS` holds at 37 for a **seventh** consecutive landing — by the **first
+#: repeated route** in the seven. The key is `('Analyze > Tools', 'invariant')`, it held
+#: two rows and now holds one, `Curve Fitting...`; #549 held the pin the same way, on the
+#: *other* key of the same submenu (`specimen-dependent`, left holding `Calibration
+#: Bar...`). So this submenu has now paid the two-deep-key route twice, once per tier,
+#: and both of its keys are one row from emptying. Derived rather than inferred:
+#: `backlog_groups` answers `['Curve Fitting...']` for that key after the landing.
+#:
+#: `TICKETS` holds at 37 on both spellings (20 by class, 17 by submenu), and **neither
+#: scheme moves, which is a third answer beside #549's and #546's.** #549 was a one-row
+#: class whose class key emptied while the submenu key survived; #546 was a three-row
+#: class that survived under both. This row's class backs one backlog row, so `tickets()`
+#: never keyed it by class at all — it was inside `('submenu', 'Analyze > Tools',
+#: 'invariant')` together with `Curve Fitting...`, which survives it. A one-row class can
+#: therefore leave without either census noticing, which is the case the two rival rules
+#: agree on for a reason neither of them is about. They have still not separated since
+#: #508.
+BACKLOG_ROWS = 104
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

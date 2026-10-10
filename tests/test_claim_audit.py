@@ -1816,6 +1816,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # #406 states it and does not do it, which is why this entry is a paragraph and not
             # a name: a residue member nobody wrote down a reason for is indistinguishable from
             # one nobody noticed.
+            #
+            # **Six is three now, and the member survives, which is the whole of what this
+            # entry is for.** #537 freed `ROI Manager...`, #535 freed `Commands...` and
+            # [#547](https://github.com/aseeber/PyFiji/issues/547) freed
+            # `Synchronize Windows`; the three that remain are `Curve Fitting...`,
+            # `Monitor Memory...` and `Record...`. A residue member is kept alive by **any**
+            # live sentence naming the class, so halving the census moves nothing in the
+            # frozenset — and the re-pointing #406 declared and did not do has now been
+            # overtaken for half of its own population by the rows simply landing. Three edits
+            # left rather than six, and the blast radius #406 priced has shrunk with it:
+            # `test_command_registry.py`'s `sources` set has already lost `RoiManager.java`
+            # and `SyncWindows.java` to the same route.
             "ij.plugin.frame." + "Plug" + "InFrame",
             # **#499's one, and it is the paragraph above happening a second time to the
             # sibling class.** `ui/plug_in_dialog.PlugInDialog` is now transcribed and **five**

@@ -1342,7 +1342,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # by a private helper the landing introduced while the method a user clicks stands still,
     # and `built` holds at 769. Three answers become four: somebody else's method, nobody's,
     # the ticket's own, and a new `def` that is not a row's at all.
-    assert census["refuses"] == 802, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **802 -> 803 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and it is
+    # the fourth answer's *second* specimen rather than a fifth: the method that moved is
+    # `StackWindow._sync_windows`, a new `def` that is not a row's — a **publisher**,
+    # thirteen statements transcribing `StackWindow.java:149-166`, which resolves by bare
+    # method name into the common pool of 289 refusals exactly as every other method in
+    # `ui/stack_window.py` does. The ticket's own method does **not** move:
+    # `SyncWindows.run` reads `refuses` on both sides of the commit, before because its
+    # whole body was a `raise` and after because `window_manager.to_front` resolves by
+    # bare name into the same pool. So a row can start running, lose its whole-body
+    # refusal, and leave this census reading the same verdict for it — which is #546's
+    # `FileSaver.save_as_zip` finding with the reason inverted: there the method stayed
+    # `refuses` because the transcription kept one `raise`, here because the transcription
+    # has no `raise` and calls something that does.
+    assert census["refuses"] == 803, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1525,6 +1538,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `-1` is asserted above, and the two are one method: `GenericDialog.add_slider`. The
     # sentence directly above ends *"in neither case was the moved method the one the ticket
     # was about"* — #545 is the case where it is, and it is the first in three.
+    # **769 unmoved at [#547](https://github.com/aseeber/PyFiji/issues/547)**, on a commit
+    # that makes a row run, adds a module and deletes a whole-body refusal. `refuses`
+    # moves and this does not, which is the clearest statement this pair has yet made of
+    # what it reads: a static walk's verdict, not a click's.
     assert census["built"] == 769, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "

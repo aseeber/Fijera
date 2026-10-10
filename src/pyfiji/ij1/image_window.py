@@ -599,6 +599,22 @@ def show_slice(imp, n):
     `swin.showSlice` (`Animator.java:208`). Returns True when the slice moved, which
     ij1 does not — nothing in ij1 asks, and the loop here does not either; it is for
     tests, which would otherwise have to infer a beep.
+
+    **`:221`'s `SyncWindows.setZ(this, index)` is not transcribed, and the reason is the
+    collapse rather than the absence.** `ij.plugin.frame.SyncWindows` is built as of
+    [#547](https://github.com/aseeber/PyFiji/issues/547) and this is one of its three
+    publishers in the 1.54p tree — but the broadcast belongs to `showSlice` (`:218-223`) and
+    not to the private `setSlice` (`:320-326`), and this function is both. A selector drag
+    reaches here through `ui/stack_window.StackWindow._selector_moved`, which is where ij1
+    reaches `syncWindows(source)` with the **selector's** value; broadcasting the flat index
+    from here as well would hand every synced window a second, different position on the same
+    drag, and for a hyperstack the two numbers are not equal.
+
+    So the publisher this function carries for ij1 — `ij1/animator.py`'s loop, which stands
+    exactly where `Animator.java:208` stands — does **not** broadcast, and an animation on a
+    ticked window moves that window alone. Declared rather than smoothed: prising the two
+    halves apart is what would fix it, and that is a change to this function's callers rather
+    than to this line.
     """
     from pyfiji.ij1.ij import IJ
 

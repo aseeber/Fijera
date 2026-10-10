@@ -457,6 +457,45 @@ def _no_leaked_roi_manager_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_sync_windows_door():
+    """Shut `ij.plugin.frame.SyncWindows`' door after every test
+    ([#547](https://github.com/aseeber/PyFiji/issues/547)).
+
+    `_no_leaked_roi_manager_door`'s two hazards one row down the same submenu, and a **third
+    this family has not had before**:
+
+    * `show_listener` is the door `Analyze ▸ Tools ▸ Synchronize Windows` comes through. A
+      leaked one opens a real Qt window off a command thread, which is this family's standing
+      reason.
+    * `instance` is `SyncWindows.java:81`'s static, and it is read from outside the row:
+      `ui/stack_window.StackWindow._sync_windows` asks `get_instance()` on **every selector
+      drag in the application**, exactly as `StackWindow.java:150` does. So a leaked instance
+      does not merely make this row quiet — it makes every later test that moves a slice
+      broadcast into a window that is gone, and `get_image_from_vector` would be walking a
+      stale `vwins` while it did.
+    * `location` is `:82`'s second static and is the new one. It is a `java.awt.Point` rather
+      than a preference (`ij1/sync_windows.py` carries the reading), so a test that closed a
+      window would pin every later window of this class to wherever that one was —
+      `tests/test_frame_commands.py:62-66` named the same hazard for `channels.location`, and
+      this is the first time a `_no_leaked_*` fixture has had to clear one.
+
+    Written in the same commit as the window, which is #482's rule. The door first and the
+    statics after, which is `_no_leaked_text_window_door`'s order and its reason: nothing
+    should be able to open a window between the statements.
+
+    The two listener registries this window subscribes to (`:111-112`) are **not** cleared
+    here: `_no_leaked_event_listeners` below already empties both, and a second clearer would
+    make the first one's failure invisible.
+    """
+    from pyfiji.ij1 import sync_windows
+
+    yield
+    sync_windows.show_listener = None
+    sync_windows.instance = None
+    sync_windows.location = None
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_toolbar_door():
     """Shut `ij.gui.Toolbar`'s door after every test
     ([#539](https://github.com/aseeber/PyFiji/issues/539)).
@@ -491,8 +530,8 @@ def _no_leaked_event_listeners():
     """Empty ij1's four listener registries after every test
     ([#538](https://github.com/aseeber/PyFiji/issues/538)).
 
-    **The same hazard as the eight door fixtures above and a different shape**, which is why
-    it is a ninth fixture and not a line in one of them. A door is one slot: leaving it
+    **The same hazard as the door fixtures above and a different shape**, which is why
+    it is its own fixture and not a line in one of them. A door is one slot: leaving it
     installed lets a later test open a window. A registry is a *list*, and leaving an entry in
     it lets a later test be **narrated** — `Plugins ▸ Utilities ▸ Monitor Events...` subscribes
     one object to all four, and from then on every `ImagePlus.show`, every `flush`, every
@@ -504,9 +543,12 @@ def _no_leaked_event_listeners():
     `_no_leaked_toolbar_door` directly above is the first, and it got there the opposite way:
     its leak paints no window because the thing on the far side of the door is a rectangle.
     This one's leak paints no window because the thing on the far side is a **log line**.
-    Seven doors in this family exist to stop a window opening; the last two exist to stop a
+    The doors in this family exist to stop a window opening; the last two exist to stop a
     later test reading a different answer, and that is a different fixture family wearing the
-    same name. The four are
+    same name. **`_no_leaked_sync_windows_door` directly above is the first entry that is
+    both** — its `show_listener` opens a window and its `instance` is read by every selector
+    drag in the application, so a leak there narrates later tests the way a leaked registry
+    entry does. The four are
     cleared rather than reset to a fresh object for `ij1/image_plus.clipboard`'s reason:
     `image_plus._listeners` and `roi._listeners` are module globals that other modules read
     through the module, so rebinding the name here would leave a live caller holding the old

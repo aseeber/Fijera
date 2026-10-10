@@ -871,7 +871,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # `ij.plugin.frame.PlugInFrame`'s `Commands...`. Both groups go 5 -> 4, so the uneven
     # spread this entry has recorded since #495 is evening out from the top rather than the
     # bottom. Still the largest by a distance, seventeen against `ij.macro.Interpreter`'s seven.
-    assert by_mechanism["a non-image top-level window"] == 17
+    # **17 -> 16 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, the entry's
+    # seventh fall and the **third** in a row out of `ij.plugin.frame.PlugInFrame`'s group
+    # (#537, #535, #547), 4 -> 3. Still the largest by a distance, sixteen against `ij.macro.Interpreter`'s
+    # seven, and the distance has not narrowed in seven falls because every one of them
+    # took a label this entry could spare: what is left is eight window classes, and
+    # fifteen of the sixteen are waiting on a class rather than on a body.
+    assert by_mechanism["a non-image top-level window"] == 16
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
