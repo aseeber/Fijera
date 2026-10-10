@@ -432,3 +432,37 @@ PyFiji did not have, so no transcription ratchet would have. Whoever builds the 
 seven should run both over their own group before they build, not after.
 
 `docs/wayfinder/editor-window.md` is the write-up.
+
+## Addendum, #547: the group of six is three, and the class never had to be re-pointed
+
+[#547](https://github.com/aseeber/PyFiji/issues/547) builds
+`ij.plugin.frame.SyncWindows` — the **fifth** row in this port to run on
+`ui/plug_in_frame.PlugInFrame`, after `Line Width... `, `Paste Control...`, `ROI Manager...`
+and `Commands...`.
+
+§8's bullet beginning *"Six refusal sentences now point at a class that is transcribed"* is
+what this addendum is about. It went on: *"re-pointing the six at their own class is six edits
+with a real blast radius … and it is not done here"*. It is three now, and **not one of the six was ever re-pointed**: `ROI Manager...` left with
+#537, `Commands...` with #535 and `Synchronize Windows` with #547, each because the row landed
+and the sentence went with it. `Curve Fitting...`, `Monitor Memory...` and `Record...` are what
+is left.
+
+So the work #406 priced at six edits is being paid at zero edits by the rows arriving, and the
+blast radius it priced has shrunk the same way: `test_command_registry.py`'s `sources` set has
+lost `RoiManager.java` and `SyncWindows.java` without gaining anything, because a sentence that
+leaves takes its citation with it. **A refusal that names a class rather than a statement goes
+stale the day the class lands** (#549's rule) — and the complement, which these three landings
+measure, is that a refusal naming its own class's `super(title)` is retired by building that
+class and by nothing else. It is the one shape of imprecision that fixes itself.
+
+`claim_audit`'s residue keeps `ij.plugin.frame.PlugInFrame` through all three, because a
+residue member is held alive by **any** live sentence naming the class. Halving the census
+moves nothing in that frozenset, which is the difference between a census and a set and is why
+`tests/test_claim_audit.py` carries both.
+
+**#406's own prediction, re-read a fourth time.** It said the entry *"will fall in groups of 8,
+6, 3, 2, 2, 2 and 1"*. The `PlugInFrame` group has now fallen by **one, three times running** —
+#537, #535 and #547 — and the three bodies were 2,987, 192 and 1,208 lines of Java. So the
+prediction's error is settled: it assumed a window *class* would be paid at once, and the group
+is coming off one subclass **body** at a time, at a rate that has nothing to do with how large
+the body is. `tests/test_paste_controller.py` is where that census lives and it reads 3 now.

@@ -565,7 +565,16 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # class"* is satisfied here, and it would not have caught this: the sentence pointed at
     # the right class and the wrong statement, which is a defect of exactly the size this
     # assertion cannot see.
-    assert per_name[MECHANISM] == 17
+    # **17 -> 16 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, the entry's
+    # seventh fall and the **third consecutive** one that builds no window class and no
+    # window class's file — `Synchronize Windows` is a `PlugInFrame` subclass body written
+    # on the frame #406 landed, exactly as #535's two were. What this one adds to that
+    # entry is the size: the body is 1,208 lines, the largest of the three, and the entry
+    # falls by the same one a four-line body would have cost it. So #406's rule — *a fall
+    # of a different size means a sentence was pointing at the wrong class* — is
+    # satisfied, and the thing it still cannot see is how much work a correct sentence
+    # was standing in front of.
+    assert per_name[MECHANISM] == 16
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -649,7 +658,14 @@ WINDOW_CLASSES = (
     # named a **second subsystem**. The rule counts clauses; what predicts a fall is what the
     # clause is made of. Stated here rather than rewritten into the rule, because the next
     # landing is the test of it and a rule amended on its own evidence cannot be.
-    ("ij.plugin.frame." + "PlugInFrame", 4),
+    # **4 -> 3 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and this group
+    # has now fallen on three consecutive landings that built no window class at all —
+    # #537, #535 and this one. By #406 the frame existed; everything since has been
+    # bodies, which is the claim `WINDOW_CLASSES` was written to make and the third
+    # consecutive reading of it. `Synchronize Windows`' body was 1,208 lines and the
+    # largest of the three, and what it actually cost was a list, eight widgets and two
+    # subscriptions.
+    ("ij.plugin.frame." + "PlugInFrame", 3),
     # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
     # group here that has ever grown by a label *arriving from another group in this same
     # table*. `Startup Macros...` is a fourth label under ij1-patcher's editor hook, reached at
@@ -858,11 +874,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # groups by one each. That is the first time either group has fallen on a commit that
     # built no window class, and the reason is the one `WINDOW_CLASSES` records: by #537 the
     # classes under this entry existed and what was left was bodies.
-    assert len(still) == 17
+    assert len(still) == 16
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
     assert "Channels Tool..." not in still, "#535"
+    assert "Synchronize Windows" not in still, "#547"
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
     # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
@@ -919,10 +936,13 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # first to take a label out of `PlugInFrame`'s own group since that class was built.
     # 17 labels, 17 memberships -- the partition holds a third landing, and #535 is the first
     # to take a label out of **both** sibling groups on one commit.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 17
-    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 4, (
-        "the frame this ticket built answered six of the entry until #537 and #535 built two "
-        "of their contents -- #406's body said most")
+    # 16 labels, 16 memberships -- the partition holds a fourth landing, and #547 is the
+    # first to take a label out of `PlugInFrame`'s group while leaving every sibling
+    # group flat, which is what a one-row ticket looks like in this table.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 16
+    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 3, (
+        "the frame this ticket built answered six of the entry until #537, #535 and #547 "
+        "built three of their contents -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 4, (
         "and the largest group is now a three-way tie at four -- `PlugInFrame`'s, "
         "`PlugInDialog`'s and Fiji's Script Editor's, the first of which the two siblings "

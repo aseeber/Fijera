@@ -17,7 +17,7 @@ from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (channels, color_picker, command_finder, editor, executer,
                         frame_commands, gui, image_canvas, image_plus, imagej,
                         line_width_adjuster, macro_installer, menus, paste_controller,
-                        roi_manager, text_window)
+                        roi_manager, sync_windows, text_window)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -382,6 +382,11 @@ class MainWindow(QWidget):
         # here that adds a window without adding a kind of window.
         channels.show_listener = self._open_channels
         frame_commands.show_listener = self._open_frame_commands
+        # The fifteenth seam, #547's, and again no new window class — the fifth
+        # `ui/plug_in_frame.PlugInFrame` through the same slot. What it does add is the first
+        # window here that subscribes to a listener registry from its own constructor, which
+        # costs this method nothing: the window registers itself.
+        sync_windows.show_listener = self._open_sync_windows
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1423,6 +1428,25 @@ class MainWindow(QWidget):
 
         return self._open_plug_in_frame(
             lambda parent: CommandsWindow(entries, parent))
+
+    def _open_sync_windows(self):
+        """`sync_windows.show_listener` — `Analyze ▸ Tools ▸ Synchronize Windows`.
+
+        The **seventh** window class through `Marshal.plug_in_frame` and the fifth that is a
+        `ui/plug_in_frame.PlugInFrame`. No arguments, because `SyncWindows.java:109`'s
+        `updateWindowList()` reads the open images out of `WindowManager` itself — the
+        opposite of `_open_frame_commands`, where the list is a preference the `ij1/` half has
+        to parse before any widget exists.
+
+        **The first through this slot that subscribes to a registry from its constructor**,
+        and it subscribes to two (`:111-112`). Nothing here has to know: the window registers
+        itself, as `CommandsWindow` does, so the slot stays what it was.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.sync_windows import SyncWindowsWindow
+
+        return self._open_plug_in_frame(SyncWindowsWindow)
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

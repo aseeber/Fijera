@@ -1683,7 +1683,17 @@ POPULATION_FLOOR = 412
 #: of prose in this tree written to be read aloud. The fix was *"both refuse by name"*, and
 #: the derivation that caught it was a set difference against a stashed clean tree rather
 #: than the count.
-ROW_EXPOSURE = 181
+#: [#547](https://github.com/aseeber/PyFiji/issues/547) is `+1` and it is the plain form of
+#: this pin's own definition: `ij1/sync_windows.py` keeps its `NOT`-marked block — the cursor
+#: half is still absent — while its row moves out of `MECHANISM_GAPS`, so the module goes on
+#: naming an absence and stops declaring one. That is the sixth landing in seven to raise this
+#: pin by its own row, and the first where the module's block survived the landing **unchanged
+#: in subject**: #526 through #540 each rewrote what was absent, #546 and #548 took their
+#: modules out of the corpus altogether, and here the absent thing is the same registry it was
+#: before the window landed. Derived as a set difference rather than off the count, which is
+#: #545's correction: `"Synchronize Windows" in exposure()["undeclared"]` is the one row, and
+#: `ui/sync_windows.py` joins the corpus's file list with **no** marker and no row at all.
+ROW_EXPOSURE = 182
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

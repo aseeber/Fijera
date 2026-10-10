@@ -334,3 +334,95 @@ twenty-four `More »` items into the six that are a method of this class and the
 are not, and `_RUN_COMMAND_LADDER` is twenty-two of the thirty verbs `runCommand(String)`
 takes. A reader counting what this window cannot do counts three dicts; `tests/test_roi_manager.py`
 derives every one of those figures rather than restating it.
+
+## 10. `Synchronize Windows` runs, and the cursor half is not the half that was gated
+
+[#547](https://github.com/aseeber/PyFiji/issues/547). The second of the three, and it needed
+nothing this submenu did not already have: #406 built `ij.plugin.frame.PlugInFrame`, #538
+built `ImagePlus.addImageListener` and `Executer.addCommandListener` with their emitters, and
+what was left between the click and the window was a list, eight widgets and two
+subscriptions. `src/pyfiji/ij1/sync_windows.py` is the model and the door,
+`src/pyfiji/ui/sync_windows.py` is the window, and `tests/test_sync_windows.py` is the oracle.
+
+| | before | after |
+| --- | --- | --- |
+| rows of this submenu's three that run | 1 of 3 | **2 of 3** |
+| new mechanism names | — | **0** |
+| mechanism queue, labels | 64 | **63**; `a non-image top-level window` 17 → **16** |
+| `MECHANISM_NAMES` | 31 | **31** |
+| backlog rows / groups / tickets | 105 / 37 / 37 | **104** / 37 / 37 |
+| `port_barrier` pins | 273 / 306 / 88 | **274** / **305** / **87** — #548's `+1, -2, -2` at one def |
+| barrier census, built / refuses | 769 / 802 | 769 / **803** |
+| `silent_arms.ROW_EXPOSURE` | 181 | **182** |
+| `mechanism-reach.tsv` | 31 × 6 | **31 × 6, byte-identical** |
+| purpose-built references taken | — | **0** |
+| committed cells asserted | — | **1** — `command-effects.tsv:373`, both specimens |
+
+**§5's reading is the one that needed sharpening and it was right about the wrong thing.**
+That section recorded this window's `static Point` as *within one session*, between `Fitter`'s
+nowhere and `RoiManager`'s `IJ_Prefs.txt`. True, and incomplete: `SyncWindows.java:105-108` is
+
+    if (location==null) location = getLocation();
+    else                setLocation(location);
+
+with **no `GUI.centerOnImageJScreen` in either arm**, where `Channels.java:124-128` — the same
+two-arm `static Point` shape, built at #535 — centres in its null arm. So this is the one
+window in `Analyze ▸ Tools` that never centres: it opens wherever the window manager put it
+and returns there for the rest of the session. Two code shapes a line apart, differing by a
+whole behaviour, and §5's table has no column for it.
+
+### What the row does, and what it owes
+
+Six checkboxes, two buttons and a multi-select list of the open images (`:634-755`). Ticking
+two stacks and dragging one's z selector moves the other, which is the row's whole point and
+needs no mouse event: `ui/stack_window.StackWindow._sync_windows` is
+`StackWindow.java:149-166`, the **only** publisher `SyncWindows` has in the 1.54p tree —
+`grep -rn "SyncWindows" ij/` outside its own file answers with `StackWindow.java` and nothing
+else — and `ui/stack_window.py:42-43` had named that publisher as its own gap since #36.
+`imageOpened`/`imageClosed` rebuild the list off #538's registry, and `commandExecuting`
+broadcasts `In [+]` and `Out [-]` to the other ticked canvases.
+
+**The cursor half is declared absent and the measurement is why.** Seven mouse methods
+(`:225-542`) sit behind two statements, `addWindows`' `addMouseMotionListener` /
+`addMouseListener` at `:830-831`, and `ij1/sync_windows.MOUSE_SYNC_ABSENT` names that registry
+rather than the seven methods. Three things are missing and only one of them is a mechanism:
+
+1. `ij.gui.ImageCanvas` has no mouse registry here — `ui/canvas.py` handles its own press,
+   move, release and leave and offers nothing a third party can join.
+2. `roi.Roi` has no `is_cursor` and no `non_scalable` field, which `setCursor` (`:902-924`)
+   sets on the cross-hair it adds to each synced image's overlay.
+3. **`ui/canvas.py` paints no overlay at all** — `grep -n overlay src/pyfiji/ui/canvas.py`
+   answers with nothing, which #549 recorded from `Grid...`'s end.
+
+So building the registry would produce a cross-hair nobody could see, which is the measured
+argument for refusing by a sharper name rather than building it. It buys **no vocabulary**:
+#535's rule is that a mechanism name is bought by a label, the row runs, and no label rests on
+it. What counts it instead is `silent_arms`, whose `ROW_EXPOSURE` rises by one for exactly
+this reason — the module goes on naming an absence and stops declaring one.
+
+### Three methods of this class have no caller, in ij1
+
+`boundingRect` (`:761-779`), `getImageTitleFromVector` (`:945-957`) and `getIndexOfImage`
+(`:962-976`) each appear exactly once in the whole pinned tree, at their own declaration. So
+`RSZ`, `SZ` and `SCALE` — the three constants ij1 comments *"could be changed to tune
+performance"* — are read only inside a method nothing calls, and `SyncWindows` grew an API for
+a plugin that was never written. All three are transcribed and
+`tests/test_sync_windows.py` re-greps the tree rather than restating it.
+
+### The census reads `refuses` for a method whose row runs
+
+`port_barrier`'s barrier census moves `built` by **zero** and `refuses` by **+1**, and the
+method that moved is not the ticket's: `StackWindow._sync_windows`, a new publisher, resolves
+by bare method name into the common pool of 289 refusals exactly as its neighbours do.
+`SyncWindows.run` reads `refuses` on **both sides** of the commit — before because its whole
+body was a `raise`, after because `window_manager.to_front` resolves the same way. #546's
+`FileSaver.save_as_zip` is the same verdict reached by the opposite route (a transcription that
+kept one `raise`), and the pair is the clearest statement available that this census reads what
+a static walk can clear and not what a click can do.
+
+`docs/wayfinder/mechanism-reach.tsv` is **byte-identical** across the landing, 31 × 6 with not
+one cell moved and `git diff --numstat` reading `0 0`. The two causes meet: the entry this row
+leaves keeps sixteen other labels so no `SITES` key retires, and `sealed` — the one reading a
+landing normally moves — is taken off the barrier census, where this row's method did not move
+either. So the asset's answer to *what does PyFiji still not reach* is unchanged by a row that
+now runs, which is that table saying out loud what it measures.

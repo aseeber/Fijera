@@ -124,6 +124,18 @@ class ImageWindow(QWidget):
         """
         return self.canvas.state
 
+    def get_image_plus(self):
+        """`ImageWindow.getImagePlus`, ImageWindow.java:468-470 — `return imp`.
+
+        One caller and it arrived with [#547](https://github.com/aseeber/PyFiji/issues/547):
+        `ij1/sync_windows.synced` asks a window which image it is showing, because the three
+        statics `SyncWindows.setC/setZ/setT` are handed an `ImageWindow` and the vector they
+        test against holds image **ids**. `self.imp` is the same field under a different name
+        and is read directly by eight methods of this class; this is the name ij1 gives a
+        caller standing outside.
+        """
+        return self.imp                                            # ImageWindow.java:469
+
     def bounds(self):
         """`java.awt.Window.getBounds()` — **derived, and never `self.geometry()`**.
 

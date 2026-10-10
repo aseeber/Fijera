@@ -289,9 +289,17 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # signature holds for a **sixth** departure: every label that arrived at a `super(` has
     # left at one, and every label that arrived without one has left without one. Six for six
     # across five tickets, and this is the first ticket to contribute two on the same side.
-    assert len(on_entry) == 17
+    # **17 -> 16 and 8 -> 7 with [#547](https://github.com/aseeber/PyFiji/issues/547)**,
+    # and the departure is an `at_super` member for the **seventh** time out of seven:
+    # `super(s)` at `SyncWindows.java:92`. The ratio tightens once more, 17/8 to 16/7, and
+    # the signature now has a reading the six before it could not give — three
+    # consecutive landings have taken an `at_super` label, and all three were bodies
+    # under a frame class built at #406, so what the `super(` half of this entry measures
+    # is *rows whose class is a window PyFiji can already make* rather than rows waiting
+    # on a window at all. Seven for seven across six tickets.
+    assert len(on_entry) == 16
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 8
+    assert len(at_super) == 7
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -1174,7 +1182,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # ij1's. #548's new module had a `Recorder`-free ij1 class behind it and this one has no
     # ij1 class at all, so the ratio's denominator is now measurably not a count of ij1
     # classes — which nothing had said about it before.
-    assert (recorder_hits, total) == (66, 273)
+    # **`total` 273 -> 274 with [#547](https://github.com/aseeber/PyFiji/issues/547)**,
+    # a denominator-only arrival for the third consecutive landing and from a fourth
+    # direction: `src/pyfiji/ui/sync_windows.py` is a **widget**. #546's entry above says
+    # the denominator is measurably not a count of ij1 classes; this one says it is not a
+    # count of transcriptions either. `recorder_hits` holds at 66 because `ui/` has never
+    # named the `Recorder` and the one statement of `SyncWindows.java` that would
+    # (`PlugInFrame.java:33-34`'s `Recorder.record("run", "Close")`) is already a named
+    # absence in `ui/plug_in_frame.py`, inherited rather than restated.
+    assert (recorder_hits, total) == (66, 274)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

@@ -1066,7 +1066,19 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # cell is not an ungradeable one either, which is a second reading this ledger had
     # no case of: every earlier member is unanswerable because no serialiser could emit
     # the key, and this one is unanswerable for the same reason and answered anyway.
-    assert len(unanswerable) == 100, "built rows with an unanswerable key in their cell"
+    # **100 -> 101 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and the
+    # arrival is `Synchronize Windows` — a window row whose **only** unanswerable key is
+    # `wins`, which is #535's pair exactly and the seventh time this ledger's split has
+    # held with no new *kind* of key. What it adds to the #538 entry above is that entry's
+    # own argument at a larger size: the cell is `wins=Results|Synchronize Windows` and
+    # nothing else, so a class that opened an empty frame with the right title would
+    # reproduce it whole — and what distinguishes the row from that stub is a broadcast no
+    # cell has a key for, because `command_survey.snapshot` records **one** image's state
+    # and this row's behaviour is a relation between two. `tests/test_sync_windows.py`
+    # grades it against `SyncWindows.java:153-214` read beside `StackWindow.java:149-166`,
+    # which is weaker than a reference and is the strongest thing there is here.
+    # An unanswerable cell is not an unevidenced row, for the ninth time.
+    assert len(unanswerable) == 101, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1352,6 +1364,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # seventeenth reading.
                              "Statistics",
                              "Straighten...", "Summarize",
+                             # **#547's one**, and it is the blindest cell on this list: a
+                             # single `wins=` term and no second key at all, which is
+                             # `Channels Tool...`' shape two hundred lines above without even
+                             # the `log=none`. See the ledger beside the count for why the
+                             # row is nonetheless over-determined by what the cell cannot
+                             # carry — a broadcast between two images, where `snapshot`
+                             # records one.
+                             "Synchronize Windows",
                              # #494's second — see the note at `LUT...` above. The pair is
                              # adjacent in the submenu and not in this sorted list, which is
                              # why the argument lives in one place.
@@ -1572,6 +1592,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # rule.
         "List Elements", "List Shortcuts",
         "Paste Control...", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+        # **[#547](https://github.com/aseeber/PyFiji/issues/547)'s one**, and it is the entry
+        # above read a second time: `Synchronize Windows` is a `PlugInFrame`, so the dismisser
+        # does not sight it, so `wins=` is the whole cell. What makes it worth a line beside
+        # `Commands...` is that the **work** is the opposite size — a list, eight widgets, two
+        # registry subscriptions and a broadcast between two images — and the shape is
+        # identical. So this list is keyed on which AWT superclass the reference could see and
+        # on nothing else, which the entry above measured across one ticket and this one
+        # measures across two of wildly different depth.
+        "Synchronize Windows",
         # **#516's one**, and it is the first arrival on this list whose window is a *table*
         # rather than a frame: `openTable`'s `rt.show(name)` takes `ResultsTable.show`'s
         # non-Results arm, which builds a `TextWindow` of its own, so the row's whole

@@ -1,16 +1,20 @@
 """`Analyze ▸ Tools`' three remaining rows — #329.
 
-All three refuse, by one mechanism, at one statement. Findings:
+All three refused, by one mechanism, at one statement. Two of them run now and the third
+still stops exactly where this file said it would. Findings:
 `docs/wayfinder/analyze-tools-rows.md`.
 
     Curve Fitting...       ij.plugin.frame.Fitter        NeedsMechanism
-    ROI Manager...         ij.plugin.frame.RoiManager    NeedsMechanism
-    Synchronize Windows    ij.plugin.frame.SyncWindows   NeedsMechanism
+    ROI Manager...         ij.plugin.frame.RoiManager    runs (#537)
+    Synchronize Windows    ij.plugin.frame.SyncWindows   runs (#547)
 
 WHAT A FILE OF THREE REFUSALS CAN ASSERT, AND WHAT IT CANNOT
 ===========================================================
-No row here runs, so there is no arithmetic to grade and nothing to compare against a
-precondition. Three of the six committed cells' keys are `wins` and one is `roiman`, and
+Written when no row here ran, so there is no arithmetic in it to grade and nothing compared
+against a precondition; the two rows that landed brought their own oracles
+(`tests/test_roi_manager.py`, `tests/test_sync_windows.py`) and this file kept what it was
+always for — the *reading*, and the counting argument the three rows make together.
+Three of the six committed cells' keys are `wins` and one is `roiman`, and
 `command_survey.snapshot` produces neither — so an assertion that *reproduced* a cell would be
 apparatus pretending, and every cell test below grades the committed cell's **shape** instead:
 the keys it moves, the window name it quotes, and the digest the second launch agreed on.
@@ -61,14 +65,25 @@ MANAGER = "ROI Manager..."
 SYNC = "Synchronize Windows"
 OURS = (CURVE, MANAGER, SYNC)
 
-#: The two of the three that still refuse. `ROI Manager...` **runs** as of
+#: The one of the three that still refuses. `ROI Manager...` **ran** as of
 #: [#537](https://github.com/aseeber/PyFiji/issues/537), which built
-#: `ij.plugin.frame.RoiManager`'s model and window — so this file's claim narrows from
-#: *three rows, one mechanism* to *two rows, one mechanism, and the third is the counting
-#: argument it was always making*: the entry it left is `a non-image top-level window`,
-#: and the two `Image ▸ Overlay` rows that left with it were on a different entry
-#: entirely. `tests/test_roi_manager.py` is that row's oracle.
-REFUSING = (CURVE, SYNC)
+#: `ij.plugin.frame.RoiManager`'s model and window — the entry it left is `a non-image
+#: top-level window`, and the two `Image ▸ Overlay` rows that left with it were on a
+#: different entry entirely — and `Synchronize Windows` as of
+#: [#547](https://github.com/aseeber/PyFiji/issues/547), which retired no entry at all.
+#: So this file's claim has narrowed twice, from *three rows, one mechanism* to **one
+#: row, one mechanism, and the other two are the counting argument it was always
+#: making**. `tests/test_roi_manager.py` and `tests/test_sync_windows.py` are those two
+#: rows' oracles.
+REFUSING = (CURVE,)
+
+#: The two that run, in the order they landed. #547 is the second and leaves this file's
+#: claim at *one row, one mechanism* — which is the smallest it can be and still be the
+#: counting argument it has been making since #329: what `Curve Fitting...` is short of is
+#: 328 lines of `ij.plugin.frame.Fitter` below a `super(title)` its two neighbours have both
+#: now made. `tests/test_roi_manager.py` and `tests/test_sync_windows.py` are the two rows'
+#: oracles.
+BUILT = (MANAGER, SYNC)
 
 #: `label -> (module, class, the .java file's stem)`. The classes are read back off the
 #: inventory below rather than trusted from here.
@@ -140,11 +155,13 @@ def test_all_three_rows_refuse_by_the_one_mechanism_and_none_registers_a_command
     which registers a refusal and no command*, and `COMMANDS[label][0] is NeedsMechanism` is
     the other end of it.
 
-    **Two of the three, since [#537](https://github.com/aseeber/PyFiji/issues/537)**, and
-    the third is asserted here in the mirror-image shape rather than dropped: `ROI
-    Manager...` has `MENU_ROWS`, a `MENU_COMMAND` and **no `MENU_GAPS` at all**, which is
-    what `_register_module` reads as a module with no gaps. A test that merely stopped
-    looking at it would pass on a module that had declared both.
+    **One of the three, since [#547](https://github.com/aseeber/PyFiji/issues/547)** and two
+    of them since #537, and the ones that run are asserted here in the mirror-image shape
+    rather than dropped: each has `MENU_ROWS`, a `MENU_COMMAND` and **no `MENU_GAPS` at
+    all**, which is what `_register_module` reads as a module with no gaps. A test that
+    merely stopped looking at them would pass on a module that had declared both — and
+    `_claim` would refuse the import, so the thing this half really guards is a module that
+    declared the row twice in two spellings.
     """
     for label in REFUSING:
         module, _, _ = MODULES[label]
@@ -155,12 +172,13 @@ def test_all_three_rows_refuse_by_the_one_mechanism_and_none_registers_a_command
         assert executer.MECHANISM_GAPS[label].startswith(MECHANISM), label
         assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
 
-    module, klass, _ = MODULES[MANAGER]
-    assert module.MENU_ROWS == {MANAGER: ""}
-    assert module.MENU_COMMAND is klass
-    assert not hasattr(module, "MENU_GAPS")
-    assert MANAGER not in executer.MECHANISM_GAPS
-    assert executer.is_built(executer.COMMANDS[MANAGER][0], MANAGER)
+    for label in BUILT:
+        module, klass, _ = MODULES[label]
+        assert module.MENU_ROWS == {label: ""}, label
+        assert module.MENU_COMMAND is klass, label
+        assert not hasattr(module, "MENU_GAPS"), label
+        assert label not in executer.MECHANISM_GAPS, label
+        assert executer.is_built(executer.COMMANDS[label][0], label), label
 
 
 def test_each_class_door_says_the_sentence_its_row_door_registers():
@@ -169,10 +187,11 @@ def test_each_class_door_says_the_sentence_its_row_door_registers():
     reads as a transcription. Here the `raise` is the body, so the two doors agree by
     construction rather than by two spellings kept equal.
 
-    `ROI Manager...` left this loop with #537 and `NOT_TRANSCRIBED_SENTENCE` went with it —
-    there is no sentence to keep in step once the `run` is a transcription. The
-    `_refuse`-helper half still applies to the module and is asserted below for all three,
-    because a built module acquiring one would be the same defect.
+    `ROI Manager...` left this loop with #537 and `Synchronize Windows` with #547, and each
+    took its `NOT_TRANSCRIBED_SENTENCE` with it — there is no sentence to keep in step once
+    the `run` is a transcription. The `_refuse`-helper half still applies to the module and
+    is asserted below for all three, because a built module acquiring one would be the same
+    defect.
     """
     for label in REFUSING:
         module, klass, _ = MODULES[label]
@@ -182,7 +201,8 @@ def test_each_class_door_says_the_sentence_its_row_door_registers():
     for label in OURS:
         module, _, _ = MODULES[label]
         assert not hasattr(module, "_refuse"), label
-    assert not hasattr(MODULES[MANAGER][0], "NOT_TRANSCRIBED_SENTENCE")
+    for label in BUILT:
+        assert not hasattr(MODULES[label][0], "NOT_TRANSCRIBED_SENTENCE"), label
 
 
 def test_the_mechanism_queue_gained_three_labels_and_no_name():
@@ -196,10 +216,11 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     live = cs.live_refusals()
     for label in REFUSING:
         assert cs.mechanism_named(live[label]) == MECHANISM, label
-    # `ROI Manager...` left the entry with #537 and is asserted *gone* rather than skipped,
-    # which is the half of the claim that can still fail: a row that ran and kept a refusal
-    # would sit in both tables at once.
-    assert MANAGER not in live
+    # `ROI Manager...` left the entry with #537 and `Synchronize Windows` with #547, and both
+    # are asserted *gone* rather than skipped, which is the half of the claim that can still
+    # fail: a row that ran and kept a refusal would sit in both tables at once.
+    for label in BUILT:
+        assert label not in live, label
     ranked = collections.Counter(cs.mechanism_named(s) for s in live.values())
     assert None not in ranked
     assert ranked.most_common(1)[0][0] == MECHANISM
@@ -444,7 +465,28 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # fourteenth reading and the thirteenth of that kind. #537 remains the single exception,
     # which is the useful shape — a claim that had been true twelve times, false once for a
     # reason its own wording had anticipated, and true again.
-    assert ranked[MECHANISM] == 17
+    #
+    # **17 -> 16 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and the entry
+    # moves because of one of this submenu's own three for the **second** time, so #537 stops
+    # being the single exception and becomes the first of a pair. The two are not the same
+    # shape and the difference is the whole of what this line is now for: #537's landing also
+    # retired a `MECHANISM_NAMES` entry — `ij.plugin.frame.RoiManager`, the one name in that
+    # table that is itself a row's backing class — and freed two further labels through it,
+    # so a reader taking the fall of one as the size of that landing was short by two. This
+    # one retires **no name at all** and frees exactly the one label it is about: sixteen
+    # labels still refuse under `a non-image top-level window` and
+    # `ij.plugin.frame.PlugInFrame` is still three of them — `tests/test_plug_in_frame.py`
+    # derives the split. So the fall of one *is* the size
+    # of this landing, and the pair of entries is the cleanest statement available that the
+    # two numbers on this line move independently — one landing where the queue and the
+    # alphabet both moved and this one where only the queue did.
+    #
+    # `Curve Fitting...` is now alone on the claim, which is the smallest this file's
+    # population can get: a third landing here empties `REFUSING` and the three loops above
+    # become assertions about nothing. That is worth saying in advance rather than
+    # discovering — the clause to keep is the mirror-image `BUILT` half, which grows as the
+    # other shrinks and is already carrying two of the three.
+    assert ranked[MECHANISM] == 16
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which
@@ -543,6 +585,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `File > Save As` row and not this submenu's at all. Four consecutive landings have
     # now moved this number -- down, down, up, down -- and these three rows are unmoved
     # by every one of them, which is the whole point the assertion exists to make.
+    # **31 unmoved at [#547](https://github.com/aseeber/PyFiji/issues/547)**, and it is the
+    # first landing in this block where one of this submenu's own three rows **runs** and
+    # this half does not move at all. #537's did move it, by retiring the name that was a
+    # backing class; this row's backing class was never a name, its mechanism entry keeps
+    # sixteen other labels, and what it leaves behind -- `ij.gui.ImageCanvas`' mouse
+    # registry -- is a sentence at a site rather than a label's refusal, so it buys no
+    # vocabulary either. One row ran, the alphabet did not notice, and the two halves of
+    # this assertion have now parted in every direction there is.
     assert len(cs.MECHANISM_NAMES) == 31
 
 
@@ -740,11 +790,13 @@ def test_the_stopping_statement_is_the_first_one_of_each_constructor():
         if label in REFUSING:
             assert stem + ".java:" + str(line) in module.NOT_TRANSCRIBED_SENTENCE
     # `ROI Manager...` has no sentence to carry the citation since
-    # [#537](https://github.com/aseeber/PyFiji/issues/537), so the third row's half of this
-    # claim moves to where the statement now is: `RoiManager.run`'s own docstring, which
-    # cites the constructor it transcribes. The `super` line is still asserted above for all
-    # three, because that is the fact about ij1 and it does not depend on what PyFiji did.
+    # [#537](https://github.com/aseeber/PyFiji/issues/537) and `Synchronize Windows` none
+    # since [#547](https://github.com/aseeber/PyFiji/issues/547), so those two rows' half of
+    # this claim moves to where the statement now is: each `run`'s own docstring, which cites
+    # the constructor it transcribes. The `super` line is still asserted above for all three,
+    # because that is the fact about ij1 and it does not depend on what PyFiji did.
     assert "RoiManager.java:87-103" in roi_manager.RoiManager.run.__doc__
+    assert "SyncWindows.java:87-114" in sync_windows.SyncWindows.run.__doc__
 
 
 @needs_tree
