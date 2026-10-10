@@ -799,7 +799,25 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: only way to tell a `+6` the landing caused from a `+6` the four commits between this
 #: branch and `main` caused: all twenty-six moved rows were read off
 #: `git show main:docs/wayfinder/mechanism-reach.tsv` and the re-derived file, key by key.
-DIGEST = "6590e0bb3e77f3b04b9038a5bfb111e8a1e5907efd2ebf458577fb8428675565"
+#:
+#: **[#546](https://github.com/aseeber/PyFiji/issues/546) is `0 6` — the first movement in
+#: this asset's history that rewrites nothing at all.** 32 entries to 31,
+#: `FileSaver.saveAsZip's ZipOutputStream wrap` out, nothing in, and `git diff --numstat`
+#: reading six deletions against **zero** modifications. Every retirement before it moved at
+#: least one surviving row: #517's read `30 48`, and its own note says why — the two names it
+#: retired *re-filed* onto `ImagePlus.flatten`, so that entry's `name` reading grew by the
+#: labels it inherited. #549's read `23 29` and rewrote `sealed` on twenty-three of the
+#: thirty-one survivors, because landing a `Roi` type unseals methods half the table walks
+#: through.
+#:
+#: Two properties of this entry are what make the difference, and both are visible in the
+#: rows that left. Its `sealed` reach was **1** — one row, `ZIP...` — so there was nothing
+#: downstream of its site for anybody else's walk to be waiting on, and nothing to unseal.
+#: And its label left the queue rather than moving, so no surviving `name` reading could
+#: inherit it. A retirement moves this table by however much the retired entry was *between*
+#: other entries and their rows, which is a quantity the table already prints as `sealed` and
+#: which nothing had read that way before.
+DIGEST = "17a2b051a9f3ee6ea836ee9d9deeaa7f21e0f5ceddade1eec3b38fc86248f3a9"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -883,15 +901,19 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # row stops at. A substitute node cannot catch that, because it is a stand-in for a class
     # the walk cannot reach and not for the branch that decides whether the class is reached
     # at all.
-    # **A substitute node**, and the second entry of this table to need one. The mechanism is
-    # `java.util.zip.ZipOutputStream`, which is the JDK's and has no node in ij1's class
-    # graph; `GridBagLayout's column-growth pass` is the precedent and its comment carries
-    # the argument. The site is the ij1 method that does the wrapping, so the walk reaches the
-    # mechanism exactly when it reaches the one statement that needs it — which is a *closer*
-    # substitute than that entry's, because `saveAsZip` has no other purpose.
-    "FileSaver.saveAsZip's ZipOutputStream wrap": frozenset({
-        ("ij.io.FileSaver", "saveAsZip"),                     # FileSaver.java:286,295
-    }),
+    # ~~**A substitute node**, and the second entry of this table to need one. The mechanism
+    # is `java.util.zip.ZipOutputStream`, which is the JDK's and has no node in ij1's class
+    # graph.~~ — **`FileSaver.saveAsZip's ZipOutputStream wrap` was built and retired at
+    # [#546](https://github.com/aseeber/PyFiji/issues/546)**, and it is the first *substitute*
+    # node this table has lost to a landing rather than to a re-filing.
+    #
+    # The two exits read differently and the difference is this table's own subject. A
+    # re-filing says the substitute was pointing at the wrong statement; a landing says it was
+    # pointing at the right one, because the row ran when that method was transcribed and
+    # nothing else moved. So the `saveAsZip` substitute is the one specimen here of a
+    # stand-in's claim being *confirmed* — and the comment it replaced predicted exactly that
+    # in as many words: *"the walk reaches the mechanism exactly when it reaches the one
+    # statement that needs it."*
     "a modal message box": frozenset({
         ("ij.IJ", "showMessageWithCancel"),                   # IJ.java:876
         ("ij.gui.MessageDialog", "<init>"),                   # MessageDialog.java:13
@@ -1972,7 +1994,15 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # call site. Every way this tuple has lost a member is a way that has nothing to do
           # with how many callers the member has — which is the honest reading of a narrowness
           # pin and the reason it is a pin rather than a prediction.
-          "FileSaver.saveAsZip's ZipOutputStream wrap",
+          #
+          # **Two fell to one at [#546](https://github.com/aseeber/PyFiji/issues/546), and
+          # that is the fifth way** — a member *built*, which this tuple had never lost one
+          # to. `FileSaver.saveAsZip's ZipOutputStream wrap` reached one row through one
+          # method and the method is transcribed, so the name went with the label. The
+          # sentence above holds for a fifth time with nothing left to hedge: a membership
+          # that rests on a grep over a string nothing else spells has now survived a
+          # landing, two re-filings and a widening, and has never once been decided by a
+          # count of callers.
           "ij.plugin.GifWriter",
           # [#493](https://github.com/aseeber/PyFiji/issues/493)'s three, and they arrived the
           # way the entry above says a member should: the pin fired in the direction it exists

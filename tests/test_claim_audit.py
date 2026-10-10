@@ -2116,8 +2116,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # further down was also present — which is `docs/wayfinder/plain-writers-rows.md`
             # §2's whole subject, and the reason that document asks for a check over the
             # mechanism queue rather than over this residue.
+            #
+            # **Four became three with [#546](https://github.com/aseeber/PyFiji/issues/546)**,
+            # and the one that left is the one whose entry above said the least. The other
+            # three name an *encoder* PyFiji does not have, which is a ruling this set can
+            # only ever judge on the class; the fourth named `saveAs` + `Zip`, a method of a
+            # class PyFiji had whole — `ij.io.FileSaver` — whose refusal was about the
+            # **stream** one statement further down. It is the same shape as `ImageWriter`'s
+            # departure described above, and this time the resolution is a build rather than
+            # a correction: `ij1/zip_output_stream.py` is the *through*, the method is
+            # transcribed, and the sentence that named it is gone.
             "FileSaver." + "saveAsGif", "FileSaver." + "saveAsJpeg",
-            "FileSaver." + "saveAsZip", "FileSaver." + "saveAsPng",
+            "FileSaver." + "saveAsPng",
             # **#339's one, and it arrived by a route this set has not had: a sentence that
             # was *deleted* and a `def` that was *added*, on one commit.**
             # `Plugin` + `Installer.install` has been named in a refusal since #43 —

@@ -15,7 +15,10 @@ predicates	3
 guarded	2
 clamp.cases	11
 jpeg.quality	85
-options.set	66
-rows	275
-cases.ok	109
+options.set	126
+rows	485
+cases.ok	139
 cases.threw	0
+bytes.cases	30
+bytes.stable	24
+bytes.gapMs	2100

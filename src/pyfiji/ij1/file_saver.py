@@ -98,7 +98,7 @@ import numpy as np
 
 from pyfiji.ij1 import (analyzer, bmp_writer, composite_image, file_info as fi_mod,
                         fits_writer, image_writer, lut as lut_mod, pnm_writer, prefs,
-                        roi_encoder, text_encoder, tiff_encoder)
+                        roi_encoder, text_encoder, tiff_encoder, zip_output_stream)
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
@@ -436,18 +436,75 @@ class FileSaver:
 
         The dialog's type string is `TIFF/ZIP` and its extension `.zip`, so the chooser
         this row reaches is named for **two** formats — the only one of the eleven whose
-        title names a container and a payload. Behind it the path arm is a `TiffEncoder`
-        PyFiji has wrapped in a `ZipOutputStream` it does not, plus a name rewrite
-        (`:298-304`) that appends `.zip` to the path and `.tif` to the entry: measured, the
-        file ij1 writes is **not** at the path the macro supplied, which is why
-        `writer_reference.js` detects the ask by listing a directory rather than by
-        stat-ing one name.
+        title names a container and a payload. Behind it the path arm is the **same**
+        `TiffEncoder` the two TIFF arms run, over a `ZipOutputStream` instead of a file:
+        plus a name rewrite (`:298-305`) that appends `.zip` to the path and `.tif` to the
+        entry, so measured, the file ij1 writes is **not** at the path the macro supplied —
+        which is why `writer_reference.js` detects the ask by listing a directory rather
+        than by stat-ing one name.
+
+        **Built by [#546](https://github.com/aseeber/PyFiji/issues/546), and what it took
+        was a measurement rather than a codec.** That ticket drove all six specimens through
+        Fiji's own JVM twice, 2.1 s apart, and kept the bytes: the six archives differ from
+        their second writes at exactly two offsets, which are the low bytes of the DOS
+        timestamp in the local header and in the central record. Everything else is the
+        image, Python's `zlib` reproduces the JDK's deflate stream byte for byte, and
+        `ij1/zip_output_stream.py` is the framing around it. `tools/writer_survey.py
+        --compare` grades all six archives against `writer-reference.tsv`'s `bytes` group,
+        and `command-effects.tsv:74` is graded **whole, digest included**, by recovering the
+        clock Fiji stamped into its own cell — see `_ZIP_MEASURED` below.
+
+        **The field order is not `saveAsTiff`'s** and is transcribed in ij1's: description
+        before `info` here, where the TIFF arm sets `info` first (`:103`, `:109`). Nothing
+        measured turns on it — `getDescriptionString` reads neither field — but a method
+        that reorders its source for tidiness is a method whose next statement cannot be
+        checked against a line number.
+
+        **`fi.sliceLabels` is set unconditionally** (`:315`), where `saveAsTiff` guards on
+        `hasImageStack()` and `saveAsTiffStack` fills a loop. ij1 asks `imp.getStack()`,
+        which *builds* the stack if there is none, so the array always exists here.
+
+        NOT TRANSCRIBED, both shared with `save_as_tiff` and neither reachable:
+        `:309-312`'s `Plot.PROPERTY_KEY` block, which wants `ij.gui.Plot`; and
+        `:317-318`'s `fi.virtualStack`, which is `save_as_tiff_stack`'s refusal one
+        statement on — a virtual stack reaches the same `FilePlanes` guard here.
         """
         if path is None:                                           # :287
             path = self.get_path("TIFF/ZIP", ".zip")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_zip")
+        imp, fi = self.imp, self.fi
+        self._refuse_fft(path)                                     # :296-297
+        if not path.endswith(".zip"):                              # :298-299
+            path = path + ".zip"
+        name = self.name                                           # :300-301
+        if name is None:
+            name = imp.title
+        if name.endswith(".zip"):                                  # :302-303
+            name = name[:-4]
+        if not name.endswith(".tif"):                              # :304-305
+            name = name + ".tif"
+        fi.description = self.get_description_string()             # :306
+        fi.info = imp.info if imp.info else None                   # :307
+        fi.properties = imp.properties_as_array()                  # :308
+        self._save_roi_and_overlay()                               # :313-314
+        fi.slice_labels = tuple(imp.slice_label(n)                 # :315
+                                for n in range(1, fi.n_images + 1))
+        if imp.composite:                                          # :316
+            self.save_display_ranges_and_luts(imp, fi)
+        if fi.n_images > 1 and imp.planes.__class__.__name__ == "FilePlanes":
+            raise NotTranscribed(                                  # :317-318
+                "FileSaver.saveAsZip of a virtual stack (FileSaver.java:317-318) sets "
+                "fi.virtualStack, which sends TiffEncoder down the arm "
+                "ij1/image_writer.py refuses: the four write*VirtualStack arms are not "
+                "transcribed. The same absence stops saveAsTiffStack at FileSaver.java:186")
+        try:                                                       # :320-334
+            self._encode_zip_to(path, fi, name)
+        except OSError as e:
+            self._show_error_message("saveAsZip", path, e)
+            return False
+        self._update_imp(fi, fi_mod.TIFF)                          # :335
+        return True                                                # :336
 
     def save_as_gif(self, path=None) -> bool:
         """FileSaver.saveAsGif, the dialog arm at `:349-355`, path arm at `:359-363`.
@@ -896,6 +953,32 @@ class FileSaver:
         with open(path, "wb", buffering=DEFAULT_BUFFER_SIZE) as out:
             encoder.write(out)
 
+    def _encode_zip_to(self, path, fi, name) -> None:
+        """`:320-334` — `_encode_to` with one stream between the encoder and the file.
+
+            ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(path));
+            out = new DataOutputStream(new BufferedOutputStream(zos,bsize));
+            zos.putNextEntry(new ZipEntry(name));
+            TiffEncoder te = new TiffEncoder(fi);
+            te.write(out);
+            out.close();
+
+        **ij1 constructs the stream and opens the entry *before* the encoder**, where the two
+        TIFF arms construct the encoder first — so a `FileInfo` the encoder rejects leaves a
+        zip behind here and no file at all there. Kept in ij1's order for that reason: it is
+        a difference a reader can see on disk.
+
+        `out.close()` is the statement that writes the central directory, through
+        `ZipOutputStream.close`. A zip whose close did not run is a file every reader
+        rejects, so the `with` is belt-and-braces over an explicit close rather than a
+        substitute for it — and `close` is idempotent on both sides.
+        """
+        with open(path, "wb", buffering=DEFAULT_BUFFER_SIZE) as raw:   # :321
+            zos = zip_output_stream.ZipOutputStream(raw)
+            zos.put_next_entry(zip_output_stream.ZipEntry(name))        # :323
+            tiff_encoder.TiffEncoder(fi).write(zos)                     # :324-325
+            zos.close()                                                 # :326
+
     def _update_imp(self, fi, file_format) -> None:
         """FileSaver.updateImp, FileSaver.java:676-699.
 
@@ -1088,8 +1171,10 @@ class FileSaver:
 #: `ImageConverter.convertRGBtoIndexedColor(256)` and its median cut between the flatten and
 #: the encoder. `javax.imageio` is on the arm the row does *not* take.
 #:
-#: **`ZIP...` is the only one of the four that is really about the container, and its length
-#: is already reproducible.** See `_ZIP_MEASURED` below.
+#: **`ZIP...` was the only one of the four that was really about the container, and it left
+#: this table at [#546](https://github.com/aseeber/PyFiji/issues/546)** — three entries now,
+#: four counting `serialize`. `save_as_zip` above is the method; `_ZIP_MEASURED` below is the
+#: measurement that stood in for it, kept as the tombstone.
 #:
 #: **And then `ImagePlus.flatten` was built and the two rows moved one statement on**
 #: ([#526](https://github.com/aseeber/PyFiji/issues/526)). #517's reading survives intact —
@@ -1111,8 +1196,6 @@ _OTHER_FORMATS = {
                     "an ImageIO encoder, which PNG_Writer.writeImage reaches at "
                     "PNG_Writer.java:60 as ImageIO.write(imp.flatten().getBufferedImage(), "
                     "\"png\", file) -- one statement past the flatten #526 built"),
-    "save_as_zip": ("saveAsZip", ":295-337",
-                    "FileSaver.saveAsZip's ZipOutputStream wrap"),
     "serialize": ("serialize", ":233-261",
                   "nothing new — but it sets saveName, so the description gains a "
                   "name= line the two path arms never write"),
@@ -1175,10 +1258,23 @@ del _method, _ij_name, _lines, _needs
 #: the central record. A search over every two-second slot of 75 days against twelve
 #: spellings of the surrounding fields — 59 million candidates — reproduced neither
 #: specimen's digest, so at least one byte beyond the clock is still unaccounted for and the
-#: row is **not** claimed to be one timestamp away. What the two findings do settle is that
-#: the cell's digest is not a property of the image: a second run of `ZIP...` on an
-#: unchanged specimen writes different bytes, and `command-effects.md`'s third-gap section
-#: already names this shape — a cell that measured something outside ij1.
+#: row is **not** claimed to be one timestamp away.
+#:
+#: **Every sentence above is true and the last one was the expensive one**, and
+#: [#546](https://github.com/aseeber/PyFiji/issues/546) settled it by asking Fiji's JVM for
+#: an archive instead of deriving one. `docs/wayfinder/writer-reference.tsv`'s `bytes` group
+#: is six of them in full hex, and the unaccounted byte is in the first thirty: the JDK's
+#: general-purpose flag is **`0x808`**, not the `0x008` the format's documentation implies,
+#: because `ZipOutputStream` carries a UTF-8 coder and sets bit 11 on every name whether it
+#: needs to or not. Twelve spellings of the surrounding fields did not include that one.
+#:
+#: With the flag right, the search closes: enumerating 2026 at two-second resolution gives
+#: **exactly one** stamp per specimen that reproduces the committed digest — 2026-08-20
+#: 10:57:24 and 11:12:46 local, fifteen minutes apart. `tests/test_zip_output_stream.py`
+#: grades the whole cell against them, and `ij1/zip_output_stream.py` is the container. The
+#: three readings below are #517's and all three held; they are kept as the tombstone because
+#: what they could not do was say which *byte* was missing, and nothing derived from a
+#: specification can.
 _ZIP_MEASURED = {
     "entry_bytes": (72503, 199355),
     "deflated": (2206, 9645),

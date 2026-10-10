@@ -629,9 +629,16 @@ def test_the_population_is_four_times_the_tickets_figure():
     # over six-hex-digit pixel values, and `_accumulates` sees the expression and finds the
     # tally name taken. Three consecutive zeroes with three different causes is what the
     # four-number pin was built to be able to say.
-    assert len(found) == 140
+    # **#546 moves two by one and the *file* count by nothing**, which no entry above has
+    # done: `writer_survey.diff_by_case` is a second keyed read in a file already here, over
+    # an asset already here. Every rise before it arrived in a new module, so the three
+    # figures had always moved together and nothing had separated them; this one says what
+    # the first and third count — **joins** — against what the second counts.
+    # `accumulators` holds a fourth consecutive time, and this is the first of the four whose
+    # cause is simply that the landing wrote no tally at all.
+    assert len(found) == 141
     assert len({s.tool for s in found}) == 75
-    assert len(jk.groups(found)) == 115
+    assert len(jk.groups(found)) == 116
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1211,7 +1218,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "140 sites in 75 file(s), 115 groups" in out
+    assert "141 sites in 75 file(s), 116 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

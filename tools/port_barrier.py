@@ -2597,8 +2597,43 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `text_area_size`, `slider_columns` and nothing else, with `add_slider` rewritten rather
 #: than added), the blind spot's eighth direction and the cheapest yet — a mechanism paid
 #: entirely inside a file the port already had, with no new module and no new class.
-MODULES = 272               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 303         # defs with a reachable-in-body `raise NotTranscribed`
+#: **[#546](https://github.com/aseeber/PyFiji/issues/546) is `+1, +3, 0`, and the barrier
+#: census beside it is `built` **flat** with `refuses` **up one** — on the commit that makes
+#: `File ▸ Save As ▸ ZIP...` run.** Derived the usual way, a `Graph` over
+#: `git archive HEAD src/pyfiji` against one over the worktree: `arrived:
+#: [('FileSaver', '_encode_zip_to')]`, `left: []`, **`flipped: []`**, with `built` 769 -> 769
+#: and `refuses` 801 -> 802.
+#:
+#: **`FileSaver.save_as_zip` reads `refuses` on both sides and the row runs**, which is the
+#: sharpest specimen this ledger has of what the two numbers measure. Before the landing that
+#: method was `get_path` and a call into `_refuse_format`; after it, it is thirty statements
+#: of transcription with one `raise` on an arm no click reaches — `fi.virtualStack`, which
+#: wants the four `write*VirtualStack` arms `ij1/image_writer.py` declines and which
+#: `save_as_tiff_stack` has stopped at since #89. A census asking *is any refusal reachable
+#: inside this body* cannot tell a method that is nothing but a refusal from a method that
+#: refuses on a branch, and this tool's own header names `file_saver.save_as_tiff` as the
+#: example of the second; `save_as_zip` is now the one that **changed from the first into the
+#: second without moving**.
+#:
+#: The `+1` is a helper rather than a method of ij1's: `_encode_zip_to` is `_encode_to` with a
+#: stream in the middle, it reads `refuses` for the same reason `_encode_to` does — everything
+#: `TiffEncoder.write` can reach — and it joins the population because the walk counts a
+#: class's own `def`s. So on this commit the barrier census moved **only** by a private method
+#: the landing introduced, and by nothing a user could click.
+#:
+#: `MODULES` 272 -> 273, the blind spot's ninth direction and the one #549's `shape_roi` entry
+#: was the complement of: **a new module that brings refusals with it**, two of the three.
+#: `REFUSING_DEFS` 303 -> 306 is the largest arrival this pin has had in a landing, and all
+#: three are named — `FileSaver.save_as_zip` (the virtual-stack arm above),
+#: `ZipOutputStream.put_next_entry` (`STORED`, and a method that is not `DEFLATED` either) and
+#: `ZipOutputStream._refuse_zip64`. **A pin that rises on a landing is not a regression here
+#: and the reason is worth stating**, because every earlier entry in this ledger read a rise
+#: as debt: a transcription that stops at the edge of what a reference grades is a *narrower*
+#: absence than the whole-body refusal it replaced, and three narrow ones in place of one wide
+#: one is the trade #545's fifth-way entry described from the other side. `WHOLE_BODY_REFUSALS`
+#: holds at 88 and is the pin that says so — none of the three arrivals is a whole body.
+MODULES = 273               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 306         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

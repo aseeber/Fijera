@@ -487,8 +487,13 @@ def test_where_all_eighteen_went():
     # dispatcher #507 re-filed it onto is transcribed whole, so the twelfth of the eighteen
     # runs and `already_declared` is down to the one row still waiting on a mechanism nobody
     # has paid. Read now, the eighteen settle as twelve, one, four and one.
+    # **`ZIP...` crossed it at [#546](https://github.com/aseeber/PyFiji/issues/546)**, by a
+    # build again and by a different kind of one: the two before it were built where the
+    # re-filing had pointed, and this one was built where the *reference* pointed, after six
+    # archives ij1 wrote turned a name nobody could price into four header records. Read now,
+    # the eighteen settle as **thirteen, one, three and one**.
     already_declared = {"Install... "}
-    assert len(runs) == 12 and len(encoders) == 4
+    assert len(runs) == 13 and len(encoders) == 3
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:
@@ -497,8 +502,11 @@ def test_where_all_eighteen_went():
     assert avi_writer.BUILT_LABELS == () and set(avi_writer.MENU_ROWS) == unbuilt_arm
     # Four labels on **three** names since #517, because `png` and `jpeg` stop at one
     # statement. The count is of the names and not of the labels, which is what makes the
-    # line worth keeping where it is.
-    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 3
+    # line worth keeping where it is — and it is why #546 moved it by one where it moved
+    # `encoders` by one too: **three** labels on **two** names, the row that left being the
+    # one that had a name to itself. A landing frees as many names as it frees labels only
+    # when no two of the remaining labels share one.
+    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 2
     for label in already_declared:
         assert cs.mechanism_named(executer.MECHANISM_GAPS[label]) is not None
 

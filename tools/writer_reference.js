@@ -46,8 +46,8 @@
 // reference that quietly omits a thing it could not measure is the defect this repo calls a
 // stale count one level down.
 //
-// THE FOUR GROUPS
-// ===============
+// THE GROUPS
+// ==========
 // `asks`   -- for each of the eleven arguments and each specimen: does the arm reach the
 //             chooser at all? Measured by giving `save=` a path in a directory of the case's
 //             own and asking whether **anything** appeared in it. A name test would have been
@@ -68,12 +68,20 @@
 //             two-sided clamp. This is the only preference any of the eleven arms spends, and
 //             it is spent on a dialog title.
 // `key`    -- `Macro.trimKey` over the eleven titles.
+// `bytes`  -- **added by [#546](https://github.com/aseeber/PyFiji/issues/546)**: the file five
+//             of the arms leave behind, in full hex, written **twice 2.1 s apart** so the
+//             `diff` field says which of its bytes are a function of the image and which are
+//             not. `asks` already wrote these files and discarded them; this group is the
+//             same drive with the output kept. It runs last, after `asks`, so it changes
+//             nothing about the preference-load assertion below.
 var System = Java.type("java.lang.System");
 var Thread = Java.type("java.lang.Thread");
 var File = Java.type("java.io.File");
+var Files = Java.type("java.nio.file.Files");
 var FileOutputStream = Java.type("java.io.FileOutputStream");
 var OutputStreamWriter = Java.type("java.io.OutputStreamWriter");
 var BufferedWriter = Java.type("java.io.BufferedWriter");
+var MessageDigest = Java.type("java.security.MessageDigest");
 
 var IJ = Java.type("ij.IJ");
 var ImageJVersion = Java.type("ij.ImageJ");
@@ -257,6 +265,69 @@ function freshDir(name) {
 
 function wroteAnything(dir) { return dir.listFiles().length > 0; }
 
+// ---------------------------------------------------------------------------
+// Bytes, for the `bytes` group. Nothing here is ij1's -- it is the apparatus that reads
+// back what ij1 left, so it is kept together and away from the measurement.
+// ---------------------------------------------------------------------------
+var HEXDIGITS = "0123456789abcdef";
+
+// Java's `byte` is signed, so `b[i]` is -128..127 and `& 255` is not decoration.
+function hexOf(b) {
+    var s = [];
+    for (var i = 0; i < b.length; i++) {
+        var v = b[i] & 255;
+        s.push(HEXDIGITS.charAt(v >> 4) + HEXDIGITS.charAt(v & 15));
+    }
+    return s.join("");
+}
+
+function md5Of(b) { return hexOf(MessageDigest.getInstance("MD5").digest(b)); }
+
+// Where two writes of the same image disagree, as byte offsets. This is the whole point of
+// the group: a format whose two writes differ at a *named set of offsets* has those bytes
+// decided by something outside the image, and the offsets say which field it is. Capped so a
+// format that differs everywhere (a palette, a Huffman table) does not write a cell the width
+// of the file -- the count after the `+` is the rest.
+function diffOffsets(a, b) {
+    if (a === null || b === null) return "-";
+    if (a.length !== b.length) return "sizes " + a.length + " and " + b.length;
+    var offs = [];
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) offs.push(i);
+    if (offs.length === 0) return "none";
+    if (offs.length > 32)
+        return offs.slice(0, 32).join(",") + ",+" + (offs.length - 32);
+    return offs.join(",");
+}
+
+function listNames(dir) {
+    var kids = dir.listFiles(), ns = [];
+    for (var i = 0; i < kids.length; i++) ns.push("" + kids[i].getName());
+    ns.sort();
+    return ns;
+}
+
+// The file an arm *meant* to leave. `JpegWriter.saveAsJpeg` writes `path+".temp"` and renames
+// (`JpegWriter.java:66-71`, `:127-131`), and `cell-reproducibility.tsv:72` records a sweep
+// where the temp survived -- so a directory with two files is a real outcome here and the
+// `name` field records the whole listing either way.
+function pickFile(dir) {
+    var kids = dir.listFiles();
+    if (kids.length === 0) return null;
+    var best = null;
+    for (var i = 0; i < kids.length; i++) {
+        var n = "" + kids[i].getName();
+        if (n.length >= 5 && n.substring(n.length - 5) === ".temp") continue;
+        if (best === null || n < ("" + best.getName())) best = kids[i];
+    }
+    return best === null ? kids[0] : best;
+}
+
+function readOrNull(dir) {
+    var f = pickFile(dir);
+    if (f === null) return null;
+    return Files.readAllBytes(f.toPath());
+}
+
 function bitsOf(imp) { return "" + imp.getBitDepth(); }
 
 // `ImagePlus.getType()` as a name, so a cell says what it means. The five constants are
@@ -274,7 +345,7 @@ function typeOf(imp) {
 new File(SCRATCH).mkdirs();
 
 // ---------------------------------------------------------------------------
-// THE ORDER OF THE FIVE GROUPS IS AN ASSERTION, AND IT IS THIS ORACLE'S BEST ONE
+// THE ORDER OF THE GROUPS IS AN ASSERTION, AND IT IS THIS ORACLE'S BEST ONE
 // ---------------------------------------------------------------------------
 // `getPath` loads this desktop's `IJ_Prefs.txt`. Measured, and it is the subject's doing
 // rather than the instrument's: `SaveDialog.isMacro` (`:65`) constructs an `ij.io.Opener`
@@ -400,6 +471,80 @@ for (var s = 0; s < SPECIMEN_ORDER.length; s++) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 6. `bytes` -- what the five encoders actually write, and whether two writes agree
+// ---------------------------------------------------------------------------
+// [#546](https://github.com/aseeber/PyFiji/issues/546) asks one question of four of the
+// eleven arms: **can the port's bytes equal the JDK's?** The `asks` group above already made
+// every one of these arms write a real file and then threw it away, because #449 only needed
+// to know *that* something appeared. This group keeps the file.
+//
+// Each case writes twice, **2.1 s apart**, into two directories of its own. The gap is not
+// politeness: a DOS timestamp stores seconds/2, so two writes at least two seconds apart are
+// guaranteed to land in different buckets, and a format that stamps the clock cannot hide it.
+// `diff` is then the complete answer for that format -- `none` means the bytes are a function
+// of the image alone and a port can be graded on all of them; a list of offsets means they
+// are not, and names which ones.
+//
+// `tiff` is in the list although nothing refuses on it, and it is the control: #89 built that
+// encoder and #517 measured it byte-exact against Fiji, so a `tiff` row reading anything but
+// `none` would say the apparatus is wrong rather than the format.
+step("bytes");
+var BYTE_ARGS = ["tiff", "zip", "gif", "jpeg", "png"];
+var byteCases = 0, byteStable = 0;
+for (var s3 = 0; s3 < SPECIMEN_ORDER.length; s3++) {
+    var sn3 = SPECIMEN_ORDER[s3];
+    var firstBytes = {}, firstNames = {}, firstThrew = {}, bases3 = {};
+    for (var pass = 1; pass <= 2; pass++) {
+        if (pass === 2) Thread.sleep(2100);
+        for (var b3 = 0; b3 < BYTE_ARGS.length; b3++) {
+            var arg3 = BYTE_ARGS[b3];
+            var dir3 = freshDir("bytes" + pass + "_" + sn3 + "_" + arg3);
+            var target3 = dir3.getAbsolutePath().replace(/\\/g, "/") + "/out.dat";
+            setOptions("save=[" + target3 + "]");
+            optionsSet++;
+            var imp3 = build(sn3);
+            drain();
+            var threw3 = null;
+            try {
+                call(new FileSaver(imp3), arg3);
+            } catch (e3) {
+                threw3 = ("" + e3).replace(/^java\.lang\./, "");
+            }
+            if (pass === 1) {
+                bases3[arg3] = {group: "bytes", "case": arg3, specimen: sn3,
+                                bits: bitsOf(imp3), type: typeOf(imp3), note: "-"};
+                firstThrew[arg3] = threw3;
+                firstNames[arg3] = listNames(dir3).join(";");
+                firstBytes[arg3] = threw3 === null ? readOrNull(dir3) : null;
+                continue;
+            }
+            var base3 = bases3[arg3];
+            byteCases++;
+            if (firstThrew[arg3] !== null || threw3 !== null) {
+                emitThrew(base3, firstThrew[arg3] !== null ? firstThrew[arg3] : threw3);
+                continue;
+            }
+            var a3 = firstBytes[arg3], c3 = readOrNull(dir3);
+            if (a3 === null) {
+                emit(base3, [["name", firstNames[arg3]], ["size", "0"], ["md5", "-"],
+                             ["hex", "-"], ["size2", "0"], ["md52", "-"],
+                             ["diff", "-"]]);
+                continue;
+            }
+            var d3 = diffOffsets(a3, c3);
+            if (d3 === "none") byteStable++;
+            emit(base3, [["name", firstNames[arg3]],
+                         ["size", "" + a3.length],
+                         ["md5", md5Of(a3)],
+                         ["hex", hexOf(a3)],
+                         ["size2", c3 === null ? "0" : "" + c3.length],
+                         ["md52", c3 === null ? "-" : md5Of(c3)],
+                         ["diff", d3]]);
+        }
+    }
+}
+
 out.close();
 
 // ---------------------------------------------------------------------------
@@ -436,6 +581,9 @@ envRow("options.set", "" + optionsSet);
 envRow("rows", "" + rowsWritten);
 envRow("cases.ok", "" + okCount);
 envRow("cases.threw", "" + threwCount);
+envRow("bytes.cases", "" + byteCases);
+envRow("bytes.stable", "" + byteStable);
+envRow("bytes.gapMs", "2100");
 env.close();
 
 step("wrote " + rowsWritten + " rows, " + okCount + " cases ok, " + threwCount + " threw");
