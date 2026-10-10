@@ -237,8 +237,16 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
         for name, sites in mechanism_reach.SITES.items()
         for cls, method in sites
         if method != "<init>" and claim_audit.transcribes(cls.rsplit(".", 1)[-1], method))
-    assert len(held) == 8, held
-    assert len({name for name, _c, _m in held}) == 7, held
+    # **8/7 -> 7/6 with [#546](https://github.com/aseeber/PyFiji/issues/546)**: both
+    # numbers fall by one and the **gap between them does not**, which is the property this
+    # test is named for. `FileSaver.saveAsZip's ZipOutputStream wrap` held exactly one site,
+    # `('ij.io.FileSaver', 'saveAsZip')` -- a method `claim_audit.transcribes` already
+    # credited, because the dialog arm was transcribed while the write refused -- so it
+    # contributed one to each count and the one name that holds *two* sites still does.
+    # A mechanism naming a site the port has a `def` for is exactly the state a landing
+    # resolves, and this set shrinking is that resolution rather than lost coverage.
+    assert len(held) == 7, held
+    assert len({name for name, _c, _m in held}) == 6, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

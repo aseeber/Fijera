@@ -283,7 +283,14 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          # do with how many callers the member has**, which is the honest
                          # reading of a narrowness pin and the reason it is a pin rather than
                          # a prediction.
-                         "FileSaver.saveAsZip's ZipOutputStream wrap",
+                         #
+                         # **And a fifth way at
+                         # [#546](https://github.com/aseeber/PyFiji/issues/546): a member
+                         # *built*.** `FileSaver.saveAsZip's ZipOutputStream wrap` left
+                         # because `ij1/file_saver.save_as_zip` was transcribed and `ZIP...`
+                         # runs, which is the only exit of the five where the row leaves the
+                         # queue with the name. The durability sentence holds a third time
+                         # and has now been tested against every exit this tuple has.
                          "ij.plugin.GifWriter",
                          # **[#493](https://github.com/aseeber/PyFiji/issues/493)'s three**,
                          # and they are the entry above happening a second time with a

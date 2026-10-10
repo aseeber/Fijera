@@ -80,7 +80,9 @@ after. [#89](https://github.com/aseeber/PyFiji/issues/89)'s usual assertion — 
 no preferences* — is therefore unattainable for this subject, and asking for it would have
 condemned a sound reference.
 
-What replaced it is sharper, and it is why the five groups run in the order they do:
+What replaced it is sharper, and it is why the groups run in the order they do (five when
+this was written, six since [#546](https://github.com/aseeber/PyFiji/issues/546) added
+`bytes` — which runs last, after `asks`, and so changes nothing about the order's claim):
 
 - `prefs.keysAfterJpegq` is **0**, so `jpegq/initial` is ij1's own `DEFAULT_JPEG_QUALITY`
   and not this machine's file. (Both say 85 — `ij-prefs-audit.md` line 200 — which is
@@ -167,3 +169,12 @@ go through `javax.imageio`, whose output bytes are a JDK implementation rather t
 algorithm, and [ADR 0016](../adr/0016-jpeg-chroma-upsampling.md) is that problem met from
 the reading side. None of them is on the click path until the chooser exists, so none of
 them was this ticket's.
+
+> **Both halves of that last paragraph came true, and the second half was measured rather
+> than argued** ([#546](https://github.com/aseeber/PyFiji/issues/546)). *The zip wrapper
+> around a `TiffEncoder` this port already has* is `ij1/zip_output_stream.py` and `ZIP...`
+> runs. And *whose output bytes are a JDK implementation rather than an algorithm* is now a
+> reading of ij1's own files: this reference's `bytes` group holds eighteen PNGs, JPEGs and
+> GIFs Fiji wrote, and Pillow — handed the JDK's own decoded pixels and palette, so the
+> comparison is as friendly as it can be made — reproduces **none** of them. See
+> [`save-as-writers.md`](save-as-writers.md) §6.

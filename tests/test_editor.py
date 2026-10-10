@@ -1095,7 +1095,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # it rules out: five sentences in `src/pyfiji/` still name `ij.gui.ShapeRoi`, and not one
     # of them could keep the entry alive, because an **arm** of a row that runs is not a
     # label. The entry above is the case where a second refusing *label* kept a paid name.
-    assert len(live) == 65
+    # **64 with [#546](https://github.com/aseeber/PyFiji/issues/546)**: `File > Save As >
+    # ZIP...`, out of a one-label entry that retires with it — the same plainest route as
+    # #548's, and the third time the queue and the vocabulary fall together. What is new is
+    # how the entry was *priced* rather than how it left: it named a JDK type, so
+    # `mechanism_reach.SITES` had to point at a substitute node and nothing in this tree
+    # could say how big it was. It was four header records, and six of the archives ij1
+    # writes fit in a reference table.
+    assert len(live) == 64
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1208,7 +1215,12 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # sentence is exact in three of its four rows -- which is the point at which *one label
     # here is one label that runs* stops being a bound worth hedging and starts being the
     # rule, with #536's none-of-two as the single exception and its reason written on it.
-    assert len(declared) == 32
+    # **32 -> 31 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, a third
+    # **one of one**: `FileSaver.saveAsZip's ZipOutputStream wrap` built, `ZIP...` runs,
+    # nothing declared in its place. (#545 ran the other way in the same ledger — one entry
+    # retired and two declared, so the vocabulary came out larger.) Four of the five rows now
+    # read exact and the exception is still #536's.
+    assert len(declared) == 31
 
 
 # ===========================================================================
@@ -1312,7 +1324,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # four-statement constructor and `0` for both of those, so the blind spot has been priced
     # from eight directions now and the reading is the same every time: this number counts
     # **files**, and where a transcription goes is decided by where ij1 keeps the state.
-    assert port_barrier.MODULES == 272
+    # **272 -> 273 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, and the ninth
+    # direction is the one the eight before it had no case of: the new file is not an ij1
+    # class at all. `src/pyfiji/ij1/zip_output_stream.py` stands in for a **JDK** type, the
+    # way `ij1/awt_image.py` does, so this pin counts a file whose name no walk of ij1's
+    # classes would ever produce — which is the same blind spot read from the subject's side
+    # rather than the transcription's.
+    assert port_barrier.MODULES == 273
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1406,7 +1424,19 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # and one arrived so only the lower pin moved; here both move together, because a module
     # built to retire a mechanism name can be a module with no refusal in it. That is the
     # fourth way this pin can read, after the three the entries above close.
-    assert port_barrier.REFUSING_DEFS == 303
+    # **303 -> 306 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, three defs in
+    # and none out, on a landing that makes a row run — the largest arrival this pin has had
+    # from a landing, and #548's entry above inverted in both directions at once. The three
+    # are `FileSaver.save_as_zip`, whose whole body was a call into `_refuse_format` and is
+    # now thirty statements with one `raise` on the virtual-stack arm, and
+    # `ZipOutputStream.put_next_entry` and `._refuse_zip64`, which are the new module's two.
+    # So this is the first new module in this ledger that brings refusals *with* it, where
+    # #548's brought none — and the trade is the right way round: **one wide absence became
+    # three narrow ones**, each naming a shape of input no reference in this tree grades,
+    # where the one it replaced named a format the port could not write at all. The pair
+    # below does **not** move, and that is the assertion that separates the two readings: not
+    # one of the three arrivals is a whole body.
+    assert port_barrier.REFUSING_DEFS == 306
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

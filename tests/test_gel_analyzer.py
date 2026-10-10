@@ -1057,7 +1057,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `tests/test_utilities_rows.py` asserts the registries beside the line for that reason,
     # and `tests/test_event_listener.py` grades what they then hear. An unanswerable cell is
     # not an unevidenced row, for the eighth time, and here it is not even a *sufficient* one.
-    assert len(unanswerable) == 99, "built rows with an unanswerable key in their cell"
+    # **99 -> 100 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, and the
+    # arrival is `ZIP...`: a row that started running whose cell carries a `files=` key,
+    # which `command_survey.PRODUCED` refuses by name. It joins this set the ordinary
+    # way and is the one member of it whose unanswerable key is nonetheless **graded** --
+    # `tests/test_zip_output_stream.py` reads the `files=` term by hand, including the
+    # digest, by recovering the clock Fiji stamped into the archive. So an unanswerable
+    # cell is not an ungradeable one either, which is a second reading this ledger had
+    # no case of: every earlier member is unanswerable because no serialiser could emit
+    # the key, and this one is unanswerable for the same reason and answered anyway.
+    assert len(unanswerable) == 100, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

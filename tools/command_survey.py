@@ -717,7 +717,7 @@ MECHANISM_NAMES = (
     # `the JVM's own property table` is neither a class nor a method: it is
     # `System.getProperties()`, and `ij1/system_properties.py` is the ruling that says why
     # a hand-chosen counterpart table cannot stand in for it. `GridBagLayout's
-    # column-growth pass` and `FileSaver.saveAsZip's ZipOutputStream wrap` are the
+    # column-growth pass` and the retired `saveAsZip` wrap (see its tombstone below) are the
     # precedents for a name whose subject is outside ij1's own class graph, and
     # `mechanism_reach.SITES` treats this one the same way they are treated.
     ("the JVM's own property table", r"JVM's own property table"),
@@ -789,17 +789,28 @@ MECHANISM_NAMES = (
     # is the one of the four the old sentence was right about, and it is right about it for
     # a reason the old sentence had backwards.
     ("ij.plugin.GifWriter", r"ij\.plugin\.GifWriter"),
-    # **The one of the nine that is not a class, and the only entry in this table named for a
-    # JDK type.** `FileSaver.saveAsZip:295-337` wraps its own TIFF write in a
-    # `java.util.zip.ZipOutputStream`; `java.util.zip` is not ij1, so
-    # `mechanism_reach.SITES` has no node in ij1's class graph to point at and the substitute
-    # is `FileSaver.saveAsZip` itself. `GridBagLayout's column-growth pass` is the precedent
-    # and that entry's comment carries the argument in full.
+    # ~~**The one of the nine that is not a class, and the only entry in this table named for
+    # a JDK type.** `FileSaver.saveAsZip:295-337` wraps its own TIFF write in a
+    # `java.util.zip.ZipOutputStream`; `java.util.zip` is not ij1, so `mechanism_reach.SITES`
+    # has no node in ij1's class graph to point at and the substitute is `FileSaver.saveAsZip`
+    # itself.~~ — **retired by [#546](https://github.com/aseeber/PyFiji/issues/546), which
+    # built it.** The entry had one label, `ZIP...`, and the label runs.
     #
-    # The name leads with `FileSaver.saveAsZip` rather than with `java.util.zip.…` so that a
-    # reader who wants the site finds it in the name, and the pattern matches the tail so it
-    # cannot collide with the eight class names above.
-    ("FileSaver.saveAsZip's ZipOutputStream wrap", r"ZipOutputStream wrap"),
+    # **It is the only name this table has retired that was retired by a *measurement* of the
+    # thing it named rather than by a reading of ij1's source**, and what the measurement
+    # found was that the name had been priced as a subsystem and was four records of header.
+    # #517 reproduced the archive's *length* from the format's documentation, failed to
+    # reproduce its digest under 59 million timestamp candidates, and concluded that at least
+    # one byte beyond the clock was unaccounted for. **That conclusion was right and the byte
+    # was the general-purpose flag's bit 11** — the JDK's `ZipOutputStream` carries a UTF-8
+    # coder and writes `0x808` where a container built from the format's own documentation
+    # writes `0x008`, which has the right length and a different digest. #546 asked Fiji's JVM
+    # for the bytes instead of deriving them, and the flag was in the first thirty.
+    #
+    # The tombstone is worth the length because the shape recurs: a name that cannot be read
+    # off a class graph is also a name nothing in this tree can price, and the queue carried
+    # it for twenty-nine tickets at whatever size its sentence implied — during which the one
+    # thing nobody did was open an archive ij1 had written.
     ("a modal message box", r"modal message box"),
     ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
     ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),

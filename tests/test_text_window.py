@@ -1332,14 +1332,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # moves exactly the method it built and nothing else. The census is not unreliable — it
     # is answering a question about *name resolution* that only sometimes coincides with the
     # question a ticket is asking, and these three commits are the three available answers.
-    assert census["refuses"] == 801, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **801 -> 802 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, and it is a
+    # *fourth* answer the trio above does not cover: `arrived: [('FileSaver',
+    # '_encode_zip_to')]`, `left: []`, **`flipped: []`**. The ticket's own method,
+    # `FileSaver.save_as_zip`, reads `refuses` on **both** sides and its row runs — before,
+    # because its whole body was a refusal; after, because thirty statements of transcription
+    # end in one `raise` on a virtual-stack arm no click reaches. So the census can also move
+    # by a private helper the landing introduced while the method a user clicks stands still,
+    # and `built` holds at 769. Three answers become four: somebody else's method, nobody's,
+    # the ticket's own, and a new `def` that is not a row's at all.
+    assert census["refuses"] == 802, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
                                       "764 at #526, 768 at #536, 802 at #537, "
-                                      "803 at #538, 802 at #548 and 801 at #545")
+                                      "803 at #538, 802 at #548, 801 at #545 and "
+                                      "802 at #546")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1687,7 +1698,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # four times the size, and the `-3` is what the arithmetic can say without a second walk:
     # four rows lost their only route through `ShapeRoi.<init>` and at that one mechanism one
     # of the four has a second route that does not pass through it.
-    assert len(by) == 32, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **32 at #545** (one retired by landing, **two** declared) and **31 at
+    # [#546](https://github.com/aseeber/PyFiji/issues/546)** (one retired by landing, its one
+    # label running) — and #546 is the first departure in this whole list whose surviving
+    # readings move by **zero on every entry and every reading**, `git diff --numstat`
+    # reading `0 6`. The entry it lost had a `sealed` reach of one row, so it was between
+    # nobody and nothing.
+    assert len(by) == 31, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1708,7 +1725,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "retired by landing, its one label running), the first whose "
                            "surviving sealed readings move DOWN, and 31 at #548 (one retired by landing, its "
                            "one label running), the second whose surviving sealed "
-                           "readings move DOWN and the first to move them by four")
+                           "readings move DOWN and the first to move them by four, "
+                           "32 at #545 (one retired by landing, TWO declared), and "
+                           "31 at #546 (one retired by landing, its one label running), "
+                           "the first to move no surviving reading at all")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1760,7 +1780,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # labels turn out to have been resting on obstacles their own sentences named only in
     # passing. So this set can grow by a retirement, which the paragraphs above — all of
     # them about declarations and re-filings — had no entry for.
-    assert len(flat) == 9, "sealed still discriminates on 31 of the 40"
+        #
+        # **9 -> 8 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, and it is the
+        # first time this set has lost a member to a *landing*. `FileSaver.saveAsZip's
+        # ZipOutputStream wrap` read `guarded 1, sealed 1` — one row, reached one way — which
+        # is the flattest an entry can be, and that flatness is exactly why retiring it moved
+        # no other entry's readings by a byte. **A member of this set is a member whose
+        # departure this asset cannot feel**: `sealed == guarded` says nothing routes through
+        # it that is not already its own row, so the `0 6` numstat above and this `-1` are
+        # the same fact counted twice.
+    assert len(flat) == 8, "sealed still discriminates on 23 of the 31"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six

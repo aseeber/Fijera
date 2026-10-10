@@ -208,8 +208,8 @@ def test_nothing_under_ij1_is_scaffolding():
     assert not [n for n in scaffolding if n.startswith("ij1/")]
 
 
-def test_ij1_is_transcription_apart_from_the_three_cited_negatives():
-    """Three modules under `ij1/` transcribe nothing, and all three say so in the negative.
+def test_ij1_is_transcription_apart_from_the_cited_negatives():
+    """Four modules under `ij1/` transcribe nothing, and all four say so in the negative.
 
     `awt_image.py` is ADR 0015's: its target is the JDK's own six decoders rather than
     ij1's source. `shortfall.py` is [#118](https://github.com/aseeber/PyFiji/issues/118)'s
@@ -226,13 +226,28 @@ def test_ij1_is_transcription_apart_from_the_three_cited_negatives():
     shape (a target outside ij1) rather than `shortfall.py`'s (no target at all), and the
     guarantee a reader loses is none: no citation of an ij1 line resolves here.
 
+    **`zip_output_stream.py` is the fourth and
+    [#546](https://github.com/aseeber/PyFiji/issues/546) brought the argument this docstring
+    asked for.** It is `awt_image.py`'s shape rather than the other two's — a target outside
+    ij1 whose *output* is what has to be reproduced — and the evidence is ADR 0015's kind:
+    six archives Fiji's own JVM wrote, in `writer-reference.tsv`'s `bytes` group, reproduced
+    byte for byte outside the four-byte DOS timestamp that measurement showed is the only
+    part of an archive the image does not decide. `FileSaver.java:321` constructs the stream
+    and `:323-326` hands it a `TiffEncoder`, so there is no ij1 arithmetic here at all;
+    `saveAsZip`'s own statements are in `ij1/file_saver.py` where the rule puts them.
+
+    **Two of the four now share one shape and the other two share nothing**, which is what
+    the list is for: `awt_image` and `zip_output_stream` are both another implementation's
+    output, one read and one written, while `shortfall` has no target and
+    `system_properties` has a runtime. A fifth wants an argument in the diff.
+
     Asserted as a closed list because the one-module-per-ij1-source-file rule in
     `ij1/__init__.py` is what makes a citation resolve to exactly one module, and each
-    exception to it costs a reader that guarantee. A fourth wants an argument in the diff.
+    exception to it costs a reader that guarantee.
     """
     negatives = [_rel(p) for p in _modules() if _rel(p).startswith("ij1/")
                  and declaration(p) != ["TRANSCRIPTION"]]
     assert negatives == ["ij1/awt_image.py", "ij1/shortfall.py",
-                         "ij1/system_properties.py"]
+                         "ij1/system_properties.py", "ij1/zip_output_stream.py"]
     for name in negatives:
         assert declaration(SRC / name) == ["NOT A TRANSCRIPTION"]

@@ -849,7 +849,16 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # run, zero when they re-file) has now been tested four times and held every time.
     # None of them this row's, for the tenth time, and the tenth consecutive ticket to
     # move the figure without touching `java.awt.Robot`.
-    assert len(cs.MECHANISM_NAMES) == 32
+    # **32 after [#545](https://github.com/aseeber/PyFiji/issues/545)** — one retired, two
+    # declared, the first rise this figure has had — and **31 again with
+    # [#546](https://github.com/aseeber/PyFiji/issues/546)**, a fifteenth reading and a third
+    # consecutive one-of-one: `FileSaver.saveAsZip's ZipOutputStream wrap` paid in full with
+    # one label leaving. The little table this comment keeps now reads none, two-of-two,
+    # one-of-one, one-of-one, three-of-five, one-of-one — and #545's three-of-five is the
+    # entry that corrected the rule from an equality to a **bound**, which three one-of-ones
+    # had made it easy to stop treating it as.
+    # None of them this row's, for the twelfth time.
+    assert len(cs.MECHANISM_NAMES) == 31
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

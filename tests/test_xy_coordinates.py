@@ -737,7 +737,12 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # rather than a moment of it.
     runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results..."} | {
         writer.LABELS[arg] for arg in writer.BUILT_ARMS}
-    assert len(runs) == 10
+    # **Eleven since [#546](https://github.com/aseeber/PyFiji/issues/546)**, which built
+    # `ZIP...` -- again one of `ij.plugin.filter.Writer`'s, so again the first
+    # destination moves and the spread does not. The `BUILT_ARMS` reading is what makes
+    # that automatic: this line has now tracked that table through two landings without
+    # anybody typing a label into it.
+    assert len(runs) == 11
     for label in runs:
         entry = executer.COMMANDS[label]
         assert cs.is_built(entry[0], label), label
@@ -752,7 +757,12 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # missing class for opposite reasons, here two arms stop at one statement — and the counts
     # are four and three where they were once ten and nine.
     encoders = {cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}
-    assert len(writer.MENU_GAPS) == 4 and len(encoders) == 3
+    # **Three and two since [#546](https://github.com/aseeber/PyFiji/issues/546)**, and
+    # both counts fall by one because the row that left was the one with a name to
+    # itself. The many-to-one survives it intact -- `png` and `jpeg` still stop at one
+    # statement -- so the ratio has gone ten-and-nine, four-and-three, three-and-two
+    # with the same single collision under it the whole way.
+    assert len(writer.MENU_GAPS) == 3 and len(encoders) == 2
     assert None not in encoders
     # And the three that moved to names the table already had — **two of which moved again
     # with [#507](https://github.com/aseeber/PyFiji/issues/507)**, which drove both and found

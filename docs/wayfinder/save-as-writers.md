@@ -17,7 +17,7 @@ to be mostly already here.
 | `PNG...` | `PNG_Writer.java:59-60`, the overlay branch | `an ImageIO encoder` (#526) |
 | `Jpeg...` | `JpegWriter.java:49` and `:59`, the same test | `an ImageIO encoder` (#526) |
 | `Gif...` | `GifWriter.java:80-89`, the animated arm | `ij.plugin.GifWriter` |
-| `ZIP...` | `FileSaver.java:295-337`, no branch at all | `FileSaver.saveAsZip`'s `ZipOutputStream` wrap |
+| `ZIP...` | `FileSaver.java:295-337`, no branch at all | **runs** (#546) |
 
 ---
 
@@ -193,6 +193,16 @@ This is [`command-effects.md`](command-effects.md)'s third-gap section with the 
 of the desktop — *two full cells, from two different computations, because something outside
 the JVM decided them* — and it is the second row in the reference known to be of that shape.
 
+> **CORRECTION ([#546](https://github.com/aseeber/PyFiji/issues/546)): the unaccounted byte
+> was the general-purpose flag, both digests reproduce, and the row runs.** Every sentence
+> above is true and the expensive one is the last: *the row keeps refusing*. The missing byte
+> is in the first thirty of any archive — the JDK writes flag `0x808`, where bit 11 (`EFS`,
+> *the name is UTF-8*) is set on every name whether it needs it or not, and a container built
+> at `0x008` has this section's right length and a different digest. With the flag right,
+> `adaacb03` and `60ed1a41` each have **exactly one** preimage in all of 2026, fifteen minutes
+> apart on 20 August. What this section could not do is what nothing derived from a
+> specification can: say which byte it had wrong. §6 is the measurement that could.
+
 ---
 
 ## 5. What moved
@@ -226,3 +236,155 @@ the JVM decided them* — and it is the second row in the reference known to be 
   than naming a replacement.
 
 **No Fiji was launched, no window was opened, no `jjs` was run and no reference was taken.**
+
+---
+
+## 6. [#546](https://github.com/aseeber/PyFiji/issues/546): somebody opened an archive
+
+§4 ends *"the row keeps refusing"*, on the strength of a search that failed. This section is
+what happened when the question was put to Fiji's JVM instead of to the ZIP specification,
+and the short version is that **every refusal in the table at the top of this page was right
+about its own format and one of them was priced by nobody.**
+
+### 6.1 The measurement
+
+`tools/writer_reference.js` already drove all eleven arms over six specimens and threw the
+files away — #449 only needed to know *that* something appeared. It keeps them now, in a
+sixth group called `bytes`: full hex, written **twice, 2.1 s apart**, into two directories of
+each case's own. Two seconds is a DOS timestamp's whole resolution, so two writes that far
+apart cannot land in the same slot and a format that stamps the clock cannot hide it.
+
+Thirty cases — five formats × six specimens — and the 275 rows of the four earlier groups
+**reproduced byte for byte** on the re-run, `git diff --numstat` reading `210 0`. That is the
+only available control on whether this desktop, this JRE and this jar are still the ones
+#449 measured against.
+
+| format | two writes agree? | `diff` |
+|---|---|---|
+| `tiff` (the control, built since #89) | yes, 6/6 | `none` |
+| `png` | yes, 6/6 | `none` |
+| `jpeg` | yes, 6/6 | `none` |
+| `gif` | yes, 6/6 | `none` |
+| `zip` | **no, 0/6** | two offsets, every time |
+
+**Three of the four refusing formats are a function of the image and nothing else.** No
+clock, no counter, no machine state: whatever stands between `PNG...`, `Jpeg...` and `Gif...`
+and their cells, it is an *encoder*. That is a sharper thing for those refusals to say than
+anything they could say before, and it is why their names did not move.
+
+And a ZIP's two writes differ at **exactly two byte offsets**: `10`, which is the low byte of
+the DOS time word in the local file header, and `CEN+12`, the same byte of the same word in
+the central directory record. The field is four bytes wide at each place; 2.1 s moves only
+the lowest byte of the time half, because the date and the high bits do not turn over that
+fast. **Eight bytes of an archive are a clock reading, and every other byte is the image.**
+
+### 6.2 `ZIP...` runs
+
+`src/pyfiji/ij1/zip_output_stream.py` is `java.util.zip.ZipOutputStream` and `ZipEntry` for
+the one shape `saveAsZip` drives: a single DEFLATED entry of unknown size, so the local
+header carries zeroes and a 16-byte data descriptor follows the data. `STORED` and zip64
+refuse by name, because ij1 never asks for either and no reference here grades them.
+
+Two things made it cheap, and only one of them was in doubt:
+
+* **Python's `zlib` *is* the JDK's `Deflater`, to the byte.** Inflating each measured entry
+  and re-deflating it with `zlib.compressobj(-1, DEFLATED, -15)` returns the JDK's own
+  compressed stream, on all six specimens. Level, strategy, window and flush discipline all
+  agree. "The same algorithm" and "the same bytes" are different claims and this is the
+  second one.
+* **`zipfile` would not have done.** The standard library writes a *different* archive for
+  the identical entry: it seeks back and patches the local header instead of writing a data
+  descriptor, and it sets the UTF-8 name flag only when the name needs it. The JDK sets it
+  always, which is the next section.
+
+`tools/writer_survey.py --compare` rebuilds all six archives through
+`ij1/file_saver.save_as_zip` and compares them with the reference **byte for byte, with the
+measured clock offsets zeroed on both sides and nothing else excluded**. All six agree. The
+mask is itself checked: every offset the reference's own `diff` cell names must fall inside
+it, so a mask hiding one byte more than the clock is a red cell rather than a quiet pass.
+
+### 6.3 §4's missing byte was the flag, and the digests reproduce
+
+§4 says *"at least one byte beyond the clock is still unaccounted for"*. **That was exactly
+right**, and the byte is in the first thirty of any archive: the general-purpose flag is
+`0x808`, not the `0x008` the format's documentation implies. Bit 3 is the data descriptor;
+bit 11 is `EFS`, the *name is UTF-8* flag, and JDK 8's `ZipOutputStream` sets it on every
+name whether or not the name needs it, because its coder is UTF-8. Every entry name here is
+plain ASCII. A container built with `0x008` has the archive's **right length** and a
+different digest — which is precisely the failure #517 reported, and twelve spellings of the
+surrounding fields did not include that one.
+
+With the flag right, the search closes. Enumerating every two-second slot of 2026 —
+16,070,400 candidates per specimen — and writing the candidate into the eight clock bytes of
+an archive this port built finds **exactly one hit per specimen in the whole year**:
+
+| specimen | `command-effects.tsv:74` | DOS word | local date-time |
+|---|---|---|---|
+| a | `o.tif.zip:2330:adaacb03` | `0x5d14572c` | **2026-08-20 10:57:24** |
+| b | `o.tif.zip:9769:60ed1a41` | `0x5d145997` | **2026-08-20 11:12:46** |
+
+A lone 4-byte match in 16 million candidates has a 0.37% chance of being a collision. These
+two land **on the same day, fifteen minutes and twenty-two seconds apart**, in the order the
+sweep drives its specimens — which is the shape of one run and not of two coincidences.
+(They also correct a date this page implies: §1 cites the cell as committed on 2026-07-28, so
+#517's 75-day window very likely never contained 20 August.)
+
+So the `ZIP...` cell is graded **whole, digest included**, by
+`tests/test_zip_output_stream.py`: drive the row, take the payload it wrote, rebuild the
+archive with the entry stamped at the moment Fiji stamped it, and compare `length:digest`
+with the committed term. `cell-reproducibility.tsv:74` calling the cell irreproducible and
+`sampled-cells.tsv:6` calling it `a coin` are both true of a **re-drive** and neither is true
+of a comparison any more: a coin whose bias is four bytes at two named offsets is not a coin
+once you know the four bytes.
+
+### 6.4 The three that keep refusing, and what is now measured about them
+
+They are byte-stable, so the question is only whether a Python encoder reproduces the JDK's.
+Measured under the friendliest comparison available — decode the JDK's own file with Pillow
+and re-encode it, so the pixels and the palette are the JDK's and only the *encoder* differs
+— **Pillow matches none of the eighteen**, and the first difference is structural every time:
+
+| format | first difference | what it is |
+|---|---|---|
+| `png` | offset 36 | chunk lengths: a different IDAT chunking |
+| `gif` | offset 4 | the JDK writes `GIF89a`, Pillow `GIF87a` |
+| `jpeg` | offset 12 | the JFIF `APP0` segment |
+
+The sizes say the same thing more loudly: the JDK's GIF of a `GRAY8` 6×4 image is **813**
+bytes and Pillow's is **69**, because ij1's goes out with a full 768-byte palette.
+
+So `an ImageIO encoder` and `ij.plugin.GifWriter` **stay, and the measurement confirms them
+rather than refuting them** — which is why this ticket did not re-name them. What changed is
+what their sentences can say: not *we have not got to it* but *the bytes are the image's, no
+library here produces them, and here is the offset where the nearest candidate diverges*.
+`ij1/writer.py`'s `MENU_GAPS` comment carries that, and it is the one of the two outcomes
+#546 was raised to choose between that the evidence picked.
+
+### 6.5 What moved
+
+* Queue **65 → 64**, vocabulary **32 → 31**, `BACKLOG_ROWS` **106 → 105**, with
+  `BACKLOG_GROUPS` at 37 and `TICKETS` at 37/20/17 all holding.
+* `mechanism-reach.tsv` **32 → 31** entries and `git diff --numstat` reading **`0 6`** — the
+  first movement in that asset's history that rewrites no surviving row. The retired entry's
+  `sealed` reach was **1**, so it was between nobody and nothing; `sealed == guarded` is the
+  table's own name for that, and this is the first time anything has read that column as a
+  prediction of what a retirement will cost.
+* `port_barrier` **`+1, +3, 0`**, and the barrier census is `built` **flat** at 769 with
+  `refuses` 801 → 802 — on the commit that makes the row run. `FileSaver.save_as_zip` reads
+  `refuses` on **both** sides: it was a whole-body refusal and is now thirty statements with
+  one `raise` on a virtual-stack arm no click reaches. The `+1` is `_encode_zip_to`, a
+  private helper the landing introduced.
+* `ROW_EXPOSURE` holds at **181**, breaking a five-landing run of `+1` on the ticket's own
+  row, and it holds for **two** reasons at once rather than one. Neither `ij1/writer.py` nor
+  `ij1/file_saver.py` has ever carried that sweep's marker, so `ZIP...` was never in that
+  pin's population to leave it. And `ij1/zip_output_stream.py` *does* join the corpus — the
+  named-absence count goes 492 → 495 over 160 files where there were 159 — while adding
+  **zero** exposed rows, because it backs no menu row at all. A module can join that sweep
+  and move its row figure by nothing, which nothing had recorded, and the reason is the same
+  one `MODULES`' ninth direction records: a JDK stand-in has no row.
+* `claim_audit`'s residue loses `FileSaver.` + `saveAsZip`, four of that family becoming
+  three, and the one that left is the one that named a *method of a class the port had
+  whole*. `--check` green with no stale claim anywhere in the tree.
+
+**No Fiji was launched, no window was opened and no desktop lock was taken.** `jjs` ran once,
+in `tools/fiji_locks.py`'s *neither* tier, through `tools/writer_survey.py --measure`.

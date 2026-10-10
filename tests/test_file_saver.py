@@ -643,8 +643,13 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
     # precondition gives every specimen one. So the sentence a caller with a path gets names
     # the statement the measured cell stopped at rather than the class the method is named
     # after -- and the two needles are now the same string, which is the finding.
+    # **And `save_as_zip`'s needle left with its method at
+    # [#546](https://github.com/aseeber/PyFiji/issues/546)**, which built that arm: the
+    # entry went out of `_OTHER_FORMATS` and the set equality below is what said so
+    # before anybody edited this line. Three needles over two sentences now, and the
+    # collision above is the whole of what separates them.
     needles = {"save_as_gif": "GifWriter", "save_as_jpeg": "flatten",
-               "save_as_png": "flatten", "save_as_zip": "ZipOutputStream"}
+               "save_as_png": "flatten"}
     assert needles["save_as_png"] == needles["save_as_jpeg"]
     assert set(needles) | {"serialize"} == set(file_saver._OTHER_FORMATS), (
         "_OTHER_FORMATS moved and this list did not")

@@ -206,10 +206,15 @@ DIALOG_ARMS = {
 #: the reason it is not has changed under it — the collision used to be a paint the two
 #: shared and is now an encoder subsystem they share, which is a stronger claim than the
 #: first one because it survives the paint being built.
+#: **`zip` left this table at [#546](https://github.com/aseeber/PyFiji/issues/546)**, and it
+#: is the first of the four to leave it by being *built*. What it was waiting on was never a
+#: codec: `java.util.zip.Deflater` is zlib and so is Python's, measured byte for byte on all
+#: six specimens, and the container around it is four records whose every field is now graded
+#: against archives Fiji's own JVM wrote (`writer-reference.tsv`'s `bytes` group). The other
+#: three stay, and the same measurement is why — see `MENU_GAPS` below.
 PATH_ARMS = {
     "gif": ("ij.plugin.GifWriter", ":359-363"),
     "jpeg": ("an ImageIO encoder", ":388-393"),
-    "zip": ("FileSaver.saveAsZip's ZipOutputStream wrap", ":295-337"),
     "png": ("an ImageIO encoder", ":446-450"),
 }
 
@@ -218,6 +223,10 @@ PATH_ARMS = {
 #: `tests/test_writer.py`, which asserts that none of them is in `PATH_ARMS` and that each
 #: named module holds the class the arm calls — the same two-table pairing `PATH_ARMS` has
 #: with `file_saver._OTHER_FORMATS`, in the direction that now matters.
+#: **Seven since [#546](https://github.com/aseeber/PyFiji/issues/546)**, and the seventh is
+#: the first whose named module is not the thing that encodes the pixels: `zip`'s payload is
+#: `ij.io.TiffEncoder`, which `tiff` has used since #89, and what it was missing was the
+#: stream between that encoder and the file.
 BUILT_ARMS = {
     "raw": "pyfiji.ij1.image_writer",
     "lut": "pyfiji.ij1.image_writer",
@@ -225,6 +234,7 @@ BUILT_ARMS = {
     "bmp": "pyfiji.ij1.bmp_writer",
     "pgm": "pyfiji.ij1.pnm_writer",
     "fits": "pyfiji.ij1.fits_writer",
+    "zip": "pyfiji.ij1.zip_output_stream",
 }
 
 #: `argument -> the mechanism that arm stops on`, one sentence per arm, derived so that the
@@ -320,11 +330,13 @@ class Writer:
 #: stop one statement further down. [#482](https://github.com/aseeber/PyFiji/issues/482)
 #: landed the chooser and that is exactly what happened, which is the most a table can do
 #: for the ticket after it.
-#: **One row until [#494](https://github.com/aseeber/PyFiji/issues/494), seven after it.** The
-#: six it added are `BUILT_ARMS`', and they arrived together because what they had in common
-#: was never the class — `ij.io.ImageWriter` was already here for two of them, whole, since
-#: #89 — but the absence of anything that could say their bytes were right. A reference ij1
-#: wrote is what that took.
+#: **One row until [#494](https://github.com/aseeber/PyFiji/issues/494), seven after it, and
+#: eight since [#546](https://github.com/aseeber/PyFiji/issues/546).** The six #494 added are
+#: `BUILT_ARMS`', and they arrived together because what they had in common was never the
+#: class — `ij.io.ImageWriter` was already here for two of them, whole, since #89 — but the
+#: absence of anything that could say their bytes were right. A reference ij1 wrote is what
+#: that took, and `ZIP...` is the same sentence a second time: the encoder under it had been
+#: here since #89 and what arrived was six archives to grade against.
 MENU_ROWS = dict({LABELS["tiff"]: "tiff"},
                  **{LABELS[arg]: arg for arg in BUILT_ARMS})
 
@@ -334,11 +346,25 @@ MENU_COMMAND = Writer
 #: here classifies as `an unbuilt arm` and stays in the backlog.
 BUILT_LABELS = tuple(MENU_ROWS)
 
-#: **The ten rows of `File ▸ Save As` that this class backs and that still refuse**,
-#: `label -> mechanism`. `Tiff...` alone was here from #106 to #449; the other ten joined it
-#: when the arms behind them were transcribed and the gap they met turned out to be the one
-#: it already named. #482 took `Tiff...` back out by building that gap, and left the ten
-#: naming what is under it.
+#: **The rows of `File ▸ Save As` that this class backs and that still refuse**,
+#: `label -> mechanism` — derived from `PATH_ARMS`, so the count is whatever that table holds
+#: and not a number in a sentence. `Tiff...` alone was here from #106 to #449; the other ten
+#: joined it when the arms behind them were transcribed and the gap they met turned out to be
+#: the one it already named. #482 took `Tiff...` back out by building that gap, #494 took six
+#: more, and [#546](https://github.com/aseeber/PyFiji/issues/546) took `ZIP...`, which leaves
+#: **three**: two on `an ImageIO encoder` and one on `ij.plugin.GifWriter`.
+#:
+#: **All three are byte-stable and none of them is a clock**, which is #546's measurement and
+#: is why the names did not move when `ZIP...`'s did. That ticket wrote every specimen twice,
+#: 2.1 s apart, through Fiji's own JVM: the PNG, the JPEG and the GIF are identical both
+#: times, so what stands between these three rows and their bytes is an *encoder* and nothing
+#: outside the image. Measured against the friendliest comparison available — decode the
+#: JDK's own file with Pillow and re-encode it, so the pixels and the palette are the JDK's —
+#: Pillow matches none of the eighteen, and the first difference is structural every time: a
+#: `GIF87a` header where the JDK writes `GIF89a`, a different IDAT chunking, a different JFIF
+#: segment, and a 69-byte GIF where the JDK writes 813 because ij1's goes out with a full
+#: 768-byte palette. So the sentences below name the encoder, which is what is missing, and
+#: `docs/wayfinder/save-as-writers.md` §6 holds the eighteen readings.
 #:
 #: `executer.register_menu_rows` is what puts these on screen, so a gap can only ever answer
 #: a label ij1's command table has — and the two rows of this submenu that are **not** this

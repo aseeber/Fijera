@@ -9074,7 +9074,19 @@ BACKLOG_GROUPS = 37
 #: So this pin's next move is blocked behind the hardest entry in the vocabulary, and a reader
 #: watching it hold should not read that as this submenu being short of work. Derived by
 #: querying `backlog_rows` in the suite for that key, not inferred from the group count.
-BACKLOG_ROWS = 106
+#:
+#: **106 -> 105 with [#546](https://github.com/aseeber/PyFiji/issues/546)**, and
+#: `BACKLOG_GROUPS` holds at 37 for a **sixth** consecutive landing by the widest route it has
+#: had: the key is `('File > Save As', 'specimen-dependent')`, it held **five** rows and now
+#: holds **four** — `Gif...`, `Jpeg...`, `PNG...` and `AVI... `. The six routes are now two
+#: keys each keeping rows, the same, two keys losing one each, a seven-deep key losing one, a
+#: two-deep key losing one, and a five-deep key losing one. `TICKETS` holds at 37 on both
+#: spellings (20 by class, 17 by submenu) because `ij.plugin.filter.Writer` still backs three
+#: rows of this key, so neither the class key nor the submenu key empties — the exact
+#: complement of #549, where a one-row class emptied its class key and the submenu key
+#: survived. A ticket count is a count of **keys**, and a landing moves it only when it takes
+#: the last row of one.
+BACKLOG_ROWS = 105
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
