@@ -514,7 +514,15 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # sharpest instance yet, because it freed a row whose sentence named the window **and** an
     # example past it (`Channels Tool...`' checkbox column) — so naming a second thing is not
     # what keeps this row here. What keeps it here is that its eight are real.
-    assert len(on_the_window) == 17
+    # **17 -> 16 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and this row is
+    # not it for the **seventh** time. Seven consecutive falls, and the entry above's reading
+    # survives the one landing that could have tested it hardest: `Synchronize Windows`'
+    # sentence named the window **and** everything below it in one breath — the list, the six
+    # checkboxes, the two buttons and the broadcast — and it was still freed by the window
+    # landing, because every one of those is *inside* the frame rather than above it.
+    # `Show Info...`' eight collaborators are above, which is the whole difference and is why
+    # a count of clauses has never predicted this.
+    assert len(on_the_window) == 16
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

@@ -39,14 +39,23 @@ Three things NOT transcribed, each for a reason worth stating:
     of what the gauntlet resolves to. #52's three hyperstack rows are 22 or 44 px
     taller for it. The flag is now `ImagePlus.open_as_hyperstack` and this method
     reads the rule rather than the counts.
-  * **`SyncWindows`** (`:149-166`) and the mouse wheel's zoom branch (`:171-205`).
-    Neither is chrome, and `SyncWindows` is a plugin frame that does not exist.
+  * ~~**`SyncWindows`** (`:149-166`)~~ — **transcribed by
+    [#547](https://github.com/aseeber/PyFiji/issues/547)**, in `_sync_windows` below.
+    This entry read *"neither is chrome, and `SyncWindows` is a plugin frame that does
+    not exist"*, which was true for 511 tickets and is the whole of why it waited:
+    `syncWindows` is a **publisher** and its subscriber had no class. `:150`'s
+    `if (SyncWindows.getInstance()==null) return` is why the wait cost nothing — with
+    no window open the method is one read and a return.
+  * The mouse wheel's zoom branch (`:171-205`), which is still out, and whose
+    `SyncWindows.setZ(this, slice)` at `:202` is this class's **second** publisher.
+    `showSlice:221` is the third and lives on the other side of the seam; see
+    `ij1/image_window.show_slice`, which names it.
 """
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QScrollBar, QWidget
 
-from pyfiji.ij1 import image_window
+from pyfiji.ij1 import image_window, sync_windows
 from pyfiji.ij1.executer import do_command
 from pyfiji.ui.image_window import ImageWindow
 from pyfiji.ui.painter import QtPainter
@@ -295,6 +304,61 @@ class StackWindow(ImageWindow):
         # `StackWindow.setSlice`'s locked-image guard, which lives in `ij1/` because
         # `Animator` needs the same one and cannot see a widget.
         image_window.show_slice(self.imp, n)
+        self._sync_windows(selector)                       # :145-146
+
+    # -- StackWindow.syncWindows, StackWindow.java:149-166 -----------------
+    def _sync_windows(self, source):
+        """`syncWindows(Object source)`, StackWindow.java:149-166 — the one publisher
+        `ij.plugin.frame.SyncWindows` has in the whole 1.54p tree.
+
+            if (SyncWindows.getInstance()==null) return;
+            if (source==cSelector) SyncWindows.setC(this, cSelector.getValue());
+            else if (source==zSelector) {
+                int stackSize = imp.getStackSize();
+                if (imp.getNChannels()==stackSize) SyncWindows.setC(this, ...);
+                else if (imp.getNFrames()==stackSize) SyncWindows.setT(this, ...);
+                else SyncWindows.setZ(this, ...);
+            } else if (source==tSelector) SyncWindows.setT(this, tSelector.getValue());
+            else throw new RuntimeException("Unknownsource:"+source);
+
+        **The z selector sends three different events** depending on which axis spans the
+        whole stack, because a plain z-stack, a plain channel stack and a plain time series
+        all put their one selector in the z slot — `ij1.image_window.selector_label` is the
+        same reading from the labelling end. The receiver asks a *different* question
+        (`SyncWindows.java:190`, `nSlices==1 && nFrames>1`) and the two disagree on exactly
+        one shape; `ij1/sync_windows.display_changed` carries which.
+
+        **Called below `show_slice` and below the did-not-move guard, where ij1 calls it
+        above the thread's.** ij1's `:145-146` runs on every adjustment event and its slice
+        guard is inside the worker (`:251`); AWT fires no `AdjustmentEvent` for a
+        programmatic `setValue` and Qt fires `valueChanged` for one, so the guard above is
+        also what stops `update_slice_selector`'s echo from re-entering here. Broadcasting
+        above it would send a second, identical event back down every wire the first one came
+        up — which is the whole hazard the guard was put there for.
+
+        `:145`'s `if (!running)` is the animation thread's flag and has no counterpart:
+        `ij1/animator.py` drives the slice through `image_window.show_slice` rather than
+        through a selector, so nothing can reach this method while an animation runs.
+
+        `:165`'s `throw new RuntimeException("Unknownsource:"+source)` is the fourth arm, and
+        it is unreachable from here for the same reason it is unreachable in ij1 — the three
+        selectors are the only objects this window connects — so it is an `else` that does
+        nothing rather than a raise this port invented a way to hit.
+        """
+        if sync_windows.get_instance() is None:            # :150
+            return                                        # :151
+        if source is self.c_selector:                      # :152
+            sync_windows.set_c(self, source.bar.value())   # :153
+        elif source is self.z_selector:                    # :154
+            stack_size = self.imp.stack_size()             # :155
+            if self.imp.n_channels == stack_size:          # :156
+                sync_windows.set_c(self, source.bar.value())   # :157
+            elif self.imp.n_frames == stack_size:          # :158
+                sync_windows.set_t(self, source.bar.value())   # :159
+            else:
+                sync_windows.set_z(self, source.bar.value())   # :161
+        elif source is self.t_selector:                    # :162
+            sync_windows.set_t(self, source.bar.value())   # :163
 
     # -- StackWindow.updateSliceSelector, StackWindow.java:226-239 ---------
     def update_slice_selector(self):

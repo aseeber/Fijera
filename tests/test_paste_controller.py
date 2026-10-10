@@ -603,10 +603,19 @@ def test_the_class_backs_nine_rows_and_the_refusal_census_sees_six(app):
     # paid at once, and `PlugInFrame`'s nine labels are coming off one subclass body at a time.
     # A prediction about groups is a prediction about what a ticket is shaped like, and these
     # tickets are shaped like bodies rather than like classes.
-    assert len(refusing) == 4
+    #
+    # **4 -> 3 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, a **third**
+    # consecutive group of one and a third consecutive subclass body — `Synchronize Windows`.
+    # What three in a row settles is the half of #406's prediction that was still open after
+    # #535's entry above: it is not that the groups are small, it is that a group is whatever
+    # one ticket can carry, and a `PlugInFrame` label is one body. The three bodies were 2,987
+    # lines, 192 and 1,208, and each cost exactly one label — so the size of the group tells
+    # you nothing about the size of the ticket, which is the inverse of the reading #301
+    # started and the clearest instance of it in this file.
+    assert len(refusing) == 3
     assert sorted(set(by_label) - refusing) == ["Color Threshold...", "Commands...",
                                                 "Line Width... ", PASTE_CONTROL,
-                                                "ROI Manager..."]
+                                                "ROI Manager...", "Synchronize Windows"]
 
 
 def test_no_row_this_class_backs_is_left_unanswered(app):
@@ -650,21 +659,30 @@ def test_the_two_rows_that_run_on_the_frame_are_its_two_extremes(app):
 # 7. `IJ.register`, and the sentence that said one row made the call
 # ===========================================================================
 
-def test_ij_register_is_reached_by_exactly_two_rows_and_this_is_the_second(app, clicking):
+def test_ij_register_is_reached_by_three_rows_and_this_is_the_second(app, clicking):
     """`PasteController.java:24`, and the correction it forced in `ij1/ij.py`.
 
     `IJ.register`'s docstring read *"`Add Specified Noise...` is the only row in the menu that
-    makes the call"*. It is two rows as of #330, and they are unlike: `Filters.java:84`'s is
+    makes the call"*. It was two rows as of #330, and they are unlike: `Filters.java:84`'s is
     inside a per-slice loop protecting `Filters.sd`, and this one is a constructor statement
     protecting a `Frame` whose only static is its own `instance`.
 
-    The call sites are derived out of `git ls-files` rather than listed, so the third row to
-    make the call moves this number instead of stranding another sentence. `ij.IJ.registered`
+    **The third arrived with [#547](https://github.com/aseeber/PyFiji/issues/547)** —
+    `SyncWindows.java:104`, in the same constructor position as this one — and it arrived
+    without stranding a sentence, which is what the derivation below was put here for. The
+    two frames are the reading: both make the call from between `WindowManager.addWindow` and
+    the layout, and `ij.plugin.frame.SyncWindows` holds **two** statics where
+    `PasteController` holds one, so the third site is also the first where what the call
+    protects is more than a singleton.
+
+    The call sites are derived out of `git ls-files` rather than listed, so the next row to
+    make the call moves this set instead of stranding another sentence. `ij.IJ.registered`
     is a log and not ij1's set -- `ImageJ.java:695`'s `if (!classes.contains(c))` makes a
     repeat a no-op there and an entry here, which `ij1/ij.py` declares.
     """
     assert _sites_naming("register") >= {"pyfiji/ij1/filters.py",
-                                         "pyfiji/ui/paste_controller.py"}
+                                         "pyfiji/ui/paste_controller.py",
+                                         "pyfiji/ui/sync_windows.py"}
 
     before = len(IJ.registered)
     executer.run(PASTE_CONTROL)

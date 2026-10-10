@@ -872,10 +872,17 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # labels in five tickets and is still the largest**, and the margin is now 17 to
     # `ij.macro.Interpreter`'s 7 -- so the clause under it has had to do less work each time
     # and is still the thing that would catch a landing big enough to unseat it.
-    assert ranked[MECHANISM] == 17
+    # **16 since [#547](https://github.com/aseeber/PyFiji/issues/547)**, which took
+    # `Synchronize Windows` out of `ij.plugin.frame.PlugInFrame`'s group for the third
+    # consecutive landing to take one from there. The subtraction below is now this
+    # ticket's nine plus #499's one, #528's two, #537's one, #535's two and #547's one;
+    # the entry's size at raising time is still 31 and the arithmetic is one term longer
+    # again rather than a new figure. **The entry has lost seven labels in six tickets and
+    # is still the largest**, 16 to `ij.macro.Interpreter`'s 7.
+    assert ranked[MECHANISM] == 16
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 14, (
-        "the entry, plus #499's one, #528's two, #537's one and #535's two")
+    assert 31 - ranked[MECHANISM] == 15, (
+        "the entry, plus #499's one, #528's two, #537's one, #535's two and #547's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1102,7 +1109,12 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `mechanism_reach.SITES` had to point at a substitute node and nothing in this tree
     # could say how big it was. It was four header records, and six of the archives ij1
     # writes fit in a reference table.
-    assert len(live) == 64
+    # **64 -> 63 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and it is
+    # the first fall in this ledger that moves the queue and leaves the vocabulary flat
+    # *while building a window*: the entry `Synchronize Windows` leaves keeps sixteen
+    # other labels, so nothing retires, and the absence the landing declares -- the
+    # canvas mouse registry -- is on no label at all.
+    assert len(live) == 63
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1330,7 +1342,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # way `ij1/awt_image.py` does, so this pin counts a file whose name no walk of ij1's
     # classes would ever produce — which is the same blind spot read from the subject's side
     # rather than the transcription's.
-    assert port_barrier.MODULES == 273
+    # **273 -> 274 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, and it is
+    # the **first repeat** in this ledger: `src/pyfiji/ui/sync_windows.py` arrives by #537's
+    # route exactly — one ij1 class, two PyFiji files, the `ij1/` half already present as a
+    # refusal module — which #535 then did twice over on one commit. Nine entries above argue
+    # about *where* a transcription goes and each found a direction the one before it did not
+    # have; this one finds none, and that is the entry. The blind spot is priced: a landing
+    # adds a file here when ADR 0009 forbids `ij1/` to hold what it builds, and otherwise it
+    # does not, whatever the size of the class.
+    assert port_barrier.MODULES == 274
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1436,7 +1456,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # where the one it replaced named a format the port could not write at all. The pair
     # below does **not** move, and that is the assertion that separates the two readings: not
     # one of the three arrivals is a whole body.
-    assert port_barrier.REFUSING_DEFS == 306
+    # **306 -> 305 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, one def out
+    # and none in, and it is the plainest reading this pin has had since #538 closed the
+    # set of ways it can hold: `sync_windows.SyncWindows.run` stopped being a `raise` and
+    # became the three-arm door `frame_commands.Commands.run` is, and the new module
+    # beside it — `ui/sync_windows.py` — contains no `raise NotTranscribed` at all, so
+    # nothing arrives to offset the departure. That is what a `ui/` arrival looks like under
+    # ADR 0009: the layer that may not hold a transcription has nothing to refuse, and
+    # `frame_commands._refuse` is reached from `ui/frame_commands.py` by a **call**, which
+    # this predicate reads bodies for `raise` and cannot see.
+    assert port_barrier.REFUSING_DEFS == 305
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1504,7 +1533,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # and none in move both by two. What makes the second possible is that `ij1/shape_roi.py`
     # has no `raise` in it, which is the first new module in this ledger's history that does
     # not.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 88
+    # **88 -> 87 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, which is
+    # #548's reading above at **one** def instead of two: `sync_windows.SyncWindows.run`
+    # alone, and nothing arriving at either pin. What separates the two is where the defs
+    # were — #548's were a module-level `_refuse` and a method of a different class, two
+    # files and two mechanisms, and this is one method of the ticket's own class becoming a
+    # transcription. The simplest form the pair can take, and the first time it has been
+    # reached by a single def.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 87
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1665,7 +1701,15 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # them still absent and still named. So the common case for a mechanism landing is that
     # this pin goes **up**, and the entries above that read `0` and `-1` are the unusual ones.
     # Reading a rise as a regression would make this an argument for leaving absences unnamed.
-    assert silent_arms.ROW_EXPOSURE == 181
+    # **181 -> 182 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, the sixth
+    # landing in seven to raise this pin by its own row and the first where the module's
+    # marked block survives the landing with its **subject unchanged**: the cursor half of
+    # `ij.plugin.frame.SyncWindows` was absent before the window landed and is absent
+    # after, because what it needs is a mouse registry on `ij.gui.ImageCanvas` and the
+    # window needed none. #526 through #540 each rewrote what their module said was
+    # missing; #546 and #548 took theirs out of the corpus altogether by having nothing
+    # left to say. Here the sentence is the one that was already there.
+    assert silent_arms.ROW_EXPOSURE == 182
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

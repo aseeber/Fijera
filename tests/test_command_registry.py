@@ -1926,7 +1926,12 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # held the only spelling and it left with the arm. So the three cases are now a
     # second label keeping a paid name, five refusing arms failing to, and no other
     # reader at all; the equality holds across all three because it counts labels.
-    assert sum(counts) == len(live) == 64, (
+    # **64 -> 63 with [#547](https://github.com/aseeber/PyFiji/issues/547)**, one label
+    # out and none in: `Analyze > Tools > Synchronize Windows` runs, and the sentence it
+    # leaves behind names `ij.gui.ImageCanvas`' mouse registry at a *site* rather than at a
+    # label -- so the queue falls by one and the vocabulary does not move, which is #535's
+    # rule ("a mechanism name is bought by a label") read from the side where nothing buys.
+    assert sum(counts) == len(live) == 63, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2521,11 +2526,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # #329's arrivals were that shape; one of the three has now been paid,
                        # and what paid it is the class being built rather than the citation
                        # being re-pointed, so the file leaves without any other sentence
-                       # changing. The two that remain — `Fitter.java` and `SyncWindows.java`
-                       # — are the same shape still waiting, which is what makes this a
-                       # measurement of the shape rather than of the ticket: three files
-                       # arrived together on one argument and they do not leave together.
-                       "Fitter.java", "SyncWindows.java",
+                       # changing. The two that remained — `Fitter.java` and
+                       # `SyncWindows.java` — were the same shape still waiting, which is what
+                       # makes this a measurement of the shape rather than of the ticket:
+                       # three files arrived together on one argument and they do not leave
+                       # together.
+                       #
+                       # **`SyncWindows.java` leaves with
+                       # [#547](https://github.com/aseeber/PyFiji/issues/547)**, by the same
+                       # route and for the same reason — the class was built, the sentence
+                       # went with it, and no other sentence changed. So the three that
+                       # arrived together have now left one at a time across three tickets
+                       # and `Fitter.java` is alone on the argument. What the pair of
+                       # departures adds to the entry above is that the shape leaves the way
+                       # it arrived: a sentence naming its own class's `super(title)` is
+                       # retired by building that class and by nothing else.
+                       "Fitter.java",
                        # **Forty-three as of
                        # [#320](https://github.com/aseeber/PyFiji/issues/320)**, whose
                        # three rows add **two** — one per refusal, and both the refusing
