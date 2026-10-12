@@ -430,8 +430,9 @@ def process(pixels, op, value, dmin=0.0, dmax=0.0):
 
     if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
         raise shortfall.NotTranscribed(
-            f"FloatProcessor.process's op {op} (:446-514): FILL (:459-461) and GAMMA "
-            f"(:474-479) have no caller in PyFiji")
+            f"FloatProcessor.process's op {op} (:446-514): FILL (:459-461) has no caller "
+            f"in PyFiji. GAMMA (:472-477) was named beside it until #556, which built it "
+            f"for Process > Math > Gamma...")
 
     # `errstate` and not a special case, for `java_float`'s reason: an overflow to infinity,
     # an invalid `0*inf` and a `log(0)` are all Java's answers, and only the warning is
@@ -463,6 +464,23 @@ def process(pixels, op, value, dmin=0.0, dmax=0.0):
             # because an empty body is what ij1 has — the same ruling
             # `image_processor.threshold` records for the two `threshold(int)` stubs.
             v2 = v1
+        elif op == image_processor.GAMMA:                       # :472-477
+            # `if (v1<=0f) v2 = 0f; else v2 = (float)Math.exp(c*Math.log(v1))`, and **the
+            # display range is not in it** — this is `v1 ** value` and nothing else, where
+            # `ShortProcessor`'s same-named arm normalises by `getMax()-getMin()` and the
+            # 8-bit table normalises by a hard 255. Three implementations of one menu row
+            # and three different notions of *full scale*; `image-math.md` §7 is the
+            # reading and `docs/wayfinder/image-math-reference.tsv`'s `gamma` group is the
+            # measurement, taken on all seven specimens at eighteen arguments.
+            #
+            # `c` is a **`float`** widened back to `double` for the multiply (`:448`,
+            # `:476`), so a gamma of 0.1 is `float32(0.1)`'s exact value and not 0.1 —
+            # which is visible at the fourth digit on a large pixel and is why the join is
+            # `vbits`. The `v1<=0f` guard is the one `ImageProcessor`'s table does not
+            # have: here `gamma(0.5)` leaves a negative pixel at **0**, and on an 8-bit
+            # image index 0 arrives at 0 through `exp(-inf)` instead.
+            v2 = np.where(v1 <= np.float32(0), np.float32(0),
+                          java_float(np.exp(np.float64(c) * np.log(wide))))
         elif op == image_processor.LOG:                         # :481
             v2 = java_float(np.log(wide))
         elif op == image_processor.EXP:                         # :484

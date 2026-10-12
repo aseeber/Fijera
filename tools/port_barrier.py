@@ -2647,9 +2647,42 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: file is the widget. Ten entries in, the reading has not changed since #538 fixed it: this
 #: number counts **files**, and where a transcription goes is decided by where ij1 keeps the
 #: state and by what ADR 0009 will let a layer import.
+#: [#556](https://github.com/aseeber/PyFiji/issues/556) is `0, -1, -1`, and it is the
+#: **simplest shape this trio has ever taken**: one def left, nothing arrived, no file moved.
+#: `rank_filters._refuse` is that def, and it is both falls — the module's last gap went to
+#: `MENU_ROWS` on the commit that built `ImagePlus.getRawStatistics`, so the single raiser had
+#: nothing left to raise and went with it. Derived against a worktree of the base commit as
+#: `refusing left: [('ij1/rank_filters.py', '_refuse')]`, `arrived: []`, and the same pair for
+#: the whole-body set.
+#:
+#: **`MODULES` holds at 274 against three new defs, which is the blind spot's *tenth*
+#: direction and the second measurement of #538's reading**: a landing that builds two
+#: mechanisms across five files adds no file at all, because every one of the five already
+#: existed. #538's was 23 new defs in six existing files; this is three in three. The number
+#: counts files and nothing else, and two tickets now say so from the same side.
+#:
+#: **The barrier census moves `built` 769 -> 770 and `refuses` 803 -> 805 — by three
+#: ARRIVALS and ZERO FLIPS — on the commit that makes two rows run.** Derived the usual way,
+#: a `Graph` over `git archive HEAD src/pyfiji` against one over the worktree: `arrived:
+#: [('ImageMath', '_get_gamma_value'), ('ImageMath', 'previewing'), ('ImagePlus',
+#: 'get_raw_statistics')]`, `left: []`, **`flipped: []`**.
+#:
+#: So *both* rows' own methods read `refuses` on both sides, and this is the fourth
+#: consecutive landing where that happens (#546, #548, #552, this). `RankFilters.show_dialog`
+#: lost its only `raise` and did **not** flip, because `get_raw_statistics` reaches
+#: `image_statistics.get_statistics`' option-word refusal and `plugin_filter_runner.mask_of`'s
+#: polygon arm; `ImageMath.run` keeps its `macro` arm. **A method can stop containing a
+#: refusal and still not become a barrier**, which is the thing the two numbers measure and
+#: the reason this ledger derives them rather than reading the totals.
+#:
+#: One of the three arrivals is `built` and it is the smallest: `ImageMath.previewing` is
+#: `gd is not None and gd.is_preview_active()`, two attribute reads and no call that can
+#: refuse. The other two are a dialog builder and a statistics door, and both reach something
+#: declined further down. **The +1 is therefore a predicate, not a row** — which is the same
+#: reading #546's entry gave for its own `+0`, arrived at from the other side.
 MODULES = 274               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 305         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 87    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 304         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 86    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

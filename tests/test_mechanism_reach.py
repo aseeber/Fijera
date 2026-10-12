@@ -355,7 +355,18 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          # Its sibling from the same ticket, `ij.process.ImageStatistics`, is
                          # the control and stays broad: `getStatistics` is reached from most
                          # of `ij.plugin.filter`.
-                         "ImageProcessor.gamma"), (
+                         #
+                         # ~~`"ImageProcessor.gamma"`~~ **left at
+                         # [#556](https://github.com/aseeber/PyFiji/issues/556)**, eleven
+                         # tickets after it arrived — the shortest membership this tuple has
+                         # recorded, and the first departure caused by the member being
+                         # *built*. Every earlier change here was an arrival. The reading
+                         # above is unchanged and the landing adds one thing to it: the
+                         # narrow name behind the broad one was also the **cheap** one,
+                         # three switch arms against a jjs run and 89 rows of peer metrics,
+                         # so a misattribution corrected here cost one ticket to pay and
+                         # the thing it had been hiding behind cost a campaign.
+                         ), (
         "this test's premise; re-read the pin before editing")
 
     monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.macro.Interpreter",))

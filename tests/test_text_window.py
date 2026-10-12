@@ -1355,15 +1355,26 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `FileSaver.save_as_zip` finding with the reason inverted: there the method stayed
     # `refuses` because the transcription kept one `raise`, here because the transcription
     # has no `raise` and calls something that does.
-    assert census["refuses"] == 803, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **803 -> 805 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is
+    # the largest single rise this figure has had from a landing that builds no class --
+    # two of the three `def`s that arrived read `refuses`, and **nothing flipped**.
+    # `ImagePlus.get_raw_statistics` reaches `image_statistics.get_statistics`' option-word
+    # refusal and `plugin_filter_runner.mask_of`'s polygon arm; `ImageMath._get_gamma_value`
+    # reaches the dialog. The two methods a user's click actually runs --
+    # `RankFilters.show_dialog` and `ImageMath.run` -- read `refuses` on **both** sides,
+    # and `show_dialog` is the sharper of the two because the commit **deleted its only
+    # `raise`**. A method can lose every refusal it contains and keep this verdict, which
+    # is the fourth consecutive landing to say so and the first where the deletion was the
+    # ticket's whole point.
+    assert census["refuses"] == 805, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
                                       "739 at #510, 740 at #517, 749 at #519, 750 at #518, "
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
                                       "764 at #526, 768 at #536, 802 at #537, "
-                                      "803 at #538, 802 at #548, 801 at #545 and "
-                                      "802 at #546")
+                                      "803 at #538, 802 at #548, 801 at #545, "
+                                      "802 at #546 and 803 at #547")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1542,12 +1553,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # that makes a row run, adds a module and deletes a whole-body refusal. `refuses`
     # moves and this does not, which is the clearest statement this pair has yet made of
     # what it reads: a static walk's verdict, not a click's.
-    assert census["built"] == 769, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **769 -> 770 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and the
+    # `+1` is a **predicate**: `ImageMath.previewing` is `gd is not None and
+    # gd.is_preview_active()`, two reads and no call that can refuse. It is `ImageMath`'s
+    # own method and it is not a row's -- `gamma` is the only arm that reads it and `macro`,
+    # the arm that would be the second, is still the module's one gap. So on a commit that
+    # makes two rows run, the single method this column gains is the smallest thing the
+    # landing wrote, and neither row's own method moved at all.
+    assert census["built"] == 770, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
                                     "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
-                                    "760 at #537, 767 at #538, 768 at #548 and 769 at #545")
+                                    "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
+                                    "and 769 at #546, #547")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1721,7 +1740,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # readings move by **zero on every entry and every reading**, `git diff --numstat`
     # reading `0 6`. The entry it lost had a `sealed` reach of one row, so it was between
     # nobody and nothing.
-    assert len(by) == 31, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **29 at [#556](https://github.com/aseeber/PyFiji/issues/556)** (**two** retired by one
+    # landing, both their labels running) — the first entry in this list to lose two at
+    # once, and the second whose surviving readings move by **zero on every entry and every
+    # reading**: `git diff --numstat` reads `0 12`, which is #546's `0 6` at twice the
+    # width. Both departures had a one-row `sealed` reach for the same reason #546's did,
+    # and that is now three entries in a row where a retirement rewrote nothing — so *a
+    # narrow mechanism's departure is free to this table* has stopped being a coincidence
+    # and started being what `NARROW` predicts.
+    assert len(by) == 29, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1745,7 +1772,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "readings move DOWN and the first to move them by four, "
                            "32 at #545 (one retired by landing, TWO declared), and "
                            "31 at #546 (one retired by landing, its one label running), "
-                           "the first to move no surviving reading at all")
+                           "the first to move no surviving reading at all, and "
+                           "29 at #556 (TWO retired by one landing, both labels running), "
+                           "the first to lose two at once and the second to move no "
+                           "surviving reading at all")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1806,7 +1836,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # departure this asset cannot feel**: `sealed == guarded` says nothing routes through
         # it that is not already its own row, so the `0 6` numstat above and this `-1` are
         # the same fact counted twice.
-    assert len(flat) == 8, "sealed still discriminates on 23 of the 31"
+        #
+        # **8 -> 7 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is
+        # the second landing to take a member and the first where the ledger could predict
+        # the whole result in advance. `ImageProcessor.gamma` joined this set at #545 by
+        # being narrow, left it eleven tickets later by being built, and the paragraph above
+        # -- *a member of this set is a member whose departure this asset cannot feel* --
+        # held exactly: `git diff --numstat` read `0 12` for **two** departures, of which
+        # this was one. The other, `ImagePlus.getRawStatistics`, was never in `flat` and
+        # moved nothing either, which is the one thing that reading cannot explain and the
+        # reason the numstat is derived rather than predicted.
+    assert len(flat) == 7, "sealed still discriminates on 22 of the 29"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six

@@ -1114,7 +1114,16 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # *while building a window*: the entry `Synchronize Windows` leaves keeps sixteen
     # other labels, so nothing retires, and the absence the landing declares -- the
     # canvas mouse registry -- is on no label at all.
-    assert len(live) == 63
+    # **63 -> 61 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is this
+    # ledger's **first fall of two**, by two labels on two entries that both retire. The
+    # pair is #545's bill: that ticket built `GenericDialog.addSlider`, freed three of its
+    # five labels, and declared the other two as entries of their own -- so the queue fell
+    # by 3 then and by 2 now, and the entry's own label count (5) was exact over the two
+    # commits and over neither of them alone. **A queue entry's label count is an upper
+    # bound on what retiring it frees *on that commit*, and an exact count of what it frees
+    # eventually.** Nothing in this ledger could have said that before a split entry's
+    # second half landed.
+    assert len(live) == 61
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1232,7 +1241,14 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # nothing declared in its place. (#545 ran the other way in the same ledger — one entry
     # retired and two declared, so the vocabulary came out larger.) Four of the five rows now
     # read exact and the exception is still #536's.
-    assert len(declared) == 31
+    # **31 -> 29 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, two entries at
+    # **one of one** on one commit -- `ImageProcessor.gamma` and
+    # `ImagePlus.getRawStatistics`, both built, `Gamma...` and `Remove Outliers...` both
+    # running, nothing declared in either's place. That closes #545's ledger entry
+    # arithmetically: it retired one and declared two, and the net over the two commits is
+    # three entries out for five labels. Six of this table's rows now read exact and the
+    # exception is still #536's.
+    assert len(declared) == 29
 
 
 # ===========================================================================
@@ -1350,6 +1366,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # have; this one finds none, and that is the entry. The blind spot is priced: a landing
     # adds a file here when ADR 0009 forbids `ij1/` to hold what it builds, and otherwise it
     # does not, whatever the size of the class.
+    # **Flat at 274 across [#556](https://github.com/aseeber/PyFiji/issues/556)**, the
+    # **tenth** direction and the second measurement of #538's: a landing that builds two
+    # mechanisms, makes two rows run and adds three `def`s touches five files and every one
+    # of them already existed. #538's was 23 new defs in six existing files; this is three in
+    # three. Two entries now say the same thing from the same side, which is what the entry
+    # above said the blind spot needed -- the number counts files and is blind to everything
+    # else about a landing's size.
     assert port_barrier.MODULES == 274
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
@@ -1465,7 +1488,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # ADR 0009: the layer that may not hold a transcription has nothing to refuse, and
     # `frame_commands._refuse` is reached from `ui/frame_commands.py` by a **call**, which
     # this predicate reads bodies for `raise` and cannot see.
-    assert port_barrier.REFUSING_DEFS == 305
+    # **305 -> 304 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, one def out
+    # and nothing in, which is the **simplest shape this pin can take** and the sixth it has
+    # taken. `rank_filters._refuse` is the def: the module's last `MENU_GAPS` entry moved to
+    # `MENU_ROWS`, so the single raiser had nothing left to raise and the whole helper went.
+    # Two rows started running on this commit and only one of them cost a def here, because
+    # `Gamma...`'s refusal was a **table lookup** (`image_math.NOT_TRANSCRIBED`) inside a
+    # `def` that keeps refusing for `macro` -- the #518 entry above, repeated on a different
+    # class, and the reason these two pins and the queue count can disagree by one per
+    # landing.
+    assert port_barrier.REFUSING_DEFS == 304
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1540,7 +1572,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # files and two mechanisms, and this is one method of the ticket's own class becoming a
     # transcription. The simplest form the pair can take, and the first time it has been
     # reached by a single def.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 87
+    # **87 -> 86 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, the same single
+    # def `REFUSING_DEFS` loses above and the fourth time the two have fallen together by
+    # one. `rank_filters._refuse` was a whole body -- a one-line raiser -- so this pin and
+    # that one cannot come apart here, and the entry worth keeping is that a *table-lookup*
+    # refusal like `image_math`'s moves neither: the sibling row that started running on this
+    # same commit is invisible to both.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 86
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

@@ -817,7 +817,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: inherit it. A retirement moves this table by however much the retired entry was *between*
 #: other entries and their rows, which is a quantity the table already prints as `sealed` and
 #: which nothing had read that way before.
-DIGEST = "17a2b051a9f3ee6ea836ee9d9deeaa7f21e0f5ceddade1eec3b38fc86248f3a9"
+DIGEST = "e87a7bab04d66287214f6a8dd1d040649914c259ea99648114ebfcb1e7d4b3b3"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1211,9 +1211,18 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # package-private and per-subclass, and a walk seeded on four `process` nodes would read
     # every arithmetic row in the tree as waiting on gamma. Seeded on `gamma` alone, which is
     # the public door and the only one `ImageMath.java:105` opens.
-    "ImageProcessor.gamma": frozenset({
-        ("ij.process.ImageProcessor", "gamma"),               # ImageProcessor.java:2193
-    }),
+    # ~~Retired by being built, [#556](https://github.com/aseeber/PyFiji/issues/556).~~
+    #     "ImageProcessor.gamma": frozenset({
+    #         ("ij.process.ImageProcessor", "gamma"),           # ImageProcessor.java:2193
+    #     }),
+    # The narrow-node choice above was right and the `NARROW` tuple is where it is
+    # recorded: `grep -rn "\.gamma(" ij/` answers with `ImageMath.java:105` and the
+    # declaration and nothing else, so the public door and the only caller are one hop
+    # apart and the site set could not have been smaller. That it stayed a one-site entry
+    # for its whole eleven-ticket life is the evidence the seeding rule works — the
+    # alternative, four per-subclass `process` nodes, would have read every arithmetic row
+    # in `Process > Math` as waiting on gamma and the queue would have said 19 where it
+    # said 1.
     # `Process ▸ Noise ▸ Remove Outliers...`. **One site, and the first draft had two.**
     # It was keyed on `ij.process.ImageStatistics` with `getStatistics` beside this node,
     # until `claim_audit --check` pointed out that `ij1/image_statistics.py` transcribes
@@ -1225,9 +1234,17 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # at ten times the width, since most of `ij.plugin.filter` reaches it — a mechanism's
     # site set wants the narrowest node that *is* the absence, and here the narrow node and
     # the correct one turned out to be the same node for the same reason.
-    "ImagePlus.getRawStatistics": frozenset({
-        ("ij.ImagePlus", "getRawStatistics"),                 # ImagePlus.java:1111
-    }),
+    # ~~Retired by being built, [#556](https://github.com/aseeber/PyFiji/issues/556).~~
+    #     "ImagePlus.getRawStatistics": frozenset({
+    #         ("ij.ImagePlus", "getRawStatistics"),             # ImagePlus.java:1111
+    #     }),
+    # **This entry is why the pair above and below it are worth reading together.** It was
+    # the broad control for `NARROW` (`:2085-2086`) -- a getter with callers all over
+    # `ij.plugin.filter` in ij1 and exactly one here -- and the landing confirms the
+    # asymmetry rather than resolving it: `ij1/image_plus.py` now has the method, its one
+    # caller is still `RankFilters.showDialog:129`, and nothing else in this port has grown
+    # a reason to call it. So a site set derived from ij1 overstates reach for every getter
+    # the port has not yet needed, and the only correction is a landing.
     # ~~`a processor-level threshold`~~ (`Process ▸ Math ▸ NaN Background`, #307) was here
     # until [#518](https://github.com/aseeber/PyFiji/issues/518) **refuted** it. Its sites
     # were
@@ -2084,7 +2101,16 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # `ImageProcessor.java:2193`, so `guarded` rules out every row but `Gamma...`.
           # Its sibling from the same ticket, `ImagePlus.getRawStatistics`, is **not**
           # here and is the control: that getter has callers all over `ij.plugin.filter`.
-          "ImageProcessor.gamma")
+          #
+          # ~~Retired by being built, [#556](https://github.com/aseeber/PyFiji/issues/556),
+          # eleven tickets after it arrived — the shortest life any member of this tuple
+          # has had.~~ The membership held for every one of them and the reading above is
+          # unchanged; what the landing adds is that **the narrow one was also the cheap
+          # one**. Three switch arms and a `frozenset` entry, against the broad mechanism
+          # in front of it costing a jjs run and 89 rows of peer metrics. That is not a
+          # rule this tuple can enforce — nothing here measures effort — but it is the
+          # first time a member has left and the two costs could be put beside each other.
+          )
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from

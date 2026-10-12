@@ -593,7 +593,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # registry -- is a sentence at a site rather than a label's refusal, so it buys no
     # vocabulary either. One row ran, the alphabet did not notice, and the two halves of
     # this assertion have now parted in every direction there is.
-    assert len(cs.MECHANISM_NAMES) == 31
+    # **31 -> 29 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and this
+    # submenu's three rows are again unmoved -- by a landing in `Process` that retires two
+    # entries at once. Five consecutive landings have now moved this number (down, down,
+    # up, down, down by two) with these three rows static through all five, which is the
+    # assertion's whole claim: the vocabulary is the *tree's* and the rows that hold it up
+    # here are backed by `ij.plugin.frame.PlugInFrame`, a name no `Process > Math` or
+    # `Process > Noise` landing can reach.
+    assert len(cs.MECHANISM_NAMES) == 29
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

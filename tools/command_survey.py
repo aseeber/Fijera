@@ -1011,8 +1011,36 @@ MECHANISM_NAMES = (
     # `setRoi`/`resetRoi` and one `ImageStatistics.getStatistics` call, every part of which
     # is here. Recorded because the wrong name was chosen by reading a refusal sentence
     # written when neither was built, and the sentence had aged into naming the wrong half.
-    ("ImageProcessor.gamma", r"ImageProcessor\.gamma"),
-    ("ImagePlus.getRawStatistics", r"ImagePlus\.getRawStatistics|getRawStatistics"),
+    #
+    # ~~`ImageProcessor.gamma`~~ AND ~~`ImagePlus.getRawStatistics`~~ ARE **BOTH RETIRED BY
+    # BEING BUILT**, [#556](https://github.com/aseeber/PyFiji/issues/556), eleven tickets
+    # after the entry above declared them. They read:
+    #
+    #     ("ImageProcessor.gamma", r"ImageProcessor\.gamma"),
+    #     ("ImagePlus.getRawStatistics", r"ImagePlus\.getRawStatistics|getRawStatistics"),
+    #
+    # **So #545's two-name cost was paid in full and the ledger closes on five labels for
+    # five rows**, which is the number its own paragraph above refused to promise. What it
+    # could not say, and what the landing measures, is *how big the two obstacles were*:
+    # between them they are **one frozenset entry, three switch arms and five statements**
+    # — `image_processor.TABLE_OPS` gained `GAMMA`, `process_table`, `float_processor` and
+    # `short_processor` each gained one arm, and `ImagePlus.get_raw_statistics` is five
+    # lines. Against the slider's 89 new rows of `awt-peer-metrics.tsv`, a jjs run and a
+    # recursion in `arrange_grid`.
+    #
+    # **That is the sharpening #545's rule was missing.** It said a refusal names the
+    # obstacle a walk can find, and that this is not always the one that binds the row.
+    # True — and the correction is that the *found* obstacle here was also the **expensive**
+    # one, so the two sentences that looked wrong were wrong about which obstacle and right
+    # about which cost. A label whose refusal names a widget and hides a transcription is
+    # cheap to finish once the widget lands; the queue has no column for that and this
+    # comment is the only place it is written down.
+    #
+    # Neither name's pattern survives, which matters for `ImagePlus.getRawStatistics`'
+    # second alternative: `|getRawStatistics` matched the bare method name anywhere in a
+    # sentence, so it was the widest pattern in this table and the one most likely to claim
+    # a refusal written about something else. Retiring it narrows the table's reach as well
+    # as shortening it.
     # ~~`a processor-level threshold`~~ IS RETIRED BY
     # [#518](https://github.com/aseeber/PyFiji/issues/518), AND IT IS THE **FIRST** ENTRY
     # THIS TABLE HAS LOST BECAUSE THE MECHANISM TURNED OUT NOT TO EXIST:

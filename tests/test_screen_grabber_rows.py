@@ -858,7 +858,12 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # entry that corrected the rule from an equality to a **bound**, which three one-of-ones
     # had made it easy to stop treating it as.
     # None of them this row's, for the twelfth time.
-    assert len(cs.MECHANISM_NAMES) == 31
+    # **29 since [#556](https://github.com/aseeber/PyFiji/issues/556)**, two-of-two on one
+    # commit, which is the little table's seventh entry and its first *two*-of-two. It is
+    # also the entry that turns #545's three-of-five from an anomaly into an arithmetic:
+    # the remaining two of that five landed here, so the bound five was exact over the pair
+    # of commits and over neither alone. None of them this row's, for the thirteenth time.
+    assert len(cs.MECHANISM_NAMES) == 29
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),
