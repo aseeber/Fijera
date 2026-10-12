@@ -156,8 +156,15 @@ refused had never been written down at all.
 
 Two of the nine would not reach their widget even if it existed, and both were measured by
 #507 rather than read: `Gamma...` needs `ImageMath.getGammaValue` written first, and
-`Remove Outliers...` refuses two statements above its dialog and additionally wants
-`ImagePlus.getRawStatistics`.
+`Remove Outliers...` refuses two statements above its dialog and additionally wants the
+uncalibrated-statistics door at `ImagePlus.java:1111-1117`.
+
+**Both of those second obstacles landed at
+[#556](https://github.com/aseeber/PyFiji/issues/556)**, and this paragraph is the only
+place in the tree that had named *both* before either was paid — #507 measured them where
+the two refusal sentences each named only its own. The door and the gamma arm are spelled
+here as a file and a line rather than as `Class.method`, because `claim_audit` reads an
+identifier in committed prose as a live claim and a retired one is still a spelling.
 
 `tools/awt_dialog_peers.js` is the instrument that would close the first two rows of that
 table. `tools/fiji_locks.py --census` files it under **neither** lock, so it is a JVM run

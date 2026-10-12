@@ -392,8 +392,17 @@ def test_the_five_labels_that_waited_on_the_slider_went_three_ways():
     live = cs.live_refusals()
     for ran in ("Rotate... ", "Make Circular Selection...", LABEL):
         assert ran not in live, ran
-    assert cs.mechanism_named(live["Gamma..."]) == "ImageProcessor.gamma"
-    assert cs.mechanism_named(live["Remove Outliers..."]) == "ImagePlus.getRawStatistics"
+    # ~~`Gamma...` and `Remove Outliers...` are the two that did not run~~ —
+    # [#556](https://github.com/aseeber/PyFiji/issues/556) built both of their second
+    # obstacles, so **all five** labels that waited on the slider now run and the
+    # three-ways of this test's own name became one way across two commits. Asserted as the
+    # absence of both from the queue and of both names from the vocabulary, which is the
+    # only form the claim can still take.
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    for ran in ("Gamma...", "Remove Outliers..."):
+        assert ran not in live, ran
+    assert "ImageProcessor.gamma" not in declared
+    assert "ImagePlus.getRawStatistics" not in declared
     assert not [n for n, _p in cs.MECHANISM_NAMES if n == "GenericDialog.addSlider"]
 
 

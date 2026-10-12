@@ -4235,13 +4235,22 @@ SCALE = 255.0 / np.log(255.0)
 #: chain because it is the thing the refusal message counts, and because #87's caution is
 #: that a table for an op with no caller is a constant no reference can check.
 #:
-#: Two of the sixteen are missing and each for its own reason. `FILL` has no row here —
-#: `Edit > Fill` is not built. `GAMMA` has one, `Process > Math > Gamma...`, and it is
-#: `NeedsMechanism` on `GenericDialog.addSlider`
-#: ([#307](https://github.com/aseeber/PyFiji/issues/307)), so its table would be three
-#: expressions nothing drives. `ABS` is absent for a third reason that is not an omission:
+#: One of the sixteen is missing and two more are absent for reasons that are not
+#: omissions. `FILL` has no row here — `Edit > Fill` is not built. `ABS` is the second:
 #: `ImageProcessor.abs()` is an **empty body** (`:2212`), so an 8-bit or RGB `abs` never
 #: reaches `process` at all and the switch's `default: v = i` is unreachable from it.
+#:
+#: ~~`GAMMA` has one row, `Process > Math > Gamma...`, and it is `NeedsMechanism` on
+#: `GenericDialog.addSlider` ([#307](https://github.com/aseeber/PyFiji/issues/307)), so its
+#: table would be three expressions nothing drives.~~ —
+#: [#545](https://github.com/aseeber/PyFiji/issues/545) built the slider and found that
+#: clause had been the wrong half of the sentence all along, and
+#: [#556](https://github.com/aseeber/PyFiji/issues/556) built the arm. **It is the third
+#: member of this set admitted by the same rule and the only one admitted by its own
+#: row**: `INVERT` arrived on a caller nobody had looked for (`Binary.outline`), `ABS`
+#: never arrives at all, and `GAMMA` arrived when the one row that was always its caller
+#: stopped refusing. The rule — *a table nothing drives is a constant no reference can
+#: check* (#87) — is unchanged, and all three readings of it are now in this comment.
 #:
 #: **`INVERT` joined the set on [#412](https://github.com/aseeber/PyFiji/issues/412), and
 #: the condition it joined on is the one this comment had already written down.** It was
@@ -4251,7 +4260,7 @@ SCALE = 255.0 / np.log(255.0)
 #: that method hard-codes *white is background* and `Prefs.blackBackground` has no other way
 #: in. So `Process > Binary > Outline` drives this arm, and the rule the comment states is
 #: satisfied rather than bent: the table now has a caller and a reference row behind it.
-TABLE_OPS = frozenset({INVERT, SET, ADD, MULT, AND, OR, XOR, LOG, EXP, SQR, SQRT,
+TABLE_OPS = frozenset({INVERT, SET, ADD, MULT, AND, OR, XOR, GAMMA, LOG, EXP, SQR, SQRT,
                        MINIMUM, MAXIMUM})
 
 #: `setThreshold`'s fourth argument, `:59` — and **the order is not the obvious one**:
@@ -4327,11 +4336,11 @@ def process_table(op: int, value: float) -> np.ndarray:
         # the import had to be local to break the cycle. `shortfall` imports nothing (#118).
         raise shortfall.NotTranscribed(
             f"ImageProcessor.process's op {op} (:1028-1100): {len(TABLE_OPS)} of the "
-            f"sixteen arms have callers in PyFiji, and this is not one of them. FILL and "
-            f"GAMMA build the same 256-entry table from a different expression "
-            f"at :1037-1068 — FILL because no PyFiji row reaches it, GAMMA "
-            f"because `Process > Math > Gamma...` waits on GenericDialog.addSlider and a "
-            f"table no caller reaches is a constant no reference can check")
+            f"sixteen arms have callers in PyFiji, and this is not one of them. FILL "
+            f"builds the same 256-entry table from a different expression at :1038-1039, "
+            f"and no PyFiji row reaches it — a table no caller reaches is a constant no "
+            f"reference can check. GAMMA was named beside it until #556, which built it "
+            f"for Process > Math > Gamma...")
 
     i = np.arange(256, dtype=np.int64)
     # `(int)value`, and **not** Python's `int()`, which raises on the NaN and the infinity
@@ -4370,6 +4379,19 @@ def process_table(op: int, value: float) -> np.ndarray:
         table = i | int_value
     elif op == XOR:                                        # :1059
         table = i ^ int_value
+    elif op == GAMMA:                                      # :1059-1060
+        # `v = (int)(Math.exp(Math.log(i/255.0)*value)*255.0)`, and **the only guard is the
+        # clamp**. Index 0 is `log(0.0)` = `-Infinity`; multiplied by a positive gamma that
+        # stays `-Infinity`, `exp` of it is `0.0`, and `(int)0.0` is 0 — so the black end
+        # comes out black by arithmetic and not by a branch, which is the opposite of the
+        # `LOG` arm three cases down and of `FloatProcessor`'s own `v1<=0f` test. At
+        # `value == 0` the product is `-Infinity * 0` = NaN, whose `(int)` is 0 under JLS
+        # §5.1.3, so entry 0 is 0 and every other entry is `exp(0)*255 = 255`: a gamma of
+        # zero is a white image with one black pixel. `ImageMath.java:98` keeps a click
+        # away from that by refusing anything below 0.05, and an API caller is not.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            table = float_processor.java_int(
+                np.exp(np.log(i / 255.0) * float(value)) * 255.0)
     elif op == LOG:                                        # :1063-1068
         # `if (i==0) v = 0; else v = (int)(Math.log(i) * SCALE)`. The zero is a *branch*
         # and not a limit: `Math.log(0)` is `-Infinity`, whose `(int)` is

@@ -25,14 +25,18 @@ from __future__ import annotations
 import math
 import pathlib
 import sys
+import threading
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                         # noqa: E402
+import histogram_survey                                             # noqa: E402,F401
 import rank_filters_survey as rfs                                   # noqa: E402
 
-from pyfiji.ij1 import executer, plugin_filter, prefs               # noqa: E402
+from pyfiji.ij1 import executer, generic_dialog, macro              # noqa: E402
+from pyfiji.ij1 import plugin_filter, prefs                         # noqa: E402
 from pyfiji.ij1 import image_plus, image_processor                  # noqa: E402
 from pyfiji.ij1 import rank_filters as rf                           # noqa: E402
 from pyfiji.ij1.image_processor import Plane                        # noqa: E402
@@ -404,25 +408,33 @@ def test_the_grown_roi_of_a_multi_step_filter_is_put_back_from_the_snapshot():
 # ---------------------------------------------------------------------------
 # 3. the rows, and the named absences
 # ---------------------------------------------------------------------------
-def test_nine_rows_are_registered_and_run_and_the_tenth_names_its_mechanism():
-    """The ten rows of #328, and which door each of them goes through.
+def test_all_ten_rows_are_registered_and_run_and_the_module_has_no_gap_left():
+    """The ten rows of #328, and all ten go through the same door now.
 
-    `MENU_ROWS` and `MENU_GAPS` may not both claim a label (`executer._claim`), so the
-    tenth is in one dict and not the other; `BUILT_LABELS` must list every built row or
-    `command_survey` reads the missing ones as `an unbuilt arm` and leaves them in the
-    backlog.
+    ~~*"`MENU_ROWS` and `MENU_GAPS` may not both claim a label (`executer._claim`), so the
+    tenth is in one dict and not the other"*~~ — true from #328 to
+    [#556](https://github.com/aseeber/PyFiji/issues/556), which built
+    `ImagePlus.getRawStatistics` and moved `Remove Outliers...` across. The rule is
+    unchanged and the module no longer has a second dict for it to be enforced over, so
+    the assertion that it is enforced is now the `hasattr` below rather than a
+    `isdisjoint`.
+
+    `BUILT_LABELS` must list every built row or `command_survey` reads the missing ones as
+    `an unbuilt arm` and leaves them in the backlog; here it is derived from `MENU_ROWS`,
+    which is what made the landing a one-line insertion in one dict.
     """
     assert set(rf.MENU_ROWS) == {
         "Mean...", "Minimum...", "Maximum...", "Variance...", "Median...", "Despeckle",
-        "Remove NaNs...", "Top Hat...", "Show Circular Masks..."}
+        "Remove Outliers...", "Remove NaNs...", "Top Hat...", "Show Circular Masks..."}
     assert rf.BUILT_LABELS == tuple(rf.MENU_ROWS)
-    assert set(rf.MENU_GAPS) == {"Remove Outliers..."}
-    assert set(rf.MENU_ROWS).isdisjoint(rf.MENU_GAPS)
+    assert not hasattr(rf, "MENU_GAPS"), "the last one went at #556"
+    assert not hasattr(rf, "_refuse"), "nothing is left for the single raiser to raise"
+    assert rf.NOT_TRANSCRIBED == {}, "kept as a tombstone pair, see its comment"
     assert rf.MENU_COMMAND is rf.RankFilters
     for label, arg in rf.MENU_ROWS.items():
         assert executer.COMMANDS[label] == (rf.RankFilters, arg)
-    assert executer.MECHANISM_GAPS["Remove Outliers..."] == \
-        rf.NOT_TRANSCRIBED["outliers"]
+        assert executer.is_built(rf.RankFilters, label)
+    assert "Remove Outliers..." not in executer.MECHANISM_GAPS
     assert executer.is_filter(rf.RankFilters), "an ExtendedPlugInFilter"
     assert rf.SETUP_FLAGS == 0x1000000 | 31 | 64
 
@@ -446,28 +458,147 @@ def test_the_one_refusal_re_filed_onto_the_obstacle_that_was_always_behind_it():
     on what paying that entry frees. Asserted over the sentence rather than over
     `MECHANISM_NAMES`, because `command_survey`'s own clause checks the vocabulary and a
     second copy here would only ever agree with it.
-    """
-    with pytest.raises(NotTranscribed) as caught:
-        rf._refuse("outliers")
-    message = str(caught.value)
-    assert message.startswith("PyFiji has no ImagePlus.getRawStatistics")
-    assert "RankFilters.java:128-131" in message and ":132" in message
-    assert "ImagePlus.java:1111-1117" in message, "where the six lines are"
-    assert "built since #545" in message, "the slider is named as paid, not as the obstacle"
-    # **The name is the door and not the class**, which is #545's own correction: the first
-    # draft said `ij.process.ImageStatistics` and `claim_audit --check` refuted it in one
-    # line, because `ij1/image_statistics.py` transcribes that class whole. Asserted in both
-    # directions so a future rewrite cannot drift back to naming something built.
-    assert "ij.process.ImageStatistics" not in message
-    assert "ImageStatistics.getStatistics" in message, "the call, named as present"
 
-    filt = rf.RankFilters()
-    assert filt.setup("outliers", None) == rf.SETUP_FLAGS
-    with pytest.raises(NotTranscribed) as at_the_door:
-        filt.show_dialog(None, "Remove Outliers...", None)
-    assert str(at_the_door.value) == message, (
-        "the class door and the row door say the same sentence — gel_analyzer._refuse's "
-        "contract, and the reason there is one raiser")
+    **Both spellings are now retired and both are kept** (#556), as a comment on
+    `NOT_TRANSCRIBED`, and what this test asserts is the *pair*: one row, two mechanism
+    names, two tickets that each thought they had named the binding obstacle. The second
+    was written knowing the first had been wrong and still needed its own landing, which
+    is why the pair is worth more than either sentence.
+    """
+    import command_survey as cs
+
+    source = pathlib.Path(rf.__file__).read_text(encoding="utf-8")
+    assert "GenericDialog.addSlider" in source, "the first spelling, #307 to #545"
+    assert "ImagePlus.getRawStatistics (ImagePlus.java:1111-1117)" in source, \
+        "the second, #545 to #556"
+    # The whole point of the pair: the first named a *measurement* (a widget nobody had
+    # measured a peer for) and the second named a *transcription* (six lines whose every
+    # part was here). #545's rule is that those cost wildly different amounts, and this
+    # row is the only one in the tree that was filed under one of each.
+    assert "an absent measurement is not" in source.lower()
+
+    # And neither is live any more: the label is off the queue and both names are off the
+    # vocabulary, which is the direction `command_survey`'s own clause cannot check --
+    # it asks that every refusal names a declared mechanism, never that a retired
+    # mechanism has no refusal left.
+    live = cs.live_refusals()
+    assert "Remove Outliers..." not in live
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "ImagePlus.getRawStatistics" not in declared
+    assert "GenericDialog.addSlider" not in declared
+
+
+def test_the_threshold_sliders_upper_bound_is_the_images_own_standard_deviation():
+    """`:128-131`, the four statements #556 paid for, on an image whose number is measured.
+
+        double maxValue = lastThreshold*2;
+        ImageStatistics stats = imp.getRawStatistics();
+        if (stats.stdDev>maxValue) maxValue = stats.stdDev;
+        gd.addSlider("Threshold:", 0, maxValue, lastThreshold);
+
+    **The span is a property of the pixels**, which is the whole reason this row could not
+    draw its dialog: every other `addSlider` in ij1's tree has two literal bounds.
+    `g8`'s standard deviation is `57.70642725062561`, measured by ij1 and committed at
+    `docs/wayfinder/histogram-reference.tsv` — above `lastThreshold*2`'s 100? No: it is
+    **below** it, so `g8` takes the `maxValue` arm and `g16`'s 1441.28 takes the `stdDev`
+    arm. One specimen each side of the `if`, chosen because they are the two the committed
+    cell was driven on.
+
+    Asserted on the `Cell` the dialog built rather than on a number this test recomputed:
+    `add_slider` scales by `slider_parameters` and stores `(min, max+1, visible)` in
+    `Cell.items` (`generic_dialog.py:2347-2351`), so reading the scrollbar back is reading
+    what a drag would move.
+
+    **The dialog is caught at `gui.new_non_blocking_dialog` and not at
+    `generic_dialog.show_listener`**, because `showDialog:121` keeps `gd` as a local and
+    the macro fork never reaches the listener — the object this test wants is the one
+    `:127` to `:133` wrote into, which is the constructor's return and nothing else sees.
+    """
+    import histogram_survey as sv
+
+    from pyfiji.ij1 import gui
+
+    seen = []
+    made = gui.new_non_blocking_dialog
+
+    def catching(title, imp):
+        gd = made(title, imp)
+        seen.append(gd)
+        return gd
+
+    gui.new_non_blocking_dialog = catching
+    threading.current_thread().name = "Run$_test_rank_filters"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
+        for name, stdev, want_max in (("g8", 57.70642725062561, 100.0),
+                                      ("g16", 1441.2803581010269, 1441.2803581010269)):
+            imp = sv._image(name)
+            assert imp.get_raw_statistics().std_dev == stdev
+            filt = rf.RankFilters()
+            assert filt.setup("outliers", imp) == rf.SETUP_FLAGS
+            seen.clear()
+            filt.show_dialog(imp, "Remove Outliers...", None)
+            assert len(seen) == 1, "the dialog was built and shown"
+            gd = seen[0]
+            # Two sliders: `Radius:` at `:127` and `Threshold:` at `:132`.
+            assert len(gd.slider) == 2
+            low, high_plus_one, visible = gd.slider[1].items
+            assert visible == 1
+            assert low == 0
+            # `max(lastThreshold*2, stdDev)`, through `slider_parameters`' scaling --
+            # `java_int(maxValue)` for a span this wide, so the +1 is ij1's own.
+            assert high_plus_one == int(want_max) + 1
+            assert gd.slider[1].selected == int(rf.LAST_THRESHOLD)
+            # The radius slider's own bounds are the two literals at `:127`, scaled by
+            # 1/0.5 = 2 -- the control that says the threshold's are not literals.
+            assert gd.slider[0].items == [1, 51, 1]
+            # And there is NO `Radius` numeric field: `:123` skips `:124` for this arm,
+            # so the dialog has one text field per slider and no third.
+            assert len(gd.number_field) == 2
+            assert [c.text for c in gd.cells if c.kind == "Label"][:2] == \
+                ["Radius:", "Threshold:"]
+            assert [c.items for c in gd.cells if c.kind == "Choice"] == \
+                [list(rf.OUTLIER_STRINGS)]
+    finally:
+        macro.set_options(None)
+        gui.new_non_blocking_dialog = made
+
+
+def test_the_row_filters_when_there_is_an_outlier_and_the_cell_records_that_there_is_not():
+    """`command-effects.tsv:271` is `invariant` with **no delta on either specimen**, and a
+    reproduced no-op is the weakest cell in this file.
+
+    So it is asserted in two halves. The committed half: the row runs end to end on both
+    of ADR 0014's specimens and moves nothing a running Fiji recorded moving — which it
+    does because the specimens are ramps and a radius-2 median is within 50 of every
+    pixel. The half the cell cannot carry: the same filter on an image that **does** have
+    an outlier removes it, so the green above is a filter agreeing with ij1 rather than a
+    refusal agreeing with a dash.
+
+    The second half's arithmetic is not new — `docs/wayfinder/rank-filters-reference.tsv`'s
+    `outliers` group is 24 measured cells of `rank(ip, 2, OUTLIERS, …)` and
+    `test_every_answerable_cell_agrees_with_ij1` drives them. What is new is that a
+    *click* reaches it.
+    """
+    import numpy as np
+
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+
+    row = [r for r in cs.effects() if r["label"] == "Remove Outliers..."]
+    assert len(row) == 1
+    assert row[0]["tier"] == "invariant"
+    assert row[0]["after_a"] == row[0]["after_b"] == "-", "nothing observable moved"
+    assert row[0]["arg"] == "outliers"
+    assert row[0]["klass"] == "ij.plugin.filter.RankFilters"
+
+    pixels = np.full((9, 9), 10, dtype=np.uint8)
+    pixels[4, 4] = 200
+    imp = ImagePlus("spike", pixels, GRAY8)
+    out = rf.rank(imp.processor(), 2.0, rf.OUTLIERS, rf.BRIGHT_OUTLIERS, 50.0)
+    assert out.pixels[4, 4] == 10, "the bright outlier is replaced by the median"
+    assert out.pixels.sum() == 10 * 81
+    dark = rf.rank(imp.processor(), 2.0, rf.OUTLIERS, rf.DARK_OUTLIERS, 50.0)
+    assert dark.pixels[4, 4] == 200, "a bright spike is not a dark outlier"
 
 
 def test_the_two_final_processing_rows_restretch_where_the_early_return_does_not_fire():
@@ -607,3 +738,60 @@ def test_the_preference_two_classes_share_reaches_the_pixels_through_one_door_on
     dark = rf.rank(plane, 2, rf.TOP_HAT, light_background=False)
     assert not np.array_equal(light.pixels, dark.pixels), (
         "the boolean the caller passes is the one that decides the sign (:257-261)")
+
+
+
+def test_remove_nans_dialog_lays_out_too_and_the_defect_beside_it_was_a_real_one():
+    """**A running row with an `AttributeError` in its dialog, found by building the arm
+    two lines above it** ([#556](https://github.com/aseeber/PyFiji/issues/556)).
+
+    `showDialog:136` is `gd.addHelp(IJ.URL2 + "/docs/menus/process.html#nans")` and this
+    port spelled it `IJ.URL2` -- an attribute of the `Ij` **instance**, where `URL2` is a
+    module constant of `ij1/ij.py` (`:76`). So `Process > Noise > Remove NaNs...`, a row
+    `command_survey` has called `runs` since #328, raised `AttributeError` the moment a
+    click reached its dialog, and nothing in the suite had ever driven that arm: the row's
+    other tests all stop at `setup`, where the 32-bit guard is.
+
+    It was invisible for 228 tickets for the reason the previous landing wrote down in a
+    different shape -- *a refusal below an untaken branch hides a `NameError` in it*. Here
+    there was no refusal at all; what hid it was that `:135-136` and `:137-139` are the
+    only two arms of this method with no numeric field, so the `addHelp` is the single
+    statement that distinguishes `nan`'s dialog from `mean`'s and **a statement that
+    distinguishes nothing visible is a statement no cell can grade.**
+
+    Both `addHelp` calls are driven here, which is the whole fix: the arm that was broken
+    and the arm built beside it, so neither can regress alone.
+    """
+    import histogram_survey as sv
+
+    from pyfiji.ij1 import gui, ij as ij_module
+
+    seen = []
+    made = gui.new_non_blocking_dialog
+
+    def catching(title, imp):
+        gd = made(title, imp)
+        seen.append(gd)
+        return gd
+
+    gui.new_non_blocking_dialog = catching
+    threading.current_thread().name = "Run$_test_rank_filters"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
+        f32 = image_plus.ImagePlus(
+            "f", np.zeros((4, 4), dtype=np.float32), image_plus.GRAY32)
+        filt = rf.RankFilters()
+        assert filt.setup("nan", f32) == rf.SETUP_FLAGS
+        filt.show_dialog(f32, "Remove NaNs...", None)
+        assert len(seen) == 1
+        assert seen[0].help_url == ij_module.URL2 + "/docs/menus/process.html#nans"
+        assert len(seen[0].number_field) == 1, "`Radius`, the only widget this arm adds"
+
+        seen.clear()
+        outliers = rf.RankFilters()
+        outliers.setup("outliers", sv._image("g8one"))
+        outliers.show_dialog(sv._image("g8one"), "Remove Outliers...", None)
+        assert seen[0].help_url == ij_module.URL2 + "/docs/menus/process.html#outliers"
+    finally:
+        macro.set_options(None)
+        gui.new_non_blocking_dialog = made

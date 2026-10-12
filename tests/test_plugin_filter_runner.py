@@ -727,15 +727,23 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # its `setup` has returned the real flag word for every one of the eleven arms all
     # along, so what moved the label between `executer`'s two tables was six archives
     # Fiji's own JVM wrote. A class can gain a row here without gaining a line.
-    assert len(filters) == 93
+    # **93 -> 95 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and the two
+    # are `Gamma...` and `Remove Outliers...` — two labels, two classes, and **no line of
+    # either `PlugInFilter` changed**. Both have been `ExtendedPlugInFilter`s here since
+    # #307 and #328; what moved them between `executer`'s two tables is what their dialogs
+    # could ask for. That is the ZIP entry above read a fourth time and the first where it
+    # happens twice on one commit: this census counts *rows a runner can reach*, and a
+    # class gains them by having a row stop refusing, not by gaining a method.
+    assert len(filters) == 95
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
-    # reaches the runner at all. `image_math`'s and `rank_filters`' tables are the two #545
-    # re-filed rather than emptied — `Gamma...` onto `ImageProcessor.gamma` and
-    # `Remove Outliers...` onto `ImagePlus.getRawStatistics` — so both are still non-empty
-    # and this assertion still has something to say.
+    # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545
+    # re-filed rather than emptied~~ — #556 built both of those names, so `rank_filters` has
+    # **no** `MENU_GAPS` at all now and `image_math` is down to `Macro...`. The first of
+    # those is read with `getattr`, because a disjointness claim about a dict that no longer
+    # exists is vacuously true and should say so out loud rather than by `AttributeError`.
     assert set(image_math.MENU_GAPS).isdisjoint(filters)
-    assert set(rank_filters.MENU_GAPS).isdisjoint(filters)
+    assert set(getattr(rank_filters, "MENU_GAPS", {})).isdisjoint(filters)
     assert set(analyzer.MENU_GAPS).isdisjoint(filters)
     assert pfr.REACHABLE_FILTERS == ("pyfiji.ij1.maximum_finder.MaximumFinder",)
 

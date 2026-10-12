@@ -68,6 +68,24 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   `ij1/thresholder.py` exist and `IJ.setAutoThreshold` does not. It was the *second* absence
   on this row when #321 wrote this list and is the **first** since #527, which is the only
   entry here that has moved up.
+
+  **[#556](https://github.com/aseeber/PyFiji/issues/556) batched this name with three others
+  as a "small door" and measured it instead, and it is the one of the four that is not one.**
+  `IJ.java:1491-1510` really is nineteen lines, and behind those nineteen lines are: five
+  overloads of `ImageProcessor.setAutoThreshold` (`ImageProcessor.java:594`, `:615`, `:627`,
+  `:631`, `:682`), of which the three the string arm funnels through are 20 + 10 + 40
+  statements including a `convertToByte(true)` of a non-byte processor and a `getStats` on
+  the result; the whole of `ij/process/AutoThresholder.java`, **1,390 lines** behind one
+  entry point this port declines (`auto_thresholder`'s own sentence), of which `Benchmark`
+  needs the `IJDefault` arm specifically; and the write at the far end, which ADR 0007 put on
+  the `ImagePlus` where `image_plus.set_threshold` declines three of its four LUT modes.
+
+  So the queue's entry is correctly placed — `IJ.setAutoThreshold` is where the walk stops —
+  and it is **not** a door in the sense `ImagePlus.getRawStatistics` was, which is the
+  distinction #556 landed the other three against: a door is a method every part of whose
+  body this port already has, and this one's body is three absences deep. Building the
+  nineteen lines alone would turn one refusal into a deeper one and move no row; this entry
+  and the four below it are the measurement of that.
 * `:99`, `:101` — `IJ.run(imp, "Gaussian Blur...", "sigma=10")` and
   `IJ.run(imp, "Analyze Particles...", "clear overlay composite")`. The blur is built
   (`ij1/gaussian_blur.py`); the particle analyser is `ij.plugin.filter.ParticleAnalyzer`,
@@ -77,8 +95,9 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   constants against it. `ij.process.ImageStatistics` is named in `ij1/fft.py`'s and
   `ij1/analyzer.py`'s headers as the engine PyFiji has not built.
 * `:48`, `:52` — `Median...` is built (`ij1/rank_filters.py`, nine of ten rows run since
-  [#328](https://github.com/aseeber/PyFiji/issues/328)) and `Unsharp Mask...` is not: there is
-  no `ij1/unsharp_mask.py`.
+  [#328](https://github.com/aseeber/PyFiji/issues/328) and **all ten** since
+  [#556](https://github.com/aseeber/PyFiji/issues/556)) and `Unsharp Mask...` is not: there
+  is no `ij1/unsharp_mask.py`.
 * `:56-73` — `ip.snapshot`, `ip.blurGaussian`, `ip.reset`, `ip.rotate`, `ip.scale`. Two of the
   five are built.
 * `:75-91` — the results table. `rt.addValue(String, String)` puts **string** values in two

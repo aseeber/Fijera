@@ -440,11 +440,22 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # count is an upper bound on what retiring it frees, and the gap is however many of its
     # labels were resting on an obstacle nobody had written down.** Here the bound was five
     # and the payout three.
-    assert len(live) == 63, (
+    #
+    # **63 -> 61 and 31 -> 29 with [#556](https://github.com/aseeber/PyFiji/issues/556)**,
+    # and it is the **eighth** arrangement and the only one that is a *correction* of an
+    # earlier line rather than a new shape. Two entries retired, two labels freed, one each
+    # -- and the two entries are precisely the two #545 declared. So the seventh
+    # arrangement above is now closed from the other end: `GenericDialog.addSlider`'s five
+    # labels cost the vocabulary +2 on one commit and -3 over two, the queue fell 3 then 2,
+    # and the bound *five* was exact across the pair. **The arrangement a ledger records is
+    # a property of a commit; what a mechanism's label count bounds is a property of the
+    # mechanism, and the two can only be compared once the split entries land.**
+    assert len(live) == 61, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
-        "three of five; 64 after #546's one of one; 63 after #547's one of one")
-    assert len(cs.MECHANISM_NAMES) == 31, (
+        "three of five; 64 after #546's one of one; 63 after #547's one of one; "
+        "61 after #556's two of two")
+    assert len(cs.MECHANISM_NAMES) == 29, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -452,7 +463,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "`a listener registry` without retiring it, 31 after #548 (one retired, "
         "none declared, its one label freed), 32 after #545 -- one retired and "
         "TWO declared, the first landing in this ledger to leave the vocabulary larger -- "
-        "and 31 after #546 (one retired, none declared, its one label freed)")
+        "31 after #546 (one retired, none declared, its one label freed), and 29 after "
+        "#556 (TWO retired, none declared, both labels freed -- and they are #545's two)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

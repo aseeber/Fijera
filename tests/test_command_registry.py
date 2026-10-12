@@ -1931,7 +1931,13 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # leaves behind names `ij.gui.ImageCanvas`' mouse registry at a *site* rather than at a
     # label -- so the queue falls by one and the vocabulary does not move, which is #535's
     # rule ("a mechanism name is bought by a label") read from the side where nothing buys.
-    assert sum(counts) == len(live) == 63, (
+    # **63 -> 61 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, two labels
+    # out and none in, on two entries that both retire -- the first time this equality has
+    # been re-read across a *two-entry* landing. It holds for the reason it always does:
+    # the sum is over `Counter(mechanism_named(s) for s in live.values())`, so a label that
+    # leaves takes its row out of exactly one bucket, and two labels on two buckets is two
+    # independent subtractions rather than a case this identity has to handle.
+    assert sum(counts) == len(live) == 61, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2266,7 +2272,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
-                       "FileSaver.java", "ImageJ.java", "RankFilters.java",
+                       "FileSaver.java", "ImageJ.java",
+                       # ~~`RankFilters.java`~~ **left with
+                       # [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is
+                       # the last of #328's citations to go: the sentence that cited it
+                       # three times -- `:127`, `:132` and `:128-131` -- was
+                       # `Remove Outliers...`', and that row runs. The paragraph a thousand
+                       # lines above calls those three citations *"the rule's plainest
+                       # case"*, a refusing class citing its own file for the lines its
+                       # arms stop at, and the plainest case is also the one that leaves
+                       # most cleanly: no other sentence in the tree had ever cited it.
                        "Hotkeys.java", "Menus.java",
                        # **[#516](https://github.com/aseeber/PyFiji/issues/516) is two out
                        # and none in**, from five rows leaving the queue across three
@@ -2751,7 +2766,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # has** -- `setRoi`, `resetRoi` and one `getStatistics` call. A
                        # citation whose job is to show how small the gap is, which is a use
                        # this set has not recorded before.
-                       "ImagePlus.java"}, sources
+                       #
+                       # ~~`ImagePlus.java`~~ **left again with
+                       # [#556](https://github.com/aseeber/PyFiji/issues/556)**, eleven
+                       # tickets after it arrived and for the second time in this set's
+                       # history -- #526 took it out on `Flatten`'s sentence and #545 put
+                       # it back on `Remove Outliers...`'. **So a citation whose job is to
+                       # show how small the gap is has a measured half-life now, and it is
+                       # short**: the use #545 recorded is, by construction, the use a file
+                       # gets when a row is about to run, because a sentence that can say
+                       # *six lines over parts the port already has* is a sentence that
+                       # prices its own retirement. This set gains those citations and
+                       # loses them faster than any other kind.
+                       }, sources
 
 
 # ---------------------------------------------------------------------------

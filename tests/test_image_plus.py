@@ -5,8 +5,16 @@ asserted here rather than believed: that ij1's `getStackIndex` really is a C-ord
 flat index into (nT, nZ, nC), and that a non-composite display-range set really
 does reach every channel the way ij1's single-processor storage does.
 """
+import pathlib
+import sys
+
 import numpy as np
 import pytest
+
+# `tools/` for `histogram_survey`, whose `_image` builds the specimens
+# `docs/wayfinder/histogram-reference.tsv` was measured on — `tests/test_histogram.py`'s
+# block verbatim. `getRawStatistics` is graded against that table (#556).
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.calibration import Calibration
@@ -502,3 +510,144 @@ def test_locking_greys_the_stack_sliders_and_unlocking_restores_them():
 
 def test_changes_starts_false():
     assert stack().changes is False
+
+
+# ===========================================================================
+# getRawStatistics (ImagePlus.java:1111-1117) -- #556
+#
+# Graded against ij1's OWN measured numbers rather than against this port's
+# `get_statistics`, which would only ever agree with itself.
+# `docs/wayfinder/histogram-reference.tsv`'s `plot` group is
+# `HistogramPlot.draw:52` reading an `ImageStatistics` under `bins=256`, taken
+# under `jjs` by `tools/histogram_reference.js` with no Fiji running, and seven
+# of its fields are exactly the seven `AREA+MEAN+MODE+STD_DEV+MIN_MAX` fills.
+# ===========================================================================
+
+def _plot_statistics():
+    """The `plot` group's `bins=256` rows, as `specimen -> {field: text}`.
+
+    Read off the committed table rather than restated, so a re-measured reference moves
+    these assertions without anybody editing them -- which is the whole reason the numbers
+    below are not in this file.
+    """
+    import csv as _csv
+    import pathlib as _pathlib
+    import sys as _sys
+
+    root = _pathlib.Path(__file__).resolve().parent.parent
+    _sys.path.insert(0, str(root / "tools"))
+    out: dict[str, dict[str, str]] = {}
+    path = root / "docs" / "wayfinder" / "histogram-reference.tsv"
+    with path.open(encoding="utf-8", newline="") as fh:
+        for row in _csv.DictReader(fh, delimiter="\t"):
+            if row["group"] == "plot" and row["state"] == "bins=256|min=0|max=0|ymax=0":
+                out.setdefault(row["specimen"], {})[row["field"]] = row["value"]
+    return out
+
+
+#: The seven fields `getRawStatistics`' option word fills and the attribute each is on
+#: here. `AREA` is `pixelCount`, `MEAN`/`STD_DEV` are their own, `MODE` is the pair
+#: `mode`/`dmode`, and `MIN_MAX` is the two-ended walk -- so the word is covered term for
+#: term and not sampled.
+_RAW_FIELDS = (("pixelCount", "pixel_count"), ("mean", "mean"), ("stdDev", "std_dev"),
+               ("min", "min"), ("max", "max"), ("mode", "mode"), ("dmode", "dmode"))
+
+#: The six uncalibrated specimens of that group. `cal8` is deliberately **not** here; it
+#: is the control in the test below.
+_UNCALIBRATED = ("g8", "g16", "g8one", "g16one", "f32", "rgb")
+
+
+@pytest.mark.parametrize("specimen", _UNCALIBRATED)
+def test_get_raw_statistics_is_ij1s_own_seven_numbers_on_six_specimens(specimen):
+    """`ImagePlus.java:1111-1117`, every field of its option word, against a measurement.
+
+    One call, seven comparisons, six specimens -- 42 cells, and the six cover all four of
+    ij1's `getStatistics` dispatch arms: `ByteStatistics` (g8, g8one), `ShortStatistics`
+    (g16, g16one), `FloatStatistics` (f32) and `ColorStatistics` (rgb). So the method is
+    graded on every subclass it can reach and not on the one its caller happens to use.
+
+    **Equality on the printed `double` and not `pytest.approx`.** ij1 writes
+    `57.70642725062561` and this port must produce the same seventeen digits, because the
+    thing being asserted is that the sum is accumulated in the same order -- an `approx`
+    here would pass for a transcription that recomputed the variance from the mean instead
+    of from `ImageStatistics`' running sums.
+    """
+    import histogram_survey as sv
+
+    want = _plot_statistics()[specimen]
+    stats = sv._image(specimen).get_raw_statistics()
+    got = {name: getattr(stats, attribute) for name, attribute in _RAW_FIELDS}
+    assert [repr(float(got[name])) for name, _ in _RAW_FIELDS] == \
+        [repr(float(want[name])) for name, _ in _RAW_FIELDS]
+
+
+def test_the_null_calibration_is_load_bearing_and_cal8_is_what_measures_it():
+    """`ImageStatistics.getStatistics(ip, ..., null)` -- **the third argument of :1116.**
+
+    `getRawStatistics` differs from `getStatistics()` in three ways and only one of them
+    can change a number: no `RECT` bit (which adds the bounding rectangle's own four
+    fields and nothing else), no histogram-size dance (`nBins` is 256 either way), and a
+    **null** `Calibration`. *Raw* is that null, and nothing in this port's own arithmetic
+    could show it -- the six specimens above agree with ij1 and would agree just as well
+    if the argument were `self.calibration`, because none of them is calibrated.
+
+    `cal8` is `histogram_survey`'s one calibrated specimen: a `STRAIGHT_LINE` function of
+    `(0.0, 2.0)`, so the value axis is doubled. The reference measured
+    `HistogramPlot.draw:52` on it *through* that calibration, and this method must
+    therefore **disagree** with the reference -- by exactly the factor, on exactly the
+    four fields a doubling can move.
+
+    The two that do **not** move are the proof the disagreement is the calibration and not
+    a different image: `min` is 0 and `2*0` is 0, and `mode` is a **bin index** rather
+    than a value, which is why ij1 carries `dmode` beside it. So one call produces four
+    doubled numbers, one unchanged zero and one unchanged index, and a transcription that
+    had passed `self.calibration` would fail on the four.
+
+    **And the null makes this method strictly wider than `get_statistics` here**, which is
+    the half of the finding a reader would not predict: `image_statistics._setup` refuses a
+    `cTable` by name (#409's narrowed guard), so `cal8` is an image the *calibrated* door
+    cannot measure at all and the raw one can. Asserted as the raise rather than described,
+    because it is the one case where passing `self.calibration` would not have produced a
+    wrong number -- it would have produced a `NotTranscribed` on a row that runs.
+    """
+    import histogram_survey as sv
+
+    from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, STD_DEV
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    want = _plot_statistics()["cal8"]
+    stats = sv._image("cal8").get_raw_statistics()
+    assert stats.cal is None, "the third argument of :1116"
+    doubled = {"mean": 198.875, "stdDev": 115.41285450125122, "max": 398.0, "dmode": 4.0}
+    for name, calibrated in doubled.items():
+        assert float(want[name]) == calibrated, "ij1 measured the calibrated value"
+        raw = float(getattr(stats, dict(_RAW_FIELDS)[name]))
+        assert raw * 2.0 == calibrated, name
+    assert float(want["min"]) == 0.0 and stats.min == 0.0, "2*0 is 0"
+    assert int(want["mode"]) == stats.mode == 2, "a bin index, not a value"
+    with pytest.raises(NotTranscribed, match="cTable in a statistics call"):
+        sv._image("cal8").get_statistics(AREA + MEAN + MODE + STD_DEV + MIN_MAX)
+
+
+def test_get_raw_statistics_takes_the_rectangle_only_from_an_area_selection():
+    """`:1112-1115` -- `isArea()` gates `setRoi` and everything else is `resetRoi`.
+
+    The same two-arm shape `get_statistics` has, asserted here because the arms are
+    written out twice in ij1 and so are written out twice here. A **line** selection
+    leaves the processor's roi as the whole plane, which is why a line measurement's
+    statistics are the image's.
+    """
+    import histogram_survey as sv
+
+    from pyfiji.ij1 import roi as roi_module
+
+    whole = sv._image("g8one").get_raw_statistics()
+    line = sv._image("g8one")
+    line.roi = roi_module.Roi(8, 8, 16, 16, roi_module.LINE)
+    assert line.roi.is_area() is False
+    assert line.get_raw_statistics().pixel_count == whole.pixel_count == 4096
+
+    boxed = sv._image("g8one")
+    boxed.roi = roi_module.Roi(8, 8, 16, 16)
+    assert boxed.roi.is_area() is True
+    assert boxed.get_raw_statistics().pixel_count == 256

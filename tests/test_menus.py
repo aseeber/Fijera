@@ -3062,7 +3062,18 @@ OVERLAY_COMMANDS_POPUP_ROWS = (("Add to Overlay", "Add Selection..."),)
 #: The pair is written out rather than `10` for `OVERLAY_COMMANDS_POPUP_ROWS`' reason: the day
 #: the slider lands, `Remove Outliers...` moves from the second dict to the first and this
 #: total is expected **not** to move, which is a property a literal could not express.
-RANK_FILTERS_ROWS = (len(rank_filters.MENU_ROWS) + len(rank_filters.MENU_GAPS))
+#:
+#: **It paid out at [#556](https://github.com/aseeber/PyFiji/issues/556) and not at
+#: [#545](https://github.com/aseeber/PyFiji/issues/545)**, which is the prediction being
+#: right about the mechanism and wrong about the ticket: the slider landed at #545 and the
+#: row did not move, because the sentence naming the slider was naming the obstacle a walk
+#: could find rather than the one that bound the row. Eleven tickets later the row moved
+#: dicts, this total held at 10, and `len(MENU_ROWS)` alone now carries it — the second term
+#: is `getattr` because `ij1/rank_filters.py` has **no** `MENU_GAPS` any more, and a term
+#: written to survive a label crossing between two dicts has to survive one of them
+#: emptying too. That is the half `OVERLAY_COMMANDS_POPUP_ROWS`' reason did not anticipate.
+RANK_FILTERS_ROWS = (len(rank_filters.MENU_ROWS)
+                     + len(getattr(rank_filters, "MENU_GAPS", {})))
 
 #: [#327](https://github.com/aseeber/PyFiji/issues/327)'s four *labels*, over five rows.
 #: `GEL_ANALYZER_ROWS`' shape again — the class leaves `NotBuilt` entire, two labels onto
@@ -7977,7 +7988,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: one is three rows deep and both its keys — `Analyze > Tools @ invariant` and
 #: `Image > Overlay @ invariant` — keep two rows each. So the ledger now has its cleanest
 #: statement of what this count is not: it is not a measure of how much a landing moved.
-BACKLOG_GROUPS = 37
+#:
+#: **37 -> 36 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, after seven
+#: consecutive landings held it, and the fall is **one of the landing's two rows**.
+#: `Remove Outliers...` was the only backlog row in `Process > Noise @ invariant` and the
+#: key empties; `Gamma...` was one of two in `Process > Math @ specimen-dependent` and that
+#: key keeps `Macro...`. So a two-row landing moved this pin by one, and the entry above --
+#: *it is not a measure of how much a landing moved* -- gets its sharpest case yet: the two
+#: rows are the same size, left on the same commit, and one of them is invisible here.
+#: Derived by listing the surviving `Process` keys rather than attributed.
+BACKLOG_GROUPS = 36
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8090,12 +8110,19 @@ BACKLOG_GROUPS = 37
 #: `NeedsMechanism`, so `--pane tickets` shrinks this ticket from ten rows to one rather than
 #: dropping it.
 #:
-#: **The residue is not a sixth place — it is #307's, exactly.** `Remove Outliers...` waits on
+#: **The residue is not a sixth place — it is #307's, exactly.** ~~`Remove Outliers...` waits on
 #: `GenericDialog.addSlider`, the same unbuilt widget `Process ▸ Math ▸ Gamma...` has waited on
-#: since #307, which is the first time a class ticket's residue has landed somewhere another
+#: since #307~~, which is the first time a class ticket's residue has landed somewhere another
 #: ticket's already was. That is what a mechanism queue is *for*: the six residues before this
 #: one each named something new, and the seventh named something with a queue entry already, so
-#: the day the slider lands two classes' last rows turn green together.
+#: ~~the day the slider lands two classes' last rows turn green together~~.
+#:
+#: **It took two days and not one** ([#545](https://github.com/aseeber/PyFiji/issues/545),
+#: then [#556](https://github.com/aseeber/PyFiji/issues/556)), and the paragraph above is
+#: exactly why that is worth recording: a residue that lands on an existing queue entry is
+#: cheap *if the entry names what binds the row*, and both of these named a widget standing in
+#: front of something else. Two classes' last rows did turn green together — on the commit
+#: after the one everybody expected.
 #: **306 -> 304 with [#327](https://github.com/aseeber/PyFiji/issues/327)**, and the two
 #: are `Analyze > Summarize` and `Analyze > Clear Results` — the whole of a five-row class
 #: ticket, whose other three refuse by naming a mechanism and so stay here. The
@@ -9111,7 +9138,13 @@ BACKLOG_GROUPS = 37
 #: therefore leave without either census noticing, which is the case the two rival rules
 #: agree on for a reason neither of them is about. They have still not separated since
 #: #508.
-BACKLOG_ROWS = 104
+#: **104 -> 102 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is the
+#: first **two-row** fall this pin has recorded since the ledger started tracking which key
+#: each one emptied. The two rows are `Process > Noise > Remove Outliers...` and
+#: `Process > Math > Gamma...`, freed by two mechanisms retiring on one commit, and the
+#: honest reading of a multi-row landing is in `TICKETS`' own entry below: a fall of one in
+#: a key census is no longer attributable by subtraction, so the keys were listed.
+BACKLOG_ROWS = 102
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10329,9 +10362,23 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: appearing. The attribution to `('class', 'ij.plugin.Grid')` is not an inference: it is the
 #: class-key census falling 24 -> 23 with the submenu census flat, and `Grid` having had
 #: exactly one backlog row.
-TICKETS = 37
+#:
+#: **37 -> 36 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, by class 20
+#: **unmoved** and by submenu 17 -> 16 — and this is the **multi-row landing the paragraph
+#: directly above said could not be attributed by subtraction**, so it was not. The keys
+#: were enumerated: `('submenu', 'Process > Noise', 'invariant')` empties, because
+#: `Remove Outliers...` was its only backlog row and `ij.plugin.filter.RankFilters` backs
+#: no other, so `tickets()` never keyed that class at all. `Gamma...` leaves
+#: `('class', 'ij.plugin.filter.ImageMath')` standing on `Macro...`.
+#:
+#: **So a landing that frees two rows moved one key, and the two rows failed to move one
+#: for opposite reasons** — one class had no second backlog row and was therefore never a
+#: class key, the other had one and therefore survives as one. That is the first time this
+#: ledger has had both halves of the spanning rule exercised on a single commit, and it is
+#: why the attribution is a list rather than a difference.
+TICKETS = 36
 TICKETS_BY_CLASS = 20
-TICKETS_BY_SUBMENU = 17
+TICKETS_BY_SUBMENU = 16
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -10970,7 +11017,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # could not: a class can be in `spanning` and still be invisible to the rivals, if the
     # rows it spans with are the same label. There is nothing to re-key when the last row
     # goes, so `spanning` membership on its own has never been the separation condition.
-    assert len(span_only) == 32
+    #
+    # **32 -> 31 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, one key, and
+    # the rival moves **in step with the chosen rule** for the plainest possible reason:
+    # the key that empties is `('submenu', 'Process > Noise', 'invariant')`, which is a
+    # submenu key under *both* rules because `ij.plugin.filter.RankFilters` has one backlog
+    # row and is spanning under neither. So the `measures` clause buys nothing here, for
+    # the same reason it bought nothing at #549 — a one-row class is keyed by submenu
+    # whatever the clause says. The landing's **other** freed row (`Gamma...`) moves
+    # neither rule, because `ij.plugin.filter.ImageMath` keeps `Macro...`.
+    assert len(span_only) == 31
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -11654,7 +11710,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # measurement that says the score cannot tell those apart. The group count holds for the
     # reason `BACKLOG_GROUPS` does: `Edit > Options @ invariant` keeps fourteen rows and
     # `<roipopup> @ invariant` keeps three.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (37, 33)
+    # **(37, 33) -> (36, 33) with [#556](https://github.com/aseeber/PyFiji/issues/556)**:
+    # two rows leave, the group count falls by one and the pair count **holds** — which is
+    # the #539 entry above inverted and the first time this score has moved in that
+    # direction. `Process > Noise @ invariant` empties, taking the group; the pair count is
+    # blind to it because `ij.plugin.filter.RankFilters` had exactly **one** key under this
+    # rule, and a class with one key is what the entry two paragraphs up says this score
+    # cannot see. The landing's other row leaves `Process > Math @ specimen-dependent`
+    # standing on `Macro...`, so it moves neither number.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (36, 33)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -11922,8 +11986,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # lose *two* keys for one row. The two landings together are this rival's range on the
     # same event: a spanning class can cost it two keys or one, depending on whether its
     # survivors re-key, and the chosen rule moved by one both times.
+    # **(37, 5) -> (36, 5) with [#556](https://github.com/aseeber/PyFiji/issues/556)**, one
+    # key for **two** rows, and this rival matches the chosen rule exactly for the first
+    # time across a multi-row landing. Neither freed row's class is in `spanning`
+    # (`RankFilters` has one backlog row and `ImageMath`'s two sit in one submenu), so both
+    # fall through to the `(submenu, tier)` arm and the rival *is* the chosen rule on this
+    # commit. The range this ledger records for the rival -- two keys, one key, now one key
+    # for two rows -- is therefore a range over the **classes** a landing touches and not
+    # over its size.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (37, 5)
+                 else (r["submenu"], r["tier"])) == (36, 5)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

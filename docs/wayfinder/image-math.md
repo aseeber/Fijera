@@ -44,7 +44,7 @@ Three rows are left and **none of them is arithmetic**:
 
 | row | waits on | which is |
 | --- | --- | --- |
-| `Gamma...` | `GenericDialog.addSlider` | a widget PyFiji has not built |
+| `Gamma...` | ~~`GenericDialog.addSlider`~~, then `ImageProcessor.gamma` | a widget **and** an arithmetic — both built by [#545](https://github.com/aseeber/PyFiji/issues/545) and [#556](https://github.com/aseeber/PyFiji/issues/556); **runs** |
 | `NaN Background` | a processor-level threshold | a field [ADR 0007](../adr/0007-plane.md) put on the `ImagePlus` |
 | `Macro...` | `ij.macro.Interpreter` | a language |
 
@@ -488,3 +488,43 @@ conclusion was temporary: `defaultAddValue`, `defaultMinValue`, `defaultMaxValue
 `ramp8`. Five rows and four notes, because `add` and `set` share `addValue`.
 
 `defaultGammaValue` stays deleted, and that is the rule holding rather than an exception to it.
+
+## 11. `Gamma...` runs, and the one menu row has **three** arithmetics behind it
+
+[#556](https://github.com/aseeber/PyFiji/issues/556). `defaultGammaValue` is back, as
+`image_math.DEFAULT_GAMMA_VALUE`, by §10d's own rule read forward: the arm is built, so the
+constant is checkable, so it is written down.
+
+**`ImageProcessor.gamma` is one line and `process(GAMMA, value)` is three different
+functions**, which is the finding and is what made the mechanism's name misleading:
+
+| processor | the expression | full scale is |
+| --- | --- | --- |
+| `ByteProcessor`, `ColorProcessor` | `(int)(exp(log(i/255.0)*value)*255.0)` over a 256-entry table, `ImageProcessor.java:1059-1060` | a hard **255** |
+| `ShortProcessor` | `(int)(exp(value*log((v1-min2)/range))*range+min2)`, `:518-523` | the **display range**, `getMax()-getMin()` |
+| `FloatProcessor` | `(float)exp(c*log(v1))`, `:472-477` | **nothing** — it is `v1 ** value` |
+
+So the same gamma on an 8-bit, a 16-bit and a 32-bit image is three different maps, and
+only the first two agree about what *white* means. Neither of the two refusal sentences that
+named this mechanism said so; both said *"the four processors"*, which is true of the method
+and wrong about the work.
+
+**Three guards, and no two of them are the same guard.** The 8-bit table has **none** — index
+0 is `log(0.0)` = `-Infinity`, `exp` of it is `0.0`, and `(int)0.0` is 0, so the black end
+comes out black by arithmetic. `FloatProcessor` tests `v1<=0f` and writes a literal zero.
+`ShortProcessor` tests `range<=0.0 || v1==min2` and writes `v1` *unchanged* — and it does
+**not** guard a pixel *below* `min2`, whose normalised value is negative, whose `log` is NaN
+and whose `(int)` is 0. Each is transcribed as written; a guard added here would be PyFiji's
+opinion.
+
+**A gamma of 0 is a white image with one black pixel** on the 8-bit path: `-Infinity * 0` is
+NaN, `(int)NaN` is 0 for index 0, and every other entry is `exp(0)*255 = 255`. The slider's
+span is `0.0 .. 5.0` and includes it; `:98`'s guard rejects anything below 0.05, so a click
+cannot reach it and an API caller can.
+
+**The oracle is the committed cell and it reproduced on the first run.**
+`command-effects.tsv:306` is `specimen-dependent` with `img.px=d3ad2131>2e6b06d6` on the
+8-bit specimen and `95e1f19c>27dff0f1` on the 16-bit one, measured from a running Fiji; the
+port produces both digests exactly. That is the byte table and the display-range arm graded
+end to end through the row, including `:130`'s roi, at the default 0.5 — which is the one
+default in this class that **darkens**.
