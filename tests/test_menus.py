@@ -3379,11 +3379,24 @@ SELECTION_ROWS_314_RUN = (len(roi_enlarger.MENU_ROWS)
 #: sentence above about the four refusing at `addCheckboxGroup` is #301's reading and two of
 #: its four names have since been built; `Analyze Particles...`' own entry in
 #: `particle_analyzer.py` is where the corrected one is.
+#: **`Set Scale...` stopped being a `MENU_GAPS` row with
+#: [#553](https://github.com/aseeber/PyFiji/issues/553)** and, unlike `Analyze Particles...`
+#: above, it **runs** — so this term reads both of its tables for the same reason the first
+#: term does, and `ANALYZE_ROWS_301_RUN` below is the matching addition the comment above
+#: said this term did not have. Four rows, four files, three verdicts now: two
+#: `NeedsMechanism`, one unbuilt arm and one that runs.
 ANALYZE_ROWS_301 = (len(getattr(particle_analyzer, "MENU_GAPS", {}))
                     + len(getattr(particle_analyzer, "MENU_ROWS", {}))
                     + len(calibrator.MENU_GAPS)
                     + len(distribution.MENU_GAPS)
-                    + len(scale_dialog.MENU_GAPS))
+                    + len(getattr(scale_dialog, "MENU_GAPS", {}))
+                    + len(getattr(scale_dialog, "MENU_ROWS", {})))
+
+#: The one of #301's four that runs, [#553](https://github.com/aseeber/PyFiji/issues/553).
+#: A `len()` over the table rather than the literal `1`, which is `SELECTION_ROWS_314_RUN`'s
+#: arrangement and its reason: the term and the subtraction above read the same two dicts, so
+#: a label moving between them moves both sides and neither has to be re-counted by hand.
+ANALYZE_ROWS_301_RUN = len(getattr(scale_dialog, "MENU_ROWS", {}))
 
 #: `Image ▸ Adjust`'s four remaining rows,
 #: [#316](https://github.com/aseeber/PyFiji/issues/316) — the **sixth** submenu term, and it
@@ -6805,6 +6818,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `Straighten...`'s needs a line selection. Same bucket, three
                                # different distances from a user.
                                + ADJUST_ROWS_316_RUN
+                               # **`+ ANALYZE_ROWS_301_RUN` as of
+                               # [#553](https://github.com/aseeber/PyFiji/issues/553)**, one
+                               # row out of the four `ANALYZE_ROWS_301` takes — and the
+                               # first addition here that arrives on a **submenu term that
+                               # had none**. #301 refused 4 of 4 and the subtraction went in
+                               # alone; a mechanism ticket twelve dozen tickets later turned
+                               # one of the four green, which is #150's landing rule
+                               # operating on a submenu ledger rather than on a row. The
+                               # constant is a `len()` over `scale_dialog.MENU_ROWS` and the
+                               # subtraction reads the same dict, so the pair cannot come
+                               # apart.
+                               #
+                               # `UNBUILT_ARMS` is untouched: `Menus.java:218` hard-codes
+                               # this row with no argument, so there is nothing for an arm
+                               # to be short of. What the row refuses it refuses **inside a
+                               # built row** and only on a gesture — ticking *Global* before
+                               # OK, which reaches `scale_dialog.GLOBAL_CALIBRATION_ABSENT`.
+                               # That is `Color Threshold...`'s shape two terms up, at the
+                               # one remove that matters: this one needs a user to tick a
+                               # box, where that one needs an RGB image.
+                               + ANALYZE_ROWS_301_RUN
                                # **`+ HYPERSTACK_ROWS_317_RUN` as of
                                # [#317](https://github.com/aseeber/PyFiji/issues/317)**, one row
                                # out of the three its `NotBuilt` term takes.
@@ -9144,7 +9178,25 @@ BACKLOG_GROUPS = 36
 #: `Process > Math > Gamma...`, freed by two mechanisms retiring on one commit, and the
 #: honest reading of a multi-row landing is in `TICKETS`' own entry below: a fall of one in
 #: a key census is no longer attributable by subtraction, so the keys were listed.
-BACKLOG_ROWS = 102
+#:
+#: **102 -> 101 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, and
+#: `BACKLOG_GROUPS` holds at 36. The key is `('Analyze', 'invariant')`, it held **five**
+#: rows and now holds four — which repeats #546's five-deep route exactly, so the ninth
+#: consecutive landing to leave `BACKLOG_GROUPS` standing does it by a route one of the
+#: eight before it had already used. The reading that survives all nine is the same one:
+#: this pin falls by the rows a landing frees and that one holds unless the key empties, so
+#: a long run of holds is evidence that landings keep arriving in **crowded** submenus and
+#: about nothing else.
+#:
+#: `TICKETS` holds at 36 on both spellings (20 by class, 16 by submenu), and it is
+#: **#547's answer repeated rather than a fourth**: `ij.plugin.filter.ScaleDialog` backs
+#: exactly one backlog row, so `tickets()` never keyed it by class — it sat inside
+#: `('submenu', 'Analyze', 'invariant')` with four others, all four of which survive. The
+#: repeat is worth a line because of what it is *not*: #547's key had two rows and left the
+#: pin one landing from moving, and this one had five, so the same route reaches a very
+#: different place depending on a number no ticket census prints. The two rival ticket
+#: rules have still not separated since #508.
+BACKLOG_ROWS = 101
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

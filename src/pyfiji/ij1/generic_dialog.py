@@ -832,15 +832,15 @@ class Cell:
 
     __slots__ = ("kind", "text", "items", "columns", "selected", "children",
                  "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
-                 "font", "color", "state", "hgap", "align", "browse", "drop_target",
-                 "enabled", "grid", "bag", "ipadx", "rows",
+                 "font", "color", "state", "hgap", "vgap", "align", "browse",
+                 "drop_target", "enabled", "grid", "bag", "ipadx", "rows", "action",
                  "x", "y", "w", "h", "screen_h")
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
                  text=None, items=None, columns=None, selected=0, children=(),
                  fill=NONE, font=None, color=None, state=False,
-                 hgap=0, align=LEFT, browse=None, drop_target=False, grid=None,
-                 bag=False, ipadx=0, rows=None):
+                 hgap=0, vgap=0, align=LEFT, browse=None, drop_target=False, grid=None,
+                 bag=False, ipadx=0, rows=None, action=None):
         self.kind = kind
         self.text = text
         self.items = list(items) if items is not None else None
@@ -864,7 +864,19 @@ class Cell:
         self.state = state
         #: The `FlowLayout` a `Panel` cell holds. Not a `GridBagConstraint` — it is
         #: the panel's *own* layout, and the three ij1 builds differ in both terms.
+        #:
+        #: `vgap` arrived with [#553](https://github.com/aseeber/PyFiji/issues/553),
+        #: which is the ticket that let a **caller** hand this class a panel: the three
+        #: panels the `add*` methods build are all `FlowLayout(…, hgap, 0)`, and of the
+        #: nine `Button` panels ij1 hands `addPanel`, seven are `FlowLayout(CENTER, 5, 0)`
+        #: and `ScaleDialog`'s is `FlowLayout(CENTER, 0, 0)` — so no *built* caller moves
+        #: this off zero. The ninth does: `ResultsTableMacros:57-58` sets a layout only on
+        #: macOS, so on ADR 0001's platform it is a bare `new Panel()` and therefore
+        #: `FlowLayout(CENTER, 5, 5)`, which is what #545 measured at ten pixels taller.
+        #: `panel_size` has had the term since then and a `Cell` that could not carry it
+        #: would have made that function's second argument unreachable from a dialog.
         self.hgap = hgap
+        self.vgap = vgap
         self.align = align
         #: `BrowseButtonListener`'s two fields (`:2019-2028`), as `(label, mode)` — the
         #: raw label, not the dialog title, because the title is derived in
@@ -897,6 +909,30 @@ class Cell:
         #: A `TextArea`'s row count, beside `columns`. Its own slot rather than a reuse
         #: of `grid`, because `text_area_size` takes the pair and a `Cell` is one kind.
         self.rows = rows
+        #: `Button.addActionListener(…)` — the callable `ui/generic_dialog._button_for`
+        #: connects a click to, or `None`. **The seam
+        #: [#553](https://github.com/aseeber/PyFiji/issues/553) exists for**, and the
+        #: reason `addPanel` turned out not to be the mechanism four labels were waiting
+        #: on: ij1's `addPanel` callers each build a `java.awt.Panel` of `Button`s and
+        #: hand it over with `b.addActionListener(this)` already attached, so what the
+        #: dialog is handed is never a picture — it is a picture *plus* a method of the
+        #: caller. `ij1/scale_dialog.SetScaleDialog.action_performed` is the first one
+        #: built.
+        #:
+        #: It is also the rule that keeps the other three `addPanel` labels refusing. A
+        #: `Button` cell whose `action` is `None` draws and does nothing when clicked,
+        #: which is a worse answer than a refusal under ADR 0018 §2 — so a caller whose
+        #: listener has no door here may not build the button, and
+        #: `ij1/batch_converter.py` and `ij1/batch_processor.py` say so where their
+        #: `addPanels` would build theirs.
+        #:
+        #: The four buttons `_add_buttons` makes carry `None` and are dispatched by
+        #: their **label** in `ui/` instead (`_button_for`'s own docstring on why ij1
+        #: compares by identity and this compares by text); the Browse button carries
+        #: `browse` for the same historical reason. Neither is re-plumbed through this
+        #: field, because a listener this module can name is not the same thing as one a
+        #: caller supplies and collapsing them would lose which is which.
+        self.action = action
         self.browse = browse
         #: `tf.setDropTarget(null); new DropTarget(tf, new TextDropTarget(tf))`
         #: (`:308-309`). True on every `addStringField` field and no other, which is
@@ -941,12 +977,65 @@ class Cell:
             sizes = [c.preferred_size(measure) for c in self.children]
             if self.grid is not None:
                 return grid_panel_size(sizes, *self.grid)
-            return panel_size(sizes, self.hgap)
+            return panel_size(sizes, self.hgap, self.vgap)
         raise NotTranscribed(f"no peer metric for a {self.kind}")
 
     def __repr__(self):
         return (f"<{self.kind} {self.text or self.items!r} "
                 f"at {self.x},{self.y} {self.w}x{self.h}>")
+
+
+# -- what a caller hands `addPanel`, which until #553 nothing could make ------
+
+def new_button(label, action):
+    """`new Button(label); b.addActionListener(listener)` — one component, for a caller.
+
+    The two statements ij1's six `Button`-panel builders write once per button, as one
+    call. `action` is **required and may not be `None`**: every `Button`
+    in ij1 that reaches `addPanel` has a listener attached in the statement after its
+    constructor, and a button with no listener is a widget that draws and does nothing,
+    which `Cell.action` records as the reason three of this mechanism's four labels keep
+    refusing.
+
+    The listener takes no argument where ij1's takes an `ActionEvent`. ij1 needs the
+    event to find out *which* button was pressed — every one of the six callers is a
+    single `actionPerformed` doing `if (source==open) … else if (source==save)` — and a
+    callable per button has already answered that question, so passing the source back
+    would be passing in what the binding was made of. `ij1/scale_dialog.py` is where the
+    one built caller's `if (e.getSource()==unscaleButton)` is written out as the binding
+    rather than as a test.
+    """
+    if action is None:
+        raise ValueError("a Button cell handed to addPanel needs an action; see Cell.action")
+    return Cell("Button", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
+                insets=(0, 0, 0, 0), text=label, action=action)
+
+
+def new_panel(children, align=CENTER, hgap=0, vgap=0):
+    """`new Panel(); panel.setLayout(new FlowLayout(align, hgap, vgap))` plus its children.
+
+    The caller-side half of `addPanel`. ij1 hands this method **nine** panels of `Button`s
+    across six classes; eight of the nine set a `FlowLayout` explicitly and **seven of the
+    eight** are `FlowLayout(CENTER, 5, 0)`. `ScaleDialog`'s is `FlowLayout(CENTER, 0, 0)`
+    (`ScaleDialog.java:125`), which is the one that matters to the only built caller and is
+    why no default here is `5`.
+
+    **The ninth is `ResultsTableMacros` and it is where `vgap` stops being hypothetical**:
+    `:57-58` sets a layout only `if (IJ.isMacOSX())`, so under ADR 0001's Windows pin that
+    panel is a bare `new Panel()` and therefore `FlowLayout(CENTER, 5, 5)` — the same shape
+    `addTextAreas`' own panel has and the one #545 measured at ten pixels taller. No row
+    reaches it (that dialog is `ij.measure.ResultsTableMacros`, which this port has no line
+    of), but it is the reason the parameter exists on a caller-facing constructor rather
+    than only inside `panel_size`.
+
+    The defaults are `CENTER, 0, 0` and not AWT's own: a caller here says what its layout
+    is, because eight of ij1's nine do and the ninth's answer depends on the platform.
+    `gridx`/`gridy`/`gridwidth`/`anchor`/`insets` are placeholders — `add_panel`
+    overwrites all five, exactly as ij1's single mutable `c` does.
+    """
+    return Cell("Panel", gridx=0, gridy=0, gridwidth=2, anchor=WEST,
+                insets=(0, 0, 0, 0), children=children,
+                hgap=hgap, vgap=vgap, align=align)
 
 
 #: How many columns ij1's `GenericDialog` uses for a label-and-field dialog. Not a
@@ -1132,6 +1221,25 @@ def arrange_grid(cells, measure):
     sharpest available statement that the verdict is a property of the **text metric** and
     not of the dialog.
 
+    **The eighth arrived with [#553](https://github.com/aseeber/PyFiji/issues/553), and it
+    is the first to overflow on two *different cells* depending on the measurer:**
+
+        Analyze ▸ Set Scale...               `scale_dialog.ScaleDialog.run` — a 38-character
+                                             `Scale: 12345.789 pixels per centimeter`
+                                             message spanning two columns, 280 px needed
+                                             against 227 at seven per character, 470 against
+                                             362 at twelve, and 227 against 194 under the
+                                             live `QFontMetrics`; under the zero-width
+                                             measurer it is the *Global* checkbox instead,
+                                             49 px against 38, on `setInsets(0, 30, 0)`
+
+    So it refuses under every measurer, as five of the seven above it do (all but the fifth
+    and the seventh) — and unlike any of them it does so for one reason under the text
+    measurers and another under the geometric one, which is the clearest available statement
+    that the two kinds of overflow in this list are independent rather than two readings of
+    one margin. It is also the **second** on a label that `runs`, after the seventh, and
+    for the same #502 reason.
+
     So the raise below is not a hypothetical guard any more, and closing it is a ticket
     rather than a line: it needs a **measured** dialog geometry, and no committed reference
     has one — `docs/wayfinder/dialog-position.md` measures dialogs that all have fields,
@@ -1248,8 +1356,12 @@ def arrange_grid(cells, measure):
                     continue
                 xs = flow_layout_positions(cell.w, [s[0] for s in child_sizes],
                                            cell.hgap, cell.align)
+                # `y = insets.top + vgap` — `FlowLayout.layoutContainer`'s first row,
+                # and a `java.awt.Panel`'s insets are zero. Zero at every built call
+                # site (`Cell.vgap`), so this term is the rule rather than a value
+                # anything here can tell from the constant it replaced.
                 for child, (cw, ch), cx in zip(cell.children, child_sizes, xs):
-                    child.x, child.y, child.w, child.h = cx, 0, cw, ch
+                    child.x, child.y, child.w, child.h = cx, cell.vgap, cw, ch
                     child.screen_h = ch
         y += row_h
     return (sum(col_w), y)
@@ -2086,6 +2198,105 @@ class GenericDialog:
     #: `mechanism_named` then matched the neighbour first and filed this row under it. The
     #: rule still binds `TEXT_AREAS_ABSENT` and `SLIDER_ABSENT` below, which is why each of
     #: them *describes* the `java.awt.Panel` it nests in rather than naming it.
+
+    def add_panel(self, panel, constraints=None, panel_insets=None):
+        """addPanel, GenericDialog.java:1035-1054 — **both overloads, built since #553.**
+
+            public void addPanel(Panel panel) {
+                addPanel(panel, GridBagConstraints.WEST,
+                    addToSameRow ? c.insets : getInsets(5,0,0,0));
+            }
+
+            public void addPanel(Panel panel, int constraints, Insets insets) {
+                if (addToSameRow) {
+                    c.gridx = GridBagConstraints.RELATIVE;
+                    addToSameRow = false;
+                } else {
+                    c.gridx = 0; c.gridy++;
+                }
+                c.gridwidth = 2;
+                c.anchor = constraints;
+                c.insets = insets;
+                add(panel, c);
+            }
+
+        Nine statements, and that is the whole method. `ij1/batch_converter.py` has said
+        since [#340](https://github.com/aseeber/PyFiji/issues/340) that what was missing
+        was *"the seam that would let a **caller** put one there"* — `new_panel` and
+        `new_button` above are that seam and `Cell.action` is the load-bearing half of it.
+
+        THE THING ABOVE THE ARGUMENT, WHICH IS WHY THIS DOES NOT FREE FOUR LABELS
+        ========================================================================
+        A `Panel` is not what a caller hands over. `grep -rn "[.]addPanel(" ij/` outside
+        this class answers with **twelve** live call sites in **nine** classes (a
+        thirteenth is commented out at `RoiManager.java:1921`), and six of the nine hand
+        over a `java.awt.Panel` of `Button`s: `ScaleDialog`, `BatchConverter`,
+        `BatchProcessor`, `Calibrator`, `Convolver` and `ResultsTableMacros`. **Every one
+        of those six attaches a listener to each button in the statement after its
+        constructor** (`ScaleDialog.java:127`, `BatchConverter.java:128`/`:136`,
+        `BatchProcessor.java:278`/`:287`/`:298`/`:301`/`:304`, `Calibrator.java:126`/`:129`,
+        `Convolver.java:184`/`:187`, `ResultsTableMacros.java:60`/`:63`/`:66`/`:69`), so
+        the argument is a picture **plus** a method of the caller — and the four labels
+        filed under this mechanism split on whether *that* method has a door here, not on
+        whether this one does. `Set Scale...` runs; the
+        three batch labels re-file on `ij.io.DirectoryChooser`, which is what both of their
+        buttons open. #553's write-up is the account.
+
+        TWO OVERLOADS, ONE PYTHON NAME, AND THE ARGUMENT THAT DECIDES IT IS `None`
+        =========================================================================
+        `constraints` and `panel_insets` are both-or-neither: ij1 has no one-and-a-half
+        overload and a caller that supplied one would be asking this method to guess the
+        other. The one-argument form's insets are evaluated **in the caller's frame**,
+        before the two-argument form clears `addToSameRow` — so `getInsets(5,0,0,0)` is
+        reached with `customInsets` still as the caller left it, and the branch below is
+        written at the top for that reason rather than folded into the body.
+
+        `Convolver.showDialog:80-83` is the one live reader of that ordering:
+        `setInsets(5,20,0)` there is consumed by `addTextAreas` at `:81`, so the
+        `addPanel` two lines later finds the flag already cleared and takes the literal
+        `(5, 0, 0, 0)`. `Calibrator.java:100` is the same shape with nothing to consume
+        the flag. Neither row reaches here yet.
+
+        **`gridwidth` is the literal `2` and not `REMAINDER`**, which is the one place this
+        method differs from `addTextAreas` and from `addMessage`: a panel added to a
+        dialog that has called `addToSameRow` somewhere gets two columns of a wider grid
+        rather than the rest of the row. Nothing measured reaches that combination —
+        `ScaleDialog` never calls `addToSameRow` — and it is transcribed as ij1 writes it
+        because the two spellings agree at two columns and nowhere else.
+
+        **No `addToSameRow` caller reaches the first arm either.** It is written because
+        its two statements are not a reordering of the second arm's three: it leaves
+        `gridy` alone *and* inherits `c.insets` through the one-argument overload, so a
+        reader who transcribed only the live arm would have had to re-derive that the
+        inheritance and the row are one decision.
+
+        `addImage` (`:1056-1065`) is this method's one caller inside `GenericDialog` and is
+        not transcribed: its argument is an `ij.gui.ImagePanel`, a `Canvas` subclass with
+        a `paint` of its own, and no row in this tree calls it.
+        """
+        if constraints is None and panel_insets is None:         # :1036-1038
+            constraints = WEST
+            panel_insets = (self._insets_now if self.same_row
+                            else self._insets(5, 0, 0, 0))
+        elif constraints is None or panel_insets is None:
+            raise TypeError(
+                "GenericDialog.addPanel takes a Panel, or a Panel with both a constraint "
+                "and an Insets (GenericDialog.java:1036, :1043); ij1 has no overload "
+                "between the two")
+        if self.same_row:                                        # :1044-1046
+            panel.gridx = RELATIVE                               # :1045
+            self.same_row = False                                # :1046
+        else:                                                    # :1047-1049
+            panel.gridx = 0                                      # :1048
+            self._gridy += 1                                     # :1048
+        panel.gridy = self._gridy
+        panel.gridwidth = 2                                      # :1050
+        panel.anchor = constraints                               # :1051
+        panel.insets = panel_insets                              # :1052
+        self._insets_now = panel_insets
+        self.cells.append(panel)                                 # :1053
+        return panel
+
     def add_to_same_row(self):
         """addToSameRow, GenericDialog.java:1095-1098 — two booleans, **built since #525.**
 
@@ -2149,16 +2360,26 @@ class GenericDialog:
     #: vocabulary. #549's rule is the one being obeyed here: a refusal whose stated
     #: obstacle has been removed is a false red, and the cure is to state the obstacle
     #: that is left rather than to delete the entry.
+    #:
+    #: **[#553](https://github.com/aseeber/PyFiji/issues/553) removed that obstacle too and
+    #: the verdict survived its own reason**, which is the second rewrite this constant has
+    #: had for the same rule in nine tickets. `addPanel` is built; the two labels still stop
+    #: two statements later, and now at the *buttons inside* the panel rather than at the
+    #: panel. `Calibrator.java:126`/`:129` and `Convolver.java:184`/`:187` each bind an
+    #: `Open...` and a `Save...`, and `ij1/convolver.BUTTONS_ABSENT` already prices that
+    #: pair. So the claim *building this frees no row* is now three tickets old and has been
+    #: true for three different reasons — which is worth more than the claim, because it is
+    #: what a mechanism queue is supposed to be able to say about a name nobody has paid.
     TEXT_AREAS_ABSENT = (
         "ij.gui.GenericDialog.addTextAreas (GenericDialog.java:828-858), the two-column "
         "text editor Analyze > Calibrate... fills with measured means and known standards. "
         "Its java.awt.TextArea peer is measured since #545 and the nested container is "
         "placeable since #545, so what is left is the twenty statements themselves and "
         "getNextText (:1476-1490), which reads the two back and is the same absence from "
-        "the other end. Building them would move no row: both labels on this sentence ask "
-        "for a Panel the dialog did not make two statements later (Calibrator.java:100, "
-        "Convolver.java:83), so the picture would be complete and the click would stop in "
-        "the same method either way")
+        "the other end. Building them would move no row: both labels on this sentence go on "
+        "two statements later to a pair of Buttons whose own listeners are absent too "
+        "(Calibrator.java:126 and :129, Convolver.java:184 and :187), so the picture would "
+        "be complete and the click would stop two methods along either way")
 
     def add_text_areas(self, text1, text2, rows, columns):
         """addTextAreas, GenericDialog.java:828-858 — **a refusal, not a stub.**
@@ -2636,6 +2857,31 @@ class GenericDialog:
         self.client_size = arrange_grid(self.cells, measure)
         return self.client_size
 
+    def setup(self):
+        """setup(), GenericDialog.java:1699-1700 — `protected void setup() {}`.
+
+        An empty hook with exactly one **override** in ij1's whole tree.
+        `grep -rn "void setup()" ij/` answers with six lines, and five of them are not this
+        method: `HistogramWindow:229` is an `ImageWindow`, `Clipboard:97` a `PlugIn`, and
+        `ContrastAdjuster:284` and `LineWidthAdjuster:103` are `PlugInFrame`s — four
+        same-named methods on classes that do not extend `GenericDialog`, which is the
+        reason the grep is quoted with its answer rather than as evidence. The sixth is
+        `ScaleDialog.java:147`, so `Analyze ▸ Set Scale...` is the only dialog in ImageJ
+        that uses this hook. Built as the empty method it is, because a subclass whose
+        override is never called is a subclass that silently does nothing.
+
+        **Where it is called from is the whole of its meaning**: `showDialog:1564`, *after*
+        `pack()` and before `setVisible`. So a `setup` that changes a component's text
+        changes it on a window whose geometry has already been computed from the text it
+        had — which is exactly what `SetScaleDialog.setup` does, and why that class pads a
+        label with nineteen spaces instead of letting the dialog re-measure itself. The one
+        line of `show_dialog` this sits on is therefore load-bearing rather than ceremonial;
+        `tests/test_scale_dialog.py` asserts the order on a dialog that *can* be laid out,
+        because the one dialog in ij1 that overrides this hook cannot be — `Set Scale...`'s
+        message overflows `arrange_grid`'s column-growth pass under every measurer, which
+        is that row's own picture and is written up there.
+        """
+
     def frame_size(self):
         """The outside of the window: client plus `getInsets()`.
 
@@ -2689,6 +2935,7 @@ class GenericDialog:
             self.pfr.set_dialog(self)                                # :1514
         self._add_buttons()
         self.layout()
+        self.setup()                                                 # :1564
         self.reset_counters()                                        # :1567
         if show_listener is None:
             raise RuntimeError(

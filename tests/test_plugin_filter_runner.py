@@ -342,7 +342,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import fractal_box_counter, line_graph_analyzer, unsharp_mask
     from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
     from pyfiji.ij1 import image_properties, particle_analyzer, printer
-    from pyfiji.ij1 import rotator, translator
+    from pyfiji.ij1 import rotator, scale_dialog, translator
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -436,7 +436,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         writer.MENU_ROWS) | set(roi_writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
         avi_writer.MENU_ROWS) | set(printer.MENU_ROWS) | set(
         particle_analyzer.MENU_ROWS) | set(image_properties.MENU_ROWS) | set(
-        rotator.MENU_ROWS) | set(translator.MENU_ROWS), (
+        rotator.MENU_ROWS) | set(translator.MENU_ROWS) | set(
+        scale_dialog.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -471,7 +472,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "nothing about this class moved except which of executer's two tables holds its "
         "label. What the runner buys it is the type gate and one call, and the two filters "
         "whose flag word #525 *did* fix -- ScaleDialog and Calibrator -- are not here, "
-        "because both rows still refuse inside their dialogs, and #545's two -- Rotate... and Translate..., the first rows here that arrive because a *peer was measured*: both classes have been transcribed whole since #431 and #447 with setup returning its flag word all along, and what moved is a 50x17 Scrollbar in docs/wayfinder/awt-peer-metrics.tsv three files away. #525's Properties... is the nearest precedent -- a widget landing rather than a transcription -- and the difference is that addToSameRow was ten statements of GenericDialog's own arithmetic while this was a jjs run nobody had made. Make Circular Selection... landed on the same commit and is NOT here, because ij.plugin.CircularRoiMaker is a PlugIn and not a PlugInFilter, which is what this partition is for")
+        "because both rows still refuse inside their dialogs, and #545's two -- Rotate... and Translate..., the first rows here that arrive because a *peer was measured*: both classes have been transcribed whole since #431 and #447 with setup returning its flag word all along, and what moved is a 50x17 Scrollbar in docs/wayfinder/awt-peer-metrics.tsv three files away. #525's Properties... is the nearest precedent -- a widget landing rather than a transcription -- and the difference is that addToSameRow was ten statements of GenericDialog's own arithmetic while this was a jjs run nobody had made. Make Circular Selection... landed on the same commit and is NOT here, because ij.plugin.CircularRoiMaker is a PlugIn and not a PlugInFilter, which is what this partition is for, and #553's one -- Set Scale..., which closes the sentence five entries up: the two filters whose flag word #525 fixed were ScaleDialog and Calibrator, both kept out because their rows refused inside their dialogs, and one of the two is now in. So this union has watched a class arrive 28 tickets after the defect that would have hidden it was fixed, with nothing about setup or run changing in between -- the clearest instance here of is_filter answering a question about the registry rather than about the class")
     # **[#502](https://github.com/aseeber/PyFiji/issues/502)'s two are the first here that
     # `is_filter` was always right about and nobody could ask.** `Printer` and
     # `ParticleAnalyzer` have had `setup` methods in this tree since #308 and #301; what kept
@@ -734,7 +735,16 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # could ask for. That is the ZIP entry above read a fourth time and the first where it
     # happens twice on one commit: this census counts *rows a runner can reach*, and a
     # class gains them by having a row stop refusing, not by gaining a method.
-    assert len(filters) == 95
+    #
+    # **95 -> 96 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, and
+    # `Set Scale...` is the fifth consecutive entry of that shape with the cause one step
+    # further out again: `ij.plugin.filter.ScaleDialog` has had its real flag word since
+    # #525, and what moved its label was **nine statements in a different class** —
+    # `GenericDialog.addPanel`. So the last five arrivals here were moved by a widget this
+    # module could have built (#525), a measurement (#545), six archives a JVM wrote (#546),
+    # two small doors in `ImagePlus` and `ImageProcessor` (#556) and a method of the dialog
+    # class (this). None of the five touched the filter.
+    assert len(filters) == 96
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545

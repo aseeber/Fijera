@@ -1693,7 +1693,30 @@ POPULATION_FLOOR = 412
 #: before the window landed. Derived as a set difference rather than off the count, which is
 #: #545's correction: `"Synchronize Windows" in exposure()["undeclared"]` is the one row, and
 #: `ui/sync_windows.py` joins the corpus's file list with **no** marker and no row at all.
-ROW_EXPOSURE = 182
+#: [#553](https://github.com/aseeber/PyFiji/issues/553) is `+1` by the same plain route and
+#: it is the **seventh landing in eight** to raise this pin by its own row:
+#: `ij1/scale_dialog.py` goes on naming two absences — `RAW_LENGTH_ABSENT` and the new
+#: `GLOBAL_CALIBRATION_ABSENT` — while `Set Scale...` moves out of `MECHANISM_GAPS`, so the
+#: module keeps its marked block and stops declaring a gap.
+#:
+#: (A first draft of that sentence used this sweep's own two-word idiom in the plural and
+#: `tests/test_silent_arms.py` failed on **this file**, which is #547's entry three screens
+#: up firing again on the ticket after it. The warning is written down, it is written down
+#: *here*, and it still caught a fresh draft — so the honest note to leave is that reading
+#: the warning is not what stops it; running the test is.)
+#:
+#: **The derivation is an implication rather than a set difference this time, and it is
+#: tighter than one.** A label in `MECHANISM_GAPS` cannot be undeclared, so `Set Scale...`
+#: was not in this set before the landing and is in it after
+#: (`"Set Scale..." in exposure()["undeclared"]`); the total rose by exactly one; therefore
+#: nothing else joined or left. That matters because the same commit rewrote prose in
+#: **eight** other modules — the re-aimed refusals of `batch_converter`, `batch_processor`,
+#: `calibrator`, `channel_arranger`, `lut_editor`, `image_properties`,
+#: `non_blocking_generic_dialog` and `generic_dialog` — which is exactly the shape #545
+#: found 17 phantom rows in, and the arithmetic above rules all eight out without reading
+#: one of them. The three re-filed labels are still in `MECHANISM_GAPS` and so still
+#: declared, which the probe confirms by name.
+ROW_EXPOSURE = 183
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

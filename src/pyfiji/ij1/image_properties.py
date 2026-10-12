@@ -54,12 +54,20 @@ draw:
     ScaleDialog       7 dialog calls, stops on the 5th   addPanel        (a component)
     ImageProperties  19 dialog calls, stops on the 7th   addToSameRow    (a flag)
 
+(#553 struck the first row of that table: `ScaleDialog` stops on none of the seven now.)
+
 So the two are not one mechanism appearing twice, and **#525 is what cashed that reading**:
-one of the two rows runs and the other does not. `addPanel` is a component `arrange_grid`
+one of the two rows runs and the other does not. ~~*"`addPanel` is a component `arrange_grid`
 has no cell kind for, and its contents are widgets `BatchConverter` and `ScaleDialog`
-construct themselves; `addToSameRow` was two booleans this class's own layout engine could
-branch on. A reading that filed both under *"the dialog is unbuilt"* would have priced them
-alike and been wrong by one ticket.
+construct themselves"*~~ — half right, and
+[#553](https://github.com/aseeber/PyFiji/issues/553) is where the other half came due:
+`arrange_grid` had a cell kind for a `Panel` all along, and what the two callers construct
+themselves is not the widgets but the **listeners on them**. `addToSameRow` was two booleans
+this class's own layout engine could branch on. A reading that filed both under *"the dialog
+is unbuilt"* would have priced them alike and been wrong by one ticket; the table above
+priced them apart for a reason that was wrong by two, and the row still ran first. The pair
+is complete now — both rows run, 28 tickets apart, on two mechanisms neither of which was
+what its name said.
 
 WHAT THE MEASURED CELL PROVES, AND WHAT IT DOES NOT
 ===================================================

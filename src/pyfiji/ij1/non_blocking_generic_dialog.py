@@ -20,7 +20,13 @@ derivable from the three labels that named it and is asserted by
   whose body is `gd.addPanel(p)` twice (`:282`, `:291`). `gd.showDialog()` is sixteen
   statements further down at `:142`. So both batch rows stop **one statement after** the
   constructor, on `GenericDialog.addPanel` — a mechanism this queue already names, and the
-  one `Edit ▸ Options ▸ Set Scale...` and `File ▸ Batch ▸ Convert...` wait on.
+  one `Analyze ▸ Set Scale...` and `Process ▸ Batch ▸ Convert...` wait on.
+  ([#553](https://github.com/aseeber/PyFiji/issues/553) paid that name and the two batch
+  rows stopped in the same `addPanels`, on the `Button` rather than on the `Panel`; the
+  *distance* this bullet measures is what it was written to say and it has not moved. The
+  two menu paths were also both wrong — `Set Scale...` is under `Analyze` and `Convert...`
+  under `Process ▸ Batch` — which nothing could have caught, because neither is a citation
+  any instrument here reads.)
 * `Text.showDialog:49` constructs it and `:55` is `gd.addSlider("Size:", 9, 200, fontSize)`,
   the first of two. `gd.showDialog()` is at `:70`. So `Edit ▸ Options ▸ Fonts...` stops
   **six statements after** the constructor, on `GenericDialog.addSlider`.

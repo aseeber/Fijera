@@ -1123,7 +1123,21 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # bound on what retiring it frees *on that commit*, and an exact count of what it frees
     # eventually.** Nothing in this ledger could have said that before a split entry's
     # second half landed.
-    assert len(live) == 61
+    # **61 -> 60 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, and it is the
+    # **smallest fall a four-label retirement can produce**: `GenericDialog.addPanel` was
+    # paid in full, one of its four labels runs (`Analyze > Set Scale...`) and the other
+    # three re-filed onto `ij.io.DirectoryChooser`, which goes 1 -> 4. So the vocabulary
+    # below falls by one against a queue that falls by one, which looks like #548's and
+    # #546's plainest route and is arrived at by the opposite arithmetic: there a one-label
+    # entry left whole, here a four-label entry left and three quarters of it stayed in the
+    # queue under a different name. Every earlier equal-fall entry in this ledger was a name
+    # whose labels all left with it; this is the first where the equality is a coincidence
+    # of two independent numbers, and the only way to tell them apart is the re-filing.
+    # It is also the sharpest available reading of the entry one line up: #556's bound was
+    # exact because the two labels it did not free *became entries*, and this one's is not,
+    # because the three it did not free became **somebody else's label count**. A queue has
+    # a column for the first and none for the second.
+    assert len(live) == 60
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1248,7 +1262,17 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # arithmetically: it retired one and declared two, and the net over the two commits is
     # three entries out for five labels. Six of this table's rows now read exact and the
     # exception is still #536's.
-    assert len(declared) == 29
+    # **29 -> 28 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, this table's
+    # seventh row and the first that is neither none-of-n nor all-of-n:
+    # `GenericDialog.addPanel` retired by being built, **one of four** labels runs and three
+    # re-file onto a name already here. So *one label here is one label that runs the day
+    # that mechanism lands* goes back to being a **bound** — exact in five of the seven
+    # rows, zero-of-two in #536's, and one-of-four here — and what separates the two inexact
+    # rows is worth more than the tally: #536's entry was priced at a constructor whose
+    # callers all stopped at the *next* statement, and this one at a container whose callers
+    # all stopped one call *below* it. Both are the same error at different depths, and
+    # neither is visible in a queue that counts labels per name.
+    assert len(declared) == 28
 
 
 # ===========================================================================
@@ -1497,6 +1521,20 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `def` that keeps refusing for `macro` -- the #518 entry above, repeated on a different
     # class, and the reason these two pins and the queue count can disagree by one per
     # landing.
+    #
+    # **All three flat at [#553](https://github.com/aseeber/PyFiji/issues/553)**, on a
+    # mechanism landing that makes a row run — and #493's rule is why that is written down
+    # rather than left to the absence of an entry: *a pin that does not move is not evidence
+    # that nothing moved*. Ten `def`s arrived and `MODULES` holds because all ten are in files
+    # that already existed; `REFUSING_DEFS` holds because the one raise that left
+    # (`ScaleDialog.run`'s whole-body `addPanel` refusal) and the one that arrived (the same
+    # method's *Global* arm) are **the same `def`**, which is #538's "one out and one in"
+    # route with the two in one body rather than in two files; and `WHOLE_BODY_REFUSALS`
+    # holds because `ScaleDialog.run` computed above its raise before this ticket and
+    # computes above a different one after it, so it was never in that subset. It is the
+    # exact complement of the entry above: there a row ran and the def went, here a row ran
+    # and the def stayed, and the difference is whether the module had a second thing left
+    # to refuse.
     assert port_barrier.REFUSING_DEFS == 304
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
@@ -1747,7 +1785,23 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # window needed none. #526 through #540 each rewrote what their module said was
     # missing; #546 and #548 took theirs out of the corpus altogether by having nothing
     # left to say. Here the sentence is the one that was already there.
-    assert silent_arms.ROW_EXPOSURE == 182
+    # **182 -> 183 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, the seventh
+    # landing in nine to raise this pin by its own row -- `Analyze > Set Scale...` out of
+    # `scale_dialog.MECHANISM_GAPS` onto a module that goes on naming `RAW_LENGTH_ABSENT`
+    # and gains a second, `GLOBAL_CALIBRATION_ABSENT`. (#556 is the hold in between: two
+    # rows ran and neither `Remove Outliers...` nor `Gamma...` is in this population --
+    # `"Set Scale..." in exposure()["undeclared"]` is `True` and both of those are `False`.)
+    # **It is derived
+    # as an implication rather than as a set difference**, which is tighter than #545's
+    # correction and is why: a label in `MECHANISM_GAPS` cannot be undeclared, so
+    # `Set Scale...` was not in this set before and is in it after, the total rose by
+    # exactly one, and therefore nothing else joined or left. That matters because the same
+    # commit rewrote prose in **eight** other modules -- the re-aimed refusals of
+    # `batch_converter`, `batch_processor`, `calibrator`, `channel_arranger`, `lut_editor`,
+    # `image_properties`, `non_blocking_generic_dialog` and `generic_dialog` -- which is
+    # exactly the shape #545 found seventeen phantom rows in, and the arithmetic rules all
+    # eight out without reading one of them.
+    assert silent_arms.ROW_EXPOSURE == 183
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

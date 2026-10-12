@@ -863,7 +863,14 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # also the entry that turns #545's three-of-five from an anomaly into an arithmetic:
     # the remaining two of that five landed here, so the bound five was exact over the pair
     # of commits and over neither alone. None of them this row's, for the thirteenth time.
-    assert len(cs.MECHANISM_NAMES) == 29
+    # **28 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, the eighth entry and
+    # the first **one-of-four**: `GenericDialog.addPanel` paid in full with one label
+    # leaving and three re-filing onto `ij.io.DirectoryChooser`. So the little table reads
+    # none, two-of-two, one-of-one, one-of-one, three-of-five, one-of-one, two-of-two,
+    # one-of-four -- and #545's bound has its widest gap here, three labels whose real
+    # obstacle was one call below the name rather than one ticket later. Still none of them
+    # this row's, for the fourteenth time.
+    assert len(cs.MECHANISM_NAMES) == 28
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

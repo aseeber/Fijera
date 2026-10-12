@@ -187,7 +187,11 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # **29 since [#556](https://github.com/aseeber/PyFiji/issues/556)**, which retired two
     # on one commit — so the run is now down, down, up, down, down-by-two across five
     # consecutive landings and the two memberships this test owns have still not moved.
-    assert len(names) == 29
+    # **28 since [#553](https://github.com/aseeber/PyFiji/issues/553)** retired
+    # `GenericDialog.addPanel` by building it — six consecutive landings now, and the sixth
+    # is the first of the six whose retirement left three of its own labels in the queue
+    # under another name, so the total fell by one while four labels changed entry.
+    assert len(names) == 28
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):
