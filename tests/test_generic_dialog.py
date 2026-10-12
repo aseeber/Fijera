@@ -1452,7 +1452,12 @@ def test_a_plain_panels_vgap_lands_at_both_ends_the_way_its_hgap_does():
 #: `(label, min, max, default, step)` for each of the five `addSlider` calls a menu row
 #: makes, with the `detail` its `SliderPanel` rows carry. The `CircularRoiMaker` entry is
 #: the four-argument overload (`step=None`); `RankFilters`' is the radius slider at `:127`,
-#: whose row still refuses on `ImagePlus.getRawStatistics` at the *second* one.
+#: whose row refused at the *second* one until
+#: [#556](https://github.com/aseeber/PyFiji/issues/556) built the uncalibrated-statistics
+#: door its span is computed from (`ImagePlus.java:1111-1117`). **All five of these calls are
+#: now made by a row that runs**, where three of five were when this table was written — so
+#: it has stopped being a mix, and the `detail` column is five live dialogs rather than two
+#: live ones and three hypotheticals.
 SLIDER_ROWS = (
     ("Angle:", -90, 90, 15.0, 0.1, 'Rotate... Angle: columns=3 text="15.00"'),
     ("X offset:", -100, 100, 0.0, 0.1, 'Translate... X offset: columns=3 text="0.0"'),

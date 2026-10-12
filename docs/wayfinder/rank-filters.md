@@ -78,7 +78,16 @@ measured, and asserts the painting against that.
 | `Variance...` | `variance` | `ContrastEnhancer` on 16- and 32-bit | runs; restretches since [#358](https://github.com/aseeber/PyFiji/issues/358) |
 | `Top Hat...` | `tophat` | the same, plus two checkboxes | runs; restretches since #358 |
 | `Show Circular Masks...` | `masks` | an `ImageStack` and a window | runs |
-| `Remove Outliers...` | `outliers` | **`GenericDialog.addSlider`, twice** | `NeedsMechanism` |
+| `Remove Outliers...` | `outliers` | **`gd.addSlider` twice, and the second one's bound** | runs since [#556](https://github.com/aseeber/PyFiji/issues/556) |
+
+> **ALL TEN RUN AS OF [#556](https://github.com/aseeber/PyFiji/issues/556), AND THE LAST
+> ONE COST TWO MECHANISM NAMES RATHER THAN NONE.** The section below is kept as written,
+> because what it got wrong is worth more than what it got right and §4a records which was
+> which. In one line: `GenericDialog.addSlider` landed at
+> [#545](https://github.com/aseeber/PyFiji/issues/545) and this row **did not move**,
+> because the clause this section calls *"named in the sentence but not as the mechanism"*
+> was the clause that bound it; the mechanism was re-filed onto `ImagePlus.getRawStatistics`
+> and built eleven tickets later, five statements of `ij1/image_plus.py`.
 
 **One refusal, and it costs no new name.** `Process ▸ Math ▸ Gamma...` declared
 `GenericDialog.addSlider` in `command_survey.MECHANISM_NAMES` for
@@ -106,6 +115,41 @@ queue's number would have turned green on a row that does not run. `getRawStatis
 `ImageStatistics.getStatistics(ip, AREA+MEAN+STD_DEV+MODE+MIN_MAX, null)`, whose
 `STD_DEV` bit is one of the two `image_statistics` fills unconditionally — so the *bound*
 is reachable today and the slider is still not.
+
+### 2a. What the ruling actually cost, measured at the landing
+
+[#556](https://github.com/aseeber/PyFiji/issues/556) built the door and `Remove
+Outliers...` runs, so the two paragraphs above can be graded rather than argued with.
+
+**The ruling was right and the sentence that applied it was not.** #290 says a mechanism
+name must be a node a walk of ij1's classes can find; `addSlider` is such a node and
+`getRawStatistics` is *also* one, and nothing in the ruling preferred the widget. What
+chose the widget was that it was the obstacle the reader met first. So the defect is one
+level below #290: **between two findable nodes, a refusal should name the one the row
+cannot get past, and *first* is not that test.**
+
+**And the two obstacles cost wildly different amounts, in the direction nobody would have
+guessed from the sentence.** The slider was a *measurement* — nobody had run
+`tools/awt_dialog_peers.js` over a `java.awt.Scrollbar`, and #545 cost a jjs round, 89 new
+rows of `docs/wayfinder/awt-peer-metrics.tsv` and an `ipadx` term with a recursion in
+`arrange_grid`. The door was a *transcription*: five statements of `ij1/image_plus.py`,
+every part of which was already here, exactly as this section's own prose said. So the
+refusal named the expensive obstacle and the cheap one bound the row, and #545's rule —
+*an absent measurement is expensive and an absent transcription is not* — explains why
+eleven tickets separated them.
+
+**The bound was exact over the pair and not over either commit.** `addSlider` carried five
+labels; #545 freed three and #556 freed the other two. A queue entry's label count is an
+upper bound on what retiring it frees *on that commit* and an exact count of what it frees
+eventually, which is the one statement about that number this project could not make until
+a split entry's second half landed.
+
+The threshold slider's span is what the door buys, and it is now asserted on a measured
+number rather than described: `g8`'s standard deviation is `57.70642725062561` and `g16`'s
+is `1441.2803581010269` (`docs/wayfinder/histogram-reference.tsv`, the `plot` group), so
+`max(lastThreshold*2, stdDev)` takes the **literal** arm on the 8-bit specimen and the
+**statistics** arm on the 16-bit one. One specimen either side of `:130`'s `if`, which is
+why `tests/test_rank_filters.py` drives both.
 
 ### The two that refuse *after* doing their work
 

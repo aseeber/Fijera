@@ -121,6 +121,18 @@ DEFAULT_MAX_VALUE = 255.0
 #: dialog holds.
 DEFAULT_AND_VALUE = "11110000"
 
+#: `:26` — `defaultGammaValue`, and it is the one default in this class that is also a
+#: **restore**: `dialogItemChanged:497` puts it back on the instance whenever a previewing
+#: dialog's number leaves `0.05 .. 5.0`, and `run:103` puts it back again on the way through.
+#: So an out-of-range gamma is not merely refused, it silently resets the field to 0.5 —
+#: twice, by two different statements, and neither of them tells the user.
+#:
+#: 0.5 is also **darker than the identity**, which no other default here is: `Add`'s 25 and
+#: `Multiply`'s 1.25 brighten and `Min`/`Max`'s 0 and 255 are the ends of a byte's range,
+#: where a click-through `Gamma...` raises every mid-tone. `command-effects.tsv:306` is that
+#: click on both specimens and the two `img.px` digests are the measurement.
+DEFAULT_GAMMA_VALUE = 0.5
+
 #: `lastMulValue`, `:31` — the first of the `last*` statics to get a built arm, added by
 #: #145 when `showDialog` arrived. `showDialog` copies it into the instance at `:430` and back
 #: out at `:469`, both under `interactive` (`Macro.getOptions()==null`), so:
@@ -146,6 +158,7 @@ LAST_ADD_VALUE = DEFAULT_ADD_VALUE
 LAST_MIN_VALUE = DEFAULT_MIN_VALUE
 LAST_MAX_VALUE = DEFAULT_MAX_VALUE
 LAST_AND_VALUE = DEFAULT_AND_VALUE
+LAST_GAMMA_VALUE = DEFAULT_GAMMA_VALUE
 
 #: `showDialog`'s two built arms, `:442-445` — `(title, prompt, digits)`.
 #:
@@ -227,13 +240,23 @@ NOT_TRANSCRIBED: dict[str, str] = {
     # string rather than a heading — and the reason the wording is "refuse by name" instead.
     # The phrase is a convention for a module's own absences; these two belong to
     # `float_processor` and `short_processor`, which carry it themselves.
-    "gamma": ("ImageProcessor.gamma (ImageProcessor.java:2193), which ImageMath's gamma arm "
-              "calls at ImageMath.java:105 and which is process(GAMMA, value) over the four "
-              "processors -- FloatProcessor.process's GAMMA arm (:472-477) and "
-              "ShortProcessor.process's (:518-523) both refuse by name in ij1/ today. "
-              "getGammaValue (ImageMath.java:166-175) is built since #545: its "
-              "gd.addSlider(\"Value:\", 0.0, 5.0, value, 0.02) lays out, so the row can be "
-              "given its number and then has nothing to do with it"),
+    # **RETIRED ([#556](https://github.com/aseeber/PyFiji/issues/556)).** The sentence read:
+    #
+    #     ImageProcessor.gamma (ImageProcessor.java:2193), which ImageMath's gamma arm calls
+    #     at ImageMath.java:105 and which is process(GAMMA, value) over the four processors
+    #     -- FloatProcessor.process's GAMMA arm (:472-477) and ShortProcessor.process's
+    #     (:518-523) both refuse by name in ij1/ today. getGammaValue
+    #     (ImageMath.java:166-175) is built since #545: its gd.addSlider("Value:", 0.0, 5.0,
+    #     value, 0.02) lays out, so the row can be given its number and then has nothing to
+    #     do with it
+    #
+    # Every clause of it was true and the count in it was the thing worth keeping: **four
+    # processors, three arithmetics.** `ByteProcessor` and `ColorProcessor` share
+    # `ImageProcessor`'s 256-entry table (the `private` method's consequence, which
+    # `image_processor.process_table`'s docstring is about), `ShortProcessor` normalises by
+    # `getMax()-getMin()`, and `FloatProcessor` is a bare power with a `v1<=0f` guard. So
+    # paying this name was *one* `TABLE_OPS` entry, one new table arm and two new switch
+    # arms, and the sentence's own "four processors" would have had a reader expecting four.
     # ~~`nan`~~ named `a processor-level threshold` from
     # [#307](https://github.com/aseeber/PyFiji/issues/307) until
     # [#518](https://github.com/aseeber/PyFiji/issues/518), which **built the arm without
@@ -255,6 +278,26 @@ NOT_TRANSCRIBED: dict[str, str] = {
               "which PyFiji does not have"),
 }
 
+#: `IJ.error("Gamma must be between 0.05 and 5.0")` at `:101` and
+#: `IJ.showStatus("Gamma must be between 0.05 and 5.0")` at `:498` — **the same eight words
+#: through two different channels**, which is why they are one constant here and two literals
+#: in ij1. The `IJ.error` overload is the one-argument form, so the message box's title is
+#: `IJ.error`'s default *"ImageJ"* and not `"Gamma"`; `ij.py`'s `error` records both arms.
+#:
+#: There is no third spelling: the dialog itself carries no range hint, so a user who drags
+#: the slider past 5.0 sees the status line and a user who types 6 and presses OK sees the
+#: box, and nothing on the dialog said 0.05 to 5.0 before either happened. The slider's own
+#: span is `0.0 .. 5.0` (`:172`), which **includes** 0.0 and therefore includes 49 scaled
+#: positions the guard rejects.
+GAMMA_RANGE_MESSAGE = "Gamma must be between 0.05 and 5.0"
+
+#: `GraphicsEnvironment.isHeadless()` at `ImageMath.java:168`, which is the **only** call to
+#: it in this class and one of a handful in ij1's tree. It is `False` under ADR 0001's
+#: install, because Fiji draws windows; a module constant rather than a function because
+#: PyFiji has no `GraphicsEnvironment` to ask and the answer is a property of the target
+#: rather than of the run. `_get_gamma_value` is the one reader and it keeps **both** arms.
+HEADLESS = False
+
 #: `IJ.error("NaN Backround", ...)`'s title at `:184` — **ij1's own misspelling**, one `g`
 #: short of the row's label, and `command-effects.tsv:313` carries it in both specimens'
 #: `log=` so it is a measured string rather than a typo to tidy.
@@ -270,7 +313,7 @@ NAN_ERROR_MESSAGE = "Thresholded 32-bit float image required:"
 #: seventeen rows #95 left named; `mul` and `div` are #95's and #145's, and `nan` is
 #: [#518](https://github.com/aseeber/PyFiji/issues/518)'s.
 BUILT: frozenset[str] = frozenset({
-    "mul", "div", "add", "sub", "set", "and", "or", "xor", "min", "max",
+    "mul", "div", "add", "sub", "set", "and", "or", "xor", "min", "max", "gamma",
     "log", "exp", "sqr", "sqrt", "abs", "reciprocal", "nan"})
 
 #: `showDialog`'s numeric arms and which instance field each fills — `:436-461`. `add`,
@@ -331,13 +374,15 @@ class ImageMath:
         #: multiplies by 1.25 — which #95's reference measures rather than assumes, and the
         #: four beside it are #307's four `default` rows in the `arms` group.
         #:
-        #: `gammaValue` and `macro` are the two that are absent, because their arms are
-        #: `MENU_GAPS` — see `NOT_TRANSCRIBED`.
+        #: `macro` is the one that is absent, because its arm is the module's last
+        #: `MENU_GAPS` entry — see `NOT_TRANSCRIBED`. `gammaValue` joined at
+        #: [#556](https://github.com/aseeber/PyFiji/issues/556).
         self.mul_value = DEFAULT_MUL_VALUE
         self.add_value = DEFAULT_ADD_VALUE                # :37
         self.min_value = DEFAULT_MIN_VALUE                # :39
         self.max_value = DEFAULT_MAX_VALUE                # :40
         self.and_value = DEFAULT_AND_VALUE                # :41
+        self.gamma_value = DEFAULT_GAMMA_VALUE            # :42
         #: `:16` — `private double lower=-1.0, upper=-1.0`, and **the pair is a latch rather
         #: than a setting**: `setBackgroundToNaN` fills them from the image's threshold the
         #: first time it runs and `:179`'s `lower==-1.0 && upper==-1.0` is false ever after.
@@ -422,6 +467,8 @@ class ImageMath:
         Returns a new `Plane` where ij1 mutates `ip`'s array, because `Plane` is frozen and
         because `image_processor.multiply` has a display range to carry.
         """
+        from pyfiji.ij1.ij import IJ
+
         if self.canceled:                                     # :55-56
             return plane
 
@@ -454,6 +501,23 @@ class ImageMath:
         if arg == "max":                                      # :93-96
             out = self._process(plane, image_processor.MAXIMUM, self.max_value, roi)
             return self._reset_unless_byte(out)
+        if arg == "gamma":                                    # :97-105
+            # **The guard is not symmetric with the listener's.** `dialogItemChanged:496`
+            # resets the field and vetoes only `if (previewing())`; this one puts up an
+            # `IJ.error` and sets `canceled` only if *not* previewing and not already
+            # cancelled — so a live preview drag past 5.0 silently snaps back to 0.5 with a
+            # status line, and an OK-ed one gets a message box. Both arms reset the field.
+            #
+            # `!canceled` (`:99`) is what stops a 17-slice stack putting up seventeen
+            # dialogs: the runner calls `run` once per slice and the first one latches.
+            if self.gamma_value < 0.05 or self.gamma_value > 5.0:          # :98
+                if not self.previewing() and not self.canceled:            # :99
+                    self.canceled = True                                   # :100
+                    IJ.error(GAMMA_RANGE_MESSAGE)                          # :101
+                self.gamma_value = DEFAULT_GAMMA_VALUE                     # :103
+                return plane
+            return self._process(plane, image_processor.GAMMA,             # :105
+                                 self.gamma_value, roi)
         if arg == "set":                                      # :106-107
             return self._process(plane, image_processor.SET, self.add_value, roi)
         if arg == "reciprocal":                               # :116-127
@@ -721,6 +785,64 @@ class ImageMath:
         """
         return image_processor.process(plane, op, value, roi)
 
+    def previewing(self):
+        """`previewing()`, ImageMath.java:141-143 — `gd!=null && gd.isPreviewActive()`.
+
+        Two readers and they ask it for opposite reasons: `run`'s gamma arm (`:99`) uses it
+        to decide whether an out-of-range value deserves a **message box**, and
+        `dialogItemChanged` (`:496`) uses it to decide whether to **veto**. So the one
+        method is what keeps a preview drag quiet and an OK loud, and it is the only
+        predicate in this class that is about the dialog's state rather than its contents.
+
+        It had no caller here until [#556](https://github.com/aseeber/PyFiji/issues/556),
+        because `gamma` was the only arm that reads it and `macro` — the other — is still
+        a language away. Written now rather than inlined at its two sites for ij1's own
+        reason: the `gd is not None` half is the whole of why an arg with no dialog at all
+        can reach `run`.
+        """
+        return self.gd is not None and self.gd.is_preview_active()        # :142
+
+    def _get_gamma_value(self, default_value, imp, pfr):
+        """`getGammaValue`, ImageMath.java:166-175 — **the only dialog in this class with a
+        branch in it, and PyFiji takes the arm ij1's own install does not.**
+
+            gd = GUI.newNonBlockingDialog("Gamma", imp);
+            if (GraphicsEnvironment.isHeadless())
+                gd.addNumericField("Value:", defaultValue, 2);
+            else
+                gd.addSlider("Value:", 0.0, 5.0, defaultValue, 0.02);
+
+        `GraphicsEnvironment.isHeadless()` is **false** under ADR 0001's install — Fiji
+        draws windows — so `:172`'s slider is the live arm and `:170`'s numeric field is
+        the one a `-Djava.awt.headless=true` JVM would take. Both are transcribed because
+        they are two different widgets with two different read-backs, and the headless arm
+        is reachable from an API caller here in a way it is not in ij1: PyFiji has no
+        `GraphicsEnvironment`, so the fork is a parameter and `headless` defaults to the
+        install's answer.
+
+        **`addSlider("Value:", 0.0, 5.0, value, 0.02)` is the four-and-a-step overload**
+        (`GenericDialog.java:887`), whose scale is `1/0.02 = 50` — so the scrollbar's range
+        is `0 .. 251` and a drag has 251 stops, and `slider_parameters`' *floating point if
+        the span is <= 5.0* rule fires on exactly this call. #545 built it and measured the
+        panel; this is its fifth live caller and the only one whose row refused on
+        something else.
+
+        The dialog's span **includes 0.0 and excludes nothing above 0.05**, where the
+        guard `run` and `dialogItemChanged` share rejects `< 0.05`. So the first three of
+        the slider's 251 positions are values the filter will not apply — see
+        `GAMMA_RANGE_MESSAGE`, which is the only place the user is told.
+        """
+        from pyfiji.ij1 import gui
+
+        self.gd = gui.new_non_blocking_dialog("Gamma", imp)   # :167
+        if HEADLESS:                                          # :168
+            self.gd.add_numeric_field("Value:", default_value, 2)         # :169
+        else:                                                 # :170
+            self.gd.add_slider("Value:", 0.0, 5.0, default_value, 0.02)   # :171
+        self.gd.add_preview_checkbox(pfr)                     # :172
+        self.gd.add_dialog_listener(self)                     # :173
+        self.gd.show_dialog()                                 # :174
+
     def _get_value(self, title, prompt, default_value, digits, imp, pfr):
         """`getValue`, ImageMath.java:146-157 — and **the digits argument is a flag**.
 
@@ -791,22 +913,29 @@ class ImageMath:
         from pyfiji.ij1 import macro
         from pyfiji.ij1.ij import setup_dialog
 
-        global LAST_ADD_VALUE, LAST_AND_VALUE, LAST_MAX_VALUE
+        global LAST_ADD_VALUE, LAST_AND_VALUE, LAST_GAMMA_VALUE, LAST_MAX_VALUE
         global LAST_MIN_VALUE, LAST_MUL_VALUE
 
         self.pfr = pfr                                        # :425
         interactive = macro.get_options() is None             # :426
 
         if interactive:                                       # :427-435
-            # Five of the seven. `gammaValue` and `macro` belong to the two arms that are
-            # still `MENU_GAPS`, so their statics are absent for `DEFAULT_MUL_VALUE`'s
-            # stated reason rather than skipped here.
+            # Six of the seven. `macro` belongs to the one arm that is still `MENU_GAPS`,
+            # so its static is absent for `DEFAULT_MUL_VALUE`'s stated reason rather than
+            # skipped here; `gammaValue` joined at #556.
             self.add_value = LAST_ADD_VALUE                   # :428
             self.mul_value = LAST_MUL_VALUE                   # :429
             self.min_value = LAST_MIN_VALUE                   # :430
             self.max_value = LAST_MAX_VALUE                   # :431
             self.and_value = LAST_AND_VALUE                   # :432
-        if self.arg in DIALOGS:                               # :438-461
+            self.gamma_value = LAST_GAMMA_VALUE               # :433
+        if self.arg == "gamma":                               # :456-457
+            # **Not in `DIALOGS`**, and that is the table's own contract rather than an
+            # omission: `DIALOGS` is `getValue`'s `(title, prompt, digits)` and this arm
+            # calls a different method with a different widget and no prompt at all. ij1
+            # spells it as its own `else if` for the same reason.
+            self._get_gamma_value(self.gamma_value, imp, pfr)
+        elif self.arg in DIALOGS:                             # :438-461
             title, prompt, digits = DIALOGS[self.arg]
             if self.arg == "set" and imp is not None and imp.bit_depth() == 24:
                 # The one per-image line in the method (`:459-460`), and the only prompt in
@@ -836,6 +965,7 @@ class ImageMath:
             LAST_MIN_VALUE = self.min_value                   # :469
             LAST_MAX_VALUE = self.max_value                   # :470
             LAST_AND_VALUE = self.and_value                   # :471
+            LAST_GAMMA_VALUE = self.gamma_value               # :472
         return setup_dialog(imp, FLAGS)                       # :475
 
     def _get_binary_value(self, title, prompt, default_value, imp, pfr):
@@ -906,7 +1036,20 @@ class ImageMath:
         """
         from pyfiji.ij1.ij import IJ
 
-        if self.arg in DIALOGS:                               # :485-494
+        if self.arg == "gamma":                               # :495-503
+            # **The one arm that can return false, and only while previewing.** A typed
+            # 6 with the preview box clear falls through to `:505`, leaves `gammaValue` at
+            # 6, and `run:98` is what refuses it — with a message box, because
+            # `previewing()` is false there too. With the box ticked the same 6 resets the
+            # field to 0.5 here and vetoes, so the preview redraws at 0.5 and OK stays
+            # enabled. Two paths, two different images, and the dialog looks identical.
+            self.gamma_value = gd.get_next_number()           # :496
+            if self.gamma_value < 0.05 or self.gamma_value > 5.0:         # :497
+                if self.previewing():                         # :498
+                    IJ.show_status(GAMMA_RANGE_MESSAGE)       # :499
+                    self.gamma_value = DEFAULT_GAMMA_VALUE    # :500
+                    return False                              # :501
+        elif self.arg in DIALOGS:                             # :485-494
             # `NUMERIC_FIELDS` is the same table `show_dialog` reads, so the field the
             # listener writes back is by construction the field the dialog was opened on.
             # ij1 spells the pairing twice — once at `:438-461` and once at `:485-494` — and
@@ -958,7 +1101,7 @@ class ImageMath:
 #: completes by taking ij1's own error arm on a non-float image. The exception is ij1's
 #: `Macro canceled`, raised by a `canceled` flag three other arms of this class set too.
 BUILT_LABELS = ("Add...", "Subtract...", "Multiply...", "Divide...", "AND...", "OR...",
-                "XOR...", "Min...", "Max...", "Set...", "Log", "Exp", "Square",
+                "XOR...", "Min...", "Max...", "Gamma...", "Set...", "Log", "Exp", "Square",
                 "Square Root", "Abs", "Reciprocal", "NaN Background")
 
 MENU_ROWS = {
@@ -971,6 +1114,7 @@ MENU_ROWS = {
     "XOR...": "xor",                          # math07
     "Min...": "min",                          # math08
     "Max...": "max",                          # math09
+    "Gamma...": "gamma",                      # math10
     "Set...": "set",                          # math11
     "Log": "log",                             # math12
     "Exp": "exp",                             # math13
@@ -981,17 +1125,28 @@ MENU_ROWS = {
     "NaN Background": "nan",                  # math17
 }
 
-#: The two rows that stay in the backlog, each naming the mechanism it waits on rather than
-#: this class — `command_survey` buckets them `NeedsMechanism`, which
+#: The **one** row that stays in the backlog, naming the mechanism it waits on rather than
+#: this class — `command_survey` buckets it `NeedsMechanism`, which
 #: `.claude/ralph/destination_check.py` counts as discharged and the mechanism queue counts as
-#: work. They do not leave `BACKLOG`: what moves is the promise the sentence makes.
+#: work. It does not leave `BACKLOG`: what moves is the promise the sentence makes.
 #:
-#: ~~**They are three different kinds of missing**~~ — **two**, and losing the third is the
-#: finding ([#518](https://github.com/aseeber/PyFiji/issues/518)). `Gamma...` is missing an
-#: *input widget*: the arithmetic is one more arm of a switch that already has twelve, but
-#: `getGammaValue` is `gd.addSlider` and a row that cannot be given its number cannot run.
-#: `Macro...` is missing a *language*. Only the second is the kind of gap the class's own
-#: size predicts.
+#: ~~**They are three different kinds of missing**~~ — ~~**two**, and losing the third is the
+#: finding ([#518](https://github.com/aseeber/PyFiji/issues/518))~~ — **one**, and the three
+#: went in three different ways, which is this comment's whole value now:
+#:
+#:   * `NaN Background` was said to be missing a **field** and was missing nothing: #518 read
+#:     `:179`'s latch and the sentence was a reading of one statement taken without the `if`
+#:     above it.
+#:   * `Gamma...` was said to be missing an **input widget** and was missing *two* things:
+#:     #545 built `gd.addSlider` and the row did not move, because `:105`'s `ip.gamma` was a
+#:     declared absence in two of the four processors and an absent table arm in the other
+#:     two. [#556](https://github.com/aseeber/PyFiji/issues/556) built that.
+#:   * `Macro...` is missing a **language**, and is the only one of the three whose gap the
+#:     class's own size predicts.
+#:
+#: So of the three sentences this dict held, one named something that was already there, one
+#: named half of what was missing, and one was exact — and the one that was exact is the one
+#: nobody has had to re-read.
 #:
 #: `NaN Background` was the third and was said to be missing a **field** — *"ij1 keeps the
 #: threshold on the `ImageProcessor` and ADR 0007 put it on the `ImagePlus`, so
@@ -1001,7 +1156,6 @@ MENU_ROWS = {
 #: taken without the `if` above it, which is #502's rule arriving on a *refusal* that had
 #: stood since #307.
 MENU_GAPS = {
-    "Gamma...": NOT_TRANSCRIBED["gamma"],     # math10
     "Macro...": NOT_TRANSCRIBED["macro"],     # math19
 }
 

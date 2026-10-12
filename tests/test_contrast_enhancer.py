@@ -737,5 +737,10 @@ def test_the_row_is_registered_and_the_restretch_it_unblocked_is_no_longer_a_ref
     assert ce.BUILT_LABELS == ("Enhance Contrast...",)
 
     assert "stretch" not in rank_filters.NOT_TRANSCRIBED
-    assert sorted(rank_filters.NOT_TRANSCRIBED) == ["outliers"]
+    # ~~`["outliers"]`~~ — that entry retired at
+    # [#556](https://github.com/aseeber/PyFiji/issues/556) and the dict is **empty**, which
+    # keeps this assertion saying what it was written to say: #358's entry is gone and the
+    # tombstone pair is a comment rather than a live sentence. `rank_filters` is the first
+    # module in the tree to empty a `NOT_TRANSCRIBED` and keep it.
+    assert sorted(rank_filters.NOT_TRANSCRIBED) == []
     assert "Enhance Contrast..." not in getattr(ce, "MENU_GAPS", {})

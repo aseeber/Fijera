@@ -54,6 +54,25 @@ offset, the file type and the geometry `ij.io.FileOpener` reads — and
 which is the same ruling seen from the other end. So the mechanism below is a transport, and
 naming it does not reopen ADR 0012.
 
+**WHAT BUILDING THE TRANSPORT WOULD BUY, MEASURED RATHER THAN GUESSED
+([#556](https://github.com/aseeber/PyFiji/issues/556)).** That ticket batched this name with
+three others as a *small door* and asked each of the four what it would free. This one would
+free **no row**, and the arithmetic is short enough to write down: `tifffile` already yields
+one `page` per IFD and `opener.read_header` already turns a page into everything
+`FileOpener.setCalibration` reads, so what is owed is five fields per page — `offset`,
+`width`, `height`, `gap`, `nImages` — plus the two null returns and `TiffDecoder.java:833-834`'s
+`nImages>1` short-circuit, which is what makes an ij1-written stack come back as **one**
+record rather than N and is exactly the branch `open()`'s clone loop at `:101-112` exists to
+undo. Call it forty statements. And then `open()` reaches `:120`, and the row refuses again
+one mechanism further down.
+
+So this entry is a **door onto another door**, which is the shape the other three in that
+batch did not have: `ImagePlus.getRawStatistics` and `ImageProcessor.gamma` each had their
+row running the moment they landed, and `IJ.setAutoThreshold` is not a door at all. Writing
+forty statements to move a refusal from `:78` to `:120` is #549's ruling read the way it is
+meant to be — *build what frees a row* — and the measurement is kept here so the next ticket
+to reach this name starts from a price rather than from an impression.
+
 **What is behind it at `:120` is `ij.VirtualStack`**, and that is said here rather than
 inside the refusal because the row stops above it and a sentence may name only one mechanism
 (`thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule). `open()`'s own return is
@@ -110,7 +129,7 @@ NOT_TRANSCRIBED_SENTENCE = (
     "FileInfo[] this class then indexes -- one FileInfo per IFD, carrying the offset, the "
     "file type and the geometry ij.io.FileOpener reads. ADR 0012 gave the IFD walk itself "
     "to tifffile and opener.read_header is that half, so what is owed here is the array "
-    "and not 881 lines of tag parsing, and ij1/file_info.py:290-294 names the three "
+    "and not 881 lines of tag parsing, and ij1/file_info.py:290-294 names the six "
     "decoder fields this port leaves out on purpose. The class below it is built as of "
     "#510 and :115-116 would run")
 

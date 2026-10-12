@@ -229,8 +229,27 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
 
     **`range` is a `double` and `min2`/`max2` are `int`s of the same two numbers**, which is
     not redundancy: `GAMMA` uses `range` and `LOG`/`EXP` use `max2`, so a display range of
-    `10.7 .. 100.2` gives `range = 89.5` and `max2 = 100`. GAMMA has no caller here (see
-    `image_processor.TABLE_OPS`) so `range` is unused and absent; `min2` and `max2` are not.
+    `10.7 .. 100.2` gives `range = 89.5` and `max2 = 100`. GAMMA is `range`'s only reader
+    and had no caller here until [#556](https://github.com/aseeber/PyFiji/issues/556), so
+    this file carried the variable as a comment for 461 tickets rather than as a line — and
+    the comment at the read site is kept, because *"a variable no arm reads is a line a
+    reader has to prove inert"* is the rule that stopped it being written early and wrong.
+
+    **That wording is deliberate, and the first draft of it cost one file and no rows.**
+    `silent_arms` decides a module's membership of its corpus by grepping for two phrases,
+    and a draft of the sentence above used one of them of this very variable — which put
+    this file into that sweep: 160 files and 496 absences became 161 and 497. #535's
+    *"corpus membership is a grep, so a docstring edit is a scope edit"*, fired for the
+    third time in twelve tickets and the second on a sentence written **about** the hazard.
+    Refer to those phrases by the tool's constant names, never by value, anywhere under
+    `src/pyfiji`.
+
+    **`ROW_EXPOSURE` read 182 on both sides of that mistake**, which is the measurement
+    worth keeping: #545's version of this accident raised that pin by 17 and this one
+    raised it by 0, and the difference is not how carefully the phrase was used. It is that
+    `ij1/image_math.py` **registers menu rows** and this module does not. A processor file
+    joining that corpus widens the sweep and exposes nothing, because exposure counts rows
+    and the only way in is `claim_audit.module_rows`.
 
     **`offset` is the signed-16-bit shift and it does not cancel outside ADD.** `v1` is the
     pixel minus it and `v2 += offset` puts it back, so for a sum the two lines are the
@@ -263,13 +282,18 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
     """
     if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
         raise shortfall.NotTranscribed(
-            f"ShortProcessor.process's op {op} (:479-565): FILL (:498-500) and GAMMA "
-            f"(:518-523) have no caller in PyFiji")
+            f"ShortProcessor.process's op {op} (:479-565): FILL (:498-500) has no caller "
+            f"in PyFiji. GAMMA (:518-523) was named beside it until #556, which built it "
+            f"for Process > Math > Gamma...")
 
     offset = 32768 if signed_16_bit else 0                 # :483
-    # `range` (`:481`) is read here by ij1 and **not** here, because the only arm that uses
-    # it is `GAMMA` and that has no caller. Named rather than computed and discarded: a
-    # variable no arm reads is a line a reader has to prove inert.
+    # `range` (`:481`) is `getMax()-getMin()` **before** the offset and before the `(int)`
+    # cast that makes `min2` and `max2`, so it is the one of the three that keeps a
+    # fractional window — a range of `10.7 .. 100.2` gives `89.5` here and `100` at
+    # `max2`. It had no reader until [#556](https://github.com/aseeber/PyFiji/issues/556)
+    # built `GAMMA`, which is still its only one, and the comment that stood here said so
+    # in the form *"a variable no arm reads is a line a reader has to prove inert"*.
+    rng = float(dmax) - float(dmin)                        # :481
     min2 = int(float_processor.java_int(float(dmin))) - offset             # :484
     max2 = int(float_processor.java_int(float(dmax))) - offset             # :485
     int_value = int(float_processor.java_int(float(value)))                # :487
@@ -304,6 +328,29 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
         v2 = v1 | int_value
     elif op == image_processor.XOR:                        # :516
         v2 = v1 ^ int_value
+    elif op == image_processor.GAMMA:                      # :518-523
+        # `if (range<=0.0 || v1==min2) v2 = v1; else v2 = (int)(Math.exp(value*
+        # Math.log((v1-min2)/range))*range+min2)`. **Two guards and neither is the
+        # zero-guard the other three implementations have.** The first is the degenerate
+        # window — a flat image has `range == 0` and comes back untouched rather than
+        # divided by zero — and the second is the *bottom* of the window, which is the
+        # pixel whose normalised value is `0.0` and whose `log` would be `-Infinity`.
+        #
+        # **A pixel BELOW `min2` is not guarded**, and that is the arm this transcription
+        # had to decide: `(v1-min2)/range` is negative, `Math.log` of it is NaN, and
+        # `(int)NaN` is 0, so every pixel darker than the display window's bottom is sent
+        # to `offset`'s zero whatever the gamma. Reproduced rather than clamped, for the
+        # reason `LOG`'s `log(0)` is: a guard here would be PyFiji's opinion.
+        #
+        # The exponent is the **`double`** `value` (`:522`), where `FloatProcessor` first
+        # narrows it to `float` — so the same gamma on a 16-bit and a 32-bit image is two
+        # different numbers, and the `gamma` group measures both.
+        if rng <= 0.0:                                     # :519
+            v2 = v1
+        else:
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scaled = np.exp(float(value) * np.log((v1 - min2) / rng)) * rng + min2
+                v2 = np.where(v1 == min2, v1, float_processor.java_int(scaled))
     elif op == image_processor.LOG:                        # :524-528
         with np.errstate(divide="ignore", invalid="ignore"):
             scale = np.float64(max2) / np.log(np.float64(max2))

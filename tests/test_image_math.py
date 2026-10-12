@@ -220,8 +220,19 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
     # a built one is an arm asserted by nothing.
     arms = [r for r in REF if r["group"] == "arms"]
     args = {r["door"].split("(")[1].split(")")[0] for r in arms}
-    assert args == image_math.BUILT - {"mul", "div", "nan"}, (
-        "`mul` and `div` are the `row` group's, measured since #95")
+    # ~~`BUILT - {"mul", "div", "nan"}`~~ gains a fourth exclusion with
+    # [#556](https://github.com/aseeber/PyFiji/issues/556), and `gamma` is excluded for a
+    # reason none of the other three has: those are measured in a **different group** of
+    # this same table, and `gamma` is measured **nowhere in it**. Its oracle is
+    # `command-effects.tsv:306`, the row's own committed cell on both of ADR 0014's
+    # specimens -- which grades the 8-bit table and the `ShortProcessor` arm end to end at
+    # the default 0.5 and says nothing about the float arm or about any other argument.
+    # Stated rather than smoothed: the `arms` group has 70 rows for each of five ops and
+    # could have seven more for this one, and taking them is a `jjs` run under
+    # `tools/image_math_survey.py --measure` that this landing did not make.
+    assert args == image_math.BUILT - {"mul", "div", "nan", "gamma"}, (
+        "`mul` and `div` are the `row` group's, measured since #95; `gamma` is graded "
+        "against command-effects.tsv:306 and has no row in this table at all")
     assert args.isdisjoint(image_math.NOT_TRANSCRIBED)
     assert {r["specimen"] for r in arms} == set(ims.SPECIMENS)
 
@@ -937,8 +948,15 @@ def test_every_arm_of_the_menu_row_is_built_or_named():
     # [#518](https://github.com/aseeber/PyFiji/issues/518), which found that
     # `setBackgroundToNaN`'s threshold read is latched (`ImageMath.java:179`) and therefore
     # a read of the **image's** threshold in ij1 too. See `image_math.MENU_GAPS`.
-    assert set(image_math.NOT_TRANSCRIBED) == {"gamma", "macro"}
-    assert len(image_math.BUILT) == 17
+    # ~~`{"gamma", "macro"}`~~ -- `gamma` left with
+    # [#556](https://github.com/aseeber/PyFiji/issues/556), which built
+    # `ImageProcessor.gamma`: **one** `TABLE_OPS` entry and three switch arms, because
+    # `ByteProcessor` and `ColorProcessor` share the inherited 256-entry table and only
+    # `ShortProcessor` and `FloatProcessor` have `process` of their own. The sentence that
+    # left said *"over the four processors"*, which is true of the method and wrong about
+    # the work -- see `docs/wayfinder/image-math.md` section 11 for the three arithmetics.
+    assert set(image_math.NOT_TRANSCRIBED) == {"macro"}
+    assert len(image_math.BUILT) == 18
     # And the two that refuse are the two `MENU_GAPS` labels, so the arg-level partition
     # and the row-level one cannot disagree about which rows are answered.
     assert set(image_math.MENU_ROWS.values()) == image_math.BUILT
@@ -1051,9 +1069,15 @@ def test_show_dialog_builds_fifteen_arms_and_refuses_the_two_that_want_a_widget(
       is the one that matters — an arm in neither table and not argument-less would reach
       `:463` with `gd` still `None` and run *without asking for its value*, silently using
       whatever the static held.
-    * **`gamma` and `macro` refuse here one step earlier than `run` would**, with
-      `NOT_TRANSCRIBED`'s sentence plus the dialog arm, because a click has to say what it
-      wants before it says the dialog does not exist.
+    * ~~**`gamma` and `macro` refuse here one step earlier than `run` would**~~ -- `macro`
+      does, with `NOT_TRANSCRIBED`'s sentence plus the dialog arm, because a click has to
+      say what it wants before it says the dialog does not exist.
+      [#556](https://github.com/aseeber/PyFiji/issues/556) built `gamma`'s, and it is the
+      **fourth** dialog builder in this class: not `getValue`, not `getBinaryValue`, not
+      nothing, but `getGammaValue` (`ImageMath.java:166-175`), whose `GraphicsEnvironment
+      .isHeadless()` fork is the only branch in any of the four. `image_math.HEADLESS` is
+      `False` under ADR 0001's install and both arms are transcribed, so the test below
+      drives the numeric-field arm by name rather than leaving it unreached.
     * **`nan` does not refuse here at all**, and that is ij1's shape rather than an omission:
       it takes no argument, so `showDialog` has no arm for it and the refusal lands in `run`.
 
@@ -1061,13 +1085,12 @@ def test_show_dialog_builds_fifteen_arms_and_refuses_the_two_that_want_a_widget(
     and `getValue` then overrides both from `Analyzer.getPrecision()` — so the literal is
     recorded and the derivation stays in the docstring.
     """
-    for arg, wanted in (("gamma", "addSlider"), ("macro", "ij.macro.Interpreter")):
-        math = image_math.ImageMath()
-        math.setup(arg, None)
-        with pytest.raises(NotTranscribed) as excinfo:
-            math.show_dialog(None, "x", None)
-        assert wanted in str(excinfo.value), "run's own sentence, first"
-        assert "image_math.DIALOGS" in str(excinfo.value), "then the dialog arm"
+    math = image_math.ImageMath()
+    math.setup("macro", None)
+    with pytest.raises(NotTranscribed) as excinfo:
+        math.show_dialog(None, "x", None)
+    assert "ij.macro.Interpreter" in str(excinfo.value), "run's own sentence, first"
+    assert "image_math.DIALOGS" in str(excinfo.value), "then the dialog arm"
 
     assert image_math.DIALOGS["mul"] == ("Multiply", "Value: ", 2)
     assert image_math.DIALOGS["div"] == ("Divide", "Value: ", 2)
@@ -1080,8 +1103,15 @@ def test_show_dialog_builds_fifteen_arms_and_refuses_the_two_that_want_a_widget(
     #: joined them with [#518](https://github.com/aseeber/PyFiji/issues/518), on the arm the
     #: paragraph above had already described while the row still refused.
     ARGLESS = {"log", "exp", "sqr", "sqrt", "abs", "reciprocal", "nan"}
-    assert set(image_math.DIALOGS) | set(image_math.BINARY_DIALOGS) | ARGLESS \
-        == image_math.BUILT
+    #: **`gamma` is in none of the three** and that is the arithmetic this assertion has
+    #: to grow a fourth term for ([#556](https://github.com/aseeber/PyFiji/issues/556)).
+    #: It opens a dialog, so it is not `ARGLESS`; it is not `getValue`'s `(title, prompt,
+    #: digits)` and not `getBinaryValue`'s pair, because `getGammaValue`
+    #: (`ImageMath.java:166-175`) is a **fourth** builder with a widget neither table can
+    #: describe -- a `Scrollbar` on the live arm and a numeric field on the headless one.
+    #: ij1 spells it as its own `else if` at `:456-457` for the same reason.
+    assert (set(image_math.DIALOGS) | set(image_math.BINARY_DIALOGS) | ARGLESS
+            | {"gamma"}) == image_math.BUILT
     assert set(image_math.DIALOGS).isdisjoint(image_math.BINARY_DIALOGS)
     assert set(image_math.DIALOGS).isdisjoint(image_math.NOT_TRANSCRIBED)
     assert set(image_math.BINARY_DIALOGS).isdisjoint(image_math.NOT_TRANSCRIBED)
@@ -1142,7 +1172,12 @@ def test_seventeen_rows_run_and_the_other_two_each_name_a_mechanism():
     """
     executer._register_builtins()
     assert image_math.MENU_COMMAND is image_math.ImageMath
-    assert len(image_math.MENU_ROWS) == 17
+    # **17 -> 18 with [#556](https://github.com/aseeber/PyFiji/issues/556)**, and
+    # `Gamma...` is this table's **second** departure by building rather than by re-reading
+    # -- the paragraph above records the first (`NaN Background`, #518) as a sentence that
+    # described an absence that was not there. This one described an absence that was real
+    # and named only half of it.
+    assert len(image_math.MENU_ROWS) == 18
     assert set(image_math.BUILT_LABELS) == set(image_math.MENU_ROWS)
     for label, arg in image_math.MENU_ROWS.items():
         assert label not in executer.MECHANISM_GAPS, label
@@ -1150,7 +1185,7 @@ def test_seventeen_rows_run_and_the_other_two_each_name_a_mechanism():
 
     # And the two gaps register as `NeedsMechanism` with their own sentence — not as
     # `NotBuilt` with the class name, which is what every one of the seventeen said before.
-    assert set(image_math.MENU_GAPS) == {"Gamma...", "Macro..."}
+    assert set(image_math.MENU_GAPS) == {"Macro..."}
     for label, sentence in image_math.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] == sentence, label
         factory, entry = executer.COMMANDS[label]
@@ -1194,9 +1229,18 @@ def test_the_process_table_refuses_exactly_the_ops_with_no_caller():
     # never its only caller: `Binary.outline:163-167` inverts the pixels either side of
     # `BinaryProcessor.outline`, because that method hard-codes *white is background* and
     # `Prefs.blackBackground` has no other way in. So the arm now has a caller and a row, which
-    # is the whole of what `TABLE_OPS` asks for. `FILL` and `GAMMA` still have neither.
+    # is the whole of what `TABLE_OPS` asks for. ~~`FILL` and `GAMMA` still have
+    # neither.~~
+    #
+    # **`GAMMA` left on [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it left
+    # by the rule rather than by an exception a second time -- but by the *other* half of
+    # it. `INVERT` arrived because somebody found a caller nobody had looked for;
+    # `Process > Math > Gamma...` was always this arm's caller and had always been one
+    # click away, and what arrived was the **row**. So the two departures together say what
+    # `TABLE_OPS` is: not *has an arm been written* but *can a reference reach it*, and a
+    # caller can appear either by being discovered or by starting to run. `FILL` still has
+    # neither.
     assert every - image_processor.TABLE_OPS == {image_processor.FILL,
-                                                 image_processor.GAMMA,
                                                  image_processor.ABS}
     assert image_processor.INVERT in image_processor.TABLE_OPS
     for op in sorted(image_processor.TABLE_OPS):
@@ -1226,3 +1270,232 @@ def test_the_operation_codes_are_ij1s_declaration_order_and_not_its_switch_order
             image_processor.SQR) == (8, 9, 10, 11)
     assert (image_processor.SQRT, image_processor.EXP, image_processor.ABS,
             image_processor.SET) == (12, 13, 14, 15)
+
+
+
+# ===========================================================================
+# 11. `Gamma...`, and the three arithmetics one method name hides -- #556
+# ===========================================================================
+
+def test_gamma_is_three_different_expressions_and_only_two_agree_about_white():
+    """`ImageProcessor.gamma` is one line (`:2193`) and `process(GAMMA, value)` is three
+    functions, which is why the retired refusal's *"over the four processors"* was true of
+    the method and wrong about the work.
+
+      * 8-bit and RGB share the inherited 256-entry table, whose full scale is a hard
+        **255** (`ImageProcessor.java:1059-1060`).
+      * `ShortProcessor` normalises by `getMax()-getMin()` (`:518-523`), so full scale is
+        the **display range** and the same gamma on the same pixels moves with it.
+      * `FloatProcessor` is `v1 ** value` with no normalisation at all (`:472-477`).
+
+    Each arm is checked against ij1's expression recomputed here in `double`, which is the
+    only grading available for the float and short arms -- `image-math-reference.tsv` has
+    no `gamma` group and `docs/wayfinder/image-math.md` section 11 says so. The **8-bit**
+    arm needs no such stand-in: the test below grades it against a measured digest.
+    """
+    import math as _math
+
+    # 8-bit: the table, entry by entry, against ij1's own expression.
+    table = image_processor.process_table(image_processor.GAMMA, 0.5)
+    want = []
+    for i in range(256):
+        with np.errstate(divide="ignore"):
+            v = int(np.float64(np.exp(np.log(i / 255.0) * 0.5) * 255.0))
+        want.append(min(max(v, 0), 255))
+    assert table.tolist() == want
+    assert table[0] == 0, "log(0) is -inf, exp(-inf) is 0.0, and (int)0.0 is 0"
+    assert table[255] == 255
+
+    # The gamma a click cannot ask for: `(int)NaN` is 0 under JLS 5.1.3, so entry 0 alone
+    # is black and every other entry is `exp(0)*255`.
+    zero = image_processor.process_table(image_processor.GAMMA, 0.0)
+    assert zero[0] == 0 and set(zero[1:].tolist()) == {255}
+
+    # RGB takes the same table through `applyTable`, three samples and an opaque alpha.
+    rgb = Plane(np.array([[0x00204060]], dtype=np.uint32), image_plus.COLOR_RGB, 0.0, 255.0)
+    out = color_processor.process(rgb.pixels, image_processor.GAMMA, 0.5)
+    packed = int(out[0, 0])
+    assert packed >> 24 == 0xFF, "ColorProcessor.applyTable forces alpha opaque"
+    for shift, sample in ((16, 0x20), (8, 0x40), (0, 0x60)):
+        assert (packed >> shift) & 0xFF == int(table[sample])
+
+    # Float: a bare power, with the exponent narrowed to `float` first (`:448`).
+    pixels = np.array([[-1.0, 0.0, 0.25, 4.0]], dtype=np.float32)
+    f32 = float_processor.process(pixels, image_processor.GAMMA, 0.5, 0.0, 255.0)
+    assert f32[0, 0] == np.float32(0.0), "`v1<=0f` writes a literal zero"
+    assert f32[0, 1] == np.float32(0.0)
+    c = np.float32(0.5)
+    for i in (2, 3):
+        expect = np.float32(_math.exp(float(c) * _math.log(float(pixels[0, i]))))
+        assert f32[0, i] == expect
+    assert f32[0, 3] == np.float32(2.0), "sqrt(4) through exp/log"
+
+    # Short: the display range is the scale, so the SAME pixels under two ranges differ.
+    shorts = np.array([[0, 100, 200, 400]], dtype=np.uint16)
+    narrow = short_processor.process(shorts, image_processor.GAMMA, 0.5, False, 0, 400)
+    wide = short_processor.process(shorts, image_processor.GAMMA, 0.5, False, 0, 65535)
+    assert not np.array_equal(narrow, wide), "this is the arm the 8-bit table cannot have"
+    rng = 400.0 - 0.0
+    for i, v1 in enumerate(shorts[0].tolist()):
+        if v1 == 0:
+            assert narrow[0, i] == 0, "v1 == min2 is returned unchanged"
+            continue
+        assert narrow[0, i] == int(np.exp(0.5 * np.log(v1 / rng)) * rng)
+
+    # A flat image has `range == 0` and comes back untouched rather than divided by zero.
+    flat = np.full((2, 2), 7, dtype=np.uint16)
+    assert np.array_equal(
+        short_processor.process(flat, image_processor.GAMMA, 0.5, False, 7, 7), flat)
+
+    # And a pixel BELOW the window is NOT guarded: log of a negative is NaN and (int)NaN
+    # is 0, so everything darker than `min2` goes to zero whatever the gamma. ij1's
+    # answer, reproduced rather than clamped.
+    below = np.array([[5, 50]], dtype=np.uint16)
+    assert short_processor.process(
+        below, image_processor.GAMMA, 0.5, False, 10, 100)[0, 0] == 0
+
+
+def test_the_gamma_row_reproduces_the_digests_a_running_fiji_recorded(tmp_path):
+    """`command-effects.tsv:306`, both specimens, through `executer.run`.
+
+    **This is the only measured oracle `Gamma...` has** and it grades two of the three
+    arithmetics at once: specimen `a` is 64x64x17 8-bit (the table) and `b` is 96x64x16
+    16-bit (the display-range arm), both with `roi=32,32,16,16`, both at the default 0.5
+    because the driver's options string carries no key the dialog's one label matches.
+
+    The cell is `specimen-dependent` and `img.px` is the **only** key it moves, which is
+    itself part of the assertion: a gamma does not touch the display range, the title, the
+    threshold or the overlay, and `cs.PRODUCED` is how that is checked rather than asserted
+    on the one key the cell names.
+    """
+    import threading
+
+    import command_survey as cs
+
+    effects = {r["label"]: r for r in cs.effects()}["Gamma..."]
+    assert effects["tier"] == "specimen-dependent"
+    assert effects["klass"] == "ij.plugin.filter.ImageMath"
+    assert effects["arg"] == "gamma"
+
+    for which in ("a", "b"):
+        directory = tmp_path / which
+        directory.mkdir(parents=True, exist_ok=True)
+        cs.precondition(which, directory)
+        before = cs.snapshot()
+        threading.current_thread().name = "Run$_test_image_math"
+        macro.set_options("pyfiji-suppresses-the-dialog")
+        try:
+            executer.run("Gamma...")
+        finally:
+            macro.set_options(None)
+            threading.current_thread().name = "MainThread"
+        after = cs.snapshot()
+        moved = {k: after[k] for k in cs.PRODUCED if before[k] != after[k]}
+        recorded = effects["after_a" if which == "a" else "after_b"]
+        assert moved == dict(part.split("=", 1) for part in recorded.split("; ")), which
+
+
+def test_the_range_guard_resets_the_field_twice_and_tells_the_user_once_per_arm():
+    """`:98-103` and `:496-501` -- **two guards on one bound, and they do different things.**
+
+    `run`'s puts up an `IJ.error` and latches `canceled`, but only when **not** previewing
+    and not already cancelled; `dialogItemChanged`'s writes a status line and **vetoes**,
+    but only when previewing. Both reset the field to `defaultGammaValue`. So an
+    out-of-range gamma typed with the preview box clear reaches the pixels' own guard and
+    gets a message box; the same number with the box ticked never reaches `run` at all and
+    the preview silently redraws at 0.5.
+
+    `!canceled` at `:99` is what stops a 17-slice stack putting up seventeen boxes: the
+    runner calls `run` once per slice and the first one latches.
+    """
+    from pyfiji.ij1.ij import IJ
+
+    plane = Plane(np.full((2, 2), 100, dtype=np.uint8), image_plus.GRAY8, 0.0, 255.0)
+
+    IJ.logs.clear()
+    plugin = image_math.ImageMath()
+    plugin.setup("gamma", None)
+    plugin.gamma_value = 6.0
+    assert plugin.previewing() is False, "no dialog, so not previewing"
+    assert plugin.run(plane) is plane, "the plane is returned untouched"
+    assert plugin.canceled is True
+    assert plugin.gamma_value == image_math.DEFAULT_GAMMA_VALUE == 0.5
+    assert IJ.get_error_message() == image_math.GAMMA_RANGE_MESSAGE
+
+    # The second slice of a stack: `canceled` is already set, so `run` returns at `:55-56`
+    # and no second box is put up.
+    IJ.logs.clear()
+    plugin.gamma_value = 6.0
+    assert plugin.run(plane) is plane
+    assert IJ.get_error_message() is None
+
+    # 0.049 and 5.001 are out and 0.05 and 5.0 are in -- the bound is inclusive at both
+    # ends, where the slider's own span (0.0 .. 5.0) includes 49 scaled positions it
+    # rejects.
+    for value, refused in ((0.049, True), (0.05, False), (5.0, False), (5.001, True)):
+        probe = image_math.ImageMath()
+        probe.setup("gamma", None)
+        probe.gamma_value = value
+        out = probe.run(plane)
+        assert (out is plane) is refused, value
+        assert probe.canceled is refused, value
+
+
+def test_the_gamma_dialog_is_a_fourth_builder_and_keeps_its_headless_arm():
+    """`getGammaValue`, `ImageMath.java:166-175` -- the one branch in this class's dialogs.
+
+    `GraphicsEnvironment.isHeadless()` is `False` under ADR 0001's install, so `:172`'s
+    `addSlider("Value:", 0.0, 5.0, value, 0.02)` is the live arm and `:170`'s
+    `addNumericField("Value:", value, 2)` is the one a `-Djava.awt.headless=true` JVM would
+    take. Both are kept because they are two different widgets with two different
+    read-backs, and `image_math.HEADLESS` is the fork -- a module constant, because PyFiji
+    has no `GraphicsEnvironment` to ask and the answer is a property of the target.
+
+    The slider's step is `0.02`, so its scale is 50 and the scrollbar's range is `0 .. 251`
+    -- the span `slider_parameters`' *floating point if the span is <= 5.0* rule fires on.
+    """
+    import threading
+
+    from pyfiji.ij1 import generic_dialog, gui
+
+    seen = []
+    made = gui.new_non_blocking_dialog
+
+    def catching(title, imp):
+        gd = made(title, imp)
+        seen.append(gd)
+        return gd
+
+    gui.new_non_blocking_dialog = catching
+    threading.current_thread().name = "Run$_test_image_math"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
+        plugin = image_math.ImageMath()
+        plugin.setup("gamma", None)
+        plugin.show_dialog(None, "Gamma...", None)
+        assert len(seen) == 1
+        gd = seen[0]
+        assert gd.title == "Gamma", "not the row's label -- `:167` spells it short"
+        assert len(gd.slider) == 1
+        assert gd.slider[0].items == [0, 251, 1], "0.0 .. 5.0 scaled by 1/0.02"
+        assert gd.slider[0].selected == 25, "0.5 scaled"
+        assert len(gd.number_field) == 1
+
+        # The headless arm, driven by name because nothing on this install takes it.
+        seen.clear()
+        generic_dialog_headless = image_math.HEADLESS
+        assert generic_dialog_headless is False
+        image_math.HEADLESS = True
+        try:
+            other = image_math.ImageMath()
+            other.setup("gamma", None)
+            other.show_dialog(None, "Gamma...", None)
+        finally:
+            image_math.HEADLESS = False
+        assert len(seen) == 1
+        assert seen[0].slider == [], "a numeric field, not a scrollbar"
+        assert len(seen[0].number_field) == 1
+    finally:
+        macro.set_options(None)
+        gui.new_non_blocking_dialog = made
+        del generic_dialog

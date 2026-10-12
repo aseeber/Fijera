@@ -220,10 +220,21 @@ def test_the_five_labels_on_the_slider_went_three_ways_and_this_is_one_of_the_th
     for ran in (LABEL, "Rotate... ", "Translate..."):
         assert ran not in live, ran
         assert ran not in executer.MECHANISM_GAPS, ran
-    assert {label for label in live
-            if cs.mechanism_named(live[label]) in ("ImageProcessor.gamma",
-                                                   "ImagePlus.getRawStatistics")} == {
-        "Gamma...", "Remove Outliers..."}
+    # **The other two ran at [#556](https://github.com/aseeber/PyFiji/issues/556)**, so
+    # the set this used to compare against `{"Gamma...", "Remove Outliers..."}` is now
+    # empty and both names are off the vocabulary. Asserted in that direction rather than
+    # deleted, because the claim the docstring makes is about the *five* and three of them
+    # are this file's: all five run, by two tickets eleven apart, and the sentence/mechanism
+    # split the docstring is about is what predicted the gap.
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "ImageProcessor.gamma" not in declared
+    assert "ImagePlus.getRawStatistics" not in declared
+    assert not any(cs.mechanism_named(s) in ("ImageProcessor.gamma",
+                                             "ImagePlus.getRawStatistics")
+                   for s in live.values())
+    for ran in ("Gamma...", "Remove Outliers..."):
+        assert ran not in live, ran
+        assert ran not in executer.MECHANISM_GAPS, ran
     assert not hasattr(generic_dialog.GenericDialog, "SLIDER_ABSENT")
 
 

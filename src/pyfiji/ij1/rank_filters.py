@@ -5,13 +5,21 @@ Circular Masks; `Process ▸ Noise ▸` Despeckle, Remove NaNs and Remove Outlie
 class, ten rows, two submenus — which is why [#328](https://github.com/aseeber/PyFiji/issues/328)
 was a class ticket rather than two submenu ones.
 
-**Nine of the ten run and one refuses.** The one is `Remove Outliers...`, and it is not
-the arithmetic that stops it: `OUTLIERS` shares `filterLine` with everything else here
-and is measured by the reference's `outliers` group like any other filter type. What
-stops it is its *dialog*, which asks for `gd.addSlider` twice (`:127`, `:132`) — the same
-widget `Process ▸ Math ▸ Gamma...` waits on, so ten rows cost **zero** new mechanism
-names. `NOT_TRANSCRIBED` below says it once, `_refuse` is the single raiser, and
-`MENU_GAPS` is what puts it on the mechanism queue.
+**All ten run, and the tenth took three tickets and two mechanism names to get here.**
+`Remove Outliers...` was never stopped by the arithmetic — `OUTLIERS` shares `filterLine`
+with everything else here and the reference's `outliers` group is 24 rows of it agreeing
+with ij1 — and it was stopped by **two statements of its dialog, not one**. ~~#307 filed
+it under `GenericDialog.addSlider` (`:127`, `:132`)~~, #545 built that widget and the row
+did not move, because `:129` is `imp.getRawStatistics()` and `:131` is the only source of
+the *Threshold* slider's upper bound. #556 built that door — six lines at
+`ImagePlus.java:1111-1117`, `image_plus.get_raw_statistics` — and the module has no
+`MENU_GAPS` and no `_refuse` left.
+
+That sequence is this file's own evidence for #545's rule: **a refusal that names the
+obstacle a static walk can see, rather than the one that binds the row, is a sentence
+that goes stale the day the visible one is paid.** Two of `addSlider`'s five labels had
+one. The retirement note on `NOT_TRANSCRIBED` below keeps both sentences, because the
+second was written *knowing* the first had been wrong and still had to be paid separately.
 
 WHAT IS MEASURED AND WHAT IS READ
 =================================
@@ -155,57 +163,46 @@ MASKS_SIZE = 150
 NotTranscribed = shortfall.NotTranscribed
 
 
-#: The mechanisms this class waits on, as noun phrases that slot into `NeedsMechanism`'s
-#: *"PyFiji has no X yet"* (`executer.py:895`). **Phrased as the mechanism and never as
-#: this class**, which is `gel_analyzer.NOT_TRANSCRIBED`'s contract: the class is
-#: transcribed from today, so `NotBuilt`'s *"ij1 answers this row with ij.plugin.filter.
-#: RankFilters"* would be a lie about the row.
-NOT_TRANSCRIBED = {
-    # ~~Named `GenericDialog.addSlider` from [#307](https://github.com/aseeber/PyFiji/issues/307)
-    # to [#545](https://github.com/aseeber/PyFiji/issues/545)~~, which built that widget — so
-    # the sentence now names **the obstacle that was always behind it** and that the old
-    # wording already recorded in its own third clause: *"the row also wants an
-    # ij.process.ImageStatistics nothing in ij1/ builds; the slider is named because it is
-    # the one a walk of ij1's classes can find."*
-    #
-    # That parenthesis turns out to be the whole of why this row did not move when the
-    # slider landed, and it is worth saying plainly: **naming the obstacle a static walk
-    # can see, rather than the one that actually gates the row, buys a sentence that goes
-    # stale the day the visible one is paid.** #549 found the same defect from the other
-    # end (a refusal naming a *class* rather than a statement); this is a refusal naming
-    # the *findable* absence rather than the binding one. Two of `addSlider`'s five labels
-    # had one, which is why retiring that entry cost the vocabulary two new names instead
-    # of saving it one.
-    "outliers": (
-        "ImagePlus.getRawStatistics (ImagePlus.java:1111-1117), which `Remove Outliers...` "
-        "needs before it can draw its dialog at all: the threshold slider's upper bound is "
-        "imp.getRawStatistics().stdDev (RankFilters.java:128-131), so :132's "
-        "gd.addSlider(\"Threshold:\", 0, maxValue, lastThreshold) cannot be given its "
-        "range. The radius slider at :127 is built since #545 and is no longer what stops "
-        "this. It is SIX LINES and every part of them is here -- ip.setRoi, ip.resetRoi "
-        "and ImageStatistics.getStatistics(ip, AREA+MEAN+MODE+STD_DEV+MIN_MAX, null), all "
-        "of which ij1/image_statistics.py transcribes -- so this is a door rather than a "
-        "subsystem, and it is named as the door. The filter itself is here: rank(plane, "
-        "radius, OUTLIERS, which, threshold) runs, and the reference's `outliers` group is "
-        "24 rows of it agreeing with ij1"),
-}
+#: **Empty, and it had two entries.** This is where the mechanisms this class waits on were
+#: phrased as noun phrases that slot into `NeedsMechanism`'s *"PyFiji has no X yet"*
+#: (`executer.py:895`). Both are retired and both are kept, because each is cited from
+#: `docs/wayfinder/rank-filters.md` and from `tests/test_rank_filters.py` and because the
+#: pair is the only place in this tree where the *same row* was mis-named twice over.
+#:
 #: **`"stretch"` was the second entry and [#358](https://github.com/aseeber/PyFiji/issues/358)
 #: retired it.** It named `ij.plugin.ContrastEnhancer.stretchHistogram(ip, 0.5)`, which
 #: `RankFilters.java:845` runs after a variance or a top-hat on anything that is not a
 #: `ByteProcessor` or a `ColorProcessor` — so `Variance...` and `Top Hat...` ran end to end
 #: and then refused on the restretch. `set_display_range` below calls that method now.
-#: Recorded here rather than deleted silently, because the sentence is cited from
-#: `docs/wayfinder/rank-filters.md` and from `tests/test_rank_filters.py`.
-
-
-def _refuse(key: str):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `gel_analyzer._refuse`'s contract, repeated here for its reason: `MENU_GAPS` hands its
-    value to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second
-    spelling inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+#:
+#: **`"outliers"` was the first and [#556](https://github.com/aseeber/PyFiji/issues/556)
+#: retired it, at its second spelling.** It read `GenericDialog.addSlider` from
+#: [#307](https://github.com/aseeber/PyFiji/issues/307) to
+#: [#545](https://github.com/aseeber/PyFiji/issues/545), whose own third clause already
+#: recorded the real obstacle — *"the row also wants an ij.process.ImageStatistics nothing
+#: in ij1/ builds; the slider is named because it is the one a walk of ij1's classes can
+#: find"* — and then read, from #545 to #556:
+#:
+#:     ImagePlus.getRawStatistics (ImagePlus.java:1111-1117), which `Remove Outliers...`
+#:     needs before it can draw its dialog at all: the threshold slider's upper bound is
+#:     imp.getRawStatistics().stdDev (RankFilters.java:128-131), so :132's
+#:     gd.addSlider("Threshold:", 0, maxValue, lastThreshold) cannot be given its range.
+#:     The radius slider at :127 is built since #545 and is no longer what stops this. It
+#:     is SIX LINES and every part of them is here -- ip.setRoi, ip.resetRoi and
+#:     ImageStatistics.getStatistics(ip, AREA+MEAN+MODE+STD_DEV+MIN_MAX, null), all of
+#:     which ij1/image_statistics.py transcribes -- so this is a door rather than a
+#:     subsystem, and it is named as the door. The filter itself is here: rank(plane,
+#:     radius, OUTLIERS, which, threshold) runs, and the reference's `outliers` group is
+#:     24 rows of it agreeing with ij1
+#:
+#: **That second sentence priced itself correctly and the first did not**, which is the
+#: pair's whole value: *six lines* was six lines, `image_plus.get_raw_statistics` is five
+#: statements, and the row ran on the commit that wrote them. #545's sentence had priced
+#: the same row as a widget, and the widget cost a jjs run, 89 new rows of
+#: `awt-peer-metrics.tsv` and a recursion in `arrange_grid`. **An absent transcription is
+#: cheap and an absent measurement is not, and the second sentence is what one looks like
+#: when the writer has already been wrong about which it was.**
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -1148,20 +1145,36 @@ class RankFilters:
         The remembered radius is per filter type and a zero means two (`:122`), so the
         first `Median...` of a session offers 2 and so does the first `Mean...`.
 
-        **`Remove Outliers...` refuses here**, at the two `addSlider` calls (`:127`,
-        `:132`) — `NOT_TRANSCRIBED["outliers"]` says the whole of it, and the refusal is
-        raised before the dialog is built rather than after, so nothing half-shows.
+        **`Remove Outliers...` is the only arm that builds no numeric field**, and the
+        fork is written as ij1 writes it — two consecutive `if`s on the same value
+        (`:123`, `:125`) rather than one `if/else`, because `:124` and `:127` place
+        *different widgets at the same grid row* and a reader who collapsed them would
+        lose that `Radius` and `Radius:` are two different labels.
+
+        `:128-131` is the whole of what [#556](https://github.com/aseeber/PyFiji/issues/556)
+        paid for: the *Threshold* slider's upper bound is `lastThreshold*2` **or** the
+        image's own standard deviation, whichever is larger, so the slider's span is a
+        property of the pixels in front of it. `imp.get_raw_statistics()` is
+        `ImagePlus.java:1111-1117` and the three tickets that got it here are on
+        `NOT_TRANSCRIBED` above. **The bound is read from `LAST_THRESHOLD` and not from
+        `self.threshold`** (`:128`, `:132`), so a second `Remove Outliers...` in one
+        session opens at the first one's answer and with a span computed from it.
 
         `:126` computes `int digits = imp.getType()==GRAY32 ? 2 : 0` and never uses it.
         Dead in ij1 and absent here rather than kept as a comment-shaped stub —
         `gaussian_blur.run`'s ruling on `:135`'s unread `Rectangle roi`.
+
+        **`addChoice` is handed a `list` where ij1 hands an array** (`:133`):
+        `OUTLIER_STRINGS` is a tuple because it is module state ij1 declares `final`, and
+        `add_choice` stores what it is given into a `Cell.items` the dialog widget then
+        indexes — so the copy is deliberate and not a conversion for the call's sake.
 
         `:148-157` writes the remembered parameters back **only when `Macro.getOptions()`
         is null**, which is ij1's own *interactive use* test: a macro leaves the defaults
         alone. `IJ.register` (`:147`) protects those statics from the garbage collector and
         has nothing to do here, for the reason `image_math.ImageMath.setup` gives.
         """
-        from pyfiji.ij1 import gui, macro
+        from pyfiji.ij1 import gui, ij as ij_module, macro
         from pyfiji.ij1.ij import IJ, setup_dialog
 
         global LAST_THRESHOLD, LAST_WHICH_OUTLIERS
@@ -1171,14 +1184,23 @@ class RankFilters:
             self.filter_type = MEDIAN
             self.radius = 1.0
         else:
-            if self.filter_type == OUTLIERS:                 # :125-134
-                _refuse("outliers")
             gd = gui.new_non_blocking_dialog(command, imp)   # :121
             remembered = LAST_RADIUS[self.filter_type]       # :122
             self.radius = 2 if remembered <= 0 else remembered
-            gd.add_numeric_field("Radius", self.radius, 1, 6, "pixels")      # :124
-            if self.filter_type == REMOVE_NAN:               # :135-136
-                gd.add_help(IJ.URL2 + "/docs/menus/process.html#nans")
+            if self.filter_type != OUTLIERS:                 # :123
+                gd.add_numeric_field("Radius", self.radius, 1, 6, "pixels")  # :124
+            if self.filter_type == OUTLIERS:                 # :125-134
+                gd.add_slider("Radius:", 0.5, 25, self.radius, 0.5)          # :127
+                max_value = LAST_THRESHOLD * 2               # :128
+                stats = imp.get_raw_statistics()             # :129
+                if stats.std_dev > max_value:                # :130
+                    max_value = stats.std_dev                # :131
+                gd.add_slider("Threshold:", 0, max_value, LAST_THRESHOLD)    # :132
+                gd.add_choice("Which outliers", list(OUTLIER_STRINGS),       # :133
+                              OUTLIER_STRINGS[LAST_WHICH_OUTLIERS])
+                gd.add_help(ij_module.URL2 + "/docs/menus/process.html#outliers")  # :134
+            elif self.filter_type == REMOVE_NAN:             # :135-136
+                gd.add_help(ij_module.URL2 + "/docs/menus/process.html#nans")
             elif self.filter_type == TOP_HAT:                # :137-139
                 gd.add_checkbox("Light Background", LAST_LIGHT_BACKGROUND)
                 gd.add_checkbox("Don't subtract (grayscale open)", LAST_DONT_SUBTRACT)
@@ -1312,8 +1334,13 @@ def _contains(outer, inner) -> bool:
 
 #: The ten rows, from `IJ_Props.txt`: `filters03`-`filters09` and `filters18` for the
 #: `Process ▸ Filters` seven, `noise05`-`noise07` for the `Process ▸ Noise` three.
-#: `Remove Outliers...` is not here — it is in `MENU_GAPS` below, and a label may be
-#: claimed by only one of the two (`executer._claim`).
+#:
+#: **`Remove Outliers...` joined at [#556](https://github.com/aseeber/PyFiji/issues/556)**
+#: and the module has had no `MENU_GAPS` since. It sat in that dict from
+#: [#328](https://github.com/aseeber/PyFiji/issues/328), under two different mechanism
+#: names, and a label may be claimed by only one of the two (`executer._claim`) — so the
+#: move is a deletion there and an insertion here, on one commit, and `BUILT_LABELS` picks
+#: it up for free because it is derived.
 MENU_ROWS = {
     "Mean...": "mean",                                       # IJ_Props.txt:326 filters04
     "Minimum...": "min",                                     # :327 filters05
@@ -1321,6 +1348,7 @@ MENU_ROWS = {
     "Variance...": "variance",                               # :330 filters08
     "Median...": "median",                                   # :325 filters03
     "Despeckle": "despeckle",                                # :251 noise05
+    "Remove Outliers...": "outliers",                        # :252 noise06
     "Remove NaNs...": "nan",                                 # :253 noise07
     "Top Hat...": "tophat",                                  # :331 filters09
     "Show Circular Masks...": "masks",                       # :340 filters18
@@ -1331,11 +1359,3 @@ MENU_COMMAND = RankFilters
 #: and not here classifies as `an unbuilt arm` and stays in the backlog
 #: (`command_survey.classify_row`), which is what this tuple is for.
 BUILT_LABELS = tuple(MENU_ROWS)
-
-#: `Process ▸ Noise ▸ Remove Outliers...`, and it is the only one. The mechanism is
-#: already in `command_survey.MECHANISM_NAMES` — `Process ▸ Math ▸ Gamma...` declared
-#: `GenericDialog.addSlider` for [#307](https://github.com/aseeber/PyFiji/issues/307) —
-#: so ten rows cost no new name at all.
-MENU_GAPS = {
-    "Remove Outliers...": NOT_TRANSCRIBED["outliers"],
-}

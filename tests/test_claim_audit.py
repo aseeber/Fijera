@@ -1559,9 +1559,24 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # and `FloatProcessor.process` and `ShortProcessor.process`, which
         # `image_math.NOT_TRANSCRIBED["gamma"]` names because `ImageProcessor.gamma` is
         # `process(GAMMA, value)` and those two arms are where the absence actually is.
-        "Float" + "Processor.process",
-        "Image" + "Statistics.getStatistics",
-        "Short" + "Processor.process",
+        #
+        # **ALL THREE LEFT TOGETHER AT
+        # [#556](https://github.com/aseeber/PyFiji/issues/556)**, which is this set's largest
+        # single departure and its first *group* one -- #352's was one entry. They left for
+        # the reason they arrived: they were the three names #545 wrote into two refusal
+        # sentences, and #556 built what both sentences were about, so the sentences went and
+        # the names went with them.
+        #
+        # **The round trip is eleven tickets and it is worth reading as one event.** This set
+        # held `ij.process.ImageStatistics` until #545 refuted it and swapped in three
+        # methods; #556 retired all three; and the *class* entry two shapes up never came
+        # back, because what was absent was never the class. So a granularity swap is not
+        # only a sharpening -- it is a bet that the finer names will be retired together, and
+        # here that bet paid: three names in, one commit, three names out, one commit.
+        #
+        # ~~"Float" + "Processor.process"~~
+        # ~~"Image" + "Statistics.getStatistics"~~
+        # ~~"Short" + "Processor.process"~~
         # **#392's one, and it is the sixth shape arriving from a sentence that was *narrowed*
         # rather than written.** `image_statistics.NOT_TRANSCRIBED["limit"]` used to say the
         # bit was clear in ij1's default word and stop; #392 built the one row that sets it,

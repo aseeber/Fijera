@@ -2149,6 +2149,50 @@ class ImagePlus:
         return image_statistics.get_statistics(               # :1158
             self.processor(), m_options, self.calibration, rect, mask)
 
+    def get_raw_statistics(self):
+        """`getRawStatistics()`, `:1111-1117` — **the same five statements as
+        `get_statistics`, minus two bits and a calibration.**
+
+        ij1 writes it as its own method rather than as a call into the one above, and the
+        diff is exactly three things:
+
+        * the option word is `AREA+MEAN+MODE+STD_DEV+MIN_MAX` (31) with **no `RECT`**, so
+          nothing asks for the bounding rectangle's own four numbers;
+        * the calibration is **`null`**, which is what *raw* means here — the histogram
+          and the mean come back in the processor's own units with no `cTable` applied;
+        * there is no `nBins` and so none of `:1139-1140`'s `convertToShort`, none of
+          `:1151`'s `setHistogramSize` and none of `:1153-1157`'s `GRAY16` range — the
+          three arms `get_statistics` names rather than builds are not in this method at
+          all.
+
+        The roi half is `get_statistics`' own, statement for statement: `isArea()` gates
+        the rectangle (`:1112-1113`), everything else is `resetRoi` (`:1114-1115`), and
+        `plugin_filter_runner.mask_of` is the other half of `ip.setRoi(roi)` — it gates on
+        `is_area()` too, so a line selection measures the whole plane here exactly as it
+        does there.
+
+        [#556](https://github.com/aseeber/PyFiji/issues/556) built it for its one caller
+        in this tree, `RankFilters.showDialog:129`, where `stats.stdDev` is the upper bound
+        of the *Threshold* slider. `#545` priced the whole of `Remove Outliers...` as
+        `GenericDialog.addSlider` and was wrong about this one clause; the mechanism
+        `ImagePlus.getRawStatistics` was split off for it and retires here.
+
+        **In ij1 this getter has callers all over `ij.plugin.filter` and here it has one.**
+        `mechanism_reach`'s `NARROW` note (`:2085-2086`) says so and uses it as that
+        tuple's control — the name is narrow in *this* tree and broad in ij1's, which is
+        the one direction a reach table keyed on the port cannot see.
+        """
+        from pyfiji.ij1 import image_statistics, plugin_filter_runner
+        from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, STD_DEV
+
+        roi2 = self.roi                                       # :1112
+        rect = None                                           # :1114-1115, resetRoi
+        if roi2 is not None and roi2.is_area():               # :1112-1113
+            rect = roi2.bounds_rect()
+        mask = plugin_filter_runner.mask_of(self)             # the other half of setRoi
+        return image_statistics.get_statistics(               # :1116
+            self.processor(), AREA + MEAN + MODE + STD_DEV + MIN_MAX, None, rect, mask)
+
     def bit_depth(self):
         """ImagePlus.getBitDepth, ImagePlus.java:1376-1396. 24 for RGB, not 32."""
         return BIT_DEPTH[self.image_type]

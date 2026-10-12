@@ -909,15 +909,24 @@ def test_add_takes_the_lut_path_on_a_byte_processor_and_not_on_a_short_one():
     # **`MULT` was the refused op here until #95 built it and twelve more arms had callers by
     # #307**, so the assertion has moved twice and stays on an arm that is still refused: what
     # it is for is that `process_table` answers for the arms with callers and refuses the rest
-    # by number, which is #87's caution. `GAMMA` is now refused because
-    # `Process ▸ Math ▸ Gamma...` waits on `ImageProcessor.gamma` -- it waited on
-    # `GenericDialog.addSlider` until #545 built that and found this behind it -- not
-    # because nobody has
-    # got to it — so the match is on the op number, which is what the refusal is keyed on and
-    # what does not move when the reason does. `test_image_math.py` owns the wider version
-    # over the whole sixteen.
-    with pytest.raises(NotTranscribed, match=r"op 7 \(:1028-1100\)"):
-        image_processor.process_table(image_processor.GAMMA, 2)
+    # by number, which is #87's caution. ~~`GAMMA` is now refused because
+    # `Process ▸ Math ▸ Gamma...` waits on `ImageProcessor.gamma`~~ -- it waited on
+    # `GenericDialog.addSlider` until #545 built that and found this behind it, and
+    # [#556](https://github.com/aseeber/PyFiji/issues/556) built that too, so **it has moved
+    # a third time**.
+    #
+    # `FILL` is where it lands and it is the last place it can: `ABS` reaches no arm at all
+    # (`ImageProcessor.abs()` is an empty body), so the only op this table declines for #87's
+    # own reason -- *a table nothing drives is a constant no reference can check* -- is op 1.
+    # A probe that has had to move three times has one move left, and the next one is the
+    # end of this assertion rather than a fourth op.
+    with pytest.raises(NotTranscribed, match=r"op 1 \(:1028-1100\)"):
+        image_processor.process_table(image_processor.FILL, 2)
+    assert image_processor.FILL == 1
+    # And the arm that used to be probed here now answers, which is the half that says the
+    # move was a landing rather than a re-aim: `gamma(2)` squares the normalised byte.
+    assert image_processor.process_table(image_processor.GAMMA, 2)[255] == 255
+    assert image_processor.process_table(image_processor.GAMMA, 2)[0] == 0
     assert image_processor.GAMMA == 7
 
 
