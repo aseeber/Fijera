@@ -17,9 +17,16 @@ because what the four rows have in common is not a class.
 | `Macro... ` | `ij.plugin.BatchProcessor` | `batch03` | `gd.addPanel(p)`, `BatchProcessor.java:282` | `GenericDialog.addPanel` ([#536](https://github.com/aseeber/PyFiji/issues/536); `ij.gui.NonBlockingGenericDialog` at `:124` until then, and **paid**: that factory is built, so the row walks one statement further) |
 | `Virtual Stack...` | `ij.plugin.BatchProcessor` | `batch04` | the same method, at `:291` — `addPanels:276` sends this row past the first panel | the same name |
 
+**As of [#561](https://github.com/aseeber/PyFiji/issues/561) the table above is history.**
+`Measure...` and `Convert...` **run**; `Macro... ` and `Virtual Stack...` stop at
+`BatchProcessor.java:134`'s `gd.addTextAreas` under `GenericDialog.addTextAreas`, which is
+one mechanism for two rows where #340's reading was *no two of the four stop at the same
+statement*. It is kept as written because every row of it was true when it was taken and §8
+is where the four-ticket sequence is read.
+
 Read the figures off `tools/command_survey.py --pane mechanism`; the table above is what each
-row's own module declares, and `tests/test_batch_rows.py` derives the tally from the registry
-rather than from this file.
+row's own module declared at #340, and `tests/test_batch_rows.py` derives the live tally from
+the registry rather than from this file.
 
 ## 1. Four rows, and the label keys are `IJ_Props.txt`'s own spelling
 
@@ -74,11 +81,23 @@ its three siblings'. The throw is not this class's either — `IJ.java:1909` is
 **What is behind that chooser is shallower than the class list suggests**, and it is worth
 saying so because it would otherwise read as a deep row: of the four calls in the loop,
 `Analyzer.setMeasurement(LABELS, true)` (`:16`) is `analyzer.set_measurement` and
-`IJ.openImage(path)` (`:22`) is `opener.open_image`. What is not here is `IJ.run(imp,
-"Measure", "")` at `:25` — which is the `Analyze ▸ Measure` row, refusing on
-`ResultsTable.setDefaultHeadings` since
-[#327](https://github.com/aseeber/PyFiji/issues/327). That is two statements below the
-chooser on a path no click reaches, so it is not this row's mechanism.
+`IJ.openImage(path)` (`:22`) is `IJ.open_image`. What is not here is `IJ.run(imp, "Measure",
+"")` at `:25` — the three-argument static, which this port has no door for at all.
+~~*"That is two statements below the chooser on a path no click reaches, so it is not this
+row's mechanism."*~~ — **[#561](https://github.com/aseeber/PyFiji/issues/561) built the
+chooser and a click reaches it now**, so it is this row's one exposed arm rather than
+something behind a wall. `batch_measure.MEASURE_ABSENT` is the declaration and
+`tools/silent_arms.py`'s `ROW_EXPOSURE` is what counts it; it is deliberately **not** a
+`MECHANISM_GAPS` entry, because the row runs and a queue name with no refusing row behind it
+is dead vocabulary.
+
+**And a second arm went with it, one the chooser's landing could not have predicted.** `:28`
+logs for any entry `openImage` returns null for, which in ij1 is every unreadable file and
+every subdirectory. `ij1/opener.py` transcribes five of `Opener.openImage`'s twenty types
+(`Opener.java:333-386`) and **raises** for the rest, so `NULL_IMAGE_LOG_PREFIX` is a string
+nothing in this port can produce: a folder with one `.txt` in it gives ij1 a log line and
+gives this row an `opener.NotTranscribed`. That absence belongs to `ij1/opener.py` and not to
+this row, and `tests/test_batch_rows.py` §8 drives it so it is measured rather than described.
 
 ## 3. `Convert...`: the dialog is the gap, and the four errors behind it are not
 
@@ -218,7 +237,9 @@ Both of these arms are transcribed in `batch_processor.BatchProcessor.process`, 
 
 `destination_check.py 340` is green: four rows owned, **four discharged, none of them by
 running**. Whether any earlier ticket posted that split is not claimed here — nothing derives
-it — but the split is what makes the next paragraph's count sit still.
+it — but the split is what makes the next paragraph's count sit still. (**Two of the four run
+as of [#561](https://github.com/aseeber/PyFiji/issues/561)**, which is four tickets and 221
+issue numbers after the split was recorded as *none of them*.)
 
 `tests/test_menus.py`'s `BACKLOG_ROWS` does not move at all — 250 before and 250 after —
 because a `NeedsMechanism` row stays in the backlog by
@@ -236,6 +257,14 @@ they disagree.
 `BACKLOG_GROUPS` does not move either: `Process > Batch @ invariant` still keys a group,
 because all four of its rows are still waiting. A group empties when nothing in it is unbuilt
 *or* waiting.
+
+**Both paragraphs are #340's reading and both held until
+[#561](https://github.com/aseeber/PyFiji/issues/561)**, which built the chooser: `BACKLOG_ROWS`
+97 → 95 by the two rows that run, and `BACKLOG_GROUPS` **still** at 34, because the two rows
+that re-filed onto `GenericDialog.addTextAreas` keep this submenu's key occupied. So the
+group-emptying rule above is what a *partial* landing tests, and this is the first time it has
+been tested by rows the same ticket moved: a re-file is invisible to the backlog query, which
+is exactly why the count of groups can sit still while the count of rows falls by two.
 
 Two new names in `command_survey.MECHANISM_NAMES`, taking it from 29 to 31, and two new nodes
 in `mechanism_reach.SITES`. **`GenericDialog.addPanel` was a sentence in this tree long before
@@ -275,9 +304,10 @@ by writing a row that calls the thing.
 * ~~**`ij.gui.NonBlockingGenericDialog` and `GenericDialog.addPanel` are both queued and
   neither makes a row run on its own.**~~ The first was paid at
   [#536](https://github.com/aseeber/PyFiji/issues/536) and the sentence held exactly: both
-  rows now want `GenericDialog.addPanel`, and `Convert...` wants a third after it —
-  `GenericDialog.setOKLabel`, which `gel_analyzer.py:283` has carried as an internal absence
-  since #290 — and then `addTextAreas`, `getNextText` and `getTextArea1` for the macro editor.
+  rows wanted the panel next, and `Convert...` a third thing after it —
+  `GenericDialog.setOKLabel`, which `gel_analyzer.py:283` carried as an internal absence
+  from #290 to #561 — and then `addTextAreas`, `getNextText` and `getTextArea1` for the
+  macro editor.
   #324's *"this entry's row will not run the day this mechanism lands"* was true of all three
   names here, and **has now been watched coming true** on one of them rather than only
   predicted: a mechanism can be paid in full and move the queue by zero.
@@ -298,6 +328,25 @@ by writing a row that calls the thing.
   reaches first, and three guesses in a row were one call too shallow.** The sentence that
   survived all of it is `ij1/batch_processor.py`'s *"the first widget of the first panel"*,
   written at #536 — which named a position rather than a class and so could not go stale.
+
+  **And the fourth guess was right.** [#561](https://github.com/aseeber/PyFiji/issues/561)
+  built `ij.io.DirectoryChooser`, and this time the rows moved: `Measure...` and `Convert...`
+  **run**, and `Macro... ` and `Virtual Stack...` walked nine statements further to
+  `BatchProcessor.java:134`'s `gd.addTextAreas` — a name `Convolve...` and `Calibrate...`
+  were already paying. So the submenu that converged on a mechanism of its own has left it
+  entirely: two rows out of the queue and two onto somebody else's entry, and the vocabulary
+  over it has gone three, two, one, **zero**.
+
+  What the three wrong guesses have in common, read backwards, is that each named a
+  *container* and the thing that was missing was a *binding* — `addPanel` is a panel,
+  `Cell.action` is a listener, and the chooser is what the listener calls. The fourth guess
+  was the first that named something with no object inside it to be mistaken for the work.
+  ~~*"this submenu is now four rows on one mechanism"*~~ ends here.
+
+  `GenericDialog.setOKLabel` was the one statement nobody had counted — the clause above says
+  `Convert...` *"wants a third after it"* and it was right. It is a single assignment
+  (`GenericDialog.java:1101-1103`), built by #561, and it would have left the row dead if the
+  ticket had stopped at the chooser.
 * **`IJ.saveAs(ImagePlus,String,String)`** is `batch_converter.CONVERSION_ABSENT` — the write
   at the end of the conversion loop (`:91`). `ij1/file_saver.py` saves a TIFF and
   `ij1/writer.py` is `ij.plugin.filter.Writer`; the static that dispatches eleven format names

@@ -743,6 +743,22 @@ def test_a_built_row_refusing_on_something_elses_behalf_names_the_gap(tmp_path):
     found at random because it is the specimen least likely to be paid by accident: an
     unrecognised title cannot become recognised, so this fixture breaks only when somebody
     builds the chooser, which is a ticket rather than a side effect.
+
+    **[#561](https://github.com/aseeber/PyFiji/issues/561) is that ticket, and the paragraph
+    above is the only prediction in this file that has been watched coming true.** The row
+    still refuses and the sentence is a different one: `IJ.getDirectory`'s `else` is built, so
+    what a plugin now reaches is `DirectoryChooser._choose`'s **seam** refusal — *no dialog
+    installed* — which is a shortfall of `ui/` rather than of the transcription.
+
+    **That makes the specimen sharper and more dangerous at once, and the second assertion is
+    the price.** Sharper, because a seam refusal is the most honest thing a hosted plugin can
+    meet under ADR 0020: the function exists, the application has not supplied its window.
+    Dangerous, because the seam is a *process-wide* slot and `ui/directory_chooser.install`
+    fills it — so a leaked listener would make this test open a **real folder chooser** on
+    somebody's screen and wait for a person. `tests/conftest.py`'s
+    `_no_leaked_file_chooser_door` is what clears it, and the assertion below turns a
+    regression there into a failed test instead of a hung suite, which is the thirty-fifth
+    caution's whole point.
     """
     _install(tmp_path, {
         "plugins/needy/pyfiji.config": 'Plugins>Needy, "Needy Row", m.C\n',
@@ -753,12 +769,18 @@ def test_a_built_row_refusing_on_something_elses_behalf_names_the_gap(tmp_path):
                 def run(self, arg):
                     ij.get_directory("Scratch Folder")
             """})
+    from pyfiji.ij1 import directory_chooser
+
+    assert directory_chooser.show_listener is None, (
+        "a leaked chooser door would put a real QFileDialog on screen here and wait for a "
+        "person — conftest._no_leaked_file_chooser_door is what keeps this a test")
     IJ.logs.clear()
     IJ.statuses.clear()
     executer.Executer("Needy Row")._run_reporting()
     status = IJ.statuses[-1]
     assert status.startswith(
-        "Needy Row: IJ.getDirectory('Scratch Folder') matches none"), status
+        "Needy Row: DirectoryChooser('Scratch Folder') reached the chooser"), status
+    assert "ui/directory_chooser.install" in status
     assert "DirectoryChooser" in status
     assert "Not built yet" not in status, "the row is built; only the gap is not"
     assert any("Needy Row" in line and "reached" in line for line in IJ.logs), IJ.logs

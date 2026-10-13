@@ -870,7 +870,17 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # one-of-four -- and #545's bound has its widest gap here, three labels whose real
     # obstacle was one call below the name rather than one ticket later. Still none of them
     # this row's, for the fourteenth time.
-    assert len(cs.MECHANISM_NAMES) == 28
+    # **27 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, the ninth entry and
+    # the first **two-of-four**: `ij.io.DirectoryChooser` paid in full with two labels
+    # leaving and two re-filing onto `GenericDialog.addTextAreas`. The little table now reads
+    # none, two-of-two, one-of-one, one-of-one, three-of-five, one-of-one, two-of-two,
+    # one-of-four, two-of-four — and the last two entries are the **same submenu twice**,
+    # each time with the obstacle one call below the name the ticket before it had used. So
+    # #545's bound has a second shape beside *exact eventually*: a name can be wrong about
+    # the same rows twice running, and each correction moves the wall by exactly the
+    # statement the previous one was wrong about. Still none of them this row's, for the
+    # fifteenth time.
+    assert len(cs.MECHANISM_NAMES) == 27
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

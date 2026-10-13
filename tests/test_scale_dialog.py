@@ -158,37 +158,51 @@ def test_the_mechanism_left_the_vocabulary_and_the_site_table_together():
     assert "GenericDialog.addPanel" not in dict(cs.MECHANISM_NAMES)
 
 
-def test_the_other_three_labels_re_filed_rather_than_ran():
-    """Every label the mechanism gated, accounted for — the ticket's second criterion.
+def test_the_other_three_labels_re_filed_and_then_two_of_them_ran():
+    """Every label the mechanism gated, accounted for — the ticket's second criterion, and
+    the three labels followed for one more ticket than #553 could.
 
-    Derived from the live refusal table rather than listed, so a sentence that drifts off
-    `ij.io.DirectoryChooser` fails here and not in a document nobody re-reads. The entry
-    goes **1 -> 4**, which makes three of `Process ▸ Batch`'s four rows one mechanism where
-    #340 found four rows and three mechanisms.
+    ~~*"The entry goes 1 -> 4, which makes three of `Process ▸ Batch`'s four rows one
+    mechanism"*~~ — [#561](https://github.com/aseeber/PyFiji/issues/561) built
+    `ij.io.DirectoryChooser` and the entry is gone: `Convert...` runs beside `Measure...`,
+    and `Macro... ` and `Virtual Stack...` moved on again to
+    `GenericDialog.addTextAreas`. So all four of `addPanel`'s re-filed labels have now left
+    the name they were re-filed onto, two by running and two by re-filing a second time, and
+    **not one of them ever refused on `addPanel` again**.
+
+    Derived from the live refusal table rather than listed, which is why this assertion could
+    be rewritten rather than deleted.
     """
     live = cs.live_refusals()
     assert LABEL not in live
+    assert "Convert..." not in live
     named = {label: cs.mechanism_named(s) for label, s in live.items()}
-    for label in ("Convert...", "Macro... ", "Virtual Stack..."):
-        assert named[label] == "ij.io.DirectoryChooser", label
-    assert sum(1 for n in named.values() if n == "ij.io.DirectoryChooser") == 4
+    for label in ("Macro... ", "Virtual Stack..."):
+        assert named[label] == "GenericDialog.addTextAreas", label
+    assert "ij.io.DirectoryChooser" not in set(named.values())
     assert "GenericDialog.addPanel" not in set(named.values())
 
 
-def test_the_two_batch_modules_refuse_at_the_button_and_not_at_the_panel():
-    """The rule that keeps the three honest: a `Button` cell carries its listener, so a
+def test_a_button_cell_still_may_not_be_built_without_its_listener():
+    """The rule that kept the three honest: a `Button` cell carries its listener, so a
     caller whose listener has no door may not build the button.
 
-    Asserted on the constructor rather than on the two modules' prose, because the prose is
-    what goes stale. `new_button` is the guard and this is the only place in the tree that
-    can fire it.
+    ~~*"`new_button` is the guard and this is the only place in the tree that can fire
+    it"*~~ — still true of the guard, and the two modules that used to demonstrate it by
+    **refusing** now demonstrate it by **passing**:
+    [#561](https://github.com/aseeber/PyFiji/issues/561) gave both listeners a door, so
+    `add_panels` builds four buttons and four fields instead of raising. The constructor's
+    own `ValueError` is what is asserted, because that is the part that did not move.
     """
     with pytest.raises(ValueError) as caught:
         generic_dialog.new_button("Input...", None)
     assert "Cell.action" in str(caught.value)
     for module in (batch_converter.BatchConverter(), batch_processor.BatchProcessor()):
-        with pytest.raises(NotTranscribed):
-            module.add_panels(generic_dialog.GenericDialog("x"))
+        gd = generic_dialog.GenericDialog("x")
+        module.add_panels(gd)
+        buttons = [child for cell in gd.cells for child in cell.children
+                   if child.kind == "Button"]
+        assert buttons and all(b.action is not None for b in buttons)
 
 
 # ===========================================================================

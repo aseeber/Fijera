@@ -468,13 +468,21 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # every label on `ij.plugin.frame.ContrastAdjuster` left together, because there was
     # only ever one window behind them. So the queue falls by three and the vocabulary by
     # none, since `a non-image top-level window` keeps thirteen other labels.
-    assert len(live) == 56, (
+    # **56 -> 54 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, the eleventh
+    # arrangement and the first that is **both kinds at once at the same size**: four gated,
+    # two paid, and the other two became another entry's labels. #553 was one-of-four with
+    # three re-filing and #556 was two-of-two with none; this is two and two, which is the
+    # only split that lets the queue's fall be read as *exactly the rows that ran* and the
+    # vocabulary's fall be read as *exactly the entry that was paid* without either number
+    # standing in for the other.
+    assert len(live) == 54, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
         "61 after #556's two of two; 60 after #553's one of four; "
-        "57 after #554's three of three")
-    assert len(cs.MECHANISM_NAMES) == 28, (
+        "57 after #554's three of three; 56 after #555's one of one; "
+        "54 after #561's two of four")
+    assert len(cs.MECHANISM_NAMES) == 27, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -485,7 +493,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "31 after #546 (one retired, none declared, its one label freed), 29 after "
         "#556 (TWO retired, none declared, both labels freed -- and they are #545's two), "
         "and 28 after #553 (one retired, none declared, ONE of its four labels freed and "
-        "the other three re-filed onto a name already here)")
+        "the other three re-filed onto a name already here), and 27 after #561 (one "
+        "retired, none declared, TWO of its four labels freed and the other two re-filed "
+        "onto a name already here -- which took that name from two labels to FOUR, the "
+        "first time a retirement has left a survivor larger than the retired entry was)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

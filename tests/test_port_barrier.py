@@ -284,20 +284,35 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     named by an interpolation is invisible to this reading by construction, and its own
     docstring says as much.
 
-    So `mechanisms_behind` answers `IJ.getDirectory's unbuilt arms` for every one of the ten:
-    a mechanism reached transitively, true, and nothing to do with the encoder the arm is
-    actually short of. Asserted in that shape rather than dropped, because a reading that is
-    *blind* in a known way is worth pinning as blind — and because the fix, if anybody wants
-    it, is to give the ten arms their own `raise` again, which is the consolidation
-    [#449](https://github.com/aseeber/PyFiji/issues/449) made on purpose.
+    ~~*"So `mechanisms_behind` answers `IJ.getDirectory's unbuilt arms` for every one of the
+    ten"*~~ — it answered **`ij.io.DirectoryChooser`** by the time that sentence was last
+    true, and as of [#561](https://github.com/aseeber/PyFiji/issues/561) it answers
+    **nothing at all**.
+
+    **The blindness went from partial to total and the cause is a literal disappearing.** The
+    one mechanism this reading could see behind the witness was spelled in
+    `ij.get_directory`'s `else`-arm `raise`, as a plain string; #561 built that arm, and the
+    refusals now reachable from `FileSaver.saveAsRaw` are of exactly the two kinds
+    `_refusal_raises` cannot read — **seam** refusals, which name an installer
+    (`ui/save_dialog.install`, `ui/directory_chooser.install`) and no mechanism, and
+    **interpolated** ones, where `DirectoryChooser._get_directory_using_file_dialog` reads
+    out as the literal `"PyFiji has no  yet"` with its constant gone.
+
+    So the witness still denies the barrier — `barrier()` is asserted and is what
+    `mechanism_reach.SEALED_KEEPS` depends on — and the *second* reading has nothing to say
+    about why. That is pinned as an empty set rather than dropped, for the reason the
+    paragraph above gives: a reading that is blind in a known way is worth pinning as blind,
+    and this one is now blind for two separable reasons instead of one. Either fix would move
+    it: give the ten format arms their own `raise` (the consolidation
+    [#449](https://github.com/aseeber/PyFiji/issues/449) made on purpose), or spell
+    `MAC_FILE_DIALOG_ABSENT` inside its `raise` instead of behind an f-string.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
     behind = pb.mechanisms_behind(cls, method)
-    assert behind, "the barrier is denied for the refusal reason, so something must be behind it"
-    assert "ij.io." + "ImageWriter" not in behind, (
-        "if this starts passing, _refuse_format has begun naming its encoder in a literal "
-        "and this reading has stopped being blind — read the docstring before repinning")
+    assert behind == set(), (
+        "a refusal behind this witness has begun naming a mechanism in a literal, so this "
+        "reading has stopped being blind — read the docstring before repinning")
 
 
 # ---------------------------------------------- 3. the third answer, counted rather than silent

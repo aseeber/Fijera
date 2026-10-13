@@ -1231,7 +1231,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # arms where a reader would otherwise look for it. A class whose every action records is
     # a class whose port names the absence more than once, so the numerator tracks ij1's
     # `Recorder` density rather than the landing's size.
-    assert (recorder_hits, total) == (69, 276)
+    # **(69, 276) -> (70, 278) with [#561](https://github.com/aseeber/PyFiji/issues/561)**,
+    # and it is the first landing to move the numerator from an `ij1/` file in four — which
+    # is the entry above's shape read from the other end. `DirectoryChooser.java` has
+    # **one** `Recorder` call site (`:122`'s `Recorder.recordPath(title, directory)`) against
+    # `ThresholdAdjuster`'s six and `ContrastAdjuster`'s eight, and `ij1/directory_chooser.py`
+    # names it anyway, in `RECORDER_ABSENT` — because it is the statement that *writes* the
+    # key the class's own macro arm reads back at `:22-24`, so a reader following that arm
+    # arrives at an absence or at nothing.
+    #
+    # So the numerator does **not** only track ij1's `Recorder` density: a single call site
+    # earns a sentence when it closes a loop inside the same class. `total` 276 -> 278 is the
+    # fifth consecutive denominator arrival and the first **pair**, one `ij1/` file and one
+    # `ui/` file, which is ADR 0009's two-file shape arriving in this census too.
+    assert (recorder_hits, total) == (70, 278)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1375,7 +1388,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # combinations, and the arm it guards is the only statement under it that refuses — so the
     # module names the interpreter while having transcribed everything about the decision to
     # invoke it.
-    assert interpreter_hits == 43
+    # **43 -> 44 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, from
+    # `ij1/batch_processor.py`'s `PROCESSING_ABSENT`, which names `ij.macro.Interpreter` as
+    # the engine `processFolder` and `processVirtualStack` run over each image. That absence
+    # is **not new work** — the class has always stopped before the batch — but it had no
+    # sentence of its own until the row's refusal moved out of `MENU_GAPS` and the loop's gap
+    # needed naming separately. A numerator can rise because a wall moved and the thing
+    # behind it finally had to be written down.
+    assert interpreter_hits == 44
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1623,7 +1643,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `ThresholdAdjuster.java` has six `Recorder` brackets and this port names two of them --
     # `autoSetLevels`' and `runThresholdCommand`'s -- because those are the two whose
     # *absence* a reader of the running row would otherwise go looking for.
-    assert (before, before_interp) == (59, 38)
+    # **(59, 38) -> (60, 39) with [#561](https://github.com/aseeber/PyFiji/issues/561)**, and
+    # this is the first landing in five to move **both** halves — which is the entry above's
+    # reading breaking, in the direction it could not predict. Three window landings in a row
+    # named `Recorder` and asked the interpreter nothing; this one is not a window class at
+    # all. `ij1/directory_chooser.py` names `Recorder.recordPath` (one call site, and the one
+    # that closes the class's own macro loop) and `ij1/batch_processor.py` names
+    # `ij.macro.Interpreter` in `PROCESSING_ABSENT`, which the row's refusal used to stand in
+    # front of. So the pair moves together when a landing frees a row whose *tail* then needs
+    # a sentence, where a window landing moves one half by construction.
+    assert (before, before_interp) == (60, 39)
     assert recorder_hits > interpreter_hits
 
 

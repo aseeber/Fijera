@@ -704,16 +704,30 @@ MECHANISM_NAMES = (
     # the demuxer"* — was right about the statement and wrong about the arm, and nothing
     # short of running it could have said so.
     ("the toolbar's macro-tool slots", r"macro-tool slots"),
-    # ---- the three #500 declared ----
+    # ---- the three #500 declared, of which two remain ----
     #
-    # Each is spelled for **what the row waits on** (#290), and each is one label today.
+    # Each is spelled for **what the row waits on** (#290).
     #
-    # `ij.io.DirectoryChooser` is a class PyFiji has no line of, so it is spelled as one,
-    # which is the nine encoders' shape below. It is the one arm of `IJ.getDirectory` that
-    # is a *dialog* rather than a path expression — `ij1/batch_measure.py` carries the
-    # argument for why `ui/generic_dialog._browse`'s `QFileDialog.getExistingDirectory`
-    # does not already discharge it.
-    ("ij.io.DirectoryChooser", r"ij\.io\.DirectoryChooser"),
+    # **`ij.io.DirectoryChooser` was here from #500 to
+    # [#561](https://github.com/aseeber/PyFiji/issues/561), and it is the ninth entry retired
+    # for being paid in full — on four labels, of which two run and two moved.** The entry
+    # grew rather than shrank while it stood: one label at #500, four after #553 re-filed
+    # `Convert...`, `Macro... ` and `Virtual Stack...` onto it off `GenericDialog.addPanel`.
+    # `ij.io.SaveDialog`'s tombstone below is the precedent for the *all eighteen at once*
+    # shape and this is its opposite: **a chooser can be built once and still not free every
+    # row that names it**, because three of these four reach it through a dialog with other
+    # walls in it.
+    #
+    # Where the four went: `Measure...` and `Convert...` run, and `Macro... ` and
+    # `Virtual Stack...` moved to `GenericDialog.addTextAreas` below, which they reach nine
+    # statements past the chooser's Button (`BatchProcessor.java:134`). So this entry's
+    # departure *grew* another entry from 2 labels to 4 — the first time in this table that
+    # retiring a name has made a surviving one bigger, where #482's eighteen went to nine
+    # names that were mostly new.
+    #
+    # `mechanism_reach.SITES`' node goes with it in the same commit, which is what that
+    # tool's `vocabulary` clause asks for in both directions.
+    #
     # `the JVM's own property table` is neither a class nor a method: it is
     # `System.getProperties()`, and `ij1/system_properties.py` is the ruling that says why
     # a hand-chosen counterpart table cannot stand in for it. `GridBagLayout's

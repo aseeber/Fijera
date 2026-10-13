@@ -80,17 +80,21 @@ refuses, however much of its arm is transcribed. All seven complete.
            Label Peaks               the same guard again, :79 not claiming the argument
            Re-plot Lanes             NO_REPLOT_DATA_NOTICE at :95, then :96's return
 
-**Five of `NOT_TRANSCRIBED`'s six arms still refuse and no row reaches one.** `draw` wants the
-drawing context; `plot` and `replot` want `plotLanes`; `percent` and `label` want a
+**All five of `NOT_TRANSCRIBED`'s remaining arms refuse and no row reaches one.** `draw` wants
+the drawing context; `plot` and `replot` want `plotLanes`; `percent` and `label` want a
 `plotsCanvas` only `plotLanes` assigns. They are raised at the argument they claim rather than
 at the row, which is what makes this class a `silent_arms` subject rather than a
 `command_survey` one — and the two instruments disagreeing about it is the whole of what #509
 found here.
 
-The sixth, `ok-label`, is the one a row **does** reach: `Select First Lane` raises it on a
-selection more than twice as wide as it is tall, which is `GenericDialog.setOKLabel` and not
-a message box at all. It was in `BUILT_LABELS`' *"carry a refusal inside them and are still
-built"* clause before this ticket and is still the clearest example of it.
+~~*"The sixth, `ok-label`, is the one a row **does** reach"*~~ — **it is gone, paid by a
+ticket in another menu.** [#561](https://github.com/aseeber/PyFiji/issues/561) built
+`GenericDialog.setOKLabel` (one assignment, `GenericDialog.java:1101-1103`) so that
+`Process ▸ Batch ▸ Convert...` could put *Convert* on its OK button, and `selectFirstLane`'s
+confirmation at `:180-185` is transcribed whole with it. The entry was the clearest example
+this tree had of `BUILT_LABELS`' *"carry a refusal inside them and are still built"* clause,
+and what retired it is the shape #549 named from the other side: a refusal whose stated
+obstacle is one statement is a refusal somebody else's ticket will pay without noticing.
 
 **`Label Peaks` names two mechanisms and matches on the first**, which is a choice rather than
 a shortening. What it actually reads is a counter `PlotsCanvas.mousePressed` writes
@@ -338,8 +342,16 @@ NOT_TRANSCRIBED = {
                 "gives (GelAnalyzer.java:621-639)"),
     "draw": ("an ImageProcessor drawing context — drawRect, drawString and setFont on a "
              "duplicated processor (GelAnalyzer.java:419-446)"),
-    "ok-label": ("GenericDialog.setOKLabel, for the \"Yes\" button on the "
-                 "are-the-lanes-horizontal confirmation (GelAnalyzer.java:182)"),
+    # ~~`"ok-label"`~~ — **struck by [#561](https://github.com/aseeber/PyFiji/issues/561)**,
+    # which built `GenericDialog.setOKLabel` for another menu's row. It read:
+    #
+    #     "GenericDialog.setOKLabel, for the \"Yes\" button on the
+    #      are-the-lanes-horizontal confirmation (GelAnalyzer.java:182)"
+    #
+    # and it was the one key of the six a row could reach. Deleted rather than kept, for
+    # `tests/test_command_registry.py`'s dead-vocabulary rule read one level down: a key in
+    # this dict that nothing raises is a sentence `tools/claim_audit.py` would keep auditing
+    # against a tree that no longer contradicts it.
 }
 
 
@@ -582,11 +594,18 @@ class GelAnalyzer:
         confirmation dialog is never reached. A 33x16 selection reaches it and a 31x16 one
         does not — the boundary is at exactly 2, not at 2.0.
 
-        That confirmation is the one thing in this arm PyFiji cannot draw, and it is not
-        the dialog: it is `gd.setOKLabel("Yes")` (`:182`), which `GenericDialog` here has
-        no setter for. Refused **inside a working row**, which is
-        `simple_commands.SimpleCommands.reset_clipboard`'s shape — the row is in
-        `BUILT_LABELS` because a click on the arm the reference measured runs.
+        ~~*"That confirmation is the one thing in this arm PyFiji cannot draw, and it is not
+        the dialog: it is `gd.setOKLabel("Yes")` (`:182`), which `GenericDialog` here has no
+        setter for."*~~ — **[#561](https://github.com/aseeber/PyFiji/issues/561) built the
+        setter**, for `Process ▸ Batch ▸ Convert...`'s *Convert* button, and this arm is five
+        statements where it was three and a raise. The row was in `BUILT_LABELS` throughout,
+        because a click on the arm the reference measured runs either way; what changes is
+        that a 33x16 selection now gets the confirmation ij1 shows instead of a traceback.
+
+        **`showLaneDialog` is a one-shot and `:185` is where it is spent** (`:150`, a static
+        initialised true). So the second wide selection of a session skips the dialog
+        entirely, and a cancel at `:184` returns **without** clearing it — the clear is after
+        the return, so a user who cancels is asked again and one who confirms is not.
         """
         global is_vertical, show_lane_dialog, first_rect, n_lanes, save_n_lanes
         global gel, save_id, overlay
@@ -596,8 +615,11 @@ class GelAnalyzer:
             if show_lane_dialog:                                       # :173
                 gd = generic_dialog.GenericDialog("Gel Analyzer")      # :180
                 gd.add_message(HORIZONTAL_LANES_MESSAGE)               # :181
-                _refuse("ok-label")                                    # :182
-                # `:183-185` — showDialog, the cancel return, and the one-shot clear.
+                gd.set_ok_label("Yes")                                 # :182
+                gd.show_dialog()                                       # :183
+                if gd.was_canceled():                                  # :184
+                    return
+                show_lane_dialog = False                               # :185
             is_vertical = False                                        # :187
         else:
             is_vertical = True                                         # :189

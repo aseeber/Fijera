@@ -83,7 +83,11 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
-from pyfiji.ij1.batch_converter import is_directory
+from pyfiji.ij1 import generic_dialog, gui
+from pyfiji.ij1.batch_converter import (
+    FOLDER_FIELD_COLUMNS, INPUT_LABEL, INPUT_WORD, OUTPUT_LABEL, OUTPUT_WORD, PANEL_HGAP,
+    is_directory)
+from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FILE_SEPARATOR, IJ, get_directory
 from pyfiji.ij1.results_table import open_as_string
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -135,59 +139,77 @@ ERROR_PREFIX = "Error: "
 #: `arg` for the second of the two rows, `IJ_Props.txt`'s `batch04`. The first carries none.
 STACK_ARG = "stack"
 
-#: The mechanism both rows wait on, as two sentences, because they reach it for two different
-#: images: `Macro... ` has whatever is in front and `Virtual Stack...` has the stack its own
-#: guard checked. One `MECHANISM_NAMES` entry matches each, which is
-#: `tests/test_command_registry.py`'s disjointness rule; the reading about the widgets behind
-#: it is in this module's docstring and never inside the refusal.
+#: ~~`_FACTORY` and `NOT_TRANSCRIBED_SENTENCES`~~ — **two per-label sentences from #340 to
+#: [#561](https://github.com/aseeber/PyFiji/issues/561), and one shared object after it.**
+#: The #553 spelling read:
 #:
-#: **Re-aimed by [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built the
-#: container. `_FACTORY` read:
+#:     "ij.io.DirectoryChooser, which the Buttons of this dialog's panels open:
+#:      BatchProcessor.addPanels builds Input... and Output... with addActionListener(this)
+#:      at :278 and :287 ... addPanels stops at the Button"
 #:
-#:     "GenericDialog.addPanel, which BatchProcessor.addPanels calls twice (:282, :291) to
-#:      put a java.awt.Panel of a Button and a 45-column TextField into the Batch Process
-#:      dialog -- showDialog reaches it as its third statement (:125), one past the dialog
-#:      that statement builds, so what stops this row is the first widget of the first panel
-#:      and not the object either panel goes into; addButtons (:306) is a third call of the
-#:      same method and this module's docstring lists what is further down than a refusal
-#:      may be placed"
+#: with a per-label tail: `Macro... ` typed its folder into the first panel's field and
+#: `Virtual Stack...` skipped that panel entirely, because `addPanels:276` tests
+#: `virtualStack==null`. **That distinction was real and it is gone**, which is this ticket's
+#: sharpest bookkeeping result: the two rows differed only while the wall stood *inside* the
+#: conditional, and `:134`'s `gd.addTextAreas` is nine statements past the last line
+#: `virtualStack` decides. So the re-file collapses two sentences into one object — the first
+#: time in this tree a label pair has *converged* rather than split — and
+#: `tests/test_non_blocking_generic_dialog.py` asserts the convergence where it used to
+#: assert the difference.
 #:
-#: Its last clause is the one that survives and the one that was already right: *the first
-#: widget of the first panel*. What it named was the method the panel goes into, and what
-#: stops the widget is `:278`/`:287`'s `addActionListener(this)` and the chooser
-#: `actionPerformed:372` opens. Both rows therefore re-file on `ij.io.DirectoryChooser`
-#: beside `Convert...` and `Measure...` — **three of this submenu's four rows on one
-#: mechanism**, where #340 found four rows and three mechanisms and said *"no two of them
-#: stop at the same statement"*. They still do not; they stop at three depths on one class.
-_FACTORY = (
-    "ij.io.DirectoryChooser, which the Buttons of this dialog's panels open: "
-    "BatchProcessor.addPanels builds Input... and Output... with addActionListener(this) at "
-    ":278 and :287, and actionPerformed:372 and :376 are IJ.getDirectory(\"Input Folder\") "
-    "and IJ.getDirectory(\"Output Folder\") -- titles outside IJ.java:1867-1903's fourteen, "
-    "so the chooser arm, which ij1/batch_measure.py prices as a ticket's worth of decisions "
-    "rather than a 133-line class. A Button cell in this port carries its listener "
-    "(generic_dialog.Cell.action) and one built without it would draw and do nothing, so "
-    "addPanels stops at the Button; addButtons (:294-307) builds three more on the same "
-    "rule and this module's docstring lists what is further down than a refusal may be "
-    "placed")
-NOT_TRANSCRIBED_SENTENCES = {
-    "Macro... ": _FACTORY + ", and the folder this row would batch is typed into the field "
-                            "of the first of the two panels",
-    "Virtual Stack...": _FACTORY + ", and this row builds neither of them for its input: "
-                                   "virtualStack is non-null, so addPanels:276 skips the "
-                                   "first panel and the stack it would batch is already in "
-                                   "hand",
-}
+#: There is no constant here at all now: `MENU_GAPS` holds
+#: `GenericDialog.TEXT_AREAS_ABSENT` itself, which is `ij1/calibrator.py`'s arrangement
+#: (*"the widget raises, so this is the identity a helper buys, bought for free"*) and is
+#: what makes the class door and the row door the **same object** rather than two equal
+#: strings.
+
+#: `:134`'s two literal arguments, and the one of them that is a ternary in ij1.
+#:
+#: `gd.addTextAreas(macro, null, screen.width<=600?10:15, 60)` — the row count depends on
+#: `IJ.getScreenSize()`, which is `GUI.getScreenBounds()` (`IJ.java:2448-2451`) and has no
+#: counterpart here: `gui.get_max_window_bounds` answers a *different* question (the work
+#: area, minus the taskbar) and `ij1/` may name no Qt. **Declared rather than guessed**: 15
+#: is the arm every desktop wider than 600 px takes, which is every display ADR 0001's target
+#: can run on, and `add_text_areas` refuses either way so no laid-out dialog depends on it.
+#: `SCREEN_SIZE_ABSENT` is the absence; this is the value the absence makes unreachable.
+TEXT_AREA_ROWS = 15
+TEXT_AREA_COLUMNS = 60
+
+#: `:372` and `:376` — ij1's two **literal** chooser titles, where `BatchConverter.java:145-146`
+#: builds the same two strings by concatenating `"Input"`/`"Output"` with `" Folder"`. Both
+#: miss `IJ.java:1867-1903`'s fourteen named titles, which is what sends them to the chooser
+#: rather than to a path expression. Declared rather than inlined so that
+#: `tests/test_batch_rows.py` can hold the two spellings against each other: they are the one
+#: pair in this submenu that could silently stop agreeing.
+INPUT_FOLDER_TITLE = "Input Folder"
+OUTPUT_FOLDER_TITLE = "Output Folder"
+
+#: `run`'s tail, `:105-120` — the batch itself. **Not a `MENU_GAPS` entry and therefore not a
+#: `command_survey.MECHANISM_NAMES` name**: no click reaches it, because `show_dialog` refuses
+#: fifteen statements earlier, and a second name in the queue with no row behind it is dead
+#: vocabulary. `batch_converter.CONVERSION_ABSENT`'s rule, and this is its sibling: there the
+#: loop's absence is `IJ.saveAs`, here it is the macro interpreter, which is why the two are
+#: separate sentences rather than one shared one.
+PROCESSING_ABSENT = (
+    "ij.macro.Interpreter, the macro engine processFolder:188-236 and "
+    "processVirtualStack:150-186 run over each image -- ij1/macro.py is ij.Macro and carries "
+    "the options table and the abort flag, which is the protocol a *caller* of the "
+    "interpreter uses, and none of the interpreter itself. :106's ProgressBar.setBatchMode "
+    "and :117-119's save of the edited macro back to BatchMacro.ijm go with it")
 
 
-def _refuse(label):
-    """One raiser per label, so the class door and the row door say the same sentence.
+def _refuse_processing():
+    """The batch's raiser, which no click reaches. See `PROCESSING_ABSENT`."""
+    raise NotTranscribed(f"PyFiji has no {PROCESSING_ABSENT} yet")
 
-    `thread_lister._refuse`'s contract, taking a key for `commands._refuse`'s reason: two
-    labels share this class and `MENU_GAPS` hands each its own value to `NeedsMechanism`,
-    which wraps it in *"PyFiji has no ... yet"*.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCES[label]} yet")
+
+#: `:133`. Named because `TEXT_AREA_ROWS` above is otherwise a number with no provenance.
+SCREEN_SIZE_ABSENT = (
+    "IJ.getScreenSize() (IJ.java:2448-2451), which returns GUI.getScreenBounds()'s width and "
+    "height -- the physical display rather than the work area gui.get_max_window_bounds "
+    "answers for. Nothing in ij1/ may name a Qt class (ADR 0002), so the reading would have "
+    "to arrive through a listener as the work area's does, and no row needs it: the one "
+    "caller in this tree is :134's ternary, below a refusal")
 
 
 def macro_path():
@@ -250,9 +272,14 @@ class BatchProcessor:
     """BatchProcessor, BatchProcessor.java:15-482. `PlugIn`, `ActionListener`, `ItemListener`
     and `Runnable` — four interfaces, and the last is the `Test` button's thread (`:413`).
 
-    **The two `TextField`s are plain strings here**, `batch_converter.BatchConverter`'s
-    declared divergence for its reason: `inputDir` and `outputDir` (`:56`) are the widgets
-    `addPanels` builds, and `run` reads them with `getText()` at `:82` and `:94`.
+    ~~*"The two `TextField`s are plain strings here"*~~ — as of
+    [#561](https://github.com/aseeber/PyFiji/issues/561) they are `Cell`s,
+    `batch_converter.BatchConverter`'s shape for its reason: `inputDir` and `outputDir`
+    (`:56`) are the widgets `addPanels` builds, and `run` reads them with `getText()` at
+    `:82` and `:94`. The two names are kept as the **seeds** `Prefs.get("batch.input", "")`
+    supplies. Nothing in this class *reads* them back yet, because `showDialog` refuses nine
+    statements further down — so the panels are built and no click gets past them, which is
+    the difference between this row and `Convert...`.
 
     `virtual_stack` is `None` for `Macro... ` and the front image for `Virtual Stack...`;
     every one of `run`'s four branches is a test on it, which is how one class answers two
@@ -264,6 +291,12 @@ class BatchProcessor:
         self.virtual_stack = None                             # :59
         self.input_dir = ""                                   # :56, seeded from batch.input
         self.output_dir = ""                                  # :56, seeded from batch.output
+        #: The `Cell`s `add_panels` builds, which in AWT are the widgets themselves
+        #: (`:55-56`). `input`/`input_field` stay `None` for `Virtual Stack...`, because
+        #: `:276` skips the first panel for a non-null `virtualStack` — the conditional that
+        #: used to make this class's two refusals differ.
+        self.input = self.output = None                       # :55
+        self.input_field = self.output_field = None           # :56
         self.format = validate_format(FORMATS[0])             # :18, :123
         self.filter = None                                    # :62
 
@@ -325,41 +358,133 @@ class BatchProcessor:
             addButtons(gd);
             gd.setOKLabel("Process");
 
-        `validateFormat` is transcribed above and runs; the next statement is the refusal. The
-        five calls after it that `ij1/generic_dialog.py` does build — `set_insets`,
-        `add_choice` twice, `add_string_field` on the folder arm, `add_help` on the stack arm
-        — are recorded here rather than written, because a method whose second statement
-        cannot execute has no place to put its ninth.
+        ~~*"`validateFormat` is transcribed above and runs; the next statement is the
+        refusal"*~~ — **eight statements run now and the ninth refuses**, which is
+        [#561](https://github.com/aseeber/PyFiji/issues/561)'s re-file: the dialog, both
+        panels, the two `addChoice`s and the folder arm's `addStringField` are all built, and
+        `:134`'s `gd.addTextAreas` is where a click stops. The five calls that sentence
+        recorded as *"written rather than built"* are written here.
+
+        **`:131`'s `addStringField` is the one statement of this method the two rows take
+        differently**, and it is below the panels rather than inside them — which is why the
+        refusal is the same object for both labels now. `addButtons` (`:135`) and
+        `setOKLabel` (`:136`) are one and two statements past the wall; `gd.addHelp(help)`
+        at `:140` is the stack row's and is three past it.
+
+        **`getChoices().elementAt(1).addItemListener(this)` (`:137-141`) is not reachable and
+        would not be buildable if it were**: `itemStateChanged` (`:309-346`) inserts a canned
+        macro snippet into the text area, so the listener's whole body is behind the same
+        absence as the widget it writes to.
         """
         self.format = validate_format(self.format)            # :123
-        self._label_refuse()                                  # :124
-
-    def _label_refuse(self):
-        """Which of the two sentences this instance owes, decided by `virtual_stack`.
-
-        The two rows differ by one argument and by nothing else at this line, so the refusal
-        is keyed off the state that argument set rather than off a label the class never sees.
-        """
-        _refuse("Virtual Stack..." if self.virtual_stack is not None else "Macro... ")
+        gd = gui.new_non_blocking_dialog_without_image(DIALOG_TITLE)      # :124
+        self.add_panels(gd)                                   # :125
+        gd.set_insets(15, 0, 5)                               # :126
+        gd.add_choice("Output_format:", list(FORMATS), self.format)       # :127
+        gd.set_insets(0, 0, 5)                                # :128
+        gd.add_choice("Add macro code:", list(CODE), CODE[0])             # :129
+        if self.virtual_stack is None:                        # :130
+            gd.add_string_field("File name contains:", "", 10)            # :131
+        gd.set_insets(15, 10, 0)                              # :132
+        # `:133`'s `IJ.getScreenSize()` is `SCREEN_SIZE_ABSENT`; `TEXT_AREA_ROWS` is the
+        # arm of `:134`'s ternary every display wider than 600 px takes.
+        gd.add_text_areas(self.macro, None,                   # :134
+                          TEXT_AREA_ROWS, TEXT_AREA_COLUMNS)
 
     def add_panels(self, gd):
-        """addPanels(GenericDialog), BatchProcessor.java:273-292.
+        """addPanels(GenericDialog), BatchProcessor.java:273-292 — **built, and conditional.**
 
         Two panels where `BatchConverter.addPanels` has two unconditionally: `:276-283` builds
         the input row **only** when `virtualStack==null`, so `Macro... ` reaches `gd.addPanel`
-        at `:282` and `Virtual Stack...` reaches it first at `:291`. Both lines are
-        reachable as of [#553](https://github.com/aseeber/PyFiji/issues/553) and neither is
-        reached: see `batch_converter.BatchConverter.add_panels` for which six of the eight
-        statements became transcribable and which two did not. Both are recorded because the
-        *pair* is what makes this class two rows rather than one.
+        at `:282` and `Virtual Stack...` reaches it first at `:291`.
 
-        **The conditional is what makes the two rows' sentences differ and it is now one
-        statement away from mattering**: `Virtual Stack...` skips the Input button entirely,
-        so its refusal is the Output one at `:287` where `Macro... `'s is the Input one at
-        `:278`. Same mechanism, different button, which is why `_label_refuse` keys off
-        `virtual_stack` rather than off a label.
+        ~~*"The conditional is what makes the two rows' sentences differ and it is now one
+        statement away from mattering"*~~ — it mattered for exactly one ticket. With the wall
+        at `:134`, nine statements past the last line `virtualStack` decides, both rows stop
+        at the same statement and the two sentences collapse into one object. What the
+        conditional still decides is **the dialog's shape**: the stack row's Batch Process
+        has one folder row where the macro row's has two, and that is now a laid-out
+        difference rather than a difference between two refusal strings.
+
+        `p` is reassigned at `:284` in ij1 whether or not the first panel was built, so the
+        output panel is always a fresh `Panel` — transcribed as two separate `new_panel`
+        calls, which is what a reassignment in a language without references looks like.
         """
-        self._label_refuse()                                  # :277-278, :286-287
+        if self.virtual_stack is None:                        # :276
+            gd.add_panel(generic_dialog.new_panel(            # :274-275, :279, :281
+                [self._input_cell(), self._input_field()],
+                align=generic_dialog.CENTER,
+                hgap=PANEL_HGAP, vgap=0))                     # :282
+        gd.add_panel(generic_dialog.new_panel(                # :284-285, :288, :290
+            [self._output_cell(), self._output_field()],
+            align=generic_dialog.CENTER,
+            hgap=PANEL_HGAP, vgap=0))                         # :291
+
+    def _input_cell(self):
+        """`:277-278` — the button and its listener. `BatchConverter._input_cell`'s shape."""
+        self.input = generic_dialog.new_button(               # :277-278
+            INPUT_LABEL, lambda: self.action_performed(INPUT_WORD))
+        return self.input
+
+    def _input_field(self):
+        """`:280` — `new TextField(Prefs.get("batch.input", ""), 45)`."""
+        self.input_field = generic_dialog.new_text_field(     # :280
+            self.input_dir, FOLDER_FIELD_COLUMNS)
+        return self.input_field
+
+    def _output_cell(self):
+        """`:286-287` — the second button, the second listener."""
+        self.output = generic_dialog.new_button(              # :286-287
+            OUTPUT_LABEL, lambda: self.action_performed(OUTPUT_WORD))
+        return self.output
+
+    def _output_field(self):
+        """`:289` — `new TextField(Prefs.get("batch.output", ""), 45)`."""
+        self.output_field = generic_dialog.new_text_field(    # :289
+            self.output_dir, FOLDER_FIELD_COLUMNS)
+        return self.output_field
+
+    def action_performed(self, which):
+        """actionPerformed(ActionEvent), BatchProcessor.java:369-387 — **the two folder arms.**
+
+            if (source==input) { String path = IJ.getDirectory("Input Folder"); ... }
+            else if (source==output) { String path = IJ.getDirectory("Output Folder"); ... }
+            else if (source==test) { thread = new Thread(this, "BatchTest"); ... }
+            else if (source==open) open();
+            else if (source==save) save();
+
+        **Five arms and two are built**, which is the one place this class differs from
+        `BatchConverter.action_performed`: the other three belong to `addButtons`' *Test*,
+        *Open...* and *Save...*, which sit one statement below the wall at `:134` and are
+        therefore unbuilt buttons with unbuilt listeners. A `which` outside the two raises
+        `KeyError`-shaped nothing, because no caller can produce one: the binding is a
+        closure per button and only two buttons exist.
+
+        ij1's five-way `if` chain on `e.getSource()` is a closure per button here, for
+        `generic_dialog.new_button`'s stated reason. The title is still built at click time
+        from the word, so `IJ.getDirectory("Input Folder")` and `("Output Folder")` — both
+        outside `IJ.java:1867-1903`'s fourteen, so both open the chooser.
+
+        **Unlike `BatchConverter`'s, this listener writes the field and nothing else**: there
+        is no `s` to derive, because ij1 spells the two titles as **literals** here (`:372`,
+        `:376`) where the converter concatenates `s + " Folder"` (`:145-146`). Two classes,
+        one gesture, two spellings of the same two strings — and `INPUT_FOLDER_TITLE` below
+        is the pair that would stop agreeing first, which is why
+        `tests/test_batch_rows.py` asserts the two spellings against each other rather than
+        against a literal of its own.
+        """
+        if which == INPUT_WORD:                               # :371
+            path = get_directory(INPUT_FOLDER_TITLE)          # :372
+            if path is None:                                  # :373
+                return
+            self.input_dir = path                             # :374
+            self.input_field.text = path
+        else:                                                 # :375
+            path = get_directory(OUTPUT_FOLDER_TITLE)         # :376
+            if path is None:                                  # :377
+                return
+            self.output_dir = path                            # :378
+            self.output_field.text = path
 
     def error(self, msg):
         """error(String), BatchProcessor.java:408-410 — `IJ.error("Batch Processor", msg)`.
@@ -400,7 +525,7 @@ class BatchProcessor:
         if self.macro == "":                                  # :101
             self.error(NO_MACRO_CODE)                         # :102
             return                                            # :103
-        self._label_refuse()                                  # :105-120
+        _refuse_processing()                                  # :105-120
 
 
 # ---------------------------------------------------------------------------
@@ -409,9 +534,15 @@ class BatchProcessor:
 
 #: The two labels this class answers. **`Macro... ` carries a trailing space** — `IJ_Props.txt`'s
 #: `batch03` has one and `batch04` has none, and the key `executer.COMMANDS` holds is ij1's
-#: own spelling. The values are indirected through `NOT_TRANSCRIBED_SENTENCES` so the two
-#: doors and the two rows cannot drift, which is `commands.MENU_GAPS`' arrangement.
+#: own spelling.
+#:
+#: ~~*"The values are indirected through `NOT_TRANSCRIBED_SENTENCES` so the two doors and the
+#: two rows cannot drift"*~~ — the two values are now the **same object**, and it is
+#: `GenericDialog`'s own rather than this module's, so there is nothing left to drift: the
+#: widget raises and `show_dialog` does not catch it. `ij1/calibrator.py` is the precedent
+#: (*"the identity a helper buys, bought for free"*), and
+#: `tests/test_analyze_rows.py` is where it is asserted for that row.
 MENU_GAPS = {
-    "Macro... ": NOT_TRANSCRIBED_SENTENCES["Macro... "],      # IJ_Props.txt batch03
-    "Virtual Stack...": NOT_TRANSCRIBED_SENTENCES["Virtual Stack..."],   # batch04
+    "Macro... ": GenericDialog.TEXT_AREAS_ABSENT,             # IJ_Props.txt batch03
+    "Virtual Stack...": GenericDialog.TEXT_AREAS_ABSENT,      # batch04
 }

@@ -372,7 +372,14 @@ def test_the_row_stops_at_addTextAreas_with_its_choice_list_already_built():
 
 def test_the_refusal_and_the_dialog_method_are_one_object_and_not_two_equal_strings():
     """§5. `ij1/calibrator.py` has no refusal constant of its own — the widget raises — so
-    this is the identity `batch_converter._refuse` buys with a helper, bought for free."""
+    this is the identity a `_refuse` helper buys, bought for free.
+
+    ~~*"`batch_converter._refuse`"*~~ was the comparison until
+    [#561](https://github.com/aseeber/PyFiji/issues/561), which deleted that helper by making
+    the row run. **`ij1/batch_processor.py` took this arrangement instead**, and on the same
+    constant: its two `MENU_GAPS` values are now `GenericDialog.TEXT_AREAS_ABSENT` itself, so
+    three rows across two submenus are one object. A row named here as the counter-example has
+    become a second instance of the thing."""
     assert calibrator.NOT_TRANSCRIBED_SENTENCE is GenericDialog.TEXT_AREAS_ABSENT
     assert MECHANISM_GAPS["Calibrate..."] is GenericDialog.TEXT_AREAS_ABSENT
 

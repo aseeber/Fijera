@@ -84,6 +84,21 @@ class Marshal(QObject):
     #: `file_dialog` were deliberately not folded into, and this is the third of them.
     #: `ui/save_dialog.py` owns both ends ([#482](https://github.com/aseeber/PyFiji/issues/482)).
     save_file_dialog = Signal(object)
+    #: `(title, directory, box)` — the *folder* chooser, and the third rather than a mode on
+    #: either of the two above. `ij.io.DirectoryChooser` is a `javax.swing.JFileChooser` in
+    #: `DIRECTORIES_ONLY` mode (`DirectoryChooser.java:45`, `:75`) where both of the others
+    #: are a `java.awt.FileDialog`, and Qt's three static convenience calls are three
+    #: functions — `getExistingDirectory` returns **one string** where `getOpenFileName` and
+    #: `getSaveFileName` return a path and a selected filter. **Two strings out and one
+    #: back**, which is the narrowest payload of the three and is why there is no file name
+    #: in it: a folder chooser has nothing to seed one with.
+    #:
+    #: It is also the one seam of the three whose window is **not** the one ij1 shows —
+    #: `ui/directory_chooser.py` is where that divergence is argued, and it is argued there
+    #: rather than here because a `Signal` declaration is not where a fidelity ruling goes.
+    #: `ui/directory_chooser.py` owns both ends
+    #: ([#561](https://github.com/aseeber/PyFiji/issues/561)).
+    directory_dialog = Signal(object)
     #: `(box)` and `(box)` — the fourth and fifth backwards seams, and the first pair that
     #: is not a window at all. `QClipboard` belongs to `QGuiApplication` and is thread-affine
     #: like every other Qt object, so `Edit ▸ Copy to System` and
