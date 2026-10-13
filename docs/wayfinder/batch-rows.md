@@ -24,6 +24,10 @@ one mechanism for two rows where #340's reading was *no two of the four stop at 
 statement*. It is kept as written because every row of it was true when it was taken and §8
 is where the four-ticket sequence is read.
 
+**And as of [#562](https://github.com/aseeber/PyFiji/issues/562) the two rows stop one
+statement later, at `:135`'s `addButtons`, under `ij.macro.Interpreter`** — which is this
+module's **own** `PROCESSING_ABSENT`, declared at #340 and unreachable until now.
+
 Read the figures off `tools/command_survey.py --pane mechanism`; the table above is what each
 row's own module declared at #340, and `tests/test_batch_rows.py` derives the live tally from
 the registry rather than from this file.
@@ -336,6 +340,26 @@ by writing a row that calls the thing.
   were already paying. So the submenu that converged on a mechanism of its own has left it
   entirely: two rows out of the queue and two onto somebody else's entry, and the vocabulary
   over it has gone three, two, one, **zero**.
+
+  **And the fifth guess was the module's own sentence, which had been sitting out of reach
+  the whole time.** [#562](https://github.com/aseeber/PyFiji/issues/562) built
+  `addTextAreas`, and these two rows walked exactly **one** statement further — to `:135`'s
+  `addButtons`, whose middle button is *Test* and whose listener
+  (`BatchProcessor.java:379-382`) starts a thread that re-enters `run` and therefore
+  `process`. `generic_dialog.new_button` will not build a button with no door, so the panel
+  cannot be assembled around the two that have one, and what the rows now name is
+  `PROCESSING_ABSENT` — `ij.macro.Interpreter`, declared at
+  [#70](https://github.com/aseeber/PyFiji/issues/70) and written into this module at #340
+  with the note *"Not a `MENU_GAPS` entry and therefore not a `MECHANISM_NAMES` name: no
+  click reaches it."*
+
+  So the submenu's vocabulary has gone three names, two, one, zero and back to **one**, and
+  the one is the one it started with. The sentence #561 wrote — *the submenu that converged
+  on a mechanism of its own has left it entirely* — is exactly inverted: it had converged on
+  a mechanism of its own at #340 and the queue could not see it, because the sentence sat
+  fifteen statements below a wall and **a refusal is only in the queue if something can
+  execute it.** That is a sixth reading of the same four unmoved rows, and the first one
+  that is about the *instrument* rather than about the guess.
 
   What the three wrong guesses have in common, read backwards, is that each named a
   *container* and the thing that was missing was a *binding* — `addPanel` is a panel,

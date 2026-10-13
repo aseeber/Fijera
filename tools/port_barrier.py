@@ -2799,9 +2799,64 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: sides for the same reason, which is #546's, #548's, #552's, #556's, #554's and #555's
 #: verdict reached a **seventh** time — and the first time it has applied to three methods of
 #: a row that **runs**.
+#: **`REFUSING_DEFS` 304 -> 301 and `WHOLE_BODY_REFUSALS` 85 -> 80 with
+#: [#562](https://github.com/aseeber/PyFiji/issues/562), and the two move by DIFFERENT
+#: AMOUNTS for the first time in this ledger's history.** -3 against -5, enumerated rather
+#: than subtracted:
+#:
+#:     refusing defs   out: convolver.{make_button_panel, save, open, action_performed}
+#:                     in : calibrator.calibrate
+#:     whole body      out: the same four, plus generic_dialog.add_text_areas
+#:                     in : none
+#:
+#: **`add_text_areas` is the whole of the difference and it is in neither list twice.** It
+#: was a whole-body refusal and is now a transcription with **one guarded raise left in
+#: it** — the `SCROLLBARS_BOTH`/`SCROLLBARS_VERTICAL_ONLY` arms, which no caller of
+#: `addTextAreas` anywhere in ImageJ reaches. So it stays in `REFUSING_DEFS` and leaves
+#: `WHOLE_BODY_REFUSALS`, and that is the shape the two pins exist to tell apart: a method
+#: that *was* a wall and is now a transcription with a named unreachable arm in it.
+#: Every previous landing moved them in lockstep or held both.
+#:
+#: The `+1` is the other half of the same shape in the other direction: `Calibrator.calibrate`
+#: is **new** and refuses on two arms (the fitted functions, and a ticked *Global
+#: calibration* box) while running on the one a click takes. A def arriving with a raise in
+#: it is not a row refusing — `Calibrate...` runs — and this trio cannot tell the two apart,
+#: which is the thing it has said about itself in nine different ways and is here saying
+#: about a method whose *name* is the row's verb.
+#:
+#: **`MODULES` is FLAT at 278** across two rows landing and eighteen new methods, which is
+#: the first landing since #547 declared that route to leave it alone: this ticket wrote no
+#: new file, because `addTextAreas`' widget went into `ui/generic_dialog._widget_for` — an
+#: existing module — rather than into a `ui/` class of its own. #547's rule is *one ij1
+#: class, two PyFiji files*; the control is a landing that adds **no** ij1 class, and this
+#: is it.
+#:
+#: **The barrier census moves `built` 786 -> 791 and `refuses` 818 -> 827**, derived against
+#: a `Graph` over `git archive HEAD src/pyfiji`: `arrived` is **fifteen**, `left` is one
+#: (`Convolver.decode_from_options`), and **`flipped` is EMPTY for a second consecutive
+#: landing.**
+#:
+#: **And the empty is sharper here than it was at #561, because four methods changed from a
+#: bare `raise` to a full transcription and the census did not notice.**
+#: `Convolver.make_button_panel`, `save`, `open` and `action_performed` were whole-body
+#: refusals at HEAD and are ij1's methods now, and all four read `refuses` on **both**
+#: sides — because what they reach is `ij.io.OpenDialog` and `ij.io.SaveDialog`, whose
+#: `show_listener` seam is a raise until `ui/` installs it at run time. That is the
+#: modal-seam verdict an **eighth** time (#546, #548, #552, #554, #555, #556, #561) and the
+#: first time it has applied to methods the landing *built*: #561's version was three
+#: methods of a row that runs, and this is four methods that **stopped being refusals** with
+#: no column here able to say so. A census of reachability cannot grade a transcription
+#: whose last call is a seam.
+#:
+#: Of the fifteen arrivals, **five are built and ten refuse**, and the split is the same
+#: seam read from the other end: `GenericDialog.get_next_text`, `get_text_area1`,
+#: `get_text_area2`, `Calibration.set_value_unit` and `Calibrator.custom_index` touch
+#: nothing modal, while every `Calibrator` method that can reach a chooser does.
+#: `BatchProcessor.add_buttons` is the tenth and is the only one of them that refuses for a
+#: reason of its own rather than through a seam — `_refuse_processing`, one call down.
 MODULES = 278               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 304         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 301         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 80    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -5,12 +5,6 @@ AVI_Reader's RIFF demuxer	method	422	0	422
 AVI_Reader's RIFF demuxer	guarded	421	1	422
 AVI_Reader's RIFF demuxer	partial	397	25	422
 AVI_Reader's RIFF demuxer	sealed	329	93	422
-GenericDialog.addTextAreas	name	322	100	422
-GenericDialog.addTextAreas	class	422	0	422
-GenericDialog.addTextAreas	method	422	0	422
-GenericDialog.addTextAreas	guarded	421	1	422
-GenericDialog.addTextAreas	partial	397	25	422
-GenericDialog.addTextAreas	sealed	329	93	422
 IJ.selectWindow	name	405	17	422
 IJ.selectWindow	class	422	0	422
 IJ.selectWindow	method	422	0	422

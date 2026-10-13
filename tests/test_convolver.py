@@ -443,49 +443,126 @@ def test_the_two_guards_answer_differently_and_only_one_of_them_throws():
 # ---------------------------------------------------------------------------
 # 3. The named absences
 # ---------------------------------------------------------------------------
-def test_the_row_waits_on_the_text_area_and_borrows_that_classs_own_wording():
-    """One mechanism, and the row names it by holding the constant rather than a copy.
+def test_the_whole_dialog_is_built_and_the_text_area_is_the_measured_peer():
+    """~~*"the row waits on the text area"*~~ — **it runs as of
+    [#562](https://github.com/aseeber/PyFiji/issues/562)**, and this is the whole of
+    `showDialog:70-96` driven under macro options with every widget asserted.
 
-    `Convolve...` is the second label on `GenericDialog.addTextAreas`. The first was
-    `Analyze ▸ Calibrate...`, and both take the sentence off
-    `generic_dialog.GenericDialog.TEXT_AREAS_ABSENT` so the row and the refusal cannot drift.
+    The pair of numbers is the point: the `TextArea` cell is `260 x 180` and the bare
+    `new Panel()` around it is `270 x 190`, which are `awt-peer-metrics.tsv:243` and `:276`
+    to the pixel — a five-pixel `FlowLayout` gap at both ends on both axes. Those are #545's
+    measurement, taken seventeen tickets before anything could place them, and this is the
+    first assertion in the tree that reads them back through a dialog.
     """
-    assert convolver.MENU_GAPS == {
-        "Convolve...": generic_dialog.GenericDialog.TEXT_AREAS_ABSENT}
-    assert "addTextAreas" in generic_dialog.GenericDialog.TEXT_AREAS_ABSENT
+    assert not hasattr(generic_dialog.GenericDialog, "TEXT_AREAS_ABSENT")
 
     imp = cs._image("impulse32", 1)
     c = convolver.Convolver()
     c.setup("", imp)
     macro.set_options(cs.MACRO_OPTIONS)
     try:
-        with pytest.raises(NotTranscribed) as excinfo:
-            c.show_dialog(imp, "Convolve...", None)
+        c.show_dialog(imp, "Convolve...", None)
     finally:
         macro.set_options(None)
-    assert "addTextAreas" in str(excinfo.value)
 
-    # The three calls before it are built, which is why the mechanism is this one and not
-    # one of theirs.
-    assert c.gd is not None
-    assert c.message_label is not None
     assert type(c.gd) is generic_dialog.GenericDialog
+    assert c.message_label is not None
+    ta = c.gd.get_text_area1()
+    assert ta is not None and c.gd.get_text_area2() is None, "text2 is null at :81"
+    assert (ta.rows, ta.columns) == (convolver.TEXT_AREA_ROWS,
+                                     convolver.TEXT_AREA_COLUMNS) == (10, 30)
+    assert ta.preferred_size(None) == (260, 180), "awt-peer-metrics.tsv:243"
+
+    panel = next(cell for cell in c.gd.cells
+                 if cell.kind == "Panel" and ta in cell.children)
+    assert panel.preferred_size(None) == (270, 190), "awt-peer-metrics.tsv:276"
+    assert (panel.hgap, panel.vgap) == (5, 5), "a bare new Panel(), :830"
+    assert panel.gridwidth == generic_dialog.REMAINDER, ":853"
+    # `:80`'s setInsets(5,20,0) is consumed here, not by the addPanel two lines later.
+    assert panel.insets == (5, 20, 0, 0)
+
+    # `:82-83`'s panel of two Buttons is the next cell, and both carry a listener.
+    buttons = c.gd.cells[c.gd.cells.index(panel) + 1]
+    assert [b.text for b in buttons.children] == [convolver.OPEN_LABEL,
+                                                  convolver.SAVE_LABEL]
+    assert all(b.action is not None for b in buttons.children)
 
 
-def test_the_four_button_methods_refuse_by_one_mechanism_name():
-    """`save`, `open`, `makeButtonPanel` and `actionPerformed`, all behind a pointer.
+def test_the_two_buttons_read_and_write_a_kernel_file_through_the_two_choosers():
+    """`open()` and `save()` (`:401-440`, `:373-399`), driven against a real file.
 
-    One sentence for all four, because `test_the_patterns_are_disjoint_over_every_live_refusal`
-    allows a refusal exactly one mechanism name and `open()` would otherwise have two — it
-    wants `ij.plugin.TextReader` as well, and what actually stops it is the Button.
+    The round trip is the assertion and the **formatting** is what it grades: `open`'s first
+    pass decides whether every value is an integer and the second spells all of them that
+    way, so a kernel of whole numbers comes back `-1 -1 24` and the same kernel with one
+    `0.5` in it comes back `-1.0 -1.0 24.0 … 0.5`. One non-integer anywhere changes the
+    spelling of every coefficient.
     """
+    import pathlib
+    import tempfile
+
+    from pyfiji.ij1 import open_dialog, save_dialog
+
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    (tmp / "k.txt").write_text("1 2 1\n2 4 2\n1 2 1\n", encoding="utf-8")
+    (tmp / "half.txt").write_text("1 2 1\n2 4 2\n1 2 0.5\n", encoding="utf-8")
+
     c = convolver.Convolver()
-    for call in (lambda: c.save(), lambda: c.open(),
-                 lambda: c.action_performed(None), lambda: c.make_button_panel(None)):
-        with pytest.raises(NotTranscribed) as excinfo:
-            call()
-        assert "ij.io.SaveDialog" in str(excinfo.value)
-    assert convolver.BUTTONS_ABSENT.count("ij.io.SaveDialog") == 1
+    gd = generic_dialog.GenericDialog("Convolver...")
+    gd.add_text_areas(convolver.DEFAULT_KERNEL_TEXT, None, 10, 30)
+    c.gd = gd
+
+    saved_open, saved_save = open_dialog.show_listener, save_dialog.show_listener
+    try:
+        open_dialog.show_listener = lambda title, path, name: (str(tmp) + "\\", "k.txt")
+        c.action_performed(convolver.OPEN_WORD)
+        assert gd.get_text_area1().text == "1 2 1\n2 4 2\n1 2 1"
+
+        open_dialog.show_listener = lambda title, path, name: (str(tmp) + "\\", "half.txt")
+        c.open()
+        assert gd.get_text_area1().text == "1.0 2.0 1.0\n2.0 4.0 2.0\n1.0 2.0 0.5"
+
+        # `:383-384` — a cancelled chooser returns before the directory is read.
+        open_dialog.show_listener = lambda title, path, name: (None, None)
+        c.open()
+        assert gd.get_text_area1().text == "1.0 2.0 1.0\n2.0 4.0 2.0\n1.0 2.0 0.5"
+
+        save_dialog.show_listener = lambda title, d, n: (str(tmp) + "\\", "out.txt")
+        c.action_performed(convolver.SAVE_WORD)
+    finally:
+        open_dialog.show_listener, save_dialog.show_listener = saved_open, saved_save
+
+    # `:380` — the newline goes on the **file** and not on the widget, which is what puts a
+    # saved kernel back on the newline decoder whatever the text area held.
+    written = (tmp / "out.txt").read_text(encoding="utf-8")
+    assert written == "1.0 2.0 1.0\n2.0 4.0 2.0\n1.0 2.0 0.5\n"
+    assert not gd.get_text_area1().text.endswith("\n")
+
+
+def test_open_refuses_an_even_sided_kernel_with_ij1s_own_typo():
+    """`:414-416`. The message is *"Kernel must be have odd width and height"* in ij1 and
+    is transcribed with the typo, because `IJ.error` stores `lastErrorMessage` and a test
+    can read it — so a tidied message would be a divergence nothing else could see."""
+    import pathlib
+    import tempfile
+
+    from pyfiji.ij1 import open_dialog
+    from pyfiji.ij1.ij import IJ
+
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    (tmp / "even.txt").write_text("1 2\n3 4\n", encoding="utf-8")
+    c = convolver.Convolver()
+    gd = generic_dialog.GenericDialog("Convolver...")
+    gd.add_text_areas("untouched", None, 10, 30)
+    c.gd = gd
+    saved = open_dialog.show_listener
+    try:
+        open_dialog.show_listener = lambda title, path, name: (str(tmp) + "\\", "even.txt")
+        IJ.logs.clear()
+        c.open()
+    finally:
+        open_dialog.show_listener = saved
+    assert gd.get_text_area1().text == "untouched"
+    assert IJ.last_error_message == "Kernel must be have odd width and height"
 
 
 def test_the_field_ij1_writes_and_never_reads_is_dead_in_the_pinned_tree():
@@ -504,8 +581,21 @@ def test_the_field_ij1_writes_and_never_reads_is_dead_in_the_pinned_tree():
 
     c = convolver.Convolver()
     assert c.dialog_item_changed_called is False
-    c.decode_from_options("text1=[1 2 1 2 4 2 1 2 1] normalize ")
+    # ~~`c.decode_from_options(...)`~~ — that method went with the widget it stood in for
+    # (#562). The chain here is ij1's: `show_dialog` under macro options disposes, `dispose`
+    # calls `finalizeRecording`, and that calls the first listener once.
+    macro.set_options("text1=[1 2 1 2 4 2 1 2 1] normalize ")
+    try:
+        gd = generic_dialog.GenericDialog("Convolver...")
+        gd.add_text_areas(convolver.DEFAULT_KERNEL_TEXT, None, 10, 30)
+        gd.add_checkbox(convolver.NORMALIZE_LABEL, True)
+        gd.add_dialog_listener(c)
+        c.gd = gd
+        gd.show_dialog()
+    finally:
+        macro.set_options(None)
     assert c.dialog_item_changed_called is True
+    assert (c.kw, c.kh) == (3, 3)
 
 
 def test_generic_dialog_hard_codes_this_one_command_name():
@@ -526,25 +616,22 @@ def test_generic_dialog_hard_codes_this_one_command_name():
     assert start < source.index('equals("Convolve...")')
 
 
-def test_the_one_row_is_registered_gapped_and_not_built():
-    """The registration contract, and the half of it a `NeedsMechanism` row uses.
+def test_the_one_row_is_registered_built_and_out_of_the_queue():
+    """The registration contract, with the tables swapped by
+    [#562](https://github.com/aseeber/PyFiji/issues/562).
 
-    **`MENU_GAPS` alone**, which `executer._register_module` requires rather than prefers: it
-    claims a label once and a module declaring the same label in `MENU_ROWS` and `MENU_GAPS`
-    raises `MisdeclaredRows` naming itself twice. `calibrator.py` is the precedent and this
-    is its shape. `executer.MECHANISM_GAPS` is filled by the walk over every module, so
-    finding the label there is the evidence the walk read this one.
+    **`MENU_ROWS` alone**, which `executer._register_module` requires rather than prefers: it
+    claims a label once and a module declaring the same label in both tables raises
+    `MisdeclaredRows` naming itself twice. The negative half is what the landing is: the
+    label is in `MECHANISM_GAPS` nowhere, so the mechanism queue cannot be counting it.
     """
-    assert not hasattr(convolver, "MENU_ROWS")
-    assert not hasattr(convolver, "MENU_COMMAND")
+    assert not hasattr(convolver, "MENU_GAPS")
     assert not hasattr(convolver, "BUILT_LABELS")
-    assert tuple(convolver.MENU_GAPS) == ("Convolve...",)
-    assert "Convolve..." in executer.MECHANISM_GAPS
-    assert executer.MECHANISM_GAPS["Convolve..."] == \
-        generic_dialog.GenericDialog.TEXT_AREAS_ABSENT
+    assert tuple(convolver.MENU_ROWS) == ("Convolve...",)
+    assert "Convolve..." not in executer.MECHANISM_GAPS
     factory, arg = executer.COMMANDS["Convolve..."]
-    assert factory is executer.NeedsMechanism
-    assert not executer.is_built(factory, "Convolve...")
+    assert factory is convolver.Convolver
+    assert executer.is_built(factory, "Convolve...")
 
 
 def test_the_arithmetic_under_the_dialog_is_built_even_though_the_click_is_not():

@@ -3396,20 +3396,29 @@ SELECTION_ROWS_314_RUN = (len(roi_enlarger.MENU_ROWS)
 #: [#553](https://github.com/aseeber/PyFiji/issues/553)** and, unlike `Analyze Particles...`
 #: above, it **runs** — so this term reads both of its tables for the same reason the first
 #: term does, and `ANALYZE_ROWS_301_RUN` below is the matching addition the comment above
-#: said this term did not have. Four rows, four files, three verdicts now: two
-#: `NeedsMechanism`, one unbuilt arm and one that runs.
+#: said this term did not have.
+#:
+#: **`Calibrate...` joined it at [#562](https://github.com/aseeber/PyFiji/issues/562)** and
+#: broke this term's last bare `len(…MENU_GAPS)`, which is the point of the `getattr` idiom
+#: the other two already used: a file that stops registering a gap should move the term's
+#: *verdict* split and not its total, and only the two-table spelling does that. Four rows,
+#: four files, three verdicts: one `NeedsMechanism` (`Distribution...`), one unbuilt arm
+#: (`Analyze Particles...`) and **two** that run.
 ANALYZE_ROWS_301 = (len(getattr(particle_analyzer, "MENU_GAPS", {}))
                     + len(getattr(particle_analyzer, "MENU_ROWS", {}))
-                    + len(calibrator.MENU_GAPS)
+                    + len(getattr(calibrator, "MENU_GAPS", {}))
+                    + len(getattr(calibrator, "MENU_ROWS", {}))
                     + len(distribution.MENU_GAPS)
                     + len(getattr(scale_dialog, "MENU_GAPS", {}))
                     + len(getattr(scale_dialog, "MENU_ROWS", {})))
 
-#: The one of #301's four that runs, [#553](https://github.com/aseeber/PyFiji/issues/553).
-#: A `len()` over the table rather than the literal `1`, which is `SELECTION_ROWS_314_RUN`'s
-#: arrangement and its reason: the term and the subtraction above read the same two dicts, so
+#: The two of #301's four that run, [#553](https://github.com/aseeber/PyFiji/issues/553) and
+#: [#562](https://github.com/aseeber/PyFiji/issues/562).
+#: A `len()` over the tables rather than the literal `2`, which is `SELECTION_ROWS_314_RUN`'s
+#: arrangement and its reason: the term and the subtraction above read the same dicts, so
 #: a label moving between them moves both sides and neither has to be re-counted by hand.
-ANALYZE_ROWS_301_RUN = len(getattr(scale_dialog, "MENU_ROWS", {}))
+ANALYZE_ROWS_301_RUN = (len(getattr(scale_dialog, "MENU_ROWS", {}))
+                        + len(getattr(calibrator, "MENU_ROWS", {})))
 
 #: `Image ▸ Adjust`'s four remaining rows,
 #: [#316](https://github.com/aseeber/PyFiji/issues/316) — the **sixth** submenu term, and it
@@ -5347,7 +5356,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # decoders, none of which a click can reach. So the term is
                                   # one, `- UNBUILT_ARMS` does not move, and neither number
                                   # is a reading of what landed.
-                                  - len(convolver.MENU_GAPS)
+                                  #
+                                  # **The table changed at
+                                  # [#562](https://github.com/aseeber/PyFiji/issues/562) and
+                                  # the value did not**, which is `imagej_updater`'s shape
+                                  # four terms up and the second instance of it — a row
+                                  # moving from `NeedsMechanism` to `runs` is on the same
+                                  # side of this expression's `NotBuilt` line both times. So
+                                  # the clause above stands word for word and *"none of
+                                  # which a click can reach"* is now false: the 235 measured
+                                  # rows of arithmetic are what a click runs.
+                                  - len(getattr(convolver, "MENU_GAPS", {}))
+                                  - len(getattr(convolver, "MENU_ROWS", {}))
                                   # **`- len(salt_and_pepper.MENU_ROWS)` as of
                                   # [#432](https://github.com/aseeber/PyFiji/issues/432)**,
                                   # one row off `NotBuilt` and one onto `runs` — and the
@@ -7666,6 +7686,32 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # at it. `MENU_ROWS` and not `BUILT_LABELS` because this
                                # module declares only the one table.
                                + len(threshold_adjuster.MENU_ROWS)
+                               # **`+ len(convolver.MENU_ROWS)` as of
+                               # [#562](https://github.com/aseeber/PyFiji/issues/562)** —
+                               # one row, and **the ticket's other row is already on this
+                               # side without a term of its own.** `Calibrate...` is inside
+                               # `ANALYZE_ROWS_301_RUN` four screens down, which is a
+                               # `len()` over the same two `MENU_ROWS` tables the #301 term
+                               # reads, so giving it a term here as well put the running
+                               # total **two** over on a landing that moved two rows. The
+                               # first draft of this commit did exactly that and the
+                               # assertion caught it at 329 against 330.
+                               #
+                               # That is the shape this expression's grouped terms exist to
+                               # make visible and the one they are easiest to miss: a
+                               # submenu term written as a `len()` over a module's tables
+                               # **absorbs a landing silently**, and a reader adding a row
+                               # has to ask whether some earlier ticket already wrote a
+                               # term that counts it. `imagej_updater`'s entry up the file
+                               # is the same property read from the other side — a table
+                               # change that moves no value.
+                               #
+                               # `MENU_ROWS` and not `BUILT_LABELS`: the module declares one
+                               # table and one label, so `executer.is_built`'s
+                               # `built is None` fallthrough answers, and this addend is the
+                               # same `len()` the subtraction on the other side stopped
+                               # reading on this commit.
+                               + len(convolver.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8152,7 +8198,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: by the number of distinct tiers its rows carry and has nothing to do with how many rows
 #: there are. Derived by listing the surviving `Image` keys rather than attributed:
 #: `[('Image', 'invariant'), ('Image > Adjust', 'specimen-dependent')]`.
-BACKLOG_GROUPS = 34
+#:
+#: **34 -> 33 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, a two-row landing
+#: that empties one key — and the two rows are in **different submenus at different tiers**,
+#: which is a combination this ledger has not had. `Process > Filters @ specimen-dependent`
+#: held `Convolve...` and nothing else and goes; `Analyze @ invariant` held `Calibrate...`
+#: and two others and keeps them. So the pin falls by one on a landing where *one* row's key
+#: emptied and the other's did not, and neither row knew anything about the other's submenu.
+#:
+#: Read against the #554 entry above, the pair brackets what this count can and cannot be
+#: told from: there, three rows in **one** submenu moved it by one because the tier split
+#: them; here, two rows in **two** submenus moved it by one because the submenus were
+#: different sizes. Both are *one*, and the two causes have nothing in common. The honest
+#: reading remains the positive one #554 wrote: this pin counts `(submenu, tier)` pairs a
+#: landing exhausts, and nothing about the landing's shape predicts it. Derived by listing
+#: the surviving `Process` and `Analyze` keys rather than attributed.
+BACKLOG_GROUPS = 33
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9350,7 +9411,13 @@ BACKLOG_GROUPS = 34
 #: landing's rows share a tier with a row it did not free* — in the case where the rows it did
 #: not free are rows the same ticket **moved**. They do share the tier, the groups hold, and
 #: the prediction is confirmed on an input it was not derived from.
-BACKLOG_ROWS = 95
+#: **95 -> 93 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, two rows on one
+#: mechanism retiring. Both halves of `GenericDialog.addTextAreas`' label count that could
+#: leave the backlog did; the other two labels on that name (`Process > Batch`'s) re-filed
+#: onto `ij.macro.Interpreter` and stay here, which is why a four-label retirement is a
+#: two-row fall. `tools/command_survey.py`'s `MECHANISM_NAMES` entry is where that split is
+#: argued.
+BACKLOG_ROWS = 93
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10614,8 +10681,31 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: first time it has shown up in this pin -- so *"a one-row class was never a class key"* is
 #: false as written, and the correct form is *"a class with one backlog **row**"*.
 #: Derived (`Counter(k[0] for k in tickets(backlog))`) rather than subtracted.
-TICKETS = 34
-TICKETS_BY_CLASS = 18
+#:
+#: **34 -> 33 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, off the **class**
+#: half a third consecutive time: 18 -> **17** by class, 16 by submenu unchanged. Derived
+#: (`Counter(k[0] for k in tickets(backlog))`) rather than subtracted, over a landing that
+#: moved **two** rows in two classes — and only one of the two is in this census at all.
+#:
+#: **And the third consecutive class-half fall finally separates the two rules this entry
+#: has been conflating.** `ij.plugin.filter.Convolver` backs exactly one menu row and
+#: exactly one backlog row, so neither *"a one-row class was never a class key"* (#547,
+#: #553) nor #555's correction to *"a class with one backlog **row**"* explains it. The
+#: deciding term is neither count: `ticket_rule` keys by class when the class is `spanning`
+#: **or** `measuring`, and `measuring` is *"every class with a specimen-dependent backlog
+#: row"*. `Convolve...` rewrites pixels, so its tier is `specimen-dependent`, so its class
+#: was a ticket of its own from the day the row was measured. One row, one path, one class
+#: key — and the reason is a **column of the reference**, not a count of anything in the
+#: menu.
+#:
+#: The ticket's other row is the control and it is as clean as this census gets:
+#: `ij.plugin.filter.Calibrator` also backs one menu row and one backlog row, its tier is
+#: `invariant`, and it was therefore a *submenu* key — `Analyze @ invariant`, which held
+#: three rows and keeps two. Two rows, two one-row classes, two different halves of this
+#: pin, and the only thing that differs between them is whether the committed cell has a
+#: digest in it.
+TICKETS = 33
+TICKETS_BY_CLASS = 17
 TICKETS_BY_SUBMENU = 16
 
 
@@ -11285,7 +11375,21 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # with are one label drawn twice. Seven emptyings and one shrinking now, and this one adds
     # the reading that the two sub-cases #539 and #554 bracket — same label twice, three
     # different labels — meet again here at *one* label twice, which is #539's exactly.
-    assert len(span_only) == 29
+    #
+    # **29 -> 28 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, one key for
+    # two rows, and the clause **buys something for the first time since #526** — by the
+    # *shrinking* route, which that entry called the only one that ever says anything.
+    # `ij.plugin.filter.Convolver` has one backlog row and is in `spanning` under neither
+    # rule, so `span_only` keyed it by **submenu** (`Process > Filters @ specimen-dependent`)
+    # where the chosen rule keyed it by **class**, on the `measures` clause alone. Both
+    # counts fall by one and they fall off *different keys*, which is the separation this
+    # assertion exists to detect and which eight consecutive emptyings had hidden.
+    #
+    # The landing's other row is the control that makes it legible: `Calibrator` is keyed by
+    # submenu under **both** rules (its tier is `invariant`), its key does not empty, and it
+    # moves neither number. So one commit produced the clause's eighth no-op and its first
+    # payoff since #526, from two rows that differ in nothing but a tier.
+    assert len(span_only) == 28
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -12003,7 +12107,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # Read with the entry above, the two landings are one finding: `Image > Adjust` lost a
     # group on the first and a *different* group on the second, a tier apart, and the rival
     # rule registered the first and not the second.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (34, 32)
+    # **(34, 32) -> (33, 32) with [#562](https://github.com/aseeber/PyFiji/issues/562)**:
+    # two rows leave, the group count falls by one and the pair count **holds** — #555's and
+    # #556's shape a third time, and for a reason neither of them had. There the pair count
+    # was blind because the class held exactly one key under this rule; here
+    # `ij.plugin.filter.Convolver` holds one key too, but the landing's *other* row
+    # (`Calibrate...`) is in a key that does not empty at all, so the pair count has two
+    # separate reasons not to move and the score cannot distinguish them.
+    #
+    # Which is the clearest statement yet of what this rival is blind to: `(submenu, tier)`
+    # pairs cannot see a **class** becoming a ticket, and the chosen rule's `measures`
+    # clause is exactly a class-level reading of the tier column. `span_only` above is where
+    # the same landing does separate the two.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (33, 32)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -12301,8 +12417,18 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # overcounts a class whose rows differ by *tier* and not one whose rows differ by *path*.
     # Two consecutive landings on one AWT superclass, and the rival was wrong about the first
     # and right about the second for a reason neither landing chose.
+    # **(33, 4) -> (32, 4) with [#562](https://github.com/aseeber/PyFiji/issues/562)**, one
+    # key and no pair for two rows, and the rival agrees with the chosen rule a second
+    # consecutive time — by a route that is the *mirror* of the clause it was built on.
+    # `ij.plugin.filter.Convolver` is **not** in `spanning`, so this rival keys it by
+    # submenu and loses `Process > Filters @ specimen-dependent`, while the chosen rule
+    # keys it by class and loses `(class, Convolver)`: two different keys, one count each,
+    # and the two rules land on the same number for opposite reasons. The pair census is
+    # blind to that, which is the same blindness `span_only` above *is not* — and the pair
+    # of assertions reading one landing in opposite directions is the whole argument for
+    # keeping both.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (33, 4)
+                 else (r["submenu"], r["tier"])) == (32, 4)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

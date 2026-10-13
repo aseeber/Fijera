@@ -479,15 +479,38 @@ TRIAGE = (
 #: branch point and its merge (#505, #506) added one `waits on #N` candidate between them, which
 #: main's own census reads as 62 against main's 62. The lowering was right on the tree it was
 #: measured on; the merge is a different tree, and the number is read off it again.
+#: **62 -> 63 at [#562](https://github.com/aseeber/PyFiji/issues/562), and the candidate is
+#: a deferral this file's own advice says to admit rather than reword.**
+#: `generic_dialog.add_text_areas`' docstring records that `:844` attaches a `TextListener`
+#: to the **first** text area and `:847-850` attaches none to the second, and ends *"a later
+#: ticket that wires text events must wire exactly one of these two"*. There is no ticket to
+#: name: nothing in `ui/` delivers a text event to any widget, `ij1/scale_dialog.apply_scale`
+#: declares the same absence from the other end, and neither has an issue.
+#:
+#: What makes it worth the raise rather than a rewording is **which** fact would be lost.
+#: The absence is not *text events are missing* — that is already written down twice. It is
+#: that the two areas are **not symmetric**, which is one statement of ij1 and is invisible
+#: from either existing declaration; a port that wired both would be wrong and no test here
+#: could say so. The paragraph above's rule is that a sentence naming a widget the mechanism
+#: queue tracks is the case the *name a ticket* advice does not cover, and this is the same
+#: case one level down: a sentence naming an asymmetry nothing tracks at all.
+#:
+#: **The second movement on this commit is in the pane below and not here**, and the pair is
+#: worth reading together: `owed_by_a_prose_ruling` went 47 -> 48 by `ij.Macro`, and no
+#: sentence was written to do it. `batch_processor.PROCESSING_ABSENT` was a constant no
+#: table pointed at and is now two rows' `MENU_GAPS` value, so the loop below started
+#: reading a sentence that had been sitting in the tree since #340. That is the docstring's
+#: own *"it can move with no sentence being written"* arriving by a third route — not a
+#: module transcribing more of a class, but a **table adopting a sentence**.
 TRIAGE_ADMITS = {
-    _DEFER: 38,
+    _DEFER: 39,
     "waits on #N": 12,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 62
+TRIAGE_CEILING = 63
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

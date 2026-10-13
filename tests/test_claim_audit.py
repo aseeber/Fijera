@@ -2489,7 +2489,24 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # past it, so the sentence names the two arms that are still absent
                 # (`setStackThreshold` and the ISODATA2 fallback) and this tool reads
                 # the class off a name it cannot resolve to a row.
-                "IJ." + "setAutoThreshold"})
+                "IJ." + "setAutoThreshold"} | {
+                # **`ij.` + `Macro` ARRIVES at
+                # [#562](https://github.com/aseeber/PyFiji/issues/562) WITH NO SENTENCE
+                # WRITTEN**, and it is a **third** route for the docstring's own warning
+                # that this set *"can move with no sentence being written"*. The first two
+                # were a module transcribing part of a class (#325) and a sentence being
+                # rewritten for another reason (#555, directly above). This is neither: the
+                # sentence is `batch_processor.PROCESSING_ABSENT`, it has been in the tree
+                # since #340 word for word, and what changed is that **a live table adopted
+                # it** — `MENU_GAPS`' two values moved off `GenericDialog.TEXT_AREAS_ABSENT`
+                # when that widget was built, and `owed_by_a_prose_ruling` reads
+                # `MECHANISM_GAPS.values()`.
+                #
+                # So a name can join this residue because a *row* changed what it points at,
+                # with neither the sentence nor the tree moving. That is the sharpest form
+                # of the warning available: the two things a reader is told to check — *did
+                # the sentence move, or did the tree* — are both **no**.
+                "ij." + "Macro"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

@@ -530,6 +530,26 @@ class Calibration:
         if unit is not None:                                       # :276-277
             self.value_unit = unit
 
+    def set_value_unit(self, unit) -> None:
+        """Calibration.setValueUnit, Calibration.java:311-314 — **three lines and a guard.**
+
+            if (unit!=null)
+                valueUnit = unit;
+
+        A `null` leaves the field alone rather than clearing it, which is the same rule
+        `set_function` applies to the same field at `:276-277` and the reason both can be
+        called with whatever a dialog happened to read.
+
+        **`Calibrator.calibrate:194-195` is the one caller that makes it load-bearing**,
+        and it is load-bearing *against the statement above it*: `setFunction(NONE, …)`
+        reaches `disableDensityCalibration`, which resets `valueUnit` to the class default
+        (`:302`), and this puts the dialog's unit back. So the pair is a reset and a
+        restore, and a port that had only the first would silently change the unit of every
+        image someone opened `Analyze ▸ Calibrate...` on.
+        """
+        if unit is not None:                                    # :312
+            self.value_unit = unit                              # :313
+
     def disable_density_calibration(self) -> None:
         """Calibration.disableDensityCalibration, Calibration.java:298-303.
 

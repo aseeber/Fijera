@@ -170,15 +170,24 @@ def test_the_other_three_labels_re_filed_and_then_two_of_them_ran():
     the name they were re-filed onto, two by running and two by re-filing a second time, and
     **not one of them ever refused on `addPanel` again**.
 
+    **And they moved a third time with
+    [#562](https://github.com/aseeber/PyFiji/issues/562)**, onto `ij.macro.Interpreter` —
+    which is `batch_processor`'s **own** sentence, in that module since #340 and
+    unreachable until `addButtons` became the wall. So the two labels `addPanel` re-filed
+    have been re-filed twice more without either row moving a statement, and the mechanism
+    they end on is the one their module declared before any of the three names existed.
+    Four labels, three re-filings, two rows that run, and a queue entry that was right the
+    first time.
+
     Derived from the live refusal table rather than listed, which is why this assertion could
-    be rewritten rather than deleted.
+    be rewritten rather than deleted — three times now.
     """
     live = cs.live_refusals()
     assert LABEL not in live
     assert "Convert..." not in live
     named = {label: cs.mechanism_named(s) for label, s in live.items()}
     for label in ("Macro... ", "Virtual Stack..."):
-        assert named[label] == "GenericDialog.addTextAreas", label
+        assert named[label] == "ij.macro.Interpreter", label
     assert "ij.io.DirectoryChooser" not in set(named.values())
     assert "GenericDialog.addPanel" not in set(named.values())
 

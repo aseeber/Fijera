@@ -628,7 +628,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # reachable from all three of these rows' backing classes. They still did not move,
     # because what holds them up is a **window** and not a path, which is the sharpest form
     # this assertion's claim has taken.
-    assert len(cs.MECHANISM_NAMES) == 27
+    # **27 -> 26 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, an **eighth**
+    # consecutive landing with these three rows static, and it is the sixth's clause again
+    # at the size that settles it: that one retired a `ij.gui.GenericDialog` name and this
+    # retires **the last one in the table**. So the entry above's reading — *what holds
+    # these three up is a window and not a path* — has now survived the removal of every
+    # dialog-widget mechanism this vocabulary ever had, which is as strong as a negative
+    # claim about a path gets.
+    assert len(cs.MECHANISM_NAMES) == 26
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
