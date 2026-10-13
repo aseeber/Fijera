@@ -1011,6 +1011,36 @@ def new_button(label, action):
                 insets=(0, 0, 0, 0), text=label, action=action)
 
 
+def new_text_field(text, columns):
+    """`new TextField(text, columns)` — one component, for a caller.
+
+    The companion to `new_button`, and the second half of what ij1's three `Button`-and-field
+    panels hand `addPanel`: `BatchConverter.java:130`, `:138` and `BatchProcessor.java:280`,
+    `:289` each build a **45-column** `TextField` beside a `Button`, seeded from a preference.
+
+    **It carries no `DropTarget`, and that is the whole difference from `addStringField`'s
+    field.** `GenericDialog.addStringField` attaches one to every field it makes
+    (`:308-309`), which is why `ui/generic_dialog._widget_for` chooses `PathLineEdit` on a
+    `drop_target` cell; a bare `new TextField` in a caller's own panel has none, so a user can
+    type a folder into it and cannot drop one on it. That asymmetry is ij1's — the four folder
+    fields in `Process ▸ Batch` are the four most droppable-looking fields in the application
+    and not one of them accepts a drop — and reproducing it is the reason this is a separate
+    constructor rather than `add_string_field` with the label thrown away.
+
+    **And nothing reads it back through `getNextString`.** `GenericDialog`'s read-back
+    counters walk `stringField`, the `Vector` `addStringField` appends to (`:310`), and a
+    component handed over inside a `Panel` is in none of the five vectors — so the caller that
+    built this holds the only reference and reads it with `getText()`, exactly as
+    `BatchConverter.run:28` does. `Cell.text` is that `getText()`, kept current by
+    `ui/generic_dialog._read_back`.
+
+    `gridx`/`gridy`/`gridwidth`/`anchor`/`insets` are placeholders, as `new_button`'s are: a
+    child of a `FlowLayout` panel is positioned by the panel and not by a `GridBagConstraint`.
+    """
+    return Cell("TextField", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
+                insets=(0, 0, 0, 0), text=text, columns=columns)
+
+
 def new_panel(children, align=CENTER, hgap=0, vgap=0):
     """`new Panel(); panel.setLayout(new FlowLayout(align, hgap, vgap))` plus its children.
 
@@ -2040,6 +2070,31 @@ class GenericDialog:
             grid=(rows, columns, 6, 0),                              # :635
             children=panel_children))
         return self.cells[-1]
+
+    def set_ok_label(self, label):
+        """setOKLabel, GenericDialog.java:1101-1103 — `okay.setLabel(label)`, and that is all.
+
+        **One statement, and the surprise is that it works at all before `showDialog`.**
+        ij1's OK button is constructed in the *constructor* (`:109`, `new Button("  OK  ")`)
+        and only *added* to the button row at `:1534`/`:1543`, so a caller may relabel it at
+        any point after `new GenericDialog(...)`. Every one of ij1's callers does exactly
+        that — `BatchConverter.java:111` and `BatchProcessor.java:136` both call it as the
+        last statement before `showDialog()` — and a port that built the button lazily would
+        have had to choose between an `AttributeError` and a silent no-op.
+
+        `self.ok_label` is the field that carries it to `_add_buttons`' `:1533-1538`, which is
+        where `enable_yes_no_cancel` already writes it one method down (`:1140`). So this is
+        that method's first statement without its other two, and it is written separately
+        rather than shared because ij1 writes it separately: the two are reached by different
+        callers for different reasons and folding them would make the three-button dialog
+        look like a relabelled two-button one.
+
+        `setCancelLabel` (`:1106-1108`) and `setHelpLabel` (`:1111-1113`) are the same
+        statement on the other two buttons and are **not** built: no caller in this tree
+        reaches either, and `GenericDialog`'s own rule is that a widget method lands when a
+        row needs it.
+        """
+        self.ok_label = label                                        # :1102
 
     def enable_yes_no_cancel(self, yes_label=" Yes ", no_label=" No "):
         """enableYesNoCancel, GenericDialog.java:1121-1145 — **both overloads.**

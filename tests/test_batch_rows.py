@@ -7,8 +7,9 @@ WHAT EACH SECTION GRADES
     §3  three of the four cells are reproduced to the byte    command-effects.tsv:342-344
     §4  the fourth cell is a window, and the clock says so    command-effects.tsv:341
     §5  the transcribed arithmetic behind the dialogs         BatchProcessor.java:255-271
-    §6  three mechanisms, each matching exactly one name      command_survey.MECHANISM_NAMES
+    §6  one mechanism, two labels, each matching one name     command_survey.MECHANISM_NAMES
     §7  the class door and the row door say the same thing    executer.MECHANISM_GAPS
+    §8  the two rows that run, through a click                #561
 
 **No sentence of a refusal is spelled in this file.** Every one is read back out of
 `executer.MECHANISM_GAPS` or off the module that declared it, which is the rule
@@ -29,7 +30,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import batch_converter, batch_measure, batch_processor   # noqa: E402
-from pyfiji.ij1 import executer                                    # noqa: E402
+from pyfiji.ij1 import analyzer, directory_chooser, executer, generic_dialog, macro  # noqa: E402,E501
+from pyfiji.ij1 import ij as ij_module                             # noqa: E402
+from pyfiji.ij1.file_saver import FileSaver                        # noqa: E402
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
@@ -37,14 +40,21 @@ from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 ROWS = {r["label"]: r for r in cs.effects()}
 
 #: The four rows this ticket owns, in `IJ_Props.txt`'s order, against the module that answers
-#: each. All four refuse; **no entry here says `runs`**, which is why `BACKLOG_ROWS` does not
-#: move at all. `docs/wayfinder/batch-rows.md` §6.
+#: each. ~~*"All four refuse; no entry here says `runs`, which is why `BACKLOG_ROWS` does not
+#: move at all."*~~ — **two run as of
+#: [#561](https://github.com/aseeber/PyFiji/issues/561)** and `BACKLOG_ROWS` fell by two.
+#: `docs/wayfinder/batch-rows.md` §6.
 OWNED = {
     "Measure...": batch_measure,                                  # batch01
     "Convert...": batch_converter,                                # batch02
     "Macro... ": batch_processor,                                 # batch03
     "Virtual Stack...": batch_processor,                          # batch04
 }
+
+#: The two that run, and the two that still refuse. Derived nowhere: this is the ticket's own
+#: claim, and every assertion below reads it off `executer` rather than restating it.
+RUNS = ("Measure...", "Convert...")
+REFUSES = ("Macro... ", "Virtual Stack...")
 
 #: `IJ_Props.txt:343-346` — the argument each row's entry carries, which is the value
 #: `executer.COMMANDS` stores beside the factory. Only `batch04` has one, and it is the whole
@@ -61,8 +71,24 @@ SUBMENU = "Process > Batch"
 
 @pytest.fixture(autouse=True)
 def _clean(sample_row_state):
-    """`conftest.sample_row_state` — the Log, the abort flag and the rest, between tests."""
+    """`conftest.sample_row_state` — the Log, the abort flag and the rest, between tests.
+
+    **Plus `Analyzer`'s two statics, which this file is the first in the tree to move.**
+    `BatchMeasure.run:16` is `Analyzer.setMeasurement(Measurements.LABELS, true)`, a `static`
+    in ij1 and a module global here, and §8 drives it for real — so without this restore the
+    bit survives into `tests/test_z_axis_profiler.py` and
+    `tests/test_stack_statistics.py`, which read `analyzer.get_measurements()` and grade a
+    committed reference against it. Seven tests failed that way in the full suite and every
+    one of them passed alone, which is the signature `CONTEXT.md`'s fifty-eighth caution
+    describes and the reason the restore is here rather than in the victims.
+
+    `set_measurement`'s own docstring is why **two** globals are saved and not one: setting
+    `ADD_TO_OVERLAY` also turns `_draw_labels` back on and clearing it does not turn it off,
+    so the pair is not recoverable from the first alone.
+    """
+    saved = (analyzer.system_measurements, analyzer._draw_labels)
     yield
+    analyzer.system_measurements, analyzer._draw_labels = saved
 
 
 def logged():
@@ -98,34 +124,44 @@ def test_all_four_rows_are_discharged_and_each_is_owned_by_one_module():
     """#340's acceptance criterion, asked of the registry rather than of a document.
 
     A row is discharged when it runs or when it refuses by a mechanism. `NotBuilt` is neither,
-    and `NotBuilt` is what all four said before this ticket.
+    and `NotBuilt` is what all four said before #340.
+
+    **The partition inside *discharged* is what moved at #561** and it is read off the
+    registry in both directions: a running row's factory is its own class and it has no
+    `MECHANISM_GAPS` entry; a refusing one's is `NeedsMechanism` and it has one. A module that
+    left a stale gap behind while declaring `MENU_ROWS` would satisfy neither.
     """
     claimed = executer._register_command_modules()
     for label, module in OWNED.items():
         assert claimed.get(label) == module.__name__, label
+    for label in RUNS:
+        assert executer.COMMANDS[label][0] is OWNED[label].MENU_COMMAND, label
+        assert label not in executer.MECHANISM_GAPS, label
+    for label in REFUSES:
         assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
         assert label in executer.MECHANISM_GAPS, label
     assert not [label for label in OWNED
                 if executer.COMMANDS[label][0] is executer.NotBuilt]
 
 
-def test_the_backlog_does_not_move_and_the_undischarged_queue_does():
-    """**The one number that does not move, and the one that does.**
+def test_the_backlog_loses_the_two_rows_that_run_and_keeps_the_two_that_refuse():
+    """~~**The one number that does not move**~~ — it moved by two at #561.
 
     A `NeedsMechanism` row stays in `command_survey.backlog_rows` by
-    [#147](https://github.com/aseeber/PyFiji/issues/147)'s precedent, so all four of these are
-    still there; `.claude/ralph/destination_check.py`'s reading subtracts the bucket a ticket
-    may honestly leave a row in, so none of the four is in that one. Two readings of one tree,
-    and here they disagree by the whole row count.
+    [#147](https://github.com/aseeber/PyFiji/issues/147)'s precedent, which is why all four sat
+    there from #340 to #561 and why exactly the two that *run* have left. The two that stayed
+    did not stay still: they re-filed onto `GenericDialog.addTextAreas`, and a re-file is
+    invisible to this query — which is the measurement `BACKLOG_GROUPS` holding at 34 depends
+    on, because those two are what keep `Process > Batch`'s keys occupied.
     """
     ours, commands = cs.pyfiji_rows()
     backlog = {r["path"] for r in cs.backlog_rows(ours, commands)}
-    paths = {f"{SUBMENU} > {label}" for label in OWNED}
-    assert paths <= backlog
+    assert {f"{SUBMENU} > {label}" for label in REFUSES} <= backlog
+    assert not ({f"{SUBMENU} > {label}" for label in RUNS} & backlog)
 
     undischarged = {r["path"] for r in cs.backlog_rows(ours, commands)
                     if r["bucket"] in set(cs.BACKLOG) - {"NeedsMechanism"}}
-    assert not (paths & undischarged)
+    assert not ({f"{SUBMENU} > {label}" for label in OWNED} & undischarged)
 
 
 # ===========================================================================
@@ -151,8 +187,15 @@ def test_the_four_labels_and_their_arguments_are_the_props_files_own():
     # still be read, and `ARGUMENTS` is graded against the reference's own column below.
     assert 'ij.plugin.BatchProcessor("stack")' in props
     assert [label for label, arg in ARGUMENTS.items() if arg] == ["Virtual Stack..."]
-    for label in OWNED:
+    #: **The two spellings of that slot, side by side as of
+    #: [#561](https://github.com/aseeber/PyFiji/issues/561)**: a refusing row's second field
+    #: is its sentence and a running row's is its argument. Both of the rows that run carry
+    #: `""`, which is `run("")` being the live path rather than a placeholder — the thing the
+    #: comment above says could only be read out of the props file while all four refused.
+    for label in REFUSES:
         assert executer.COMMANDS[label][1] == executer.MECHANISM_GAPS[label], label
+    for label in RUNS:
+        assert executer.COMMANDS[label][1] == ARGUMENTS[label] == "", label
 
 
 def test_one_class_answers_two_rows_and_the_reference_agrees():
@@ -381,7 +424,7 @@ def test_the_stack_guard_is_the_only_arm_of_either_row_that_needs_an_image():
 # 6. Three mechanisms over four rows, and each refusal matches exactly one
 # ===========================================================================
 
-def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
+def test_the_two_surviving_refusals_name_one_mechanism_and_it_is_not_this_submenus_own():
     """~~**No two of the four rows stop at the same statement**~~ — this ticket's finding, and
     [#536](https://github.com/aseeber/PyFiji/issues/536) retired half of it.
 
@@ -397,17 +440,14 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     reworded sentence moves this assertion rather than passing under it — which is what caught
     this one.
     """
-    named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label]) for label in OWNED}
-    #: **`IJ.getDirectory's unbuilt arms` until
-    #: [#500](https://github.com/aseeber/PyFiji/issues/500)**, and this row was the one of
-    #: that name's seven labels that had **never** been waiting on an arm: `"Choose a
-    #: Folder"` is not one of the fourteen titles, so it has always been the `else` at
-    #: `IJ.java:1904-1910`. The re-filing moves no work and corrects a classification that
-    #: was wrong from the day it was made, which is why this ticket's own finding — *no two
-    #: of the four rows stop at the same statement* — is unaffected by it.
-    assert named["Measure..."] == "ij.io.DirectoryChooser"
-    assert named["Convert..."] == "ij.io.DirectoryChooser"
-    assert named["Macro... "] == named["Virtual Stack..."] == "ij.io.DirectoryChooser"
+    named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label]) for label in REFUSES}
+    #: **`ij.io.DirectoryChooser` from #500 to
+    #: [#561](https://github.com/aseeber/PyFiji/issues/561)**, which built it. `Measure...`
+    #: and `Convert...` run and have no entry to name anything with; these two moved to
+    #: `GenericDialog.addTextAreas`, which they reach nine statements past the Button the
+    #: chooser is behind (`BatchProcessor.java:134`).
+    assert named["Macro... "] == named["Virtual Stack..."] == "GenericDialog.addTextAreas"
+    assert not (set(RUNS) & set(executer.MECHANISM_GAPS))
     # ~~*"Three of four on one name, one on another: **two** mechanisms over four rows where
     # the ticket's title says three."*~~ —
     # [#553](https://github.com/aseeber/PyFiji/issues/553) built `addPanel` and **all four**
@@ -424,6 +464,15 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
 
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items() if label not in OWNED}
+    #: **And the last inversion, which is the one the block below could not predict**:
+    #: `elsewhere` is no longer disjoint from these rows' name and cannot be, because
+    #: `GenericDialog.addTextAreas` already belonged to `Convolve...` and `Calibrate...`
+    #: before these two arrived on it. A submenu that converged on a name of its own has
+    #: **left** it — two of its rows out of the queue entirely and two onto somebody else's
+    #: entry. The property the paragraphs below spent four tickets tracking (*which of these
+    #: names a row elsewhere also pays*) has gone none → **both**, which is the opposite of
+    #: every step before it, and the assertion is therefore inverted rather than deleted.
+    assert elsewhere >= set(named.values())
     # The older name is one other rows already pay. The two this ticket declared were its
     # rows' alone when it landed, which is what `test_no_declared_mechanism_is_dead_
     # vocabulary` needs of a new name — and one of the two has since stopped being so:
@@ -457,10 +506,13 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     #: elsewhere also pays — has become *none of them*. A submenu that arrived in #340 split
     #: across three mechanisms has converged on one that belongs to it alone, without any of
     #: its four rows moving a statement.
-    assert elsewhere.isdisjoint(set(named.values()))
+    #: ~~`assert elsewhere.isdisjoint(set(named.values()))`~~ — replaced above by its own
+    #: negation at #561, which is the only honest way to keep the sequence readable: every
+    #: paragraph of it is a true statement about the tree on the day it was written, and the
+    #: last one stopped being true because the submenu stopped owning a mechanism at all.
 
 
-@pytest.mark.parametrize("label", list(OWNED))
+@pytest.mark.parametrize("label", list(REFUSES))
 def test_each_refusal_matches_exactly_one_declared_mechanism(label):
     """`tests/test_command_registry.py`'s disjointness rule, asked of these four directly.
 
@@ -489,15 +541,21 @@ def test_the_surviving_mechanism_has_a_site_in_ij1s_class_graph_and_the_retired_
     """
     import mechanism_reach
 
-    # **A second name retired out from under this test with
-    # [#553](https://github.com/aseeber/PyFiji/issues/553)**, and the surviving one is the
-    # one that was here before this ticket's two were declared: `ij.io.DirectoryChooser`,
-    # which all four rows now name. So the assertion reads the *same property* against the
-    # name the submenu converged on rather than the one it was split across, and the two
-    # retirements sit side by side — one priced at a constructor, one at a container, and
-    # both paid without freeing a row of this submenu.
-    assert "ij.io.DirectoryChooser" in mechanism_reach.SITES
-    assert mechanism_reach.SITES["ij.io.DirectoryChooser"]
+    # **A third name retired out from under this test with
+    # [#561](https://github.com/aseeber/PyFiji/issues/561)**, and it is the first of the
+    # three that was paid by being *built* rather than by a row walking past it:
+    # `ij.gui.NonBlockingGenericDialog` was priced at a constructor and `GenericDialog
+    # .addPanel` at a container, and both left without freeing a row of this submenu;
+    # `ij.io.DirectoryChooser` left and took two rows with it. Three retirements, three
+    # prices, and only the third is what #150's landing rule is about.
+    #
+    # The surviving name is `GenericDialog.addTextAreas`, which these two rows inherited
+    # rather than declared — so this assertion now reads the property against an entry two
+    # *other* rows (`Convolve...`, `Calibrate...`) were already paying, which is the first
+    # time this test's subject has been somebody else's name.
+    assert "GenericDialog.addTextAreas" in mechanism_reach.SITES
+    assert mechanism_reach.SITES["GenericDialog.addTextAreas"]
+    assert "ij.io.DirectoryChooser" not in mechanism_reach.SITES
     assert "GenericDialog.addPanel" not in mechanism_reach.SITES
     assert "ij.gui.NonBlockingGenericDialog" not in mechanism_reach.SITES
     assert set(mechanism_reach.SITES) == {name for name, _pattern in cs.MECHANISM_NAMES}
@@ -507,35 +565,210 @@ def test_the_surviving_mechanism_has_a_site_in_ij1s_class_graph_and_the_retired_
 # 7. The class door and the row door say the same thing
 # ===========================================================================
 
-@pytest.mark.parametrize("label", list(OWNED))
+@pytest.mark.parametrize("label", list(REFUSES))
 def test_each_row_says_the_same_sentence_through_both_doors(label):
     """`raw.py`'s `_refuse` contract: `MENU_GAPS` hands its value to `NeedsMechanism`, which
-    wraps it, and a second spelling inside the method body is how the two drift."""
+    wraps it, and a second spelling inside the method body is how the two drift.
+
+    **Both doors are now the same *object* and not two equal strings**
+    ([#561](https://github.com/aseeber/PyFiji/issues/561)): the value is
+    `GenericDialog.TEXT_AREAS_ABSENT` itself, raised by the widget, so there is no module
+    constant left here to drift from. `ij1/calibrator.py` reached the same arrangement from
+    the other side and `tests/test_analyze_rows.py` asserts it for that row.
+    """
     module = OWNED[label]
     factory, argument = executer.COMMANDS[label]
     with pytest.raises(NotTranscribed) as row:
         factory().run(argument)
     assert module.MENU_GAPS[label] in str(row.value)
-    assert executer.MECHANISM_GAPS[label] == module.MENU_GAPS[label]
+    assert executer.MECHANISM_GAPS[label] is module.MENU_GAPS[label]
 
 
 def test_the_class_door_refuses_where_the_source_says_it_does():
-    """Each module's own `run`, called directly — the door a test drives rather than a click.
+    """The two refusing modules' own `run`, called directly.
 
-    `Measure...` stops at its first statement; the other three stop inside the method that
-    builds their dialog, having run everything above it.
+    Both stop inside `showDialog`, having run everything above it — nine statements for
+    `Macro... `, counting the dialog, both panels and the two `addChoice`s.
     """
-    with pytest.raises(NotTranscribed) as measure:
-        batch_measure.BatchMeasure().run("")
-    assert batch_measure.NOT_TRANSCRIBED_SENTENCE in str(measure.value)
-
-    with pytest.raises(NotTranscribed) as convert:
-        batch_converter.BatchConverter().run("")
-    assert batch_converter.NOT_TRANSCRIBED_SENTENCE in str(convert.value)
-
     processor = batch_processor.BatchProcessor()
     with pytest.raises(NotTranscribed) as macro:
         processor.run("")
-    assert batch_processor.NOT_TRANSCRIBED_SENTENCES["Macro... "] in str(macro.value)
-    # Everything above the dialog ran: the macro file was asked for and was not there.
+    assert batch_processor.MENU_GAPS["Macro... "] in str(macro.value)
+    # Everything above the dialog ran: the macro file was asked for and was not there, and
+    # both panels were built — which is what distinguishes this from the #553 shape, where
+    # the first widget of the first panel was the wall.
     assert processor.macro == ""
+    assert processor.input_field is not None and processor.output_field is not None
+
+    stack = batch_processor.BatchProcessor()
+    stack.virtual_stack = ImagePlus("s", np.zeros((3, 4, 4), np.uint8))
+    with pytest.raises(NotTranscribed):
+        stack.show_dialog()
+    # `:276`'s `virtualStack==null` skips the input panel entirely, which is the one thing
+    # the two rows' refusals used to differ about and is now a difference in the dialog.
+    assert stack.input_field is None and stack.output_field is not None
+
+
+# ===========================================================================
+# 8. The two rows that run, through a click — #561
+# ===========================================================================
+
+def test_the_measure_rows_click_opens_the_chooser_the_cell_recorded():
+    """`command-effects.tsv:341`'s `dlg=JDialog[Choose a Folder]`, driven.
+
+    **The whole row is one statement and a chooser.** `BatchMeasure.run:12` asks
+    `IJ.getDirectory("Choose a Folder")`, which misses all fourteen named titles and so takes
+    `IJ.java:1904-1910` — `ij1/directory_chooser.get_directory`. The listener here is what
+    `ui/directory_chooser.install` would have pointed at a real `QFileDialog`, so the click
+    path is driven whole with nothing on screen.
+
+    **The cancel is where this port and the cell part company, on purpose.** `:1909`'s
+    `Macro.abort()` throws `RuntimeException(MACRO_CANCELED)` **only** on a thread whose name
+    ends `Macro$`; the reference harness drove the row from one and recorded `threw=`, and a
+    user gets the flag and a quiet return (`ij1/macro.py`'s `abort`). Both halves are asserted
+    — the title the cell records, and the flag this port sets instead of the throw.
+    """
+    asked = []
+    directory_chooser.show_listener = lambda title, start: asked.append((title, start))
+    batch_measure.BatchMeasure().run("")
+    assert asked == [(batch_measure.CHOOSER_TITLE, None)]
+    assert recorded("Measure...")["dlg"] == f"JDialog[{batch_measure.CHOOSER_TITLE}]"
+    assert macro.aborted() is True
+    # `:16`'s `Analyzer.setMeasurement(LABELS, true)` is **below** the cancel's return, so a
+    # cancelled chooser writes no application state. It is a static in ij1 and the next row
+    # to measure anything would have seen it.
+    assert not (analyzer.get_measurements() & batch_measure.LABELS_OPTION)
+
+
+def test_a_folder_of_dot_files_is_walked_whole_and_writes_the_one_static_it_can(tmp_path):
+    """`:14-29` with every entry skipped by `:18`, which is the one input this row completes
+    on.
+
+    `.hidden` is the whole folder, so the loop runs twice round `:17` and touches nothing —
+    and `:16` has already run, which is the point: `Analyzer.setMeasurement(LABELS, true)` is
+    a **static**, so a row that goes no further than this still changes what the next
+    `Analyze ▸ Measure` reports. That is the one piece of application state this row writes
+    before any of its absences, and it is above all three of them.
+    """
+    (tmp_path / ".hidden").write_bytes(b"x")
+    (tmp_path / ".also-hidden").write_bytes(b"y")
+    directory_chooser.show_listener = lambda title, start: str(tmp_path)
+    batch_measure.BatchMeasure().run("")
+    assert logged() == []
+    assert analyzer.get_measurements() & batch_measure.LABELS_OPTION
+
+
+def test_an_unreadable_entry_raises_where_ij1_logs_and_a_readable_one_reaches_the_absence(
+        tmp_path):
+    """**The row's two exposed arms, measured rather than described.**
+
+    `:22` asks `IJ.openImage` for every entry that is not a dot-file, and ij1's answers it two
+    ways: `null` for anything unreadable, which `:28` logs, and an `ImagePlus` for an image,
+    which `:25` measures. This port answers neither — `ij1/opener.py` transcribes five of
+    `Opener.openImage`'s twenty types and raises for the rest, and `:25` is `MEASURE_ABSENT`.
+
+    So **`NULL_IMAGE_LOG_PREFIX` cannot be produced by this port at all**: its guard is
+    `imp is None` and nothing reaches it. The constant is kept as the declaration of what ij1
+    writes there, and this test is what says it is a declaration rather than a claim.
+    """
+    (tmp_path / "not-an-image.txt").write_bytes(b"not an image")
+    directory_chooser.show_listener = lambda title, start: str(tmp_path)
+    with pytest.raises(NotTranscribed) as unreadable:
+        batch_measure.BatchMeasure().run("")
+    assert "Opener.openImage" in str(unreadable.value)
+    assert batch_measure.NULL_IMAGE_LOG_PREFIX not in "".join(IJ.logs)
+
+    (tmp_path / "not-an-image.txt").unlink()
+    FileSaver(ImagePlus("m", np.zeros((4, 4), np.uint8))).save_as_tiff(
+        str(tmp_path / "m.tif"))
+    with pytest.raises(NotTranscribed) as measured:
+        batch_measure.BatchMeasure().run("")
+    assert batch_measure.MEASURE_ABSENT in str(measured.value)
+
+
+def test_the_batch_converters_whole_cell_is_one_run_now():
+    """`command-effects.tsv:342` through `run` rather than through `convert` alone.
+
+    **This is the arm the reference itself was measured on**, which is why it is the arm that
+    grades the cell: under macro options `GenericDialog.show_dialog` returns at `:1509-1512`,
+    before `_add_buttons` and before `layout`, so the dialog is built and never drawn. Both
+    folder fields hold what `Prefs.get(…, "")` left them — `""` — so `run` reads
+    `inputDir.getText()` off the `Cell` and `:30` fires. `ms_a=53`, no `dlg=` term, one log
+    line.
+
+    The options string names the dialog's own three readable fields and **not** the folders,
+    because ij1's two `TextField`s are inside a `Panel` and are therefore in none of
+    `GenericDialog`'s five vectors — so no macro can set them, which is
+    `generic_dialog.new_text_field`'s second paragraph seen from the recorder's end.
+    """
+    macro.set_options("output=TIFF interpolation=Bilinear scale=1 ")
+    try:
+        batch_converter.BatchConverter().run("")
+    finally:
+        macro.set_options(None)
+    cell = recorded("Convert...")
+    assert logged() == [f"{batch_converter.ERROR_TITLE}: {batch_converter.NO_INPUT_FOLDER}"]
+    assert escaped(logged()[0]) == cell["log"]
+    assert cell["wins"] == "Results|Log"
+
+
+def test_the_dialog_is_built_whole_and_its_picture_reaches_the_column_growth_pass(app):
+    """**The row runs and its picture does not** — #558's shape, on a wider cell.
+
+    The dialog ij1 builds is here statement for statement: two panels of a `Button` and a
+    45-column `TextField`, two `Choice`s, a numeric field, a checkbox and *Convert* on the OK
+    button. What is not here is `arrange_grid`'s column-growth pass, and this dialog reaches
+    it by a wider margin than any of the eight before it — a 45-column field beside a
+    `Button`, in a panel spanning two columns the four label-and-field rows make much
+    narrower.
+
+    #502 is the ruling that makes this and *the row runs* compatible: the arm every committed
+    cell was measured on returns before layout. Pinned in the direction that fails when
+    somebody fixes the growth pass, and on the **shape** of the overflow rather than on
+    numbers no measured reference supplies: `need > have` on a `Panel`, under this tree's
+    live measurer.
+    """
+    from pyfiji.ui import generic_dialog as gdui
+
+    gd = generic_dialog.GenericDialog(batch_converter.DIALOG_TITLE, gdui.measurer())
+    converter = batch_converter.BatchConverter()
+    converter.add_panels(gd)
+    gd.add_choice("Output_format:", list(batch_converter.FORMATS),
+                  batch_converter.FORMATS[0])
+    gd.set_ok_label("Convert")
+    assert gd.ok_label == "Convert"
+    assert converter.input_field.columns == batch_converter.FOLDER_FIELD_COLUMNS
+    assert converter.input.text == batch_converter.INPUT_LABEL
+    assert converter.output.text == batch_converter.OUTPUT_LABEL
+    with pytest.raises(NotTranscribed) as caught:
+        gd._add_buttons()
+        gd.layout()
+    assert "a Panel spanning 2 columns needs" in str(caught.value)
+
+
+def test_either_folder_button_opens_the_chooser_and_writes_only_its_own_field():
+    """`BatchConverter.actionPerformed:143-151`, both arms and the cancel.
+
+    The title is `s + " Folder"` built at click time, and **both spellings miss
+    `IJ.getDirectory`'s fourteen** — which is what sends them to the chooser rather than to a
+    path expression. `BatchProcessor.java:372` and `:376` write the same two strings as
+    literals, and the two spellings are asserted against each other here rather than against a
+    literal of this file's own.
+    """
+    titles = []
+
+    def listener(title, _start):
+        titles.append(title)
+        return None if title.startswith("Output") else str(ROOT)
+
+    directory_chooser.show_listener = listener
+    converter = batch_converter.BatchConverter()
+    converter.add_panels(generic_dialog.GenericDialog(batch_converter.DIALOG_TITLE))
+    converter.action_performed(batch_converter.INPUT_WORD)
+    converter.action_performed(batch_converter.OUTPUT_WORD)
+    assert titles == [batch_processor.INPUT_FOLDER_TITLE,
+                      batch_processor.OUTPUT_FOLDER_TITLE]
+    assert converter.input_field.text == ij_module.add_separator(str(ROOT))
+    # `:147`'s `if (path==null) return` — the cancelled arm leaves its field alone.
+    assert converter.output_field.text == ""
+    assert not any(title.lower() in ij_module.NAMED_DIRECTORY_TITLES for title in titles)

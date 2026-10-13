@@ -181,9 +181,16 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     names = {name for name, _pattern in cs.MECHANISM_NAMES}
     assert "ij.gui.NonBlockingGenericDialog" not in names, "retired by being built"
     assert "GenericDialog.addPanel" not in names, "retired by being built at #553"
+    assert "ij.io.DirectoryChooser" not in names, "retired by being built at #561"
     refusals = cs.live_refusals()
+    #: **Their third name in four tickets** — `ij.gui.NonBlockingGenericDialog` (#340),
+    #: `GenericDialog.addPanel` (#536), `ij.io.DirectoryChooser` (#553),
+    #: `GenericDialog.addTextAreas` ([#561](https://github.com/aseeber/PyFiji/issues/561)) —
+    #: and these two rows have not moved a statement for any of the first three. The fourth
+    #: moved them nine: the dialog, both panels, two `addChoice`s and the folder arm's
+    #: `addStringField` all run now, and `BatchProcessor.java:134` is the wall.
     for label in ("Macro... ", "Virtual Stack..."):
-        assert cs.mechanism_named(refusals[label]) == "ij.io.DirectoryChooser"
+        assert cs.mechanism_named(refusals[label]) == "GenericDialog.addTextAreas"
     # `Fonts...` did not move: `ij.plugin.Text` is still untranscribed, so the row stops at
     # its window and never reaches `Text.java:55`'s slider.
     #
@@ -198,31 +205,42 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     for sentence in refusals.values():
         name = cs.mechanism_named(sentence)
         counts[name] = counts.get(name, 0) + 1
-    # Still four, and they are not the same four: `Set Scale...` left by running and
-    # `Measure...` joined by having been there first.
-    assert counts["ij.io.DirectoryChooser"] == 4
+    # ~~*"Still four, and they are not the same four"*~~ — **four again and still not the
+    # same four**, one entry along: `Convolve...` and `Calibrate...` were already on
+    # `GenericDialog.addTextAreas` and these two joined them, while `Measure...` and
+    # `Convert...` left the queue by running. So retiring a name grew a surviving entry from
+    # two labels to four, which is the shape `ij.io.SaveDialog`'s eighteen never had.
+    assert counts["GenericDialog.addTextAreas"] == 4
+    assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"
     assert "GenericDialog.addSlider" not in counts, "retired by being built at #545"
     assert "GenericDialog.addSlider" not in names
 
 
-def test_the_batch_refusals_still_tell_their_two_rows_apart():
-    """One mechanism, two sentences — `batch_processor`'s own rule, kept across the re-file.
+def test_the_batch_refusals_stopped_telling_their_two_rows_apart():
+    """~~**One mechanism, two sentences**~~ — one mechanism, **one object**, as of
+    [#561](https://github.com/aseeber/PyFiji/issues/561).
 
-    The distinguishing fact changed with the name. It used to be which image each row hands
-    the dialog; it is now that `addPanels:276` tests `virtualStack==null`, so the stack row
-    skips the first of the two panels and stops on the second. A shared prefix with a
-    per-label tail is what `MENU_GAPS` hands to `NeedsMechanism`, one value per label.
+    The distinguishing fact changed with the name twice and then ran out. It was which image
+    each row hands the dialog (#340); then that `addPanels:276` tests `virtualStack==null`,
+    so the stack row skips the first panel and stops on the second (#553); and now there is
+    none, because `:134`'s `gd.addTextAreas` is nine statements past the last line
+    `virtualStack` decides and both rows stop there.
+
+    **The first label pair in this tree to converge rather than split.** What the conditional
+    still decides is the dialog's *shape* — one folder row for the stack, two for the macro —
+    which `tests/test_batch_rows.py` §7 asserts on the built panels instead.
     """
-    sentences = batch_processor.NOT_TRANSCRIBED_SENTENCES
-    assert set(sentences) == {"Macro... ", "Virtual Stack..."}
-    assert sentences["Macro... "] != sentences["Virtual Stack..."]
-    for sentence in sentences.values():
-        assert "addPanel" in sentence
+    gaps = batch_processor.MENU_GAPS
+    assert set(gaps) == {"Macro... ", "Virtual Stack..."}
+    assert gaps["Macro... "] is gaps["Virtual Stack..."]
+    assert gaps["Macro... "] is generic_dialog.GenericDialog.TEXT_AREAS_ABSENT
+    for sentence in gaps.values():
         # The disjointness rule: a refusal may not name a *second* mechanism, or
         # `mechanism_named`'s first-match-wins would file it under whichever came first.
-        assert "addTextAreas" not in sentence
+        assert "addPanel(" not in sentence
         assert "NonBlocking" + "GenericDialog" not in sentence
+        assert "DirectoryChooser" not in sentence
 
 
 # ------------------------------------------------------------------ 3. the monitor

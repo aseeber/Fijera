@@ -23,6 +23,7 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import clipboard as clipboard_ui
+from pyfiji.ui import directory_chooser as directory_chooser_ui
 from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui import open_dialog as open_dialog_ui
@@ -281,6 +282,13 @@ class MainWindow(QWidget):
         # (`SaveDialog.java:192`) and Qt's SAVE-mode static is a different function that
         # brings the shell's overwrite prompt with it — see `ui/save_dialog`.
         save_dialog_ui.install(self)
+        # The **sixth** backwards seam and the third chooser: `ij.io.DirectoryChooser`, the
+        # one arm of `IJ.getDirectory` that is a dialog rather than a path expression
+        # (`IJ.java:1904-1910`), which `Process ▸ Batch`'s four rows all end at. Separate
+        # from the two above because ij1's is a `JFileChooser` and not a `FileDialog`, and
+        # it is the one chooser of the three whose window is **not** the one ij1 shows —
+        # `ui/directory_chooser` argues that divergence and #561 took it.
+        directory_chooser_ui.install(self)
         # The fourth and fifth backwards seams, and the first that open no window: the
         # system clipboard, which `ij1/clipboard.setup` names and cannot reach because
         # `ij1/` may name no Qt class. `Edit ▸ Copy to System` writes it and

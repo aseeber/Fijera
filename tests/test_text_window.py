@@ -1392,7 +1392,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # because `ij.IJ` is in `mechanism_reach`'s 288-member component; and the two coming back
     # the other way are `ImagePlus.set_threshold` and `set_binary_threshold`, which stopped
     # refusing when the painting arms landed.
-    assert census["refuses"] == 810, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **810 -> 818 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, and the +8 is
+    # **nine arrivals and no flips at all** — which is the entry above's finding tested and
+    # not repeated. That one warned that a refusing `def` added to `Ij` flips an arbitrary
+    # number of unrelated verdicts through the 288-member component; this landing put a
+    # refusing `def` (`DirectoryChooser._choose`'s listener guard) squarely in front of
+    # `Ij.get_directory` and **nothing moved**, because `IJ.getDirectory`'s `else` was
+    # already a raise. A refusal **relocated** inside the component is free; a refusal that
+    # **arrives** at a node that had none is not, and the entry above could not tell the two
+    # apart. The nine are both `action_performed`s, the four `_input_cell`/`_output_cell`
+    # makers, and `DirectoryChooser`'s constructor, `_choose` and
+    # `_get_directory_using_file_dialog` — every method that can reach a seam.
+    assert census["refuses"] == 818, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1400,7 +1411,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
                                       "764 at #526, 768 at #536, 802 at #537, "
                                       "803 at #538, 802 at #548, 801 at #545, "
-                                      "802 at #546, 803 at #547 and 805 at #556")
+                                      "802 at #546, 803 at #547, 805 at #556 "
+                                      "and 810 at #555")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1626,13 +1638,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `set_binary_threshold`; the three out are the SCC flips the entry above enumerates. So
     # **eleven methods arrived and the two columns moved by seven and four**, which is the
     # clearest statement this pair has of why neither is a count of anything a landing did.
-    assert census["built"] == 780, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **780 -> 786 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, six
+    # arrivals and no flips: `GenericDialog.set_ok_label`, `DirectoryChooser.get_directory`
+    # and the four `_input_field`/`_output_field` makers. The split with the column above is
+    # the seam — **every modal seam in this port reads `refuses` to this walk**, because the
+    # thing on the far side is installed at run time, so a chooser's own methods land in the
+    # other column while the four pure constructors land here. The one departure on the
+    # commit is `BatchProcessor._label_refuse`, whose two labels now share
+    # `GenericDialog`'s own constant and need no per-label raiser.
+    assert census["built"] == 786, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
                                     "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
                                     "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
-                                    "769 at #546, #547, 770 at #556, and 774 at #553")
+                                    "769 at #546, #547, 770 at #556, 774 at #553 "
+                                    "and 780 at #555")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -1838,7 +1859,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # cannot see a refusal sentence change, and the method that got built is a leaf no other
     # entry's walk passes through. `GenericDialog.addTextAreas`, the same class one
     # statement away, keeps all six of its readings including `sealed` at 333.
-    assert len(by) == 28, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **28 -> 27 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, and it is the
+    # **fourth** consecutive retirement to move a surviving reading and the first to move
+    # *eighteen* of them. The paragraph above names the missing term as *a node unsealing
+    # beneath it*, and this is that term alone: no label re-filed onto a surviving entry's
+    # grep (`GenericDialog.addTextAreas` gained two labels and kept all six readings), and
+    # `sealed` fell by exactly four on every entry whose walk passes through `ij.IJ` —
+    # because `IJ.getDirectory`'s `else` stopped being a raise and four more rows are
+    # therefore behind a barrier. Three byte-identical landings in a row, then eighteen rows
+    # at once, from the one shape the rule predicted and had never seen alone.
+    assert len(by) == 27, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1867,7 +1897,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "the first to lose two at once and the second to move no "
                            "surviving reading at all, and 28 at #553 (one retired by "
                            "landing, one of its four labels running), the third to move "
-                           "none and the control on why the first two did")
+                           "none and the control on why the first two did, and 27 at "
+                           "#561 (one retired by landing, TWO of its four labels running), "
+                           "the first to rewrite eighteen surviving rows and the only one "
+                           "so far to move `sealed` and nothing else")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

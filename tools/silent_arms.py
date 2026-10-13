@@ -1750,7 +1750,37 @@ POPULATION_FLOOR = 412
 #: #556's accident repeated deliberately — a module that registers no menu row adds absences
 #: and no exposure — and this time the module is one the landing *was* about, which is the
 #: half #556's entry could not show.
-ROW_EXPOSURE = 187
+#:
+#: **187 -> 189 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, two rows, by the
+#: plain implication at a size no entry here has taken before — and the two rows are the two
+#: that ran. `Measure...` and `Convert...` left `MECHANISM_GAPS`, and both of their modules
+#: name absences (`batch_measure.MEASURE_ABSENT`, `batch_converter.CONVERSION_ABSENT`), so
+#: both joined this count the moment they stopped refusing. The total rose by exactly two, so
+#: nothing else joined or left — and `Macro... `/`Virtual Stack...` are the control: they
+#: re-filed onto another mechanism, stayed in the gap table and stayed out of this count,
+#: which is the first time a landing has moved two rows **into** this pin and two rows not at
+#: all on the same commit.
+#:
+#: **This is also the first entry where the exposure is what the ticket's write-up is
+#: about.** Each of the four `+1`s before it was bookkeeping that followed a landing; here
+#: the two new exposures are the honest description of the two rows — `Measure...` opens the
+#: chooser, walks the folder, and raises at `IJ.run(imp, "Measure", "")`; `Convert...` lays
+#: out its dialog, validates both folders, and raises at `IJ.saveAs`. A pin that rises
+#: because a row got further is not the same event as one that rises because a module grew a
+#: sentence, and this ledger has no column for the difference.
+#:
+#: The corpus grew by two files and six absences, 161 -> 163 over 493 -> 499:
+#: `ij1/directory_chooser.py` names the macOS arm and `Recorder.recordPath`,
+#: `ui/directory_chooser.py` names the approve-button text ij1 draws and this does not, and
+#: `ij1/batch_measure.py` and `ij1/batch_processor.py` each gained one.
+#:
+#: **Both new files were invisible to this tool until they were staged**, which cost a
+#: reading and is worth writing down beside #241's and #235's: the corpus is `git ls-files`,
+#: an untracked file is not in it, and a count taken before `git add` is a count of the
+#: previous tree. `ROW_EXPOSURE` happens not to move between the two readings — an exposure
+#: is a *row*, and neither new module registers one — so the pin was right and the sentence
+#: underneath it was wrong, which is the same shape #195 found one level down.
+ROW_EXPOSURE = 189
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -281,15 +281,24 @@ def _no_leaked_file_chooser_door():
     guard that relied on the suite continuing not to would be the kind of luck this fixture
     replaces.
 
-    With the door `None`, both classes refuse by name and say which installer has not run,
-    which is a test failure a reader can act on. After rather than before, like the fixtures
-    around it, so a test that installed a listener can still inspect what it captured.
+    **Three doors as of [#561](https://github.com/aseeber/PyFiji/issues/561)**, and the third
+    is the one with the most ways to be reached: `ij1/directory_chooser.show_listener` is
+    behind `IJ.getDirectory`'s `else` arm, so **any** title outside `ij1/ij.py`'s fourteen
+    opens it — from `Process ▸ Batch ▸ Measure...`'s first statement, from either folder
+    button of `Convert...`, and from anything a later row passes an unrecognised title. That
+    is a wider mouth than either of the two above, both of which need a named command. Left
+    `None`, `DirectoryChooser._choose` refuses by name and says which installer has not run.
+
+    With the doors `None`, all three classes refuse by name, which is a test failure a reader
+    can act on. After rather than before, like the fixtures around it, so a test that
+    installed a listener can still inspect what it captured.
     """
-    from pyfiji.ij1 import open_dialog, save_dialog
+    from pyfiji.ij1 import directory_chooser, open_dialog, save_dialog
 
     yield
     open_dialog.show_listener = None
     save_dialog.show_listener = None
+    directory_chooser.reset()
 
 
 @pytest.fixture(autouse=True)

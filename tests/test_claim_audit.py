@@ -1394,7 +1394,17 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # name. Second departure of the sixth shape, and its cleanest: `ResultsTable.show`
         # below shows the alternative, a sixth-shape name that changed owner rather than
         # leaving.
-        "IJ." + "getDirectory",
+        # ~~`"IJ." + "getDirectory"`~~ **left with
+        # [#561](https://github.com/aseeber/PyFiji/issues/561)**, which built the `else` arm.
+        # It is the **first name in this set to leave by having its last unbuilt arm paid**,
+        # and that is worth separating from the five departures above: those were sentences
+        # that stopped being written, where this is a sentence that could no longer be
+        # written truthfully. Fourteen of its arms landed at #500 and the fifteenth — the one
+        # that is a dialog rather than a path expression — at #561, so the class/arm gap this
+        # entry *names the shape of* has closed on the very name that gave the shape its
+        # label. Nine other entries are still described as *"`IJ.getDirectory`'s shape"*;
+        # those sentences are about the shape and stay, which is this file's standing rule
+        # that a departure does not retire the vocabulary it was the first example of.
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
         # **`Comm` + `ands` LEFT with
@@ -1659,7 +1669,15 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # have answered silently. `ij1/macro.py` transcribes `getValue`, so the name is
         # here -- and it is not droppable, because without it the sentence cannot say why
         # this row of the four in its submenu is the one that cost 1,200 ms.
-        "Macro." + "getValue",
+        #
+        # ~~`"Macro." + "getValue"`~~ **left with
+        # [#561](https://github.com/aseeber/PyFiji/issues/561)**, with the sentence that
+        # carried it: `batch_measure.NOT_TRANSCRIBED_SENTENCE` is struck, because the row
+        # runs. The fact it was keeping is **not lost** — it moved into
+        # `ij1/directory_chooser.py`'s docstring, which is prose this tool does not audit —
+        # and that is the honest reading of this departure: an entry here can leave because
+        # the claim became false, or because the claim moved somewhere nothing checks it.
+        # This one is the second kind, and it is the first in this set.
         # ~~`"Raw." + "run"`~~ **left with
         # [#510](https://github.com/aseeber/PyFiji/issues/510)**, this set's fifth departure
         # and the second of `Stack` + `Editor.convertStackToImages`' kind: the row runs, so
@@ -1768,8 +1786,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # port lacks (invisible here, judged offline) and a sentence naming one the port
         # *has* under a name that hides a missing sibling — and the second kind is a debt
         # with a landing at the end of it, where the fourth and sixth shapes above are not.
-        "Batch" + "Measure.run", "Batch" + "Converter.addPanels",
-        "Batch" + "Processor.addPanels",
+        # ~~`"Batch" + "Measure.run"`, `"Batch" + "Converter.addPanels"`,
+        # `"Batch" + "Processor.addPanels"`~~ — **all three left with
+        # [#561](https://github.com/aseeber/PyFiji/issues/561)**, and the three go out by
+        # **two different routes on one commit**, which no earlier departure here has done.
+        # `BatchMeasure.run` and `BatchConverter.addPanels` leave because their rows run, so
+        # the sentences naming them are gone — `Scale` + `Dialog.run`'s route. The third
+        # leaves while its row still refuses: `BatchProcessor`'s two labels re-filed onto
+        # `GenericDialog.TEXT_AREAS_ABSENT`, which is `ij.gui.GenericDialog`'s own sentence
+        # and names no method of `BatchProcessor` at all.
+        #
+        # **That third one is the overload-shaped entry's end**, and it ends the opposite way
+        # the paragraph above predicted. It arrived at #553 as `addPanels` replacing
+        # `showDialog` — *"a method of the refusing class that the port does not have"* — and
+        # the prediction was that *"an overload-shaped entry is a resolvable one"*, meaning a
+        # ticket writes the overload. What happened is that the **owner changed**: the row's
+        # refusal stopped being this class's sentence, so there is no method to name and
+        # nothing was written. A debt can be discharged by somebody else taking the loan.
         # #301's five, the largest arrival here -- see the docstring. Two are the refusing
         # class's own method, one is the fourth shape, and the last two are one sentence
         # naming a class PyFiji has to say what the absent window IS and what it is handed.
