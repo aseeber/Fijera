@@ -977,7 +977,41 @@ MECHANISM_NAMES = (
     # Written on the entry rather than acted on, which is #324's arrangement: *this entry's
     # row will not run the day this mechanism lands*, recorded six tickets before #541
     # discharged it. The entry stays because the sentence is still where the walk stops.
+    #
+    # **[#555](https://github.com/aseeber/PyFiji/issues/555) BUILT THIS MECHANISM AND THE
+    # ENTRY STAYS, WHICH IS A STATE THIS TABLE HAS NOT BEEN IN BEFORE.** That ticket is
+    # `Image > Adjust > Threshold...`, whose `autoSetLevels` is
+    # `imp.setAutoThreshold("Default dark no-reset")` — the same static — and it never opened
+    # `ij1/benchmark.py`. `IJ.java:1502` is built; `:1512`'s `setStackThreshold` and `:1507`'s
+    # `method==null` arm are still refused by name, and `Benchmark` takes neither.
+    #
+    # **So the paragraphs above were right twice and in opposite directions.** #539 priced
+    # the entry as a subsystem and declined it: correct — the `String` overload, the two
+    # `Method` overloads, `convertToByte(true)`, `getStats`, the dark/inverted fork,
+    # `scaleAndSetThreshold` and the `RED_LUT` painting arm all had to land, and #555 landed
+    # them because a *different* row's committed cell grades the number at the far end
+    # (`command-effects.tsv:158`, `img.thr=51-199>98-255`). And the *what it buys: nothing*
+    # bullet was right to the statement: `Benchmark` moves two statements, from `:98` to
+    # `:101`, and stops at `ij.plugin.filter.ParticleAnalyzer`.
+    #
+    # That is #545's rule — *a refusal names the obstacle a walk can find rather than the one
+    # that binds the row* — measured from the **paying** side for the first time: the entry
+    # was paid in full by a ticket that was not about it, and the row it was ranking did not
+    # move. `report_mechanism_queue`'s *one label here is one label that runs the day that
+    # mechanism lands* is false here in the loudest available way.
+    #
+    # **Why the entry is not re-pointed on #555's commit, with the price.** The honest
+    # successor is `ParticleAnalyzer.analyze` (`ij1/particle_analyzer.ANALYSIS_ABSENT` is the
+    # same sentence from that class's side). It was tried and `mechanism_reach --check`
+    # refused it in one line: `second-reading: ['Benchmark -> ParticleAnalyzer.analyze']`,
+    # because `Benchmark.analyzeParticles:101` is `IJ.run(imp, "Analyze Particles...", ...)`
+    # and **a command string is not an edge in ij1's call graph**. So the re-filing costs a
+    # vocabulary swap, a `SITES` entry for an overload pair, and a ruling on whether a
+    # command-string dispatch counts as reaching — which is `Plugins > Utilities >
+    # Benchmark`'s ticket. Recorded here so that ticket starts from a number rather than from
+    # a rediscovery, which is #549's arrangement.
     ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
+
     # ~~`GenericDialog.addSlider`~~ IS **RETIRED BY BEING BUILT**,
     # [#545](https://github.com/aseeber/PyFiji/issues/545) — and it is this table's first
     # retirement that leaves the vocabulary **larger** than it found it.

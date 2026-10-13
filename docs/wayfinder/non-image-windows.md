@@ -466,3 +466,36 @@ moves nothing in that frozenset, which is the difference between a census and a 
 prediction's error is settled: it assumed a window *class* would be paid at once, and the group
 is coming off one subclass **body** at a time, at a rate that has nothing to do with how large
 the body is. `tests/test_paste_controller.py` is where that census lives and it reads 3 now.
+
+## Addendum, #555: the `PlugInDialog` group is empty, and it came off in two pieces
+
+[#555](https://github.com/aseeber/PyFiji/issues/555) builds
+`ij.plugin.frame.ThresholdAdjuster` and `Image ▸ Adjust ▸ Threshold...` runs. §1's table
+listed `ij.plugin.frame.PlugInDialog` at **2**; by [#451](https://github.com/aseeber/PyFiji/issues/451)
+it had grown to 4, [#554](https://github.com/aseeber/PyFiji/issues/554) took three of them and
+this takes the fourth. The group is **0** and the entry is six window classes rather than
+seven.
+
+**A group here cannot be emptied, only removed**, and that is forced rather than stylistic:
+`tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` is checked against a `grouped` dict built
+from the sentences that survive, so a class no sentence names has no key and a zero would fail
+the comparison. The table is a census of *what is still in the way* and not a ledger of what
+ever was.
+
+**The prediction's unit is a class and this class fired twice.** §1 says the entry *"will fall
+in groups of 8, 6, 3, 2, 2, 2 and 1 as each window class lands"* and that a different size
+means a sentence was wrong. No sentence was wrong on either landing: all four labels named
+`PlugInDialog` correctly, `ui/plug_in_dialog.PlugInDialog` is what both landings used, and the
+group came off **3 + 1** rather than 4. #554's addendum settled the *class versus label* half
+of this; what #555 adds is that a class can be paid in instalments, because what lands is a
+**body** (#547's reading) and one `PlugInDialog` subclass is not the next one. The prediction
+has no column for a group that fires twice, and `PlugInDialog` is the only member of §1's table
+that has ever done it — which is also the only member whose class-unit and label-unit never
+coincided.
+
+**The other direction is the one worth watching next.** Three of the six surviving classes have
+now each been paid, in whole or in part, by a ticket that named the class in its title. The two
+that have not — `ControlPanel`'s Swing `TreePanel` and `ij.plugin.Text` — are one and two
+labels, so §1's remaining prediction is a fall of 8, 3, 2, 2 and 1 across five classes, with
+`ij.plugin.frame.Editor`'s 8 the only group large enough for the instalment shape to show up
+again.

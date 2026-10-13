@@ -887,11 +887,15 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # to `ij.macro.Interpreter`'s 7 — the margin is under a factor of two for the first
     # time, which `tests/test_xy_coordinates.py` records as the end of a bound rather than
     # a change in the runner-up.
-    assert ranked[MECHANISM] == 13
+    # **13 -> 12 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, which built
+    # `Threshold...` and so emptied `ij.plugin.frame.PlugInDialog`'s group — the second group
+    # of this entry to empty, after this file's own class at #528. Eleven labels in eight
+    # tickets and still the largest, 12 to `ij.macro.Interpreter`'s 7.
+    assert ranked[MECHANISM] == 12
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 18, (
-        "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one and "
-        "#554's three")
+    assert 31 - ranked[MECHANISM] == 19, (
+        "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
+        "#554's three and #555's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1153,7 +1157,7 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # started running. #545's bound is exact here because all three labels were on one
     # object: there was never a second mechanism behind any of them to become an entry or
     # somebody else's label.
-    assert len(live) == 57
+    assert len(live) == 56
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1420,7 +1424,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # stopped producing new directions — and this landing is the sharpest reading of the
     # entry above, because it is the largest build the ledger has seen (three rows, 56 new
     # `def`s) and it moves this number by the same one a one-row window did.
-    assert port_barrier.MODULES == 275
+    # **275 -> 276 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, by the same
+    # route a **fourth** time and now with a control: this landing is a *one*-row window where
+    # #554's was three, and the number moves by the same one. Read with the entry above --
+    # three rows and 56 defs, then one row and 85 -- the pin counts neither rows nor defs but
+    # **files**, and ADR 0009 is what decides how many files a window costs.
+    assert port_barrier.MODULES == 276
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1639,7 +1648,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # that one cannot come apart here, and the entry worth keeping is that a *table-lookup*
     # refusal like `image_math`'s moves neither: the sibling row that started running on this
     # same commit is invisible to both.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 86
+    # **86 -> 85 with [#555](https://github.com/aseeber/PyFiji/issues/555), WITH
+    # `REFUSING_DEFS` FLAT AT 304** -- a shape this pair has not taken before, and the entry
+    # above is what makes it readable: there the two fell together because the departing
+    # refusal was a one-line raiser, and here the wide pin holds while the narrow one falls,
+    # so what moved is *where* a raise sits in its body and not how many raises there are.
+    # Enumerated: `ThresholdAdjuster.run` and `auto_thresholder.get_threshold` each stopped
+    # being a bare `raise` and became a body with one in it (-2), and
+    # `threshold_adjuster._refuse` arrived as a bare one (+1). All three still raise, which
+    # is why the wide pin cannot see any of it.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 85
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1835,7 +1853,14 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # Every entry above read a `+1` as *one landing's debt*. Three says the pin tracks
     # **rows**, and that every earlier `+1` was a coincidence of how many rows those
     # landings freed rather than evidence about what the pin counts.
-    assert silent_arms.ROW_EXPOSURE == 186
+    # **186 -> 187 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, one row, by
+    # the same implication at the smallest size the entry above measured the largest of.
+    # `Threshold...` was in `MECHANISM_GAPS` and is in `exposure()["undeclared"]` now; the
+    # total rose by exactly one; so nothing else joined or left -- which rules out
+    # `ij1/auto_thresholder.py`, whose absences went 492 -> 493 over 160 -> 161 files in the
+    # same commit, without reading it. A module that registers no menu row adds absences and
+    # no exposure, which is #556's accident repeated deliberately.
+    assert silent_arms.ROW_EXPOSURE == 187
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

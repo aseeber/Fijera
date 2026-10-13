@@ -24,7 +24,10 @@ one:
                       -> apply_short_or_float_threshold     (specimen B, 16-bit)
 
 Everything else refuses by name: `convert_stack_to_binary` (the `Calculate threshold for each
-image` checkbox, which wants `AutoThresholder.getThreshold` and `setAutoThreshold`),
+image` checkbox, which wants `ImageProcessor.setAutoThreshold(int,int)` — the **ISODATA2**
+overload at `ImageProcessor.java:682-730`, which `:362-365` picks whenever the method name is
+`"Default"`, and which is a different door from the `String` one
+[#555](https://github.com/aseeber/PyFiji/issues/555) built for `Image ▸ Adjust ▸ Threshold...`),
 `update_color_thresholded_image` (the RGB arm), `auto_threshold`, `create_mask`,
 `item_state_changed`/`update_threshold` (the two dialog listeners), the `Create new stack`
 branch, and the legacy `Make Binary` dialog that only a *click on a single image* reaches.
@@ -523,8 +526,16 @@ class Thresholder:
 
         A per-slice `setAutoThreshold` — `ISODATA2` when both choices are `"Default"` and the
         named method otherwise — then a 256-entry table per slice from that slice's own
-        thresholds. Two mechanisms neither of which PyFiji has: `AutoThresholder`'s seventeen
-        algorithms (`auto_thresholder.get_threshold`) and `ImageProcessor.setAutoThreshold`.
+        thresholds.
+
+        > **[#555](https://github.com/aseeber/PyFiji/issues/555) built two of the seventeen
+        > algorithms and the `String` overload, and this arm wants neither.** `:362-365` picks
+        > `ISODATA2` for the common case, which is `ImageProcessor.setAutoThreshold(int,int)`
+        > (`ImageProcessor.java:682-730`) — a **sixth** overload with its own body, reached by
+        > no other caller in this port and refused by name in `ij.set_auto_threshold`. The
+        > named-method case wants the fifteen `auto_thresholder.get_threshold` declines. So
+        > the sentence that stood here — *two mechanisms neither of which PyFiji has* — was
+        > right about the arm and named the wrong half of the first one.
 
         Reached when the checkbox is ticked, which is **the default a click sees** — the
         static behind it is declared `true` (`:32`) — and never under macro options, where
@@ -534,8 +545,10 @@ class Thresholder:
         raise NotTranscribed(
             f"Thresholder.convertStackToBinary (:333-397) — one setAutoThreshold per slice "
             f"({imp.stack_size()} here) and a per-slice mask table. Needs "
-            f"AutoThresholder.getThreshold (auto_thresholder.get_threshold) and "
-            f"ImageProcessor.setAutoThreshold. The `Calculate threshold for each image` "
+            f"ImageProcessor.setAutoThreshold(int,int) -- the ISODATA2 overload at "
+            f"ImageProcessor.java:682-730, which :362-365 picks whenever both choices are "
+            f"Default -- or, for a named method, the fifteen AutoThresholder algorithms "
+            f"auto_thresholder.get_threshold declines. The `Calculate threshold for each image` "
             f"checkbox is ticked by default for a click and forced false for a macro (:69), "
             f"so no reference cell reaches it.")
 

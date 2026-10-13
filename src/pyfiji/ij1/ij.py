@@ -1461,6 +1461,82 @@ class Ij:
         if title is not None:                              # :843, :852-853
             macro.abort()
 
+    def set_auto_threshold(self, imp, method):
+        """IJ.setAutoThreshold, IJ.java:1491-1510 — *"Replaced by
+        ImagePlus.setAutoThreshold()"*, and still the only body either of them has.
+
+            ImageProcessor ip = imp.getProcessor();
+            if (ip instanceof ColorProcessor) throw new IllegalArgumentException("Non-RGB image required");
+            ip.setRoi(imp.getRoi());
+            if (method!=null) {
+                try {
+                    if (method.indexOf("stack")!=-1) setStackThreshold(imp, ip, method);
+                    else ip.setAutoThreshold(method);
+                } catch (Exception e) { log(e.getMessage()); }
+            } else
+                ip.setAutoThreshold(ImageProcessor.ISODATA2, ImageProcessor.RED_LUT);
+            ThresholdAdjuster.setMethod(method);
+            imp.updateAndDraw();
+
+        [#556](https://github.com/aseeber/PyFiji/issues/556) priced this method at
+        *"nineteen lines, and behind them five overloads of `ImageProcessor.setAutoThreshold`
+        … and the whole of `AutoThresholder.java` at 1,390 lines"*, and declined it for
+        `Benchmark`, which stops five statements later at `ParticleAnalyzer.analyze` anyway.
+        [#555](https://github.com/aseeber/PyFiji/issues/555) built it because
+        `Image ▸ Adjust ▸ Threshold...` does **not** stop five statements later: it is the
+        statement `command-effects.tsv:158`'s 8-bit half measures.
+
+        **`ip.setRoi(imp.getRoi())` is the line that decides the number.** On that
+        specimen the whole plane answers 128 and the recorded `roi=32,32,16,16` answers 97,
+        so a transcription that dropped it would produce `129-255` where the cell says
+        `98-255`. `ImagePlus.auto_threshold_from_options` reads `self.roi` for it, which is
+        where this port keeps the thing ij1 pushes onto the processor.
+
+        **`catch (Exception e) { log(e.getMessage()); }` is transcribed and it swallows a
+        `NotTranscribed`**, which is a shape this port has nowhere else: an unbuilt
+        algorithm's refusal becomes a log line and an image with no threshold, exactly as an
+        invalid method name does in ij1 — and then `ThresholdAdjuster.setMethod` stores the
+        name anyway, which is `threshold_adjuster.set_method`'s own finding read from the
+        caller's end. `shortfall.NotTranscribed` is therefore **re-raised** here and the
+        catch is narrowed to exclude it: a refusal that a `try` turns into a log line is a
+        false green, and ADR 0018 says a refusal must reach the caller.
+
+        The `stack` arm (`setStackThreshold`, `:1512-1550`) and the `method==null` arm
+        (`ISODATA2`) both refuse by name. The first wants `StackStatistics` with a measured
+        option word and `Analyzer.setMeasurements` around it; the second is
+        `ImageProcessor.setAutoThreshold(int,int)` (`:682-730`), a sixth overload nothing in
+        this port reaches — `ThresholdAdjuster.autoSetLevels` always passes a method name.
+        """
+        from pyfiji.ij1 import threshold_adjuster
+        from pyfiji.ij1.image_plus import COLOR_RGB
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if imp.image_type == COLOR_RGB:                    # :1493-1494
+            raise ValueError("Non-RGB image required")
+        if method is not None:                             # :1497
+            try:
+                if "stack" in method:                      # :1499-1500
+                    raise NotTranscribed(
+                        f"IJ.setStackThreshold (IJ.java:1512-1550) — the `stack` option "
+                        f"word, which takes the histogram from a StackStatistics over the "
+                        f"whole stack with Analyzer.setMeasurements(AREA+MIN_MAX) saved and "
+                        f"restored around it (:1517-1520). ThresholdAdjuster's `Stack "
+                        f"histogram` checkbox is the only caller that reaches it; "
+                        f"method={method!r}")
+                imp.auto_threshold_from_options(method)    # :1501
+            except NotTranscribed:
+                raise
+            except Exception as exc:                       # :1503-1505
+                self.log(str(exc))
+        else:                                              # :1506-1507
+            raise NotTranscribed(
+                "ImageProcessor.setAutoThreshold(int,int) (ImageProcessor.java:682-730) — "
+                "the ISODATA2 overload IJ.setAutoThreshold falls back on for a null method. "
+                "Nothing in this port passes null: ThresholdAdjuster.autoSetLevels composes "
+                "a name and four option words at ThresholdAdjuster.java:508")
+        threshold_adjuster.set_method(method)              # :1508
+        imp.update_and_draw()                              # :1509
+
     def get_error_message(self):
         """IJ.getErrorMessage, IJ.java:868-872 — **it clears as it reads**.
 
