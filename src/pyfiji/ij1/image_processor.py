@@ -4457,9 +4457,27 @@ def set_color_model(imp, new_lut):
     says so — a 16-bit image at `img.dmin=60000, img.dmax=65535` whose cells carry
     neither term after the palette changed.
 
-    `baseCM`, `rLUT1`/`rLUT2` and `inversionTested` are caches with no counterpart:
+    ~~`baseCM`, `rLUT1`/`rLUT2` and `inversionTested` are caches with no counterpart:
     the first two are the threshold *painting* layer `ImagePlus.set_threshold` refuses,
-    and the third is `Lut.is_inverted`'s answer computed on demand.
+    and the third is `Lut.is_inverted`'s answer computed on demand.~~
+
+    > **[#555](https://github.com/aseeber/PyFiji/issues/555) built the painting layer and
+    > broke this function within the hour, which is #554's finding repeated one method
+    > along.** `baseCM` and `rLUT1` now exist (`ImagePlus.base_color_model`, `_lut1`), and
+    > `:193-194` clears them where this body was calling `imp.reset_threshold()` as a
+    > stand-in for `:196`'s one statement. `resetThreshold` **restores** `cm = baseCM`, so
+    > a `setColorModel` on a 16-bit image — whose `NO_LUT_UPDATE` threshold forks `baseCM`
+    > at `ShortProcessor.java:1148` — installed the new palette and then put the old one
+    > straight back. Thirteen cells of `tests/test_lut_loader.py` said so, all of them
+    > specimen b and none of them specimen a, which is the partition `baseCM`'s nullity
+    > makes and the proof it was that and not the palette.
+    >
+    > So the five statements are spelled out here rather than delegated. The rule the
+    > original note was applying — *the difference is unobservable* — was true of a method
+    > that cleared two fields and false the moment it cleared four.
+
+    `inversionTested` is the one cache still without a counterpart: it is `Lut.is_inverted`'s
+    answer computed on demand.
 
     The channels written are `_store_range`'s targets — the current one for a composite,
     all of them otherwise — because for a non-composite image every channel is drawn
@@ -4467,9 +4485,11 @@ def set_color_model(imp, new_lut):
     """
     from pyfiji.ij1 import lut as lut_module
 
+    from pyfiji.ij1.image_plus import NO_THRESHOLD
+
     if new_lut is None:                                      # :188's `cm!=null` guards
         imp.color_model = None
-        imp.reset_threshold()                                # :196
+        _clear_threshold_caches(imp)                         # :193-196
         return
     targets = ([imp.position[0] - 1] if imp.composite
                else range(imp.n_channels))
@@ -4478,7 +4498,39 @@ def set_color_model(imp, new_lut):
         imp.luts[i] = lut_module.Lut(new_lut.palette, existing.min, existing.max)
     imp.color_model = lut_module.Lut(                        # :192, `this.cm = cm`
         new_lut.palette, imp.lut.min, imp.lut.max)
-    imp.reset_threshold()                                    # :196
+    _clear_threshold_caches(imp)                             # :193-196
+
+
+def _clear_threshold_caches(imp):
+    """`setColorModel`'s last four statements, ImageProcessor.java:193-196.
+
+        baseCM = null;
+        rLUT1 = rLUT2 = null;
+        inversionTested = false;
+        minThreshold = NO_THRESHOLD;
+
+    **Not `resetThreshold`**, which is a different method three hundred lines away and whose
+    `:778-781` puts `cm = baseCM` *back*. The two were interchangeable while `baseCM` had no
+    counterpart here and stopped being so at #555; `set_color_model`'s docstring is the
+    account.
+
+    **`maxThreshold` is cleared too, where ij1's `:196` clears the minimum alone**, which is
+    `ImagePlus.reset_threshold`'s divergence kept rather than a new one: that method's
+    docstring is the argument (*"leaving a live maximum behind a dead minimum would be a
+    state PyFiji has no `getMaxThreshold` caller to justify"*), and
+    `tests/test_lut_loader.py::test_installing_a_colour_model_is_what_clears_the_threshold`
+    has asserted both halves since #372. #555 gave the port its first real `getMaxThreshold`
+    callers — `ThresholdAdjuster.setup:451`, `updateLabels:650` and `doSet:751` — and none of
+    them can observe it: `:451` reads the maximum and `:452` immediately tests the minimum,
+    and `scaleAndSetThreshold:754`'s `lower!=NO_THRESHOLD` skips the whole scaling block, so
+    a stale maximum is passed straight back into a `setThreshold` that resets.
+    """
+    from pyfiji.ij1.image_plus import NO_THRESHOLD
+
+    imp.base_color_model = None                              # :193
+    imp._lut1 = None                                         # :194
+    imp.min_threshold = NO_THRESHOLD                         # :196
+    imp.max_threshold = NO_THRESHOLD                         # see the docstring
 
 
 def invert_lut(channel_lut):

@@ -885,7 +885,15 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # the eighth: three labels went at once, because they were three rows of **one
     # object**, which is the one shape *fifteen of the sixteen are waiting on a class* did
     # not distinguish from fifteen different classes.
-    assert by_mechanism["a non-image top-level window"] == 13
+    # **13 -> 12 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, the entry's
+    # ninth fall and its smallest — one label, `Threshold...`, which was the single member
+    # `ij.plugin.frame.PlugInDialog`'s group had left. So that group is **0** and the entry
+    # has stopped being about `PlugInDialog` at all: what is left is `Editor`, the Script
+    # Editor, `TextWindow`, `ControlPanel` and `ij.plugin.Text`. The two consecutive falls
+    # out of one class are therefore the whole of the shape #554's paragraph described, and
+    # they came 3 + 1 rather than 4 — a class-sized group emptying over two landings, which
+    # `docs/wayfinder/non-image-windows.md` §1's prediction has no column for either.
+    assert by_mechanism["a non-image top-level window"] == 12
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -908,7 +916,7 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # few landings is a countdown and `tests/test_menu_marks.py`'s floor is the precedent
     # for saying so out loud instead of quietly lowering it again.
     assert by_mechanism[ranked[1]] < by_mechanism["a non-image top-level window"]
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (13, 7)
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 7)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

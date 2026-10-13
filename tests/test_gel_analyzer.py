@@ -1094,7 +1094,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # window rather than three. An unanswerable cell is not an unevidenced row, for the
     # tenth time, and here three rows are evidenced by one assertion none of their cells
     # could have asked for.
-    assert len(unanswerable) == 104, "built rows with an unanswerable key in their cell"
+    # **104 -> 105 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, one arrival,
+    # and its unanswerable keys are `wins` and `dlg` again -- so the split holds a **ninth**
+    # time with still no new *kind* of key, which is now the longest run this assertion has.
+    #
+    # What one-at-a-time adds back to the entry above is the control it could not have: there
+    # the stub was shared and the distance between three cells and three rows was one
+    # distance, and here it is one cell, one row and one distance, with `img.thr` as a third
+    # key that is **not** unanswerable. `Threshold...` is therefore the first row on this list
+    # whose cell carries a term a stub could not fake -- `51-199 > 98-255` is
+    # `auto_thresholder.default_iso_data` over the specimen's roi histogram -- and it is still
+    # counted here, because `wins` and `dlg` are unanswerable whatever else the cell holds.
+    # An unanswerable cell is not an unevidenced row for the eleventh time, and this is the
+    # first time the same cell is both.
+    assert len(unanswerable) == 105, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

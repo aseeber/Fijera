@@ -64,13 +64,21 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   neither specimen takes it (`command-effects.tsv:400`'s preconditions are 64x64x17 8-bit and
   96x64x16 16-bit), so the row is filed under the arm both cells measured —
   `ij1/printer.py`'s ruling for a class whose two arms refuse in two places.
-* `:98`, `:100` — `IJ.setAutoThreshold(imp, "Default")`, twice. `ij1/auto_thresholder.py` and
-  `ij1/thresholder.py` exist and `IJ.setAutoThreshold` does not. It was the *second* absence
-  on this row when #321 wrote this list and is the **first** since #527, which is the only
-  entry here that has moved up.
+* ~~`:98`, `:100` — `IJ.setAutoThreshold(imp, "Default")`, twice.~~ **BUILT AT
+  [#555](https://github.com/aseeber/PyFiji/issues/555), by a ticket that never opened this
+  file.** `Image ▸ Adjust ▸ Threshold...`'s `autoSetLevels` is
+  `imp.setAutoThreshold("Default dark no-reset")`, which is the same static, so the
+  nineteen lines and the three absences under them landed for a row whose committed cell
+  grades the number they produce. This row's walk moves two statements, from `:98` to
+  `:101`, and `NOT_TRANSCRIBED_SENTENCE` is re-pointed there.
+
+  It was the *second* absence on this row when #321 wrote this list, the **first** since
+  #527, and is now not an absence at all — which makes it the only entry here that has
+  moved up twice and then left.
 
   **[#556](https://github.com/aseeber/PyFiji/issues/556) batched this name with three others
-  as a "small door" and measured it instead, and it is the one of the four that is not one.**
+  as a "small door" and measured it instead, and it is the one of the four that is not one** —
+  and the measurement was right about the price and wrong about who would pay it:
   `IJ.java:1491-1510` really is nineteen lines, and behind those nineteen lines are: five
   overloads of `ImageProcessor.setAutoThreshold` (`ImageProcessor.java:594`, `:615`, `:627`,
   `:631`, `:682`), of which the three the string arm funnels through are 20 + 10 + 40
@@ -80,12 +88,17 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   needs the `IJDefault` arm specifically; and the write at the far end, which ADR 0007 put on
   the `ImagePlus` where `image_plus.set_threshold` declines three of its four LUT modes.
 
-  So the queue's entry is correctly placed — `IJ.setAutoThreshold` is where the walk stops —
-  and it is **not** a door in the sense `ImagePlus.getRawStatistics` was, which is the
+  ~~So the queue's entry is correctly placed — `IJ.setAutoThreshold` is where the walk stops~~
+  — and it is **not** a door in the sense `ImagePlus.getRawStatistics` was, which is the
   distinction #556 landed the other three against: a door is a method every part of whose
-  body this port already has, and this one's body is three absences deep. Building the
-  nineteen lines alone would turn one refusal into a deeper one and move no row; this entry
-  and the four below it are the measurement of that.
+  body this port already has, and this one's body is three absences deep.
+
+  Every clause of that paragraph held except the first, and #555 is why: a mechanism three
+  absences deep gets built when **some other row's cell grades it**, which is a condition no
+  ranking of this row could contain. #556 priced it correctly and concluded it would not be
+  paid, and it was paid two tickets later by a ticket that was not about it. `Building the
+  nineteen lines alone would turn one refusal into a deeper one and move no row` is the
+  surviving half, and it is exactly what happened: the row moved two statements and stopped.
 * `:99`, `:101` — `IJ.run(imp, "Gaussian Blur...", "sigma=10")` and
   `IJ.run(imp, "Analyze Particles...", "clear overlay composite")`. The blur is built
   (`ij1/gaussian_blur.py`); the particle analyser is `ij.plugin.filter.ParticleAnalyzer`,
@@ -169,12 +182,13 @@ RANDOM_SEED = 12345
 #: `profiler.NOT_TRANSCRIBED`'s rule — the four absences below it are in this module's
 #: docstring and not in the refusal.
 NOT_TRANSCRIBED_SENTENCE = (
-    "IJ.setAutoThreshold, which Benchmark.analyzeParticles asks for at :98 with "
-    "IJ.setAutoThreshold(imp, \"Default\") — IJ.java:1492-1510 reads the roi onto the "
-    "processor and calls ip.setAutoThreshold(method) or setStackThreshold, and ij1/ij.py "
-    "has neither door; ij1/auto_thresholder.py and ij1/thresholder.py exist and the method "
-    "that would reach them does not. This row arrives eleven statements in, one past the "
-    "imp.paste() that #527 built")
+    "IJ.setAutoThreshold's stack arm and its null-method arm, the two of IJ.java:1492-1510 "
+    "that #555 left: :1512's private static setStackThreshold, and :1507's "
+    "ip.setAutoThreshold(ISODATA2, RED_LUT) fallback. Benchmark.analyzeParticles:98 and "
+    ":100 take NEITHER — they pass \"Default\", which is the :1502 arm #555 built — so this "
+    "row is two statements past this sentence and stops at ParticleAnalyzer.analyze, which "
+    "ij1/particle_analyzer.ANALYSIS_ABSENT names and the queue cannot yet be re-pointed at. "
+    "See the entry in command_survey.MECHANISM_NAMES for the price of that re-filing")
 
 
 def _refuse():

@@ -528,7 +528,16 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # named the window and a list of widgets inside it, and the widgets were inside, which
     # is `Synchronize Windows`' case one entry up repeated three times on one commit.
     # `Show Info...`' eight collaborators are still *above* its window.
-    assert len(on_the_window) == 13
+    # **13 -> 12 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, and this row is
+    # not it for the **ninth** time -- by one label, which is the smallest this entry can
+    # fall by and the complement of the entry directly above. `Threshold...`' sentence named
+    # the window and then nine kinds of widget inside it (a plot canvas, two scrollbars, two
+    # text fields, two choices, five checkboxes, four buttons and a worker thread), the most
+    # any sentence on this entry has listed, and all nine were *inside* the frame. So three
+    # consecutive landings now say the same thing at three sizes -- one, three, one -- and
+    # `Show Info...`' eight collaborators are still **above** its window, which is the one
+    # distinction nine falls have failed to touch.
+    assert len(on_the_window) == 12
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

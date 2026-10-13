@@ -570,16 +570,25 @@ def test_the_superlative_specimen_lands_in_no_pane_and_its_denominator_was_the_d
 def test_a_def_that_only_raises_is_not_a_transcription():
     """`refusing_functions`, and the case that forced it into existence.
 
-    `auto_thresholder.get_threshold` exists so a citation lands somewhere true, and its whole
-    body is one `raise`. Without this, *"wants `AutoThresholder.getThreshold`"* reads as a
-    claim about seventeen histogram algorithms somebody wrote, and the gate calls it false.
-    `get_methods` is the control: the names *are* transcribed, so the same module answers
-    both ways and the split is at the method.
+    > **The original specimen was `auto_thresholder.get_threshold`, and
+    > [#555](https://github.com/aseeber/PyFiji/issues/555) built it.** That method existed so
+    > a citation landed somewhere true and its whole body was one `raise`; it is a dispatch
+    > now, with two of seventeen arms built and fifteen refusing *inside* a body. So it has
+    > left `refusing_functions` -- which is the predicate working rather than failing: a
+    > `def` that does something and refuses the rest **is** a transcription, and the gate
+    > should read a claim about it as a claim about code somebody wrote.
+    >
+    > The specimen moves to `threshold_adjuster._refuse`, the same shape in the module that
+    > replaced it, with `scale_down` as the control in the same file. The `transcribes` half
+    > keeps `AutoThresholder` and moves its split from the *method* to the *arm*:
+    > `getThreshold` is transcribed now and `Otsu` is one of the fifteen that are not.
     """
-    assert "get_threshold" in ca.refusing_functions("ij1/auto_thresholder.py")
-    assert "get_methods" not in ca.refusing_functions("ij1/auto_thresholder.py")
-    assert not ca.transcribes("AutoThresholder", "getThreshold")
+    assert "_refuse" in ca.refusing_functions("ij1/threshold_adjuster.py")
+    assert "scale_down" not in ca.refusing_functions("ij1/threshold_adjuster.py")
+    assert "get_threshold" not in ca.refusing_functions("ij1/auto_thresholder.py")
+    assert ca.transcribes("AutoThresholder", "getThreshold")
     assert ca.transcribes("AutoThresholder", "getMethods")
+    assert not ca.transcribes("AutoThresholder", "Otsu")
 
 
 def test_the_module_labels_include_the_rows_that_refuse():
@@ -2433,7 +2442,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # been asked to hold a *second* instance of a known blindness and has answered
             # by staying the same size: the predicate is still wrong and the residue is
             # still one entry, so a count of entries is not a count of sentences.
-            "Surface" + "Plotter.drawAndLabelAxis"})
+            "Surface" + "Plotter.drawAndLabelAxis"} - {
+                # **`ij.plugin.frame.PlugInDialog` leaves and `IJ.setAutoThreshold`
+                # arrives at [#555](https://github.com/aseeber/PyFiji/issues/555)**,
+                # and the two motions are unrelated. The first goes because
+                # `Threshold...` was the last sentence naming the class and a residue
+                # member is held alive by *any* live sentence -- so this is the first
+                # time this set has lost a member to a landing rather than kept one
+                # through three, which #547's entry recorded it had not yet done.
+                "ij.plugin.frame." + "PlugInDialog"} | {
+                # The second arrives because `ij1/benchmark.py`'s sentence was
+                # rewritten: the static is **built** now and the row is two statements
+                # past it, so the sentence names the two arms that are still absent
+                # (`setStackThreshold` and the ISODATA2 fallback) and this tool reads
+                # the class off a name it cannot resolve to a row.
+                "IJ." + "setAutoThreshold"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

@@ -588,7 +588,12 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # the fall as three window bodies where it was one. The entry's size counts **labels**;
     # what a label costs has never been in it, and a three-for-one is the plainest case of
     # that there can be.
-    assert per_name[MECHANISM] == 13
+    # **13 -> 12 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, one label, and
+    # the first fall in this ledger that **removes a window class from `WINDOW_CLASSES`**
+    # rather than shrinking one. #406's rule is satisfied for the ninth time: the sentence
+    # named `ij.plugin.frame.PlugInDialog` and `ui/plug_in_dialog.PlugInDialog` is what the
+    # landing used. The entry is now six classes rather than seven.
+    assert per_name[MECHANISM] == 12
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -767,7 +772,19 @@ WINDOW_CLASSES = (
     # a canvas and a worker thread — and gets three. What the enumerations were was a
     # price: the scrollbar peer was measured at #545, the canvas is a `paintEvent`, and the
     # worker thread is `ui/line_width_adjuster.py`'s loop with three signals instead of one.
-    ("ij.plugin.frame." + "PlugInDialog", 1),
+    # **1 -> 0 with [#555](https://github.com/aseeber/PyFiji/issues/555), and the row is
+    # GONE from this table rather than sitting at zero.** That is forced by the derivation
+    # below and is the finding: `grouped` is built from the sentences that survive, so a
+    # class no sentence names has no key, and `== dict(WINDOW_CLASSES)` would fail against a
+    # zero. A group here cannot be emptied, only removed — which makes this table a census of
+    # *what is still in the way* and not a ledger of what ever was.
+    #
+    # `Threshold...` was the member, `ij.plugin.frame.ThresholdAdjuster` the body, and the
+    # group came off 4 -> 1 -> 0 across #554 and this one. So the two landings freed a class
+    # in two pieces, and `docs/wayfinder/non-image-windows.md` §1 — whose unit is the class —
+    # has no way to describe that: its prediction fires once per class and this class fired
+    # twice. #547's entry under `PlugInFrame` says the group comes off one *body* at a time;
+    # this says one body can be more rows than the group has, and the remainder waits.
     ("Control" + "Panel", 2),
     # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
     # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
@@ -918,7 +935,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # untouched by the largest fall this entry has had. What that says about the six is the
     # strongest form of the claim yet — the queue's largest entry can lose a fifth of itself
     # on one commit without the built frame's group moving at all.
-    assert len(still) == 13
+    assert len(still) == 12
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
@@ -927,6 +944,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     assert "Brightness/Contrast..." not in still, "#554"
     assert "Window/Level..." not in still, "#554"
     assert "Color Balance..." not in still, "#554"
+    assert "Threshold..." not in still, "#555"
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
     # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
@@ -991,11 +1009,16 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # a three-row class is one `MENU_ROWS` edit and three memberships, so a table keyed on
     # classes rather than on labels would have moved by one and the partition would have
     # gone two short without any sentence being wrong.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 13
+    # 12 labels, 12 memberships -- the partition holds a sixth landing, and #555 is the
+    # first where a group leaves the table altogether. The partition is what makes that
+    # visible: a table keyed on classes that ever appeared would still carry a sixth row at
+    # zero and the sum would be right either way, so the removal is readable only because
+    # the right-hand side is derived from the surviving sentences.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 12
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 3, (
         "the frame this ticket built answered six of the entry until #537, #535 and #547 "
         "built three of their contents -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 4, (
-        "and the largest group is now a three-way tie at four -- `PlugInFrame`'s, "
-        "`PlugInDialog`'s and Fiji's Script Editor's, the first of which the two siblings "
-        "reached by losing one label each twice over while the third has not moved since #495")
+        "and the largest group is Fiji's Script Editor's alone, which has not moved since "
+        "#495 -- the three-way tie #554 recorded lasted one landing, because #555 took "
+        "`PlugInDialog`'s out of the table and `PlugInFrame`'s is 3")

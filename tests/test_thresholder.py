@@ -54,8 +54,8 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import (auto_thresholder, executer, image_processor, image_stack,   # noqa: E402
-                        lut, lut_applier, macro, prefs, plugin_filter,
+from pyfiji.ij1 import (auto_thresholder, executer, image_plus, image_processor,   # noqa: E402
+                        image_stack, lut, lut_applier, macro, prefs, plugin_filter,
                         plugin_filter_runner, stack_processor, thresholder, undo)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16, NO_THRESHOLD,   # noqa: E402
@@ -321,25 +321,50 @@ def test_reset_binary_threshold_needs_both_of_its_terms():
     assert not imp.is_threshold(), "the invisible mask threshold, removed"
 
 
-def test_set_threshold_carries_the_lut_update_mode_and_refuses_the_painting_arms():
+def test_set_threshold_carries_the_lut_update_mode_and_paints_on_the_three_other_modes():
     """`setThreshold`'s three assignments, its `NO_THRESHOLD` shortcut, and the RGB return.
 
-    The three painting modes build a second palette and install it — the threshold *display*
-    layer, which no PyFiji row reaches. They refuse rather than being approximated, and the
-    refusal names the mode so a reader learns which of the three they asked for.
+    > **This test asserted a refusal until [#555](https://github.com/aseeber/PyFiji/issues/555).**
+    > The three painting modes build a second palette and install it, which #154 filed as the
+    > threshold *display* layer and *"a mechanism of its own"*. It is, and
+    > `Image ▸ Adjust ▸ Threshold...` passes `lutColor` on every path — so the mechanism was
+    > the whole row and the refusal had to go. What is asserted instead is the palette, which
+    > is the thing the refusal was standing in for.
     """
     imp = ImagePlus("t", np.zeros((4, 4), np.uint8))
     imp.set_threshold(10, 20, image_processor.NO_LUT_UPDATE)
     assert (imp.min_threshold, imp.max_threshold) == (10.0, 20.0)
     assert imp.lut_update_mode == image_processor.NO_LUT_UPDATE
+    # `:521-522` — `NO_LUT_UPDATE` returns before the fork, which is what leaves an 8-bit
+    # image's `baseCM` null and makes `ThresholdAdjuster:452` answer false for it.
+    assert imp.base_color_model is None
+    assert imp.current_color_model() is imp.get_color_model()
     # `:517-520` — a `NO_THRESHOLD` minimum resets instead of recording, and it records the
     # mode first, so the field is left at whatever the caller asked for.
     imp.set_threshold(NO_THRESHOLD, 20, image_processor.NO_LUT_UPDATE)
     assert not imp.is_threshold()
-    for mode in (image_processor.RED_LUT, image_processor.BLACK_AND_WHITE_LUT,
-                 image_processor.OVER_UNDER_LUT):
-        with pytest.raises(NotTranscribed, match="painting arms"):
-            imp.set_threshold(10, 20, mode)
+    # `:533-544` — `RED_LUT` paints the band red and copies the rest through, and `:526`'s
+    # `baseCM = cm` is what `getColorModel` then answers with.
+    before = imp.color_model
+    imp.set_threshold(10, 20, image_processor.RED_LUT)
+    assert imp.base_color_model is before
+    assert imp.get_color_model() is before
+    assert imp.current_color_model() is not before
+    painted = imp.color_model.palette
+    assert [tuple(int(v) for v in painted[i]) for i in (9, 10, 20, 21)] == [
+        (9, 9, 9), (255, 0, 0), (255, 0, 0), (21, 21, 21)], "inclusive at both ends"
+    # `:598-602` — and `resetThreshold` puts the base back, which is the half that had no
+    # counterpart while the painting refused.
+    imp.reset_threshold()
+    assert imp.base_color_model is None
+    assert imp.color_model is before
+    # `:559-577` — `OVER_UNDER` keeps the band and paints the two tails from the statics.
+    imp.set_threshold(10, 20, image_processor.OVER_UNDER_LUT)
+    painted = imp.color_model.palette
+    assert tuple(int(v) for v in painted[0]) == image_plus.UNDER_COLOR
+    assert tuple(int(v) for v in painted[15]) == (15, 15, 15)
+    assert tuple(int(v) for v in painted[255]) == image_plus.OVER_COLOR
+    imp.reset_threshold()
     # `:511-512` — a `ColorProcessor` silently declines, so an RGB image keeps what it had.
     rgb = ImagePlus("rgb", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
     rgb.set_threshold(10, 20, image_processor.NO_LUT_UPDATE)
@@ -814,12 +839,16 @@ def test_is_color_lut_is_not_the_negation_of_is_grayscale():
     assert imp.is_color_lut()
 
 
-def test_auto_thresholder_names_the_seventeen_methods_and_refuses_all_seventeen():
-    """`AutoThresholder.getMethods()`'s list is surface a click reads; the algorithms are not.
+def test_auto_thresholder_names_the_seventeen_methods_and_builds_two_of_them():
+    """`AutoThresholder.getMethods()`'s list is surface a click reads; two algorithms are built.
 
     The list is a drop-down `Thresholder.java:74` draws, so the strings and their **order** are
-    observable — `methods[0]` is what an unanswered dialog selects. The seventeen algorithms
-    behind them are reached only through `setAutoThreshold`, which every calling arm refuses.
+    observable — `methods[0]` is what an unanswered dialog selects.
+
+    > **The seventeen all refused until [#555](https://github.com/aseeber/PyFiji/issues/555)**,
+    > which built `Default` and `IJ_IsoData` because `command-effects.tsv:158` grades the first
+    > of them end to end. The split is now *has this tree a number to check it against*, and
+    > `BUILT_METHODS` is where that decision is written rather than in this assertion.
     """
     methods = auto_thresholder.get_methods()
     assert len(methods) == 17
@@ -831,8 +860,29 @@ def test_auto_thresholder_names_the_seventeen_methods_and_refuses_all_seventeen(
     enum = (JAVA_DIR / "process" / "AutoThresholder.java").read_text(encoding="utf-8")
     body = enum.split("public enum Method {")[1].split("}")[0]
     assert [line.strip().rstrip(",") for line in body.strip().splitlines()] == list(methods)
-    with pytest.raises(NotTranscribed, match="getThreshold"):
-        auto_thresholder.get_threshold("Otsu", [0] * 256)
+    # Fifteen of the seventeen refuse, and `bilevel` answers for *every* name on a
+    # one- or two-bin histogram, so the refusal has to be asked on one that is not bilevel.
+    flat = [0] * 256
+    for i in range(0, 256, 8):
+        flat[i] = 10
+    refused = [name for name in methods
+               if not _answers(auto_thresholder.get_threshold, name, flat)]
+    assert refused == [name for name in methods
+                       if name not in auto_thresholder.BUILT_METHODS]
+    assert len(refused) == 15
+    # And a name the enum has no constant for is a `ValueError`, not a refusal — `:92-96`'s
+    # `Method.valueOf`, which is a different failure from an untranscribed algorithm.
+    with pytest.raises(ValueError):
+        auto_thresholder.get_threshold("Nonesuch", flat)
+
+
+def _answers(call, *args):
+    """True when `call` returns rather than refusing — the two-outcome helper above needs."""
+    try:
+        call(*args)
+    except NotTranscribed:
+        return False
+    return True
 
 
 def test_the_mask_table_is_255_inside_the_threshold_and_0_outside():

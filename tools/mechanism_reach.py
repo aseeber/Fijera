@@ -1229,9 +1229,29 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # entry inherits the argument rather than restating it. Neither of `Benchmark`'s two
     # calls passes `"stack"`, so the row itself takes `:1502`; the arm is in the set because
     # the mechanism is the method and not the row.
+    # **[#555](https://github.com/aseeber/PyFiji/issues/555) BUILT THE FIRST OF THESE TWO
+    # SITES AND THE ENTRY STAYS**, which is the only shape this table has that its own
+    # `check` would not let it resolve. `IJ.java:1499-1502` is a fork: `ij.set_auto_threshold`
+    # now takes `:1502` whole and still refuses `:1512`'s `setStackThreshold` by name, so one
+    # of the two sites is built and one is a wall.
+    #
+    # `Benchmark` passes `"Default"`, takes the built arm, and moves two statements to
+    # `ParticleAnalyzer.analyze` — so the *row* is past this entry and the *mechanism* is
+    # half here. Re-pointing it was tried on #555's branch and this tool refused it in one
+    # line: `second-reading: ['Benchmark -> ParticleAnalyzer.analyze']`, because
+    # `Benchmark.analyzeParticles:101` is `IJ.run(imp, "Analyze Particles...", ...)` and a
+    # **command string is not an edge**. The `sealed` walk reads ij1's call graph, the row
+    # reaches that class through `Executer`, and no seed in this table can express that.
+    #
+    # So the price of the re-filing is written down rather than paid: a `MECHANISM_NAMES`
+    # swap, a site set for `ParticleAnalyzer.analyze` (`:466` and `:472`, an overload pair
+    # this table's `(class, method)` key cannot tell apart), **and** whatever `second-reading`
+    # needs to stop ruling the row out — which is a decision about whether a command-string
+    # dispatch is an edge, and that is `Plugins > Utilities > Benchmark`'s ticket and not
+    # this one.
     "IJ.setAutoThreshold": frozenset({
-        ("ij.IJ", "setAutoThreshold"),                        # IJ.java:1492
-        ("ij.IJ", "setStackThreshold"),                       # IJ.java:1512
+        ("ij.IJ", "setAutoThreshold"),                        # IJ.java:1492 -- built at #555
+        ("ij.IJ", "setStackThreshold"),                       # IJ.java:1512 -- still refused
     }),
     # ~~`GenericDialog.addSlider`~~ was here from
     # [#307](https://github.com/aseeber/PyFiji/issues/307) until
