@@ -79,6 +79,17 @@ def test_all_four_rows_are_registered_and_every_one_of_them_refuses():
             assert COMMANDS[label][0] is scale_dialog.ScaleDialog
             assert label not in MECHANISM_GAPS
             assert executer.is_built(COMMANDS[label][0], label) is True
+        elif label == "Calibrate...":
+            # **And `Calibrate...` runs as of
+            # [#562](https://github.com/aseeber/PyFiji/issues/562)**, which built
+            # `GenericDialog.addTextAreas` and the two Buttons beside it. So two of #301's
+            # four run, and the criterion this test is named for is false for the second
+            # time — which is what makes the name worth keeping rather than correcting: it
+            # records a count somebody took, and the arms below record what has happened to
+            # it since.
+            assert COMMANDS[label][0] is calibrator.Calibrator
+            assert label not in MECHANISM_GAPS
+            assert executer.is_built(COMMANDS[label][0], label) is True
         else:
             assert COMMANDS[label][0] is NeedsMechanism, label
             assert label in MECHANISM_GAPS, label
@@ -110,14 +121,22 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # the honest reading of a property that was about four refusals: two are still queue
     # entries, one is an unbuilt arm and one runs, and no two of the four stop in the same
     # place because one of them does not stop.
-    named = {label: MECHANISM_GAPS[label] for label in
-             ("Calibrate...", "Distribution...")}
+    # **And [#562](https://github.com/aseeber/PyFiji/issues/562) took the second of the
+    # four out by building its mechanism**, so the table is one gap entry, one unbuilt arm
+    # and **two** rows that run. The property is unchanged and is now carried by three
+    # sentences rather than four: `Calibrate...`'s surviving refusal is
+    # `calibrator.GLOBAL_CALIBRATION_ABSENT`, which is not a `MENU_GAPS` value and therefore
+    # not answerable to the disjointness rule — read off the module, exactly as
+    # `Analyze Particles...`' is, and for the same reason.
+    named = {"Distribution...": MECHANISM_GAPS["Distribution..."]}
     named["Analyze Particles..."] = particle_analyzer.NOT_TRANSCRIBED_SENTENCE
+    named["Calibrate..."] = calibrator.GLOBAL_CALIBRATION_ABSENT
     assert "ParticleAnalyzer.showDialog" in named["Analyze Particles..."]
-    assert "addTextAreas" in named["Calibrate..."]
+    assert "ImagePlus.setGlobalCalibration" in named["Calibrate..."]
     assert "ij.gui.HistogramWindow" in named["Distribution..."]
     assert len(set(named.values())) == 3
     assert "Set Scale..." not in MECHANISM_GAPS
+    assert "Calibrate..." not in MECHANISM_GAPS
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():
@@ -136,17 +155,23 @@ def test_a_refusal_sentence_never_quotes_another_refusals_name():
     # than as a dead row, because the rule is about what a refusal may say and the specimen
     # is gone rather than refuted. `addPanel` also stops being a forbidden term on the three
     # that remain, because a retired name cannot be quoted from the vocabulary.
-    others = {"Analyze Particles...": ("addTextAreas", "HistogramWindow"),
+    # `addTextAreas` stops being a forbidden term on the two that remain with
+    # [#562](https://github.com/aseeber/PyFiji/issues/562), for the reason `addPanel` did at
+    # #553: a retired name cannot be quoted from a vocabulary it is no longer in. What
+    # replaces it on `Calibrate...` is the rule read at its tightest — that row's sentence
+    # names `ImagePlus.setGlobalCalibration`, which `MECHANISM_NAMES` also has no pattern
+    # for, so the row is outside the queue and the sentence is answerable to nothing. The
+    # assertion is kept because the *property* is a good one for any refusal sentence.
+    others = {"Analyze Particles...": ("HistogramWindow", "addPanel"),
               "Calibrate...": ("addCheckboxGroup", "HistogramWindow"),
-              "Distribution...": ("addCheckboxGroup", "addTextAreas")}
+              "Distribution...": ("addCheckboxGroup", "setGlobalCalibration")}
     for label, forbidden in others.items():
-        # `Analyze Particles...` is no longer a gap entry (#502) and its sentence is
-        # therefore not answerable to the disjointness rule at all -- `live_refusals` never
-        # sees it. Kept in the loop anyway, read off its module, because the *property* the
-        # rule protects is a good one for any refusal sentence and this is the file that
-        # states it.
-        sentence = (particle_analyzer.NOT_TRANSCRIBED_SENTENCE
-                    if label == "Analyze Particles..." else MECHANISM_GAPS[label])
+        # `Analyze Particles...` is no longer a gap entry (#502) and `Calibrate...` stopped
+        # being one at #562, so neither sentence is answerable to the disjointness rule at
+        # all -- `live_refusals` never sees either. Both are read off their modules.
+        sentence = {"Analyze Particles...": particle_analyzer.NOT_TRANSCRIBED_SENTENCE,
+                    "Calibrate...": calibrator.GLOBAL_CALIBRATION_ABSENT}.get(
+                        label) or MECHANISM_GAPS[label]
         for name in forbidden:
             assert name not in sentence, (label, name)
 
@@ -353,21 +378,98 @@ def test_get_means_is_empty_until_something_measures():
     assert calibrator.get_means() == ""
 
 
-def test_the_row_stops_at_addTextAreas_with_its_choice_list_already_built():
+def test_the_row_runs_and_the_state_pending_stood_in_for_is_what_the_dialog_read_back():
+    """~~*"the row stops at `addTextAreas` with its choice list already built"*~~ — the row
+    **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562), and `pending` is
+    now what `showDialog` *read back* rather than what it had computed when it stopped.
+
+    The same four values, asserted the same way. `scale_dialog.ScaleDialog.pending` made the
+    same move at #553 and the same bet came in: every value was right before anything could
+    read it through a widget.
+
+    Driven under macro options, because this dialog's picture has the same wall
+    `Set Scale...`'s does.
+    """
+    import threading
+
+    from pyfiji.ij1 import macro
+    from pyfiji.ij1.image_plus import GRAY8
+
     class Img:
+        image_type = GRAY8
+
         def __init__(self):
             self.calibration = Calibration()
 
-    plugin = calibrator.Calibrator()
-    plugin.setup("", Img())
-    with pytest.raises(NotTranscribed) as caught:
+        def set_calibration(self, cal):
+            self.calibration = cal
+
+        def get_bit_depth(self):
+            return 8
+
+        def repaint_window(self):
+            pass
+
+    saved = threading.current_thread().name
+    threading.current_thread().name = "Run$_test_analyze_rows"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
+        plugin = calibrator.Calibrator()
+        plugin.setup("", Img())
         plugin.run(None)
-    assert "addTextAreas" in str(caught.value)
+    finally:
+        macro.set_options(None)
+        threading.current_thread().name = saved
+
     functions, choice, unit, x_text, y_text = plugin.pending
     assert functions == calibrator.function_list(False)
     assert choice == calibrator.NONE
     assert (x_text, y_text) == ("", "")
     assert unit == calibrator.cal_module.DEFAULT_VALUE_UNIT
+    # `:101-102`'s `IJ.isMacro()?false:...` — a macro opens with both boxes clear, which is
+    # what keeps `GLOBAL_CALIBRATION_ABSENT` off the arm the committed cell records.
+    assert plugin.global2 is False and plugin.show_plot_flag is False
+
+
+def test_a_ticked_global_calibration_box_is_the_one_refusal_left_below_the_dialog():
+    """`calibrate:199` and ADR 0007 §7. The box is clear on every macro, so this is the
+    arm a *hand* click reaches and the reference never did — which is why the row runs and
+    the sentence survives."""
+    from pyfiji.ij1.image_plus import GRAY8
+
+    class Img:
+        image_type = GRAY8
+
+        def __init__(self):
+            self.calibration = Calibration()
+
+        def set_calibration(self, cal):
+            self.calibration = cal
+
+        def get_bit_depth(self):
+            return 8
+
+        def repaint_window(self):
+            pass
+
+    plugin = calibrator.Calibrator()
+    plugin.setup("", Img())
+    plugin.global2 = True
+    with pytest.raises(NotTranscribed) as caught:
+        plugin.calibrate(plugin.imp)
+    assert "setGlobalCalibration" in str(caught.value)
+    assert "ADR 0007" in str(caught.value) or "section 7" in str(caught.value)
+
+
+def test_get_data_deletes_every_character_but_ten_and_says_nothing():
+    """`getData:366-373`, and the comma is the trap: it survives the filter and is not a
+    separator, so `1,2` is one token, fails `Double.valueOf` and comes back `0.0`."""
+    assert calibrator.get_data("1 2 3") == [1.0, 2.0, 3.0]
+    assert calibrator.get_data("12 apples") == [12.0]
+    assert calibrator.get_data("1e3") == [13.0]
+    assert calibrator.get_data("1,2") == [0.0]
+    assert calibrator.get_data("") == []
+    assert calibrator.get_data("1\t2") == [12.0], "a tab is not one of the ten"
 
 
 def test_the_refusal_and_the_dialog_method_are_one_object_and_not_two_equal_strings():
@@ -380,8 +482,21 @@ def test_the_refusal_and_the_dialog_method_are_one_object_and_not_two_equal_stri
     constant: its two `MENU_GAPS` values are now `GenericDialog.TEXT_AREAS_ABSENT` itself, so
     three rows across two submenus are one object. A row named here as the counter-example has
     become a second instance of the thing."""
-    assert calibrator.NOT_TRANSCRIBED_SENTENCE is GenericDialog.TEXT_AREAS_ABSENT
-    assert MECHANISM_GAPS["Calibrate..."] is GenericDialog.TEXT_AREAS_ABSENT
+    # ~~`assert calibrator.NOT_TRANSCRIBED_SENTENCE is GenericDialog.TEXT_AREAS_ABSENT`~~ —
+    # **the shared object retired with the widget**
+    # ([#562](https://github.com/aseeber/PyFiji/issues/562)), and the arrangement it was
+    # named for is what made the retirement one edit: three rows across two submenus held
+    # the dialog class's own constant, so building the method emptied all three entries with
+    # nothing to grep for. The identity this test asserted is therefore the reason it has
+    # nothing left to assert, which is the best outcome available to a test about drift.
+    #
+    # What is asserted instead is the negative: the constant is gone, this module owns its
+    # own sentence again, and that sentence is **not** a `MENU_GAPS` value — so there is no
+    # second spelling to drift from.
+    assert not hasattr(GenericDialog, "TEXT_AREAS_ABSENT")
+    assert "Calibrate..." not in MECHANISM_GAPS
+    assert calibrator.GLOBAL_CALIBRATION_ABSENT not in MECHANISM_GAPS.values()
+    assert calibrator.GLOBAL_CALIBRATION_ABSENT is not calibrator.CALIBRATE_ABSENT
 
 
 # --------------------------------------------------------------- Analyze Particles...
@@ -616,11 +731,48 @@ def test_get_string_fields_answers_None_on_a_dialog_that_has_none():
     assert len(gd.get_string_fields()) == 1
 
 
-def test_add_text_areas_refuses_rather_than_drawing_an_unmeasured_widget():
+def test_add_text_areas_builds_the_measured_pair_and_a_second_call_is_a_no_op():
+    """~~*"refuses rather than drawing an unmeasured widget"*~~ — the widget was measured at
+    #545 and built at [#562](https://github.com/aseeber/PyFiji/issues/562).
+
+    `Calibrator`'s own call, `(20, 14)` twice: `awt-peer-metrics.tsv:242` is `132 x 340` per
+    area and `:275` is `279 x 350` for the bare `new Panel()` around them, which is
+    `2*132 + 3*5` by `340 + 2*5`.
+
+    `:829`'s guard is the second assertion and it is a **silent** no-op, not an error: a
+    class that called this twice would get one editor in ij1 and gets one here.
+    """
     gd = GenericDialog("t")
-    with pytest.raises(NotTranscribed) as caught:
-        gd.add_text_areas("", "", 20, 14)
-    assert "addTextAreas" in str(caught.value)
+    panel = gd.add_text_areas("", "", 20, 14)
+    assert [c.kind for c in panel.children] == ["TextArea", "TextArea"]
+    assert gd.text_area1 is panel.children[0]
+    assert gd.text_area2 is panel.children[1]
+    assert panel.children[0].preferred_size(None) == (132, 340)
+    assert panel.preferred_size(None) == (279, 350)
+    assert gd.add_text_areas("other", None, 5, 5) is None, ":829"
+    assert gd.text_area1.rows == 20 and len(gd.cells) == 1
+
+
+def test_get_next_text_is_the_one_reader_with_a_literal_macro_key_and_a_none():
+    """`getNextText:1475-1503`. Two things no other `getNext*` does: the key is the literal
+    `text1`/`text2` rather than the field's label, and a third call returns `None` because
+    `textAreaIndex++` is outside both arms."""
+    from pyfiji.ij1 import macro
+
+    macro.set_options("text1=[left] text2=[right] ")
+    try:
+        gd = GenericDialog("t")
+        gd.add_text_areas("a", "b", 20, 14)
+        assert gd.get_next_text() == "left"
+        assert gd.get_next_text() == "right"
+        assert gd.get_next_text() is None
+        gd.reset_counters()
+        assert gd.get_next_text() == "left", "resetCounters zeroes textAreaIndex (:1603)"
+    finally:
+        macro.set_options(None)
+
+    empty = GenericDialog("t")
+    assert empty.get_next_text() is None, "no text area at all, and None rather than ''"
 
 
 def test_the_dialogs_surviving_refusal_is_the_widget_kind_and_not_the_placement():
@@ -636,9 +788,20 @@ def test_the_dialogs_surviving_refusal_is_the_widget_kind_and_not_the_placement(
     was: a retired name is one `command_survey.mechanism_named` has no pattern for at all,
     so a sentence quoting it would file the row under nothing.
     """
+    # **And [#562](https://github.com/aseeber/PyFiji/issues/562) built the second**, so the
+    # dialog has *no* surviving widget refusal and this test's subject is an empty set. The
+    # name is kept and the assertion inverted, because what it now says is the finding: the
+    # two refusals this class carried from #314 to #562 were a geometry and a peer, both
+    # were priced as things PyFiji could not know, and both turned out to be one measurement
+    # or one transcription away. `ij.gui.GenericDialog` is the class this port has the most
+    # lines of and it has stopped being a mechanism in the queue at all.
+    #
+    # One guarded raise survives inside `add_text_areas` and is not a widget refusal: the
+    # `SCROLLBARS_*` suffix arms, which no caller of `addTextAreas` in ImageJ reaches.
     assert not hasattr(GenericDialog, "SAME_ROW_ABSENT")
-    assert "addTextAreas" in GenericDialog.TEXT_AREAS_ABSENT
-    assert "addToSameRow" not in GenericDialog.TEXT_AREAS_ABSENT
+    assert not hasattr(GenericDialog, "TEXT_AREAS_ABSENT")
+    assert not hasattr(GenericDialog, "SLIDER_ABSENT")
+    assert not hasattr(GenericDialog, "PANEL_ABSENT")
 
 
 def test_the_sealed_walk_can_see_a_class_declared_beside_another_in_one_file():

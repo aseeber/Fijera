@@ -1403,7 +1403,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # apart. The nine are both `action_performed`s, the four `_input_cell`/`_output_cell`
     # makers, and `DirectoryChooser`'s constructor, `_choose` and
     # `_get_directory_using_file_dialog` — every method that can reach a seam.
-    assert census["refuses"] == 818, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **818 -> 827 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, and the +9
+    # is **ten arrivals, one departure and no flips** -- the entry above holding a second
+    # consecutive time, by a route it did not cover. This landing added no refusal to the
+    # 288-member component at all; what it did was turn **four whole-body refusals into
+    # transcriptions** (`Convolver`'s two buttons, their panel and their listener) and the
+    # column did not notice, because all four still reach `ij.io.OpenDialog` and
+    # `ij.io.SaveDialog`, whose `show_listener` seam is a raise until `ui/` installs it.
+    #
+    # So this column is blind in both directions at once: a refusal relocated inside the
+    # component is free (the entry above) and a refusal **paid** behind a seam is free too.
+    # The ten arrivals and the one departure are all the ticket's own methods, and the
+    # departure -- `Convolver.decode_from_options` -- is the first `def` this port has
+    # deleted for being paid rather than for being wrong.
+    assert census["refuses"] == 827, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1412,7 +1425,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "764 at #526, 768 at #536, 802 at #537, "
                                       "803 at #538, 802 at #548, 801 at #545, "
                                       "802 at #546, 803 at #547, 805 at #556 "
-                                      "and 810 at #555")
+                                      "and 810 at #555, 818 at #561")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1646,7 +1659,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # other column while the four pure constructors land here. The one departure on the
     # commit is `BatchProcessor._label_refuse`, whose two labels now share
     # `GenericDialog`'s own constant and need no per-label raiser.
-    assert census["built"] == 786, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **786 -> 791 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, five
+    # arrivals and no flips, and the split with the column above is the same seam read a
+    # second time: `GenericDialog.get_next_text`, `get_text_area1`, `get_text_area2`,
+    # `Calibration.set_value_unit` and `Calibrator.custom_index` touch nothing modal and
+    # land here, while every `Calibrator` method that can reach a chooser lands in the
+    # other column. Fifteen methods arrived and the two columns moved by five and nine.
+    assert census["built"] == 791, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1868,7 +1887,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # because `IJ.getDirectory`'s `else` stopped being a raise and four more rows are
     # therefore behind a barrier. Three byte-identical landings in a row, then eighteen rows
     # at once, from the one shape the rule predicted and had never seen alone.
-    assert len(by) == 27, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **27 -> 26 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, one retired
+    # by landing with TWO of its four labels running -- and it reads `0 6`: six rows out
+    # and **no surviving row rewritten**, the fourth such landing and the second in seven
+    # tickets. It is also the control the entry directly above asked for from the other
+    # side: that one moved eighteen `sealed` readings because a barrier moved, and this one
+    # moves none because no barrier did -- four whole-body refusals became transcriptions
+    # and all four still read `refuses` to `port_barrier`, since what they reach is a modal
+    # seam. A retirement by itself rewrites nothing.
+    assert len(by) == 26, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1900,7 +1927,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "none and the control on why the first two did, and 27 at "
                            "#561 (one retired by landing, TWO of its four labels running), "
                            "the first to rewrite eighteen surviving rows and the only one "
-                           "so far to move `sealed` and nothing else")
+                           "so far to move `sealed` and nothing else, and 26 at "
+                           "#562 (one retired by landing, TWO of its four labels "
+                           "running), which rewrote nothing at all")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

@@ -591,17 +591,37 @@ def _drive_decode(convolver, state, out):
     """The `decode` group — `dialogItemChanged` under one macro options string.
 
     ij1 reaches this through `GenericDialog.dispose` (`:1948`) calling `finalizeRecording`
-    (`:1573-1589`), which calls the **first** dialog listener once. PyFiji's `show_dialog`
-    stops before that at `addTextAreas`, so the survey calls `dialog_item_changed` itself —
-    which is an assertion about the decoder and not about the click, and the `row` group is
-    where the click is graded.
+    (`:1573-1589`), which calls the **first** dialog listener once.
+
+    ~~*"PyFiji's `show_dialog` stops before that at `addTextAreas`, so the survey calls
+    `dialog_item_changed` itself — which is an assertion about the decoder and not about
+    the click"*~~ — **the caveat is retired by
+    [#562](https://github.com/aseeber/PyFiji/issues/562)** and so is the method it needed.
+    `Convolver.decode_from_options` was a non-ij1 stand-in that re-implemented
+    `GenericDialog`'s two macro branches inline because there was no text area to read;
+    with `addTextAreas` and `getNextText` built, this group assembles the dialog the way
+    `showDialog:76-86` does and calls `show_dialog()`, so the listener is reached through
+    `dispose` exactly as ij1 reaches it. The reference rows do not move — the same options
+    string decodes to the same kernel — and what moves is how much of the chain produced
+    them.
+
+    The dialog is built here rather than by calling `Convolver.show_dialog` because that
+    method wants an `ImagePlus` and a `PlugInFilterRunner` and this group has neither: the
+    subject is the decoder, and the `row` group is where the click is graded.
     """
-    from pyfiji.ij1 import macro
+    from pyfiji.ij1 import generic_dialog, macro
 
     options, _why = DECODE_TEXTS[state]
     macro.set_options(options)
     c = convolver.Convolver()
-    ok, note = c.decode_from_options(options)
+    gd = generic_dialog.GenericDialog(convolver.DIALOG_TITLE)
+    gd.add_text_areas(c.kernel_text, None,                      # Convolver.java:81
+                      convolver.TEXT_AREA_ROWS, convolver.TEXT_AREA_COLUMNS)
+    gd.add_checkbox(convolver.NORMALIZE_LABEL, c.normalize_flag)          # :84
+    gd.add_dialog_listener(c)                                   # :86
+    c.gd = gd
+    gd.show_dialog()                                            # :87 -> dispose -> :99
+    ok, note = not c.kernel_error, c._error
     out["value"] = (f"{c.kw}x{c.kh}/{'ok' if ok else 'err'}/"
                     f"{'norm' if c.normalize else 'raw'}")
     out["probe"] = _kernel_cells(c.kernel)

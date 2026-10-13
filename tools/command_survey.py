@@ -1986,7 +1986,36 @@ MECHANISM_NAMES = (
     # `GenericDialog.SAME_ROW_ABSENT`'s reason: `mechanism_named` takes the first pattern
     # that matches and these patterns are asserted disjoint, so a refusal's sentence may not
     # quote another refusal's name.
-    ("GenericDialog.addTextAreas", r"addTextAreas"),
+    # ~~`("GenericDialog.addTextAreas", r"addTextAreas")`~~ sat on the next line from
+    # [#301](https://github.com/aseeber/PyFiji/issues/301) to
+    # [#562](https://github.com/aseeber/PyFiji/issues/562), and it is the **ninth** entry
+    # retired for being paid in full. The four paragraphs above are its own and every
+    # number in them is now wrong in a way worth keeping, because each was wrong for a
+    # different reason:
+    #
+    # * *"`java.awt.TextArea` has no row in `docs/wayfinder/awt-peer-metrics.tsv`, so there
+    #   is no width to place, and `addTextAreas` puts its pair inside a nested container
+    #   `arrange_grid` has no cell kind for. Either half alone refuses, which is what makes
+    #   this a **widget** entry rather than a second geometry one."* -- #545 took both
+    #   halves in one `jjs` run and the entry stayed for seventeen more tickets. So the
+    #   test the paragraph above proposes for a widget entry (*whether the lines can be
+    #   cited in ij1*) answered the wrong question here: the lines **could** be cited, the
+    #   peer was the only uncitable part, and once it was measured the entry was an
+    #   ordinary transcription wearing a widget's name.
+    # * *"`ij.plugin.filter.Calibrator` is the only row on it"* -- it had **four** when it
+    #   was paid. #301 declared it with one, #413 added `Convolve...` and #561 re-filed
+    #   `Macro... ` and `Virtual Stack...` onto it off `GenericDialog.addPanel`.
+    # * *"its dialog asks for `addPanel` two statements later, so the one class waits on
+    #   two of this table's entries"* -- true, and the two were paid nine tickets apart by
+    #   two tickets that each thought the other half was somebody else's. That is the shape
+    #   worth carrying forward: **a row behind two entries of this table is a row neither
+    #   entry's ticket will finish**, because each is correctly scoped to its own name.
+    #
+    # Two of the four labels ran on the retiring commit (`Convolve...`, `Calibrate...`) and
+    # two re-filed onto `ij.macro.Interpreter` -- `BatchProcessor.addButtons` binds a *Test*
+    # button whose listener runs the batch, so the sentence fifteen statements below the old
+    # wall is now one statement above it. Four labels, four different outcomes' worth of
+    # reasons and no two alike, which is more than a count ranked by label could have said.
     # `Analyze > Distribution...`, and **the first entry here whose row was measured
     # producing a whole image**. `command-effects.tsv:350` records a new 300x246 RGB
     # `X Distribution` window with `img.px=b274536f` -- identical on a 64x64x17 8-bit

@@ -1975,7 +1975,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # ledger landed on a name that was either new or the departing rows' own, so this is the
     # first time retiring an entry has made a surviving one larger than the retired one ever
     # was — a fact the sum is blind to in both directions at once.
-    assert sum(counts) == len(live) == 54, (
+    # **54 -> 52 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, two labels out
+    # and none in — the entry directly above repeated **on the entry it created**: two of
+    # `GenericDialog.addTextAreas`' four labels left by running and the other two moved onto
+    # `ij.macro.Interpreter`, taking it from 7 to 9. So the shape moved by four labels and
+    # the size by two, for a second consecutive landing and on the same two rows.
+    #
+    # Which is what that entry could not say and this one can: the *same pair of labels* has
+    # now been re-filed twice running, so the sum is blind not only to where a re-filing
+    # lands but to the fact that a label can be re-filed **again**. Nothing in a count of
+    # live refusals distinguishes a row whose reading has moved three times from one nobody
+    # has looked at.
+    assert sum(counts) == len(live) == 52, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2307,7 +2318,30 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # beside it is what makes the point sharp: on one commit this set loses
                        # two files whose last citing sentence went and keeps a third whose
                        # last *own* sentence went two tickets ago.
-                       "ImageMath.java", "GenericDialog.java",
+                       # ~~`GenericDialog.java`~~, ~~`Convolver.java`~~ and
+                       # ~~`Calibrator.java`~~ **all left with
+                       # [#562](https://github.com/aseeber/PyFiji/issues/562)**, three on one
+                       # commit and the largest departure this set has recorded — and all
+                       # three for the *same* reason, which no earlier multi-file motion
+                       # here can say. `GenericDialog.addTextAreas` was cited by four live
+                       # sentences and every one of them was the same object, borrowed off
+                       # the dialog class by `convolver`, `calibrator` and
+                       # `batch_processor`; two of those rows now run and the other two
+                       # re-filed onto `ij.macro.Interpreter`, whose sentence cites no file
+                       # at all. So one shared constant held three files in this set and all
+                       # three went in one edit.
+                       #
+                       # That is the **opposite** of the `Commands.java` reading two
+                       # paragraphs up (*a file can outlive every sentence that put it
+                       # here*): a file can also leave while four sentences still exist,
+                       # because the four were one. The borrowing those three modules
+                       # chose — `MENU_GAPS` holding the dialog class's own object rather
+                       # than a copy of its words — is what made the retirement one edit
+                       # and what makes this set move by three.
+                       #
+                       # `GenericDialog.java` has been in this set since the beginning and
+                       # is the oldest member to leave.
+                       "ImageMath.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java",
@@ -2832,7 +2866,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # **longer** because the mechanism in front of it was paid. Both
                        # classes were already transcribed under their own refusals; what is
                        # new is that `generic_dialog`'s sentence now points at them.
-                       "Calibrator.java", "Convolver.java",
+                       # **And both left with
+                       # [#562](https://github.com/aseeber/PyFiji/issues/562)**, which built
+                       # `addTextAreas` *and* the `addPanel` their citation pointed at — so
+                       # the fourth route in and the route out are the same clause read two
+                       # tickets apart. #545's rewrite lengthened a sentence to say *the
+                       # next obstacle is in those two files*, and the next ticket to touch
+                       # the name paid the next obstacle too, which is what deletes the
+                       # sentence rather than lengthening it again. A file that enters this
+                       # set because a refusal grew to name where the row goes **next** is a
+                       # file one ticket from leaving it.
                        # **A third arrives for a different reason**, and it is the one of
                        # #545's three that is not a rewrite: `rank_filters`' refusal re-filed
                        # from `GenericDialog.addSlider` onto `ImagePlus.getRawStatistics`,

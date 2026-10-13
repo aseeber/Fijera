@@ -279,6 +279,17 @@ PEER_TEXTAREA_ROW_HEIGHTS = {10: 13, 11: 14, 12: 15, 13: 16, 14: 16, 15: 17, 16:
 #: `(family, pixel_size)` — `addTextAreas`' own font, in `Cell.font`'s shape.
 TEXT_AREA_FONT = ("SansSerif", 14)
 
+#: `java.awt.FlowLayout`'s **own** default gap, which `addTextAreas`' bare `new Panel()`
+#: (`:830`) inherits on both axes and which no other container this class builds has.
+#: `BUTTON_HGAP` above is the same number arrived at the other way — ij1 writes `5`
+#: explicitly in `FlowLayout(CENTER, 5, 0)` there — and the two are separate constants
+#: because the second one's `vgap` is a literal zero and this one's is not.
+#:
+#: Measured rather than read out of the JDK: `awt-peer-metrics.tsv:274-276` is
+#: `panel_size` at `hgap=vgap=5` over `text_area_size`, to the pixel, on all three shapes
+#: ij1 builds ([#545](https://github.com/aseeber/PyFiji/issues/545)).
+PLAIN_PANEL_GAP = 5
+
 #: `GridBagConstraints.ipadx` at `addSlider`'s scrollbar cell (`:1006`). The one `ipad`
 #: value ij1's `GenericDialog` ever sets, and `arrange_grid` had no term for it until
 #: #545 — which is half of why that method's panel could not be laid out. It makes the
@@ -1469,6 +1480,13 @@ class GenericDialog:
         self.sf_index = 0
         self.cb_index = 0
         self.choice_index = 0
+        #: `textAreaIndex` (`:56`) — the sixth of ij1's six read-back counters, and the
+        #: only one whose vector is two named fields rather than a `Vector`
+        #: ([#562](https://github.com/aseeber/PyFiji/issues/562)). `getNextText` is the
+        #: one reader and it counts past both areas: a third call on a two-area dialog
+        #: falls through every arm and returns `null`, because the index is incremented
+        #: unconditionally at `:1489`.
+        self.ta_index = 0                                            # :56
         self.invalid_number = False
         #: `setInsets`'s three values and its flag (`:1081-1086`). One-shot: the next
         #: `add*` consumes it. `FolderOpener` uses it three times and it is the only
@@ -1554,6 +1572,17 @@ class GenericDialog:
         #: `theLabel` (`:66`) — the component the **last** `addMessage` made, and the only
         #: thing `getMessage` can return. One slot, overwritten each time.
         self.the_label = None                                        # :66
+        #: `textArea1` and `textArea2` (`:48`) — **two named fields and not a `Vector`**,
+        #: which is why `addTextAreas`' second call is a no-op and why `getNextText` is a
+        #: three-way `if` rather than an index into a list. ij1 declares them `protected`
+        #: and exposes both through `getTextArea1`/`getTextArea2` (`:1638-1646`), which is
+        #: how `Convolver.open` and `Calibrator.open` write a file's contents into a dialog
+        #: that has already been packed. Each holds the `Cell` rather than a string: the
+        #: cell **is** the field object here (`ui/generic_dialog._caller_action`), so a
+        #: listener that assigns to one's `text` is writing where `get_next_text` reads
+        #: and `_write_back` is what carries it to the widget.
+        self.text_area1 = None                                       # :48
+        self.text_area2 = None                                       # :48
         #: Where `set_location` put it, or `None`. ij1 keeps this in the AWT window;
         #: PyFiji has no window at this layer, so the request is held here and
         #: `ui/generic_dialog.py` applies it.
@@ -2387,95 +2416,147 @@ class GenericDialog:
         self.same_row = True                                         # :1096
         self.same_row_called = True                                  # :1097
 
-    #: What `add_text_areas` refuses with, spelled once so the row that waits on it
-    #: (`ij1/calibrator.py`'s `MENU_GAPS`) and the method below cannot drift apart.
-    #: `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addTextAreas`.
+    # ~~`TEXT_AREAS_ABSENT`~~ — **struck by [#562](https://github.com/aseeber/PyFiji/issues/562),
+    # which built the method.** The sentence is kept because it is the one four labels were
+    # filed under and because it was rewritten **three times for the same rule**:
+    #
+    #     "ij.gui.GenericDialog.addTextAreas (GenericDialog.java:828-858), the two-column
+    #      text editor Analyze > Calibrate... fills with measured means and known standards.
+    #      Its java.awt.TextArea peer is measured since #545 and the nested container is
+    #      placeable since #545, so what is left is the twenty statements themselves and
+    #      getNextText (:1476-1490), which reads the two back and is the same absence from
+    #      the other end. Building them would move no row: both labels on this sentence go
+    #      on two statements later to a pair of Buttons whose own listeners are absent too
+    #      (Calibrator.java:126 and :129, Convolver.java:184 and :187), so the picture would
+    #      be complete and the click would stop two methods along either way"
+    #
+    # **Its last clause is what the landing refutes, and in the direction nobody priced.**
+    # *Building them would move no row* was true of this method alone, and the ticket that
+    # paid it paid the buttons too — so one row moved, and the clause turns out to have been
+    # a statement about a **ticket's boundary** rather than about a mechanism. #549's rule
+    # says a refusal whose stated obstacle has been removed is a false red and the cure is to
+    # state the obstacle that is left; this sentence obeyed it twice (#545 took the peer,
+    # #553 took the panel) and the third obstacle it named was *another method one ticket
+    # away*, which is the one kind a refusal cannot outlive.
+    #
+    # The four labels went four ways and no two for the same reason, which is what an entry
+    # ranked by label count can never say about itself: `Convolve...` **runs**;
+    # `Calibrate...` re-files onto `ImagePlus.setGlobalCalibration`, an ADR 0007 §7
+    # relocation nobody has built; and `Macro... ` and `Virtual Stack...` re-file onto
+    # `ij.macro.Interpreter`, because `BatchProcessor.addButtons` (`:293-307`) binds a
+    # *Test* button whose listener runs the batch. Read the split off
+    # `command_survey --pane mechanism`, never off this comment.
+
+    #: `java.awt.TextArea.SCROLLBARS_*` — the four constants `:831-839` chooses between, in
+    #: `java.awt.TextArea`'s own numbering.
     #:
-    #: **The wording obeys the disjointness rule recorded above**, and here that costs a
-    #: real sentence: the `java.awt.Panel` this method wraps its two areas in is the *other*
-    #: widget mechanism `Analyze ▸ Set Scale...` waits on, and naming it in that mechanism's
-    #: own spelling would file this row under it. `mechanism_named` takes the first pattern
-    #: that matches and the two are asserted disjoint, so the neighbour is described rather
-    #: than named. `ij1/calibrator.py`'s docstring is where the pair is read together.
-    #: **[#545](https://github.com/aseeber/PyFiji/issues/545) measured both halves of this
-    #: sentence away and the method is still not transcribed**, which is the one shape a
-    #: refusal has to be rewritten into rather than struck. It used to read *"a
-    #: java.awt.TextArea PyFiji has no peer metric for, times two, inside a container this
-    #: dialog has no way to place a component in"*, and that was the same two clauses
-    #: `SLIDER_ABSENT` carried. The peer sweep took them both: a `TextArea` is
-    #: `columns*w + 20` by `rows*h + 20` (`text_area_size`), `arrange_grid` recurses into
-    #: a nested container since `Cell.bag`, and `panel_size` grew the `vgap` term that
-    #: `addTextAreas`' bare `new Panel()` is the only caller to need.
-    #:
-    #: **So the sentence had to stop claiming an obstacle it no longer has, and what it
-    #: says instead is a measurement rather than a smaller version of the old claim**:
-    #: building this method would move **no row**, because both labels behind it ask for
-    #: `addPanel` as well — `Calibrator.showDialog:98` then `:103`, and
-    #: `Convolver.showDialog:81` then `:83` — and that is a *different* entry in the
-    #: vocabulary. #549's rule is the one being obeyed here: a refusal whose stated
-    #: obstacle has been removed is a false red, and the cure is to state the obstacle
-    #: that is left rather than to delete the entry.
-    #:
-    #: **[#553](https://github.com/aseeber/PyFiji/issues/553) removed that obstacle too and
-    #: the verdict survived its own reason**, which is the second rewrite this constant has
-    #: had for the same rule in nine tickets. `addPanel` is built; the two labels still stop
-    #: two statements later, and now at the *buttons inside* the panel rather than at the
-    #: panel. `Calibrator.java:126`/`:129` and `Convolver.java:184`/`:187` each bind an
-    #: `Open...` and a `Save...`, and `ij1/convolver.BUTTONS_ABSENT` already prices that
-    #: pair. So the claim *building this frees no row* is now three tickets old and has been
-    #: true for three different reasons — which is worth more than the claim, because it is
-    #: what a mechanism queue is supposed to be able to say about a name nobody has paid.
-    TEXT_AREAS_ABSENT = (
-        "ij.gui.GenericDialog.addTextAreas (GenericDialog.java:828-858), the two-column "
-        "text editor Analyze > Calibrate... fills with measured means and known standards. "
-        "Its java.awt.TextArea peer is measured since #545 and the nested container is "
-        "placeable since #545, so what is left is the twenty statements themselves and "
-        "getNextText (:1476-1490), which reads the two back and is the same absence from "
-        "the other end. Building them would move no row: both labels on this sentence go on "
-        "two statements later to a pair of Buttons whose own listeners are absent too "
-        "(Calibrator.java:126 and :129, Convolver.java:184 and :187), so the picture would "
-        "be complete and the click would stop two methods along either way")
+    #: **Three of the four are dead in ij1's own tree, and that is a grep rather than a
+    #: reading**: `grep -rn SCROLLBARS ij/` answers with `GenericDialog.java`'s own three
+    #: lines and with two `new TextArea(...)` constructions that do not go through this
+    #: method at all (`Fitter.java:68`, `Recorder.java:89`). So **no caller of
+    #: `addTextAreas` anywhere in ImageJ passes a suffix** and `:832-839` has never run.
+    #: Transcribed anyway because the suffix is stripped *off the content* — a layout
+    #: request smuggled through a text argument — so a transcription that skipped the two
+    #: branches would put fifteen or twenty-four stray characters into a kernel.
+    SCROLLBARS_BOTH = 0
+    SCROLLBARS_VERTICAL_ONLY = 1
+    SCROLLBARS_HORIZONTAL_ONLY = 2
+    SCROLLBARS_NONE = 3
 
     def add_text_areas(self, text1, text2, rows, columns):
-        """addTextAreas, GenericDialog.java:828-858 — **a refusal, not a stub.**
+        """addTextAreas, GenericDialog.java:828-858 — **built since #562.**
 
-        The heading says *refusal* and not `tools/silent_arms.py`'s own two-word idiom on
-        purpose: that sweep's question is whether a docstring naming something absent also
-        says which arm the code takes instead, and inside a scope where every path raises
-        there is no other arm — the raise **is** what the reader gets.
+            if (textArea1!=null) return;
+            Panel panel = new Panel();
+            int scrollbars = TextArea.SCROLLBARS_NONE;
+            if (text1!=null && text1.endsWith("SCROLLBARS_BOTH")) { ... }
+            if (text1!=null && text1.endsWith("SCROLLBARS_VERTICAL_ONLY")) { ... }
+            Font font = new Font("SansSerif", Font.PLAIN, (int)(14*Prefs.getGuiScale()));
+            textArea1 = new TextArea(text1,rows,columns,scrollbars);
+            if (IJ.isLinux()) textArea1.setBackground(Color.white);
+            textArea1.setFont(font);
+            textArea1.addTextListener(this);
+            panel.add(textArea1);
+            if (text2!=null) { ... the same three for textArea2, with no listener ... }
+            c.gridx = 0; c.gridy++;
+            c.gridwidth = GridBagConstraints.REMAINDER;
+            c.anchor = GridBagConstraints.WEST;
+            c.insets = getInsets(15, 20, 0, 0);
+            addToSameRow = false;
+            add(panel, c);
 
-        **`add_to_same_row` above used to be the nearer relative and
-        [#525](https://github.com/aseeber/PyFiji/issues/525) separated them**, which is the
-        line this class is now cut along. That one was two booleans whose absence read as a
-        *geometry* PyFiji could not predict, and the prediction turned out to be ten
-        statements of this file's own arithmetic.
+        **THE TWO AREAS ARE NOT SYMMETRIC AND ONE STATEMENT IS THE WHOLE OF IT.** `:844`
+        attaches a `TextListener` to the first and `:847-850` attaches none to the second, so
+        typing in the left column of `Calibrate...` notifies the dialog's listeners and
+        typing in the right column notifies nobody. Nothing in this port delivers a text
+        event — `notify_listeners` is transcribed and no widget in `ui/` calls it, which
+        `ij1/scale_dialog.apply_scale` declares from the other end — so the asymmetry costs
+        nothing here **today**, and it is recorded because a later ticket that wires text
+        events has to wire exactly one of these two.
 
-        ~~*"This one is a widget PyFiji has never measured — `java.awt.TextArea` is in no
-        row of `docs/wayfinder/awt-peer-metrics.tsv` — nested inside a container
-        `arrange_grid` has no cell kind for. Either half alone would be enough … it is a
-        JVM run that nobody has made, not a line of Java anybody can transcribe."*~~ —
-        [#545](https://github.com/aseeber/PyFiji/issues/545) **made the run**, and it was
-        right about where the cost was and wrong about the size of it: the whole of that
-        paragraph, for this method and for `add_slider` next door and for the `Panel` the
-        two of them share, cost 89 rows in one `jjs` invocation. `java.awt.TextArea` is
-        `columns*w + 20` by `rows*h + 20` and `text_area_size` is the function; the nested
-        container is `Cell.bag`. **So this method is now an ordinary absence and not a
-        gated one**, and `TEXT_AREAS_ABSENT` above is where the reason it is still absent
-        is written down — it is no longer *can't* and is now *would free nothing*.
+        **`:829`'s guard makes a second call a silent no-op**, not an error and not a second
+        pair. `Calibrator.showDialog:98`, `Convolver.showDialog:81` and
+        `BatchProcessor.showDialog:134` are the three reachable call sites in this tree and
+        each calls once, so the guard is ij1's rule rather than a value anything here can
+        tell from `pass`.
 
-        `:829`'s `if (textArea1!=null) return;` is transcribed as far as a refusal can
-        transcribe anything: the guard makes a second call a silent no-op, so a class that
-        calls this twice gets one editor in ij1 and would get one here. No class in this
-        tree does; `Calibrator.showDialog:98` is the only reachable call site and it calls
-        once.
+        **`c.gridwidth = REMAINDER` and not `addPanel`'s literal `2`**, which is the one
+        place this method and the one two screens up disagree — they agree at two columns
+        and nowhere else, and `add_panel`'s docstring is where the pair is read together.
 
-        Four parameters and all four are read before the raise would matter — `text1` and
-        `text2` are the columns' initial contents, and `text1` also carries the scrollbar
-        request as a **suffix on the string** (`:832-839`), which is ij1 overloading a
-        content argument with a layout flag. Recorded here because it is the kind of thing
-        a later transcription would get wrong by reading the signature alone.
+        **The panel is a bare `new Panel()` and therefore `FlowLayout(CENTER, 5, 5)`**, the
+        one container this class builds with a non-zero `vgap`, and #545 measured all three
+        shapes of it: `docs/wayfinder/awt-peer-metrics.tsv:274-276` is `142 x 350` for one
+        `TextArea(20,14)`, `279 x 350` for two and `270 x 190` for `Convolver`'s
+        `TextArea(10,30)` — which is `panel_size` at `hgap=vgap=5` over `text_area_size`'s
+        `132 x 340` and `260 x 180`, the gap at both ends on both axes.
+
+        `Prefs.getGuiScale()` is `1.0` under ADR 0011's install, so `:840`'s font is
+        `SansSerif 14` and `TEXT_AREA_FONT` is that pair. `IJ.isLinux()`'s white background
+        (`:842`, `:848`) is not taken on ADR 0001's platform.
         """
-        raise NotTranscribed(f"PyFiji has no {self.TEXT_AREAS_ABSENT}")
+        if self.text_area1 is not None:                              # :829
+            return None                                              # :829
+        # `:831-839`. The suffix is stripped **before** the text reaches the widget, and the
+        # flag it sets decides nothing this port can draw: the peer sweep moved the setting
+        # through all four values and answered `132 x 340` every time
+        # (`awt-peer-metrics.tsv:250-252` against `:242`). So the local below is read once,
+        # by the refusal that keeps an unreachable request from being drawn as the
+        # reachable one.
+        scrollbars = self.SCROLLBARS_NONE                            # :831
+        if text1 is not None and text1.endswith("SCROLLBARS_BOTH"):  # :832
+            scrollbars = self.SCROLLBARS_BOTH                        # :833
+            text1 = text1[:-15]                                      # :834
+        if text1 is not None and text1.endswith("SCROLLBARS_VERTICAL_ONLY"):   # :836
+            scrollbars = self.SCROLLBARS_VERTICAL_ONLY               # :837
+            text1 = text1[:-24]                                      # :838
+        if scrollbars != self.SCROLLBARS_NONE:
+            raise NotTranscribed(
+                "a GenericDialog TextArea with scrollbars (GenericDialog.java:832-839): no "
+                "caller of addTextAreas in ImageJ passes the suffix, so the request has "
+                "never been drawn and ui/generic_dialog._widget_for turns both of Qt's "
+                "scrollbars off unconditionally")
+        self.text_area1 = Cell(                                      # :841
+            "TextArea", gridx=0, gridy=0, gridwidth=1, anchor=WEST, insets=(0, 0, 0, 0),
+            text="" if text1 is None else text1, rows=rows, columns=columns,
+            font=TEXT_AREA_FONT)                                     # :840, :843
+        children = [self.text_area1]                                 # :845
+        if text2 is not None:                                        # :846
+            self.text_area2 = Cell(                                  # :847
+                "TextArea", gridx=0, gridy=0, gridwidth=1, anchor=WEST, insets=(0, 0, 0, 0),
+                text=text2, rows=rows, columns=columns, font=TEXT_AREA_FONT)
+            children.append(self.text_area2)                         # :850
+        self._gridy += 1                                             # :852
+        panel = Cell("Panel", gridx=0, gridy=self._gridy,            # :852
+                     gridwidth=REMAINDER,                            # :853
+                     anchor=WEST,                                    # :854
+                     insets=self._insets(15, 20, 0, 0),              # :855
+                     children=children, align=CENTER,
+                     hgap=PLAIN_PANEL_GAP, vgap=PLAIN_PANEL_GAP)     # :830
+        self._insets_now = panel.insets
+        self.same_row = False                                        # :856
+        self.cells.append(panel)                                     # :857
+        return panel
 
     #: What `add_slider` refuses with, spelled once so the rows that wait on it cannot drift
     #: from the method. `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addSlider`,
@@ -3079,6 +3160,7 @@ class GenericDialog:
         self.sf_index = 0
         self.cb_index = 0
         self.choice_index = 0
+        self.ta_index = 0                                            # :1603
         self.invalid_number = False
 
     def dispose(self):
@@ -3208,6 +3290,80 @@ class GenericDialog:
             text = macro.get_value(self.macro_options, label, text)
         self.sf_index += 1                                           # :1335
         return text
+
+    def get_next_text(self):
+        """getNextText, GenericDialog.java:1475-1503 — **the sixth reader, built since #562.**
+
+            String text = null;
+            String key = "text1";
+            if (textAreaIndex==0 && textArea1!=null) {
+                text = textArea1.getText();
+                if (macro) text = Macro.getValue(macroOptions, "text1", text);
+            } else if (textAreaIndex==1 && textArea2!=null) {
+                text = textArea2.getText();
+                if (macro) text = Macro.getValue(macroOptions, "text2", text);
+                key = "text2";
+            }
+            textAreaIndex++;
+            ... Recorder ...
+            return text;
+
+        **IT IS THE ONLY `getNext*` WHOSE MACRO KEY IS A LITERAL.** The other five look the
+        key up in `self.labels` — the field's own label, trimmed to its first word by
+        `_save_label` and uniquified with `_0`/`_1` — and this one spells `"text1"` and
+        `"text2"` in the source, because a `TextArea` added by this class has no label at
+        all. That is why `Convolver.decode_from_options` could be written as a stand-in for
+        the whole reader and no other `getNext*` could: the key does not depend on the
+        dialog. `docs/wayfinder/the-macro-fork.md` has the row.
+
+        **And it is the only one that can return `None`.** `getNextString` answers `""` on an
+        empty vector, `getNextNumber` `-1.0`, `getNextChoiceIndex` `-1`; here `text` starts
+        `null` and the two arms are *both* guarded, so a third call on a two-area dialog —
+        or a first call on a dialog with no text area — falls through and gives `null` back.
+        `Calibrator.showDialog:109-110` makes exactly two calls and `Convolver`'s
+        `dialogItemChanged:99` makes one, so nothing reachable here takes the `null`; it is
+        transcribed because the obvious repair (`""`, like its four neighbours) would be a
+        divergence invisible from every caller that exists.
+
+        `textAreaIndex++` is **outside** both arms (`:1489`), so the counter advances even
+        when neither matched — which is what makes a third call `null` rather than a second
+        read of `textArea2`.
+
+        The `Recorder` tail (`:1491-1501`) is not transcribed, and the two special cases in
+        it are worth reading anyway because both are keyed on the *command name*:
+        `Calibrate...` has its newlines flattened to spaces, and `Convolve...` gets a
+        trailing newline appended if it has none — which is what puts a recorded kernel back
+        on `decodeKernel`'s newline arm instead of `decodeSquareKernel`'s.
+        `ij1/convolver.py`'s module docstring is where that pair is read as one thing.
+        """
+        text = None                                                  # :1477
+        if self.ta_index == 0 and self.text_area1 is not None:       # :1479
+            text = self.text_area1.text                              # :1480
+            if self.macro:                                           # :1481
+                text = macro.get_value(self.macro_options, "text1", text)      # :1482
+        elif self.ta_index == 1 and self.text_area2 is not None:     # :1483
+            text = self.text_area2.text                              # :1484
+            if self.macro:                                           # :1485
+                text = macro.get_value(self.macro_options, "text2", text)      # :1486
+        self.ta_index += 1                                           # :1489
+        return text                                                  # :1502
+
+    def get_text_area1(self):
+        """getTextArea1, GenericDialog.java:1638-1641 — the field, for a caller's listener.
+
+        `Convolver.open:437`, `Convolver.save:374`, `Convolver.decodeSquareKernel:170` and
+        `Calibrator`'s `open`/`save` are the five live callers in ij1's tree, and every one
+        of them is reached from an `actionPerformed` — which is the whole reason the
+        accessor exists: a button in a `Panel` the dialog was handed has no other way back
+        to the widget. What it hands over here is the `Cell`, because the cell **is** the
+        field object (`new_text_field`'s docstring), so `gd.get_text_area1().text = s` is
+        ij1's `setText` and `ui/generic_dialog._write_back` is what carries it to Qt.
+        """
+        return self.text_area1                                       # :1640
+
+    def get_text_area2(self):
+        """getTextArea2, GenericDialog.java:1643-1646. `Calibrator.open`/`save` only."""
+        return self.text_area2                                       # :1645
 
     def get_next_boolean(self):
         """getNextBoolean, GenericDialog.java:1340-1352 — the odd one out.

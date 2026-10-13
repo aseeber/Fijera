@@ -1780,7 +1780,38 @@ POPULATION_FLOOR = 412
 #: previous tree. `ROW_EXPOSURE` happens not to move between the two readings — an exposure
 #: is a *row*, and neither new module registers one — so the pin was right and the sentence
 #: underneath it was wrong, which is the same shape #195 found one level down.
-ROW_EXPOSURE = 189
+#: **189 -> 190 with [#562](https://github.com/aseeber/PyFiji/issues/562), and TWO rows
+#: started running to move it by one.** Enumerated rather than subtracted, because the
+#: cancellation is the finding:
+#:
+#:     arrived: Calibrate...
+#:     left   : (none)
+#:     modules: 104 -> 103, and the one that left is `convolver`
+#:
+#: `Convolve...` started running too and is **not** exposed, because `ij1/convolver.py` fell
+#: out of this sweep's *corpus* on the same commit: the last absence it named was the four
+#: refusing button methods' `BUTTONS_ABSENT`, and a module that names none exposes no row.
+#: So the landing added one exposed row and removed a whole module's worth of candidates,
+#: and the net is `+1`.
+#:
+#: (The two sentences above are written around `INLINE_MARKER` rather than through it, and
+#: the first draft was not: `tests/test_silent_arms.py` refuses to let this file spell its
+#: own marker, because a sweep that matched its own ledger would count its prose as the
+#: tree's. #241's and #235's lesson, arriving in the one file that already knew it.)
+#:
+#: **That is a shape this pin has not taken before and it is the one worth watching.** Every
+#: previous movement was *rows arriving at a fixed corpus* — #561's `+2` was two rows whose
+#: modules kept their absences, and #555's `+1` was one. Here the corpus itself moved, and
+#: it moved in the direction that makes the number look better: a module that is *fully*
+#: transcribed cannot expose anything, so this pin falls both when somebody declares an
+#: absence and when somebody pays the last one in a file. A reader comparing two readings
+#: has to ask which, and `modules` is the column that answers it.
+#:
+#: `ij1/calibrator.py` keeps its absences (`CALIBRATE_ABSENT`, the global-calibration arm,
+#: `showPlot`) and loses its `MECHANISM_GAPS` entry, which is exactly the definition of an
+#: exposure and is honest: a click on `Calibrate...` runs, and three named things in that
+#: file are still not here.
+ROW_EXPOSURE = 190
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

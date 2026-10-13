@@ -864,7 +864,29 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: entry's label count can leave all six of its readings alone, which is the control #553's
 #: paragraph above wanted and could not have: there `addTextAreas` was the untouched sibling,
 #: and here it is the entry that *received* the labels and is still untouched.
-DIGEST = "436369ca22d807c8e154733c4ffd62d24d7b3ca30a124a896afd9f1c80b02a60"
+#:
+#: **[#562](https://github.com/aseeber/PyFiji/issues/562) is `0 6`, 27 entries to 26 — six
+#: rows out and NOT ONE SURVIVING ROW REWRITTEN**, which is the third time in this asset's
+#: history and the second in seven tickets. `GenericDialog.addTextAreas` retires by being
+#: built, and the explanation #558 proposed for its three predecessors — *a narrow entry
+#: whose sealed reach is 1 stood between nobody and nothing* — is refuted here the same way
+#: that ticket refuted it for `addPanel`: this node's `sealed` reach was **329 of 422**, and
+#: nothing moved.
+#:
+#: So the rule #558 left behind holds a second time and in the other direction. **What
+#: rewrites a surviving row is a label re-filing onto it or a node unsealing beneath it, and
+#: a retirement does neither by itself.** Two labels left the queue entirely and two re-filed
+#: onto `ij.macro.Interpreter` — whose six readings are unmoved, because `name` greps
+#: row-backing *sources* and `ij1/batch_processor.py` already named the interpreter in a
+#: constant. That is the paragraph above's control read from the other side: there an entry
+#: *received* two labels and did not move, and here one received two and did not move
+#: either, for the same reason both times.
+#:
+#: Nothing unsealed, which the landing's own shape predicts: four whole-body refusals in
+#: `ij1/convolver.py` became transcriptions and all four still read `refuses` to
+#: `port_barrier`'s census, because what they reach is the `OpenDialog`/`SaveDialog` seam.
+#: A barrier that does not move cannot prune a row.
+DIGEST = "4503c72626383b54aff4652cac43e535a380d9b4776e60f3c6d24167b3e2b8e2"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1835,16 +1857,23 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # ij1 method, like `addToSameRow` was and unlike the growth pass it sits near in
     # `command_survey.MECHANISM_NAMES`.
     #
-    # **Narrow, and narrower than `addToSameRow` was**: `grep -rn addTextAreas ij/` answers with
-    # the declaration at `GenericDialog.java:828`, `getNextText`'s two reads, and **three**
-    # call sites — `Calibrator.java:98`, `Editor`'s macro-options dialog and
+    # ~~**Narrow, and narrower than `addToSameRow` was**: `grep -rn addTextAreas ij/` answers
+    # with the declaration at `GenericDialog.java:828`, `getNextText`'s two reads, and
+    # **three** call sites — `Calibrator.java:98`, `Editor`'s macro-options dialog and
     # `ij.plugin.frame.Fitter`. One of the three is in a class that backs a menu row, which
-    # is this one. Not a `NARROW` member, because narrowness there is the *derived* reading
-    # of `guarded` over `of_rows` and this site is reached from more than one arm of
-    # `Calibrator` itself; the count is recorded here so a later widening is visible.
-    "GenericDialog.addTextAreas": frozenset({
-        ("ij.gui.GenericDialog", "addTextAreas"),             # GenericDialog.java:828
-    }),
+    # is this one.~~ — the node left with its `MECHANISM_NAMES` entry in
+    # [#562](https://github.com/aseeber/PyFiji/issues/562), and **the grep above was wrong
+    # by one in the direction that matters**: `BatchProcessor.java:134` is a fourth call
+    # site and is in a class that backs **two** rows, so *one of the three is in a class
+    # that backs a menu row* was three of four across three classes backing four rows. The
+    # miscount is #301's and survived eight tickets of re-reading because the sentence
+    # counted *call sites* and the queue counted *labels* — the two were asserted against
+    # each other nowhere.
+    #
+    # Its last six readings, for the record this asset exists to keep:
+    # `name` 322/100, `class` 422/0, `method` 422/0, `guarded` 421/1, `partial` 397/25,
+    # `sealed` 329/93 of 422 — the widest `sealed` of any entry except
+    # `GenericDialog.addPanel`'s, which is the sibling it was retired nine tickets after.
     # `Analyze > Distribution...`, [#301](https://github.com/aseeber/PyFiji/issues/301), and
     # **the site is the constructor because the mechanism is the class**. Every other entry
     # here names a method a row calls; this one names the only thing any caller does with

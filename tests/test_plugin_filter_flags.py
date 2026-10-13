@@ -312,8 +312,17 @@ def test_the_two_rows_now_reach_the_mechanism_their_gap_entry_names():
     # proves and they are proved by a row completing exactly as well as by one refusing —
     # better, in fact: a `run(self, ip)` signature would still be a `TypeError` here, and now
     # there is no refusal above it to hide one.
+    # **And `Calibrate...` stopped reaching one at
+    # [#562](https://github.com/aseeber/PyFiji/issues/562)**, which built `addTextAreas`
+    # and the two Buttons beside it — so the pair is **two** rows that run and the
+    # `expected` column is `None` on both. That is this test at its weakest-looking and its
+    # strongest: with no refusal above either row, a `run(self, ip)` signature or a `setup`
+    # returning the wrong flag word becomes a `TypeError` the runner swallows into
+    # `IJ.logs`, and the `assert IJ.logs == []` below is the only thing between that and a
+    # green suite. #518 found exactly that shape on `ij.plugin.filter.Analyzer` after
+    # landing its row.
     wanted = {"Set Scale...": (scale_dialog.ScaleDialog, None),
-              "Calibrate...": (calibrator.Calibrator, "addTextAreas")}
+              "Calibrate...": (calibrator.Calibrator, None)}
     saved = threading.current_thread().name
     threading.current_thread().name = "Run$_test_plugin_filter_flags"
     macro.set_options("pyfiji-suppresses-the-dialog")
