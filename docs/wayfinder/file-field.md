@@ -87,7 +87,10 @@ arm alone reads like an accident.
 **And this arm lands on better fidelity than the field beside it.** `_browse`'s directory
 arm carries a declared divergence — ij1's folder chooser is Swing's `JFileChooser` in
 `DIRECTORIES_ONLY` under `setSystemLookAndFeel` (`DirectoryChooser.java:36-64`), so PyFiji
-shows Qt's dialog against Swing's with neither being the platform's. The file arm has no
+shows Qt's dialog against Swing's with neither being the platform's.
+[#561](https://github.com/aseeber/PyFiji/issues/561) built `ij.io.DirectoryChooser` and
+**inherited that divergence rather than closing it**: `ui/directory_chooser.py` is where it
+is argued, and this paragraph is the earliest statement of it in the tree. The file arm has no
 such gap: both toolkits hand off to the shell's own `#32770`, which is
 [#61](https://github.com/aseeber/PyFiji/issues/61)'s whole fidelity result and the reason
 `ui/open_dialog.py` is fourteen lines. That reasoning is reused rather than re-derived.

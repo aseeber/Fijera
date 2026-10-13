@@ -312,16 +312,26 @@ def get_directory(title):
     dotless `ı` and would miss every arm — Python's `str.lower` is locale-independent and
     matches the `US` behaviour.
 
-    THE `else` IS THE ONE THING STILL REFUSED, AND IT IS NOT AN ARM
-    ===============================================================
+    THE `else` IS NOT AN ARM, AND AS OF #561 IT IS NOT A REFUSAL EITHER
+    ====================================================================
     `:1904-1910` is four statements and a dialog: read `OpenDialog.getDefaultDirectory`,
     construct `ij.io.DirectoryChooser(title)`, read its answer, put the static back, and
-    `Macro.abort()` if it came back null. PyFiji has none of that 133-line class, and the
-    refusal names it rather than naming this method — `Process ▸ Batch ▸ Measure...` is
-    the one row that reaches it and `ij1/batch_measure.py` carries the reading. The
-    sentence here is deliberately **not** the one that module raises: this is a mechanism
-    PyFiji lacks reached from an unexpected title, where that row's is a mechanism it asks
-    for on purpose.
+    `Macro.abort()` if it came back null. ~~*"PyFiji has none of that 133-line class"*~~ —
+    [#561](https://github.com/aseeber/PyFiji/issues/561) built it, and the four statements
+    live in `ij1/directory_chooser.get_directory` rather than here.
+
+    **They are there and not here for the import reason this docstring's last paragraph
+    gives**, which is the one argument in this method that decides where a *built* arm goes
+    rather than merely how it is spelled: `prefs.IMPORT_SEQUENCE_DIR`'s default calls this
+    function at `prefs.py`'s own import time, so an arm that named `macro`, `open_dialog`
+    and a chooser at the top of this body would drag all three in underneath a half-built
+    `prefs`. The `else` is therefore one `from … import` and one call, taken only when a
+    title misses all fourteen — which is also the shape that keeps `ij1/ij.py` free of the
+    one arm that opens a window.
+
+    `ij1/batch_measure.py` is still where the fidelity question is carried, because what
+    #561 built is a *Qt* folder picker where ij1 shows a Swing one; `ui/directory_chooser.py`
+    is where that divergence is argued and `Process ▸ Batch`'s four rows are what pay for it.
 
     The imports are per-arm rather than one line at the top of the body, and that is not
     tidiness. `prefs.IMPORT_SEQUENCE_DIR`'s default calls this function at **`prefs.py`'s
@@ -330,8 +340,6 @@ def get_directory(title):
     what it needs and the arms reached during a module import need only
     `system_properties`, which imports nothing from this package.
     """
-    from pyfiji.ij1.shortfall import NotTranscribed
-
     title2 = title.lower()                                          # IJ.java:1867
     if title2 == "plugins":                                         # :1868-1869
         from pyfiji.ij1 import menus
@@ -384,11 +392,8 @@ def get_directory(title):
         from pyfiji.ij1 import system_properties
         dir_ = system_properties.get_property("user.dir")
     else:                                                           # :1904-1910
-        raise NotTranscribed(
-            f"IJ.getDirectory({title!r}) matches none of ij1's fourteen named titles, so "
-            "it is the else arm at IJ.java:1904-1910: ij.io.DirectoryChooser, a 133-line "
-            "Swing JFileChooser in DIRECTORIES_ONLY mode, whose answer this method aborts "
-            "the macro on when it is null (:1909). PyFiji has no such class.")
+        from pyfiji.ij1 import directory_chooser
+        dir_ = directory_chooser.get_directory(title)
     return add_separator(dir_)                                      # :1911-1912
 
 

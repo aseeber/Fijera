@@ -3312,9 +3312,22 @@ IMAGE_COLOR_ROWS_335_RUN = (len(channel_splitter.MENU_ROWS)
 #: declares `ij.gui.NonBlockingGenericDialog`. `batch_measure` names `IJ.getDirectory`'s
 #: unbuilt arms, which `avi_reader` and `simple_commands` were already on.
 #: `tests/test_batch_rows.py` §6 is where that tally is asserted from the registry.
-BATCH_ROWS_340 = (len(batch_measure.MENU_GAPS)
-                  + len(batch_converter.MENU_GAPS)
+#:
+#: **The term is still four and it is no longer one kind**, as of
+#: [#561](https://github.com/aseeber/PyFiji/issues/561): two of the four run and two still
+#: refuse, so the sum is spelled across both declarations. ~~*"the first of the four with no
+#: matching addition below at all"*~~ — `BATCH_ROWS_340_RUN` is that addition, and it arrives
+#: two tickets' worth of mechanisms later than the submenu term it belongs to, which is the
+#: shape `IMAGE_COLOR_ROWS_335_RUN` has had since #499 and the reason that constant is
+#: spelled as `len()`s rather than as a number.
+BATCH_ROWS_340 = (len(batch_measure.MENU_ROWS)
+                  + len(batch_converter.MENU_ROWS)
                   + len(batch_processor.MENU_GAPS))
+
+#: The **two** of those four that run, spelled as the same two `len()`s so that a label
+#: moving out of a gap changes this and not `BATCH_ROWS_340`. Zero until #561.
+BATCH_ROWS_340_RUN = (len(batch_measure.MENU_ROWS)
+                      + len(batch_converter.MENU_ROWS))
 
 #: `Edit ▸ Selection`'s four remaining rows,
 #: [#314](https://github.com/aseeber/PyFiji/issues/314) — the **fifth** submenu term in this
@@ -6863,6 +6876,35 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # one remove that matters: this one needs a user to tick a
                                # box, where that one needs an RGB image.
                                + ANALYZE_ROWS_301_RUN
+                               # **`+ BATCH_ROWS_340_RUN` as of
+                               # [#561](https://github.com/aseeber/PyFiji/issues/561)**, two
+                               # rows out of the four `BATCH_ROWS_340` takes — the **second**
+                               # addition to arrive on a submenu term that had none, three
+                               # tickets after the first. #340 refused 4 of 4 and the
+                               # subtraction went in alone; `ij.io.DirectoryChooser` landing
+                               # turned two of the four green and re-filed the other two onto
+                               # `GenericDialog.addTextAreas`, so this term and
+                               # `ANALYZE_ROWS_301_RUN` together are what #150's landing rule
+                               # looks like when a *mechanism* ticket pays a submenu ledger
+                               # rather than a row ticket writing one.
+                               #
+                               # **It is the first of those two to arrive with more than one
+                               # row**, and the pair came off one class each rather than off
+                               # one class: `batch_measure` reaches the chooser in a single
+                               # statement and `batch_converter` reaches it through a Button
+                               # inside a dialog with three other walls in it. A mechanism
+                               # that frees two rows at two depths is what #545's
+                               # upper-bound rule predicts and what this term measures.
+                               #
+                               # `UNBUILT_ARMS` is untouched: `IJ_Props.txt`'s `batch01` and
+                               # `batch02` are bare class names, so neither row has an
+                               # argument to be short of. Both refuse **inside a built row**
+                               # and only past the dialog — `MEASURE_ABSENT` on a folder with
+                               # a readable image in it, `CONVERSION_ABSENT` on two real
+                               # folders — which is `Color Threshold...`'s shape at a third
+                               # remove: that one needs an image, `Set Scale...`'s needs a
+                               # tick, and these two need a chooser answered.
+                               + BATCH_ROWS_340_RUN
                                # **`+ HYPERSTACK_ROWS_317_RUN` as of
                                # [#317](https://github.com/aseeber/PyFiji/issues/317)**, one row
                                # out of the three its `NotBuilt` term takes.
@@ -9291,7 +9333,24 @@ BACKLOG_GROUPS = 34
 #: `(submenu, tier)`. So the run of holds was never about how full a submenu was; it was
 #: about whether a landing's rows happened to share a tier with a row it did not free, which
 #: is a property of the *reference* and not of the menu.
-BACKLOG_ROWS = 97
+#:
+#: **98 -> 97 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, and **97 -> 95
+#: with [#561](https://github.com/aseeber/PyFiji/issues/561)**, which is a two-row fall from
+#: **two classes in one submenu** where #554's three-row fall came off one class. Every
+#: reading of this pin holds flat beside it: `BACKLOG_GROUPS` stays at 34 and `TICKETS` at
+#: 34/18/16, because `Process > Batch` keeps `Macro... ` and `Virtual Stack...` — the two
+#: rows that re-filed rather than ran — so neither of its `(submenu, tier)` keys empties and
+#: the class half is untouched for the reason #553's paragraph gives: `ij.plugin.BatchMeasure`
+#: and `ij.plugin.BatchConverter` each back exactly **one** backlog row, so `tickets()` never
+#: keyed either by class.
+#:
+#: **The new thing is that the rows that stayed are what kept the keys**, and they stayed by
+#: being re-filed onto a different mechanism rather than by being untouched. #554 broke
+#: *landings arrive in crowded submenus*; this one tests what replaced it — *whether a
+#: landing's rows share a tier with a row it did not free* — in the case where the rows it did
+#: not free are rows the same ticket **moved**. They do share the tier, the groups hold, and
+#: the prediction is confirmed on an input it was not derived from.
+BACKLOG_ROWS = 95
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

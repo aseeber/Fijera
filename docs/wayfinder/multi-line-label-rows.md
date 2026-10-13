@@ -212,7 +212,7 @@ all.**
 | `Remove Outliers...` | `GenericDialog.addSlider` | `rank_filters._refuse`, above the dialog |
 | `Convolve...` | `GenericDialog.addTextAreas` | `generic_dialog.add_text_areas` |
 | `Enlarge...` | `GenericDialog.addToSameRow` | `generic_dialog.add_to_same_row` |
-| `Convert...` | `GenericDialog.addPanel` | `batch_converter._refuse`, above the dialog |
+| `Convert...` | `GenericDialog.addPanel` | ~~`batch_converter._refuse`~~ — **the row runs since [#561](https://github.com/aseeber/PyFiji/issues/561)** and reaches `arrange_grid`'s column-growth raise instead |
 | `Set Scale...` | `GenericDialog.addPanel` | **not the widget** — see below |
 | `Calibrate...` | `GenericDialog.addTextAreas` | **not the widget** — see below |
 | `Properties...` | `GenericDialog.addToSameRow` | **not the widget** — see below |

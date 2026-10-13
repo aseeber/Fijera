@@ -1157,7 +1157,16 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # started running. #545's bound is exact here because all three labels were on one
     # object: there was never a second mechanism behind any of them to become an entry or
     # somebody else's label.
-    assert len(live) == 56
+    # **56 -> 54 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, two labels out
+    # and **two more that moved without leaving**, which is the #553 arrangement two entries
+    # up at a size that separates them: `ij.io.DirectoryChooser`'s four labels came out as
+    # two running and two re-filed onto `GenericDialog.addTextAreas`, so the queue's fall is
+    # again *exactly the rows that started running* and #545's bound is again exact — this
+    # time because the two it did not free had a second mechanism behind them to become
+    # **somebody else's label count**. The third of the three shapes this ledger now has for
+    # a retiring entry, and the only one where the surviving entry ends up larger than the
+    # retired one ever was.
+    assert len(live) == 54
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1292,7 +1301,21 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # callers all stopped at the *next* statement, and this one at a container whose callers
     # all stopped one call *below* it. Both are the same error at different depths, and
     # neither is visible in a queue that counts labels per name.
-    assert len(declared) == 28
+    # **28 -> 27 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, this table's
+    # eighth row and the first **two of four**: `ij.io.DirectoryChooser` retired by being
+    # built, two of its labels run and two re-file onto `GenericDialog.addTextAreas`, which
+    # this table already had. So the bound is exact in five of eight rows, zero-of-two in
+    # #536's, one-of-four in #553's and two-of-four here — and the three inexact rows are now
+    # the same submenu three times, which is the finding the tally itself cannot carry: each
+    # was priced one call too shallow, and each landing moved the wall outward by exactly the
+    # statement the previous one had been wrong about.
+    #
+    # **And the re-filing makes a surviving entry bigger than the retired one ever was** —
+    # `GenericDialog.addTextAreas` goes 2 labels to 4 — which no earlier row here has done.
+    # #536's two went onto an entry with one label; #553's three went onto an entry with one.
+    # A vocabulary that falls while a *label* count rises is the shape neither this pin nor
+    # the queue can see alone, and it is the third time this ledger has had to say so.
+    assert len(declared) == 27
 
 
 # ===========================================================================
@@ -1429,7 +1452,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # #554's was three, and the number moves by the same one. Read with the entry above --
     # three rows and 56 defs, then one row and 85 -- the pin counts neither rows nor defs but
     # **files**, and ADR 0009 is what decides how many files a window costs.
-    assert port_barrier.MODULES == 276
+    # **276 -> 278 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, the same
+    # route a **fifth** time and its first `+2`: one ij1 class, two PyFiji files, because
+    # ADR 0009 forbids `ij1/` to name a Qt class — and a chooser is a window like the four
+    # before it even though no row of it is a window row. Read with the two entries above
+    # (three rows / 56 defs, one row / 85 defs, and now two rows / two files), the pin counts
+    # **files** and nothing else, and what decides the file count is the ADR.
+    assert port_barrier.MODULES == 278
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1860,7 +1889,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # `ij1/auto_thresholder.py`, whose absences went 492 -> 493 over 160 -> 161 files in the
     # same commit, without reading it. A module that registers no menu row adds absences and
     # no exposure, which is #556's accident repeated deliberately.
-    assert silent_arms.ROW_EXPOSURE == 187
+    # **187 -> 189 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, two rows at
+    # once and the first rise this pin has taken where the new exposures *are* the landing's
+    # own rows: `Measure...` and `Convert...` left `MECHANISM_GAPS`, and both of their modules
+    # already named an absence, so both joined the moment they stopped refusing. The control
+    # sits in the same submenu — `Macro... ` and `Virtual Stack...` re-filed onto another
+    # mechanism, stayed in the gap table, and stayed out of this count.
+    assert silent_arms.ROW_EXPOSURE == 189
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

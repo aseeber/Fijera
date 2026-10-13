@@ -174,7 +174,12 @@ def test_every_arm_sentence_names_a_mechanism_a_line_and_never_this_class():
     not weaken when the sentences stop being row-keyed** — that is exactly when it matters
     most, because an arm with no label is in no queue and `command_survey` never reads it.
     """
-    assert len(gel_analyzer.NOT_TRANSCRIBED) == 6
+    # **Six until [#561](https://github.com/aseeber/PyFiji/issues/561)**, which built
+    # `GenericDialog.setOKLabel` for a row in another menu and struck `"ok-label"`. The one
+    # key of the six a row could reach is the one that left, so the five that remain are
+    # exactly the set the clause above is about: arms with no label, in no queue, that
+    # `command_survey` never reads.
+    assert len(gel_analyzer.NOT_TRANSCRIBED) == 5
     for key, mechanism in gel_analyzer.NOT_TRANSCRIBED.items():
         assert "GelAnalyzer.java:" in mechanism, f"{key} cites no line"
         assert not re.search(r"\bij\.plugin\.GelAnalyzer\b", mechanism), (
@@ -1107,7 +1112,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # counted here, because `wins` and `dlg` are unanswerable whatever else the cell holds.
     # An unanswerable cell is not an unevidenced row for the eleventh time, and this is the
     # first time the same cell is both.
-    assert len(unanswerable) == 105, "built rows with an unanswerable key in their cell"
+    # **105 -> 107 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, two arrivals,
+    # and they are the two rows that landed: `Process ▸ Batch ▸ Measure...` and
+    # `Convert...`. Their unanswerable keys are `dlg` and `threw` — and `threw` is the first
+    # **new kind** of key this list has gained since the run the entry above calls the
+    # longest it has had, which ends at nine.
+    #
+    # It is a new kind in the way that matters: `dlg` and `wins` are unanswerable because
+    # `PRODUCED` has no serialiser for a window, where `threw` is unanswerable because this
+    # port **deliberately does not throw** — `Macro.abort()` unwinds only on a macro
+    # interpreter's thread (`ij1/macro.py`) and the reference harness drove both rows from
+    # one. So the cell records an exception and the row records a flag, and no widening of
+    # `PRODUCED` could close that: it is a ruling, like `sysclip`, and not an absence.
+    # `tests/test_batch_rows.py` §8 and `tests/test_directory_chooser.py` §3 are the
+    # different assertions the docstring's rule asks for, and they assert `macro.aborted()`.
+    assert len(unanswerable) == 107, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1147,6 +1166,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # options, so the cell had always been taken past it.
                              "Compiler...",
                              "Concatenate...",
+                             # **#561's two**, and both are blind: `Convert...`'s cell is
+                             # `wins`, `log` and `threw`, and `Measure...`'s is `dlg` and
+                             # `threw` with no `log` at all. Neither has an answerable key,
+                             # and `threw` is the first key on this list that is
+                             # unanswerable by **ruling** rather than by absence — see the
+                             # count's own entry above. They sort either side of `Copy to
+                             # System` and `Measure` and are written in sorted position
+                             # rather than appended, which is this list's convention.
+                             "Convert...",
                              "Copy to System",
                              # **#352's one, and its two siblings are the finding.** That
                              # ticket built three rows and only `Custom Filter...` lands here:
@@ -1303,6 +1331,11 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # the committed cell on both specimens, which is what makes the
                              # row's blindness a statement about the serialiser.
                              "Measure",
+                             # #561's second — `Process ▸ Batch ▸ Measure...`, which sorts
+                             # immediately after `Analyze ▸ Measure` and is the only row on
+                             # this list whose cell carries a `dlg` term and **no** `log`
+                             # one. See `Convert...` above.
+                             "Measure...",
                              "Median",
                              "Merge Channels...",
                              # **#336's one, and the ticket's *other* row is why it is here
@@ -1466,7 +1499,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # `Channels Tool...` and `Commands...`, and they are **both** blind where #537's three
         # rows produced one — a window row whose cell touches no image has nothing for the
         # serialiser to answer, so a landing of pure windows contributes its whole set.
-        "and seventy-six with nothing answerable beside it")
+        # **Eighty as of [#561](https://github.com/aseeber/PyFiji/issues/561)**, retyped from
+        # `len(blind)` and **drifted by two again**: the literal said seventy-six and the
+        # derivation answered seventy-eight before this ticket's two arrivals. That is the
+        # third time this number has been found stale by somebody who had to read the list to
+        # add to it, after #537's six and #535's. The arrivals are `Convert...` and
+        # `Measure...`, both blind, and the drift is #555's `Threshold...` and one other
+        # landing that moved the list without retyping the sentence under it.
+        "and eighty with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1521,14 +1561,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # without touching it. That is exactly the drift the paragraph above predicts — *nothing
     # can check this number and whoever moves the list corrects it* — caught here only because
     # this ticket had to read the list to add to it, which is not a mechanism.
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 35, (
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 36, (
         # **The denominator is seventy-six as of #535 and the numerator did not move**: both of
         # that ticket's arrivals are `("wins",)` or `("dlg", "wins")`, neither of which is this
         # shape. So the ratio falls 35/74 to 35/76 on a landing that added two rows to the
         # list, and the *assertion* could not have told — which is the drift the paragraph
         # above predicts, caught a second time and for the second time only because somebody
         # had to read the list to add to it.
-        "thirty-five of the seventy-six are one shape — a window, a log line and a throw")
+        #
+        # **35/76 -> 36/79 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, which
+        # is the first landing to move the **numerator** since this count was written, and the
+        # first where the two arrivals split: `Convert...` is `("log", "threw", "wins")` and
+        # `Measure...` is `("dlg", "threw")` — a shape nothing else on this list has, because
+        # it is the only blind row whose cell holds a window and **no** log line. (Eighty and
+        # not seventy-eight: the denominator was two stale when this ticket read it, which the
+        # `blind` assertion's own entry records and which this paragraph keeps catching and
+        # still has no mechanism for.)
+        "thirty-six of the eighty are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,
@@ -1843,23 +1892,38 @@ def test_the_aspect_test_is_java_integer_division(staged):
     imp.roi = roi_module.Roi(0, 0, 32, 16)
     with pytest.raises(NotTranscribed) as raised:
         executer.run("Select First Lane")
-    assert "setOKLabel" in str(raised.value), "32//16 == 2, so the confirmation is reached"
+    assert "MultiLineLabel" in str(raised.value), "32//16 == 2, so the confirmation is reached"
 
 
-def test_the_horizontal_arm_refuses_by_name_inside_a_working_row(staged):
-    """`gd.setOKLabel("Yes")` (`:182`) is the one thing in this arm PyFiji cannot draw.
+def test_the_horizontal_arm_refuses_one_statement_later_than_it_used_to(staged):
+    """~~*"`gd.setOKLabel("Yes")` (`:182`) is the one thing in this arm PyFiji cannot
+    draw"*~~ — **[#561](https://github.com/aseeber/PyFiji/issues/561) built the setter and
+    the arm still cannot be drawn, for a reason that was always underneath it.**
 
-    `simple_commands.SimpleCommands.reset_clipboard`'s shape: the row stays in `BUILT_LABELS`
-    because the click the reference measured runs, and the arm it does not reach says what it
-    would need. The dialog itself is not the gap — `add_message` exists and the text is
-    transcribed — which is why the sentence names a setter and not a window.
+    That ticket needed `setOKLabel` for `Process ▸ Batch ▸ Convert...`'s *Convert* button, so
+    `gel_analyzer.NOT_TRANSCRIBED["ok-label"]` became a false red and the five statements of
+    `:180-185` are transcribed. What stops the arm now is `:183`'s `showDialog`: the message
+    at `:181` has newlines, which makes it an `ij.gui.MultiLineLabel`, and no measured
+    reference dialog has one — `GenericDialog`'s own absence, raised by the widget.
+
+    **The sentence this class owned is gone and nothing replaced it**, which is
+    `ij1/calibrator.py`'s arrangement: the widget raises, so there is no second spelling to
+    drift. The row stays in `BUILT_LABELS` because the click the reference measured still
+    runs, which is `simple_commands.SimpleCommands.reset_clipboard`'s shape and did not move.
+
+    **And a refusal moving one statement earlier is not the same as one being paid.** Before
+    #561 the wall was at `:182` and the dialog was *"not the gap — `add_message` exists and
+    the text is transcribed"*. That clause is still true of `add_message`, and false of
+    `showDialog`: building the dialog is fine and laying it out is not.
     """
     from pyfiji.ij1.window_manager import WindowManager
     WindowManager.current_image.roi = roi_module.Roi(0, 0, 64, 8)
     with pytest.raises(NotTranscribed) as raised:
         executer.run("Select First Lane")
     message = str(raised.value)
-    assert "GenericDialog.setOKLabel" in message and "GelAnalyzer.java:182" in message
+    assert "MultiLineLabel" in message
+    assert "setOKLabel" not in message, "built at #561"
+    assert "ok-label" not in gel_analyzer.NOT_TRANSCRIBED
     assert "Select First Lane" in gel_analyzer.BUILT_LABELS
 
     # The text itself, rebuilt from ij1's six concatenated literals rather than compared

@@ -126,7 +126,15 @@ while the set is unpaid.
 
 **`ij.io.DirectoryChooser` is named rather than built, and `QFileDialog.getExistingDirectory`
 sitting in `ui/generic_dialog._browse` is the reason that needs saying.** Two reasons, both
-about ownership rather than cost. First, it is the one arm of `IJ.getDirectory` that is a
+about ownership rather than cost — **and
+[#561](https://github.com/aseeber/PyFiji/issues/561) built it, discharging the second and
+confirming the first.** The second reason's three pieces of state are all in
+`ij1/directory_chooser.py`; the first is now a **declared divergence on two rows that run**
+rather than a reason four rows do not, and `ui/directory_chooser.py` is where it is argued.
+What the two reasons turned out to be, read backwards, is that the *state* was transcribable
+and the *window* was not. The argument as it stood:
+
+First, it is the one arm of `IJ.getDirectory` that is a
 *dialog*, and `_browse`'s own docstring has the fidelity question standing open against it —
 ij1's is Swing's `JFileChooser` under `Java2.setSystemLookAndFeel()`, *"a Java widget wearing
 the Windows theme, not the shell's own folder picker"*, and nothing measured settles the
@@ -179,7 +187,12 @@ it raised.
 
 ## 7. What is not done
 
-* **`ij.io.DirectoryChooser`**, 133 lines, one row. §4 is the argument.
+* ~~**`ij.io.DirectoryChooser`**, 133 lines, one row. §4 is the argument.~~ — **built at
+  [#561](https://github.com/aseeber/PyFiji/issues/561)**, by which point the entry gated
+  **four** labels rather than one (#553 re-filed three onto it off `GenericDialog.addPanel`).
+  Two of the four now run and two moved to `GenericDialog.addTextAreas`. The window is a
+  declared divergence — ij1 shows Swing's `JFileChooser` and this shows the shell's folder
+  picker — which is §4's first reason surviving the landing intact.
 * **The AVI demuxer**, 1,578 lines behind a `MultiLineLabel`, still with no specimen anywhere
   in this repository's evidence.
 * **`CompositeImage.getLuts`**, named in `ij1/stack_writer.py` at `:65`. It is the one

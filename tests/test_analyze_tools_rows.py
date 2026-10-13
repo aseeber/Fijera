@@ -618,7 +618,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # it said the rows here are held up by `ij.plugin.frame.PlugInFrame`, a name
     # `Process` cannot reach, and this one retires a name from `ij.gui.GenericDialog`,
     # which every dialog in the tree reaches and none of these three rows is.
-    assert len(cs.MECHANISM_NAMES) == 28
+    # **28 -> 27 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, a **seventh**
+    # consecutive landing with these three rows static, and the one that answers the sixth's
+    # clause rather than repeating it. The fifth said the rows here are held up by
+    # `ij.plugin.frame.PlugInFrame`, a name `Process` cannot reach; the sixth retired a
+    # `ij.gui.GenericDialog` name, which every dialog reaches and none of these three is.
+    # This one retires `ij.io.DirectoryChooser`, reached from `IJ.getDirectory` — and `ij.IJ`
+    # is in `mechanism_reach`'s 288-member strongly connected component, so that name was
+    # reachable from all three of these rows' backing classes. They still did not move,
+    # because what holds them up is a **window** and not a path, which is the sharpest form
+    # this assertion's claim has taken.
+    assert len(cs.MECHANISM_NAMES) == 27
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

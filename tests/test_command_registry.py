@@ -1965,7 +1965,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # lines up: there one class freed three labels and the sum could not see the one window;
     # here one label empties one class and the sum cannot see that either. The bucket can, and
     # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` is where it is written down.
-    assert sum(counts) == len(live) == 56, (
+    # **56 -> 54 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, two labels out
+    # and none in, and it is the #553 entry four lines up with the *re-filing* and the
+    # *subtraction* at the same size for the first time: two of `ij.io.DirectoryChooser`'s
+    # four labels left the queue by running and the other two moved onto
+    # `GenericDialog.addTextAreas`, so the shape moved by four labels and the size by two.
+    # What is new is where the two that moved **went**: onto an entry two *other* rows were
+    # already paying, which took it from 2 labels to 4. Every earlier re-filing in this
+    # ledger landed on a name that was either new or the departing rows' own, so this is the
+    # first time retiring an entry has made a surviving one larger than the retired one ever
+    # was — a fact the sum is blind to in both directions at once.
+    assert sum(counts) == len(live) == 54, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2787,7 +2797,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # **private and has one caller**, which is why a bare `:181-189`
                        # would have sent a reader looking for a row's statement and found a
                        # helper instead.
-                       "DirectoryChooser.java", "JavaProperties.java",
+                       # ~~`"DirectoryChooser.java"`~~ **left with
+                       # [#561](https://github.com/aseeber/PyFiji/issues/561)**, and it is
+                       # the shortest-lived member this set has had — in at #500, out at
+                       # #561, cited by exactly one sentence for its whole life. It leaves
+                       # by `Clipboard.java`'s route (#527): the sentence was deleted
+                       # outright because its label joined `MENU_ROWS`.
+                       #
+                       # **The entry two paragraphs up is what this tests.** `IJ.java` was
+                       # pinned as a file that *outlived every sentence that put it here*,
+                       # and the live example given was `Measure...` citing
+                       # `IJ.java:1904-1910` for the `else` arm. That sentence is gone too
+                       # and `IJ.java` **still stays**, now on `File > Save`, `Revert` and
+                       # `Quit` alone — so the converse holds a second time and on a
+                       # smaller margin, which is the only way that entry could have been
+                       # checked without waiting for a file to leave.
+                       "JavaProperties.java",
                        # **[#545](https://github.com/aseeber/PyFiji/issues/545)'s two, and
                        # they arrive on a commit that *pays* a mechanism** — which no pair in
                        # this set has done before. Every arrival here has come from a new

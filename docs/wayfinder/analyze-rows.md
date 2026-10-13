@@ -65,7 +65,11 @@ method is a `java.awt.Panel` **plus a listener of its own**, and the four labels
 split on whether the listener had a door in this port. `ScaleDialog`'s writes four of its own
 dialog's fields and `BatchConverter`'s and `BatchProcessor`'s open a folder chooser, so one
 label ran and three re-filed onto `ij.io.DirectoryChooser`. `docs/wayfinder/batch-rows.md`
-§8 is the other end of that.
+§8 is the other end of that — and [#561](https://github.com/aseeber/PyFiji/issues/561) built
+the chooser, so two of those three run and two of the four labels now stop at
+`GenericDialog.addTextAreas`. All four of `addPanel`'s labels have left the name they were
+re-filed onto, which is the fullest account this tree has of what *one* mechanism retiring
+does to the next.
 
 **And the row that runs still cannot draw.** `run:75`'s 38-character message spans two
 columns its four fields make narrower, so a *click* reaches `generic_dialog.arrange_grid`'s

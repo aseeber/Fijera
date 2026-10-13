@@ -837,7 +837,34 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: dialogs, and its six readings come out byte-identical across this commit — `sealed` 333
 #: of 422 before and after — so a sibling site in the method that was built does not move
 #: either. `addPanel` was a leaf of this walk and not a corridor.
-DIGEST = "cd69b6edc507d80f88e11d416b2b8435c04b631f56563beda7d9a7f52e4a9f6f"
+#:
+#: **[#561](https://github.com/aseeber/PyFiji/issues/561) is `18 24`, 28 entries to 27, and it
+#: ends a run of three consecutive byte-identical landings by doing exactly what the sentence
+#: above predicts.** `ij.io.DirectoryChooser` retires — six rows out — and **eighteen
+#: surviving rows are rewritten, every one of them a `sealed` reading and every one by
+#: exactly −4**: `333 89` becomes `329 93` on thirteen entries, with `a listener registry`
+#: (342 → 338), `ij.gui.ImageWindow's replacing constructor` (341 → 337),
+#: `an unmeasured Java2D advance` and `java.awt.Graphics2D's own rasterisation` (338 → 334),
+#: `an overlay's label properties` (335 → 331) and `a modal message box` (334 → 330) each
+#: moving by the same four off their own bases. No other reading of any entry moves at all.
+#:
+#: That is the **second** of #517's two terms, measured alone for the first time: not a label
+#: re-filing onto a surviving entry, but a node **unsealing under** eighteen of them at once.
+#: `sealed` prunes on a barrier — a method transcribed with nothing refusing behind it — and
+#: this landing put four more rows behind one: `IJ.getDirectory`'s `else` stopped being a
+#: `raise` and `ij.io.DirectoryChooser` became a class with no refusal on its built path, so
+#: every walk that passes through `ij.IJ` on its way to a mechanism now finds four fewer rows
+#: it can reach. The uniformity is the evidence that what moved sits *above* the mechanisms
+#: rather than beside any of them, which is #324's reading of its own uniform −13.
+#:
+#: **And the one entry that gained four labels is not one of the eighteen's exceptions**:
+#: `GenericDialog.addTextAreas` goes from 2 labels to 4 and its `name` reading does not move
+#: at all, because `name` greps row-backing *sources* for the class and both new labels were
+#: already backed by a module that names `ij.gui.GenericDialog`. So a re-file that doubles an
+#: entry's label count can leave all six of its readings alone, which is the control #553's
+#: paragraph above wanted and could not have: there `addTextAreas` was the untouched sibling,
+#: and here it is the entry that *received* the labels and is still untouched.
+DIGEST = "436369ca22d807c8e154733c4ffd62d24d7b3ca30a124a896afd9f1c80b02a60"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -984,10 +1011,16 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # was paid — there was nothing to split: one node, ten answers. A site set over a
     # dispatcher cannot tell its arms apart, and the only thing that could was building
     # them.
-    "ij.io.DirectoryChooser": frozenset({
-        ("ij.io.DirectoryChooser", "<init>"),                 # DirectoryChooser.java:17
-        ("ij.io.DirectoryChooser", "getDirectory"),           # DirectoryChooser.java:118
-    }),
+    # **`ij.io.DirectoryChooser`'s own site went the same way at
+    # [#561](https://github.com/aseeber/PyFiji/issues/561)**, which built the class. It was
+    # `{("ij.io.DirectoryChooser", "<init>"), ("ij.io.DirectoryChooser", "getDirectory")}` —
+    # the two public methods, the constructor being the dialog — and its readings were the
+    # widest `sealed` this asset has carried for a departing entry after
+    # `GenericDialog.addPanel`'s. What it measured and what paid it disagree in the way #553
+    # first recorded: the site set was over a class that **nothing in PyFiji called**, so
+    # `name` read 90 of 422 and `sealed` 333, and the work was two files of 300 lines plus
+    # one assignment in `GenericDialog`. A site set records the shape of a gap and never its
+    # size, twice over on the same submenu.
     # **`AVI_Reader's RIFF demuxer` was declared here for part of #500 and taken out
     # again**, which no entry above has had happen. Its site was
     # `("ij.plugin.AVI_Reader", "openAndReadHeader")` and the reason it is gone is not a
@@ -2140,6 +2173,9 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # and from four other ij1 callers. A third mechanism was declared and withdrawn
           # inside the same ticket — see `SITES` on `AVI_Reader.openAndReadHeader` — so
           # #500 is one narrow and one broad, not the one-in-three its first draft had.
+          # (That sibling was **retired at #561** by being built; the comparison is kept
+          # because it is what this membership was argued against, and because a control
+          # that has since moved is still the control that was used.)
           "the JVM's own property table",
           # [#545](https://github.com/aseeber/PyFiji/issues/545)'s one, and it is this
           # tuple's first member that arrived **because a different mechanism was paid**.

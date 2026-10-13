@@ -2752,7 +2752,54 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: after it a transcription that reaches `Ij.set_auto_threshold` through its own window. That
 #: is #546's, #548's, #552's, #556's and #554's verdict reached a **sixth** time, and the
 #: first where the method reaches a refusal it put there itself.
-MODULES = 276               # .py files under src/pyfiji that parse
+#: **`MODULES` 276 -> 278 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, and it
+#: is #547's route for a **fifth** time with the first +2 the entry has seen: one ij1 class,
+#: two PyFiji files, because ADR 0009 forbids `ij1/` to name a Qt class — and this landing did
+#: it twice over, `ij1/directory_chooser.py` with `ui/directory_chooser.py`. Thirteen entries
+#: in, the blind spot is priced and the price scales with classes rather than with rows.
+#:
+#: **`REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` are both FLAT**, at 304 and 85, across a
+#: landing that deleted four refusing defs and added four. Out: `batch_measure._refuse`,
+#: `batch_converter._refuse`, `batch_processor._refuse` and `batch_processor._label_refuse`.
+#: In: `batch_measure._refuse_measure`, `batch_processor._refuse_processing`,
+#: `DirectoryChooser._get_directory_using_file_dialog` and `DirectoryChooser._choose`'s
+#: listener guard. That the two pins hold while **eight** defs move is the clearest statement
+#: this trio has of what it is blind to: a mechanism landing can be a pure *relocation* of
+#: refusals — one level down the call graph, from the row's door to the seam's — and the
+#: counts cannot see the direction.
+#:
+#: **The barrier census moves `built` 780 -> 786 and `refuses` 810 -> 818**, derived against a
+#: `Graph` over `git archive HEAD src/pyfiji`: `arrived` is **fifteen**, `left` is one
+#: (`BatchProcessor._label_refuse`), and **`flipped` is EMPTY.**
+#:
+#: **An empty `flipped` is this landing's sharpest result, because #555 predicted the
+#: opposite.** That entry found that `Binary.dialog_item_changed`, `ResultsTable.clone` and
+#: `StackWindow._animate_changed` all went `built -> refuses` for one reason — a refusing
+#: `def` added to `Ij` is reachable from every member of `mechanism_reach`'s 288-member
+#: strongly connected component — and warned that *"three here; it could as easily have been
+#: thirty"*. This landing put a refusing def (`DirectoryChooser._choose`'s listener guard)
+#: squarely in front of `Ij.get_directory`, which is **in** that component, and moved nothing.
+#:
+#: The missing term is the direction: `IJ.getDirectory`'s `else` arm was *already* a raise, so
+#: what happened here is a refusal **relocated** rather than added — out of `ij1/ij.py` and
+#: into a class one call further down — and the walk sees a refusal downstream of the same
+#: node either way. So #555's rule is about refusals that *arrive* at a node that had none,
+#: and a landing that moves one inside the SCC is free. That is the control #555 asked for
+#: and could not run, and it is the reason a ledger entry predicting churn should say which
+#: of the two it means.
+#:
+#: Of the fifteen arrivals, **six are built and nine refuse**, and the split is the seam:
+#: the four `_input_field`/`_output_field` makers and `GenericDialog.set_ok_label` and
+#: `DirectoryChooser.get_directory` are built, while every method that can reach
+#: `_choose` — both `action_performed`s, the four `_input_cell`/`_output_cell` makers,
+#: the constructor and `_choose` itself — reads `refuses`, because the listener guard is a
+#: reachable raise. That is `ui/open_dialog`'s shape and not a gap: **every modal seam in
+#: this port reads `refuses` to this walk**, since the thing on the far side is installed at
+#: run time. `BatchConverter.run`, `show_dialog` and `add_panels` read `refuses` on both
+#: sides for the same reason, which is #546's, #548's, #552's, #556's, #554's and #555's
+#: verdict reached a **seventh** time — and the first time it has applied to three methods of
+#: a row that **runs**.
+MODULES = 278               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 304         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
 
