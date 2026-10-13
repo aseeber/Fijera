@@ -278,6 +278,9 @@ class Ij1Dialog(QDialog):
         same three-way choice, keyed on the object instead of its text).
         """
         b = QPushButton(cell.text, parent)
+        if cell.action is not None:
+            b.clicked.connect(lambda: self._caller_action(cell))
+            return b
         if cell.browse is not None:
             b.clicked.connect(lambda: self._browse(cell))
             return b
@@ -290,6 +293,62 @@ class Ij1Dialog(QDialog):
             return b
         b.clicked.connect(self._cancel_clicked)
         return b
+
+    # -- a caller's own ActionListener, GenericDialog.java:1053's argument ----
+    def _caller_action(self, cell):
+        """A `Button` a command put in a panel of its own — `Cell.action`, #553.
+
+        **Three steps, and the middle one is the only one that is the caller's.** ij1's
+        listener reads and writes the dialog's `TextField`s directly, because in AWT the
+        widget *is* the field object; here the `Cell` is the field object and the widget
+        is a copy of it, so the copy has to be folded in before the listener runs and
+        pushed back out after. That is `_read_back` and `_write_back` around one call.
+
+        It is the same read `_ok_clicked` makes one step earlier, for the same reason:
+        `SetScaleDialog.actionPerformed` restores *Distance in pixels* to the selection's
+        own length and leaves the other three fields at literals, so a user who typed into
+        the first field and then pressed *Click to Remove Scale* must see the literal and
+        not what they typed — and a user who typed into a field the listener does **not**
+        write must keep it. Without the read-back the second half fails silently.
+
+        No exception handling. A listener that raises is a command that raises, and
+        `Executer.run`'s `catch (Throwable)` is where ij1 puts that — but this is a click
+        inside a modal dialog and there is no `Executer` frame under it, which is why
+        `generic_dialog.new_button` refuses to build a button whose action is absent
+        rather than letting one be wired to a refusal. The three `addPanel` labels that
+        still refuse are the ones that would have needed that.
+        """
+        self._read_back()
+        cell.action()
+        self._write_back()
+
+    def _write_back(self):
+        """The other direction: what a listener changed, onto the widgets.
+
+        `java.awt.TextField.setText` and `Label.setText`, which is what
+        `SetScaleDialog.actionPerformed` and `setScale` call. **Geometry is deliberately
+        not touched**: AWT's `setText` invalidates the component, and a `Dialog` that has
+        been packed and is not resizable never validates again, so the label keeps the
+        bounds `pack()` gave it and a longer string is clipped. That is the behaviour
+        `SetScaleDialog.setup`'s nineteen spaces exist to work around, and reproducing it
+        means writing the text and nothing else.
+        """
+        for cell in _every_cell(self.gd.cells):
+            w = self._widgets.get(id(cell))
+            if w is None:
+                continue
+            # No `text is not None` guard, and that is checked rather than assumed: every
+            # `Label` and `TextField` cell in this class is built with a string —
+            # `_make_label`, `add_message`, the three field makers and
+            # `add_checkbox_group`'s `""` spacer — so a guard here would be a line nothing
+            # can execute, which is `CONTEXT.md`'s twelfth caution. A later cell kind that
+            # breaks that will crash loudly on the line below.
+            if cell.kind in ("TextField", "Label"):
+                w.setText(cell.text)
+            elif cell.kind == "Choice":
+                w.setCurrentIndex(cell.selected)
+            elif cell.kind == "Checkbox":
+                w.setChecked(cell.state)
 
     # -- BrowseButtonListener, GenericDialog.java:2019-2060 -------------------
     def _browse(self, cell):

@@ -169,13 +169,21 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     `GenericDialog.addPanel` was already in the vocabulary with two labels on it
     (`Convert...` and `Set Scale...`), so the two batch rows join an entry rather than create
     one — which is why `MECHANISM_NAMES` falls while the queue does not.
+
+    **And the entry they joined retired under them at
+    [#553](https://github.com/aseeber/PyFiji/issues/553)**, which is the same event a second
+    time and the reason this test is kept rather than rewritten: these two rows have now
+    watched *two* mechanisms be paid in full without either of them moving one statement.
+    They re-file onto `ij.io.DirectoryChooser`, the name their own `Measure...` neighbour
+    has carried since #500. A row can outlive any number of the names put on it, and only
+    the statement it stops at is a fact about the row.
     """
     names = {name for name, _pattern in cs.MECHANISM_NAMES}
     assert "ij.gui.NonBlockingGenericDialog" not in names, "retired by being built"
-    assert "GenericDialog.addPanel" in names
+    assert "GenericDialog.addPanel" not in names, "retired by being built at #553"
     refusals = cs.live_refusals()
     for label in ("Macro... ", "Virtual Stack..."):
-        assert cs.mechanism_named(refusals[label]) == "GenericDialog.addPanel"
+        assert cs.mechanism_named(refusals[label]) == "ij.io.DirectoryChooser"
     # `Fonts...` did not move: `ij.plugin.Text` is still untranscribed, so the row stops at
     # its window and never reaches `Text.java:55`'s slider.
     #
@@ -190,7 +198,10 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     for sentence in refusals.values():
         name = cs.mechanism_named(sentence)
         counts[name] = counts.get(name, 0) + 1
-    assert counts["GenericDialog.addPanel"] == 4
+    # Still four, and they are not the same four: `Set Scale...` left by running and
+    # `Measure...` joined by having been there first.
+    assert counts["ij.io.DirectoryChooser"] == 4
+    assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"
     assert "GenericDialog.addSlider" not in counts, "retired by being built at #545"
     assert "GenericDialog.addSlider" not in names
 

@@ -305,7 +305,14 @@ def test_the_two_rows_now_reach_the_mechanism_their_gap_entry_names():
     from pyfiji.ij1.shortfall import NotTranscribed
     from pyfiji.ij1.window_manager import WindowManager
 
-    wanted = {"Set Scale...": (scale_dialog.ScaleDialog, "GenericDialog.addPanel"),
+    # **`Set Scale...` stopped reaching a mechanism at
+    # [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built `addPanel`, so the
+    # pair this test was named for is now one row that refuses and one that runs. Both are
+    # still driven, because the *two defects* the docstring is about are what the drive
+    # proves and they are proved by a row completing exactly as well as by one refusing —
+    # better, in fact: a `run(self, ip)` signature would still be a `TypeError` here, and now
+    # there is no refusal above it to hide one.
+    wanted = {"Set Scale...": (scale_dialog.ScaleDialog, None),
               "Calibrate...": (calibrator.Calibrator, "addTextAreas")}
     saved = threading.current_thread().name
     threading.current_thread().name = "Run$_test_plugin_filter_flags"
@@ -316,11 +323,14 @@ def test_the_two_rows_now_reach_the_mechanism_their_gap_entry_names():
             WindowManager.set_temp_current_image(imp)
             IJ.logs.clear()
             try:
-                with pytest.raises(NotTranscribed) as caught:
+                if expected is None:
                     plugin_filter_runner.PlugInFilterRunner(factory(), label, imp)
-                assert expected in str(caught.value), label
-                # Not the type gate, and not a `TypeError` swallowed into the log either.
-                assert "requires an image of type" not in str(caught.value), label
+                else:
+                    with pytest.raises(NotTranscribed) as caught:
+                        plugin_filter_runner.PlugInFilterRunner(factory(), label, imp)
+                    assert expected in str(caught.value), label
+                    # Not the type gate, and not a `TypeError` swallowed into the log.
+                    assert "requires an image of type" not in str(caught.value), label
                 assert IJ.logs == [], label
             finally:
                 WindowManager.set_temp_current_image(None)

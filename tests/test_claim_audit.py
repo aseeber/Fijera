@@ -1765,7 +1765,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # class's own method, one is the fourth shape, and the last two are one sentence
         # naming a class PyFiji has to say what the absent window IS and what it is handed.
         # The ticket's fourth refusal borrows the dialog's own sentence and names no class.
-        "Scale" + "Dialog.run",
+        #
+        # **`Scale` + `Dialog.run` left with
+        # [#553](https://github.com/aseeber/PyFiji/issues/553)**, and it is the plainest
+        # departure this set has had: the row runs, so the sentence that named the method
+        # is gone and nothing replaced it. Four of #301's five remain, which is the ratio
+        # #301's own paragraph predicted without meaning to -- it called these two *"the
+        # refusing class's own method, named so the sentence can say **where** the row
+        # stops"*, and an entry of that shape is the one kind this set can lose by a
+        # landing rather than by a rewording. The other three name a class PyFiji has or a
+        # class it lacks, and neither of those goes away when a row starts running.
+        #
+        # **It is also a `Batch` + `Converter.addPanels` control**, two lines up: #553
+        # re-aimed that sentence at the chooser its Buttons open and the entry did not
+        # move, because the last-dot token is the same method either way. A re-aimed
+        # refusal keeps its residue entry and a paid one loses it.
         "Distri" + "bution", "Float" + "Processor", "ij.gui." + "Image" + "Window",
         # #329's two -- see the docstring. Neither comes from a sentence that ticket wrote
         # about a thing it is short of: one is another module's ruling joining because the

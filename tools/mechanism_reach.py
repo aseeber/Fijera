@@ -817,7 +817,27 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: inherit it. A retirement moves this table by however much the retired entry was *between*
 #: other entries and their rows, which is a quantity the table already prints as `sealed` and
 #: which nothing had read that way before.
-DIGEST = "e87a7bab04d66287214f6a8dd1d040649914c259ea99648114ebfcb1e7d4b3b3"
+#:
+#: **[#553](https://github.com/aseeber/PyFiji/issues/553) is `0 6` as well, 29 entries to 28,
+#: and it is the test of the sentence above.** That reading said a retirement moves this table
+#: by however much the retired entry was *between* other entries and their rows, and offered
+#: `sealed == 1` as the quantity. `GenericDialog.addPanel`'s `sealed` reach was **334 of 422**,
+#: against #546's 1 — and the asset still came out with zero modified rows. So the rule as
+#: written is sufficient and not necessary, and the term it was missing is the one #517
+#: supplies from the other side: what rewrites a surviving row is a label **re-filing onto
+#: it** or a node **unsealing under it**, and this ticket did neither to anything in the
+#: table. Three of the four labels re-filed onto `ij.io.DirectoryChooser` — whose `name`
+#: reading is a grep for the class in row-backing sources and so cannot see a refusal
+#: sentence change — and the method that got built is a leaf nobody else's walk passes
+#: through. A high `sealed` says how many rows a site stands in front of; it says nothing
+#: about how many *other sites* stand behind it, and only the second moves this file.
+#:
+#: The sharpest control on that is one row down in the asset itself:
+#: `GenericDialog.addTextAreas` is the **same class**, one statement away in two of the same
+#: dialogs, and its six readings come out byte-identical across this commit — `sealed` 333
+#: of 422 before and after — so a sibling site in the method that was built does not move
+#: either. `addPanel` was a leaf of this walk and not a corridor.
+DIGEST = "cd69b6edc507d80f88e11d416b2b8435c04b631f56563beda7d9a7f52e4a9f6f"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1100,9 +1120,29 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # those rows are blocked by it: `Arrange Channels...` is *built*, because its measured
     # click is a type guard two statements before the dialog. `a menu bar that gains a row
     # after the build` is the precedent for a site reached without being the whole mechanism.
-    "GenericDialog.addPanel": frozenset({
-        ("ij.gui.GenericDialog", "addPanel"),                 # GenericDialog.java:1036
-    }),
+    # ~~`"GenericDialog.addPanel": {("ij.gui.GenericDialog", "addPanel")}`~~ **left this
+    # table with its `MECHANISM_NAMES` entry at
+    # [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built the method. One
+    # node out, none in, and the retirement is the **eighth** for being paid in full — with
+    # the lowest ratio of labels freed to labels gated any of the eight has had: one of
+    # four, where `ij.io.SaveDialog` freed eighteen of eighteen and
+    # `ij.gui.NonBlockingGenericDialog` freed none of three.
+    #
+    # **The over-reporting the comment above named is the whole explanation of that ratio,
+    # and it was named from the wrong end.** It said this site *"is reached by every class
+    # that puts a component in a dialog … and not all of those rows are blocked by it"*,
+    # with `Arrange Channels...` as the example of a row that reaches the node and is built.
+    # True, and the case that mattered was the other one: three rows were blocked by
+    # something *below* the node and a walk that stops here cannot see it. A site set on an
+    # `add*` method answers *does this row hand the dialog a component*, and what gates
+    # three of these four is *can this port build the component's listener* — one call
+    # deeper, in a class the site set does not name. `a menu bar that gains a row after the
+    # build` is still the precedent; what #553 adds is that a site may over-report by
+    # being **too shallow** as well as by being too broad.
+    #
+    # Its six readings on the commit before it retired are in
+    # `docs/wayfinder/mechanism-reach.tsv`'s history and in the table below, where they are
+    # the left-hand column of the `NonBlockingGenericDialog` comparison.
     # ~~`ij.gui.NonBlockingGenericDialog`~~ was the entry under this one until
     # [#536](https://github.com/aseeber/PyFiji/issues/536), and its site was the single node
     #
@@ -2438,7 +2478,10 @@ class Tree:
 
         **The third edge this walk was blind to, and the third found by `check`'s
         `second-reading:` clause** — after #321's missing `super(` and #331's package-qualified
-        `new`. [#301](https://github.com/aseeber/PyFiji/issues/301) is the ticket: the port says
+        `new`. ~~The specimen below is history as of
+        [#553](https://github.com/aseeber/PyFiji/issues/553)~~, which built that method and
+        retired the entry; the **edge** this map adds is live and is what the paragraph is
+        for. [#301](https://github.com/aseeber/PyFiji/issues/301) is the ticket: the port said
         `Analyze ▸ Set Scale...` waits on `GenericDialog.addPanel` and the `sealed` walk ruled
         the row out, because `ScaleDialog.java:66` declares its dialog as
         `SetScaleDialog gd = new SetScaleDialog(...)` — a `GenericDialog` subclass declared at

@@ -1937,7 +1937,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the sum is over `Counter(mechanism_named(s) for s in live.values())`, so a label that
     # leaves takes its row out of exactly one bucket, and two labels on two buckets is two
     # independent subtractions rather than a case this identity has to handle.
-    assert sum(counts) == len(live) == 61, (
+    # **61 -> 60 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, and it is the
+    # first fall this equality has seen where **three** labels changed which entry they
+    # count under while the total moved by one. `GenericDialog.addPanel` was paid,
+    # `Analyze > Set Scale...` runs, and `Convert...`, `Macro... ` and `Virtual Stack...`
+    # re-filed onto `ij.io.DirectoryChooser` -- so the queue's *shape* moved by four labels
+    # and its *size* by one, which is the difference this assertion exists to keep visible.
+    # Every earlier entry in this ledger moved the two by the same amount, including the
+    # two-entry landing one line up: #556 is two subtractions and this one is a
+    # subtraction and a re-filing, which the sum cannot tell apart and the bucket can.
+    assert sum(counts) == len(live) == 60, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

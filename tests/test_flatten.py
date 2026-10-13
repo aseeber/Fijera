@@ -450,12 +450,24 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # and the bound *five* was exact across the pair. **The arrangement a ledger records is
     # a property of a commit; what a mechanism's label count bounds is a property of the
     # mechanism, and the two can only be compared once the split entries land.**
-    assert len(live) == 61, (
+    #
+    # **60 after #553's one of four**, and it is a **ninth** arrangement: the queue and the
+    # vocabulary each fall by one and the labels do *not* line up. `GenericDialog.addPanel`
+    # gated four, was retired by being built, and exactly one ran (`Analyze > Set Scale...`);
+    # the other three re-filed onto `ij.io.DirectoryChooser`, a name already here. So the
+    # vocabulary's -1 is one entry leaving and the queue's -1 is one label leaving, and the
+    # two have nothing to do with each other -- every earlier arrangement in this ledger had
+    # the two numbers measuring the same event or one of them holding still. #545's bound is
+    # what this instance tests, and the eighth arrangement above is why it is a bound again:
+    # five gated and three paid there, the other two becoming entries of their own and
+    # landing exactly; four gated and one paid here, the other three becoming **another
+    # entry's labels**, which no later commit can close from the other end.
+    assert len(live) == 60, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
-        "61 after #556's two of two")
-    assert len(cs.MECHANISM_NAMES) == 29, (
+        "61 after #556's two of two; 60 after #553's one of four")
+    assert len(cs.MECHANISM_NAMES) == 28, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -463,8 +475,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "`a listener registry` without retiring it, 31 after #548 (one retired, "
         "none declared, its one label freed), 32 after #545 -- one retired and "
         "TWO declared, the first landing in this ledger to leave the vocabulary larger -- "
-        "31 after #546 (one retired, none declared, its one label freed), and 29 after "
-        "#556 (TWO retired, none declared, both labels freed -- and they are #545's two)")
+        "31 after #546 (one retired, none declared, its one label freed), 29 after "
+        "#556 (TWO retired, none declared, both labels freed -- and they are #545's two), "
+        "and 28 after #553 (one retired, none declared, ONE of its four labels freed and "
+        "the other three re-filed onto a name already here)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

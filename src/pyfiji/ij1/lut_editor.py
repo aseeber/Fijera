@@ -37,13 +37,16 @@ methods, the ramp, the inversion, the status-bar string, the hit test, the palet
 the restore. What refuses is the dialog at `:42-60`, and it refuses **twice on the same name**:
 
 * `:59` is `gd.addPanel(panel, GridBagConstraints.CENTER, new Insets(10, 0, 0, 0))` over a
-  `Panel` holding the `ColorPanel` and a 4×1 `GridLayout` of four `Button`s. `ij1/
+  `Panel` holding the `ColorPanel` and a 4×1 `GridLayout` of four `Button`s. ~~*"`ij1/
   generic_dialog.py` has every field this dialog asks for — which is none — and no way to put
-  a component between them.
+  a component between them."*~~ — [#553](https://github.com/aseeber/PyFiji/issues/553) built
+  that way, and the statement is still refused: what cannot be made is the `ColorPanel`, a
+  `Panel` subclass with a `paint` of its own.
 * `mouseReleased:200-226` opens one or two `ij.gui.ColorChooser`s, and `ColorChooser.getColor`
-  is three `addSlider` calls and then `gd.addPanel(panel, ...)` at `ColorChooser.java:45`. So
-  the grid and the thing a click on the grid opens are **the same mechanism**, and building
-  `addPanel` is what this row costs rather than building two.
+  is three `addSlider` calls and then `gd.addPanel(panel, ...)` at `ColorChooser.java:45` over
+  a second painted `Panel`. So the grid and the thing a click on the grid opens are **the same
+  mechanism** — and what that mechanism is turns out not to be the dialog method both call:
+  that one is nine statements and #553 wrote them.
 
 The row is still **built**, because `executer.is_built` asks what the *recorded* click does:
 this one runs to `:69` and completes. `channel_arranger.PANEL_ABSENT` is the precedent one row
@@ -52,6 +55,9 @@ over — same submenu, same mechanism, same ruling — and `gel_analyzer.BUILT_L
 
 THE REFUSAL IS PLACED WHERE THE WIDGET WOULD BE BUILT, NOT WHERE ij1 CALLS `addPanel`
 ======================================================================================
+(This heading is the one #553 cited from `ij1/batch_converter.py` when it had to decide
+where that row's refusal goes now that the method exists. It was written here first.)
+
 ij1 calls `addPanel` unconditionally and then finds out at `:60` whether anything will be
 shown; under macro options the call succeeds and the component is disposed unpainted. So the
 faithful statement is not *"`:59` raises"* — it is that **PyFiji cannot build the widget `:59`
@@ -79,7 +85,9 @@ WHAT IS NOT TRANSCRIBED
 * `resize:304-323` — the `Set...` button's own `GenericDialog`. Its two fields are an
   `addNumericField` and an `addChoice`, which `ij1/generic_dialog.py` has; what it does not
   have is the button that opens it. The arithmetic behind it — `scale` and all three methods —
-  is here, so the day `addPanel` lands this dialog is four lines.
+  is here, so the day the `ColorPanel` lands this dialog is four lines. (~~*"the day `addPanel`
+  lands"*~~ — it landed at #553 and this sentence was one of the four in the tree that went
+  stale with it.)
 * `Recorder.suspendRecording`/`resumeRecording` (`:40`, `:61`) — a per-thread suspend count
   `ij1/recorder.py:114` names among what it does not transcribe. There is nothing to suspend:
   the whole `Recorder` is a refusal shell, so the two calls have no observable here rather
@@ -152,12 +160,21 @@ _SCALE_METHOD = CHOICES[1]
 #: `command_survey.MECHANISM_NAMES` name: the row this module registers is built — its measured
 #: click runs to `:69` — so declaring a mechanism here would put a name in the queue with no
 #: refused row behind it. `channel_arranger.PANEL_ABSENT`'s rule, and its wording.
+#:
+#: **Narrowed by [#553](https://github.com/aseeber/PyFiji/issues/553)**, alongside
+#: `channel_arranger.PANEL_ABSENT` and for its reason: `addPanel` is built, so the clause
+#: about the method had to go and the clause about the `ColorPanel` is the whole absence.
+#: The four `Button`s are now makeable — `generic_dialog.new_button` takes a label and a
+#: listener, and these four have `LUT_Editor`'s own — but the 192x192 swatch grid they sit
+#: under is a `Panel` subclass that paints itself, which is the same kind of thing one
+#: module over and the same reason it survives.
 PANEL_ABSENT = (
-    "GenericDialog.addPanel over the 192x192 ColorPanel and a 4x1 GridLayout of four Buttons, "
-    "which Edit LUT... hands to its dialog at LUT_Editor.java:59: an AWT Panel subclass that "
-    "paints one 12-pixel swatch per LUT entry with java.awt.Graphics (:442-474) and opens an "
-    "ij.gui.ColorChooser under the pointer (:200-226) -- and ColorChooser.getColor reaches "
-    "gd.addPanel itself at ColorChooser.java:45, so the grid and the picker are one mechanism")
+    "ij.plugin.frame.LUT_Editor.ColorPanel, the 192x192 swatch grid Edit LUT... hands to its "
+    "dialog at LUT_Editor.java:59 beside a 4x1 GridLayout of four Buttons: an AWT Panel "
+    "subclass that paints one 12-pixel swatch per LUT entry with java.awt.Graphics (:442-474) "
+    "and opens an ij.gui.ColorChooser under the pointer (:200-226) -- and ColorChooser."
+    "getColor hands a second painted Panel to a dialog of its own at ColorChooser.java:45, "
+    "so the grid and the picker are one mechanism")
 
 # **`MESSAGE_ABSENT` is gone**, removed by
 # [#509](https://github.com/aseeber/PyFiji/issues/509). The three guards — `:22` no image,

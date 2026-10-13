@@ -813,7 +813,14 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     assert "ResultsTable." + "saveAs" not in text
     assert "ImageStatistics." + "getCentroid" not in text
     assert "   8   ij.gui.Plot" in text
-    assert "  14   GenericDialog." + "addPanel" in text, "the far end, unmoved by #518"
+    # **And [#553](https://github.com/aseeber/PyFiji/issues/553) took one of the two
+    # fourteen-hop lines out** by building `addPanel`, leaving the other at fourteen. So the
+    # far end has now survived a subtraction that removed a line **at the far end itself**,
+    # which the paragraph above could not distinguish from a subtraction elsewhere: the
+    # leader is a property of the vocabulary, and the vocabulary can lose a member *at* the
+    # leader without moving it, because two entries shared the same path to the interpreter.
+    assert "  14   GenericDialog." + "addTextAreas" in text, "the far end, still fourteen"
+    assert "GenericDialog." + "addPanel" not in text, "retired at #553"
     assert "GenericDialog.addCheckboxGroup" not in text
 
 

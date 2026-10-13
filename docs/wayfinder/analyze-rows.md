@@ -3,7 +3,10 @@
 [#301](https://github.com/aseeber/PyFiji/issues/301). The four rows this menu had left at the
 invariant tier are `Analyze Particles...`, `Calibrate...`, `Distribution...` and
 `Set Scale...` (`Menus.java:211`, `:219`, `:213`, `:218`). **All four refuse, all four stop
-inside `ij.gui.GenericDialog`, and no two stop on the same call.** No Fiji was launched, no
+inside `ij.gui.GenericDialog`, and no two stop on the same call.**
+(~~*All four refuse*~~ — true from #301 to
+[#553](https://github.com/aseeber/PyFiji/issues/553), which built `GenericDialog.addPanel`
+and made `Set Scale...` run. §0a is the table read back.) No Fiji was launched, no
 `jjs` was run and no reference was taken: every figure below comes off
 `docs/wayfinder/command-effects.tsv`, `docs/wayfinder/ij-prefs-fixture.txt` and the pinned
 1.54p tree under `build/ij1src/`.
@@ -39,6 +42,40 @@ a plain `PlugIn`, and the interface predicts nothing either.
 **Two of the four widgets were already in the queue.** So a menu of 2130 lines of Java cost
 two names, both of them widgets, and the count of *rows* refusing on the two older names went
 from two to three (`addCheckboxGroup`) and one to two (`addPanel`).
+
+### 0a. Two of the four widgets have since been paid, and only one row came back
+
+| row | the mechanism in #301 | where it is now |
+| --- | --- | --- |
+| `Analyze Particles...` | `GenericDialog.addCheckboxGroup` | built (#378); the row is **an unbuilt arm** (#502) |
+| `Calibrate...` | `GenericDialog.addTextAreas` | unchanged — the one of the four still in the queue on its own name |
+| `Set Scale...` | `GenericDialog.addPanel` | built ([#553](https://github.com/aseeber/PyFiji/issues/553)); the row **runs** |
+| `Distribution...` | `ij.gui.HistogramWindow` | unchanged |
+
+**Four rows, four widgets, two widgets paid, one row running.** That ratio is the table
+above read back after 252 tickets, and it is worth more than any one of the four landings:
+a mechanism is paid when somebody builds it, and a *row* comes back only when nothing else
+was standing behind the name. `Analyze Particles...` had an analysis behind it and
+`Set Scale...` had nothing — which #301 could not have known, because the whole of what it
+measured was where each row stops first.
+
+`Set Scale...`'s own landing is the sharper half. `GenericDialog.addPanel` turned out to be
+nine statements of `GridBagConstraints` and not the obstacle at all: what a caller hands that
+method is a `java.awt.Panel` **plus a listener of its own**, and the four labels on the name
+split on whether the listener had a door in this port. `ScaleDialog`'s writes four of its own
+dialog's fields and `BatchConverter`'s and `BatchProcessor`'s open a folder chooser, so one
+label ran and three re-filed onto `ij.io.DirectoryChooser`. `docs/wayfinder/batch-rows.md`
+§8 is the other end of that.
+
+**And the row that runs still cannot draw.** `run:75`'s 38-character message spans two
+columns its four fields make narrower, so a *click* reaches `generic_dialog.arrange_grid`'s
+column-growth raise under all four of this tree's measurers — 280 px needed against 227 at
+seven per character, 470 against 362 at twelve, 227 against 194 under live `QFontMetrics`,
+and under the zero-width measurer the *Global* checkbox instead at 49 against 38. #502 is the
+ruling that makes that compatible with *the row runs*: under macro options
+`GenericDialog.showDialog` returns before `pack()`, so the arm `command-effects.tsv:354` was
+measured on never asks. `Edit ▸ Selection ▸ Enlarge...` is the precedent and this is the
+second label on it.
 
 ## 1. `Set Scale...` and `Calibrate...` — two empty cells that mean different things
 
@@ -175,6 +212,11 @@ original back leaves the box off, which is why ij1 captures the two `default*` s
 `:50-51` before the fields exist.
 
 ## 4. The `sealed` walk said `Set Scale...` was not waiting, and it was the parser
+
+~~This section is history as of [#553](https://github.com/aseeber/PyFiji/issues/553)~~, which
+built `GenericDialog.addPanel`, retired it from the vocabulary and made this row run. What it
+records is a defect in the *walk* and that half is live: `Tree._sibling_bases` is still the fix
+and the thirty-three classes below are still thirty-three.
 
 `tools/mechanism_reach.py`'s `second-reading:` clause fired the moment `scale_dialog.MENU_GAPS`
 landed: the port said the row waits on `GenericDialog.addPanel` and the `sealed` walk ruled the
