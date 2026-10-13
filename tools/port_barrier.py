@@ -2715,9 +2715,46 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: homonym was added deliberately and with its caller-lessness written down. The sharpening
 #: is that the risk is not proportional to how much a landing builds: fifty-six defs arrived
 #: and the one that moved this census is the one with no caller on either side of the port.
-MODULES = 275               # .py files under src/pyfiji that parse
+#: **`MODULES` 275 -> 276 by #547's route a FOURTH time**, which has now stopped being
+#: evidence of anything: ADR 0009 forbids `ij1/` to import Qt, so a `PlugInDialog` subclass is
+#: one object in ij1 and two files here. Twelve entries in, the blind spot is priced.
+#:
+#: **`WHOLE_BODY_REFUSALS` 86 -> 85 with `REFUSING_DEFS` FLAT at 304**, which is a shape this
+#: trio has not taken before: the wide pin holds while the narrow one falls, so what moved is
+#: *where* a raise sits in its body and not how many raises there are. Enumerated —
+#: `ThresholdAdjuster.run` and `auto_thresholder.get_threshold` each stopped being a bare
+#: `raise` and became a body with one in it (-2), and `threshold_adjuster._refuse` arrived as
+#: a bare one (+1). The +1/-2 nets to -1 on the narrow pin and to 0 on the wide one because
+#: all three still raise, which is the plainest statement this ledger has of the difference
+#: between the two predicates.
+#:
+#: **The barrier census moves `built` 773 -> 780 and `refuses` 806 -> 810**, derived the usual
+#: way, a run of `transcribed_methods()` against a `git worktree` of HEAD: `arrived` is
+#: **eleven** and every one of them is an `ImagePlus` method (seven built, four refusing),
+#: `left: []`, and `flipped` is five.
+#:
+#: **AND THREE OF THE FIVE FLIPS ARE IN CLASSES THIS TICKET NEVER OPENED, FOR ONE REASON.**
+#: `Binary.dialog_item_changed`, `ResultsTable.clone` and `StackWindow._animate_changed` all
+#: go `built -> refuses`, and `--method` on each answers with the same nearest refusal:
+#: `Ij.set_auto_threshold` at `ij1/ij.py`. That is not #538's cross-class homonym a fourth
+#: time — it is the **strongly connected component**. `mechanism_reach.SCC_MEMBER` is
+#: `ij.IJ` and `SCC_SIZE` is 288, so a refusing `def` added to `Ij` is reachable from every
+#: member of it at once, and the only methods that *stay* built are the ones outside.
+#:
+#: So the risk this ledger has been pricing as *a homonym added without a caller* has a bigger
+#: sibling: **a refusal added to a class inside the SCC flips an arbitrary number of unrelated
+#: verdicts, and nothing about the landing predicts which.** Three here; it could as easily
+#: have been thirty. The two `built` flips are the ticket's own and are the opposite motion —
+#: `ImagePlus.set_threshold` and `set_binary_threshold` stopped refusing because the painting
+#: arms landed, which is what the row needed.
+#:
+#: `ThresholdAdjuster.run` reads `refuses` on **both** sides — a whole-body raise before, and
+#: after it a transcription that reaches `Ij.set_auto_threshold` through its own window. That
+#: is #546's, #548's, #552's, #556's and #554's verdict reached a **sixth** time, and the
+#: first where the method reaches a refusal it put there itself.
+MODULES = 276               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 304         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 86    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

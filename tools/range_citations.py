@@ -813,8 +813,13 @@ CITATION_DEBT: dict[str, tuple[int, str]] = {
     "ImagePlus@3585-3590":
         (3, "#235: past the end -- ImagePlus.java has 3548 lines. Cited from three files for "
             "`getCompositeMode`, so one wrong span travelled"),
-    "ImageProcessor.resetThreshold@598-602":
-        (1, "#235: `resetThreshold` is :777-785, 179 lines from the cited start"),
+    # ~~`ImageProcessor.resetThreshold@598-602`~~ **PAID at
+    # [#555](https://github.com/aseeber/PyFiji/issues/555)**, which rewrote the method's
+    # second half (`cm = baseCM; baseCM = null`) and corrected the citation to `:777-785` in
+    # the same edit. It read *"#235: `resetThreshold` is :777-785, 179 lines from the cited
+    # start"*, and it is the second entry of this table to be paid by a ticket that was
+    # touching the sentence for another reason — which is the only way a citation debt ever
+    # gets paid, because nothing re-reads a span that still parses.
     "ImageProcessor.setLut@1214-1221":
         (1, "#235: `setLut` is :207-215, 1007 lines from the cited start"),
     "LutLoader@596-610":

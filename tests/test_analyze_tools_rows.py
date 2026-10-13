@@ -491,7 +491,13 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `ij.plugin.frame.ContrastAdjuster`'s three arguments. `Curve Fitting...` is still
     # alone on this file's claim and is still not what left, which is the eighth
     # consecutive landing to say so.
-    assert ranked[MECHANISM] == 13
+    # **13 -> 12 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, one label --
+    # `Threshold...`, the last `ij.plugin.frame.PlugInDialog` member of the entry.
+    # `Curve Fitting...` is still alone on this file's claim and is still not what left, for
+    # the **ninth** consecutive landing. The paragraph above is now one landing closer to
+    # being tested: `REFUSING` is one label and a tenth fall here that takes it empties the
+    # three loops, so the `BUILT` half is where the clause has to go.
+    assert ranked[MECHANISM] == 12
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

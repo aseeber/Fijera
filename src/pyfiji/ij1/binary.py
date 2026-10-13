@@ -60,11 +60,15 @@ its own blast radius, and this is a reading of it rather than a defect in this c
 NOT TRANSCRIBED
 ===============
 
-`ThresholdAdjuster.update()` (`:96`), fired when the *Black background* checkbox flips.
+~~`ThresholdAdjuster.update()` (`:96`), fired when the *Black background* checkbox flips.
 `ij.plugin.frame.ThresholdAdjuster` is a `PlugInDialog` PyFiji does not have — it is
 `Image ▸ Adjust ▸ Threshold...`, itself a backlog row — and the call is a repaint of a window
 that is not open. Named rather than stubbed, because a stub would claim the window had been
-told.
+told.~~ Built at [#555](https://github.com/aseeber/PyFiji/issues/555), which made that row
+run; `threshold_adjuster.update` returns on the first statement when `instance` is `None`, so
+the call is now the *whole* of ij1's behaviour including the closed-window case this
+paragraph described. The absence is struck through rather than deleted because the reading it
+records — *a repaint of a window that is not open* — is why the statement is cheap.
 
 **This line said `PlugInFrame` until [#452](https://github.com/aseeber/PyFiji/issues/452)**,
 which is ij1's own mistake copied: `ThresholdAdjuster.java:932` is
@@ -87,7 +91,8 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import (byte_processor, edm, flood_filler, generic_dialog,
-                        image_processor, plugin_filter, prefs, rank_filters)
+                        image_processor, plugin_filter, prefs, rank_filters,
+                        threshold_adjuster)
 
 #: `:15` — the ceiling `dialogItemChanged` clamps *Iterations* to.
 MAX_ITERATIONS = 100
@@ -339,8 +344,9 @@ class Binary:
         what the next click starts from.
 
         **`Prefs.blackBackground` is compared before it is written** (`:93-96`) so that
-        `ThresholdAdjuster.update()` fires only on a change. That call is a named absence;
-        the comparison is transcribed because it is the part that decides.
+        `ThresholdAdjuster.update()` fires only on a change. That call was a named absence
+        until [#555](https://github.com/aseeber/PyFiji/issues/555) built the window; the
+        comparison is still the part that decides.
 
         **`setSmartRecording` brackets the EDM choice alone** (`:98-100`), and the condition
         is *the output type is currently Overwrite* — ij1's way of keeping a default-valued
@@ -354,7 +360,7 @@ class Binary:
         bb = prefs.black_background()                             # :93
         prefs.set_black_background(gd.get_next_boolean())         # :94
         if prefs.black_background() != bb:                        # :95-96
-            pass    # `ThresholdAdjuster.update()` — the named absence above.
+            threshold_adjuster.update()
         prefs.pad_edges = gd.get_next_boolean()                   # :97
         edm.set_output_type(gd.get_next_choice_index())           # :99
         is_invalid = gd.invalid_number                            # :101

@@ -245,13 +245,29 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # contributed one to each count and the one name that holds *two* sites still does.
     # A mechanism naming a site the port has a `def` for is exactly the state a landing
     # resolves, and this set shrinking is that resolution rather than lost coverage.
-    assert len(held) == 7, held
-    assert len({name for name, _c, _m in held}) == 6, held
+    # **7/6 -> 8/7 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, both numbers
+    # rising by one and the gap again unmoved -- and this is the **first rise** this set has
+    # taken, which is the direction the entry above said a landing resolves. It rises because
+    # `IJ.setAutoThreshold` was **built** by a ticket that was not its row's: the mechanism
+    # name stays in `MECHANISM_NAMES` (its label, `Benchmark`, is still refusing two
+    # statements further on) while `claim_audit.transcribes("IJ", "setAutoThreshold")` has
+    # started answering true.
+    #
+    # So the set's membership condition — *a mechanism naming a site the port has a `def`
+    # for* — is now satisfied by a name whose `SITES` entry holds **two** sites of which only
+    # one is built (`:1492` is here, `:1512`'s `setStackThreshold` refuses). That is a state
+    # #546's entry assumed away: there the one site and the one `def` arrived together. The
+    # line below therefore flips from `not transcribes` to `transcribes`, and it is the same
+    # positive control read from the other side.
+    assert len(held) == 8, held
+    assert len({name for name, _c, _m in held}) == 7, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.
     assert claim_audit.transcribes("Roi", "endPaste"), "the ninth, still built"
-    assert not claim_audit.transcribes("IJ", "setAutoThreshold"), "the successor, absent"
+    assert claim_audit.transcribes("IJ", "setAutoThreshold"), (
+        "the successor, built at #555 for Image > Adjust > Threshold... and still the "
+        "mechanism `Benchmark` is filed under, because that row stops two statements later")
 
 
 def test_a_macro_driven_paste_runs_and_a_clicked_one_still_refuses():

@@ -1956,7 +1956,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # blindness the #553 entry above names from the re-filing side -- and the reason this
     # equality is still worth asserting is that it is the only line that would notice if
     # building one of three arms had silently freed all three.
-    assert sum(counts) == len(live) == 57, (
+    # **57 -> 56 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, one label out
+    # and none in, and it is the smallest fall this ledger can record — but the entry it comes
+    # off is the one the three entries above have been draining, and `Threshold...` was the
+    # **last** `ij.plugin.frame.PlugInDialog` label in it. So the sum falls by one, the
+    # vocabulary does not move (twelve labels keep the name), and the thing that emptied is a
+    # *group* this assertion has no column for. That is the complement of the #554 entry two
+    # lines up: there one class freed three labels and the sum could not see the one window;
+    # here one label empties one class and the sum cannot see that either. The bucket can, and
+    # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` is where it is written down.
+    assert sum(counts) == len(live) == 56, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2701,7 +2710,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # adds is that the rule has now survived a row whose sentence names the
                        # superclass **twice**, once for the `extends` and once for the
                        # `super("Threshold")` its constructor calls.
-                       "ThresholdAdjuster.java",
+                       # ~~`"ThresholdAdjuster.java"`~~ **left with its row at
+                       # [#555](https://github.com/aseeber/PyFiji/issues/555)**, and it is the
+                       # fourth file to leave this set — the three before it went with
+                       # `RoiManager.java` and `SyncWindows.java` at #537/#547 and
+                       # `ContrastAdjuster.java` at #554, all four for the same reason: the
+                       # refusing class's own file, so the file leaves exactly when its last
+                       # row does. **None of the four was ever re-pointed**, which is #406's
+                       # six priced edits still being paid at zero.
+                       #
+                       # And the paragraph below holds unchanged: `PlugInDialog.java` never
+                       # joined, so the entry that named it twice has gone without that rule
+                       # ever being tested from the other side.
                        # **Fifty-two as of
                        # [#369](https://github.com/aseeber/PyFiji/issues/369) — and the entry
                        # above says forty-eight against a live fifty, so this running total

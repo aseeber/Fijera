@@ -17,7 +17,7 @@ from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster, editor,
                         executer, frame_commands, gui, image_canvas, image_plus, imagej,
                         line_width_adjuster, macro_installer, menus, paste_controller,
-                        roi_manager, sync_windows, text_window)
+                        roi_manager, sync_windows, text_window, threshold_adjuster)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -394,6 +394,10 @@ class MainWindow(QWidget):
         # argument chooses which widgets the window gets, so the factory cannot be a bare
         # class the way the other fifteen are — `_open_contrast_adjuster` closes over it.
         contrast_adjuster.show_listener = self._open_contrast_adjuster
+        # The seventeenth, #555's, and the one that takes the sixteenth's argument back out:
+        # `Threshold...` is one row of one class, so the factory is a bare class again and
+        # this slot is back to `_open_channels`' shape after one landing away from it.
+        threshold_adjuster.show_listener = self._open_threshold_adjuster
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1477,6 +1481,25 @@ class MainWindow(QWidget):
 
         return self._open_plug_in_frame(
             lambda parent: ContrastAdjusterWindow(arg, parent))
+
+    # -- ij.plugin.frame.ThresholdAdjuster's far end, for #555 -------------
+    def _open_threshold_adjuster(self):
+        """`threshold_adjuster.show_listener` — `Image ▸ Adjust ▸ Threshold...`.
+
+        The **ninth** window class through `Marshal.plug_in_frame` and the fourth
+        `ui/plug_in_dialog.PlugInDialog`, after `_open_color_picker` (#499),
+        `_open_channels` (#535) and `_open_contrast_adjuster` (#554).
+
+        No arguments, `_open_channels`' shape: `IJ_Props.txt` `adjust04` is a bare class name
+        and this class is one menu row, where the listener immediately above it is the only
+        one in the tree whose parameter is the row's identity. So the slot's widest shape and
+        its narrowest are two consecutive landings in one submenu.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.threshold_adjuster import ThresholdAdjusterWindow
+
+        return self._open_plug_in_frame(ThresholdAdjusterWindow)
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

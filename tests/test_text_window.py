@@ -1382,7 +1382,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # risk this census carries is not proportional to how much a landing builds.
     # `ContrastAdjuster.run` reads `refuses` on both sides, the fifth consecutive landing
     # to say so.
-    assert census["refuses"] == 806, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **806 -> 810 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, and the +4 is
+    # **three arrivals and three flips less two**, which is why this column cannot be read as
+    # a count of new refusals. The three arrivals are `ImagePlus.set_auto_threshold`,
+    # `auto_threshold_from_options` and `_auto_threshold`, the chain behind
+    # `IJ.setAutoThreshold`; the three `built -> refuses` flips are
+    # `Binary.dialog_item_changed`, `ResultsTable.clone` and `StackWindow._animate_changed`,
+    # **none of whose files the commit touched**, all three reaching `Ij.set_auto_threshold`
+    # because `ij.IJ` is in `mechanism_reach`'s 288-member component; and the two coming back
+    # the other way are `ImagePlus.set_threshold` and `set_binary_threshold`, which stopped
+    # refusing when the painting arms landed.
+    assert census["refuses"] == 810, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1608,7 +1618,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # a caller-less transcription putting a second `def` into a bare-name pool. Fifty-six
     # new `def`s arrived and this figure fell by one, which is as far from *built counts
     # work* as the ledger has been able to put it.
-    assert census["built"] == 773, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **773 -> 780 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, and the +7 is
+    # **eight arrivals plus two flips in less three flips out**. The eight are all `ImagePlus`
+    # methods and all the threshold painting layer: `current_color_model`, `get_color_model`,
+    # `_clamp_threshold_8`, `_fork_base_lut`, `_set_threshold_base`, `_set_threshold_16`,
+    # `_set_threshold_32` and `scale_and_set_threshold`. The two in are `set_threshold` and
+    # `set_binary_threshold`; the three out are the SCC flips the entry above enumerates. So
+    # **eleven methods arrived and the two columns moved by seven and four**, which is the
+    # clearest statement this pair has of why neither is a count of anything a landing did.
+    assert census["built"] == 780, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1617,7 +1635,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "769 at #546, #547, 770 at #556, and 774 at #553")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
-    assert table[("ResultsTable", "clone")] == "built"
+    # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
+    # and that ticket never opened `ij1/results_table.py`.** `--method ResultsTable.clone`
+    # answers with `Ij.set_auto_threshold` as its nearest refusal: `ij.IJ` is in
+    # `mechanism_reach`'s 288-member strongly connected component, so a refusing `def` added
+    # to that class is reachable from every member of it at once. This is **not** the
+    # cross-class homonym #538 and #548 recorded -- it is the component, and it flipped
+    # `Binary.dialog_item_changed` and `StackWindow._animate_changed` on the same commit.
+    # The verdict is kept here rather than deleted because the pair below is what makes the
+    # reading legible: `show` refused before and still does, for its own reason.
+    assert table[("ResultsTable", "clone")] == "refuses"
     assert table[("ResultsTable", "show")] == "refuses"
     assert table[("ResultsTable", "get_row_as_string")] == "refuses", (
         "the call that flipped `show`, and it refused before this ticket")

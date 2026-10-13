@@ -306,9 +306,17 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # is unchanged — *rows whose class is a window PyFiji can already make* — and this is
     # the first reading of it where the count of labels and the count of `super(` statements
     # come apart: three labels, one statement.
-    assert len(on_entry) == 13
+    # **13 -> 12 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, and the
+    # departure is an `at_super` member for the **ninth** time out of nine:
+    # `ThresholdAdjuster.java:74`'s `super("Threshold")`, one label on one statement, which
+    # is the ratio the entry above found coming apart at 3/1 read back at 1/1. The `super(`
+    # half still measures *rows whose class is a window PyFiji can already make*, and
+    # `ij.plugin.frame.PlugInDialog` has now made all four of its.
+    assert len(on_entry) == 12
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 4
+    # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
+    # and the ninth from this half.
+    assert len(at_super) == 3
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -1214,7 +1222,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # sentence from `ui/plug_in_dialog.py`, because `apply:724-734` records a *different*
     # thing from `PlugInFrame`'s close (`"Apply LUT"` with an option word) and a sentence
     # that said *inherited* would be describing the wrong statement.
-    assert (recorder_hits, total) == (67, 275)
+    # **(67, 275) -> (69, 276) with [#555](https://github.com/aseeber/PyFiji/issues/555)**,
+    # and the numerator moves from a `ui/` file for the **second** consecutive landing --
+    # which retires the entry above's *first time* clause and replaces it with a shape:
+    # `ThresholdAdjuster.java` has six `Recorder` call sites (`:392-396` for the mode
+    # choice, `:519-529` in `autoSetLevels`, `:740-745` in `reset`, `:799-822` in `doSet`
+    # and `:862-866` in `runThresholdCommand`), and the window names the bracket at the two
+    # arms where a reader would otherwise look for it. A class whose every action records is
+    # a class whose port names the absence more than once, so the numerator tracks ij1's
+    # `Recorder` density rather than the landing's size.
+    assert (recorder_hits, total) == (69, 276)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1600,7 +1617,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # guard that is always true here, and the module names `IJ.isMacro` without naming what
     # it is made of — which is the distinction `ij1/file_saver.py`'s #507 entry above drew
     # in the opposite direction.
-    assert (before, before_interp) == (57, 38)
+    # **(57, 38) -> (59, 38) with [#555](https://github.com/aseeber/PyFiji/issues/555)**,
+    # and `before_interp` holds for the same reason a third consecutive landing: a window
+    # class names `Recorder` once per action and asks the interpreter nothing.
+    # `ThresholdAdjuster.java` has six `Recorder` brackets and this port names two of them --
+    # `autoSetLevels`' and `runThresholdCommand`'s -- because those are the two whose
+    # *absence* a reader of the running row would otherwise go looking for.
+    assert (before, before_interp) == (59, 38)
     assert recorder_hits > interpreter_hits
 
 

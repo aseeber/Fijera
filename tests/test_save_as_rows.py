@@ -159,12 +159,13 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     assert "Text..." not in live and "Image Sequence... " not in live
     still = [label for label, sentence in live.items()
              if cs.mechanism_named(sentence) == "a non-image top-level window"]
-    assert len(still) == 13, (
-        "the entry keeps its name because thirteen other rows still want it; 22 before "
+    assert len(still) == 12, (
+        "the entry keeps its name because twelve other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
-        "17 before #547, which took `Synchronize Windows`, and 16 before #554, which took "
-        "`ij.plugin.frame.ContrastAdjuster`'s three at once")
+        "17 before #547, which took `Synchronize Windows`, 16 before #554, which took "
+        "`ij.plugin.frame.ContrastAdjuster`'s three at once, and 13 before #555, which took "
+        "`Threshold...` -- the last `ij.plugin.frame.PlugInDialog` label of all")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():

@@ -1737,7 +1737,20 @@ POPULATION_FLOOR = 412
 #: rows. It tracks rows, and a three-row class raises it by three — which also means the
 #: usual reading of a `+1` as *one landing's debt* is a coincidence of how many rows the
 #: landings before it freed.
-ROW_EXPOSURE = 186
+#:
+#: **186 -> 187 with [#555](https://github.com/aseeber/PyFiji/issues/555)**, one row, by the
+#: same implication at the smallest size the entry above measured the largest of: a label in
+#: `MECHANISM_GAPS` cannot be undeclared, `Threshold...` was in it and is not now
+#: (`"Threshold..." in exposure()["undeclared"]`), the total rose by exactly one, so nothing
+#: else joined or left. Three `+1`s, one `+3`, and the `+3` is still the only entry that could
+#: have told the two readings apart.
+#:
+#: **And the corpus grew by one file without the count noticing**, 160 -> 161 over 492 -> 493
+#: absences: `ij1/auto_thresholder.py` now names fifteen algorithms it does not build. That is
+#: #556's accident repeated deliberately — a module that registers no menu row adds absences
+#: and no exposure — and this time the module is one the landing *was* about, which is the
+#: half #556's entry could not show.
+ROW_EXPOSURE = 187
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
