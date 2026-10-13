@@ -5613,7 +5613,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `MENU_ROWS`, so no built class for an arm to be unbuilt
                                   # against, and `NeedsMechanism` is inside
                                   # `command_survey.BACKLOG`.
-                                  - len(contrast_adjuster.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#554](https://github.com/aseeber/PyFiji/issues/554)**,
+                                  # which built the window all three rows named: they
+                                  # **run**. It is the fourth swap of this shape after
+                                  # #482's two and #539's, and the first where the module
+                                  # also gains a `BUILT_LABELS` — all three labels are in
+                                  # it, so the complement is empty and `UNBUILT_ARMS` is
+                                  # still untouched. The term leaves `NotBuilt` by the same
+                                  # three rows it left it by before, so only the attribute
+                                  # moved; the matching `+` is on the `runs` side, where
+                                  # #545's entry says it has to be.
+                                  - len(contrast_adjuster.MENU_ROWS)
                                   # **`- len(unsharp_mask.MENU_ROWS)` as of
                                   # [#448](https://github.com/aseeber/PyFiji/issues/448)**,
                                   # one row off `NotBuilt` and one onto `runs`, and it is
@@ -7562,6 +7574,33 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # already on, which no click and no committed cell supplies.
                                + ROI_DEFAULTS_ROWS
                                + len(ROI_DEFAULTS_POPUP_ROWS)
+                               # **`+ len(contrast_adjuster.MENU_ROWS)` as of
+                               # [#554](https://github.com/aseeber/PyFiji/issues/554)**,
+                               # three rows — the largest single addend this side has taken
+                               # from **one object** rather than from one class.
+                               # `ij.plugin.frame.ContrastAdjuster` is
+                               # `Brightness/Contrast...`, `Window/Level...` and
+                               # `Color Balance...` at three arguments, and ij1 answers all
+                               # three with the *same* `java.awt.Dialog` re-titled by
+                               # `run(String)` (`ContrastAdjuster.java:68-75`). Every earlier
+                               # multi-row addend here — `filters3d`'s five, `zoom`'s eight,
+                               # `gel_analyzer`'s — is one class building a different thing
+                               # per row; this one is one window built three ways, so the
+                               # three rows cost a `_build` with three `if`s rather than
+                               # three code paths.
+                               #
+                               # **`MENU_ROWS` and not `BUILT_LABELS` although the module
+                               # declares both**, which is the opposite call from the four
+                               # `BUILT_LABELS` terms above and is `- UNBUILT_ARMS`' doing
+                               # again: the two spellings are *equal* here — all three
+                               # labels are built — so the term is written as the table the
+                               # subtraction on the other side reads, and the pair of terms
+                               # is then visibly the same `len()` on both sides of the
+                               # partition. `zoom`'s entry argues the same equality and
+                               # chose the other spelling; the difference is that `zoom` has
+                               # no `MENU_GAPS` history and this module's other term was one
+                               # until this commit.
+                               + len(contrast_adjuster.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8031,7 +8070,24 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: *it is not a measure of how much a landing moved* -- gets its sharpest case yet: the two
 #: rows are the same size, left on the same commit, and one of them is invisible here.
 #: Derived by listing the surviving `Process` keys rather than attributed.
-BACKLOG_GROUPS = 36
+#:
+#: **36 -> 35 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, a **three**-row
+#: landing that empties one key — and it is the first entry in this ledger where the two keys
+#: involved are the *same submenu at two tiers*. `Image > Adjust @ invariant` held
+#: `Brightness/Contrast...` and `Window/Level...` and nothing else, so it goes;
+#: `Image > Adjust @ specimen-dependent` held `Color Balance...` and `Threshold...` and keeps
+#: the second. One submenu, three rows out, one group.
+#:
+#: Which is the #537 entry above answered rather than repeated. That one said this count *is
+#: not a measure of how much a landing moved* and proved it with three rows across two
+#: submenus that moved nothing; this is three rows in **one** submenu that move it by one,
+#: because the tier splits them 2 + 1 and only the pure key empties. So the thing the count
+#: actually tracks is now stated positively: a group is a `(submenu, tier)` pair, and a
+#: landing moves this pin by however many of those pairs it exhausts — which is bounded above
+#: by the number of distinct tiers its rows carry and has nothing to do with how many rows
+#: there are. Derived by listing the surviving `Image` keys rather than attributed:
+#: `[('Image', 'invariant'), ('Image > Adjust', 'specimen-dependent')]`.
+BACKLOG_GROUPS = 35
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9196,7 +9252,23 @@ BACKLOG_GROUPS = 36
 #: pin one landing from moving, and this one had five, so the same route reaches a very
 #: different place depending on a number no ticket census prints. The two rival ticket
 #: rules have still not separated since #508.
-BACKLOG_ROWS = 101
+#:
+#: **101 -> 98 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, the largest fall
+#: this pin has taken from a single class, and `BACKLOG_GROUPS` falls with it to 35 after
+#: nine consecutive holds. `ij.plugin.frame.ContrastAdjuster` is
+#: `Brightness/Contrast...`, `Window/Level...` and `Color Balance...` at three arguments and
+#: all three run, so the three rows come out of one submenu at two tiers:
+#: `('Image > Adjust', 'invariant')` empties and `('Image > Adjust',
+#: 'specimen-dependent')` keeps `Threshold...`.
+#:
+#: What breaks here is the ninth-consecutive-hold reading one paragraph up — *landings keep
+#: arriving in crowded submenus* — and it breaks in the direction that reading could not
+#: predict. `Image > Adjust` is a **crowded** submenu (seven ij1-backed rows) and it lost a
+#: group anyway, because crowding is counted per submenu and a group is keyed per
+#: `(submenu, tier)`. So the run of holds was never about how full a submenu was; it was
+#: about whether a landing's rows happened to share a tier with a row it did not free, which
+#: is a property of the *reference* and not of the menu.
+BACKLOG_ROWS = 98
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10428,8 +10500,25 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: class key, the other had one and therefore survives as one. That is the first time this
 #: ledger has had both halves of the spanning rule exercised on a single commit, and it is
 #: why the attribution is a list rather than a difference.
-TICKETS = 36
-TICKETS_BY_CLASS = 20
+#:
+#: **36 -> 35 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, and it is the
+#: first fall here that comes off the **class** half after four consecutive landings that
+#: either held the pin or moved the submenu half. `ij.plugin.frame.ContrastAdjuster` backed
+#: three backlog rows, which is more than one, so `tickets()` keyed it by class — and all
+#: three left together, so the key goes with them: 20 by class -> **19**, 16 by submenu
+#: unchanged.
+#:
+#: That is the clean case the three entries above kept failing to produce. #547's row was a
+#: one-row class and was never a class key; #553's was a one-row class inside a five-deep
+#: submenu key; #556's two rows were one class with one backlog row and one class with two,
+#: and only the submenu moved. Here a class key exists, empties and leaves, and the submenu
+#: census does not notice, because those two rows were never in a submenu ticket to begin
+#: with: `tickets()` keys a row by class whenever its class has more than one backlog row,
+#: so a three-row class is one class ticket and contributes **nothing** to the submenu half
+#: at either tier. Derived (`Counter(k[0] for k in tickets(backlog))` reads
+#: `{'class': 19, 'submenu': 16}`) rather than subtracted, which the entry above asks for.
+TICKETS = 35
+TICKETS_BY_CLASS = 19
 TICKETS_BY_SUBMENU = 16
 
 
@@ -11078,7 +11167,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the same reason it bought nothing at #549 — a one-row class is keyed by submenu
     # whatever the clause says. The landing's **other** freed row (`Gamma...`) moves
     # neither rule, because `ij.plugin.filter.ImageMath` keeps `Macro...`.
-    assert len(span_only) == 31
+    #
+    # **31 -> 30 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, one key for
+    # **three** rows, and the clause buys nothing for a **seventh** time — by the *emptying*
+    # route again, and this time from a class that is in `spanning`.
+    # `ij.plugin.frame.ContrastAdjuster` has three backlog rows at two tiers of one submenu,
+    # so both rules key it by class and both lose that key outright when all three go. It is
+    # #539's sub-case with the special condition removed: there the class was invisible to
+    # the rivals because its rows were the same label drawn twice, and here they are three
+    # genuinely different labels and the rivals are *still* not separated, because what
+    # separates them is a spanning class **shrinking** and this one empties. Six emptyings
+    # and one shrinking (#526) since #508, and the shrinking is the only one that ever said
+    # anything.
+    assert len(span_only) == 30
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -11770,7 +11871,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # rule, and a class with one key is what the entry two paragraphs up says this score
     # cannot see. The landing's other row leaves `Process > Math @ specimen-dependent`
     # standing on `Macro...`, so it moves neither number.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (36, 33)
+    # **(36, 33) -> (35, 32) with [#554](https://github.com/aseeber/PyFiji/issues/554)**:
+    # three rows leave and **both** counts fall by one, from a class that under this rival
+    # rule held exactly **two** keys. `ij.plugin.frame.ContrastAdjuster` is
+    # `Image > Adjust @ invariant` (two rows) and `Image > Adjust @ specimen-dependent`
+    # (one), so it is the #539 shape — a two-key class losing both — except that here the
+    # second key does **not** empty, because `Threshold...` is still in it.
+    #
+    # So this is the first landing where a class drops from two keys to **one** and the
+    # group count falls anyway, which the #539 and #526 entries between them had ruled out:
+    # #526's both-fall case was a class dropping to zero keys with the group emptying, and
+    # #539's pair-only case was a class dropping to zero keys with the group surviving.
+    # What makes it possible is that the two keys are the **same submenu at two tiers** —
+    # the one key the class vacates is also the one group nothing else is in. The score
+    # cannot express that: it sees one key gone and one pair gone and would read this
+    # identically if the two keys had been in unrelated submenus.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (35, 32)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -12046,8 +12162,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # commit. The range this ledger records for the rival -- two keys, one key, now one key
     # for two rows -- is therefore a range over the **classes** a landing touches and not
     # over its size.
+    # **(36, 5) -> (34, 4) with [#554](https://github.com/aseeber/PyFiji/issues/554)**,
+    # **two** keys and one pair for three rows, where the chosen rule loses one key — the
+    # largest disagreement this rival has had since #365 and the same mechanism.
+    # `ij.plugin.frame.ContrastAdjuster` is in `spanning`, so `(klass, tier)` gives it
+    # `(ContrastAdjuster, invariant)` **and** `(ContrastAdjuster, specimen-dependent)` —
+    # two keys for one class, #306's defect in the clause that was added to fix #306's
+    # defect — and both empty at once. The chosen rule gives it one key and loses one.
+    #
+    # So the rival reports two items of work for one window, and that is the sharpest case
+    # this ledger has of the clause overcounting: #365's `Converter` at least had seven rows
+    # behind its two keys, and this has three rows behind two keys of a class whose three
+    # menu entries are **one object re-titled** (`ContrastAdjuster.java:68-75`). A rule keyed
+    # on `(class, tier)` cannot be right about a class whose rows differ by tier and not by
+    # work.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (36, 5)
+                 else (r["submenu"], r["tier"])) == (34, 4)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

@@ -2489,6 +2489,26 @@ class ImagePlus:
             self.reset_min_and_max()
             return
         self._store_range(lo, hi)
+        # **AND IT CLEARS THE THRESHOLD ON THREE PROCESSORS OF FOUR**, which this method
+        # did not do until [#554](https://github.com/aseeber/PyFiji/issues/554).
+        # `ImagePlus.setDisplayRange` is a one-statement delegation to `ip.setMinAndMax`
+        # (`ImagePlus.java:3124-3126`), and three of that method's four overrides end on the
+        # threshold: `ByteProcessor:472` assigns `minThreshold = NO_THRESHOLD` outright,
+        # `ShortProcessor:276` and `FloatProcessor:132` both call `resetThreshold()`.
+        # `ColorProcessor` is the fourth and the exception — `:161-185` bakes a 256-entry
+        # table into the pixels and never touches `minThreshold` — which is the **same
+        # partition** `reset_min_and_max` above carries and for the same reason.
+        #
+        # #414 found that partition by measuring `Bandpass Filter...`'s cell and wrote it
+        # onto `reset_min_and_max` alone; it was never carried the one method along, and
+        # nothing noticed for 140 tickets because every caller of this method until now was
+        # on a row whose committed cell has no `img.thr` term. #554's does:
+        # `command-effects.tsv:155-157` reads `img.thr=51-199>none` on the 8-bit specimen
+        # and `61259-62009>none` on the 16-bit one, and
+        # `ContrastAdjuster.setupNewImage:365` -> `setMinAndMax(imp,min2,max2)` -> here is
+        # the only statement on any of the three rows that can do it.
+        if self.image_type != COLOR_RGB:      # ImageProcessor.java:500 — `{}`, no override
+            self.reset_threshold()
 
     def _store_range(self, lo, hi):
         """Write a display range to the target LUTs, quantising if the pixel type
@@ -3743,9 +3763,22 @@ class ImagePlus:
             self.plane()[...] = out.pixels
             if out.dmin is not None and out.dmax is not None:
                 # ADR 0007: ij1's `ip` *is* the range's home and this one is the image's
-                # own processor, so a `setMinAndMax` inside `copyBits` or `snapshot` is an
+                # own processor, so a range fixed inside `copyBits` or `snapshot` is an
                 # effect on the image. `image_calculator._apply_range` is the precedent.
-                self.set_display_range(out.dmin, out.dmax)
+                #
+                # **`_store_range` and NOT `set_display_range`, which
+                # [#554](https://github.com/aseeber/PyFiji/issues/554) found with the
+                # committed cell.** What fixes the range here is `ShortProcessor.snapshot`'s
+                # `snapshotMin=(int)getMin()` (`:190-198`) reaching `findMinAndMax` — a
+                # method that assigns `min`/`max` and `minMaxSet` and **does not touch the
+                # threshold**. `setMinAndMax` is a different method that ends in
+                # `resetThreshold()`, and `set_display_range` is that one. Routing a found
+                # range through it clears a threshold ij1 keeps: `command-effects.tsv:95`
+                # is `Edit ▸ Paste`, its cell is the empty one, and the 16-bit specimen
+                # carries `thr=61259-62009` all the way through — which is exactly the
+                # assertion that caught it when #554 gave `set_display_range` the
+                # `resetThreshold` it had been missing since #29.
+                self._store_range(out.dmin, out.dmax)
             self.update_and_draw()                             # :2986
         elif roi is not None:                                  # :2987
             raise NotTranscribed(

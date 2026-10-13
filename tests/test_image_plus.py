@@ -335,14 +335,21 @@ def test_reset_falls_back_to_the_true_data_range_not_autos_histogram_walk():
     """Third branch is `resetMinAndMax` — the plane's real min and max, which is
     NOT contrast_adjuster.auto_range. Auto's histogram walk is the B&C button;
     opening an image does this. Conflating them changes what a 16->8-bit
-    conversion exports, because the conversion scales by the display range."""
-    from pyfiji.ij1.contrast_adjuster import auto_range
+    conversion exports, because the conversion scales by the display range.
+
+    **Re-aimed by [#554](https://github.com/aseeber/PyFiji/issues/554)**, which built
+    the window `auto_range` is the *Auto* button of and made that function exact: it
+    takes an `ImageStatistics` now, where it used to bin the pixel array itself. The
+    claim here is unchanged and the call is `get_raw_statistics`, which is what the
+    button passes it (`ContrastAdjuster.java:818`) — so this test now compares the two
+    paths as the application reaches them rather than as an approximation of one."""
+    from pyfiji.ij1.contrast_adjuster import AUTO_THRESHOLD, auto_range
     arr = np.full((100, 100), 500, np.uint16)
     arr.flat[:1000] = np.linspace(1000, 2000, 1000).astype(np.uint16)
     img = ImagePlus.from_array("s", arr)
     img.reset_display_range()
     assert img.display_range() == (500.0, 2000.0)
-    assert auto_range(arr) != img.display_range(), \
+    assert auto_range(img.get_raw_statistics(), AUTO_THRESHOLD) != img.display_range(), \
         "if these agreed the test would prove nothing"
 
 

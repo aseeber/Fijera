@@ -2680,7 +2680,42 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: refuse. The other two are a dialog builder and a statistics door, and both reach something
 #: declined further down. **The +1 is therefore a predicate, not a row** — which is the same
 #: reading #546's entry gave for its own `+0`, arrived at from the other side.
-MODULES = 274               # .py files under src/pyfiji that parse
+#: [#554](https://github.com/aseeber/PyFiji/issues/554) is `+1, 0, 0` on the commit that
+#: makes **three** rows run, and the two refusal pins holding across fifty-six new `def`s
+#: (4052 -> 4108) is the plainest statement this ledger has that they count *raises* and not
+#: work: `ij1/contrast_adjuster.py` keeps exactly one `raise NotTranscribed`, in `_refuse`,
+#: where before the landing it had the same one — the four arms it now declines are four
+#: keys of one table read by one raiser, and `ui/contrast_adjuster.py` raises nothing at all
+#: because it calls that raiser across the layer. A module can go from refusing a whole row
+#: to refusing four branches inside a running one without either number moving.
+#:
+#: **`MODULES` 274 -> 275 by #547's route exactly**, which is now the third repeat: ADR 0009
+#: forbids `ij1/` to import Qt, so a `PlugInDialog` subclass body is one object in ij1 and
+#: two files here, and the `ij1/` half already existed. Eleven entries in, the blind spot has
+#: stopped producing new directions.
+#:
+#: **The barrier census moves `built` 774 -> 773 and `refuses` 805 -> 806 BY ONE FLIP AND NO
+#: ARRIVALS**, derived the usual way, a `Graph` over `git archive HEAD src/pyfiji` against one
+#: over the worktree: `arrived: []`, `left: []`,
+#: `flipped: [(('Convolver', 'setup'), 'built', 'refuses')]`. The ticket's own method does not
+#: appear — `ContrastAdjuster.run` reads `refuses` on **both** sides, a whole-body raise
+#: before and a transcription whose `instance.close()` resolves by bare name into a pool
+#: holding `RoiManager.close` after, which is #546's, #548's, #552's and #556's verdict
+#: reached a fifth time.
+#:
+#: **And the method that moved is the one method this landing transcribed *because nothing
+#: calls it*.** `ContrastAdjuster.updateAndDraw` (`:1207-1210`) has no caller anywhere in
+#: ij1's tree — `tests/test_contrast_adjuster.py` re-greps for one — so it was written for
+#: completeness, and it took the name `update_and_draw` from a pool that had held exactly one
+#: `def` since `ImagePlus`'s. `Convolver.setup` calls `update_and_draw` as a loose attribute;
+#: the pool is two now, the new member reaches `to_front` and a `marshal()` this walk cannot
+#: follow past, and a method in a file this ticket never opened stopped being a barrier.
+#:
+#: That is #538's and #548's cross-class homonym a **third** time, and the first where the
+#: homonym was added deliberately and with its caller-lessness written down. The sharpening
+#: is that the risk is not proportional to how much a landing builds: fifty-six defs arrived
+#: and the one that moved this census is the one with no caller on either side of the port.
+MODULES = 275               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 304         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 86    # of those, the ones `claim_audit.refusing_functions` also sees
 
