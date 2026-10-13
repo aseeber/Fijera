@@ -281,6 +281,23 @@ by writing a row that calls the thing.
   #324's *"this entry's row will not run the day this mechanism lands"* was true of all three
   names here, and **has now been watched coming true** on one of them rather than only
   predicted: a mechanism can be paid in full and move the queue by zero.
+
+  **And a second time, on the second of the two names.**
+  [#553](https://github.com/aseeber/PyFiji/issues/553) built `GenericDialog.addPanel` and not
+  one of this submenu's three rows moved a statement. What the method actually is turned out
+  to be nine lines of `GridBagConstraints`; what stops these rows is the statement *inside*
+  the panel — `BatchConverter.java:128` and `:136`, `BatchProcessor.java:278` and `:287`, each
+  an `addActionListener(this)` on a `Button` whose `actionPerformed` is
+  `IJ.getDirectory("Input Folder")`. So all three re-filed onto **`ij.io.DirectoryChooser`**,
+  the name `Measure...` has carried alone since #500, and this submenu is now four rows on one
+  mechanism where #340 found four rows on three.
+
+  That is the sharpest thing this submenu has to say about a mechanism queue. Its four rows
+  have never moved; the vocabulary over them has gone three names, two, one, and each
+  reduction was a ticket paying something real. **A name is a guess about which absence a row
+  reaches first, and three guesses in a row were one call too shallow.** The sentence that
+  survived all of it is `ij1/batch_processor.py`'s *"the first widget of the first panel"*,
+  written at #536 — which named a position rather than a class and so could not go stale.
 * **`IJ.saveAs(ImagePlus,String,String)`** is `batch_converter.CONVERSION_ABSENT` — the write
   at the end of the conversion loop (`:91`). `ij1/file_saver.py` saves a TIFF and
   `ij1/writer.py` is `ij.plugin.filter.Writer`; the static that dispatches eleven format names

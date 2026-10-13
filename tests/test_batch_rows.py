@@ -406,13 +406,21 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     #: was wrong from the day it was made, which is why this ticket's own finding — *no two
     #: of the four rows stop at the same statement* — is unaffected by it.
     assert named["Measure..."] == "ij.io.DirectoryChooser"
-    assert named["Convert..."] == "GenericDialog.addPanel"
-    assert named["Macro... "] == named["Virtual Stack..."] == "GenericDialog.addPanel"
-    # Three of four on one name, one on another: **two** mechanisms over four rows where the
-    # ticket's title says three. The count a reader should take from this file is now that the
-    # four rows stop at three *statements* — `addPanel` at `:282` for `Macro... `, at `:291`
-    # for `Virtual Stack...` (which `addPanels:276` sends past the first panel), at `:132` for
-    # `Convert...` — and that a mechanism is coarser than a statement.
+    assert named["Convert..."] == "ij.io.DirectoryChooser"
+    assert named["Macro... "] == named["Virtual Stack..."] == "ij.io.DirectoryChooser"
+    # ~~*"Three of four on one name, one on another: **two** mechanisms over four rows where
+    # the ticket's title says three."*~~ —
+    # [#553](https://github.com/aseeber/PyFiji/issues/553) built `addPanel` and **all four**
+    # are on one name. So this submenu has gone three mechanisms (#340) to two (#536) to one
+    # in three tickets, and not one of its rows has moved a statement in the process: the
+    # count that keeps falling is the vocabulary's and not the port's.
+    #
+    # The four still stop at four *statements* and now at four Buttons rather than four
+    # panels — `:127` for `Convert...`'s Input, `:277` for `Macro... `'s, `:286` for
+    # `Virtual Stack...`'s Output (which `addPanels:276` sends past the first panel), and
+    # `BatchMeasure.java:12` for `Measure...`, which calls the chooser itself. A mechanism is
+    # coarser than a statement, and this is now the sharpest instance of that in the tree.
+    assert len(set(named.values())) == 1
 
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items() if label not in OWNED}
@@ -440,9 +448,16 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     #: name four labels share. A vocabulary entry earns its place once, keeps it while rows
     #: name it, and leaves when the last of them walks past it — and this is the first time
     #: this file has watched an entry do the third thing.
-    assert named["Measure..."] not in elsewhere
-    assert named["Convert..."] in elsewhere
-    assert named["Macro... "] in elsewhere
+    #: **And all three inverted together at
+    #: [#553](https://github.com/aseeber/PyFiji/issues/553)**, which is the end of the
+    #: sequence rather than another step in it: with `addPanel` paid, all four of these rows
+    #: name `ij.io.DirectoryChooser` and **no label outside this submenu does**. So the name
+    #: `Measure...` had to itself is now shared by exactly its three neighbours, and the
+    #: property this block has been tracking for three tickets — which of these names a row
+    #: elsewhere also pays — has become *none of them*. A submenu that arrived in #340 split
+    #: across three mechanisms has converged on one that belongs to it alone, without any of
+    #: its four rows moving a statement.
+    assert elsewhere.isdisjoint(set(named.values()))
 
 
 @pytest.mark.parametrize("label", list(OWNED))
@@ -474,8 +489,16 @@ def test_the_surviving_mechanism_has_a_site_in_ij1s_class_graph_and_the_retired_
     """
     import mechanism_reach
 
-    assert "GenericDialog.addPanel" in mechanism_reach.SITES
-    assert mechanism_reach.SITES["GenericDialog.addPanel"]
+    # **A second name retired out from under this test with
+    # [#553](https://github.com/aseeber/PyFiji/issues/553)**, and the surviving one is the
+    # one that was here before this ticket's two were declared: `ij.io.DirectoryChooser`,
+    # which all four rows now name. So the assertion reads the *same property* against the
+    # name the submenu converged on rather than the one it was split across, and the two
+    # retirements sit side by side — one priced at a constructor, one at a container, and
+    # both paid without freeing a row of this submenu.
+    assert "ij.io.DirectoryChooser" in mechanism_reach.SITES
+    assert mechanism_reach.SITES["ij.io.DirectoryChooser"]
+    assert "GenericDialog.addPanel" not in mechanism_reach.SITES
     assert "ij.gui.NonBlockingGenericDialog" not in mechanism_reach.SITES
     assert set(mechanism_reach.SITES) == {name for name, _pattern in cs.MECHANISM_NAMES}
 

@@ -29,9 +29,14 @@ WHERE THE CLICK STOPS, WHICH IS THREE STATEMENTS INTO THE DIALOG
 `showDialog:98` is `gd.addTextAreas(xText, yText, 20, 14)` — the two-column editor holding
 measured means on the left and known standards on the right. `GenericDialog.addTextAreas`
 is the **thirty-third** mechanism name, and `generic_dialog.GenericDialog.TEXT_AREAS_ABSENT`
-is where it is spelled: a `java.awt.TextArea` has no row in
+is where it is spelled. ~~*"a `java.awt.TextArea` has no row in
 `docs/wayfinder/awt-peer-metrics.tsv`, so there is no width to place, and the pair goes into
-a nested container `arrange_grid` has no cell kind for. Either half alone refuses.
+a nested container `arrange_grid` has no cell kind for. Either half alone refuses."*~~ —
+[#545](https://github.com/aseeber/PyFiji/issues/545) measured the peer and made the
+container recurse, so both halves went false in one commit and the constant was rewritten
+rather than struck. Read it there, never here: this module borrows it precisely so that the
+two cannot drift, and the paragraph above is the one thing this file says about it that the
+constant does not.
 
 **Two statements later this dialog asks for a second absent widget**, `gd.addPanel` at
 `:100` — the *Open...* / *Save...* button pair — and that one is already in the vocabulary
@@ -41,10 +46,21 @@ spelling: `command_survey.mechanism_named` takes the first pattern that matches 
 patterns are asserted disjoint, so a refusal's sentence may not quote another refusal's
 name (`GenericDialog.SAME_ROW_ABSENT`'s note, #314). The pair is recorded here instead.
 
-`Analyze ▸ Set Scale...` is the other half of that reading and it is in this ticket too: it
-stops on the button panel alone, with every field of its dialog built. Two rows of one
+**[#553](https://github.com/aseeber/PyFiji/issues/553) paid the second of the two and this
+row did not move**, which is the cleanest confirmation that the order in this paragraph was
+right: a sentence naming the statement a click reaches *first* survives its neighbour being
+built. What `:100` wants now is not the method — that is nine statements and they exist —
+but the two `Button`s' listeners at `:126` and `:129`, which are an `ij.io.SaveDialog`
+write and an `ij.plugin.TextReader` read. `GenericDialog.TEXT_AREAS_ABSENT` carries that
+re-reading; this module borrows the constant and so needs no edit of its own.
+
+~~*"`Analyze ▸ Set Scale...` is the other half of that reading and it is in this ticket too:
+it stops on the button panel alone, with every field of its dialog built. Two rows of one
 menu, two dialogs, and between them the two widget kinds `ij1/generic_dialog.py` does not
-have.
+have."*~~ — that row **runs** as of #553, so the pair is now a row that landed and a row
+that did not, which is a sharper reading than the symmetry it replaced: the two widget kinds
+were never the difference. The difference is that `ScaleDialog`'s one button writes four of
+its own dialog's fields and `Calibrator`'s two open files.
 
 WHAT THE LEFT COLUMN IS SEEDED WITH, WHICH IS A MEASUREMENT NOBODY TOOK
 =======================================================================

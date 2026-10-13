@@ -3,9 +3,19 @@
 154 lines, one row, and **the row is a dialog with two folder fields in it.** `run`'s first
 statement is `showDialog()` (`:26`), and `showDialog`'s second is `addPanels(gd)` (`:103`),
 which builds a `java.awt.Panel` of a `Button` and a 45-column `TextField` and hands it to
-`gd.addPanel(p)` (`:132`, `:140`). That call is the absence: PyFiji's `GenericDialog` makes
-every widget it shows inside the `add*` method that names it, so there is no door for a
-component the dialog did not build.
+`gd.addPanel(p)` (`:132`, `:140`).
+
+~~*"That call is the absence: PyFiji's `GenericDialog` makes every widget it shows inside
+the `add*` method that names it, so there is no door for a component the dialog did not
+build."*~~ — the door was built by
+[#553](https://github.com/aseeber/PyFiji/issues/553) and this row did not move, which is
+that ticket's finding arriving here. `generic_dialog.add_panel` is nine statements and
+`generic_dialog.new_panel` is the component a caller makes; what this method cannot build
+is the **`Button`**, because a `Button` cell carries its own listener here and these two
+open a folder chooser PyFiji has not got. `NOT_TRANSCRIBED_SENTENCE` is where the row now
+waits and `ij1/batch_measure.py` is where that chooser is priced — one submenu, **all four
+of its rows**, one mechanism, reached at two different depths: `Measure...` calls the chooser
+itself (`BatchMeasure.java:12`) and the other three reach it through a Button.
 
 WHAT THE COMMITTED CELL DID, AND IT IS A CELL OF THE ARM *AFTER* THE DIALOG
 ==========================================================================
@@ -38,8 +48,11 @@ a later reader finding them absent could not tell a reading from an oversight.
 
 NOT TRANSCRIBED
 ===============
-* `GenericDialog.addPanel` (`:132`, `:140`) — the mechanism this row waits on, declared in
-  `command_survey.MECHANISM_NAMES` as of [#340](https://github.com/aseeber/PyFiji/issues/340).
+* `BatchConverter.actionPerformed` (`:143-151`) and the `ij.io.DirectoryChooser` behind it —
+  the mechanism this row waits on. ~~*"`GenericDialog.addPanel` (`:132`, `:140`) … declared
+  in `command_survey.MECHANISM_NAMES` as of
+  [#340](https://github.com/aseeber/PyFiji/issues/340)"*~~, until
+  [#553](https://github.com/aseeber/PyFiji/issues/553) paid that name and retired it.
 * `GenericDialog.setOKLabel` (`:111`) — the `Convert` button. `gel_analyzer.py:283` declares
   the same call absent under its own `NOT_TRANSCRIBED["ok-label"]`, and `image_plus.py:2169`
   declares it a third time.
@@ -96,13 +109,33 @@ FOLDER_DEFAULT = ""
 #: The mechanism this row waits on. One sentence, for
 #: `tests/test_command_registry.py`'s disjointness rule — the reading about the widgets above
 #: it and the arms below it is in this module's docstring, never inside the refusal.
+#:
+#: **Re-aimed by [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built the
+#: container this used to name. It read:
+#:
+#:     "GenericDialog.addPanel, which BatchConverter.addPanels calls twice (:132, :140) to
+#:      put a java.awt.Panel of a Button and a 45-column TextField into the Batch Convert
+#:      dialog -- showDialog reaches it as its second statement (:103), before the two
+#:      addChoices, the addNumericField and the addCheckbox that ij1/generic_dialog.py does
+#:      build, so the row stops on the one widget call of this dialog that has no
+#:      counterpart rather than on any of the four it shares with every other dialog here"
+#:
+#: and every clause of it was true until the day the counterpart existed. What is left is
+#: the **listener**, which that sentence never mentioned: `:128` and `:136` are
+#: `input.addActionListener(this)` and `output.addActionListener(this)`, and
+#: `actionPerformed:143-151` is one call to the folder chooser. #549's rule — a refusal
+#: whose stated obstacle has been removed is a false red, and the cure is to state the
+#: obstacle that is left.
 NOT_TRANSCRIBED_SENTENCE = (
-    "GenericDialog.addPanel, which BatchConverter.addPanels calls twice (:132, :140) to put "
-    "a java.awt.Panel of a Button and a 45-column TextField into the Batch Convert dialog -- "
-    "showDialog reaches it as its second statement (:103), before the two addChoices, the "
-    "addNumericField and the addCheckbox that ij1/generic_dialog.py does build, so the row "
-    "stops on the one widget call of this dialog that has no counterpart rather than on any "
-    "of the four it shares with every other dialog here")
+    "ij.io.DirectoryChooser, which both Buttons of this dialog open: BatchConverter."
+    "addPanels builds Input... and Output... with addActionListener(this) at :128 and :136, "
+    "and actionPerformed:146 is IJ.getDirectory(s+\" Folder\") -- a title outside IJ.java:"
+    "1867-1903's fourteen, so it is the chooser arm, the same one Measure... waits on and "
+    "the one ij1/batch_measure.py prices as a ticket's worth of decisions rather than a "
+    "133-line class. A Button cell in this port carries its listener (generic_dialog."
+    "Cell.action) and one built without it would draw and do nothing, which is worse than a "
+    "refusal under ADR 0018 section 2, so this method stops at the Button and not at the "
+    "Panel around it")
 
 #: The conversion loop's own gap, `:48-99`. **Not a `MENU_GAPS` entry and therefore not a
 #: `command_survey.MECHANISM_NAMES` name**: no click of this row reaches it, because the
@@ -227,16 +260,24 @@ class BatchConverter:
             p.add(inputDir);
             gd.addPanel(p);
 
-        **Not one statement of this method is transcribable, and `addPanel` is why.** The
+        ~~*"**Not one statement of this method is transcribable, and `addPanel` is why.** The
         `Panel`, the `Button` and the `TextField` are `java.awt` classes PyFiji has no
-        counterpart for, and it has none because nothing in this project ever needs to *hold*
-        an AWT component: `ij1/generic_dialog.py` declares fields and `ui/generic_dialog.py`
-        makes a Qt widget for each one inside the call that declared it. The two buttons this
-        method adds are the same shape as the `Browse` button `add_directory_field` already
-        builds (`generic_dialog.py:1136`) — what has no counterpart is the seam that would let
-        a *caller* put one there.
+        counterpart for … what has no counterpart is the seam that would let a *caller* put
+        one there."*~~ — [#553](https://github.com/aseeber/PyFiji/issues/553) built that seam
+        and **six of this method's eight statements are transcribable now**: `new Panel()`
+        with its `FlowLayout` is `generic_dialog.new_panel`, the 45-column `TextField` is a
+        `Cell`, and `gd.addPanel(p)` is a method. The two that are not are `:128` and `:136`,
+        `addActionListener(this)`, and they are the two the row waits on — which is the
+        exact inversion of what the struck sentence predicted: the container was cheap and
+        the binding is the ticket.
+
+        It is placed here, at the `Button`, rather than at the `addPanel` below it, for
+        `ij1/lut_editor.py`'s reason (*"the refusal is placed where the widget would be
+        built, not where ij1 calls `addPanel`"*) and for one this ticket adds:
+        `generic_dialog.new_button` raises on an absent action, so a refusal written any
+        lower would be a second spelling of a guard the constructor already makes.
         """
-        _refuse()                                             # :132, :140
+        _refuse()                                             # :127-128, :135-136
 
     def convert(self, input_path, output_path):
         """run's tail, BatchConverter.java:28-99 — the four `IJ.error` arms and the loop.

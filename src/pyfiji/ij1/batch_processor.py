@@ -30,6 +30,14 @@ object's class but the first widget of the first panel that goes into it;
 `docs/wayfinder/batch-rows.md` §4 and `non_blocking_generic_dialog`'s module docstring are
 the two halves of the account.
 
+**[#553](https://github.com/aseeber/PyFiji/issues/553) built `addPanel` and these two rows
+did not move again**, which is the second time in seventeen tickets that a mechanism they
+were filed under was paid without freeing them — and the sentence above is why it reads as
+a confirmation rather than a surprise. *The first widget of the first panel* was always the
+right place; what was wrong was the name on it. A `Panel` is a picture this port can now
+make, and the widget inside it is a `Button` whose listener opens a folder chooser, so the
+two rows re-file on `ij.io.DirectoryChooser` without the refusal moving one statement.
+
 WHAT THE TWO COMMITTED CELLS DID, AND THEY DIFFER BY A CONJUNCT THAT IS DEAD IN THE SIBLING
 ==========================================================================================
 `docs/wayfinder/command-effects.tsv:343-344`, each agreeing across both specimens:
@@ -58,8 +66,14 @@ NOT TRANSCRIBED
 * `GenericDialog.addTextAreas` (`:134`) — the 60-column macro editor, which is also this
   dialog's only way to *hold* a macro. `frame_commands.py:65` declares the same call absent,
   on `ij.plugin.frame.Recorder`'s `Edit` dialog.
-* `GenericDialog.addPanel` (`:282`, `:291`, `:306`) — three panels, two of folder fields and
-  one of the `Test`/`Open...`/`Save...` buttons.
+* `BatchProcessor.actionPerformed` (`:369-387`) and the `ij.io.DirectoryChooser` behind its
+  first two arms — the mechanism both rows wait on.
+  ~~*"`GenericDialog.addPanel` (`:282`, `:291`, `:306`) — three panels, two of folder fields
+  and one of the `Test`/`Open...`/`Save...` buttons"*~~, until
+  [#553](https://github.com/aseeber/PyFiji/issues/553) paid that name. The third panel's
+  three buttons are the same shape and two of them are *not* the chooser —
+  `open()`/`save()` at `:389-412` are an `ij.io.OpenDialog` and an `IJ.saveString`, which
+  would be the next absence if the first two were ever built.
 * `GenericDialog.setOKLabel` (`:136`) — the `Process` button.
 * `GenericDialog.getNextText` (`:146`) and `getTextArea1` (`:117`) — the two readers that take
   the macro back out, neither of which can exist before the text area does.
@@ -126,13 +140,36 @@ STACK_ARG = "stack"
 #: guard checked. One `MECHANISM_NAMES` entry matches each, which is
 #: `tests/test_command_registry.py`'s disjointness rule; the reading about the widgets behind
 #: it is in this module's docstring and never inside the refusal.
+#:
+#: **Re-aimed by [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built the
+#: container. `_FACTORY` read:
+#:
+#:     "GenericDialog.addPanel, which BatchProcessor.addPanels calls twice (:282, :291) to
+#:      put a java.awt.Panel of a Button and a 45-column TextField into the Batch Process
+#:      dialog -- showDialog reaches it as its third statement (:125), one past the dialog
+#:      that statement builds, so what stops this row is the first widget of the first panel
+#:      and not the object either panel goes into; addButtons (:306) is a third call of the
+#:      same method and this module's docstring lists what is further down than a refusal
+#:      may be placed"
+#:
+#: Its last clause is the one that survives and the one that was already right: *the first
+#: widget of the first panel*. What it named was the method the panel goes into, and what
+#: stops the widget is `:278`/`:287`'s `addActionListener(this)` and the chooser
+#: `actionPerformed:372` opens. Both rows therefore re-file on `ij.io.DirectoryChooser`
+#: beside `Convert...` and `Measure...` — **three of this submenu's four rows on one
+#: mechanism**, where #340 found four rows and three mechanisms and said *"no two of them
+#: stop at the same statement"*. They still do not; they stop at three depths on one class.
 _FACTORY = (
-    "GenericDialog.addPanel, which BatchProcessor.addPanels calls twice (:282, :291) to put "
-    "a java.awt.Panel of a Button and a 45-column TextField into the Batch Process dialog -- "
-    "showDialog reaches it as its third statement (:125), one past the dialog that statement "
-    "builds, so what stops this row is the first widget of the first panel and not the "
-    "object either panel goes into; addButtons (:306) is a third call of the same method and "
-    "this module's docstring lists what is further down than a refusal may be placed")
+    "ij.io.DirectoryChooser, which the Buttons of this dialog's panels open: "
+    "BatchProcessor.addPanels builds Input... and Output... with addActionListener(this) at "
+    ":278 and :287, and actionPerformed:372 and :376 are IJ.getDirectory(\"Input Folder\") "
+    "and IJ.getDirectory(\"Output Folder\") -- titles outside IJ.java:1867-1903's fourteen, "
+    "so the chooser arm, which ij1/batch_measure.py prices as a ticket's worth of decisions "
+    "rather than a 133-line class. A Button cell in this port carries its listener "
+    "(generic_dialog.Cell.action) and one built without it would draw and do nothing, so "
+    "addPanels stops at the Button; addButtons (:294-307) builds three more on the same "
+    "rule and this module's docstring lists what is further down than a refusal may be "
+    "placed")
 NOT_TRANSCRIBED_SENTENCES = {
     "Macro... ": _FACTORY + ", and the folder this row would batch is typed into the field "
                             "of the first of the two panels",
@@ -310,12 +347,19 @@ class BatchProcessor:
 
         Two panels where `BatchConverter.addPanels` has two unconditionally: `:276-283` builds
         the input row **only** when `virtualStack==null`, so `Macro... ` reaches `gd.addPanel`
-        at `:282` and `Virtual Stack...` reaches it first at `:291`. Neither line is
-        reachable — see `batch_converter.BatchConverter.add_panels` for why not one statement
-        of either method is transcribable — and both are recorded because the *pair* is what
-        makes this class two rows rather than one.
+        at `:282` and `Virtual Stack...` reaches it first at `:291`. Both lines are
+        reachable as of [#553](https://github.com/aseeber/PyFiji/issues/553) and neither is
+        reached: see `batch_converter.BatchConverter.add_panels` for which six of the eight
+        statements became transcribable and which two did not. Both are recorded because the
+        *pair* is what makes this class two rows rather than one.
+
+        **The conditional is what makes the two rows' sentences differ and it is now one
+        statement away from mattering**: `Virtual Stack...` skips the Input button entirely,
+        so its refusal is the Output one at `:287` where `Macro... `'s is the Input one at
+        `:278`. Same mechanism, different button, which is why `_label_refuse` keys off
+        `virtual_stack` rather than off a label.
         """
-        self._label_refuse()                                  # :282, :291
+        self._label_refuse()                                  # :277-278, :286-287
 
     def error(self, msg):
         """error(String), BatchProcessor.java:408-410 — `IJ.error("Batch Processor", msg)`.

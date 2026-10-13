@@ -600,7 +600,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # assertion's whole claim: the vocabulary is the *tree's* and the rows that hold it up
     # here are backed by `ij.plugin.frame.PlugInFrame`, a name no `Process > Math` or
     # `Process > Noise` landing can reach.
-    assert len(cs.MECHANISM_NAMES) == 29
+    # **29 -> 28 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, the ordinary
+    # direction again and in a menu this block does not own: `Analyze > Set Scale...` is
+    # one level up from `Analyze > Tools`. That is a **sixth** consecutive landing with
+    # these three static, and the sixth is the one that tests the clause the fifth added --
+    # it said the rows here are held up by `ij.plugin.frame.PlugInFrame`, a name
+    # `Process` cannot reach, and this one retires a name from `ij.gui.GenericDialog`,
+    # which every dialog in the tree reaches and none of these three rows is.
+    assert len(cs.MECHANISM_NAMES) == 28
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

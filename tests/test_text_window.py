@@ -1560,13 +1560,38 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the arm that would be the second, is still the module's one gap. So on a commit that
     # makes two rows run, the single method this column gains is the smallest thing the
     # landing wrote, and neither row's own method moved at all.
-    assert census["built"] == 770, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **770 -> 774 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, four methods
+    # arriving `built` and **nothing flipping, leaving or moving `refuses`** — derived
+    # against a `Graph` over `git archive HEAD src/pyfiji`, which answers
+    # `arrived [('GenericDialog','add_panel'), ('GenericDialog','setup'),
+    # ('ScaleDialog','_unscale_cell'), ('ScaleDialog','make_button_panel')]`,
+    # `left []`, `flipped []`.
+    #
+    # **That is the +4 on a commit whose own row still reads `refuses`.**
+    # `ScaleDialog.run` keeps a `raise NotTranscribed` — the *Global* checkbox's
+    # `setGlobalCalibration` arm — so the method whose row started running is on the other
+    # side of this pair, which is #548's and #547's shape a third time and for a fresh
+    # reason: there the walk could not see past a bare name, and here the refusal is real
+    # and sits behind a gesture. The four that moved are two widget methods of
+    # `GenericDialog` and two panel builders of the row's own class, none of which any
+    # ticket was about either — which is the entry above read again: that landing's `+1`
+    # was the smallest thing it wrote and this one's `+4` is everything *except* the
+    # method the ticket is named for.
+    #
+    # Six of this commit's ten new `def`s are invisible to this census and the split is the
+    # same blind spot #538 priced: four are methods of `SetScaleDialog`, which is not a key
+    # of `claim_audit.transcribed_classes` because it is a second class in
+    # `ij1/scale_dialog.py`, and two are `ui/generic_dialog.Ij1Dialog`'s. So the seam that
+    # makes the whole landing work — `Cell.action`'s delivery — is outside the population,
+    # exactly as #538's subscriber was.
+    assert census["built"] == 774, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
                                     "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
                                     "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
-                                    "and 769 at #546, #547")
+                                    "769 at #546, #547, 770 at #556, and 774 at #553")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1748,7 +1773,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # and that is now three entries in a row where a retirement rewrote nothing — so *a
     # narrow mechanism's departure is free to this table* has stopped being a coincidence
     # and started being what `NARROW` predicts.
-    assert len(by) == 29, ("44 at #378, 48 at #493 (one retired, five declared), "
+    #
+    # **28 at [#553](https://github.com/aseeber/PyFiji/issues/553)** (one retired by
+    # landing, **one of its four** labels running) — a fourth consecutive zero and the one
+    # that **refutes the explanation the three before it shared**. Every one of those was a
+    # `NARROW` entry with a one-row `sealed` reach, and the note above reads the zero off
+    # that: *"it was between nobody and nothing"*. `GenericDialog.addPanel`'s `sealed` reach
+    # was **334 of 422** — the widest departure this list has had — and the numstat is still
+    # `0 6`. So the rule as written is sufficient and not necessary, and the term it was
+    # missing is what *rewrites* a surviving row: a label re-filing onto it, or a node
+    # unsealing beneath it. This landing did neither — the three re-filed labels went to
+    # `ij.io.DirectoryChooser`, whose `name` reading is a grep of row-backing sources and
+    # cannot see a refusal sentence change, and the method that got built is a leaf no other
+    # entry's walk passes through. `GenericDialog.addTextAreas`, the same class one
+    # statement away, keeps all six of its readings including `sealed` at 333.
+    assert len(by) == 28, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1772,10 +1811,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "readings move DOWN and the first to move them by four, "
                            "32 at #545 (one retired by landing, TWO declared), and "
                            "31 at #546 (one retired by landing, its one label running), "
-                           "the first to move no surviving reading at all, and "
+                           "the first to move no surviving reading at all, "
                            "29 at #556 (TWO retired by one landing, both labels running), "
                            "the first to lose two at once and the second to move no "
-                           "surviving reading at all")
+                           "surviving reading at all, and 28 at #553 (one retired by "
+                           "landing, one of its four labels running), the third to move "
+                           "none and the control on why the first two did")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

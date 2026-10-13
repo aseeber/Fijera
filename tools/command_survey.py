@@ -1817,7 +1817,39 @@ MECHANISM_NAMES = (
     # *not* a `MENU_GAPS` entry there: that row is built, its measured click is a type guard,
     # and a name here with no refused row behind it is dead vocabulary. So the sentence was
     # written before the vocabulary could hold it, and what changed is a row, not a reading.
-    ("GenericDialog.addPanel", r"addPanel"),
+    #
+    # ~~`("GenericDialog.addPanel", r"addPanel")`~~ **was an entry here from
+    # [#335](https://github.com/aseeber/PyFiji/issues/335) to
+    # [#553](https://github.com/aseeber/PyFiji/issues/553), and it is the eighth retired for
+    # being paid in full.** It gated four labels; **one** of them runs
+    # (`Analyze > Set Scale...`) and the other three re-filed on `ij.io.DirectoryChooser`,
+    # which is the worst ratio of the eight -- `ij.io.SaveDialog` freed eighteen of eighteen
+    # and `ij.gui.NonBlockingGenericDialog` freed none of three, and this is the first that
+    # is neither all nor nothing.
+    #
+    # **The split is the finding and it is a property of the name rather than of the rows.**
+    # `addPanel` is nine statements of `GridBagConstraints` and was never what any of the
+    # four was waiting on: all six of ij1's classes that hand it a panel of `Button`s attach
+    # a listener to each button in the statement after its constructor, so what a caller
+    # hands that method is
+    # a picture *plus a method of its own*, and the four labels split on whether that method
+    # has a door in this port. `ScaleDialog`'s writes four of its own dialog's fields;
+    # `BatchConverter`'s and `BatchProcessor`'s open a folder chooser.
+    # `generic_dialog.Cell.action` is the seam and `generic_dialog.new_button` is the
+    # constructor that refuses to build a button without one, which is what keeps the three
+    # refusals honest rather than turning them into buttons that draw and do nothing.
+    #
+    # It is therefore the second entry here whose own sentence misdescribed what it was --
+    # `GenericDialog.addToSameRow` below is the first -- and the two are opposite errors:
+    # that one priced a *geometry* as unmeasurable when it was arithmetic inside
+    # `ij.gui.GenericDialog`, and this one priced a *container* when the absence was one
+    # call below it. Between them they say what to be suspicious of in a widget-shaped
+    # name: the clause about what the widget **is**, never the clause about what reaches it.
+    #
+    # `Set Scale...`'s picture waits on `arrange_grid`'s column-growth raise, which is the
+    # retired entry four screens down and **not** a position in this queue -- #502's ruling,
+    # and this is the second label to land on the far side of it after
+    # `Edit > Selection > Enlarge...`.
     # ~~`ij.gui.NonBlockingGenericDialog`~~ sat on the next line from
     # [#145](https://github.com/aseeber/PyFiji/issues/145) to
     # [#536](https://github.com/aseeber/PyFiji/issues/536), gating `Macro... ` and

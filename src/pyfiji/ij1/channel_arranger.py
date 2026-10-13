@@ -100,12 +100,22 @@ MAX_CHANNELS = 9
 #: `command_survey.MECHANISM_NAMES` name: the row this module registers is built — its
 #: measured click is the guard at `:28` — so declaring a mechanism here would put a name in
 #: the queue with no refused row behind it. `channel_splitter.SPLIT_GREYS_ABSENT`'s rule.
+#:
+#: **Narrowed by [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built
+#: `addPanel` and left this sentence naming an absence that is not one. Its last clause read
+#: *"ij1/generic_dialog.py has every field this dialog asks for and no way to put a
+#: component between them"*; there is a way now (`generic_dialog.add_panel`,
+#: `new_panel`, `new_button`), and what it cannot make is the component itself — a `Canvas`
+#: subclass with a `paint` of its own and a mouse listener, which is a different kind of
+#: thing from a `FlowLayout` of `Button`s and is why this sentence survives the landing at
+#: all. #549's rule in the narrowing direction rather than the re-aiming one.
 PANEL_ABSENT = (
-    "GenericDialog.addPanel over a ThumbnailsCanvas, which Arrange Channels... builds "
+    "ij.plugin.ChannelArranger.ThumbnailsCanvas, which Arrange Channels... builds "
     "before it shows its dialog (ChannelArranger.java:38-41): an AWT Canvas subclass that "
     "paints one 100-pixel icon per channel into an off-screen Image of its own "
-    "(:167-177) and reorders them under the pointer. ij1/generic_dialog.py has every "
-    "field this dialog asks for and no way to put a component between them")
+    "(:167-177) and reorders them under the pointer. generic_dialog.add_panel is built and "
+    "takes a FlowLayout of widgets this module could name; a Canvas that paints itself is "
+    "not one of them, and nothing in ui/ draws a dialog component from a paint method")
 
 
 def pattern_string(n_channels: int) -> str:

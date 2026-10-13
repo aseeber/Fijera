@@ -21,6 +21,7 @@ import pytest
 from pyfiji.ij1 import calibrator, curve_fitter, distribution, particle_analyzer, prefs
 from pyfiji.ij1 import scale_dialog
 from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1 import executer
 from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NeedsMechanism
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.roi import Roi
@@ -67,6 +68,17 @@ def test_all_four_rows_are_registered_and_every_one_of_them_refuses():
             assert COMMANDS[label][0] is particle_analyzer.ParticleAnalyzer
             assert particle_analyzer.BUILT_LABELS == ()
             assert label not in MECHANISM_GAPS
+        elif label == "Set Scale...":
+            # **And `Set Scale...` **runs** as of
+            # [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built
+            # `GenericDialog.addPanel`. So the criterion this test was named for -- *every
+            # one of them refuses* -- is false for the first time, 252 tickets after #301
+            # measured it, and the test is kept under its old name with this arm rather
+            # than renamed: the name is what a reader greps for when they want to know
+            # what the menu looked like when somebody last counted it.
+            assert COMMANDS[label][0] is scale_dialog.ScaleDialog
+            assert label not in MECHANISM_GAPS
+            assert executer.is_built(COMMANDS[label][0], label) is True
         else:
             assert COMMANDS[label][0] is NeedsMechanism, label
             assert label in MECHANISM_GAPS, label
@@ -92,14 +104,20 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # queue entry -- so the fourth of the four has moved twice and is no longer in this
     # table at all. The property is still four rows and four different stopping points; the
     # fourth is read off its module rather than off the gap table.
+    # **And [#553](https://github.com/aseeber/PyFiji/issues/553) took the third of the four
+    # out of the table by building its mechanism.** `Set Scale...` has no sentence at all
+    # now, so the test asserts three stopping points plus the one that is a row -- which is
+    # the honest reading of a property that was about four refusals: two are still queue
+    # entries, one is an unbuilt arm and one runs, and no two of the four stop in the same
+    # place because one of them does not stop.
     named = {label: MECHANISM_GAPS[label] for label in
-             ("Calibrate...", "Distribution...", "Set Scale...")}
+             ("Calibrate...", "Distribution...")}
     named["Analyze Particles..."] = particle_analyzer.NOT_TRANSCRIBED_SENTENCE
     assert "ParticleAnalyzer.showDialog" in named["Analyze Particles..."]
     assert "addTextAreas" in named["Calibrate..."]
-    assert "addPanel" in named["Set Scale..."]
     assert "ij.gui.HistogramWindow" in named["Distribution..."]
-    assert len(set(named.values())) == 4
+    assert len(set(named.values())) == 3
+    assert "Set Scale..." not in MECHANISM_GAPS
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():
@@ -111,10 +129,16 @@ def test_a_refusal_sentence_never_quotes_another_refusals_name():
     Spelled through the pattern the survey matches on rather than by retyping it, so the
     assertion cannot drift from the table.
     """
-    others = {"Analyze Particles...": ("addTextAreas", "addPanel", "HistogramWindow"),
-              "Calibrate...": ("addCheckboxGroup", "addPanel", "HistogramWindow"),
-              "Set Scale...": ("addCheckboxGroup", "addTextAreas", "HistogramWindow"),
-              "Distribution...": ("addCheckboxGroup", "addTextAreas", "addPanel")}
+    # `Set Scale...` left this loop with
+    # [#553](https://github.com/aseeber/PyFiji/issues/553): it has no refusal sentence to be
+    # answerable for. Its *old* sentence named four other `add*` calls and quoted none of
+    # their names, which was this test's sharpest instance — kept as a sentence here rather
+    # than as a dead row, because the rule is about what a refusal may say and the specimen
+    # is gone rather than refuted. `addPanel` also stops being a forbidden term on the three
+    # that remain, because a retired name cannot be quoted from the vocabulary.
+    others = {"Analyze Particles...": ("addTextAreas", "HistogramWindow"),
+              "Calibrate...": ("addCheckboxGroup", "HistogramWindow"),
+              "Distribution...": ("addCheckboxGroup", "addTextAreas")}
     for label, forbidden in others.items():
         # `Analyze Particles...` is no longer a gap entry (#502) and its sentence is
         # therefore not answerable to the disjointness rule at all -- `live_refusals` never
@@ -237,22 +261,54 @@ def test_the_listener_says_pixel_where_run_says_pixels_for_a_scale_of_one():
     assert scale_dialog.scale_string(16.0, 2.0, "pixels") == scale_dialog.NO_SCALE
 
 
-def test_the_row_stops_at_addPanel_with_its_dialog_already_seeded():
-    """What `pending` is for: the refusal is the widget and not the state, so the state has
-    to be inspectable or the claim is unfalsifiable."""
+def test_the_row_builds_the_dialog_pending_used_to_stand_in_for():
+    """~~*"What `pending` is for: the refusal is the widget and not the state, so the state
+    has to be inspectable or the claim is unfalsifiable."*~~ —
+    [#553](https://github.com/aseeber/PyFiji/issues/553) built the widget, so the state is
+    inspectable as the thing itself: `ScaleDialog.gd` is the dialog where `pending` was a
+    four-tuple standing in for one.
+
+    The four values are the same four and they are read off the object now. `scale` is the
+    subclass's `initial_scale`, `length` its `length`, `global1` the *Global* checkbox's
+    state, and `calOrig` the copy `:109` compares against — which this method no longer has
+    to keep, because `run` reaches `:109` itself. So the assertion that survives is the
+    first three, and the fourth is asserted by the row running at all
+    (`tests/test_scale_dialog.py` §5).
+
+    Driven under macro options, because `show_dialog` on the click arm reaches
+    `arrange_grid`'s column-growth raise — this row's picture, and §5 of that file.
+    """
+    import threading
+
+    from pyfiji.ij1 import macro
+
     class Img:
         def __init__(self):
             self.calibration = Calibration()
             self.roi = Roi(x=32, y=32, width=16, height=16)
+            self.changes = False
 
-    plugin = scale_dialog.ScaleDialog()
-    plugin.setup("", Img())
-    with pytest.raises(NotTranscribed) as caught:
+        def set_calibration(self, cal):
+            self.calibration = cal
+
+        def repaint_window(self):
+            pass
+
+    saved = threading.current_thread().name
+    threading.current_thread().name = "Run$_test_analyze_rows"
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    try:
+        plugin = scale_dialog.ScaleDialog()
+        plugin.setup("", Img())
         plugin.run(None)
-    assert "addPanel" in str(caught.value)
-    scale, length, global1, cal_orig = plugin.pending
-    assert (scale, length, global1) == (scale_dialog.NO_SCALE, "16.00", False)
-    assert cal_orig == Calibration()
+    finally:
+        macro.set_options(None)
+        threading.current_thread().name = saved
+    gd = plugin.gd
+    assert gd.initial_scale == scale_dialog.NO_SCALE
+    assert gd.length == "16.00"
+    assert gd.checkbox[0].state is False
+    assert not hasattr(plugin, "pending")
 
 
 # --------------------------------------------------------------------------- Calibrate...
@@ -581,7 +637,16 @@ def test_the_dialogs_surviving_refusal_is_the_widget_kind_and_not_the_placement(
 def test_the_sealed_walk_can_see_a_class_declared_beside_another_in_one_file():
     """§4. Six of ij1's thirty-three sibling classes resolve to an in-tree base, and the one
     this ticket needed is the first: without it `ScaleDialog.run:71` is not an edge and
-    `mechanism_reach`'s `second-reading:` clause fires on the row."""
+    `mechanism_reach`'s `second-reading:` clause fires on the row.
+
+    **The edge outlived the mechanism it was found for.**
+    [#553](https://github.com/aseeber/PyFiji/issues/553) built `addPanel` and took it out of
+    `SITES`, so there is no longer a declared mechanism at `ScaleDialog.java:71` to ask
+    `witness` about — and the thing §4 is actually about is the *resolution*, not the
+    mechanism. It is asserted here against the graph directly: `run` has an edge to
+    `GenericDialog.addPanel` at `:71` only because `SetScaleDialog` resolves to its sibling
+    base, which is the whole of `Tree._sibling_bases`.
+    """
     import sys
 
     sys.path.insert(0, str(ROOT / "tools"))
@@ -591,7 +656,6 @@ def test_the_sealed_walk_can_see_a_class_declared_beside_another_in_one_file():
     assert tree.sibling_base["SetScaleDialog"] == "ij.gui.GenericDialog"
     assert set(tree.sibling_base) == {"SetScaleDialog", "LutWindow", "ColorGenerator",
                                       "Plots", "PlotsCanvas", "PixelInspector"}
-    witness = tree.witness("ij.plugin.filter.ScaleDialog", "", "GenericDialog.addPanel",
-                           sealed=True)
-    assert witness is not None
-    assert witness[-1] == (("ij.gui.GenericDialog", "addPanel"), 71)
+    edges = tree._edges()[("ij.plugin.filter.ScaleDialog", "run")]
+    assert {lineno for (target, _guard), lineno in edges.items()
+            if target == ("ij.gui.GenericDialog", "addPanel")} == {71}
