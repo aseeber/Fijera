@@ -1078,7 +1078,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # grades it against `SyncWindows.java:153-214` read beside `StackWindow.java:149-166`,
     # which is weaker than a reference and is the strongest thing there is here.
     # An unanswerable cell is not an unevidenced row, for the ninth time.
-    assert len(unanswerable) == 101, "built rows with an unanswerable key in their cell"
+    # **101 -> 104 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, three
+    # arrivals at once and all three one class — `Brightness/Contrast...`,
+    # `Window/Level...` and `Color Balance...`. Their unanswerable keys are `wins` and
+    # `dlg`, which is #535's pair plus the window term #499 added, so the split holds an
+    # eighth time with no new *kind* of key.
+    #
+    # What three-at-once adds is the #538 and #547 argument given a case where the
+    # **stub** is shared. One empty dialog with the right title would reproduce any one of
+    # these cells; one empty dialog with a `setTitle` would reproduce all three, because
+    # ij1's own class is one object at three titles. So the distance between the cell and
+    # the row is not three distances here, it is one — and what closes it is
+    # `tests/test_contrast_adjuster.py`'s §2, which drives all nine ordered pairs of the
+    # singleton door and is the only evidence in the tree that the three rows are the same
+    # window rather than three. An unanswerable cell is not an unevidenced row, for the
+    # tenth time, and here three rows are evidenced by one assertion none of their cells
+    # could have asked for.
+    assert len(unanswerable) == 104, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

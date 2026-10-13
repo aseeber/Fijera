@@ -302,7 +302,16 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # direction it can move in.
     # **And it tripped again at 149, on the merge of #501 with main**: main had 152 marked rows
     # and that branch unmarked three. Lowered to `> 100` by the same rule as the step above.
-    assert len(drawn) > 100, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And at 98, on [#554](https://github.com/aseeber/PyFiji/issues/554)**, which unmarked
+    # three — `ij.plugin.frame.ContrastAdjuster`'s whole row set, one class at three
+    # arguments. That is the fifth time this floor has been walked through and the first by
+    # a landing whose rows all came off one class, which changes nothing about the bet and
+    # one thing about the countdown's *step*: a three-row class crosses a round number in one
+    # commit where the four before it took one or two rows each. Lowered to `> 50`, a larger
+    # drop than #392's for its reason — the remaining queue is 35 tickets and the marked set
+    # is 98, so a guard one round number below today would be tripped again inside a handful
+    # of landings. The only direction it can move in is still down.
+    assert len(drawn) > 50, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     assert ran == [], f"{len(ran)} marked rows do not refuse when clicked: {ran}"
     del win

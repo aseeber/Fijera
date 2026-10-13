@@ -14,8 +14,8 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (channels, color_picker, command_finder, editor, executer,
-                        frame_commands, gui, image_canvas, image_plus, imagej,
+from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster, editor,
+                        executer, frame_commands, gui, image_canvas, image_plus, imagej,
                         line_width_adjuster, macro_installer, menus, paste_controller,
                         roi_manager, sync_windows, text_window)
 from pyfiji.ij1 import toolbar as ij1_toolbar
@@ -387,6 +387,13 @@ class MainWindow(QWidget):
         # window here that subscribes to a listener registry from its own constructor, which
         # costs this method nothing: the window registers itself.
         sync_windows.show_listener = self._open_sync_windows
+        # The sixteenth seam, #554's, and **the first whose argument chooses which row was
+        # clicked.** `_open_command_finder` above also takes the row's argument, and there it
+        # is the one row's initial query; `Brightness/Contrast...`, `Window/Level...` and
+        # `Color Balance...` are one `PlugInDialog` subclass at three arguments and the
+        # argument chooses which widgets the window gets, so the factory cannot be a bare
+        # class the way the other fifteen are — `_open_contrast_adjuster` closes over it.
+        contrast_adjuster.show_listener = self._open_contrast_adjuster
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1447,6 +1454,29 @@ class MainWindow(QWidget):
         from pyfiji.ui.sync_windows import SyncWindowsWindow
 
         return self._open_plug_in_frame(SyncWindowsWindow)
+
+    # -- ij.plugin.frame.ContrastAdjuster's far end, for #554 ---------------
+    def _open_contrast_adjuster(self, arg):
+        """`contrast_adjuster.show_listener` — `Image ▸ Adjust`'s three windows.
+
+        The **eighth** window class through `Marshal.plug_in_frame` and the third
+        `ui/plug_in_dialog.PlugInDialog`, after `_open_color_picker` (#499) and
+        `_open_channels` (#535).
+
+        **The first listener here whose parameter says which row was clicked.**
+        `_open_text_window`, `_open_editor`, `_open_roi_manager` and `_open_frame_commands`
+        all take arguments out of the `ij1/` side's own state; `_open_command_finder` takes
+        the *command table's* argument, as this does, and uses it as one row's initial
+        query. This is the only one where the argument is the row's identity, because
+        `ContrastAdjuster.java:68-75` is three rows of one class told apart by nothing else.
+        The lambda is `_open_text_window`'s shape and the reason is new.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.contrast_adjuster import ContrastAdjusterWindow
+
+        return self._open_plug_in_frame(
+            lambda parent: ContrastAdjusterWindow(arg, parent))
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

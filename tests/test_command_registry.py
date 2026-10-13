@@ -1946,7 +1946,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # Every earlier entry in this ledger moved the two by the same amount, including the
     # two-entry landing one line up: #556 is two subtractions and this one is a
     # subtraction and a re-filing, which the sum cannot tell apart and the bucket can.
-    assert sum(counts) == len(live) == 60, (
+    # **60 -> 57 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, three labels
+    # out, none in, and **the entry they leave keeps sixteen others** -- the largest single
+    # fall this ledger has recorded and the first in which every departing label came off one
+    # *class*. `Brightness/Contrast...`, `Window/Level...` and `Color Balance...` are
+    # `ij.plugin.frame.ContrastAdjuster` at three arguments, so the three subtractions are
+    # not independent the way #556's two were: they are one window being built once. The sum
+    # cannot tell that apart from three unrelated rows leaving either, which is the same
+    # blindness the #553 entry above names from the re-filing side -- and the reason this
+    # equality is still worth asserting is that it is the only line that would notice if
+    # building one of three arms had silently freed all three.
+    assert sum(counts) == len(live) == 57, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2634,7 +2644,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `ColorPicker.java`' two rows do above. `PlugInFrame.java` is in this
                        # set because a *built* class's file could be pointed at; there is no
                        # line of `PlugInDialog` in this port to send anyone to.
-                       "ContrastAdjuster.java",
+                       # ~~`"ContrastAdjuster.java"`~~ — **out with
+                       # [#554](https://github.com/aseeber/PyFiji/issues/554)**, which built
+                       # the window all three of those sentences named. It is the first
+                       # departure from this set that takes **three** rows' citations at once,
+                       # and the paragraph above is what makes that unsurprising: a file that
+                       # arrived as *one* entry for three rows leaves as one. What the pair of
+                       # events measures is that this set is keyed on the **file** and the
+                       # queue on the **label**, so the same landing moves this by one and the
+                       # equality at the top of this test by three — the sharpest available
+                       # statement of what each of the two counts.
+                       #
+                       # `PlugInDialog.java` is unaffected, having never been in; the rule
+                       # that kept it out survives all three of its rows leaving.
                        # **Forty-six as of
                        # [#339](https://github.com/aseeber/PyFiji/issues/339)**, whose one
                        # row adds one, the refusing class's own — the `ThreadLister`

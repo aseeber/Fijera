@@ -486,7 +486,12 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # become assertions about nothing. That is worth saying in advance rather than
     # discovering — the clause to keep is the mirror-image `BUILT` half, which grows as the
     # other shrinks and is already carrying two of the three.
-    assert ranked[MECHANISM] == 16
+    # **16 -> 13 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, the entry's
+    # largest fall and the first of three labels off one object —
+    # `ij.plugin.frame.ContrastAdjuster`'s three arguments. `Curve Fitting...` is still
+    # alone on this file's claim and is still not what left, which is the eighth
+    # consecutive landing to say so.
+    assert ranked[MECHANISM] == 13
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

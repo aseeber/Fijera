@@ -879,10 +879,19 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # the entry's size at raising time is still 31 and the arithmetic is one term longer
     # again rather than a new figure. **The entry has lost seven labels in six tickets and
     # is still the largest**, 16 to `ij.macro.Interpreter`'s 7.
-    assert ranked[MECHANISM] == 16
+    # **13 since [#554](https://github.com/aseeber/PyFiji/issues/554)**, which took all
+    # three of `ij.plugin.frame.ContrastAdjuster`'s out of
+    # `ij.plugin.frame.PlugInDialog`'s group and left `Threshold...` alone there. The
+    # subtraction below gains a `+ 3` rather than a new figure, and the entry's size at
+    # raising time is still 31. **Ten labels in seven tickets and still the largest**, 13
+    # to `ij.macro.Interpreter`'s 7 — the margin is under a factor of two for the first
+    # time, which `tests/test_xy_coordinates.py` records as the end of a bound rather than
+    # a change in the runner-up.
+    assert ranked[MECHANISM] == 13
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 15, (
-        "the entry, plus #499's one, #528's two, #537's one, #535's two and #547's one")
+    assert 31 - ranked[MECHANISM] == 18, (
+        "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one and "
+        "#554's three")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1137,7 +1146,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # exact because the two labels it did not free *became entries*, and this one's is not,
     # because the three it did not free became **somebody else's label count**. A queue has
     # a column for the first and none for the second.
-    assert len(live) == 60
+    # **60 -> 57 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, three labels
+    # out and the vocabulary flat — the complement of the entry above and the plainest
+    # arrangement in this ledger. `a non-image top-level window` keeps thirteen labels, so
+    # nothing retires, nothing re-files, and the queue's fall is exactly the rows that
+    # started running. #545's bound is exact here because all three labels were on one
+    # object: there was never a second mechanism behind any of them to become an entry or
+    # somebody else's label.
+    assert len(live) == 57
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1397,7 +1413,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # three. Two entries now say the same thing from the same side, which is what the entry
     # above said the blind spot needed -- the number counts files and is blind to everything
     # else about a landing's size.
-    assert port_barrier.MODULES == 274
+    # **274 -> 275 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, by #547's
+    # route for the **third** time: ADR 0009 forbids `ij1/` to import Qt, so a
+    # `PlugInDialog` subclass body is one object in ij1 and two files here and the `ij1/`
+    # half already existed as a refusal module. Eleven entries in, the blind spot has
+    # stopped producing new directions — and this landing is the sharpest reading of the
+    # entry above, because it is the largest build the ledger has seen (three rows, 56 new
+    # `def`s) and it moves this number by the same one a one-row window did.
+    assert port_barrier.MODULES == 275
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1801,7 +1824,18 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # `image_properties`, `non_blocking_generic_dialog` and `generic_dialog` -- which is
     # exactly the shape #545 found seventeen phantom rows in, and the arithmetic rules all
     # eight out without reading one of them.
-    assert silent_arms.ROW_EXPOSURE == 183
+    # **183 -> 186 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, and it is
+    # the **first rise this pin has taken larger than one**. The same implication derives
+    # it exactly: none of `Brightness/Contrast...`, `Window/Level...` or `Color Balance...`
+    # could have been undeclared while it sat in `MECHANISM_GAPS`, all three are in
+    # `exposure()["undeclared"]` now, the total rose by exactly three, so nothing else
+    # joined or left — which rules out `ij1/image_plus.py` (rewritten in the same commit,
+    # and it backs no menu row) without reading it.
+    #
+    # Every entry above read a `+1` as *one landing's debt*. Three says the pin tracks
+    # **rows**, and that every earlier `+1` was a coincidence of how many rows those
+    # landings freed rather than evidence about what the pin counts.
+    assert silent_arms.ROW_EXPOSURE == 186
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

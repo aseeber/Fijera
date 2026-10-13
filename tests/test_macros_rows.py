@@ -297,9 +297,18 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # under a frame class built at #406, so what the `super(` half of this entry measures
     # is *rows whose class is a window PyFiji can already make* rather than rows waiting
     # on a window at all. Seven for seven across six tickets.
-    assert len(on_entry) == 16
+    # **16 -> 13 and 7 -> 4 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, and
+    # the departures are `at_super` members for the **eighth** time out of eight — three of
+    # them, all `super("B&C")` at `ContrastAdjuster.java:64`, which is the same statement
+    # cited by three sentences because the three rows are one object. The ratio holds
+    # exactly at 3/3 for the first time: every previous landing took one label and this one
+    # takes three, and all three were on the `super(` half. What the `super(` half measures
+    # is unchanged — *rows whose class is a window PyFiji can already make* — and this is
+    # the first reading of it where the count of labels and the count of `super(` statements
+    # come apart: three labels, one statement.
+    assert len(on_entry) == 13
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 7
+    assert len(at_super) == 4
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -311,20 +320,25 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     assert RECORD in at_super
     assert RUN not in on_entry
 
-    # **And the three that arrived cite one `super(` between them, which no earlier member
-    # of this list does.** Every one of the eight before them is its own class stopping at
-    # its own constructor; `Brightness/Contrast...`, `Window/Level...` and `Color Balance...`
-    # are three menu rows of *one* object, so `run(String)` only re-titles the window
-    # `super("B&C")` already built. Derived rather than named, so a second such group is a
-    # finding and so is this one dissolving: group the eleven by the constructor call their
-    # sentence quotes and exactly one group may have more than one label in it.
+    # **The one group that had more than one label in it has dissolved, which is what this
+    # derivation was written to catch.** Until #554 the three `ContrastAdjuster` rows cited
+    # one `super("B&C")` between them — three menu rows of *one* object, where every other
+    # member of this list is its own class stopping at its own constructor — and the
+    # assertion was that exactly one group may be larger than one. #554 built that window,
+    # so the group is gone and every surviving member is one label on one constructor.
+    #
+    # Kept as the negative rather than deleted, because the property is the same one and
+    # the direction that matters has not changed: a *new* shared constructor arriving is a
+    # second class with one window behind several rows, and this is still what would say
+    # so. #495's `Edit...` entry two paragraphs up is the precedent for keeping a check
+    # whose positive case has been paid.
     calls = {}
     for label in at_super:
         quoted = on_entry[label].split("super(", 1)[1].split(")", 1)[0]
         calls.setdefault(quoted, []).append(label)
     shared = {call: sorted(labels) for call, labels in calls.items() if len(labels) > 1}
-    assert shared == {'"B&C"': ["Brightness/Contrast...", "Color Balance...",
-                                "Window/Level..."]}, shared
+    assert shared == {}, shared
+    assert len(calls) == len(at_super), "one label, one constructor, for all four"
 
 
 def test_both_refusals_raise_in_place_with_no_helper():
@@ -1190,7 +1204,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # named the `Recorder` and the one statement of `SyncWindows.java` that would
     # (`PlugInFrame.java:33-34`'s `Recorder.record("run", "Close")`) is already a named
     # absence in `ui/plug_in_frame.py`, inherited rather than restated.
-    assert (recorder_hits, total) == (66, 274)
+    # **`total` 274 -> 275 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, a
+    # denominator-only arrival for the fourth consecutive landing and from the same
+    # direction as #547's: `src/pyfiji/ui/contrast_adjuster.py` is a widget.
+    # `recorder_hits` is **67** and not 66, which is the first time this pin's numerator has
+    # moved from a `ui/` file: `ContrastAdjuster.java` has eight `Recorder` call sites —
+    # more than any other class this port has transcribed — and the window's `_apply`
+    # docstring names the bracket as the standing absence it is rather than inheriting a
+    # sentence from `ui/plug_in_dialog.py`, because `apply:724-734` records a *different*
+    # thing from `PlugInFrame`'s close (`"Apply LUT"` with an option word) and a sentence
+    # that said *inherited* would be describing the wrong statement.
+    assert (recorder_hits, total) == (67, 275)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1558,7 +1582,25 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # its own jar** (`:225`) plus two `IJ.runMacro` list entries. A module can owe both without
     # the two being the same debt, which is the thing this pair of counts exists to show and
     # had never had a single-file instance of.
-    assert (before, before_interp) == (56, 38)
+    # **`before` 56 -> 57 and `before_interp` holds at 38 with
+    # [#554](https://github.com/aseeber/PyFiji/issues/554)**, so the gap widens to 19 and
+    # the recorder term moves alone for the first time since #510. The file is
+    # `ui/contrast_adjuster.py`, and it is the **second `ui/` module ever** in the recorder
+    # tally after `ui/plug_in_frame.py`: `ContrastAdjuster.java` has eight `Recorder` call
+    # sites, more than any other class this port has transcribed, and they are not one
+    # absence — `apply:724-734` records `"Apply LUT"` with an option word, `autoAdjust:858`
+    # records `"Enhance Contrast"`, `doUpdate:1134` records `resetMinAndMax`, and
+    # `recordSetMinAndMax` has a `scriptMode` fork of its own. A sentence saying *inherited
+    # from `ui/plug_in_frame.py`* would have been describing the wrong statement, which is
+    # why the module names the bracket itself.
+    #
+    # `before_interp` does not move, and that is the #510 reading holding once more from
+    # the side it is usually tested on: this class never asks the interpreter anything. Its
+    # one `IJ.isMacro()` (`apply:643`) is read in `ij1/contrast_adjuster.py`'s prose as a
+    # guard that is always true here, and the module names `IJ.isMacro` without naming what
+    # it is made of — which is the distinction `ij1/file_saver.py`'s #507 entry above drew
+    # in the opposite direction.
+    assert (before, before_interp) == (57, 38)
     assert recorder_hits > interpreter_hits
 
 

@@ -522,7 +522,13 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # landing, because every one of those is *inside* the frame rather than above it.
     # `Show Info...`' eight collaborators are above, which is the whole difference and is why
     # a count of clauses has never predicted this.
-    assert len(on_the_window) == 16
+    # **16 -> 13 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, and this row
+    # is not it for the **eighth** time — by three labels at once, which is the first time
+    # this entry has fallen by more than two. `ContrastAdjuster`'s three sentences each
+    # named the window and a list of widgets inside it, and the widgets were inside, which
+    # is `Synchronize Windows`' case one entry up repeated three times on one commit.
+    # `Show Info...`' eight collaborators are still *above* its window.
+    assert len(on_the_window) == 13
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

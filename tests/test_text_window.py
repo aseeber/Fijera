@@ -1366,7 +1366,23 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `raise`**. A method can lose every refusal it contains and keep this verdict, which
     # is the fourth consecutive landing to say so and the first where the deletion was the
     # ticket's whole point.
-    assert census["refuses"] == 805, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **805 -> 806 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, by **one
+    # flip and no arrivals**, which no entry above has: `arrived: []`, `left: []`,
+    # `flipped: [(('Convolver', 'setup'), 'built', 'refuses')]`. The class is one this
+    # ticket never opened, and the cause is the one method the landing transcribed
+    # *because nothing calls it* — `ContrastAdjuster.updateAndDraw` (`:1207-1210`) has no
+    # caller anywhere in ij1's tree, so it put a second `def` into a bare-name pool that
+    # had held exactly one since `ImagePlus.update_and_draw`, and `Convolver.setup` reads
+    # `update_and_draw` as a loose attribute.
+    #
+    # Fifty-six `def`s arrived on this commit and **none** of them moved its own verdict;
+    # the one that moved somebody else's is the one with no caller on either side of the
+    # port. That is #538's and #548's cross-class homonym a third time, and the first where
+    # the homonym was added deliberately and with its caller-lessness written down — so the
+    # risk this census carries is not proportional to how much a landing builds.
+    # `ContrastAdjuster.run` reads `refuses` on both sides, the fifth consecutive landing
+    # to say so.
+    assert census["refuses"] == 806, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1374,7 +1390,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "752 at #515, 754 at #527, 756 at #529, 757 at #528, "
                                       "764 at #526, 768 at #536, 802 at #537, "
                                       "803 at #538, 802 at #548, 801 at #545, "
-                                      "802 at #546 and 803 at #547")
+                                      "802 at #546, 803 at #547 and 805 at #556")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1585,13 +1601,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `ij1/scale_dialog.py`, and two are `ui/generic_dialog.Ij1Dialog`'s. So the seam that
     # makes the whole landing work — `Cell.action`'s delivery — is outside the population,
     # exactly as #538's subscriber was.
-    assert census["built"] == 774, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **774 -> 773 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, and it is
+    # the **first fall this figure has had that is not a method becoming a refusal in its
+    # own ticket**: the one that moved is `Convolver.setup`, and the commit that moved it
+    # never opened `ij1/convolver.py`. See the `refuses` entry above for the mechanism —
+    # a caller-less transcription putting a second `def` into a bare-name pool. Fifty-six
+    # new `def`s arrived and this figure fell by one, which is as far from *built counts
+    # work* as the ledger has been able to put it.
+    assert census["built"] == 773, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
                                     "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
                                     "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
                                     "769 at #546, #547, 770 at #556, and 774 at #553")
+
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"

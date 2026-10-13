@@ -159,11 +159,12 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     assert "Text..." not in live and "Image Sequence... " not in live
     still = [label for label, sentence in live.items()
              if cs.mechanism_named(sentence) == "a non-image top-level window"]
-    assert len(still) == 16, (
-        "the entry keeps its name because sixteen other rows still want it; 22 before #528, "
-        "which took `Text File... ` and `Text...`, 20 before #537, which took "
+    assert len(still) == 13, (
+        "the entry keeps its name because thirteen other rows still want it; 22 before "
+        "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
-        "and 17 before #547, which took `Synchronize Windows`")
+        "17 before #547, which took `Synchronize Windows`, and 16 before #554, which took "
+        "`ij.plugin.frame.ContrastAdjuster`'s three at once")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():
@@ -543,8 +544,19 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # dialog as a listener of nothing but itself, so both terms the event would supply feed an
     # arm that cannot fire. An eighth caller with a **third** guard reading: no guard at all,
     # like `ij1/results_table.show`, and one that ij1 wrote a guard for and could not reach.
+    # **A ninth as of [#554](https://github.com/aseeber/PyFiji/issues/554)**, and it is the
+    # first that is an *override* rather than a new reader: `ui/contrast_adjuster.py`'s
+    # `window_activated` calls `super().window_activated()` and then
+    # `WindowManager.setWindow(this)` **again**, because `ContrastAdjuster.java:1171,1185`
+    # does — `super.windowActivated(e)` at the top and `WindowManager.setWindow(this)` at
+    # the bottom, with `setup()` between them. So ij1 writes this field twice on one
+    # activation, and the second write is after a method that can change which image is
+    # current. The duplicate is transcribed rather than collapsed: it is idempotent today
+    # and the statement order is ij1's own answer to a question (*which window is in front
+    # after `setup` has re-read the image?*) that a collapsed version would be answering by
+    # accident.
     assert callers == ["ij1/image_window.py", "ij1/non_blocking_generic_dialog.py",
-                       "ij1/results_table.py", "ui/editor.py",
+                       "ij1/results_table.py", "ui/contrast_adjuster.py", "ui/editor.py",
                        "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
                        "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))

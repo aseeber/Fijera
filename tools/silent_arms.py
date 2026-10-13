@@ -1716,7 +1716,28 @@ POPULATION_FLOOR = 412
 #: found 17 phantom rows in, and the arithmetic above rules all eight out without reading
 #: one of them. The three re-filed labels are still in `MECHANISM_GAPS` and so still
 #: declared, which the probe confirms by name.
-ROW_EXPOSURE = 183
+#: [#554](https://github.com/aseeber/PyFiji/issues/554) is **`+3`**, the largest rise this
+#: pin has taken from one landing and the eighth in nine to come from the landing's own
+#: rows. `ij1/contrast_adjuster.py` goes on naming absences — three of them now, keyed in
+#: `NOT_TRANSCRIBED` — while `Brightness/Contrast...`, `Window/Level...` and
+#: `Color Balance...` all move out of `MECHANISM_GAPS` together, so one module's marked
+#: block gains three undeclared rows at once.
+#:
+#: **The implication the entry above used is what derives it, and it is exact at three as
+#: it was at one**: a label in `MECHANISM_GAPS` cannot be undeclared, so none of the three
+#: was in this set before and all three are after
+#: (`"Window/Level..." in exposure()["undeclared"]`, and the same for its two siblings);
+#: the total rose by exactly three; therefore nothing else joined or left. The commit also
+#: rewrote `ij1/image_plus.py` and added `ui/contrast_adjuster.py`, and the arithmetic rules
+#: both out without reading either — `image_plus` backs no menu row, and a `ui/` file is
+#: outside this sweep's corpus altogether.
+#:
+#: What the `+3` adds to the eight entries above is the first evidence about *scale*: every
+#: earlier rise was one row, so a reader could not tell whether this pin tracked landings or
+#: rows. It tracks rows, and a three-row class raises it by three — which also means the
+#: usual reading of a `+1` as *one landing's debt* is a coincidence of how many rows the
+#: landings before it freed.
+ROW_EXPOSURE = 186
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
