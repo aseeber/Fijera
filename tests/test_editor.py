@@ -902,7 +902,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # §6, which is where the reading of why it took three landings lives.
     assert 10 - len(group) == 10, "the class's group, emptied by #528"
     # The one that left the group without leaving the queue at all.
-    assert ranked["ij.macro.Interpreter"] == 7
+    #
+    # **7 -> 9 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, and the two that
+    # arrived are the first labels this entry has *gained* since #528 put
+    # `Interactive Interpreter...` in it. `Process ▸ Batch`'s `Macro... ` and
+    # `Virtual Stack...` re-filed here when `GenericDialog.addTextAreas` was built, which
+    # makes the runner-up grow on a landing that shrank the queue — and the margin to the
+    # largest entry is now 12 to 9, inside a factor of 1.5. `tests/test_xy_coordinates.py`
+    # recorded the end of the factor-of-two bound at #554; this is the first narrowing of
+    # it caused by the **runner-up** rising rather than by the leader falling.
+    assert ranked["ij.macro.Interpreter"] == 9
 
 
 def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
@@ -1166,7 +1175,19 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # **somebody else's label count**. The third of the three shapes this ledger now has for
     # a retiring entry, and the only one where the surviving entry ends up larger than the
     # retired one ever was.
-    assert len(live) == 54
+    # **54 -> 52 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, two labels
+    # out and **two more that moved without leaving**, which is the #561 arrangement one
+    # entry up **repeated on the entry #561 moved them to** — `GenericDialog.addTextAreas`'
+    # four labels came out as two running and two re-filed onto `ij.macro.Interpreter`. So
+    # the queue's fall is again exactly the rows that started running and #545's bound is
+    # exact a third consecutive time, and the two it did not free had, for a second time, a
+    # second mechanism behind them to become somebody else's label count.
+    #
+    # What is new is the **chain**: the same two rows have now been re-filed twice in two
+    # tickets, so this ledger has watched a pair of labels walk from one entry to another to
+    # a third without either row moving a statement. A queue that can do that is measuring
+    # the port's *reading* of a row and not the row.
+    assert len(live) == 52
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1315,7 +1336,20 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # #536's two went onto an entry with one label; #553's three went onto an entry with one.
     # A vocabulary that falls while a *label* count rises is the shape neither this pin nor
     # the queue can see alone, and it is the third time this ledger has had to say so.
-    assert len(declared) == 27
+    #
+    # **27 -> 26 with [#562](https://github.com/aseeber/PyFiji/issues/562)**: one entry
+    # retired, two of its four labels run and two re-file onto `ij.macro.Interpreter`, which
+    # this table already had. So the bound is exact in five of nine rows, and the inexact
+    # ones are #536's zero-of-two, #553's one-of-four, #561's two-of-four and **this one's
+    # two-of-four** — four inexact rows and all four the same two submenus, which is the
+    # finding the tally cannot carry.
+    #
+    # **And this row ends the sequence the one above started.** #561 noted that a *surviving*
+    # entry had become bigger than the retired one ever was (2 → 4) and called that new;
+    # here the same four labels retire that entry and make a third one bigger (7 → 9). So a
+    # re-filing can be transitive, and a vocabulary count cannot see a label's second move
+    # any more than it could see its first.
+    assert len(declared) == 26
 
 
 # ===========================================================================
@@ -1596,7 +1630,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # exact complement of the entry above: there a row ran and the def went, here a row ran
     # and the def stayed, and the difference is whether the module had a second thing left
     # to refuse.
-    assert port_barrier.REFUSING_DEFS == 304
+    assert port_barrier.REFUSING_DEFS == 301
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1686,7 +1720,23 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # being a bare `raise` and became a body with one in it (-2), and
     # `threshold_adjuster._refuse` arrived as a bare one (+1). All three still raise, which
     # is why the wide pin cannot see any of it.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 85
+    # **85 -> 80 with [#562](https://github.com/aseeber/PyFiji/issues/562), against
+    # `REFUSING_DEFS` 304 -> 301** — the first landing in this ledger where the two move by
+    # **different amounts**, -5 against -3, and the entry above is again what makes it
+    # readable. #555 held one and moved the other; this moves both and by different sizes,
+    # so the pair now bounds its own relationship in all four directions.
+    #
+    # Enumerated rather than subtracted. `convolver.{make_button_panel, save, open,
+    # action_performed}` were four one-line raisers and are four transcriptions, so they
+    # leave **both** (-4, -4). `calibrator.calibrate` arrives with two raises inside a body
+    # that runs, so it joins the narrow pin only (+1). And
+    # `generic_dialog.add_text_areas` stopped being a bare raise and became a body with one
+    # guarded raise in it, so it leaves the wide pin and stays in the narrow one (-1, 0) —
+    # which is #555's shape exactly, one method, pointed the other way.
+    #
+    # So the difference between the two deltas is **one method**, and it is the method the
+    # whole ticket is named for.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 80
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1895,7 +1945,7 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # already named an absence, so both joined the moment they stopped refusing. The control
     # sits in the same submenu — `Macro... ` and `Virtual Stack...` re-filed onto another
     # mechanism, stayed in the gap table, and stayed out of this count.
-    assert silent_arms.ROW_EXPOSURE == 189
+    assert silent_arms.ROW_EXPOSURE == 190
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

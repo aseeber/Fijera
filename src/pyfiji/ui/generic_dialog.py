@@ -99,7 +99,7 @@ import threading
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPalette
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabel,
-                               QLineEdit, QPushButton, QWidget)
+                               QLineEdit, QPlainTextEdit, QPushButton, QWidget)
 
 from pyfiji.ij1 import browser_launcher, generic_dialog, gui, open_dialog
 from pyfiji.ij1.ij import IJ
@@ -217,7 +217,13 @@ class Ij1Dialog(QDialog):
             self._build(cell, self)
         w, h = gd.client_size
         self.setFixedSize(w, h)
-        self._ok.setDefault(True)
+        # **Not on a dialog with a text area**, which is `keyPressEvent`'s `:1781` guard
+        # from the other side: Qt activates the default button on Return *inside* QDialog's
+        # own handler, so swallowing the key above would not be enough while this line had
+        # made OK the default. ij1 has no default-button concept at all — `:1562` only
+        # focuses OK when the dialog has no input field of any kind — so this is PyFiji's
+        # approximation of that focus rule and it has to carry the same exception.
+        self._ok.setDefault(gd.text_area1 is None)
 
     def _build(self, cell, parent):
         w = self._widget_for(cell, parent)
@@ -263,6 +269,22 @@ class Ij1Dialog(QDialog):
             cb = QCheckBox(cell.text, parent)
             cb.setChecked(cell.state)
             return cb
+        if cell.kind == "TextArea":
+            # `java.awt.TextArea` (`GenericDialog.java:841`, `:847`), and
+            # `QPlainTextEdit` rather than `QTextEdit` because the AWT widget holds plain
+            # text and nothing else: `Convolver`'s kernel and `Calibrator`'s two columns
+            # are read back with `getText()` and split on whitespace, so a rich-text
+            # widget would be a document model nothing in the port can observe.
+            ta = QPlainTextEdit(cell.text, parent)
+            # `SCROLLBARS_NONE` is what every reachable `addTextAreas` caller asks for,
+            # and `ij1/generic_dialog.add_text_areas` refuses the other three by name —
+            # so these two lines are that constant and not a layout opinion. AWT also
+            # does not wrap: a `TextArea` line longer than the box is clipped, which is
+            # what `NoWrap` is here for and is visible on a wide kernel row.
+            ta.setLineWrapMode(QPlainTextEdit.NoWrap)
+            ta.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            ta.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            return ta
         if cell.kind == "Panel":
             return QWidget(parent)
         if cell.kind == "Button":
@@ -345,6 +367,13 @@ class Ij1Dialog(QDialog):
             # breaks that will crash loudly on the line below.
             if cell.kind in ("TextField", "Label"):
                 w.setText(cell.text)
+            elif cell.kind == "TextArea":
+                # `TextArea.setText` — `Convolver.open:437` and
+                # `Calibrator.open:470`/`:474` write a file's contents into the widget
+                # from inside an `actionPerformed`, which is the one gesture this arm
+                # exists for. `setPlainText` and not `setText`: the latter is
+                # `QTextEdit`'s and `QPlainTextEdit` does not have it.
+                w.setPlainText(cell.text)
             elif cell.kind == "Choice":
                 w.setCurrentIndex(cell.selected)
             elif cell.kind == "Checkbox":
@@ -503,6 +532,11 @@ class Ij1Dialog(QDialog):
                 continue
             if cell.kind == "TextField":
                 cell.text = w.text()
+            elif cell.kind == "TextArea":
+                # `TextArea.getText()`, which `getNextText` and both `save()`s call.
+                # `toPlainText` normalises Qt's paragraph separators to `\n`, which is
+                # what the two kernel decoders and `Calibrator.getData` split on.
+                cell.text = w.toPlainText()
             elif cell.kind == "Choice":
                 cell.selected = w.currentIndex()
             elif cell.kind == "Checkbox":
@@ -524,7 +558,16 @@ class Ij1Dialog(QDialog):
         if e.key() == Qt.Key_W and e.modifiers() & Qt.ControlModifier:
             self._cancel_clicked()                                  # :1790-1793
             return
+        # `:1781`'s condition is `keyCode==VK_ENTER && textArea1==null && okay!=null &&
+        # okay.isEnabled()`, and the middle clause is the one #562 made reachable: **a
+        # dialog with a text area does not OK on Enter**, because Enter is how you start a
+        # second row of the kernel. Two of the three built callers depend on it —
+        # `Convolve...`'s default kernel is five lines and `Calibrate...`'s two columns are
+        # one value per line — so without this guard the first newline a user typed would
+        # dismiss the dialog and convolve with a one-row kernel.
         if e.key() in (Qt.Key_Return, Qt.Key_Enter):                # :1781-1785
+            if self.gd.text_area1 is not None:                      # :1781
+                return
             self._ok_clicked()
             return
         super().keyPressEvent(e)

@@ -106,12 +106,13 @@ are below. What is named rather than built, in ij1's own order:
 * `:80-82` — `Prefs.getLocation(LOC_KEY)`. `ij1/prefs.py` has no location family, so this is
   `null` on every open and the window keeps `pack()`'s position; `ui/color_picker.py` records
   the same absence and the same evidence that it costs the cell nothing.
-* `:87-117`'s `actionPerformed`, the `Edit` button's `GenericDialog`. **Two of its three
-  widget calls are absent from `ij1/generic_dialog.py`**: `addTextAreas` (`:99`) and
-  `enableYesNoCancel` (`:106`), the second being #308's declared mechanism; `addStringField`
-  (`:104`) is the one call it makes that PyFiji has. So the button is a `BUTTON_REFUSALS`
-  entry — `ij1/roi_manager.py`'s idiom — and the two sentences it could raise are one, because
-  `:99` is reached first. `edit_summary` below is the half of that method that is arithmetic
+* `:87-117`'s `actionPerformed`, the `Edit` button's `GenericDialog`. ~~*"Two of its three
+  widget calls are absent from `ij1/generic_dialog.py`: `addTextAreas` (`:99`) and
+  `enableYesNoCancel` (`:106`)"*~~ — **all three are built**, the second since #378 and the
+  first since [#562](https://github.com/aseeber/PyFiji/issues/562). The button is still a
+  `BUTTON_REFUSALS` entry — `ij1/roi_manager.py`'s idiom — and the sentence now names what is
+  below the dialog rather than in it; see that table for why nothing caught the staleness.
+  `edit_summary` below is the half of that method that is arithmetic
   rather than widgets, and it is built and graded: the text area's contents are a string this
   file can compute without a dialog to put it in.
 * `:128` and `:130` — the two `IJ.runMacro` arms of `itemStateChanged`, which are
@@ -216,14 +217,39 @@ MACRO_ITEMS = {
 }
 
 #: The one widget of this window that refuses, keyed as `ij1/roi_manager.BUTTON_REFUSALS` is.
-#: One entry, and the sentence names the **first** of the method's two absent widget calls
-#: because `:99` is four statements above `:106` and a caller only ever meets one.
+#:
+#: ~~*"the sentence names the **first** of the method's two absent widget calls because `:99`
+#: is four statements above `:106` and a caller only ever meets one"*~~ — **both of those
+#: calls are built and neither was ever the obstacle**, which is the correction
+#: [#562](https://github.com/aseeber/PyFiji/issues/562) made here without opening this
+#: window. `addTextAreas` (`:99`) landed with that ticket and `enableYesNoCancel` (`:106`)
+#: landed with #378 — one of the first two names `MECHANISM_NAMES` ever retired for being
+#: paid — so this sentence has named a built widget since #378 and a doubly built one
+#: since #562. Nothing caught it because a `BUTTON_REFUSALS` entry is not in
+#: `executer.MECHANISM_GAPS`: it is a button inside a window and not a row, so
+#: `live_refusals` never reads it and the mechanism queue never counted it.
+#:
+#: **That is the finding and it generalises past this file**: the queue is an index of
+#: *rows*, and a refusal that is not a row ages with nothing watching it. `claim_audit`'s
+#: residue is the only sweep that can see one at all, and it reads the sentence rather than
+#: the tree it names.
+#:
+#: What is left is below the dialog rather than in it, and the **Reset** arm is not it:
+#: `:104`'s `IJ.showMessageWithCancel` was built by
+#: [#509](https://github.com/aseeber/PyFiji/issues/509) and `reset()` (`:135-141`) is this
+#: module's own `stored_list`. What has no door is the **OK** arm, `:107-108`'s
+#: `list.replaceItem(gd.getNextString(), i)` — a write into the `java.awt.List` this window
+#: *is*, which `ui/frame_commands.py` has no method for in either direction. So the dialog
+#: opens, lays out and reads back, and one of its two exits cannot land its answers.
 BUTTON_REFUSALS = {
     EDIT_BUTTON: (
-        "GenericDialog.addTextAreas, which Commands.actionPerformed calls at "
-        "Commands.java:99 with the pipe-joined recent half and five rows of twenty-eight "
-        "columns, four statements above the enableYesNoCancel at :106 that this dialog also "
-        "needs"),
+        "a write back into the window's own java.awt.List: Commands.actionPerformed:107-108 "
+        "is list.replaceItem(gd.getNextString(), i) once per recent command, and "
+        "ui/frame_commands.py has no door onto the widget's items -- the list is built once "
+        "from stored_list and handed to the window, which is a direction and not a seam. "
+        "The dialog is whole as of #562: addTextAreas (:99), addStringField (:104) and "
+        "enableYesNoCancel (:106) are all here, and so is the Reset arm's "
+        "showMessageWithCancel"),
 }
 
 #: What `ui/` installs so that this class can open its window — the same seam as

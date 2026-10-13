@@ -19,7 +19,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QEventLoop, Qt, QTimer                    # noqa: E402
 from PySide6.QtGui import QFontInfo, QFontMetrics                    # noqa: E402
 from PySide6.QtWidgets import (QApplication, QComboBox, QLabel,      # noqa: E402
-                               QLineEdit, QPushButton, QWidget)
+                               QLineEdit, QPlainTextEdit, QPushButton, QWidget)
 
 from pyfiji.ij1 import generic_dialog as gd                          # noqa: E402
 from pyfiji.ij1 import macro                                         # noqa: E402
@@ -112,6 +112,99 @@ def test_the_client_size_is_the_same_through_qt_as_through_gdi(app, real_arial):
     d._add_buttons()
     assert d.layout() == (226, 128)
     assert d.frame_size() == (262, 187)
+
+
+# ------------------------------------------------------------------ the text area
+
+def text_area_dialog():
+    """A dialog `arrange_grid` can lay out **and** that has a text area in it.
+
+    Neither of `addTextAreas`' two running callers is one: every row of `Convolve...`'
+    dialog spans both columns and `Calibrate...`' panel is wider than its two, so both
+    reach `arrange_grid`'s column-growth raise on a click
+    (`docs/wayfinder/column-growth-rows.md`). Without this fixture the `"TextArea"` arm of
+    `_widget_for` would be a **false green**: built, and unreachable from any test that
+    lays a dialog out.
+
+    So the columns are made wide enough here on purpose — a 40-column `addStringField`
+    puts a single-span `Label` and a `REMAINDER` field on one row, and the two text areas
+    are 132 px each — and the dialog is this file's invention rather than a row's. That is
+    said out loud because every other dialog in this file is one ij1 builds.
+    """
+    d = gd.GenericDialog("Calibrate...", gdui.measurer())
+    d.add_string_field("A rather long label for the first column:", "Gray Value", 40)
+    d.add_text_areas("1\n2\n3", "4\n5\n6", 3, 14)
+    d._add_buttons()
+    d.layout()
+    return d
+
+
+def test_a_text_area_cell_becomes_a_plain_text_edit_at_the_measured_size(app, real_arial):
+    """`java.awt.TextArea` (`GenericDialog.java:841`, `:847`) and the three statements
+    that make it one rather than a rich-text widget.
+
+    The size is `awt-peer-metrics.tsv`'s and not Qt's: `text_area_size(3, 14)` is
+    `14*8 + 20` by `3*16 + 20`, and the widget is given that box by `setGeometry` like
+    every other cell in this port — Qt's own sizing never enters it.
+    """
+    d = text_area_dialog()
+    dlg = gdui.Ij1Dialog(d)
+    areas = dlg.findChildren(QPlainTextEdit)
+    assert len(areas) == 2
+    assert [a.toPlainText() for a in areas] == ["1\n2\n3", "4\n5\n6"]
+    assert [(a.width(), a.height()) for a in areas] == [(132, 68), (132, 68)]
+    for a in areas:
+        assert a.lineWrapMode() == QPlainTextEdit.NoWrap, "AWT clips, it does not wrap"
+        assert a.horizontalScrollBarPolicy() == Qt.ScrollBarAlwaysOff
+        assert a.verticalScrollBarPolicy() == Qt.ScrollBarAlwaysOff
+    dlg.deleteLater()
+
+
+def test_what_the_user_types_reaches_get_next_text_and_a_listener_reaches_the_widget(
+        app, real_arial):
+    """Both directions of the seam, which is what `_caller_action` brackets a listener
+    with: `_read_back` folds the widget's text onto the `Cell` (where `getNextText`
+    reads it) and `_write_back` pushes a listener's write back out (which is what
+    `Convolver.open` and `Calibrator.open` do to a dialog already packed)."""
+    d = text_area_dialog()
+    dlg = gdui.Ij1Dialog(d)
+    first, second = dlg.findChildren(QPlainTextEdit)
+
+    first.setPlainText("7 8 9")
+    dlg._read_back()
+    d.reset_counters()
+    assert d.get_next_text() == "7 8 9"
+    assert d.get_next_text() == "4\n5\n6"
+
+    d.get_text_area2().text = "from a listener"
+    dlg._write_back()
+    assert second.toPlainText() == "from a listener"
+    dlg.deleteLater()
+
+
+def test_enter_does_not_ok_a_dialog_that_has_a_text_area(app, real_arial):
+    """`GenericDialog.java:1781`'s middle clause — `keyCode==VK_ENTER && textArea1==null`
+    — which #562 made reachable for the first time.
+
+    Two halves, because Qt can OK on Return by **two** routes: the dialog's own
+    `keyPressEvent` and `QDialog`'s default-button activation. The first is swallowed and
+    the second is never armed, which is why `_ok.setDefault` is conditional.
+    """
+    from PySide6.QtGui import QKeyEvent
+
+    with_area = gdui.Ij1Dialog(text_area_dialog())
+    assert with_area._ok.isDefault() is False
+    press = QKeyEvent(QKeyEvent.KeyPress, Qt.Key_Return, Qt.NoModifier)
+    with_area.keyPressEvent(press)
+    assert with_area.gd.was_oked is False and with_area.gd.was_canceled is False
+    with_area.deleteLater()
+
+    # The control: the same key on a dialog with no text area is ij1's OK.
+    plain = gdui.Ij1Dialog(zprojection())
+    assert plain._ok.isDefault() is True
+    plain.keyPressEvent(QKeyEvent(QKeyEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+    assert plain.gd.was_oked is True
+    plain.deleteLater()
 
 
 # -------------------------------------------------------------------- the widgets

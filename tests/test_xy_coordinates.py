@@ -916,7 +916,20 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # few landings is a countdown and `tests/test_menu_marks.py`'s floor is the precedent
     # for saying so out loud instead of quietly lowering it again.
     assert by_mechanism[ranked[1]] < by_mechanism["a non-image top-level window"]
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 7)
+    # **AND THE RUNNER-UP MOVED AT [#562](https://github.com/aseeber/PyFiji/issues/562),
+    # FOR THE FIRST TIME SINCE THIS LINE WAS WRITTEN.** 12 against
+    # `ij.macro.Interpreter`'s **9**, because `Process ▸ Batch`'s `Macro... ` and
+    # `Virtual Stack...` re-filed onto it when `GenericDialog.addTextAreas` was built. Every
+    # paragraph above this one is an account of the *first* place descending past a fixed
+    # second; this is the second place rising, and the recorded ratio now reads 12 to 9
+    # rather than 13 to 7 with neither number having moved for the reason the sentences
+    # above assume.
+    #
+    # The surviving claim is untouched, and is why it was weakened to this rather than
+    # deleted: the entry is still strictly the largest. What the pair of readings adds is
+    # that the margin is a *two-sided* quantity, and eight landings of watching one side
+    # made it look like one.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 9)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

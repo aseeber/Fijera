@@ -446,7 +446,24 @@ def test_the_two_surviving_refusals_name_one_mechanism_and_it_is_not_this_submen
     #: and `Convert...` run and have no entry to name anything with; these two moved to
     #: `GenericDialog.addTextAreas`, which they reach nine statements past the Button the
     #: chooser is behind (`BatchProcessor.java:134`).
-    assert named["Macro... "] == named["Virtual Stack..."] == "GenericDialog.addTextAreas"
+    #:
+    #: **And then to `ij.macro.Interpreter` with
+    #: [#562](https://github.com/aseeber/PyFiji/issues/562)**, which built that widget too —
+    #: *the fourth name these two rows have carried in four tickets, and not one of the four
+    #: landings moved a statement of `BatchProcessor`.* The fourth is the one this submenu
+    #: has owned all along: `PROCESSING_ABSENT` has sat in `ij1/batch_processor.py` since
+    #: #340 naming the macro engine, and the only thing that changed is that a click can now
+    #: get to it — through `addButtons` (`:135`), whose *Test* button starts a thread that
+    #: runs the batch.
+    #:
+    #: So the sentence this test's name makes — *it is not this submenu's own* — is **false
+    #: for the first time since #340**, and it was false by a route nobody had a column for:
+    #: the mechanism did not move to the rows, the rows moved to a mechanism their own
+    #: module had been carrying out of reach. A refusal is only in the queue if something
+    #: can execute it.
+    assert named["Macro... "] == named["Virtual Stack..."] == "ij.macro.Interpreter"
+    assert (executer.MECHANISM_GAPS["Macro... "]
+            is batch_processor.PROCESSING_ABSENT), "the module's own, not borrowed"
     assert not (set(RUNS) & set(executer.MECHANISM_GAPS))
     # ~~*"Three of four on one name, one on another: **two** mechanisms over four rows where
     # the ticket's title says three."*~~ —
@@ -549,12 +566,21 @@ def test_the_surviving_mechanism_has_a_site_in_ij1s_class_graph_and_the_retired_
     # `ij.io.DirectoryChooser` left and took two rows with it. Three retirements, three
     # prices, and only the third is what #150's landing rule is about.
     #
-    # The surviving name is `GenericDialog.addTextAreas`, which these two rows inherited
-    # rather than declared — so this assertion now reads the property against an entry two
-    # *other* rows (`Convolve...`, `Calibrate...`) were already paying, which is the first
-    # time this test's subject has been somebody else's name.
-    assert "GenericDialog.addTextAreas" in mechanism_reach.SITES
-    assert mechanism_reach.SITES["GenericDialog.addTextAreas"]
+    # **A fourth name retired out from under this test with
+    # [#562](https://github.com/aseeber/PyFiji/issues/562)** — `GenericDialog.addTextAreas`,
+    # which these two rows had inherited from `Convolve...` and `Calibrate...` eight tickets
+    # earlier and never declared. Four retirements, four prices, and the surviving name is
+    # at last one of this submenu's own: `ij.macro.Interpreter`, declared at
+    # [#70](https://github.com/aseeber/PyFiji/issues/70) and reached from here for the first
+    # time.
+    #
+    # Its site is `("ij.macro.Interpreter", "run")`, which is a node in a class this port
+    # has **no line of** — the opposite end of the range from
+    # `ij.gui.NonBlockingGenericDialog`'s single constructor, and the reason #290's ruling
+    # is about a node existing rather than about how much work is behind it.
+    assert "ij.macro.Interpreter" in mechanism_reach.SITES
+    assert mechanism_reach.SITES["ij.macro.Interpreter"]
+    assert "GenericDialog.addTextAreas" not in mechanism_reach.SITES
     assert "ij.io.DirectoryChooser" not in mechanism_reach.SITES
     assert "GenericDialog.addPanel" not in mechanism_reach.SITES
     assert "ij.gui.NonBlockingGenericDialog" not in mechanism_reach.SITES

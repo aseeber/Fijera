@@ -63,9 +63,17 @@ drives it and grades both cells to the byte.
 
 NOT TRANSCRIBED
 ===============
-* `GenericDialog.addTextAreas` (`:134`) — the 60-column macro editor, which is also this
-  dialog's only way to *hold* a macro. `frame_commands.py:65` declares the same call absent,
-  on `ij.plugin.frame.Recorder`'s `Edit` dialog.
+* ~~`GenericDialog.addTextAreas` (`:134`)~~ — **built by
+  [#562](https://github.com/aseeber/PyFiji/issues/562)**, so this dialog holds its macro and
+  `:134` is no longer where a click stops. `frame_commands.py:65` declared the same call
+  absent and is retired with it.
+* `addButtons` (`:135`, `:293-307`) — **where both rows stop now**, and the reason is the
+  *Test* button rather than the panel: `generic_dialog.new_button` will not build a button
+  whose listener has no door, and `:379-382`'s listener starts a thread that runs
+  `process`, which is `PROCESSING_ABSENT`. So the obstacle is `ij.macro.Interpreter` one
+  frame down, and `MENU_GAPS` names it. `Open...` and `Save...` beside it *do* have doors
+  (`IJ.openAsString`, `IJ.saveString`) and are built in `open`/`save` below; the panel
+  cannot be assembled around two of three.
 * `BatchProcessor.actionPerformed` (`:369-387`) and the `ij.io.DirectoryChooser` behind its
   first two arms — the mechanism both rows wait on.
   ~~*"`GenericDialog.addPanel` (`:282`, `:291`, `:306`) — three panels, two of folder fields
@@ -74,9 +82,12 @@ NOT TRANSCRIBED
   three buttons are the same shape and two of them are *not* the chooser —
   `open()`/`save()` at `:389-412` are an `ij.io.OpenDialog` and an `IJ.saveString`, which
   would be the next absence if the first two were ever built.
-* `GenericDialog.setOKLabel` (`:136`) — the `Process` button.
-* `GenericDialog.getNextText` (`:146`) and `getTextArea1` (`:117`) — the two readers that take
-  the macro back out, neither of which can exist before the text area does.
+* ~~`GenericDialog.setOKLabel` (`:136`) — the `Process` button.~~ — built by
+  [#561](https://github.com/aseeber/PyFiji/issues/561), one statement below the wall.
+* ~~`GenericDialog.getNextText` (`:146`) and `getTextArea1` (`:117`)~~ — both built by
+  #562 with the widget they read. `:117` is `itemStateChanged`'s, which is still
+  unreachable for its own reason: the listener is registered at `:137-141`, two statements
+  past `addButtons`.
 * `IJ.getScreenSize` (`:133`) — the read that chooses ten rows of text area or fifteen.
   `ij1/plot_window.py` declares the same absence.
 * `IJ.saveString` (`:119`) — the write-back of the macro to `BatchMacro.ijm`.
@@ -184,12 +195,21 @@ TEXT_AREA_COLUMNS = 60
 INPUT_FOLDER_TITLE = "Input Folder"
 OUTPUT_FOLDER_TITLE = "Output Folder"
 
-#: `run`'s tail, `:105-120` — the batch itself. **Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name**: no click reaches it, because `show_dialog` refuses
-#: fifteen statements earlier, and a second name in the queue with no row behind it is dead
-#: vocabulary. `batch_converter.CONVERSION_ABSENT`'s rule, and this is its sibling: there the
-#: loop's absence is `IJ.saveAs`, here it is the macro interpreter, which is why the two are
-#: separate sentences rather than one shared one.
+#: `run`'s tail, `:105-120` — the batch itself, and **the `MENU_GAPS` entry for both rows as
+#: of [#562](https://github.com/aseeber/PyFiji/issues/562).**
+#:
+#: ~~*"Not a `MENU_GAPS` entry and therefore not a `command_survey.MECHANISM_NAMES` name: no
+#: click reaches it, because `show_dialog` refuses fifteen statements earlier, and a second
+#: name in the queue with no row behind it is dead vocabulary."*~~ — that was true and the
+#: distance it measured was the wrong one. A click reaches it **through the dialog**, not
+#: past it: `addButtons` (`:135`) binds a *Test* button whose listener is a thread that runs
+#: `process`, so the sentence fifteen statements below the wall is also the sentence one
+#: statement above it. Both readings are of the same `_refuse_processing`, and what changed
+#: is that something can now get to the first one.
+#:
+#: **So this is the one refusal in the submenu that did not move when its wall fell** —
+#: `batch_converter.CONVERSION_ABSENT` is the sibling and names `IJ.saveAs` where this names
+#: the interpreter, and the pair is why they are two sentences and not one.
 PROCESSING_ABSENT = (
     "ij.macro.Interpreter, the macro engine processFolder:188-236 and "
     "processVirtualStack:150-186 run over each image -- ij1/macro.py is ij.Macro and carries "
@@ -358,12 +378,15 @@ class BatchProcessor:
             addButtons(gd);
             gd.setOKLabel("Process");
 
-        ~~*"`validateFormat` is transcribed above and runs; the next statement is the
-        refusal"*~~ — **eight statements run now and the ninth refuses**, which is
-        [#561](https://github.com/aseeber/PyFiji/issues/561)'s re-file: the dialog, both
-        panels, the two `addChoice`s and the folder arm's `addStringField` are all built, and
-        `:134`'s `gd.addTextAreas` is where a click stops. The five calls that sentence
-        recorded as *"written rather than built"* are written here.
+        ~~*"eight statements run now and the ninth refuses … `:134`'s `gd.addTextAreas`
+        is where a click stops"*~~ — **nine run and the tenth refuses**, as of
+        [#562](https://github.com/aseeber/PyFiji/issues/562). The text area is built and
+        `addButtons` (`:135`) is where a click stops, for a reason that is not a widget at
+        all: one of its three buttons has no listener to bind. This is the **third**
+        consecutive ticket to move this method's wall down by one or two statements and the
+        third different kind of obstacle behind it — a panel (#553), a widget (#562's
+        half), and now a *binding* whose door is fifteen statements lower in the same class.
+        A wall that moves every ticket is a wall measured from the wrong side.
 
         **`:131`'s `addStringField` is the one statement of this method the two rows take
         differently**, and it is below the panels rather than inside them — which is why the
@@ -390,6 +413,7 @@ class BatchProcessor:
         # arm of `:134`'s ternary every display wider than 600 px takes.
         gd.add_text_areas(self.macro, None,                   # :134
                           TEXT_AREA_ROWS, TEXT_AREA_COLUMNS)
+        self.add_buttons(gd)                                  # :135 — the refusal
 
     def add_panels(self, gd):
         """addPanels(GenericDialog), BatchProcessor.java:273-292 — **built, and conditional.**
@@ -443,6 +467,45 @@ class BatchProcessor:
         self.output_field = generic_dialog.new_text_field(    # :289
             self.output_dir, FOLDER_FIELD_COLUMNS)
         return self.output_field
+
+    #: `:296`, `:299`, `:302` — the three button labels `addButtons` builds, and the three
+    #: words `actionPerformed:379-386` dispatches on. `OPEN_LABEL` and `SAVE_LABEL` are
+    #: `Convolver`'s and `Calibrator`'s strings again; `TEST_LABEL` is this class's own.
+    TEST_LABEL = "Test"
+
+    def add_buttons(self, gd):
+        """addButtons(GenericDialog), BatchProcessor.java:293-307 — **a refusal, not a stub.**
+
+            Panel p = new Panel();
+            p.setLayout(new FlowLayout(FlowLayout.CENTER, 5, 0));
+            test = new Button("Test");   test.addActionListener(this);   p.add(test);
+            open = new Button("Open..."); open.addActionListener(this);  p.add(open);
+            save = new Button("Save..."); save.addActionListener(this);  p.add(save);
+            gd.addPanel(p);
+
+        **Fifteen statements and the panel is not what is missing**, which is this module's
+        third reading of that and the first where the missing thing is one *third* of a
+        widget: `add_panels` above builds two panels of exactly this shape, and the two
+        buttons `:299-304` adds have doors — `open()` is `IJ.openAsString` and `save()` is
+        `IJ.saveString`, both below. The *Test* button does not. `:379-382` is
+
+            thread = new Thread(this, "BatchTest");
+            thread.setPriority(...);
+            thread.start();
+
+        which re-enters `run` and therefore `process`, so its listener's whole body is
+        `PROCESSING_ABSENT`. `generic_dialog.new_button` refuses to build a button without an
+        action and `Cell.action`'s docstring is the rule — *"a Button cell whose `action` is
+        `None` draws and does nothing when clicked, which is a worse answer than a refusal
+        under ADR 0018 §2"* — so a panel of three cannot be assembled around two.
+
+        **The thread itself is a second absence and a smaller one.** ij1 runs the test on a
+        background thread at two priorities below the caller's so the dialog stays live while
+        a folder is processed; PyFiji's `ui/command_thread.py` has the marshalling for that
+        and nothing has asked it for a *preview* thread. Named here rather than in the
+        sentence because a thread around a refusal is still a refusal.
+        """
+        _refuse_processing()                                  # :296-298 -> :379-382 -> :105
 
     def action_performed(self, which):
         """actionPerformed(ActionEvent), BatchProcessor.java:369-387 — **the two folder arms.**
@@ -536,13 +599,19 @@ class BatchProcessor:
 #: `batch03` has one and `batch04` has none, and the key `executer.COMMANDS` holds is ij1's
 #: own spelling.
 #:
-#: ~~*"The values are indirected through `NOT_TRANSCRIBED_SENTENCES` so the two doors and the
-#: two rows cannot drift"*~~ — the two values are now the **same object**, and it is
-#: `GenericDialog`'s own rather than this module's, so there is nothing left to drift: the
-#: widget raises and `show_dialog` does not catch it. `ij1/calibrator.py` is the precedent
-#: (*"the identity a helper buys, bought for free"*), and
-#: `tests/test_analyze_rows.py` is where it is asserted for that row.
+#: ~~*"the two values are now the **same object**, and it is `GenericDialog`'s own rather
+#: than this module's"*~~ — the object came home with
+#: [#562](https://github.com/aseeber/PyFiji/issues/562). It is `PROCESSING_ABSENT`, declared
+#: two hundred lines up for a method no click could reach, and the two rows now reach it
+#: **through** `add_buttons` rather than past it.
+#:
+#: **So the submenu's vocabulary has gone three names, two, one, zero and back to a name it
+#: already owned.** #561's write-up read the fall to zero as *the submenu that converged on
+#: a mechanism of its own has left it entirely*; what the next ticket found is that it had
+#: converged on a mechanism of its own all along and the queue could not see it, because the
+#: sentence sat on a tail no walk could get to. A refusal is only in the queue if something
+#: can execute it.
 MENU_GAPS = {
-    "Macro... ": GenericDialog.TEXT_AREAS_ABSENT,             # IJ_Props.txt batch03
-    "Virtual Stack...": GenericDialog.TEXT_AREAS_ABSENT,      # batch04
+    "Macro... ": PROCESSING_ABSENT,                           # IJ_Props.txt batch03
+    "Virtual Stack...": PROCESSING_ABSENT,                    # batch04
 }

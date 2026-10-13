@@ -48,7 +48,7 @@ from two to three (`addCheckboxGroup`) and one to two (`addPanel`).
 | row | the mechanism in #301 | where it is now |
 | --- | --- | --- |
 | `Analyze Particles...` | `GenericDialog.addCheckboxGroup` | built (#378); the row is **an unbuilt arm** (#502) |
-| `Calibrate...` | `GenericDialog.addTextAreas` | unchanged — the one of the four still in the queue on its own name |
+| `Calibrate...` | ~~`GenericDialog.addTextAreas`~~ | **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562); what is left is `ImagePlus.setGlobalCalibration` on a *ticked* Global checkbox, which ADR 0007 §7 owns and no macro reaches — `text-area-rows.md` §3 |
 | `Set Scale...` | `GenericDialog.addPanel` | built ([#553](https://github.com/aseeber/PyFiji/issues/553)); the row **runs** |
 | `Distribution...` | `ij.gui.HistogramWindow` | unchanged |
 

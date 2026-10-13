@@ -197,7 +197,14 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # **already had two of its own**. So the total fell by one while a surviving entry
     # doubled, and the two memberships this test owns have still not moved once. Seven
     # landings, seven different arrangements, one unmoved claim.
-    assert len(names) == 27
+    # **26 since [#562](https://github.com/aseeber/PyFiji/issues/562)** retired
+    # `GenericDialog.addTextAreas` by building it — an eighth consecutive landing, and the
+    # eighth is the entry above happening **to the entry above**: the two labels #561 left
+    # under a name that already had two of its own have moved again, onto
+    # `ij.macro.Interpreter`, which already had seven. So a surviving entry has now doubled
+    # once and grown by two again, two tickets running, and the two memberships this test
+    # owns have still not moved. Eight landings, eight arrangements, one unmoved claim.
+    assert len(names) == 26
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

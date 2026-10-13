@@ -880,7 +880,17 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # the same rows twice running, and each correction moves the wall by exactly the
     # statement the previous one was wrong about. Still none of them this row's, for the
     # fifteenth time.
-    assert len(cs.MECHANISM_NAMES) == 27
+    # **26 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, the tenth entry and
+    # the second consecutive **two-of-four**: `GenericDialog.addTextAreas` paid in full with
+    # two labels leaving and two re-filing onto `ij.macro.Interpreter`. The little table now
+    # reads none, two-of-two, one-of-one, one-of-one, three-of-five, one-of-one, two-of-two,
+    # one-of-four, two-of-four, two-of-four — and the last **three** entries are the same
+    # two rows, re-filed three times without moving a statement. So the shape the entry
+    # above found (*a name can be wrong about the same rows twice running*) is not a bound
+    # either: it can be wrong three times, and each correction still moves the wall by
+    # exactly the statement the previous one was wrong about. Still none of them this row's,
+    # for the sixteenth time.
+    assert len(cs.MECHANISM_NAMES) == 26
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

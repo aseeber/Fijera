@@ -107,50 +107,77 @@ account; the `decode` group drove the real chain rather than reading it.
 ij1**. Transcribed as a field for that reason and asserted dead by
 `tests/test_convolver.py`.
 
-WHAT THE ROW WAITS ON
-=====================
+WHAT THE ROW WAITED ON, AND WHAT PAID IT
+========================================
 
-`showDialog:81` is `gd.addTextAreas(kernelText, null, 10, 30)`, and `generic_dialog`'s
-`add_text_areas` is a **named absence**: `java.awt.TextArea` is in no row of
-`docs/wayfinder/awt-peer-metrics.tsv` and `arrange_grid` has no cell kind for the container
-it sits in. So `Convolve...` is a `NeedsMechanism` row on `GenericDialog.addTextAreas`, and
-it is the **second** label on that mechanism — `Analyze ▸ Calibrate...` was the first and
-only one until this ticket. Everything under the dialog is built and measured; the click
-stops at the widget and says which one.
+~~*"`showDialog:81` is `gd.addTextAreas(kernelText, null, 10, 30)` … `java.awt.TextArea` is
+in no row of `docs/wayfinder/awt-peer-metrics.tsv` and `arrange_grid` has no cell kind for
+the container it sits in."*~~ — **both halves were already false when they were last
+re-read**, and that is the stalest sentence this landing found: #545 measured the peer into
+`awt-peer-metrics.tsv:242-276` and gave `Cell` its `TextArea` arm, and
+`generic_dialog.TEXT_AREAS_ABSENT` and `ij1/calibrator.py` were both rewritten to say so.
+This module's docstring was not, so a reader of **the row's own file** was told the
+obstacle was a measurement nobody had taken, seventeen tickets after it was taken. A
+refusal sentence and the prose around it are two things and only one of them is swept.
 
-Three earlier calls in `showDialog` could have been the refusal and are not, which is why
-the mechanism is named by driving rather than by reading: `GUI.newNonBlockingDialog` (`:76`)
-takes its `else` arm on this desktop and hands back a plain `GenericDialog`
+`Convolve...` **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562).
+`addTextAreas` is built, and so are the two buttons beside it — which is the finding, not a
+coincidence of scheduling: `TEXT_AREAS_ABSENT`'s last clause said *building them would move
+no row* because both its labels stop two statements later at `makeButtonPanel`, and that is
+a statement about where a **ticket** stops rather than about the mechanism.
+
+The dialog's **picture** is a declared divergence and #502 is the ruling that makes the row
+green anyway: every cell in `command-effects.tsv` was taken under macro options, where
+`showDialog` is `dispose(); return;` and nothing is laid out. A *click* reaches
+`arrange_grid`'s column-growth raise, because every row of this dialog spans both columns —
+the message, the text-area panel, the button panel and the two checkboxes — so no
+single-column cell sizes a column and the first spanning cell overflows a grid of zero
+width. `docs/wayfinder/column-growth-rows.md` is where that wall is read.
+
+Three earlier calls in `showDialog` could have been the refusal and were not, which is why
+the mechanism was named by driving rather than by reading: `GUI.newNonBlockingDialog`
+(`:76`) takes its `else` arm on this desktop and hands back a plain `GenericDialog`
 (`gui.new_non_blocking_dialog`), `setInsets` and `addMessage` are built, and
 `makeButtonPanel` (`:83`) is behind `!GraphicsEnvironment.isHeadless()`.
 
 WHAT IS NOT HERE
 ================
 
-`save()` (`:373-399`), `open()` (`:401-440`), `makeButtonPanel` (`:181-191`) and
+~~*"`save()` (`:373-399`), `open()` (`:401-440`), `makeButtonPanel` (`:181-191`) and
 `actionPerformed` (`:452-459`) are the Open.../Save... buttons, reachable by a pointer and by
-nothing else. They raise by name below. `showProgress` and `setNPasses` are transcribed
+nothing else. They raise by name below."*~~ — **all four are built as of
+[#562](https://github.com/aseeber/PyFiji/issues/562)**, which is the ticket that paid
+`GenericDialog.addTextAreas` and found that the widget and the buttons beside it were one
+piece of work and not two. `showProgress` and `setNPasses` are transcribed
 because `nPasses` and `pass` decide what fraction `IJ.showProgress` is handed, and the escape
 arm at `:264-271` is a condition no headless oracle can reach — `filters_reference.js`'s
 finding about `gd.wasCanceled()`, one class over.
+
+What is left: `Recorder.disablePathRecording()` (`:454`), a suppression of a recording this
+port does not make; the `selectAll()`/`select(0, 0)` pair in `save` (`:375`, `:377`), a
+selection a `Cell` cannot hold; and the dialog's **picture**, which reaches
+`arrange_grid`'s column-growth raise — see `show_dialog`.
 """
 from __future__ import annotations
+
+import io
 
 import numpy as np
 
 from pyfiji.ij1 import (generic_dialog, gui, image_plus, image_processor, macro,
                         plugin_filter)
-#: **Bound, not narrowed.** `tests/test_refusal_hierarchy.py` keeps a closed list of the
-#: eleven modules that may define a `NotTranscribed` of their own, and the licence is for
-#: modules that *narrow the sentence* — `roi_decoder` and `roi_encoder` are the clearest
-#: pair, because reading a file PyFiji cannot represent and writing a `Roi` it cannot
-#: serialise are different problems with different fixes.
-#:
-#: This module has one refusal sentence, `BUTTONS_ABSENT`, and nothing catches it by type:
-#: `Executer.run` re-raises a shortfall by identity and a subclass is caught by the same
-#: clause. A twelfth narrowing that narrowed nothing would be one exception looking like
-#: two, which is exactly what that test exists to stop.
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.ij import d2s
+from pyfiji.ij1.open_dialog import OpenDialog
+from pyfiji.ij1.save_dialog import SaveDialog
+from pyfiji.ij1.text_reader import TextReader, default_charset
+# ~~`from pyfiji.ij1.shortfall import NotTranscribed`~~ — **this module imports no
+# shortfall as of [#562](https://github.com/aseeber/PyFiji/issues/562)**, and that is the
+# plainest statement of what the landing did: `BUTTONS_ABSENT` was its one refusal sentence
+# and four methods raised it, so removing the import is the same edit as building them.
+# The import carried a comment about `tests/test_refusal_hierarchy.py`'s closed list of the
+# eleven modules that may *narrow* `NotTranscribed`; this module never was one of the
+# eleven — it bound the base class — so the list is untouched by the removal, which is
+# worth saying because the comment made the two look related.
 
 
 #: `Convolver.java:33` — the kernel the dialog opens with, spelled exactly as ij1 spells it,
@@ -191,6 +218,13 @@ PREVIEW_LABEL = "Preview"
 #: with an error, which is why the height has to be reserved before anything is known.
 MESSAGE_TEXT = " \nKernel:"
 
+#: `:81` — `gd.addTextAreas(kernelText, null, 10, 30)`. Named rather than inlined because
+#: the pair is a row in `docs/wayfinder/awt-peer-metrics.tsv` (`:243`, `260 x 180`) and the
+#: panel around it is another (`:276`, `270 x 190`), so these two numbers are the ones a
+#: geometry assertion reads back.
+TEXT_AREA_ROWS = 10
+TEXT_AREA_COLUMNS = 30
+
 #: `setup:27`'s flags, as the sum ij1 writes. **17129567**, and it is written as the sum
 #: rather than as the number because only the sum says why the type conversions in `convolve`
 #: are dead: `CONVERT_TO_FLOAT` is in it. `PARALLELIZE_IMAGES` and `PARALLELIZE_STACKS` are
@@ -199,18 +233,51 @@ SETUP_FLAGS = (plugin_filter.DOES_ALL | plugin_filter.CONVERT_TO_FLOAT
                | plugin_filter.SUPPORTS_MASKING | plugin_filter.KEEP_PREVIEW
                | plugin_filter.FINAL_PROCESSING | plugin_filter.SNAPSHOT)
 
-#: What `save`, `open` and the panel that holds their buttons refuse with, spelled once.
-#: `tools/command_survey.py`'s `MECHANISM_NAMES` matches `ij.io.SaveDialog` on the first and
-#: `IJ.getDirectory(` on neither — the second names `ij.io.SaveDialog` too, because
-#: `OpenDialog` is built (`ij1/open_dialog.py`) and what stops `open()` is the *button* that
-#: would call it, the same `java.awt.Panel` the third names.
-BUTTONS_ABSENT = (
-    "ij.io.SaveDialog and the java.awt.Panel of two Buttons that reaches it "
-    "(Convolver.java:181-191), which makeButtonPanel builds only when "
-    "GraphicsEnvironment.isHeadless() is false (:82-83). save() writes the text area's "
-    "contents through a SaveDialog (:381) and open() reads a kernel back through "
-    "ij.plugin.TextReader (:408-409); both are reachable by a pointer on a Button and by "
-    "nothing else, so neither is on any path a click on Convolve... takes")
+# ~~`BUTTONS_ABSENT`~~ — **struck by [#562](https://github.com/aseeber/PyFiji/issues/562).**
+# It named `ij.io.SaveDialog` *and* a `java.awt.Panel` of two Buttons, and by the time it
+# was paid **neither clause was the obstacle**: #482 built `SaveDialog` eighteen rows ago
+# and #553 built `addPanel`. What was actually left when this ticket opened was the widget
+# the panel sits *beside*, which the sentence mentioned only as the thing it was not:
+#
+#     "ij.io.SaveDialog and the java.awt.Panel of two Buttons that reaches it
+#      (Convolver.java:181-191), which makeButtonPanel builds only when
+#      GraphicsEnvironment.isHeadless() is false (:82-83). save() writes the text area's
+#      contents through a SaveDialog (:381) and open() reads a kernel back through
+#      ij.plugin.TextReader (:408-409); both are reachable by a pointer on a Button and by
+#      nothing else, so neither is on any path a click on Convolve... takes"
+#
+# **Its last clause was the true one and it is why this module never went red**: neither
+# method is on the row's path, so four refusing methods sat behind a fifth refusal for 149
+# tickets and no test, no sweep and no reference could tell whether their reasons were
+# still true. That is the general shape worth keeping — **a refusal behind another refusal
+# cannot go stale loudly**, which is #557's `IJ.URL2` finding (a `NameError` under an
+# untaken branch) one level up: there the hidden thing was a defect and here it was two
+# obsolete clauses, and in both cases what hid it was that nothing could execute the line.
+
+#: `:184`, `:188` and the two words `actionPerformed:455-457` dispatches on. The labels are
+#: ij1's button text; the words are this port's substitute for `e.getSource()` and are the
+#: labels minus the ellipsis, which is `batch_converter.INPUT_WORD`'s shape.
+OPEN_LABEL = "Open..."
+SAVE_LABEL = "Save..."
+OPEN_WORD = "Open"
+SAVE_WORD = "Save"
+
+#: `:183` — `new FlowLayout(FlowLayout.CENTER, 5, 0)`, the gap seven of ij1's nine Button
+#: panels use. `panel_size` puts it at both ends as well as between.
+PANEL_HGAP = 5
+
+#: `:402` and `:381` — the two file dialogs' arguments, spelled as ij1 spells them.
+#:
+#: **`SAVE_TITLE` is shared with `Calibrator.save:408` character for character** and the two
+#: classes mean different files by it, which is ij1's, not a copy error here: a `SaveDialog`
+#: title is also a macro key (`Macro.trimKey` cuts at the first space and lower-cases, so
+#: both look up `save`), so a macro that saves a kernel and a macro that saves a calibration
+#: address the same key. Declared rather than inlined so `tests/test_convolver.py` can hold
+#: the two spellings against each other.
+OPEN_TITLE = "Open Kernel..."
+SAVE_TITLE = "Save as Text..."
+SAVE_DEFAULT_NAME = "kernel"
+SAVE_EXTENSION = ".txt"
 
 
 def get_scale(kernel) -> float:
@@ -281,6 +348,14 @@ class Convolver:
         self.canceled = False                                # :19
         self.kernel = None                                   # :20
         self.is_line_roi = False                             # :21
+        #: `:22`'s `private Button open, save` — the two `Cell`s `make_button_panel`
+        #: builds, assigned into this object by their own constructors exactly as ij1's
+        #: `:184`/`:188` do. Nothing here reads them: the dispatch is a closure per button
+        #: rather than `actionPerformed`'s `e.getSource()` comparison, so these exist to
+        #: say that ij1 keeps a handle rather than to be tested against —
+        #: `scale_dialog.SetScaleDialog.unscale_button`'s arrangement.
+        self.open_button = None                              # :22
+        self.save_button = None                              # :22
         self.gd = None                                       # :23
         self.message_label = None                            # :24
         self.normalize = True                                # :25
@@ -394,7 +469,8 @@ class Convolver:
         gd.add_message(MESSAGE_TEXT)                         # :78
         self.message_label = gd.get_message()                # :79
         gd.set_insets(5, 20, 0)                              # :80
-        gd.add_text_areas(self.kernel_text, None, 10, 30)    # :81 — the refusal
+        gd.add_text_areas(self.kernel_text, None,            # :81
+                          TEXT_AREA_ROWS, TEXT_AREA_COLUMNS)
         if not _is_headless():                               # :82
             gd.add_panel(self.make_button_panel(gd))         # :83
         gd.add_checkbox(NORMALIZE_LABEL, self.normalize_flag)                  # :84
@@ -415,7 +491,11 @@ class Convolver:
         **Called once on every macro-driven click, by `dispose()`.** Not by `showDialog`,
         which under macro options does nothing but dispose — `GenericDialog.dispose:1948`
         calls `finalizeRecording:1573`, which calls the first listener. The module docstring
-        has the chain; `decode_from_options` below is this method without the widgets.
+        has the chain, and it is **reachable now**: `get_next_text` arrived with
+        [#562](https://github.com/aseeber/PyFiji/issues/562), so this method reads the two
+        widgets ij1 reads instead of being routed around. ~~*`decode_from_options` below is
+        this method without the widgets*~~ — that method is gone; see the comment where it
+        was.
 
         Its return value is a veto and the two arms are not symmetric: a decoded kernel
         returns true, and a broken one returns `!gd.isPreviewActive()` — so a bad kernel
@@ -434,33 +514,30 @@ class Convolver:
             return True                                      # :106
         return not gd.is_preview_active()                    # :108
 
-    def decode_from_options(self, options):
-        """`dialogItemChanged`'s two reads, taken straight from a macro options string.
-
-        **Not a method of ij1.** It exists because the widgets between the options string and
-        `decodeKernel` are the thing this row is waiting on: `get_next_text` lives on the text
-        area `add_text_areas` refuses to build, so there is no `GenericDialog` here to ask.
-        What it does is exactly what `GenericDialog`'s two macro branches do —
-
-            getNextText    :1481-1482   `Macro.getValue(macroOptions, "text1", text)`
-            getNextBoolean :1347-1351   `isMatch(macroOptions, Macro.trimKey(label) + " ")`
-
-        — so the decoders below are driven by the same string ij1's are, and
-        `docs/wayfinder/convolver-reference.tsv`'s `decode` group grades this against a run
-        that went through the real widgets. Returns `(ok, error message or None)`.
-
-        The default `getNextText` falls back to is the **text area's own contents**, which at
-        this point is `self.kernel_text` — so an options string naming no `text1` decodes the
-        default kernel, and that is the zero-sum one.
-        """
-        self.kernel_text = macro.get_value(options, "text1", self.kernel_text)
-        key = macro.trim_key(NORMALIZE_LABEL)
-        self.normalize_flag = generic_dialog.is_match(options, key + " ")
-        self.normalize = self.normalize_flag
-        ok = self.decode_kernel(self.kernel_text)
-        self.kernel_error = not ok
-        self.dialog_item_changed_called = True
-        return ok, self._error
+    # ~~`decode_from_options(options)`~~ — **deleted by
+    # [#562](https://github.com/aseeber/PyFiji/issues/562), and it is the only method this
+    # port has ever deleted for being *paid* rather than for being wrong.** It was not an
+    # ij1 method. It existed because `dialog_item_changed`'s first statement is
+    # `gd.getNextText()` and there was no text area to read, so it re-implemented
+    # `GenericDialog`'s two macro branches inline:
+    #
+    #     self.kernel_text = macro.get_value(options, "text1", self.kernel_text)
+    #     key = macro.trim_key(NORMALIZE_LABEL)
+    #     self.normalize_flag = generic_dialog.is_match(options, key + " ")
+    #
+    # **What makes it worth a tombstone is that it could be written at all**, and that is a
+    # property of `getNextText` and of no other reader: its macro key is the **literal**
+    # `"text1"` (`GenericDialog.java:1482`) where every other `getNext*` looks the key up in
+    # the dialog's own label table. A stand-in for `getNextString` would have had to
+    # reproduce `_save_label`'s trimming and its `_0` uniquifier — that is, to reproduce the
+    # dialog — so the one reader a row could be routed around is the one this row needed.
+    #
+    # Its two callers now drive the real chain instead, which is strictly more evidence
+    # than they had: `tools/convolver_survey.py`'s `decode` group builds a `GenericDialog`
+    # and calls `show_dialog()`, so the listener is reached the way ij1 reaches it — through
+    # `dispose()` and `finalizeRecording` — rather than by hand. The group's own docstring
+    # used to say *"the survey calls `dialog_item_changed` itself — which is an assertion
+    # about the decoder and not about the click"*, and that caveat is retired with it.
 
     def run(self, plane, *, roi=None, mask=None, snapshot=None):
         """`run(ImageProcessor)`, Convolver.java:63-68 — six lines and three of them guards.
@@ -752,8 +829,12 @@ class Convolver:
         On success it **rewrites the text area** with the kernel laid out in rows (`:162-172`),
         which is ij1 normalising the macro's spelling into the newline decoder's — the same
         job `GenericDialog.getNextText`'s `Convolve...` special case does from the other end.
-        `gd.getTextArea1().setText(...)` at `:172` is on the widget this row waits for;
-        `kernel_text` is updated at `:171` and that assignment is here.
+        ~~*"`gd.getTextArea1().setText(...)` at `:172` is on the widget this row waits for"*~~
+        — it is built as of #562, and with it **this method has an unguarded `self.gd`**,
+        exactly as ij1 has an unguarded `gd`: a `Convolver` whose `showDialog` never ran
+        raises here rather than quietly skipping the rewrite. That is what retired
+        `decode_from_options`, which existed only so that something with no dialog could
+        reach these two statements.
         """
         values = _split(text)                                # :153
         n = len(values)                                      # :154
@@ -773,6 +854,7 @@ class Convolver:
                     i += 1
                 lines.append(" ".join(row))
             self.kernel_text = "\n".join(lines) + "\n"       # :171
+            self.gd.get_text_area1().text = self.kernel_text  # :172
             return True                                      # :173
         self._error = ("Kernel must be square with odd width. "                 # :175
                        f"This one is {self.kw}x{self.kh}.")
@@ -805,47 +887,225 @@ class Convolver:
 
     # ------------------------------------------------------------- the two buttons
     #
-    # Four methods whose every path raises, so none of them carries `silent_arms`' inline
-    # marker: `generic_dialog.add_text_areas`'s heading is the idiom and its reason is
-    # exact — *"inside a scope where every path raises there is no second arm to name, so
-    # `tools/silent_arms.py`'s own idiom would be the wrong marker here."* The four were
-    # measured as the first members of a population #195 had found empty; the finding was
-    # the marker's, not the code's, and the precedent above is what it points at.
+    # ~~*"Four methods whose every path raises, so none of them carries `silent_arms`'
+    # inline marker"*~~ — **all four are built as of
+    # [#562](https://github.com/aseeber/PyFiji/issues/562)**, and the population that
+    # comment put them in (#195's empty one: methods whose every path raises) has lost its
+    # first four members by being paid rather than by being re-worded. What put them there
+    # was never this class — `BUTTONS_ABSENT` named `ij.io.SaveDialog`, which #482 built
+    # eighteen rows ago, and a `java.awt.Panel` of Buttons, which #553 made placeable and
+    # #561 gave a listener seam. The one thing left was the widget the panel sits beside.
     def make_button_panel(self, gd):
-        """`makeButtonPanel(GenericDialog)`, Convolver.java:181-191 — **a refusal, not a stub.**
+        """`makeButtonPanel(GenericDialog)`, Convolver.java:181-191 — **built since #562.**
 
-        What is missing is not this method — it is two `java.awt.Button`s in a `Panel` under a
-        `FlowLayout`, and `gd.addPanel`, which is one of `generic_dialog`'s own declared
-        absences. The call site at `:82-83` is behind `!GraphicsEnvironment.isHeadless()`, and
-        `:81` raises one line earlier, so nothing on the row's path arrives here at all.
+            Panel buttons = new Panel();
+            buttons.setLayout(new FlowLayout(FlowLayout.CENTER, 5, 0));
+            open = new Button("Open...");
+            open.addActionListener(this);
+            buttons.add(open);
+            save = new Button("Save...");
+            save.addActionListener(this);
+            buttons.add(save);
+            return buttons;
+
+        Nine statements and the same shape as `Calibrator.makeButtonPanel:123-133`, which is
+        this method character for character with a different javadoc — the two classes are
+        the one *pair* of `addPanel` callers in ij1 whose panels are identical.
+
+        **ij1's own javadoc on this method is wrong**: *"Creates a panel containing
+        `Save...`, `Save...` and `Preview` buttons"*. Three buttons, one of them named
+        twice, and the method builds two with neither name. Recorded because a transcription
+        that trusted the comment over the body would have produced a third button.
+
+        `FlowLayout(CENTER, 5, 0)` is the gap seven of ij1's nine Button panels use, and
+        `panel_size` puts it at both ends as well as between — so this panel is fifteen
+        pixels wider than its two buttons.
+
+        **The call site is behind `!GraphicsEnvironment.isHeadless()`** (`:82-83`), which is
+        the one guard in this class that decides whether a widget exists at all;
+        `_is_headless` is where that is read and `show_dialog` is where it is taken.
         """
-        raise NotTranscribed(f"PyFiji has no {BUTTONS_ABSENT}")
+        return generic_dialog.new_panel(                      # :182-183, :186, :190
+            [self._open_cell(), self._save_cell()],
+            align=generic_dialog.CENTER, hgap=PANEL_HGAP, vgap=0)
+
+    def _open_cell(self):
+        """`:184-185` — the button and its listener, which ij1 writes as two statements.
+
+        Separate from `make_button_panel` for `scale_dialog.ScaleDialog._unscale_cell`'s
+        reason: `generic_dialog.new_button` will not build a button without an action, so the
+        assignment into the field and the binding cannot come apart even by accident.
+
+        The binding is a closure over **which** button this is, where ij1 has one listener
+        and a `source==open` test at `:457`. `new_button`'s docstring is the ruling.
+        """
+        self.open_button = generic_dialog.new_button(         # :184-185
+            OPEN_LABEL, lambda: self.action_performed(OPEN_WORD))         # :457
+        return self.open_button
+
+    def _save_cell(self):
+        """`:188-189` — the second button, the second listener. See `_open_cell`."""
+        self.save_button = generic_dialog.new_button(         # :188-189
+            SAVE_LABEL, lambda: self.action_performed(SAVE_WORD))         # :455
+        return self.save_button
 
     def save(self):
-        """`save()`, Convolver.java:373-399 — **a refusal, not a stub**, and `ij.io.SaveDialog`
-        is why. Reached only from `actionPerformed:455-456`, which is a pointer on a Button."""
-        raise NotTranscribed(f"PyFiji has no {BUTTONS_ABSENT}")
+        """`save()`, Convolver.java:373-399 — **built since #562.**
+
+            TextArea ta1 = gd.getTextArea1();
+            ta1.selectAll();
+            String text = ta1.getText();
+            ta1.select(0, 0);
+            if (text==null || text.length()==0) return;
+            text += "\n";
+            SaveDialog sd = new SaveDialog("Save as Text...", "kernel", ".txt");
+            String name = sd.getFileName();
+            if (name == null) return;
+            String directory = sd.getDirectory();
+            ... new PrintWriter(new BufferedOutputStream(new FileOutputStream(...))) ...
+            IJ.wait(250);  // give system time to redraw ImageJ window
+            pw.print(text);
+            pw.close();
+
+        **`selectAll()` then `select(0, 0)` is a flash and not a no-op**, and it is the one
+        pair of statements here that PyFiji cannot reproduce: a `Cell` carries text and no
+        selection, so the kernel is briefly highlighted in ij1 and is not here. Named rather
+        than skipped silently because the sequence reads like dead code and is not —
+        `Calibrator.save:401-406` writes the same four statements twice, once per column.
+
+        **The trailing newline is appended to the file and not to the widget** (`:380`), so
+        a kernel saved and re-opened comes back through `decodeKernel`'s newline arm whatever
+        the widget held. That is the same normalisation `getNextText`'s `Convolve...` special
+        case (`:1496-1498`) performs on a *recorded* kernel, from the other end.
+
+        **The order of the two `SaveDialog` reads is ij1's and it matters under a macro**:
+        `getFileName()` is called first and the `null` check is on it, so a cancelled dialog
+        returns before `getDirectory()` is ever asked.
+
+        `IJ.wait(250)` is transcribed. Its comment says *"give system time to redraw the
+        ImageJ window"* and it is a quarter of a second of real sleep before every kernel is
+        written; it is ij1's, it is observable as latency, and `tests/test_convolver.py`
+        pays it.
+
+        `catch (IOException e) { IJ.error("" + e); return; }` wraps the **stream
+        construction only** (`:386-396`) — a write that fails after the stream opened is not
+        caught on either side.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        ta1 = self.gd.get_text_area1()                        # :374
+        # `:375` and `:377` — `selectAll()` and `select(0, 0)`. See the docstring.
+        text = ta1.text                                       # :376
+        if text is None or len(text) == 0:                    # :378
+            return                                            # :379
+        text += "\n"                                          # :380
+        sd = SaveDialog(SAVE_TITLE, SAVE_DEFAULT_NAME, SAVE_EXTENSION)    # :381
+        name = sd.get_file_name()                             # :382
+        if name is None:                                      # :383
+            return                                            # :384
+        directory = sd.get_directory()                        # :385
+        try:
+            stream = io.open(directory + name, "w",           # :387-389
+                             encoding=default_charset(), newline="")
+        except OSError as exc:                                # :392
+            IJ.error("" + str(exc))                           # :393
+            return                                            # :394
+        IJ.wait(250)                                          # :396
+        with stream:
+            stream.write(text)                                # :397
+        # `:398`'s `pw.close()` is the `with` above.
 
     def open(self):
-        """`open()`, Convolver.java:401-440 — **a refusal, not a stub.**
+        """`open()`, Convolver.java:401-440 — **built since #562.**
 
-        `ij.io.OpenDialog` is built (`ij1/open_dialog.py`) and `ij.plugin.TextReader` would be
-        the next thing needed; what stops this is neither, it is the Button at `:184` that is
-        the method's only caller. `BUTTONS_ABSENT` names the one mechanism for all three, so
-        `test_the_patterns_are_disjoint_over_every_live_refusal`'s one-name-per-refusal rule
-        holds over a method that would otherwise have two.
+            OpenDialog od = new OpenDialog("Open Kernel...", "");
+            ... if (name==null) return; ...
+            ImageProcessor ip = new TextReader().open(directory + name);
+            if (ip==null) return;
+            if ((width&1)!=1 || (height&1)!=1) { IJ.error("Convolver", ...); return; }
+            ... two passes over the pixels ...
+            gd.getTextArea1().setText(new String(sb));
+
+        **Two passes over the same pixels and the first one decides the formatting of the
+        second** (`:418-425`, `:426-436`): if every value is an integer the whole kernel is
+        written with `IJ.d2s(v, 0)` and otherwise every value is written with Java's
+        `""+float`. So one non-integer coefficient anywhere changes the spelling of all of
+        them, and a 3x3 of `1 2 1 …` read from a file comes back `1 2 1` where the same
+        kernel with a `0.5` in it comes back `1.0 2.0 1.0 … 0.5`.
+
+        **The odd-size check is on the file and the error message has a typo in it** —
+        *"Kernel must be have odd width and height"* — transcribed as ij1 spells it, because
+        `IJ.error` stores `lastErrorMessage` and a test can read it.
+
+        `TextReader.open(String)` is `text_reader.TextReader.open_path` here, and it answers
+        a 2-D array rather than an `ImageProcessor` — `ij1/text_reader.py` is where that
+        divergence is declared. `getPixelValue(x, y)` is therefore `ip[y, x]`, and the
+        `(int)v != v` test is Java's cast-to-int truncation, which `int()` matches for the
+        finite values a text file can hold.
+
+        **`OpenDialog(title, "")` and not `OpenDialog(title)`**: the empty string takes the
+        two-argument constructor's macro branch, which looks the title up as a key and then
+        falls back to `path=`. So `Open Kernel...` is a macro-addressable file dialog and
+        `ij1/open_dialog.py:281-287` is the arm.
         """
-        raise NotTranscribed(f"PyFiji has no {BUTTONS_ABSENT}")
+        from pyfiji.ij1.ij import IJ
 
-    def action_performed(self, event):
-        """`actionPerformed(ActionEvent)`, Convolver.java:452-459 — **a refusal, not a stub.**
+        od = OpenDialog(OPEN_TITLE, "")                       # :402
+        directory = od.get_directory()                        # :403
+        name = od.get_file_name()                             # :404
+        if name is None:                                      # :405
+            return                                            # :406
+        path = directory + name                               # :407
+        tr = TextReader()                                     # :408
+        ip = tr.open_path(path)                               # :409
+        if ip is None:                                        # :410
+            return                                            # :411
+        height, width = ip.shape                              # :412-413
+        if (width & 1) != 1 or (height & 1) != 1:             # :414
+            IJ.error("Convolver", "Kernel must be have odd width and height")   # :415
+            return                                            # :416
+        integers = True                                       # :419
+        for y in range(height):                               # :420
+            for x in range(width):                            # :421
+                v = float(ip[y, x])                           # :422
+                if int(v) != v:                               # :423
+                    integers = False                          # :424
+        rows = []                                             # :418, :426-436
+        for y in range(height):
+            row = []
+            for x in range(width):
+                v = float(ip[y, x])                           # :430
+                row.append(d2s(v, 0) if integers              # :432
+                           else _format_float(np.float32(v)))  # :434
+            rows.append(" ".join(row))                        # :429
+        self.gd.get_text_area1().text = "\n".join(rows)        # :435-437
 
-        `Recorder.disablePathRecording()` first, then a dispatch on which Button was pressed.
-        The recorder call is the interesting half: without it, the path the user picks in the
-        file dialog would be recorded into a macro that then could not be replayed anywhere
-        else.
+    def action_performed(self, which: str):
+        """`actionPerformed(ActionEvent)`, Convolver.java:452-459 — **built since #562.**
+
+            Object source = e.getSource();
+            Recorder.disablePathRecording();
+            if (source==save) save();
+            else if (source==open) open();
+
+        `which` is the closure's argument where ij1 reads `e.getSource()`, which is
+        `generic_dialog.new_button`'s substitution and `batch_converter.action_performed`'s
+        shape — the listener is one method here as it is there, so ij1's two-way `if` chain
+        survives rather than being dissolved into the bindings.
+
+        **`Recorder.disablePathRecording()` is the interesting statement and it is a named
+        absence**: without it, the path the user picks in the file dialog is recorded into a
+        macro that then cannot be replayed on another machine. PyFiji has no `Recorder`
+        (`ij1/recorder.py` is the module and `RECORDER_ABSENT` is its sentence), so what is
+        missing here is a *suppression* of a thing that does not happen — which is the one
+        shape of absence that cannot be observed from outside, and is why it is a comment
+        and not a raise.
         """
-        raise NotTranscribed(f"PyFiji has no {BUTTONS_ABSENT}")
+        # `:454` — `Recorder.disablePathRecording()`. See the docstring.
+        if which == SAVE_WORD:                                # :455
+            self.save()                                       # :456
+        elif which == OPEN_WORD:                              # :457
+            self.open()                                       # :458
 
     def _message(self, text: str) -> None:
         """`messageLabel.setText(...)` (`:134`, `:139`) — kept as the field the reference's
@@ -970,21 +1230,26 @@ def _current_thread():
     return threading.current_thread()
 
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which is `ij1/calibrator.py`'s shape and is
-#: required rather than chosen: `executer._register_module` claims a label once, and its
-#: docstring states the invariant — *"no module declares a label in both"*. A module whose
-#: row waits on a mechanism registers the gap and nothing else, and `register_menu_rows`
-#: answers the label with `NeedsMechanism` off `MECHANISM_GAPS` before it reaches the
-#: `NotBuilt` branch.
+#: The one row, and it **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562).
 #:
-#: The value is `generic_dialog.GenericDialog.TEXT_AREAS_ABSENT` itself rather than a copy of
-#: its words — the same borrowing `calibrator.py` does for the only other label on this
-#: mechanism, and for the same reason: the widget belongs to the dialog class, so the
-#: sentence lives there and the row and the refusal cannot drift apart.
+#: ~~*"**No `MENU_ROWS` and no `MENU_COMMAND`**, which is `ij1/calibrator.py`'s shape and is
+#: required rather than chosen … The value is `generic_dialog.GenericDialog.TEXT_AREAS_ABSENT`
+#: itself rather than a copy of its words … `Convolve...` is the **second** label here."*~~ —
+#: the borrowing was the right arrangement and it is what let the sentence be struck in one
+#: place: `MENU_GAPS` held the dialog class's own object, so retiring the widget retired the
+#: entry here with no second spelling to find.
 #:
-#: `Convolve...` is the **second** label here. `GenericDialog.addTextAreas` gated exactly one
-#: before this ticket, which made it the cheapest mechanism in the queue to mistake for an
-#: incident; read the count off `command_survey --pane mechanism` and not off this comment.
-MENU_GAPS = {
-    "Convolve...": generic_dialog.GenericDialog.TEXT_AREAS_ABSENT,   # IJ_Props.txt:323
+#: **The ordinal in that comment was the part to distrust and it said so.** *"Read the count
+#: off `command_survey --pane mechanism` and not off this comment"* — and by the time the
+#: mechanism was paid the entry held **four** labels, not two: #561 re-filed
+#: `Process ▸ Batch ▸ Macro... ` and `Virtual Stack...` onto it off `GenericDialog.addPanel`.
+#: So the comment was right about the hazard, wrote a number anyway, and the number was
+#: stale by two within eight tickets.
+#:
+#: **No `BUILT_LABELS`** — `executer.is_built`'s `built is None` fallthrough, for a module
+#: that registers one label.
+MENU_ROWS = {
+    "Convolve...": "",                             # IJ_Props.txt:323
 }
+
+MENU_COMMAND = Convolver

@@ -6,7 +6,14 @@ behind a single menu label, and **the kernel ImageJ ships in the dialog sums to 
 
 | row | tier | arg | measured arm | answer |
 | --- | --- | --- | --- | --- |
-| `Process ▸ Filters ▸ Convolve...` | specimen-dependent | `(none)` | `gd.addTextAreas(kernelText, null, 10, 30)`, `Convolver.java:81` | **refuses**, `NeedsMechanism` on `GenericDialog.addTextAreas` |
+| `Process ▸ Filters ▸ Convolve...` | specimen-dependent | `(none)` | the whole of `showDialog:70-96` | **runs**, both cells of `command-effects.tsv:325` reproduced |
+
+> **The row runs as of [#562](https://github.com/aseeber/PyFiji/issues/562)**, which built
+> `GenericDialog.addTextAreas` and the two buttons beside it. Everything below this line was
+> written while it refused, and the readings are unchanged — what moved is the verdict in the
+> table above and the four refusing methods in §5. `text-area-rows.md` is that landing's
+> account, and §2 there is why the row runs while its *picture* reaches `arrange_grid`'s
+> column-growth raise.
 
 The module is [`src/pyfiji/ij1/convolver.py`](../../src/pyfiji/ij1/convolver.py) and the tests
 are [`tests/test_convolver.py`](../../tests/test_convolver.py). The reference is
@@ -49,7 +56,8 @@ mechanism was named by driving rather than by reading the source:
 `Convolve...` is the **second** label on `GenericDialog.addTextAreas`. `Analyze ▸ Calibrate...`
 was the only one until this ticket, which made that mechanism the cheapest in the queue to
 mistake for an incident; the count is `command_survey --pane mechanism`'s and not this
-sentence's.
+sentence's — **and it was four by the time the name was paid**, which is the sentence's own
+caution arriving. #561 re-filed `Process ▸ Batch`'s two onto it eight tickets later.
 
 ## 2. The default kernel sums to zero, and that is the third answer this port has measured to the same question
 

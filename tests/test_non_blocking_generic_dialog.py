@@ -182,15 +182,23 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     assert "ij.gui.NonBlockingGenericDialog" not in names, "retired by being built"
     assert "GenericDialog.addPanel" not in names, "retired by being built at #553"
     assert "ij.io.DirectoryChooser" not in names, "retired by being built at #561"
+    assert "GenericDialog.addTextAreas" not in names, "retired by being built at #562"
     refusals = cs.live_refusals()
-    #: **Their third name in four tickets** — `ij.gui.NonBlockingGenericDialog` (#340),
+    #: **Their fifth name in five tickets** — `ij.gui.NonBlockingGenericDialog` (#340),
     #: `GenericDialog.addPanel` (#536), `ij.io.DirectoryChooser` (#553),
-    #: `GenericDialog.addTextAreas` ([#561](https://github.com/aseeber/PyFiji/issues/561)) —
-    #: and these two rows have not moved a statement for any of the first three. The fourth
-    #: moved them nine: the dialog, both panels, two `addChoice`s and the folder arm's
-    #: `addStringField` all run now, and `BatchProcessor.java:134` is the wall.
+    #: `GenericDialog.addTextAreas` (#561) and `ij.macro.Interpreter`
+    #: ([#562](https://github.com/aseeber/PyFiji/issues/562)) — and these two rows have not
+    #: moved a statement for any of the first three. The fourth moved them nine and the
+    #: fifth moved them **one**, to `:135`'s `addButtons`.
+    #:
+    #: **The fifth is the one their own module declared first.** `PROCESSING_ABSENT` has
+    #: been in `ij1/batch_processor.py` since #340, naming the macro engine, carrying the
+    #: note *"no click reaches it"* — and it was right about that until `addButtons` became
+    #: the wall. So the sequence ends where it began, and what the four wrong names have in
+    #: common is that each was a guess about which absence the row meets first while the
+    #: module's own sentence sat fifteen statements lower, out of reach of any walk.
     for label in ("Macro... ", "Virtual Stack..."):
-        assert cs.mechanism_named(refusals[label]) == "GenericDialog.addTextAreas"
+        assert cs.mechanism_named(refusals[label]) == "ij.macro.Interpreter"
     # `Fonts...` did not move: `ij.plugin.Text` is still untranscribed, so the row stops at
     # its window and never reaches `Text.java:55`'s slider.
     #
@@ -210,7 +218,17 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     # `GenericDialog.addTextAreas` and these two joined them, while `Measure...` and
     # `Convert...` left the queue by running. So retiring a name grew a surviving entry from
     # two labels to four, which is the shape `ij.io.SaveDialog`'s eighteen never had.
-    assert counts["GenericDialog.addTextAreas"] == 4
+    #
+    # **And nine with [#562](https://github.com/aseeber/PyFiji/issues/562)**, which is the
+    # same motion a second time at a different scale: that entry's four came out as two
+    # running and two joining `ij.macro.Interpreter`, which already had seven. So a
+    # surviving entry has grown on two consecutive retirements — 2 to 4, then 7 to 9 — and
+    # **both times the labels that moved were these same two rows**. A count of labels per
+    # mechanism cannot distinguish a row arriving for the first time from one arriving for
+    # the third, which is why this assertion is kept beside the by-name one above rather
+    # than instead of it.
+    assert counts["ij.macro.Interpreter"] == 9
+    assert "GenericDialog.addTextAreas" not in counts, "retired by being built at #562"
     assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"
     assert "GenericDialog.addSlider" not in counts, "retired by being built at #545"
@@ -230,11 +248,19 @@ def test_the_batch_refusals_stopped_telling_their_two_rows_apart():
     **The first label pair in this tree to converge rather than split.** What the conditional
     still decides is the dialog's *shape* — one folder row for the stack, two for the macro —
     which `tests/test_batch_rows.py` §7 asserts on the built panels instead.
+
+    **And the one object came home at
+    [#562](https://github.com/aseeber/PyFiji/issues/562)**: it was the dialog class's
+    constant and is now `batch_processor.PROCESSING_ABSENT`, this module's own. The two rows
+    stop one statement later, at `:135`'s `addButtons`, and they stop there for a reason
+    neither row chose — the *Test* button's listener runs the batch, so a panel of three
+    cannot be built around the two whose listeners have doors.
     """
     gaps = batch_processor.MENU_GAPS
     assert set(gaps) == {"Macro... ", "Virtual Stack..."}
     assert gaps["Macro... "] is gaps["Virtual Stack..."]
-    assert gaps["Macro... "] is generic_dialog.GenericDialog.TEXT_AREAS_ABSENT
+    assert gaps["Macro... "] is batch_processor.PROCESSING_ABSENT
+    assert not hasattr(generic_dialog.GenericDialog, "TEXT_AREAS_ABSENT")
     for sentence in gaps.values():
         # The disjointness rule: a refusal may not name a *second* mechanism, or
         # `mechanism_named`'s first-match-wins would file it under whichever came first.

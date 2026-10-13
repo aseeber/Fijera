@@ -819,7 +819,28 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # which the paragraph above could not distinguish from a subtraction elsewhere: the
     # leader is a property of the vocabulary, and the vocabulary can lose a member *at* the
     # leader without moving it, because two entries shared the same path to the interpreter.
-    assert "  14   GenericDialog." + "addTextAreas" in text, "the far end, still fourteen"
+    # **And [#562](https://github.com/aseeber/PyFiji/issues/562) took the other one, so the
+    # far end MOVES — 14 to 13 — for the first time in five tickets.** The two entries now
+    # tied at the leader are `an unmeasured Java2D advance` and `ij.gui.RoiProperties`, and
+    # neither is a `GenericDialog` method at all.
+    #
+    # The entry above drew the right conclusion from the wrong half of the evidence. It
+    # said the leader survived *"a subtraction that removed a line at the far end itself"*
+    # and read that as *the leader is a property of the vocabulary*; what was actually
+    # keeping it there was the **second** fourteen-hop line, and the moment that went the
+    # leader went with it. So the control it claimed to be — a subtraction at the leader
+    # that moves nothing — was really a subtraction at a *tie*, and the two are
+    # indistinguishable from one reading. This pair is the distinction: #553 removed one of
+    # two tied leaders and #562 removed the other, and only the second moved the number.
+    #
+    # Both halves of the new leader are entries nothing in this ticket touched, which is
+    # what makes the move a reading about the **vocabulary's shape** rather than about
+    # anything the port built: thirteen hops is simply the longest path left once a name is
+    # taken out of the table.
+    assert "  13   an unmeasured Java2D advance" in text, "the far end, now thirteen"
+    assert "  13   ij.gui.RoiProperties" in text, "and it is a tie, as fourteen was"
+    assert "  14   " not in text, "nothing is fourteen hops away any more"
+    assert "GenericDialog." + "addTextAreas" not in text, "retired at #562"
     assert "GenericDialog." + "addPanel" not in text, "retired at #553"
     assert "GenericDialog.addCheckboxGroup" not in text
 
