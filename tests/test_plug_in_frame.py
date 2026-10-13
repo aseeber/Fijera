@@ -574,7 +574,21 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # of a different size means a sentence was pointing at the wrong class* — is
     # satisfied, and the thing it still cannot see is how much work a correct sentence
     # was standing in front of.
-    assert per_name[MECHANISM] == 16
+    # **16 -> 13 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, the entry's
+    # eighth fall, its **largest**, and the first that is three labels off **one object**.
+    # `ij.plugin.frame.ContrastAdjuster` is `Brightness/Contrast...`, `Window/Level...` and
+    # `Color Balance...` at three arguments, and ij1 answers all three with the *same*
+    # `java.awt.Dialog` re-titled by `run(String)` (`ContrastAdjuster.java:68-75`) — so the
+    # three sentences this entry loses described three *widget sets* of one window and not
+    # three windows.
+    #
+    # #406's rule — *a fall of a different size means a sentence was pointing at the wrong
+    # class* — is satisfied and is now visibly loose in the other direction too. The three
+    # sentences pointed at the right class, and a reader of this number would have priced
+    # the fall as three window bodies where it was one. The entry's size counts **labels**;
+    # what a label costs has never been in it, and a three-for-one is the plainest case of
+    # that there can be.
+    assert per_name[MECHANISM] == 13
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -730,7 +744,30 @@ WINDOW_CLASSES = (
     # one arm of one checkbox rather than the window. A sentence can name a second thing and
     # be *mistaken* about it, and nothing in this table or in the queue could have said so
     # until somebody built the window and looked.
-    ("ij.plugin.frame." + "PlugInDialog", 4),
+    #
+    # **4 -> 1 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, and the group is
+    # now **one label over one class** — `ThresholdAdjuster`'s `Threshold...`, alone. The
+    # three that leave are `ContrastAdjuster`'s, which is the entry two paragraphs up read
+    # in reverse: the group grew by three for one object at #451 and shrinks by three for
+    # the same object now, so the *"5 labels over 3 classes"* ratio this table recorded as
+    # its ordinary shape was always one class's doing.
+    #
+    # **And `docs/wayfinder/non-image-windows.md` §1's prediction is settled from the other
+    # end.** It said *"the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1 as each
+    # window class lands, and a fall of a different size means a sentence was pointing at
+    # the wrong class"*. #547's entry under `PlugInFrame` settled the first half — the group
+    # comes off one *body* at a time and the size of the body predicts nothing. This settles
+    # the second: a fall of **three** landed and no sentence was pointing at the wrong
+    # class. All three named `ContrastAdjuster` correctly and all three left together,
+    # because they were three labels on one window and the prediction's unit is a *class*
+    # where the group's unit is a *label*. The two units coincide for every other member of
+    # this table and have never coincided for this one.
+    #
+    # #483's corrected rule predicts zero again — all three sentences enumerate scrollbars,
+    # a canvas and a worker thread — and gets three. What the enumerations were was a
+    # price: the scrollbar peer was measured at #545, the canvas is a `paintEvent`, and the
+    # worker thread is `ui/line_width_adjuster.py`'s loop with three signals instead of one.
+    ("ij.plugin.frame." + "PlugInDialog", 1),
     ("Control" + "Panel", 2),
     # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
     # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
@@ -874,12 +911,22 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # groups by one each. That is the first time either group has fallen on a commit that
     # built no window class, and the reason is the one `WINDOW_CLASSES` records: by #537 the
     # classes under this entry existed and what was left was bodies.
-    assert len(still) == 16
+    # 16 -> 13 with #554, the entry's eighth fall and the first where **three** labels
+    # leave at once. None of the three is one of the six this test is about and none is in
+    # the sibling group either: `ij.plugin.frame.ContrastAdjuster` is a `PlugInDialog`
+    # subclass of its own, so the streak the two entries above broke and restarted is
+    # untouched by the largest fall this entry has had. What that says about the six is the
+    # strongest form of the claim yet — the queue's largest entry can lose a fifth of itself
+    # on one commit without the built frame's group moving at all.
+    assert len(still) == 13
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
     assert "Channels Tool..." not in still, "#535"
     assert "Synchronize Windows" not in still, "#547"
+    assert "Brightness/Contrast..." not in still, "#554"
+    assert "Window/Level..." not in still, "#554"
+    assert "Color Balance..." not in still, "#554"
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
     # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
@@ -939,7 +986,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # 16 labels, 16 memberships -- the partition holds a fourth landing, and #547 is the
     # first to take a label out of `PlugInFrame`'s group while leaving every sibling
     # group flat, which is what a one-row ticket looks like in this table.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 16
+    # 13 labels, 13 memberships -- the partition holds a fifth landing, and #554 is the
+    # first to take **three** labels out of one group, which is the hardest case for it:
+    # a three-row class is one `MENU_ROWS` edit and three memberships, so a table keyed on
+    # classes rather than on labels would have moved by one and the partition would have
+    # gone two short without any sentence being wrong.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 13
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 3, (
         "the frame this ticket built answered six of the entry until #537, #535 and #547 "
         "built three of their contents -- #406's body said most")

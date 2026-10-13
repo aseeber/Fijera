@@ -877,14 +877,38 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # seven, and the distance has not narrowed in seven falls because every one of them
     # took a label this entry could spare: what is left is eight window classes, and
     # fifteen of the sixteen are waiting on a class rather than on a body.
-    assert by_mechanism["a non-image top-level window"] == 16
+    # **16 -> 13 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, the entry's
+    # eighth fall, its largest, and the first out of `ij.plugin.frame.PlugInDialog`'s group
+    # since #535 — 4 -> **1**, leaving `ThresholdAdjuster`'s `Threshold...` alone there.
+    # Still the largest by a distance, thirteen against `ij.macro.Interpreter`'s seven, and
+    # the sentence above about the distance not narrowing in seven falls is now wrong in
+    # the eighth: three labels went at once, because they were three rows of **one
+    # object**, which is the one shape *fifteen of the sixteen are waiting on a class* did
+    # not distinguish from fifteen different classes.
+    assert by_mechanism["a non-image top-level window"] == 13
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
     # different *kind* of entry, and the distance from first place is no longer a distance
     # between two mechanisms — it is the distance between eight absent window classes and
     # whatever is left, which is the reading the paragraphs above were converging on.
-    assert by_mechanism[ranked[1]] < by_mechanism["a non-image top-level window"] // 2
+    #
+    # **AND THE FACTOR-OF-TWO CLAIM EXPIRED AT [#554](https://github.com/aseeber/PyFiji/issues/554).**
+    # 13 against `ij.macro.Interpreter`'s 7, so `7 < 13 // 2` is false and *the largest by a
+    # distance* is no longer true at the distance this line was written to assert. Nothing
+    # moved the second place: the first place fell past it. The entry has lost nine labels
+    # across eight landings and the runner-up has not moved once, which is what a queue
+    # being *drained* looks like from the side a ratio can see — the ratio was never about
+    # the second entry and it has been reading the first one's descent since #528.
+    #
+    # Weakened rather than deleted, to the claim that survives and is still load-bearing:
+    # this entry is strictly the largest, which is what every sentence above it and
+    # `docs/wayfinder/non-image-windows.md` §1 rest on. The ratio is kept beside it as a
+    # *recorded* figure rather than a bound, because a bound that has to be loosened every
+    # few landings is a countdown and `tests/test_menu_marks.py`'s floor is the precedent
+    # for saying so out loud instead of quietly lowering it again.
+    assert by_mechanism[ranked[1]] < by_mechanism["a non-image top-level window"]
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (13, 7)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

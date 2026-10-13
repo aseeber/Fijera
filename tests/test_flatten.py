@@ -462,11 +462,18 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # five gated and three paid there, the other two becoming entries of their own and
     # landing exactly; four gated and one paid here, the other three becoming **another
     # entry's labels**, which no later commit can close from the other end.
-    assert len(live) == 60, (
+    # **60 -> 57 with [#554](https://github.com/aseeber/PyFiji/issues/554)**, the ninth
+    # arrangement and the one that is purely the *first* kind: three gated, three paid, one
+    # entry and one object. #545's bound is exact here for the reason it was not at #553 —
+    # every label on `ij.plugin.frame.ContrastAdjuster` left together, because there was
+    # only ever one window behind them. So the queue falls by three and the vocabulary by
+    # none, since `a non-image top-level window` keeps thirteen other labels.
+    assert len(live) == 57, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
-        "61 after #556's two of two; 60 after #553's one of four")
+        "61 after #556's two of two; 60 after #553's one of four; "
+        "57 after #554's three of three")
     assert len(cs.MECHANISM_NAMES) == 28, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
