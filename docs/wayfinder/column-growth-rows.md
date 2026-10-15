@@ -158,6 +158,15 @@ which is `ij1/avi_writer.py:853-861`'s shape and is required: `executer.is_built
 `True` for a one-label module without it, and the row would read as running — #141's eleven
 rows exactly.
 
+> **[#564](https://github.com/aseeber/PyFiji/issues/564) built the second of those two**, so
+> `Analyze Particles...` is `runs` and `ANALYSIS_ABSENT` is retired. It becomes the
+> **eleventh** dialog in `generic_dialog.arrange_grid`'s own list rather than leaving this
+> document: the 5×2 grid still overflows its columns, so a *click* reaches the raise and the
+> macro arm the cell was measured on returns above it. That is this document's ruling
+> applied to a row it was written about — *the growth pass is a wall in front of a click* —
+> and the first time one of these seven has moved to `runs` **while still reaching the
+> raise**. `particle-rows.md` §5 carries the three measurers' figures.
+
 **`Roi Defaults...`** ~~is the one that keeps a mechanism~~ *was* the one that kept a
 mechanism, until [#539](https://github.com/aseeber/PyFiji/issues/539) built
 `Toolbar.repaintTool` — §10. The paragraph below is the state it was filed in, and it is the

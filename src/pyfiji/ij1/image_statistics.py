@@ -266,6 +266,13 @@ class ImageStatistics:
         self.median = 0.0                               # :25
         self.std_dev = 0.0                              # :26
         self.umean = 0.0                                # :35
+        #: `:32-33`, ij1's *"Initial values of the wand"* — written by
+        #: `ParticleAnalyzer.analyzeParticle:933` and read by its `saveResults:973-974`,
+        #: which is the `Record starts` checkbox. No constructor here fills them, exactly
+        #: as none of ij1's four does: they are a channel from the scan to the table and
+        #: not a statistic. [#564](https://github.com/aseeber/PyFiji/issues/564).
+        self.xstart = 0                                 # :32
+        self.ystart = 0                                 # :33
         #: `:29-30`, and the one pair of fields outside `MIN_MAX|MODE` this module fills.
         #: `getCentroid` is the only writer here; `fitEllipse` writes them too (`:248-249`)
         #: and is one of the seven options still named below.

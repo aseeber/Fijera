@@ -502,15 +502,43 @@ TRIAGE = (
 #: reading a sentence that had been sitting in the tree since #340. That is the docstring's
 #: own *"it can move with no sentence being written"* arriving by a third route — not a
 #: module transcribing more of a class, but a **table adopting a sentence**.
+#: **63 -> 64 at [#564](https://github.com/aseeber/PyFiji/issues/564), and the candidate is
+#: a deferral to an *instrument* rather than to a ticket — which is a shape this census has
+#: not held before.** `docs/wayfinder/particle-rows.md` §7 and
+#: `tests/test_particle_analyzer.py`'s header both close by deferring
+#: `particle-reference.tsv` to a session that has the desktop, because that ticket asked for
+#: the particle counts to be graded against ij1 under `jjs` and `jjs` lives in the bundled
+#: JRE under the team's Fiji — outside the directories that session could read, with no
+#: `java` on its path at all.
+#:
+#: **This paragraph is written around its own idiom and that is deliberate.** The halves at
+#: `:321` exist so this file is not its own first hit, and a note *quoting* a candidate
+#: sentence defeats them: the first draft did, the per-idiom line read `41 <-- was 40` with
+#: the ceiling at 64, and the raise would have been paying for the explanation as well as
+#: for the claim. `redaction_sweep`'s rule, arriving on the one file that already knew it.
+#:
+#: So the deferral is not *somebody should do this work*; it is *this work needs a machine
+#: this session was not on*. There is no ticket to name, for the third distinct reason in
+#: this note's history: the first was a widget the mechanism queue tracks instead of an
+#: issue, the second an asymmetry nothing tracks at all, and this is a **reference the
+#: instrument census tracks** — `tools/fiji_locks.py`'s *neither* bucket, one `jjs` run of
+#: twenty lines.
+#:
+#: What makes it worth the raise rather than a rewording is the same test the two before it
+#: passed: which fact would be lost. The sentence is not *no reference was taken* — that is
+#: said plainly three times. It is **what the three substitutes cannot catch** — a shared
+#: error across `Wand`, `PolygonFiller` and `FloodFiller`, which a closure property survives
+#: by construction. A rewording that dropped the deferral would leave the residual risk
+#: named and nobody holding it.
 TRIAGE_ADMITS = {
-    _DEFER: 39,
+    _DEFER: 40,
     "waits on #N": 12,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 63
+TRIAGE_CEILING = 64
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

@@ -1,0 +1,758 @@
+"""`Analyze ▸ Analyze Particles...` — [#564](https://github.com/aseeber/PyFiji/issues/564).
+
+`docs/wayfinder/particle-rows.md` is the reading. This file is the evidence, and it has
+**three** kinds of it, which is worth naming because the ticket asked for a fourth and this
+desktop could not supply it:
+
+1. **The committed cell**, `docs/wayfinder/command-effects.tsv:348`, driven on both of
+   ADR 0014's specimens through `command_survey.precondition` — the same builder every other
+   row test uses, with the reference's own `rt.show("Results")` staged beside it, because the
+   window that line opens is what decides which `ResultsTable` the measurements land in.
+2. **A closure property**, which is the one an arithmetic defect would break and a cell
+   would not: with no size, circularity or edge filter, the particles' pixel counts must sum
+   to the number of in-threshold pixels the selection contains. Both specimens satisfy it and
+   so does a hand-built board of four particles.
+3. **A board whose answers are countable by eye** — a solid square, a ring with one hole, a
+   single pixel and a diagonal pair — which is where the options that *change* a count are
+   graded: `Include holes`, the size filter and `Exclude on edges`.
+
+**NO ij1 REFERENCE WAS TAKEN AND THE TICKET ASKED FOR ONE.** Its text says to grade the
+counts *"against particle counts and measurements taken from ij1 under `jjs` on the same
+specimens"*. `jjs` lives in `C:\\Utility\\Fiji.app`'s bundled JRE, outside the directories
+this session may read, and no `java` is on its path at all — so the instrument was
+unavailable rather than declined, and nothing here is a reference in
+`docs/agents/measuring.md`'s sense. What that costs is stated plainly: items 2 and 3 above
+can catch an arithmetic defect and cannot catch a *shared* one — if `Wand`, `PolygonFiller`
+and `FloodFiller` all disagreed with ij1 in the same direction, the sum would still close.
+
+**The risk is not uniform across those three and the difference is the useful part.**
+`Wand` and `polygon_filler.traced_polygon_mask` are graded against ij1 already, by
+`tests/test_find_maxima.py` against a reference taken under `jjs`; `FloodFiller.fill` by
+`Fill Holes`' own cells; and `Analyzer.saveResults` by `command-effects.tsv:347` in
+`tests/test_analyzer.py`. **`FloodFiller.particleAnalyzerFill` is graded by nothing of
+ij1's** — it is new, its one call site is this class, and the span-widening finding is a
+reading of the Java rather than a measurement of it. A later ticket with the desktop should
+take `particle-reference.tsv`, and that is what it would settle first.
+"""
+from __future__ import annotations
+
+import csv
+import pathlib
+import sys
+import threading
+
+import numpy as np
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "src"))
+
+import command_survey as cs  # noqa: E402
+
+from pyfiji.ij1 import (  # noqa: E402
+    analyzer, executer, fonts, generic_dialog, macro, particle_analyzer as pa, prefs,
+    text_window,
+)
+from pyfiji.ij1.ij import IJ  # noqa: E402
+from pyfiji.ij1.image_plus import ImagePlus  # noqa: E402
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE  # noqa: E402
+from pyfiji.ij1.results_table import ResultsTable  # noqa: E402
+from pyfiji.ij1.roi import Roi  # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+
+LABEL = "Analyze Particles..."
+PATH = "Analyze > Analyze Particles..."
+EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
+
+
+def cell_row():
+    """The committed row and its line number, read off the file rather than retyped."""
+    with EFFECTS.open(encoding="utf-8", newline="") as handle:
+        for lineno, row in enumerate(csv.DictReader(handle, delimiter="\t"), start=2):
+            if row["paths"] == PATH:
+                return row, lineno
+    raise AssertionError(PATH)
+
+
+ROW, LINENO = cell_row()
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    """Everything this row writes that outlives it, put back.
+
+    Four stores and the first is the one a leak would be invisible in: `staticOptions` is
+    set to the dialog's answer on every run (`:425`), so a test that left it at 0 would give
+    the next one a dialog ij1 would not have opened — `test_circular_roi_maker`'s finding,
+    one module over, and the reason that file restores `save_radius`.
+    """
+    saved_name = threading.current_thread().name
+    saved_options = pa._static_options
+    prefs.reset()
+    yield
+    pa._static_options = saved_options
+    pa._static_min_size, pa._static_max_size = pa.DEFAULT_MIN_SIZE, pa.DEFAULT_MAX_SIZE
+    pa._static_min_circularity, pa._static_max_circularity = 0.0, 1.0
+    pa._static_show_choice = pa.NOTHING
+    pa._pixel_units = False
+    pa.set_results_table(None)
+    pa.set_summary_table(None)
+    analyzer.set_results_table(None)
+    analyzer._load_statics()
+    prefs.reset()
+    macro.set_options(None)
+    macro.reset_abort()
+    threading.current_thread().name = saved_name
+    generic_dialog.measurer = None
+    generic_dialog.show_listener = None
+    text_window.show_listener = None
+    WindowManager.reset()
+
+
+# ===========================================================================
+# 1. The row: the partition moves, once
+# ===========================================================================
+
+def test_the_row_runs_and_declares_no_gap():
+    """`NeedsMechanism`'s neighbour rather than `NeedsMechanism`: this label has been
+    `an unbuilt arm` since [#502](https://github.com/aseeber/PyFiji/issues/502) — in
+    `MENU_ROWS` with an empty `BUILT_LABELS` — so the move is `an unbuilt arm` -> `runs` and
+    not the queue's. `executer.is_built` is what `classify_row` asks and
+    `tests/test_menu_marks.py` is what keeps the answer honest for the rows it says no to.
+    """
+    assert LABEL not in executer.MECHANISM_GAPS
+    factory, arg = executer.COMMANDS[LABEL]
+    assert factory is pa.ParticleAnalyzer
+    assert arg == pa.MENU_ROWS[LABEL] == ""
+    assert pa.BUILT_LABELS == (LABEL,)
+    assert executer.is_built(factory, LABEL) is True
+    ours, commands = cs.pyfiji_rows()
+    shown = [r for r in ours if r["path"] == PATH]
+    assert len(shown) == 1
+    assert cs.classify_row(shown[0], commands) == "runs"
+
+
+def test_no_arm_of_the_running_row_buys_a_queue_entry():
+    """Ten named arms, none of them a mechanism. `_refuse` raises each by name and
+    `command_survey.mechanism_named` must find nothing in any of them: a queue entry means a
+    *label* waiting on a mechanism, and every one of these sits inside a row that runs —
+    `threshold_adjuster.NOT_TRANSCRIBED`'s contract and `contrast_adjuster`'s shape.
+    """
+    assert set(pa.NOT_TRANSCRIBED) == {
+        "show", "manager", "summary", "composite", "circularity", "redirect", "rgb",
+        "display", "insitu", "four"}
+    for arm, sentence in pa.NOT_TRANSCRIBED.items():
+        with pytest.raises(NotTranscribed) as raised:
+            pa._refuse(arm)
+        assert sentence in str(raised.value), arm
+        assert cs.mechanism_named(sentence) is None, arm
+
+
+#: Which of the ten arms a **macro keyword** reaches, and the keyword that reaches it.
+#: `Macro.trimKey` cuts a label at its first space and lower-cases it, so *Display results*
+#: is `display` and *Add to Manager* is `add` — which is why these are one word each and
+#: why `four` and `in_situ` are not labels at all (`showDialog:299-304` reads them off the
+#: options string directly).
+#:
+#: Six of the ten, and the four that are missing are missing for reasons worth naming:
+#: `circularity` needs a **field** rather than a box, `redirect` needs *Set Measurements...*,
+#: `rgb` needs a thresholded RGB image this application cannot produce, and `show` is here
+#: twice over — once through `Show:` and once through *Overlay*, which is the pair
+#: `analyzeParticle:937-941` folds into one arm.
+ARMS_BY_KEYWORD = {
+    "display": "display",
+    "add": "manager",
+    "summarize": "summary",
+    "composite": "composite",
+    "show=Outlines": "show",
+    "four": "four",
+}
+
+
+@pytest.mark.parametrize("keyword,arm", sorted(ARMS_BY_KEYWORD.items()))
+def test_each_option_that_cannot_be_served_refuses_when_a_macro_asks_for_it(keyword, arm):
+    """The arms driven through the row rather than through `_refuse`, which is what says the
+    *door* is where the sentence claims and not merely that the sentence exists.
+
+    A board with four particles, so every arm that needs one to have been found is reached:
+    `composite` and `show` fire inside `analyzeParticle`, `display` and `summary` on the way
+    in or out of the scan, `manager` at the first particle counted, and `four` in
+    `showDialog` before any pixel is read.
+    """
+    imp = thresholded(board())
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    with pytest.raises(NotTranscribed) as raised:
+        executer.run_with_options(LABEL, keyword, imp)
+    assert pa.NOT_TRANSCRIBED[arm] in str(raised.value), keyword
+
+
+def test_clear_results_with_a_results_window_open_empties_it_and_then_measures_into_it(app):
+    """`analyze:570-573`, the branch of §1's fork that nobody would predict from the
+    checkbox's name.
+
+    *Clear results* with *Display results* **clear** and a Results window open does three
+    things in one statement each: it runs `Clear Results` as a command, it **closes the
+    window**, and it then throws away the private table it had just made and measures into
+    the accumulator after all. So the arm selected by the window is itself abandoned when
+    the other box is ticked — which is why the cell's two conditions have to be staged
+    together and why this is the one arm of the fork with an observable of its own.
+
+    It is also the arm that caught a live defect on the way in: the first draft spelled
+    `:571` as `IJ.run("Clear Results")` and `ij1/ij.py`'s `IJ` has no `run` — the port's
+    `IJ.run(String)` is `executer.run`. Unreachable from the measured cell and from every
+    other test here, because all of them leave one of the two conditions false; this is
+    `scale_dialog.run:60`'s `NameError` one module over (#553), found by writing the test
+    rather than by a click.
+    """
+    seed_results_window()
+    assert analyzer.get_results_table().size() == 2
+    imp = thresholded(board())
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    executer.run_with_options(LABEL, "clear", imp)
+    rt = analyzer.get_results_table()
+    assert imp.roi is None
+    # Four particles, into the accumulator `:573` went back for, with the seeded two gone.
+    assert rt.size() == 4
+    assert sorted(rt.get_column("Area")) == [1.0, 2.0, 9.0, 24.0]
+    assert WindowManager.get_frame("Results") is None
+
+
+def test_the_three_options_that_are_served_change_a_count_rather_than_refusing():
+    """The control for the test above, and the reason it is not vacuous: `exclude`,
+    `include` and `record` go through the same `getNextBoolean` reads and the same scan, and
+    every one of them **runs**. So the six above refuse because of what they ask for and not
+    because any macro keyword refuses."""
+    for keyword in ("exclude", "include", "record", "clear"):
+        imp = thresholded(board())
+        WindowManager.add_image(imp)
+        WindowManager.set_current_image(imp)
+        executer.run_with_options(LABEL, keyword, imp)
+        assert imp.roi is None, keyword
+
+
+def test_no_sentence_is_spelled_in_this_file():
+    """This file reads the sentences off the module; it must not contain one.
+
+    `tools/prose_pins` and `tools/claim_audit` both sweep `git ls-files`, so a fixture that
+    spelled a refusal would be read as a live claim — #241's and #235's defect, twice.
+
+    **The window is 56 characters where `tests/test_threshold_adjuster.py`'s is 48, and the
+    widening is derived rather than chosen**: the rule is *wider than any identifier these
+    sentences contain*, because a run shorter than one catches a call this file legitimately
+    makes rather than a copy of a sentence. The longest is
+    `ij.plugin.frame.RoiManager.add(ImagePlus,Roi,int)` at 49, so 48 was below the floor the
+    rule sets and the assertion below is what found it. 56 is one token longer and shorter
+    than any clause in any of the ten.
+    """
+    window = 56
+    text = pathlib.Path(__file__).read_text(encoding="utf-8")
+    for sentence in pa.NOT_TRANSCRIBED.values():
+        longest = max(len(word) for word in sentence.split())
+        assert longest < window, "the window must be wider than any identifier in it"
+        for start in range(0, len(sentence) - window):
+            assert sentence[start:start + window] not in text, sentence[start:start + window]
+
+
+# ===========================================================================
+# 2. The committed cell, both specimens, every term it carries
+# ===========================================================================
+
+def seed_results_window():
+    """`tools/command_effects.js:2234-2239` — the two-row table **and its window**.
+
+    The window is the whole point and is why this helper is not
+    `tests/test_analyzer.py::seed_system_table` imported: `analyze:567` asks
+    `WindowManager.getFrame("Results")` and takes a *private* `ResultsTable` when the answer
+    is non-null, so without the door the row would measure into the displayed accumulator
+    and move a term the reference's column does not carry. `IJ.getTextPanel`'s own docstring
+    is where that door is explained.
+    """
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.show_listener = TextWindow
+    rt = ResultsTable()
+    rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
+    rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+    analyzer.set_results_table(rt)
+    rt.show("Results")
+    return rt
+
+
+@pytest.fixture
+def staged(request, tmp_path, app):
+    """One specimen's precondition plus the Results window, with no row run yet."""
+    which = getattr(request, "param", "a")
+    directory = tmp_path / which
+    directory.mkdir(parents=True, exist_ok=True)
+    cs.precondition(which, directory)
+    seed_results_window()
+    IJ.logs.clear()
+    macro.reset_abort()
+    return which, WindowManager.current_image, directory
+
+
+def test_the_cell_is_where_the_prose_says_it_is():
+    assert LINENO == 348
+    assert ROW["klass"] == "ij.plugin.filter.ParticleAnalyzer"
+    assert ROW["tier"] == "invariant"
+
+
+def test_the_cells_only_observable_is_the_selection_going_away():
+    """Read off the file, so §2's drive is compared against the column and not against a
+    string typed twice."""
+    assert ROW["obs_a"] == "img.roi=0:32,32,16,16>none"
+    assert ROW["obs_b"] == "img.roi=0:32,32,16,16>none"
+    assert ROW["after_a"] == "img.roi=none" == ROW["after_b"]
+    assert ROW["outcome_a"] == ROW["outcome_b"] == "OK"
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_committed_cell_is_reproduced_on_both_specimens(staged):
+    """The row driven exactly as `command_effects.js:2334` drove it, and every term of the
+    cell checked — including the four the column records by **not** carrying them.
+
+    `img.roi` is the one that moves. `img.px`, `rt`, `nimg` and `undo` are the ones that do
+    not, and they are asserted because this row touches all four on its way: it fills the
+    image outside the selection and every particle inside it before `:652` puts the pixels
+    back, it opens a `ResultsTable`, and it runs under a `PlugInFilterRunner` that would arm
+    the undo slot for any filter not carrying `NO_CHANGES`.
+    """
+    which, imp, directory = staged
+    before_pixels = imp.plane().copy()
+    before_images = len(WindowManager.images)
+    system_rows = analyzer.get_results_table().size()
+    assert imp.roi == Roi(32, 32, 16, 16)
+
+    threading.current_thread().name = "Run$_test_particle_analyzer"
+    macro.set_options("path=" + str(directory / "o.tif").replace("\\", "/"))
+    try:
+        executer.run(LABEL)
+    finally:
+        macro.set_options(None)
+
+    assert imp.roi is None                                   # img.roi=...>none
+    assert np.array_equal(before_pixels, imp.plane())        # no img.px term
+    assert analyzer.get_results_table().size() == system_rows == 2        # no rt term
+    assert len(WindowManager.images) == before_images  # no nimg term
+    assert imp.changes is True                               # chg=1, unmoved
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_selection_is_deleted_and_not_restored_because_this_is_slice_one_of_a_stack(staged):
+    """`:282`'s guard, driven rather than predicated. `restores_selection` is the one-line
+    form `tests/test_analyze_rows.py` grades; this is the same claim with the whole runner
+    behind it, and it is what says `save_roi` was taken and then not spent."""
+    which, imp, directory = staged
+    plugin = pa.ParticleAnalyzer()
+    threading.current_thread().name = "Run$_test_particle_analyzer"
+    macro.set_options("path=x")
+    try:
+        from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner
+
+        runner = PlugInFilterRunner(plugin, LABEL, "")
+    finally:
+        macro.set_options(None)
+    assert plugin.save_roi == Roi(32, 32, 16, 16)
+    assert plugin.process_stack is False
+    assert plugin.slice == 1 < imp.stack_size()
+    assert imp.roi is None
+    assert runner.ip_changed is False
+
+
+# ===========================================================================
+# 3. The closure property: what the scan must account for
+# ===========================================================================
+
+def analyse(imp, options=0, rect=None, min_size=0.0, max_size=float("inf")):
+    """One analysis through the public constructor, into a table of its own.
+
+    `SHOW_NONE` is `OR`ed in by every caller because the constructor decodes it into
+    `showChoice = NOTHING` (`:216-217`) — the only *Show:* value this port serves — so a
+    test that left it out would be asking for whatever `showChoice` defaulted to rather than
+    for the one the shipped dialog opens on.
+    """
+    out = ResultsTable()
+    plugin = pa.ParticleAnalyzer(pa.SHOW_NONE | options, 19, out, min_size, max_size)
+    assert plugin.analyze(imp, imp.processor(), rect=rect) is True
+    return plugin, out
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_particles_account_for_every_in_threshold_pixel_of_the_selection(staged):
+    """**The oracle no cell carries**, on the reference's own specimens.
+
+    With no size filter, no circularity filter and no edge exclusion, every pixel of the
+    selection inside the threshold belongs to exactly one particle and no pixel outside it
+    belongs to any — so the measured `Area` column must sum to the in-threshold count. On an
+    uncalibrated image `Area` is `pixelCount`, which is the quantity `:929` filters on, so
+    this closes the loop between the mask the wand and the filler built and the statistics
+    taken through it.
+
+    It is a **closure** property and not a reference: it would survive a wand and a filler
+    that were wrong together. The file docstring says what that costs.
+    """
+    which, imp, directory = staged
+    plugin, out = analyse(imp, rect=(32, 32, 16, 16))
+    box = imp.plane()[32:48, 32:48]
+    inside = int(((box >= imp.min_threshold) & (box <= imp.max_threshold)).sum())
+    assert inside > 0, "a specimen with nothing in range would make this vacuous"
+    assert sum(out.get_column("Area")) == inside
+    assert out.size() == plugin.particle_count
+    # Both specimens come out as **one** particle, which is a fact about the formula
+    # `command_effects.js` generates them with rather than about this port: slice 1 of each
+    # is a plane of `(ax+by+c) % m`, so the in-range values form one 8-connected band.
+    assert plugin.particle_count == 1
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_measurements_are_the_same_ones_numpy_takes_of_the_same_pixels(staged):
+    """`Analyzer.saveResults` writes `AREA+MEAN+MIN_MAX` (`measurements=19`, the fixture's
+    own word), and with one particle covering every in-threshold pixel those four are
+    computable here without going through any of the port's statistics code.
+
+    The point is the *mask*: a transcription that handed `get_statistics` the traced polygon
+    rather than the flood-filled region would agree on `Area` for a particle with no holes
+    and disagree on `Mean` the moment one had any. `test_a_ring_loses_its_hole_unless_the_box_is_ticked`
+    is the case where the two answers differ; this is the case where they must not.
+    """
+    which, imp, directory = staged
+    _plugin, out = analyse(imp, rect=(32, 32, 16, 16))
+    box = imp.plane()[32:48, 32:48].astype(np.float64)
+    keep = box[(box >= imp.min_threshold) & (box <= imp.max_threshold)]
+    assert out.get_column("Area")[0] == len(keep)
+    assert out.get_column("Mean")[0] == pytest.approx(keep.mean(), abs=5e-4)
+    assert out.get_column("Min")[0] == keep.min()
+    assert out.get_column("Max")[0] == keep.max()
+
+
+# ===========================================================================
+# 4. A board whose answers are countable by eye
+# ===========================================================================
+
+def board(edge=False):
+    """Four particles in a 12x12 plane, and each one is there for a different question.
+
+        (1,1)-(3,3)   a solid 3x3                     -> 9 pixels, no hole, no edge
+        (2,6)-(6,10)  a 5x5 with (4,8) punched out    -> 24 or 25, depending on the box
+        (2,9)         one pixel                       -> the r.width==1 mask case
+        (9,9),(10,10) a diagonal pair                 -> 8-connected trace, 4-connected fill
+
+    `edge=True` adds a fifth at `(10,0)`, which touches the top row and **is not diagonally
+    adjacent to anything**. That second clause is the whole of why the pixel is at column 10
+    rather than at the origin: a particle at `(0,0)` is 8-connected to the 3x3 at `(1,1)`, so
+    the wand traces the two as one and `Exclude on edges` then removes both — which is ij1's
+    own behaviour, was measured on the way to this fixture, and would have made the count
+    below a test of the wand's connectivity rather than of the edge test.
+    """
+    a = np.zeros((12, 12), np.uint8)
+    a[1:4, 1:4] = 200
+    a[2:7, 6:11] = 200
+    a[4, 8] = 0
+    a[9, 2] = 200
+    a[9, 9] = 200
+    a[10, 10] = 200
+    if edge:
+        a[0, 10] = 200
+    return a
+
+
+def thresholded(array, lo=100, hi=255):
+    imp = ImagePlus("board", array[None, :, :])
+    imp.set_threshold(lo, hi, NO_LUT_UPDATE)
+    return imp
+
+
+def test_the_board_comes_out_as_four_particles_of_the_sizes_a_reader_can_count():
+    plugin, out = analyse(thresholded(board()))
+    assert plugin.particle_count == 4
+    assert sorted(out.get_column("Area")) == [1.0, 2.0, 9.0, 24.0]
+
+
+def test_a_ring_loses_its_hole_unless_the_box_is_ticked():
+    """`floodFill = (options&INCLUDE_HOLES)==0` (`:478`) — the one option whose sense is
+    inverted in the source, and the only one on this board that changes a number.
+
+    24 against 25 is the hole; `Min` is the sharper half, because a mask that kept the hole
+    measures the 0 inside it and one that cut it out never sees a pixel below 200.
+    """
+    _plugin, flooded = analyse(thresholded(board()))
+    _plugin, holes = analyse(thresholded(board()), pa.INCLUDE_HOLES)
+    ring_flooded = [r for r in range(flooded.size())
+                    if flooded.get_column("Area")[r] == 24.0]
+    ring_holes = [r for r in range(holes.size()) if holes.get_column("Area")[r] == 25.0]
+    assert len(ring_flooded) == len(ring_holes) == 1
+    assert flooded.get_column("Min")[ring_flooded[0]] == 200.0
+    assert holes.get_column("Min")[ring_holes[0]] == 0.0
+    assert holes.get_column("Mean")[ring_holes[0]] == pytest.approx(24 * 200 / 25)
+
+
+def test_the_size_filter_counts_pixels_and_not_calibrated_area():
+    """`:929` filters on `stats.pixelCount`, which is why `showDialog:377-378` divides the
+    typed bound by `unitSquared` rather than multiplying the measurement."""
+    plugin, out = analyse(thresholded(board()), min_size=5.0)
+    assert plugin.particle_count == 2
+    assert sorted(out.get_column("Area")) == [9.0, 24.0]
+    plugin, out = analyse(thresholded(board()), max_size=2.0)
+    assert plugin.particle_count == 2
+    assert sorted(out.get_column("Area")) == [1.0, 2.0]
+
+
+def test_exclude_on_edges_drops_the_particle_on_the_border_and_nothing_else():
+    """`:894-896`'s four comparisons, against a fifth particle placed to touch one of them.
+
+    The board without the extra pixel is the control: `Exclude on edges` removes nothing
+    from it, so the four surviving particles are evidence that the test is on the
+    *selection's* bounds and not on the image's grid.
+    """
+    plugin, _out = analyse(thresholded(board()), pa.EXCLUDE_EDGE_PARTICLES)
+    assert plugin.particle_count == 4
+    plugin, out = analyse(thresholded(board(edge=True)), pa.EXCLUDE_EDGE_PARTICLES)
+    assert plugin.particle_count == 4
+    assert sorted(out.get_column("Area")) == [1.0, 2.0, 9.0, 24.0]
+    plugin, _out = analyse(thresholded(board(edge=True)))
+    assert plugin.particle_count == 5
+
+
+def test_a_one_pixel_particle_is_measured_over_its_box_because_no_mask_was_set():
+    """`:884`'s guard and `ImageProcessor.setRoi`'s mask rule, which together make the
+    missing `else` correct. The single pixel at `(2,9)` traces a 1x1 box, so `pf.getMask` is
+    never called — and the statistics must still be of that one pixel and not of the
+    *previous* particle's mask, which is what a processor that kept a stale one would give."""
+    plugin, out = analyse(thresholded(board()))
+    ones = [r for r in range(out.size()) if out.get_column("Area")[r] == 1.0]
+    assert len(ones) == 1
+    assert out.get_column("Mean")[ones[0]] == 200.0
+
+
+def test_the_diagonal_pair_is_one_particle_because_the_fill_widens_its_span():
+    """The wand traces 8-connected and `FloodFiller.fill` is 4-connected, so a diagonal pair
+    looks like it should come apart — and it does not, because `particleAnalyzerFill:162`
+    widens the span by one at each end *before* seeding the rows above and below. That one
+    statement is the difference between `particleAnalyzerFill` and `fill`, and this is the
+    smallest input that shows it: two pixels, one particle, `Area` 2."""
+    plugin, out = analyse(thresholded(board()))
+    assert 2.0 in out.get_column("Area")
+    assert plugin.particle_count == 4
+
+
+def test_record_starts_writes_the_wands_seed_by_heading():
+    """`saveResults:972-974` — the two columns written by name rather than by slot, because
+    `XStart`/`YStart` are not among `ResultsTable`'s thirty-eight defaults. The seed is the
+    scan's own coordinate, so for the 3x3 at `(1,1)` it is the first pixel the row-major
+    walk meets."""
+    _plugin, out = analyse(thresholded(board()), pa.RECORD_STARTS)
+    assert out.column_exists("XStart") and out.column_exists("YStart")
+    seeds = sorted(zip(out.get_column("XStart"), out.get_column("YStart")))
+    assert (1.0, 1.0) in seeds and (2.0, 9.0) in seeds
+
+
+# ===========================================================================
+# 5. The thresholds, the fill colour and the arms that have no threshold at all
+# ===========================================================================
+
+def test_the_fill_colour_is_whichever_end_of_the_range_the_threshold_leaves_free():
+    """`setThresholdLevels:848-859`, one case per type, and the 0-255 case is the one with
+    no free value — which is why `:634`'s shortcut exists rather than a fill."""
+    plugin, _out = analyse(thresholded(board()))
+    assert (plugin.level1, plugin.level2, plugin.fill_color) == (100.0, 255.0, 0)
+    plugin, _out = analyse(thresholded(board(), 0, 150))
+    assert plugin.fill_color == 255
+    plugin, _out = analyse(thresholded(board(), 0, 255))
+    assert plugin.fill_color == 0.0
+
+
+def test_a_zero_to_255_threshold_is_one_particle_covering_the_whole_image():
+    """`:634`'s `done` and `FloodFiller.particleAnalyzerFill:140` are one pair of conditions
+    read twice, and this is the input both are about: every pixel is in range, so the first
+    trace covers the image and the scan is suppressed for the rest of the plane."""
+    plugin, out = analyse(thresholded(board(), 0, 255))
+    assert plugin.particle_count == 1
+    assert out.get_column("Area")[0] == 144.0
+    assert out.get_column("Mean")[0] == pytest.approx(board().mean())
+
+
+def test_an_unthresholded_binary_image_is_guessed_and_an_unthresholded_grey_one_is_refused():
+    """`setThresholdLevels:819-844`. The guard is *every pixel is 0 or 255*, and the guess
+    is `255-255` with a fill colour of 64 when `Prefs.blackBackground` is set — which it is
+    on this desktop (`ij-prefs-fixture.txt`'s bit 4), so the Log line at `:842` does not
+    fire. A grey image gets the error dialog and a cancelled run instead."""
+    assert prefs.black_background() is True
+    binary = np.where(board() > 0, 255, 0).astype(np.uint8)
+    imp = ImagePlus("binary", binary[None, :, :])
+    out = ResultsTable()
+    plugin = pa.ParticleAnalyzer(pa.SHOW_NONE, 19, out, 0, float("inf"))
+    assert plugin.analyze(imp) is True
+    assert (plugin.level1, plugin.level2, plugin.fill_color) == (255, 255, 64)
+    assert plugin.no_threshold is True
+    assert plugin.particle_count == 4
+
+    grey = ImagePlus("grey", np.arange(144, dtype=np.uint8).reshape(1, 12, 12))
+    plugin = pa.ParticleAnalyzer(pa.SHOW_NONE, 19, ResultsTable(), 0, float("inf"))
+    assert plugin.analyze(grey) is False
+    assert plugin.canceled is True
+
+
+@pytest.mark.parametrize("dtype,lo,hi,value", [
+    (np.uint16, 1000, 60000, 5000),
+    (np.float32, 1.0, 2.0, 1.5),
+])
+def test_the_scan_reads_raw_samples_on_every_depth(dtype, lo, hi, value):
+    """`:626-631`'s three arms. The 16-bit one is `getPixel`, the **raw** unsigned sample,
+    and the 32-bit one is `getPixelValue` — neither goes through a calibration table, so the
+    levels a particle is cut at are the ones the threshold was set with."""
+    a = np.zeros((8, 8), dtype)
+    a[1:4, 1:4] = value
+    imp = ImagePlus("d", a[None, :, :])
+    imp.set_threshold(lo, hi, NO_LUT_UPDATE)
+    plugin, out = analyse(imp)
+    assert plugin.particle_count == 1
+    assert out.get_column("Area")[0] == 9.0
+    assert out.get_column("Max")[0] == pytest.approx(value)
+
+
+# ===========================================================================
+# 6. The dialog: what the nine boxes do, and the picture that still does not draw
+# ===========================================================================
+
+def test_the_macro_arm_clears_every_box_and_writes_the_preference_back():
+    """`:407-425`, driven. The options string carries no key any of the nine labels would
+    match, so every `getNextBoolean` reads false and `staticOptions` is left at **0** — a
+    write that outlives the row and that `savePreferences` would put in the file at quit.
+    The team's own `264257` is what it overwrites, which is why `_clean` restores it."""
+    pa._static_options = 264257
+    plugin = pa.ParticleAnalyzer()
+    plugin.imp = thresholded(board())
+    threading.current_thread().name = "Run$_test_particle_analyzer"
+    macro.set_options("path=x")
+    try:
+        assert plugin.show_dialog() is True
+    finally:
+        macro.set_options(None)
+    assert pa.static_options() == 0
+    assert plugin.options == pa.SHOW_PROGRESS
+    assert (plugin.min_size, plugin.max_size) == (0.0, float("inf"))
+    assert (plugin.min_circularity, plugin.max_circularity) == (0.0, 1.0)
+    assert plugin.show_choice == pa.NOTHING
+    props = {}
+    pa.save_preferences(props)
+    assert props[prefs.AP_OPTIONS.name] == "0"
+
+
+def test_a_macro_can_tick_a_box_by_name_and_the_bits_come_out_in_grid_order():
+    """The same reads with a string that *does* match. Three labels, three bits, and the
+    pairing is positional — `checkbox_states` is the inverse and `test_analyze_rows.py`
+    grades it from the other side."""
+    pa._static_options = 0
+    plugin = pa.ParticleAnalyzer()
+    plugin.imp = thresholded(board())
+    threading.current_thread().name = "Run$_test_particle_analyzer"
+    macro.set_options("clear overlay composite")
+    try:
+        assert plugin.show_dialog() is True
+    finally:
+        macro.set_options(None)
+    assert plugin.options == (pa.CLEAR_WORKSHEET | pa.OVERLAY | pa.COMPOSITE_ROIS
+                              | pa.SHOW_PROGRESS)
+
+
+def test_the_five_circularity_repairs_widen_the_filter_rather_than_clamping_it():
+    """`:390-394`, and the second and fifth are the ones a sort-and-clamp would lose: a
+    range that matches only perfect circles is read as a mistake and reset to no filter at
+    all. Driven through the macro key rather than asserted on a helper, because the five
+    statements sit between two `getNextString`s and there is no function to call."""
+    cases = {"0.3-0.8": (0.3, 0.8),          # nothing fires
+             "1.5-1": (0.0, 1.0),            # :391 — widened to no filter at all
+             "1-1": (0.0, 1.0),              # :394 — the same reading, spelled twice
+             "0.5-0.2": (0.2, 0.2),          # :392 — the one repair that narrows
+             "-0.5-0.8": (0.5, 0.8)}         # the minus is a *delimiter*; see below
+    for typed, expected in cases.items():
+        pa._static_options = 0
+        plugin = pa.ParticleAnalyzer()
+        plugin.imp = thresholded(board())
+        threading.current_thread().name = "Run$_test_particle_analyzer"
+        macro.set_options(f"circularity={typed}")
+        try:
+            assert plugin.show_dialog() is True
+        finally:
+            macro.set_options(None)
+        assert (plugin.min_circularity, plugin.max_circularity) == expected, typed
+
+
+def test_the_minus_in_the_two_range_fields_is_a_delimiter_and_not_a_sign():
+    """`Tools.split(s, " -")` is a `StringTokenizer` over a *set* of separators that
+    collapses runs of them, so `"0-Infinity"`, `"0 - Infinity"` and `"0  -  Infinity"` are
+    the same two tokens — and a negative bound **cannot be typed into either field at all**.
+
+    That makes `showDialog:390`'s `if (minCircularity<0.0)` unreachable from the dialog, and
+    it is the reason `size_strings` hunts for a spelling with no minus in it rather than
+    quoting the field: a size that printed as `1.0E-4` would come back as two bounds.
+    """
+    assert pa._split_size("0-Infinity") == ["0", "Infinity"]
+    assert pa._split_size("0 - Infinity") == ["0", "Infinity"]
+    assert pa._split_size("0  -  Infinity") == ["0", "Infinity"]
+    assert pa._split_size("-3--1") == ["3", "1"]
+    assert pa._split_size("1.0E-4-20") == ["1.0E", "4", "20"]
+
+
+def test_a_click_still_reaches_the_column_growth_raise_under_all_three_measurers():
+    """#502's ruling, re-derived rather than copied: the 5x2 grid spans both columns and
+    needs more width than the label/field pairs above it give them, so a **click** on this
+    dialog cannot be laid out while `arrange_grid` has no growth pass. The macro arm returns
+    at `GenericDialog.java:1509-1512` before `pack()`, which is why the row runs anyway.
+
+    The three figures are the ones `ij1/particle_analyzer.py`'s docstring states, and they
+    are read out of the raise's own message here so the prose cannot drift from the layout.
+    """
+    expected = {"ij1": (240.0, 196.0), "seven": (268, 238), "zero": (44, 42)}
+    measurers = {"ij1": lambda text: fonts.java_string_bounds_width(text, 12),
+                 "seven": lambda text: 7 * len(text),
+                 "zero": lambda _text: 0}
+    generic_dialog.show_listener = lambda gd: None
+    threading.current_thread().name = "not-a-macro-thread"
+    for name, measure in measurers.items():
+        generic_dialog.measurer = (lambda m=measure: m)
+        plugin = pa.ParticleAnalyzer()
+        with pytest.raises(NotTranscribed) as raised:
+            plugin.setup("", thresholded(board()))
+        need, have = expected[name]
+        assert f"needs {need}px where they give {have}px" in str(raised.value), name
+        assert "column-growth pass" in str(raised.value)
+
+
+def test_the_grid_is_handed_ten_slots_and_the_tenth_is_a_spacer():
+    """`:349-359` allocates `new String[10]` and fills nine. The tenth matters because
+    `addCheckboxGroup:656` breaks on the **column-major** index, so a 5x2 grid handed nine
+    entries stops on a different cell than one handed ten — and `getNextBoolean` must still
+    see exactly nine checkboxes, because a spacer consumes a default value and adds none.
+    """
+    gd = generic_dialog.GenericDialog("probe")
+    gd.add_checkbox_group(5, 2, list(pa.CHECKBOX_LABELS) + [None],
+                          [False] * 9 + [False])
+    assert len(gd.checkbox) == 9
+    assert [c.text for c in gd.checkbox] == list(pa.CHECKBOX_LABELS)
+
+
+# ===========================================================================
+# 7. The row's neighbour: what Benchmark reaches now
+# ===========================================================================
+
+def test_benchmarks_own_options_string_stops_inside_the_row_that_now_runs():
+    """`Benchmark.analyzeParticles:101` is `IJ.run(imp, "Analyze Particles...",
+    "clear overlay composite")`, and this is that statement with nothing around it.
+
+    The answer the ticket asked for: building this class moves `Benchmark`'s wall from
+    `IJ.setAutoThreshold` to an **arm inside a row that runs**, which no mechanism entry may
+    name — so the queue's `IJ.setAutoThreshold` entry stays where the walk stops for a third
+    distinct reason. `tools/command_survey.py`'s comment on that entry carries the ruling
+    and `ij1/benchmark.py`'s header carries the measurement.
+    """
+    imp = thresholded(board(), 100, 255)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    with pytest.raises(NotTranscribed) as raised:
+        executer.run_with_options(LABEL, "clear overlay composite", imp)
+    assert pa.NOT_TRANSCRIBED["composite"] in str(raised.value)

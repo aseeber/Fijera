@@ -2913,7 +2913,20 @@ RUNNING_ROWS = 51
 #: after `ij1/avi_writer.py`, and it is here for the same reason: `executer.is_built` answers
 #: `True` for a one-label module with no such declaration, so without the empty tuple the row
 #: would read as running. #141's eleven rows are what that would be.
-UNBUILT_ARMS = 9
+#:
+#: **9 -> 8 with [#564](https://github.com/aseeber/PyFiji/issues/564)**, and it is this
+#: bucket's **first departure to `runs`**: every earlier move has been an arrival. Nine
+#: tickets of arrivals and one of departure, which is the shape the bucket was named for —
+#: *the arm is registered, reached, and not built* is a state a row leaves by somebody
+#: writing the arm. `ij1/particle_analyzer.py` keeps its `BUILT_LABELS`, now naming the one
+#: label, so the fallthrough this paragraph warns about is still closed from the other side.
+#:
+#: `OVERCOUNTED_ARMS_IN_THE_RUNS_SUM` below does **not** move with it, and the paragraph
+#: under it is why: that constant counts arms inside a `len(<module>.MENU_ROWS)` term on the
+#: plus side, and this row had no plus-side term at all until this commit gave it one. So a
+#: departure from this bucket and a change to that compensation are independent for the
+#: first time in the direction #502 predicted, having only ever been shown in the other.
+UNBUILT_ARMS = 8
 
 #: **The `runs` expression's compensation, which was `UNBUILT_ARMS` until
 #: [#502](https://github.com/aseeber/PyFiji/issues/502) and is no longer the same number.**
@@ -3412,13 +3425,22 @@ ANALYZE_ROWS_301 = (len(getattr(particle_analyzer, "MENU_GAPS", {}))
                     + len(getattr(scale_dialog, "MENU_GAPS", {}))
                     + len(getattr(scale_dialog, "MENU_ROWS", {})))
 
-#: The two of #301's four that run, [#553](https://github.com/aseeber/PyFiji/issues/553) and
-#: [#562](https://github.com/aseeber/PyFiji/issues/562).
+#: ~~The two~~ **three** of #301's four that run —
+#: [#553](https://github.com/aseeber/PyFiji/issues/553),
+#: [#562](https://github.com/aseeber/PyFiji/issues/562) and
+#: [#564](https://github.com/aseeber/PyFiji/issues/564).
 #: A `len()` over the tables rather than the literal `2`, which is `SELECTION_ROWS_314_RUN`'s
 #: arrangement and its reason: the term and the subtraction above read the same dicts, so
 #: a label moving between them moves both sides and neither has to be re-counted by hand.
+#:
+#: **#564's addend is the one that shows what the arrangement buys.** `Analyze Particles...`
+#: has been in `particle_analyzer.MENU_ROWS` since #502 without running, so adding the term
+#: here is the *whole* of what that landing writes into this arithmetic — no new term beside
+#: `convolver`'s, and `UNBUILT_ARMS` falling by one on the other side. A literal `2 -> 3`
+#: would have said the same number and none of that.
 ANALYZE_ROWS_301_RUN = (len(getattr(scale_dialog, "MENU_ROWS", {}))
-                        + len(getattr(calibrator, "MENU_ROWS", {})))
+                        + len(getattr(calibrator, "MENU_ROWS", {}))
+                        + len(getattr(particle_analyzer, "MENU_ROWS", {})))
 
 #: `Image ▸ Adjust`'s four remaining rows,
 #: [#316](https://github.com/aseeber/PyFiji/issues/316) — the **sixth** submenu term, and it
@@ -7712,6 +7734,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # same `len()` the subtraction on the other side stopped
                                # reading on this commit.
                                + len(convolver.MENU_ROWS)
+                               # **[#564](https://github.com/aseeber/PyFiji/issues/564) adds
+                               # no term here and that is the finding this expression's
+                               # grouped terms exist to produce.** `Analyze Particles...`
+                               # runs, and `ANALYZE_ROWS_301_RUN` four screens up already
+                               # counts it: that constant is a `len()` over the `MENU_ROWS`
+                               # of #301's four modules, and `particle_analyzer`'s has held
+                               # the label since #502 made the row `an unbuilt arm`. So the
+                               # landing moves `UNBUILT_ARMS` 9 -> 8 and this sum by one,
+                               # with nothing written here at all — which is the warning two
+                               # terms up read from the other side, and the first time it
+                               # has been *obeyed* rather than caught.
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7743,7 +7776,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # `converter.LABELS` now, so `options` is the only key left and the paragraph above has
     # gone from naming two classes to naming one. That is the second module to leave this
     # bucket the way #303's did, and it is the larger of the two: seven rows rather than four.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 9
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 8
     # **The filter was `> 1` until [#482](https://github.com/aseeber/PyFiji/issues/482)**,
     # and it made this sum blind to exactly one shape: a module with a **single** row whose
     # arm is unbuilt. `executer` only requires `BUILT_LABELS` of a module registering more
@@ -7765,8 +7798,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # over-counted there; `analyzer` is read through `BUILT_LABELS` and `particle_analyzer`
     # is not read at all. `OVERCOUNTED_ARMS_IN_THE_RUNS_SUM` is the first pair's total and
     # this is all four, which is why the two constants disagree and neither is wrong.
+    #
+    # **Four became three with [#564](https://github.com/aseeber/PyFiji/issues/564)**, and
+    # the key that left is the one the paragraph above singled out as *not read at all*:
+    # `particle_analyzer.BUILT_LABELS` now names its one label, so the module's `v` is 0 and
+    # the comprehension drops it — the same way `animator` and `converter` left this
+    # derivation. It leaves by the arm being **written** where those two left by every
+    # argument gaining a branch, which is the third distinct way out this dict has had, and
+    # it is the only one that moves `UNBUILT_ARMS` without moving
+    # `OVERCOUNTED_ARMS_IN_THE_RUNS_SUM` beside it.
     assert {k: v for k, v in per_module.items() if v} == {
-        "options": 6, "avi_writer": 1, "analyzer": 1, "particle_analyzer": 1}
+        "options": 6, "avi_writer": 1, "analyzer": 1}
     assert sum(per_module.values()) == UNBUILT_ARMS
     assert (per_module["options"] + per_module["avi_writer"]
             == OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
@@ -9417,7 +9459,16 @@ BACKLOG_GROUPS = 33
 #: onto `ij.macro.Interpreter` and stay here, which is why a four-label retirement is a
 #: two-row fall. `tools/command_survey.py`'s `MECHANISM_NAMES` entry is where that split is
 #: argued.
-BACKLOG_ROWS = 93
+#:
+#: **93 -> 92 with [#564](https://github.com/aseeber/PyFiji/issues/564)**, and it is the
+#: smallest move this pin can make for the largest class any landing has taken: 1244 lines
+#: of `ij.plugin.filter.ParticleAnalyzer` for one backlog row. The departing row was
+#: `an unbuilt arm` rather than a `NeedsMechanism` entry, so the mechanism queue holds flat
+#: at 52 beside this — the first fall here since #502 that takes nothing out of that total
+#: at all. `BACKLOG_GROUPS` holds at 33 and `TICKETS` at 33/17/16 for the plainest reason in
+#: the table's history: `Analyze @ invariant` keeps other rows, and one invariant row at one
+#: path is never a class key.
+BACKLOG_ROWS = 92
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

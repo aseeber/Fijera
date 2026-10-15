@@ -47,17 +47,27 @@ from two to three (`addCheckboxGroup`) and one to two (`addPanel`).
 
 | row | the mechanism in #301 | where it is now |
 | --- | --- | --- |
-| `Analyze Particles...` | `GenericDialog.addCheckboxGroup` | built (#378); the row is **an unbuilt arm** (#502) |
+| `Analyze Particles...` | `GenericDialog.addCheckboxGroup` | built (#378); the row **runs** as of [#564](https://github.com/aseeber/PyFiji/issues/564) — `particle-rows.md` |
 | `Calibrate...` | ~~`GenericDialog.addTextAreas`~~ | **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562); what is left is `ImagePlus.setGlobalCalibration` on a *ticked* Global checkbox, which ADR 0007 §7 owns and no macro reaches — `text-area-rows.md` §3 |
 | `Set Scale...` | `GenericDialog.addPanel` | built ([#553](https://github.com/aseeber/PyFiji/issues/553)); the row **runs** |
 | `Distribution...` | `ij.gui.HistogramWindow` | unchanged |
 
-**Four rows, four widgets, two widgets paid, one row running.** That ratio is the table
-above read back after 252 tickets, and it is worth more than any one of the four landings:
-a mechanism is paid when somebody builds it, and a *row* comes back only when nothing else
-was standing behind the name. `Analyze Particles...` had an analysis behind it and
-`Set Scale...` had nothing — which #301 could not have known, because the whole of what it
-measured was where each row stops first.
+~~**Four rows, four widgets, two widgets paid, one row running.**~~ **Four rows, two widgets
+paid and three rows running**, after [#562](https://github.com/aseeber/PyFiji/issues/562)
+and [#564](https://github.com/aseeber/PyFiji/issues/564). The ratio is the table above read
+back after 263 tickets, and it is worth more than any one of the four landings: a mechanism
+is paid when somebody builds it, and a *row* comes back only when nothing else was standing
+behind the name. `Analyze Particles...` had an analysis behind it and `Set Scale...` had
+nothing — which #301 could not have known, because the whole of what it measured was where
+each row stops first.
+
+**And the analysis was a ticket rather than a mechanism, which is the part the table could
+not express.** The thing behind `Analyze Particles...` was never a missing *class*: the wand,
+the polygon filler and the statistics engine were all here, and what was missing was the
+1244 lines that drive them. So the row came back when somebody wrote those lines and not
+when anybody built anything — and the one piece of ij1 the landing had to finish,
+`FloodFiller.particleAnalyzerFill`, had been deferred four tickets earlier *on the grounds
+that its caller would decide its interface*. It did. `particle-rows.md` §6.
 
 `Set Scale...`'s own landing is the sharper half. `GenericDialog.addPanel` turned out to be
 nine statements of `GridBagConstraints` and not the obstacle at all: what a caller hands that
@@ -119,6 +129,12 @@ a whole window, so *Function: None* is the one setting that keeps this row from 
 and it is the default.
 
 ## 2. `Analyze Particles...` — the cell is one term, and it is the half of a pair that ran
+
+> **[#564](https://github.com/aseeber/PyFiji/issues/564) built this row** and
+> `docs/wayfinder/particle-rows.md` is its account. Everything in this section is unchanged
+> and was written from a reading of ij1 rather than from a drive; what that ticket added is
+> the drive, plus the one thing this section gets *wrong by omission* — "no `rt` term" has a
+> cause, and the cause is a **window** rather than an option (`particle-rows.md` §1).
 
 `command-effects.tsv:348` is `OK` on both specimens, 11 and 12 ms, and the whole observable is
 `img.roi=0:32,32,16,16>none` on each. No `rt` term, no window, no pixel.
