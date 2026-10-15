@@ -40,19 +40,30 @@ the same walk has already painted. A transcription that returned a new array per
 would not be this algorithm. The caller owns the array and `Binary.fill` hands it one it
 has already taken responsibility for.
 
-NOT TRANSCRIBED
-===============
+THE THIRD FILL ARRIVED WITH ITS CALLER, AND THE INTERFACE QUESTION ANSWERED ITSELF
+==================================================================================
 
-`particleAnalyzerFill` (`:135-176`) is absent rather than stubbed. Its only caller in the
-pinned tree is `ij.plugin.filter.ParticleAnalyzer`, which PyFiji does not have —
-`src/pyfiji/ij1/particle_analyzer.py:80` names this class as one of the two things that
-row waits on — and its signature takes a second `ImageProcessor` to write a mask into plus
-the `Rectangle` that mask is offset by. How a second processor and its bounds arrive is a
-question about `ParticleAnalyzer`'s own transcription, and answering it before that
-ticket reads its reference would be deciding an interface from the wrong end.
-`gaussian_blur.run`'s ruling on ij1's unread `Rectangle roi` is the same one.
+~~*"`particleAnalyzerFill` (`:135-176`) is absent rather than stubbed … answering it
+before that ticket reads its reference would be deciding an interface from the wrong
+end."*~~ [#564](https://github.com/aseeber/PyFiji/issues/564) is that ticket, and the
+deferral paid: the two arguments that could not be designed in the abstract — *"a second
+`ImageProcessor` to write a mask into plus the `Rectangle` that mask is offset by"* — turn
+out to be, on this port, a 2-D `uint8` array and the `(x, y, w, h)` tuple
+`polygon_filler.traced_polygon_mask` already returns, because ADR 0007 gives
+`ParticleAnalyzer` no processor to hang either on. **The colour is a parameter here for the
+third time** (`fill`'s reason above), and that is the one place a reader must look: ij1
+reaches it through `ipf.setValue(fillColor)` on a processor this class is holding, three
+statements away in `ParticleAnalyzer.analyze:616-618`.
+
+**`isFloat` exists now, and it is the field this module said it had no reader for.**
+`inParticle` (`:179-186`) is the reader and it is the whole of the difference: a float
+image is compared through `getPixelValue` and every other through `getPixel`, which on a
+`ShortProcessor` is the raw unsigned sample. So the levels a particle is cut at are raw on
+three of the four types and calibrated on none.
 """
 from __future__ import annotations
+
+import numpy as np
 
 #: `:13` — *"will be increased as needed"*. The stacks double in `_push` when they fill
 #: (`:190-198`), so this is a starting size and never a limit; transcribed because the
@@ -62,18 +73,33 @@ MAX_STACK_SIZE = 500
 
 
 class FloodFiller:
-    """`ij.process.FloodFiller` over a mutable 2-D `uint8` array."""
+    """`ij.process.FloodFiller` over a mutable 2-D array.
+
+    ~~*"over a mutable 2-D `uint8` array"*~~ — `uint16` and `float32` arrive with
+    `particle_analyzer_fill`, whose `inParticle` is the one read in the class that asks
+    what type it is holding.
+    """
 
     def __init__(self, pixels):
         """`FloodFiller(ImageProcessor ip)`, :21-24.
 
-        `isFloat = ip instanceof FloatProcessor` (`:23`) is **absent**: its one reader is
-        `inParticle` (`:179-186`), which belongs to `particleAnalyzerFill`, and that method
-        is not here. A field nothing reads is a state PyFiji and ij1 would not share —
-        `edm.EDM.__init__`'s ruling on `private String command`.
+        ~~*"`isFloat = ip instanceof FloatProcessor` (`:23`) is **absent**: its one reader
+        is `inParticle`, which belongs to `particleAnalyzerFill`, and that method is not
+        here."*~~ Both arrived with
+        [#564](https://github.com/aseeber/PyFiji/issues/564), so the field is read off the
+        array's dtype rather than off a processor's class — which is the same question
+        `float32` answers and the only one `instanceof` was asking.
+
+        `bit_depth` is not an ij1 field at all. `particleAnalyzerFill:140` asks
+        `ip.getBitDepth()==8` for its whole-image shortcut and a `Plane` is not in scope
+        here, so the dtype answers that too.
         """
         self.pixels = pixels                  # :22
         self.height, self.width = pixels.shape
+        #: `:23`, from the dtype — see the constructor's docstring.
+        self.is_float = pixels.dtype.kind == "f"
+        #: `ip.getBitDepth()`, for `particle_analyzer_fill`'s `:140` shortcut alone.
+        self.bit_depth = 8 if pixels.dtype == np.uint8 else pixels.dtype.itemsize * 8
         self.max_stack_size = MAX_STACK_SIZE  # :13
         self.xstack = [0] * self.max_stack_size   # :14
         self.ystack = [0] * self.max_stack_size   # :15
@@ -306,3 +332,134 @@ class FloodFiller:
                 elif (in_scan_line and y < hm1
                       and self.get_pixel(i, y + 1) != seed_color):     # :127-128
                     in_scan_line = False
+
+    # ------------------------------------------------- the one ParticleAnalyzer calls
+    def _in_particle(self, x, y, level1, level2):
+        """`inParticle`, :179-186 — the threshold test, and it is **inclusive both ends**.
+
+            if (isFloat) return ip.getPixelValue(x,y)>=level1 && ip.getPixelValue(x,y)<=level2;
+            else { int v = ip.getPixel(x,y); return v>=level1 && v<=level2; }
+
+        `wand.Wand._inside` asks the same question of the same pixels and
+        `ParticleAnalyzer.analyzeParticle` depends on the two agreeing: the wand traces the
+        outline and this fills it, so a disagreement of one comparison would leave a rim
+        unfilled and the scan would re-enter the particle it had just measured. Written as
+        ij1 writes it rather than delegated to the wand for that reason — the agreement is
+        a property of two transcriptions and not of one shared helper.
+
+        **Out of bounds is 0 on both arms**, which is `get_pixel`'s docstring and is also
+        `FloatProcessor.getPixelValue`'s. The span walks below overshoot by one at each end
+        and rely on it exactly as `fill`'s do.
+        """
+        if self.is_float:                                      # :180
+            inside = 0 <= x < self.width and 0 <= y < self.height
+            value = float(self.pixels[y, x]) if inside else 0.0
+            return level1 <= value <= level2                   # :181
+        return level1 <= self.get_pixel(x, y) <= level2        # :183-184
+
+    def particle_analyzer_fill(self, x, y, level1, level2, mask, bounds, color):
+        """`particleAnalyzerFill`, :136-177 — **two fills from one walk, at two origins.**
+
+            mask.setColor(0); mask.fill(); mask.setColor(255);
+            ... fillLine(mask, x1-bounds.x, x2-bounds.x, y-bounds.y);
+                fillLine(ip, x1, x2, y);
+
+        Every span found is written twice: into the caller's `mask` in the bounding box's
+        coordinates, and into this class's own pixels in the image's. The first is the
+        answer — *which pixels of this particle's box are the particle* — and the second is
+        the bookkeeping that keeps the walk from re-entering it.
+
+        **The mask it is handed comes in holding the wand's outline and goes out holding
+        the flood**, which is the point of the method and is why `:144-145` clears it
+        first: `ParticleAnalyzer.analyzeParticle:887-888` sets the polygon mask and then
+        calls this, so a traced region with an interior hole arrives as a filled polygon
+        and leaves with the hole cut back out. `INCLUDE_HOLES` is the checkbox that skips
+        the call, so the option reads backwards in the source — `floodFill` is true when
+        *Include holes* is **clear** (`ParticleAnalyzer.java:478`).
+
+        **`:140`'s shortcut is the whole-image case and it is not an optimisation.** With a
+        seed at the origin, an 8-bit image and a 0-255 threshold every pixel is in the
+        particle, so the walk would visit the lot; ij1 calls `ip.fill()` instead and
+        returns **without touching the mask at all**, so the caller keeps the polygon mask
+        it set. `ParticleAnalyzer.analyze:634` is the other half of that pair — it sets
+        `done` on the same four conditions so the scan stops after one particle. `ip.fill()`
+        is over the processor's own roi and `ipf` is a fresh `duplicate()`, whose roi is the
+        whole image.
+
+        `color` is a parameter rather than `ip`'s `fgColor`, for `fill`'s reason.
+        """
+        width, height = self.width, self.height                # :137-138
+        bx, by = bounds[0], bounds[1]
+        if (x == 0 and y == 0 and level1 == 0.0 and level2 == 255.0   # :140
+                and self.bit_depth == 8):
+            self.pixels[:, :] = color                          # :141
+            return                                             # :142
+        mask[:, :] = 0                                         # :144-145
+        # `:146`'s `mask.setColor(255)` is the colour `_fill_mask_line` writes.
+        self.stack_size = 0                                    # :147
+        self._push(x, y)                                       # :148
+        while True:                                            # :149
+            x = self._popx()                                   # :150
+            if x == -1:                                        # :151
+                return
+            y = self._popy()                                   # :152
+            if not self._in_particle(x, y, level1, level2):    # :153
+                continue
+            x1 = x                                             # :154
+            x2 = x
+            while self._in_particle(x1, y, level1, level2) and x1 >= 0:    # :155
+                x1 -= 1
+            x1 += 1                                            # :156
+            while self._in_particle(x2, y, level1, level2) and x2 < width:  # :157
+                x2 += 1
+            x2 -= 1                                            # :158
+            _fill_mask_line(mask, x1 - bx, x2 - bx, y - by)    # :159
+            self.fill_line(x1, x2, y, color)                   # :160
+            in_scan_line = False                               # :161
+            if x1 > 0:                                         # :162
+                x1 -= 1
+            if x2 < width - 1:
+                x2 += 1
+            for i in range(x1, x2 + 1):                        # :163
+                if (not in_scan_line and y > 0
+                        and self._in_particle(i, y - 1, level1, level2)):     # :164-165
+                    self._push(i, y - 1)
+                    in_scan_line = True
+                elif (in_scan_line and y > 0
+                      and not self._in_particle(i, y - 1, level1, level2)):   # :166-167
+                    in_scan_line = False
+            in_scan_line = False                               # :169
+            for i in range(x1, x2 + 1):                        # :170
+                if (not in_scan_line and y < height - 1
+                        and self._in_particle(i, y + 1, level1, level2)):     # :171-172
+                    self._push(i, y + 1)
+                    in_scan_line = True
+                elif (in_scan_line and y < height - 1
+                      and not self._in_particle(i, y + 1, level1, level2)):   # :173-174
+                    in_scan_line = False
+
+
+def _fill_mask_line(mask, x1, x2, y):
+    """`fillLine(ImageProcessor,int,int,int)`, :216-221, aimed at the **caller's** mask.
+
+    A free function rather than a method because the array is not this filler's: the mask
+    belongs to `ParticleAnalyzer`, lives in the particle's bounding box and has a different
+    shape from `self.pixels`. ij1 can write `fillLine(mask, ...)` because its `fillLine`
+    takes the processor as an argument; the method above is bound to one array, and the two
+    call sites in `particle_analyzer_fill` are the reason this split exists at all.
+
+    **Clipped, because `drawPixel` is** (`ByteProcessor.java:384-387`, and `draw_pixel`'s
+    docstring here). The spans arrive in image coordinates shifted by the box's origin, and
+    a 4-connected flood can reach past the box an 8-connected outline drew — so a span
+    really does run off the mask. It is discarded rather than wrapped, which is what a
+    negative index into a numpy array would have done instead.
+    """
+    if x1 > x2:                                                # :217
+        x1, x2 = x2, x1
+    height, width = mask.shape
+    if not 0 <= y < height:
+        return
+    lo = max(x1, 0)
+    hi = min(x2, width - 1)
+    if lo <= hi:
+        mask[y, lo:hi + 1] = 255                               # :218-219

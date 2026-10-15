@@ -2854,9 +2854,55 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: nothing modal, while every `Calibrator` method that can reach a chooser does.
 #: `BatchProcessor.add_buttons` is the tenth and is the only one of them that refuses for a
 #: reason of its own rather than through a seam — `_refuse_processing`, one call down.
+#: **`REFUSING_DEFS` 301 -> 300 and `WHOLE_BODY_REFUSALS` 80 -> 81 with
+#: [#564](https://github.com/aseeber/PyFiji/issues/564), which is the first landing to move
+#: the two in OPPOSITE directions.** #562 moved them by different amounts; this moves them
+#: by different *signs*, and the enumeration is three defs:
+#:
+#:     refusing defs   out: particle_analyzer.{ParticleAnalyzer.show_dialog,
+#:                                             ParticleAnalyzer.run}
+#:                     in : particle_analyzer._refuse
+#:     whole body      out: none
+#:                     in : particle_analyzer._refuse
+#:
+#: **Ten named absences arrived and this trio counted ONE**, which is the sharpest statement
+#: it has of its own granularity. `ParticleAnalyzer.NOT_TRANSCRIBED` has an entry per
+#: checkbox and per `Show:` value, and every one of them is reached by `_refuse(key)` — a
+#: **call** to a raiser, which `:910`'s note says this walk reads as a transcription. So a
+#: class that went from two bare refusals to one raiser and ten sentences reads here as one
+#: def, and the direction it moves in is *down*.
+#:
+#: That is not a defect in the predicate and the pins are not worth re-cutting for it: the
+#: `_refuse` idiom is how five other modules in this tree spell the same thing
+#: (`threshold_adjuster`, `gel_analyzer`, `profiler`, `printer`, `thread_lister`), and what
+#: this trio measures is **defs**, not sentences. `tools/claim_audit.py`'s residue is the
+#: instrument that counts sentences and `command_survey.MECHANISM_NAMES` is the one that
+#: counts labels; this one has now been shown to disagree with both on a single commit.
+#:
+#: **`MODULES` is FLAT at 278 for a second consecutive landing**, and for the opposite reason
+#: to #562's: that ticket added no ij1 class, and this one added no *file* for a class it
+#: finished in place. #547's rule is *one ij1 class, two PyFiji files*; a 1244-line class
+#: whose entire port is one module is the second kind of control for it.
+#:
+#: **The barrier census moves `built` 791 -> 795 and `refuses` 827 -> 834**, derived against a
+#: `Graph` over `git archive HEAD src/pyfiji`: `arrived` is **eleven** (five built, six
+#: refusing), `left` is empty, and **`flipped` is one — `ParticleAnalyzer.<init>`, `built` ->
+#: `refuses`.**
+#:
+#: **The flip is the class's own constructor and it is not a homonym.** The seven-argument
+#: public constructor decodes `FOUR_CONNECTED` (`:218-221`), which is the wand mode
+#: `ij1/wand.py` has no parameter for, so a `def` that was a plain field-setter now reaches a
+#: named absence. Read off this census alone, the landing made `ParticleAnalyzer` *more*
+#: refusing — which is true of the constructor and false of the row, and is the clearest
+#: instance yet of #538's reading that a reachability census grades methods and not rows.
+#:
+#: `setup`, `show_dialog` and `run` read `refuses` on **both** sides and are not in any of
+#: the three lists, which is the modal-seam verdict's shape arriving by a different route:
+#: not a seam this time but `_refuse` itself, one call below each of them. Ninth instance of
+#: *this census cannot grade a transcription whose last call is a raiser*.
 MODULES = 278               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 301         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 80    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 300         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

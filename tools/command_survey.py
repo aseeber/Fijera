@@ -1015,7 +1015,7 @@ MECHANISM_NAMES = (
     # mechanism lands* is false here in the loudest available way.
     #
     # **Why the entry is not re-pointed on #555's commit, with the price.** The honest
-    # successor is `ParticleAnalyzer.analyze` (`ij1/particle_analyzer.ANALYSIS_ABSENT` is the
+    # successor is `ParticleAnalyzer.analyze` (`ij1/particle_analyzer.ANALYSIS_ABSENT` was the
     # same sentence from that class's side). It was tried and `mechanism_reach --check`
     # refused it in one line: `second-reading: ['Benchmark -> ParticleAnalyzer.analyze']`,
     # because `Benchmark.analyzeParticles:101` is `IJ.run(imp, "Analyze Particles...", ...)`
@@ -1024,6 +1024,19 @@ MECHANISM_NAMES = (
     # command-string dispatch counts as reaching — which is `Plugins > Utilities >
     # Benchmark`'s ticket. Recorded here so that ticket starts from a number rather than from
     # a rediscovery, which is #549's arrangement.
+    #
+    # **AND [#564](https://github.com/aseeber/PyFiji/issues/564) BUILT `ParticleAnalyzer`,
+    # SO THE SUCCESSOR THIS PARAGRAPH NAMED NO LONGER EXISTS AND THE ENTRY STILL STANDS.**
+    # `ANALYSIS_ABSENT` is retired: that class's `analyze` runs, and what is left of it is
+    # ten named arms one checkbox each. `Benchmark.analyzeParticles:101` passes
+    # `"clear overlay composite"`, measured by that ticket through
+    # `executer.run_with_options` on a thresholded 16-bit image, and it stops at
+    # `analyzeParticle:917`'s `ThresholdToSelection` — `NOT_TRANSCRIBED["composite"]`. So
+    # the successor is now an **arm inside a row that runs**, which no mechanism entry may
+    # name (a queue entry means a label waiting on it; no label waits on a checkbox), and
+    # the re-filing this paragraph priced has become impossible rather than merely
+    # expensive. The entry stays where the walk stops, a second time and for a third
+    # distinct reason.
     ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
 
     # ~~`GenericDialog.addSlider`~~ IS **RETIRED BY BEING BUILT**,

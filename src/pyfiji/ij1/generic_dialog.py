@@ -1281,6 +1281,34 @@ def arrange_grid(cells, measure):
     one margin. It is also the **second** on a label that `runs`, after the seventh, and
     for the same #502 reason.
 
+    **The ninth and the tenth are not written out here, and this paragraph records that
+    rather than repeating it.** [#561](https://github.com/aseeber/PyFiji/issues/561)'s
+    `Process ▸ Batch ▸ Convert...` and [#562](https://github.com/aseeber/PyFiji/issues/562)'s
+    `Process ▸ Filters ▸ Convolve...` each reached this raise and each wrote its figures into
+    its own landing document (`multi-line-label-rows.md`, `convolver-rows.md`) without adding
+    a paragraph here — so this list ran two behind for two tickets. `Convolve...` is the
+    widest case the raise has: **every** row of its dialog spans both columns, so no
+    single-column cell sizes one at all and `have` is 0. The standing form of the question is
+    *grep the raise's message*, not *count the paragraphs below*.
+
+    **The eleventh arrived with [#564](https://github.com/aseeber/PyFiji/issues/564) and it
+    is the first whose row was `an unbuilt arm` on the way in:**
+
+        Analyze ▸ Analyze Particles...       `particle_analyzer.ParticleAnalyzer.show_dialog`
+                                             — a 5x2 grid of nine checkboxes in a Panel
+                                             spanning two columns, 240 px needed against 196
+                                             on ij1's own advances, 268 against 238 at seven
+                                             per character, and 44 against 42 under the
+                                             zero-width measurer
+
+    So it refuses under every measurer, like six of the eight above it, and it is the
+    **third** on a label `executer.is_built` answers true for — after the seventh and the
+    eighth, and for the same #502 reason. It is also the one this list had already named:
+    #502 took `Analyze ▸ Analyze Particles...` out of `MENU_GAPS` *because* its measured arm
+    never reaches here, and the row has now come back as a dialog that does.
+    `tests/test_particle_analyzer.py` pins all three measurers by reading the figures out of
+    the raise's own message.
+
     So the raise below is not a hypothetical guard any more, and closing it is a ticket
     rather than a line: it needs a **measured** dialog geometry, and no committed reference
     has one — `docs/wayfinder/dialog-position.md` measures dialogs that all have fields,

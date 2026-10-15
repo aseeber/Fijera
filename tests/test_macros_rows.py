@@ -1244,7 +1244,29 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # earns a sentence when it closes a loop inside the same class. `total` 276 -> 278 is the
     # fifth consecutive denominator arrival and the first **pair**, one `ij1/` file and one
     # `ui/` file, which is ADR 0009's two-file shape arriving in this census too.
-    assert (recorder_hits, total) == (70, 278)
+    # **(70, 278) -> (71, 278) with [#564](https://github.com/aseeber/PyFiji/issues/564), and
+    # it is the first entry in this ledger whose DENOMINATOR DOES NOT MOVE.** Read the column
+    # back: 63/267, 64/268, 65/269, 66/271, 66/272, 66/273, 67/275, 69/276, 70/278 — the
+    # numerator has held twice (#548, #546) and `total` has gained one or two every single
+    # time. So the ratio has never before risen on a tree of the same size.
+    #
+    # What makes it possible is the landing's shape rather than anything about recording: a
+    # 1,244-line class finished **in place** adds no file, so `port_barrier.MODULES` is flat
+    # at 278 on the same commit and this denominator reads the same population. The numerator
+    # gains `src/pyfiji/ij1/particle_analyzer.py`, which was already in the denominator and
+    # named the recorder **nowhere** before this ticket — #537's numerator half exactly, with
+    # the window that ADR 0009 forced apart there simply absent here.
+    #
+    # The sentence is `setSmartRecording`, called three times in one method
+    # (`ParticleAnalyzer.java:366`, `:384`, `:403`), and all three are named in
+    # `show_dialog`'s docstring rather than stubbed. It is a **fourth** kind of entry for the
+    # numerator: not density (#555's six call sites), not a loop closed inside one class
+    # (#561's single `recordPath`), and not a window's own bracket (#554) — but a suppression
+    # of a recording this port does not make, where the faithful thing to write is the reason
+    # the statement exists. A reader who finds the three calls missing learns that what they
+    # suppress is the recording of a field left at its default, which is a fact about the
+    # macro a click writes and not about the dialog.
+    assert (recorder_hits, total) == (71, 278)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1652,7 +1674,25 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `ij.macro.Interpreter` in `PROCESSING_ABSENT`, which the row's refusal used to stand in
     # front of. So the pair moves together when a landing frees a row whose *tail* then needs
     # a sentence, where a window landing moves one half by construction.
-    assert (before, before_interp) == (60, 39)
+    # **(60, 39) -> (61, 39) with [#564](https://github.com/aseeber/PyFiji/issues/564), and
+    # the entry above breaks again on the one landing it should have predicted.** #561 read
+    # its own both-halves move as *"the pair moves together when a landing frees a row whose
+    # tail then needs a sentence, where a window landing moves one half by construction"*.
+    # This landing frees a row, is not a window, and moves **one** half — so that rule is
+    # false as written, and the missing term is what the freed row's tail is made of.
+    #
+    # `ij1/particle_analyzer.py` contains `Interpreter` **zero** times in 1,498 lines. What is
+    # left of this row after the scan runs is ten arms a checkbox each, and a checkbox is read
+    # by `getNextBoolean` off an options string `ij.Macro` already parsed — the interpreter is
+    # never asked anything, because the class's macro arm is a *reader* of options and not a
+    # caller into a macro. #561's batch row was the opposite: its refusal stood in front of a
+    # walk that runs a macro per file, so its tail named the interpreter the moment the front
+    # was paid.
+    #
+    # So the predictor is not *window vs. row*; it is whether the statements past the paid
+    # refusal **execute a macro** or merely **spell one**. Three window landings and now one
+    # scan landing all move the recorder half alone, and they have nothing in common but that.
+    assert (before, before_interp) == (61, 39)
     assert recorder_hits > interpreter_hits
 
 
