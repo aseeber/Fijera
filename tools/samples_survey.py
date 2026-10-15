@@ -925,7 +925,54 @@ DECLINES = (
 #: there for four hundred tickets. A landing can pay the queue's largest entry twice over and
 #: cost this number less than a ticket that built nothing, which is the first entry here where
 #: bytes and queue movement point in opposite directions.
-TRACKED_BYTES = 48_523_574
+#: **48,523,574 -> 51,230,654 with [#563](https://github.com/aseeber/PyFiji/issues/563)**, a
+#: band of **2,707,080 bytes (2.58 MiB) over thirteen landings**, and the attribution the
+#: ratchet asks for is the **opposite** of the entry above's. #535 crossed a band it did not
+#: cause, 93% of it predating the commit that reported it. This one caused nearly a third of
+#: its own: measured off the trees rather than estimated, `HEAD` is **50,386,623** and 3.8%
+#: drift, *inside* the tolerance, and this landing adds **844,031** to make it 5.6% and fire.
+#: So 1,863,049 (69%) predates it and 844,031 (31%) is this commit's.
+#:
+#: **And 569,424 of that 844,031 is one file** — `src/pyfiji/ij1/glyph_pixels.txt`, the
+#: largest single file any landing in this ledger has added, and 67% of the landing. It is a
+#: measured glyph atlas: three coverage levels per pixel of every glyph's ink box, for 224
+#: code points at four sizes in two styles with antialiasing on and off. The next four
+#: entries together (`drawstring-reference.tsv`, the two `.js` oracles, `text_blend.txt`) are
+#: 164,681, and every Python and prose change in the landing — nine files, two of them new —
+#: is the remaining **109,926**.
+#:
+#: **So this is the first entry where the separating term is neither *cells* nor *whether the
+#: ticket brings its own oracle*, and both of those readings get it wrong.** The band above
+#: concluded the term is *whether the ticket needs a new oracle*; this ticket needed two and
+#: took them, and they are not where the bytes went — the two reference tables are
+#: **100,918** between them, *under* the 126 KB floor that reading set for an
+#: oracle-bringing landing, which on its own would have filed this ticket with #511 and
+#: #508 as a landing that re-read what was already here. The bytes are in a **run-time asset**, which is a third category this ledger has
+#: not had to name: not a reference the tests diff against, but a table `src/pyfiji` *reads
+#: at run time* in order to work at all, like `font_advances.txt` and `glyph_ink.txt` before
+#: it.
+#:
+#: That distinction is worth keeping because it predicts differently. An oracle's size tracks
+#: how many cases a ticket graded, and a ticket can always grade fewer. A run-time asset's
+#: size tracks **what the port could not compute**, and the only way to shrink it is to find
+#: a formula — which is exactly what #18, #378 and #563 each measured and each found there is
+#: not one. `glyph_pixels.txt` is already restricted to four of the nineteen sizes its two
+#: sibling tables carry, and that restriction is a *refusal* in `fonts.glyph_pixels`: at
+#: 569,424 bytes over four sizes it is **142,356 per size** — both styles and both
+#: antialiasing settings — so carrying the other fifteen would be about 2.1 MB, four times
+#: the whole landing. So the queue's remaining text rows have a
+#: byte price attached to them that no other backlog row has, and this is the entry that says
+#: so before one of them is taken.
+#:
+#: **The per-landing figure is 208 KB against the band above's 258**, which is the lowest
+#: mean this ledger has recorded, and the spread is **13.7 to one** — the same 61,826 at the
+#: bottom and 844,031 at the top. Both ends moved: the mean fell while the top rose, which
+#: can only happen when the distribution gets *more* skewed, and it is now one landing
+#: carrying 31% of a thirteen-landing band. The queue holds **32** tickets
+#: (`tests/test_menus.py`'s `TICKETS`); at this band's **median** rather than its mean that is
+#: well under 5 MB, and the mean is now actively misleading, which is what a 13.7-to-one
+#: spread means and is why this entry quotes both.
+TRACKED_BYTES = 51_230_654
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

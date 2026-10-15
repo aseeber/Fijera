@@ -1,0 +1,29 @@
+# ij1 1.54p, ij.plugin.SurfacePlotter.makeSurfacePlot, measured under jjs with no
+# Fiji running. Written by tools/surface_plot_axis_reference.js; checked by
+# tools/glyph_pixels_survey.py --check.
+#
+# The arm command-effects.tsv:358 does NOT cover. That cell drives the row with
+# every checkbox clear; Draw Axis is ticked in the shipped defaults
+# (SurfacePlotter.java:23), so the committed cell measures the arm a macro takes
+# and a CLICK takes this one. Four statements -- :303, :306, :313, :319 -- put
+# text on the plot, and no committed pixel in this repository had ever seen them.
+#
+# The specimen is a recipe and not a file (#87): a (3x + 2y) mod 256 ramp with a
+# bright disc of radius^2 < 80 at (w/3, h/2) and a dark one of radius^2 < 40 at
+# (2w/3, h/3). tests/test_surface_plotter.py builds the same recipe.
+#
+# px is the first 4 bytes of the SHA-256 of the plot's pixels, each as a 4-byte
+# big-endian SIGNED int -- Java's own byte, sign and all.
+# noaxis-control is the row that must NOT move: it takes the arm the committed
+# cell already grades, so a change that breaks it has broken something older.
+case	w	h	roi	unit	pixelWidth	pixelHeight	showAxis	wireframe	grayscale	whiteBackground	blackFill	smooth	oneToOne	plotW	plotH	bitDepth	px
+axis-plain	64	64	-	-	1	1	true	false	true	false	false	true	false	610	533	8	7d9da8f2
+axis-roi	64	64	8,8,40,32	-	1	1	true	false	true	false	false	true	false	610	519	8	8d10f714
+axis-cal-um	64	64	-	um	0.25	0.25	true	false	true	false	false	true	false	610	533	8	6640c030
+axis-cal-mixed	48	72	-	mm	0.5	2	true	false	true	false	false	true	false	610	519	8	2cdc70b6
+axis-nosmooth	64	64	-	-	1	1	true	false	true	false	false	false	false	610	533	8	23ec7c95
+axis-wire	64	64	-	-	1	1	true	true	false	false	false	true	false	610	534	8	579df878
+axis-onetoone	40	40	-	-	1	1	true	false	true	false	false	true	true	610	519	8	c67663de
+axis-white	64	64	-	-	1	1	true	false	true	true	false	true	false	610	519	8	1fd7fb86
+noaxis-control	64	64	-	-	1	1	false	false	true	false	false	true	false	530	523	8	9f4430af
+# prefs.keysBefore=0 prefs.keysAfter=0 prefs.arrived=- ij.instance=false threw=0

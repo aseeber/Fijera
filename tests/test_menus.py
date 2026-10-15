@@ -6394,30 +6394,37 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 43 → 42 still somebody's
                                   # to build.
                                   - len(scale_bar.MENU_ROWS)
-                                  # **`- len(surface_plotter.MENU_GAPS)` as of
-                                  # [#407](https://github.com/aseeber/PyFiji/issues/407)**,
-                                  # one row off `NotBuilt` and **none** onto `runs` — the
-                                  # ninth `MENU_GAPS` term here, and the fifth in a row to
-                                  # move no other pin in this file.
+                                  # **`- len(surface_plotter.MENU_ROWS)`, and it was
+                                  # `MENU_GAPS` from
+                                  # [#407](https://github.com/aseeber/PyFiji/issues/407)
+                                  # until [#563](https://github.com/aseeber/PyFiji/issues/563)**
+                                  # — one row off `NotBuilt` either way, which is why this
+                                  # term's *arithmetic* did not move when the row started
+                                  # running and only its spelling did.
                                   #
-                                  # It is #445's shape twice over: the mechanism is
-                                  # `java.awt.Graphics2D's own rasterisation` again, so the
-                                  # vocabulary costs nothing, and the name has been out of
-                                  # `mechanism_reach.NARROW` since #445 so the narrowness
-                                  # costs nothing either. **What is new is which arm the
-                                  # row's own reference describes.**
-                                  # `command-effects.tsv:358` drove this row with every
-                                  # checkbox clear, which is the arm where `Draw_Axis` is
-                                  # off and no `drawString` is reached — so the row refuses
-                                  # a click and reproduces its own committed cell, 530x585
-                                  # pixels and `img.px` byte for byte, on both ADR 0014
-                                  # specimens. `recorded-defaults.md` already filed it
-                                  # under `diverges`; this is the first term on this list
-                                  # where that filing is what makes the row answerable.
+                                  # That is the useful thing about this list: a row leaving
+                                  # `NotBuilt` for `NeedsMechanism` and the same row later
+                                  # leaving `NeedsMechanism` for `runs` are two different
+                                  # events, and **neither is visible here**. The second one
+                                  # is visible in `BACKLOG_ROWS`, in `TICKETS`, in the
+                                  # mechanism queue and in `silent_arms.ROW_EXPOSURE`, all
+                                  # of which moved on the same commit.
+                                  #
+                                  # #407's own note is kept because it is the reason the
+                                  # row could sit here for so long: `command-effects.tsv:358`
+                                  # drove this row with every checkbox clear, which is the
+                                  # arm where `Draw_Axis` is off and no `drawString` is
+                                  # reached — so the row refused a *click* while
+                                  # reproducing its own committed cell byte for byte on
+                                  # both ADR 0014 specimens, and `recorded-defaults.md` had
+                                  # already filed it under `diverges`. #563's landing is
+                                  # what made the clicked arm answerable, against a
+                                  # reference `surface_plotter_survey.GATED` had been
+                                  # holding since #407.
                                   #
                                   # `destination_check.py` reads 42 → 41 still somebody's
                                   # to build.
-                                  - len(surface_plotter.MENU_GAPS)
+                                  - len(surface_plotter.MENU_ROWS)
                                   # **`- len(lut_editor.MENU_ROWS)` as of
                                   # [#371](https://github.com/aseeber/PyFiji/issues/371)**,
                                   # one row, and it is the term directly above read the
@@ -7734,6 +7741,32 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # same `len()` the subtraction on the other side stopped
                                # reading on this commit.
                                + len(convolver.MENU_ROWS)
+                               # **`+ len(surface_plotter.MENU_ROWS)` as of
+                               # [#563](https://github.com/aseeber/PyFiji/issues/563)**, one
+                               # row, and it is the entry below's warning answered the other
+                               # way: `ANALYZE_ROWS_301_RUN` four screens down reads #301's
+                               # four modules and `surface_plotter` is **not** one of them,
+                               # so this landing does need a term and the assertion said so
+                               # at 331 against 330.
+                               #
+                               # **The row came off `NeedsMechanism` and not off `NotBuilt`,
+                               # and the `- len(surface_plotter.MENU_GAPS)` term up the file
+                               # became `- len(surface_plotter.MENU_ROWS)` on the same
+                               # commit** — same cardinality, same subtraction, a different
+                               # attribute. So the two sides of this file changed spelling
+                               # together and only this one changed value, which is the
+                               # clearest instance of a distinction four terms above state
+                               # in prose: *this* expression counts rows that run and the
+                               # one up there counts rows nobody has built, and a row can
+                               # sit outside both for as long as it waits on a mechanism.
+                               #
+                               # `MENU_ROWS` and not `BUILT_LABELS`: one table and one
+                               # label, so `executer.is_built`'s `built is None`
+                               # fallthrough answers. `UNBUILT_ARMS` is untouched —
+                               # `Menus.java:226` hard-codes the row with an empty argument
+                               # and `IJ_Props.txt` never names the label, so there is no
+                               # argument to have an unbuilt arm of.
+                               + len(surface_plotter.MENU_ROWS)
                                # **[#564](https://github.com/aseeber/PyFiji/issues/564) adds
                                # no term here and that is the finding this expression's
                                # grouped terms exist to produce.** `Analyze Particles...`
@@ -9468,7 +9501,7 @@ BACKLOG_GROUPS = 33
 #: at all. `BACKLOG_GROUPS` holds at 33 and `TICKETS` at 33/17/16 for the plainest reason in
 #: the table's history: `Analyze @ invariant` keeps other rows, and one invariant row at one
 #: path is never a class key.
-BACKLOG_ROWS = 92
+BACKLOG_ROWS = 91
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10755,8 +10788,8 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: three rows and keeps two. Two rows, two one-row classes, two different halves of this
 #: pin, and the only thing that differs between them is whether the committed cell has a
 #: digest in it.
-TICKETS = 33
-TICKETS_BY_CLASS = 17
+TICKETS = 32
+TICKETS_BY_CLASS = 16
 TICKETS_BY_SUBMENU = 16
 
 
@@ -11245,7 +11278,21 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # one-row class moves this gap when its row's span-only key **survives** it and does not
     # when that key dissolves too — which is the discrimination this subtraction exists for,
     # and #516's entry could not see it, because there the span-only key went with the row.
-    assert TICKETS - len(span_only) == 5, "computed, because writing it down went stale twice"
+    # **5 -> 4 with [#563](https://github.com/aseeber/PyFiji/issues/563)**, and it is the
+    # #548 shape rather than the #516 one. `ij.plugin.SurfacePlotter` is a one-row class and
+    # both rules keyed it the same way — the chosen rule by **class**, because its row is
+    # specimen-dependent and `ticket_rule` keys every measuring class that way (#562's
+    # correction), and the `spans`-only rule by **submenu**, under
+    # `Analyze @ specimen-dependent`. That key survives the row, so `TICKETS` falls and
+    # `len(span_only)` falls too, 29 -> 28 — and the gap moves because the two fell for
+    # different reasons rather than because only one of them fell.
+    #
+    # The `measures` clause is **load-bearing here and nowhere in the last four entries**:
+    # take it away and this class is not spanning, its row files under the submenu key, and
+    # the chosen rule raises no ticket of its own. That is the clause buying something for
+    # the second time since #526, by the shrinking route #562's entry called the only one
+    # that ever says anything.
+    assert TICKETS - len(span_only) == 4, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the

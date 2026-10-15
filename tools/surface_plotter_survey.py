@@ -62,12 +62,7 @@ MISSING = object()
 #: Whole cases PyFiji cannot answer, keyed `group/case`. Three, and they are the three the
 #: `Draw_Axis` checkbox is ticked in — which is the shipped default, so this is the row's
 #: refusal and not an edge.
-GATED: dict[str, str] = {
-    "plot/click": ("drawAndLabelAxis:303 is ImageProcessor.drawString and src/pyfiji has "
-                   "no rasteriser -- and this is the arm a click takes"),
-    "plot/axis": "the same statement, with Draw_Axis the only box ticked",
-    "plot/axisblack": "the same statement, over a black fill",
-}
+GATED: dict[str, str] = {}
 
 #: Single cells PyFiji cannot answer, keyed `group.field`. Two, and they are one fact
 #: about a **processor field** rather than about a value.
@@ -335,9 +330,29 @@ def _roi(name: str, plane) -> tuple:
 
 def _digest(pixels) -> str:
     """`command_effects.js:1212-1218`'s `stackDigest` for a one-slice image: SHA-256 over
-    the pixel bytes, first four bytes as hex. The byte order is the array's own, which for
-    a `uint8` plane is the only order there is."""
-    return hashlib.sha256(pixels.tobytes()).hexdigest()[:8]
+    the pixel bytes, first four bytes as hex.
+
+    **BIG-endian for anything wider than a byte**, which is the oracle's own order and not
+    this machine's. `tools/surface_plotter_reference.js`'s `bytesOf` puts an `int[]` through
+    `ByteBuffer.asIntBuffer()`, and a `ByteBuffer` is big-endian by default; numpy's
+    `tobytes()` is the array's own order, little-endian here. For a `uint8` plane there is
+    only one order and the two agree.
+
+    ~~*"The byte order is the array's own, which for a `uint8` plane is the only order there
+    is."*~~ — true of every plot in `docs/wayfinder/surface-plotter-reference.tsv` except
+    one, and that one was `GATED` until [#563](https://github.com/aseeber/PyFiji/issues/563).
+    `makeSurfacePlot` converts any non-`ByteProcessor` source to 8-bit at `:132-135`, so the
+    **only** plot with a multi-byte pixel is the one `:252-253` converts to RGB — and
+    `:252-253` sits inside `if(showAxis)`, which is exactly the arm the gate covered. So a
+    helper that agreed on 1,842 cells was wrong on the only case that could have said so,
+    and the case could not run. That is the gate's cost as well as its value: it held a
+    measurement in escrow and it hid a defect in the thing that would read it.
+    """
+    import numpy as np
+    if pixels.dtype == np.uint8:
+        return hashlib.sha256(pixels.tobytes()).hexdigest()[:8]
+    return hashlib.sha256(pixels.astype(pixels.dtype.newbyteorder(">")).tobytes()
+                          ).hexdigest()[:8]
 
 
 def _lut_digest(plane) -> str:
@@ -390,11 +405,25 @@ def _answer_plot(row: dict[str, str]) -> dict:
 
     plane, kwargs = _source(row["specimen"])
     _apply(CASE_BY_NAME[row["case"]])
-    plot = sp.make_surface_plot(plane, roi=_roi(row["roi"], plane), **kwargs)
+    x, y, w, h = _roi(row["roi"], plane)
+    plot = sp.make_surface_plot(plane, roi=(x, y, w, h), **kwargs)
     lo, hi = plot.range()
-    return {"outcome": "OK", "w": plot.width, "h": plot.height,
-            "bd": plot.bit_depth, "px": _digest(plot.pixels),
-            "lut": _lut_digest(plot), "min": lo, "max": hi}
+    # The six corner cells the reference carries on every `plot` row. They were never
+    # answered here because the three cases that have them were `GATED` until #563, so
+    # `compare` skipped the whole row and the absence read as a gate rather than as a hole.
+    # The arithmetic is `geometry`'s and is already graded 450 cells deep; what is new is
+    # that the `plot` group answers it too, off the statics the plot was drawn with.
+    answers = {"outcome": "OK", "w": plot.width, "h": plot.height,
+               "bd": plot.bit_depth, "px": _digest(plot.pixels),
+               "lut": _lut_digest(plot), "min": lo, "max": hi}
+    # `geometry` answers `None` for the corners with the axis off (`:168-179` is inside
+    # `if(showAxis)`), which is the same partition the reference has: only the three
+    # Draw_Axis cases carry these six cells.
+    corners = sp.geometry(w, h)["corners"]
+    if corners is not None:
+        answers.update(p1x=corners.p1x, p1y=corners.p1y, p2x=corners.p2x,
+                       p2y=corners.p2y, p3x=corners.p3x, p3y=corners.p3y)
+    return answers
 
 
 def _answer_geometry(row: dict[str, str]) -> dict:

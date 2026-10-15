@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 74 |
+| neither | nothing shared | 76 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1307,3 +1307,29 @@ the same reason it was invented — a peer is one missing `if` away — and drop
 `ImagePlus`, `ByteProcessor` and `ColorProcessor` are all on #89's clean list and
 `ij.io.Opener`, which is not, is never named). Findings in
 `docs/wayfinder/flatten-pixels.md`.
+
+**74 → 76 with [#563](https://github.com/aseeber/PyFiji/issues/563)**, two at once —
+`tools/glyph_pixels_reference.js` and `tools/surface_plot_axis_reference.js` — and the
+first entry in this bucket to add **two instruments on one commit**. Both are `jjs` with
+one jar, and what is new is that the two are in this bucket for *different* reasons, which
+is worth separating because the bucket's name hides it.
+
+The first resolves `java.awt.Font`, `BufferedImage` and `Graphics2D` and **never names an
+ij1 class that touches a session at all** beyond `ij.util.Java2`, which is a static holder
+of five rendering-hint setters. It could have been written against a bare JRE with no jar;
+the jar is on the classpath so that `Java2.setAntialiasedText` is ij1's own call and not a
+transcription of it, which is the whole point of measuring the hint rather than reading it.
+
+The second does the opposite and is the one to look at twice. It resolves
+`ij.plugin.SurfacePlotter`, `ij.ImagePlus`, `ij.gui.Roi` and `ij.measure.Calibration`,
+sets ten private statics by reflection, and calls a method that paints a 610×536 plot — and
+it still takes neither lock, because `makeSurfacePlot` is `docs/agents/measuring.md` §3's
+mechanical test passing: grep its transitive calls for `Prefs`, `WindowManager` and
+`ImageJ` and none appears. `run` would have failed that test on its *first* statement
+(`WindowManager.getCurrentImage`) and its fourth (`showDialog`, a real modal window from a
+thread Nashorn names `main`), which is why the reference sets the statics the dialog would
+have written and enters at `:84` instead.
+
+So *neither* is not a claim about how little a script does. Both of these measure ij1's own
+code; one of them drives a plugin end to end. It is a claim about what that code reads, and
+`prefs.keysBefore`/`keysAfter` in both env tables is the witness — `0` and `0` on each.

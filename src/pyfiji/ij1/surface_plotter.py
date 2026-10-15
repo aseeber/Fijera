@@ -226,25 +226,25 @@ def reset_statics():
 #: `profile_plot.MIN_WIDTH`'s reason — a reader finding a bare `return` at `:396` would
 #: have to guess whether the absence had been read. `stacks` names the arm `:57`'s
 #: `PlugInFilter.DONE` test guards and is not a mechanism of this class at all.
+#:
+#: **One key where there were three.** `label` and `text` both named
+#: `ImageProcessor.drawString`, at `:303` and at `:396`, and
+#: [#563](https://github.com/aseeber/PyFiji/issues/563) paid both.
+#:
+#: `text` was first **rewritten** rather than retired, under #549's rule that a refusal
+#: whose stated obstacle has been removed must state the obstacle that is left: with the
+#: rasteriser built, its one site stopped at `ColorBlitter.COPY_TRANSPARENT` instead. That
+#: sentence lived for about an hour. Ungating `surface_plotter_survey`'s three `Draw_Axis`
+#: cases ran a pseudo-coloured specimen straight into it, and the obstacle turned out to be
+#: **one `np.where`** -- `blitter.color_blit`'s copy block already had the shape and the
+#: mode was simply still in `COLOR_REFUSED`. So the rewritten sentence was correct, useful
+#: for exactly as long as it took to drive it, and is gone too. The lesson is the one #561
+#: wrote down: a refusal's third obstacle can be one statement away, and only running the
+#: row finds out which.
 NOT_TRANSCRIBED = {
-    "label": (
-        "ImageProcessor.drawString (ImageProcessor.java:1425-1435 into drawString2 at "
-        ":1439-1467), which SurfacePlotter.drawAndLabelAxis:303 calls for the z-axis "
-        "maximum and :306, :313 and :319 call for the minimum and the two edge lengths. "
-        "It allocates a BufferedImage, takes a Graphics2D, draws the string under "
-        "Java2.setAntialiasedText and reads the rasterised pixels back into the "
-        "processor -- java.awt.Graphics2D's own rasterisation, the mechanism #335 named "
-        "for Image > Color > Show LUT. Draw_Axis is ticked in the shipped defaults "
-        "(:24), so a click reaches it; the reference arm of "
-        "docs/wayfinder/command-effects.tsv:358 has it clear and does not"),
-    "text": (
-        "ImageProcessor.drawString again, at SurfacePlotter.drawString:396, which "
-        "rasterises an axis caption into its own scratch processor before :398 rotates "
-        "it -- java.awt.Graphics2D's own rasterisation, the same statement the label "
-        "above names. The z-axis caption is the empty string on an uncalibrated image "
-        "(:276-277), which ImageProcessor.java:1425 returns from before any raster, so "
-        "the first call a click makes is answered and this is about the two edge "
-        "captions below :303"),
+    # `"label"` was `ImageProcessor.drawString` and is paid: [#563] measured the glyph
+    # atlas and the blend, built `drawString` over them, and all four statements it named
+    # -- `:303`, `:306`, `:313` and `:319` -- now draw.
     "stacks": (
         "IJ.setupDialog's Process-all-images arm, which SurfacePlotter.run:57 asks for "
         "and :63-82 spends: ij1/ij.py's setup_dialog refuses the YesNoCancelDialog at "
@@ -767,7 +767,7 @@ def draw_and_label_axis(ip: Plane, ip2: Plane, roi, corners: Corners, *,
     if caption == "Gray Value":                                      # :276
         caption = ""                                                 # :277
     # `:278`'s `w` is assigned and never read — the third dead local in this class.
-    image_processor.get_string_width(ip2, caption, FONT_SIZE, "PLAIN", antialiased)
+    _fm_width(caption, FONT_SIZE)
     ip2 = draw_axis(ip2, java_int_cast(corners.p1x),                 # :279
                     java_int_cast(corners.p1y) - 255,
                     java_int_cast(corners.p1x), java_int_cast(corners.p1y),
@@ -779,16 +779,92 @@ def draw_and_label_axis(ip: Plane, ip2: Plane, roi, corners: Corners, *,
     if calibration is not None and calibration.calibrated():         # :293
         lo = calibration.get_c_value(java_int_cast(lo))              # :294
         hi = calibration.get_c_value(java_int_cast(hi))              # :295
+    ink = WHITE if black_fill else BLACK                             # :265-268
     label = _rounded(hi)                                             # :300
-    # `:301-302` read `ip`'s metrics and not `ip2`'s — see the module docstring.
-    image_processor.get_string_width(ip, label, IJ_FONT12, "PLAIN",
-                                     image_processor.antialiased_text(ip, IJ_FONT12))
-    _refuse("label",                                                 # :303
-            f"the z-axis maximum on this input is {label!r}, drawn at "
-            f"({java_int_cast(corners.p1x)}-18-w, "
-            f"{java_int_cast(corners.p1y) - 255}+h/2) with a width and a height taken "
-            f"off the resized selection rather than off the plot")
+    # `:301-302` read `ip`'s metrics and not `ip2`'s — see the module docstring. The width
+    # that places the maximum is therefore measured in the font `ip` never had set, 12 px,
+    # while the glyphs that land come off `ip2`'s 14 px. `:305` then measures the minimum
+    # through `ip2` and gets the other answer, so the two labels of one axis are positioned
+    # by two different rulers. Both are transcribed; neither is tidied.
+    w = _fm_width(label, IJ_FONT12)                                  # :301
+    h = fonts.java_font_metrics(IJ_FONT12)[3]                        # :302
+    ip2, _cy = image_processor.draw_string(                          # :303
+        ip2, label, java_int_cast(corners.p1x) - 18 - w,
+        java_int_cast(corners.p1y) - 255 + h // 2,
+        FONT_SIZE, "PLAIN", antialiased, ink)
+    label = _rounded(lo)                                             # :304
+    w = _fm_width(label, FONT_SIZE)                                  # :305
+    ip2, _cy = image_processor.draw_string(                          # :306
+        ip2, label, java_int_cast(corners.p1x) - 18 - w,
+        java_int_cast(corners.p1y) + h // 2,
+        FONT_SIZE, "PLAIN", antialiased, ink)
+
+    # `:309-310`'s comment is ij1's own — `// why swapped?` — and the swap is transcribed
+    # rather than corrected: the **x** axis is captioned with the roi's HEIGHT and the y
+    # axis with its WIDTH, and when the two unit strings differ the x caption takes
+    # `getYUnit` and the y caption `getXUnit`.
+    units_match = _x_unit(calibration) == _y_unit(calibration)       # :309
+    x_units = _units(calibration) if units_match else _y_unit(calibration)   # :310
+    caption = (_rounded(roi[3] * _pixel_height(calibration))         # :311
+               + " " + x_units)
+    _fm_width(caption, FONT_SIZE)                                    # :312
+    ip2 = draw_axis(ip2, java_int_cast(corners.p1x), java_int_cast(corners.p1y),      # :313
+                    java_int_cast(corners.p2x), java_int_cast(corners.p2y),
+                    caption, 10, -1, 1, 1, antialiased=antialiased)
+    y_units = _units(calibration) if units_match else _x_unit(calibration)   # :316
+    caption = (_rounded(roi[2] * _pixel_width(calibration))          # :317
+               + " " + y_units)
+    _fm_width(caption, FONT_SIZE)                                    # :318
+    ip2 = draw_axis(ip2, java_int_cast(corners.p2x), java_int_cast(corners.p2y),      # :319
+                    java_int_cast(corners.p3x), java_int_cast(corners.p3y),
+                    caption, 10, 1, -1, 1, antialiased=antialiased)
     return ip2
+
+
+# `getUnits`, `getXUnit`, `getYUnit`, `pixelWidth` and `pixelHeight` on an image with no
+# calibration object at all. ij1 always has one — `ImagePlus.getCalibration` makes a default
+# — so these are the default's own answers rather than a branch of this class.
+def _x_unit(cal):
+    return cal.get_x_unit() if cal is not None else "pixel"
+
+
+def _y_unit(cal):
+    return cal.get_y_unit() if cal is not None else "pixel"
+
+
+def _units(cal):
+    return cal.get_units() if cal is not None else "pixels"
+
+
+def _pixel_width(cal):
+    return cal.pixel_width if cal is not None else 1.0
+
+
+def _pixel_height(cal):
+    return cal.pixel_height if cal is not None else 1.0
+
+
+def _fm_width(text: str, size: int) -> int:
+    """`ip.getFontMetrics().stringWidth(s)`, which is every width this class measures.
+
+    **Not `ImageProcessor.getStringWidth`**, which is what an earlier draft of these six
+    sites used. The two differ by a pixel wherever a glyph's ink overhangs its advance, and
+    the difference is observable here because `:303` and `:306` subtract the width from the
+    label's x: all four captions landed one pixel left of ij1's on every row of
+    `docs/wayfinder/surface-plot-axis.tsv`. `fonts.font_metrics_string_width` has the
+    distinction and the citation.
+
+    Three of the six sites (`:278`, `:312`, `:318`) assign a local nothing reads; they are
+    called anyway, because a width that cannot be measured has to raise where ij1 would
+    have measured it and not two statements later.
+    """
+    width = fonts.font_metrics_string_width(text, size, "PLAIN")
+    if width is None:
+        raise NotTranscribed(
+            f"no measured advances for PLAIN {size}px, or a code point outside them in "
+            f"{text!r} -- src/pyfiji/ij1/font_advances.txt, and #18's rule that a missing "
+            f"row is not the nearest one")
+    return width
 
 
 def _rounded(value: float) -> str:
@@ -854,12 +930,23 @@ def draw_axis(ip: Plane, x1: int, y1: int, x2: int, y2: int, label: str, offset:
             + offset_x_direction * label_side * java_int_cast(15 * math.cos(theta)))
     yloc = ((y1 + y2) // 2 - ip_text.height // 2                     # :361
             + offset_y_direction * label_side * java_int_cast(15 * math.sin(theta)))
+    # `:353-357` — the blitter is chosen by the processor's own type, and `ipText` is a
+    # ByteProcessor either way, so the RGB arm is the one that blits **8-bit source pixels
+    # into packed destination pixels**. `ColorProcessor.copyBits` converts the source
+    # first (`ColorProcessor.java:623`, `convertToRGB`); `drawAxis` reaches the blitter
+    # directly, so the conversion is done here and `:359`'s transparent colour is a packed
+    # RGB rather than the palette index the byte arm takes.
     if ip.image_type == image_plus.COLOR_RGB:                        # :357
-        _refuse("text", "ColorBlitter's COPY_TRANSPARENT arm at drawAxis:357 is the "
-                        "other half of this site and blitter.COLOR_REFUSED still "
-                        "declines it")
-    blitter.byte_blit(ip.pixels, ip_text.pixels, xloc, yloc,         # :362
-                      blitter.COPY_TRANSPARENT, transparent)
+        # `ColorBlitter.copyBits:38-47` converts the source itself, through the colour
+        # model and **without** scaling by the display range — which is not what
+        # `convertToRGB` does. `blitter.color_blit_source` is that method's own arm.
+        text_rgb = blitter.color_blit_source(ip_text)
+        trans_rgb = (0x000000 if black_fill else 0xFFFFFF)           # :358-359
+        blitter.color_blit(ip.pixels, text_rgb, xloc, yloc,          # :362
+                           blitter.COPY_TRANSPARENT, trans_rgb)
+    else:                                                            # :354-355
+        blitter.byte_blit(ip.pixels, ip_text.pixels, xloc, yloc,     # :362
+                          blitter.COPY_TRANSPARENT, transparent)
     return ip
 
 
@@ -892,7 +979,7 @@ def _label_box(ip: Plane, s: str, a: int, *, antialiased: bool) -> Plane:
     `tW = max(w, ipW)` (`:387-389`) is the scratch's width, and `:399`'s ROI takes the
     middle `ipW` of it back out.
     """
-    w = image_processor.get_string_width(ip, s, FONT_SIZE, "PLAIN", antialiased)   # :368
+    w = _fm_width(s, FONT_SIZE)                                      # :368
     h = fonts.java_font_metrics(FONT_SIZE)[3]                        # :369
     r = math.sqrt((w // 2) * (w // 2) + (h // 2) * (h // 2))         # :372
     a_r = (a / 360.0) * 2.0 * math.pi                                # :373
@@ -910,9 +997,12 @@ def _label_box(ip: Plane, s: str, a: int, *, antialiased: bool) -> Plane:
         t_w = ip_w                                                   # :389
     ip_text = Plane(np.zeros((ip_h, t_w), np.uint8), image_plus.GRAY8)   # :390
     ip_text.pixels[:, :] = 255                                       # :392-393
-    if s:                                                            # :396, and :1425
-        _refuse("text", f"the caption is {s!r} at {a} degrees, into a "
-                        f"{t_w}x{ip_h} scratch processor")
+    # `:394`'s ink is black and `:392`'s fill is white, both unconditionally — `blackFill`
+    # is answered by the caller's `:350-351` invert and not here, which is why this scratch
+    # processor is the one place in the class whose colours do not ask the flag.
+    ip_text, _cy = image_processor.draw_string(                      # :396
+        ip_text, s, t_w // 2 - w // 2, ip_h // 2 + h // 2,
+        FONT_SIZE, "PLAIN", antialiased, BLACK)
     ip_text = image_processor.rotate(ip_text, -a, None,              # :397-398
                                      image_processor.BILINEAR)
     return image_processor.crop(ip_text, (t_w // 2 - ip_w // 2, 0, ip_w, ip_h))   # :399-400
@@ -998,21 +1088,29 @@ def _selection(img, source: Plane):
     return (0, 0, source.width, source.height)
 
 
-#: The row, and the mechanism it waits on. One label, so no `BUILT_LABELS` — and no
-#: `MENU_ROWS`/`MENU_COMMAND` either, because the click does not finish: a module that
-#: registered this class as a command would have `command_survey.classify_row` answer
-#: **runs** for a row that raises inside its own axis, which is the one answer this port
-#: must never give. `circular_roi_maker.py` and `stack_labeler.py` are the shape.
+#: The one row, and it **runs** as of
+#: [#563](https://github.com/aseeber/PyFiji/issues/563).
 #:
-#: The value is `NOT_TRANSCRIBED["label"]` itself rather than a copy of its words, so the
-#: row door and the two method doors cannot drift apart. Read the number of labels on
-#: `java.awt.Graphics2D's own rasterisation` off `command_survey --pane mechanism`, never
-#: off a comment.
-MENU_GAPS = {
+#: ~~*"no `MENU_ROWS`/`MENU_COMMAND` either, because the click does not finish: a module
+#: that registered this class as a command would have `command_survey.classify_row` answer
+#: **runs** for a row that raises inside its own axis, which is the one answer this port
+#: must never give"*~~ — the click finishes now, and the sentence is struck rather than
+#: deleted because it is the reason this module waited rather than registering early.
+#:
+#: **What the row still refuses is not on its own path.** `NOT_TRANSCRIBED["stacks"]` wants
+#: a stack in front and `["text"]` wants a pseudo-coloured LUT; a click on either specimen
+#: of `docs/wayfinder/command-effects.tsv` reaches neither, which is `channels.py`'s shape
+#: and is what lets a row run with named absences inside it.
+#:
+#: **No `BUILT_LABELS`** — `executer.is_built`'s `built is None` fallthrough, for a module
+#: that registers one label.
+MENU_ROWS = {
     # **Not a props row.** `IJ_Props.txt` has no entry for this label at all; the row is
     # hard-coded in `Menus.addPlugInItem(analyze, "Surface Plot...", "ij.plugin.
     # SurfacePlotter", 0, false)` (`Menus.java:226`), which `ij1/menus.py:3362-3363`
     # transcribes. So the argument is the empty string by the call and not by a parse, and
     # there is no `analyzeNN` key to cite.
-    "Surface Plot...": NOT_TRANSCRIBED["label"],
+    "Surface Plot...": "",
 }
+
+MENU_COMMAND = SurfacePlotter

@@ -17,20 +17,35 @@ with no Fiji running, built by `tools/surface_plotter_reference.js` and diffed b
 
 §1 is the three of them agreeing on the same eight hex characters.
 
-THE ONE DECISION THIS FILE IS ABOUT
-===================================
-`Surface Plot...` is a **`NeedsMechanism`** row on `java.awt.Graphics2D's own
+THE ONE DECISION THIS FILE WAS ABOUT, AND HOW IT ENDED
+=====================================================
+~~*"`Surface Plot...` is a **`NeedsMechanism`** row on `java.awt.Graphics2D's own
 rasterisation`, and the statement it stops at is `drawAndLabelAxis:303`'s
-`ip2.drawString(s, …)` — reached because `Draw_Axis` is ticked in the shipped defaults.
-The committed cell above is the arm where it is **not**, which is why the row's own
-reference can be reproduced by a port that refuses the row.
+`ip2.drawString(s, …)` — reached because `Draw_Axis` is ticked in the shipped defaults."*~~
+
+**The row runs** as of [#563](https://github.com/aseeber/PyFiji/issues/563), which measured
+a glyph atlas and a blend table under `jjs` and built `ImageProcessor.drawString` over them.
+The struck sentence is kept because it is the reason this file was shaped the way it is: the
+committed cell is the arm where `Draw_Axis` is **off**, so the row's own reference was
+reproducible by a port that refused the row — and that is what let three cases sit in
+`surface_plotter_survey.GATED` with their digests already measured.
+
+**A gate is a measurement held in escrow, and this one paid out.** §4 used to assert that
+the reference *has* the digests PyFiji declined to produce; it now asserts that PyFiji
+produces them. Nothing had to be re-measured, which is the argument for keeping a gated case
+in a reference table rather than dropping it.
 
 WHAT IS NOT TESTED HERE
 =======================
-The axis's own pixels, on any arm. `surface_plotter.NOT_TRANSCRIBED["label"]` is the
-refusal and `surface_plotter_survey.GATED` is the three cases it costs; §4 asserts that the
-reference **has** the digests PyFiji declines to produce, which is the only way a gate can
-be told from a gap.
+`ImageProcessor.drawString` itself, and the glyph atlas under it —
+`tests/test_drawstring.py` grades those against 1,536 rows ij1's own method wrote, and
+against `docs/wayfinder/surface-plot-axis.tsv`, which measures this row on the arm a *click*
+takes. What is here is this class's use of it.
+
+Two named absences survive inside the running row and neither is on its path:
+`NOT_TRANSCRIBED["stacks"]` wants a stack in front, and nothing else. (`"label"` and
+`"text"` are gone; `silent_arms.ROW_EXPOSURE` 190 -> 191 is the price of the one that
+stayed.)
 """
 from __future__ import annotations
 
@@ -209,15 +224,21 @@ def test_the_tables_own_size_is_what_this_file_says(reference, env):
 # ---------------------------------------------------------------------------
 # §2 The row, and the mechanism it waits on
 # ---------------------------------------------------------------------------
-def test_the_row_is_a_mechanism_gap_and_the_props_file_keys_it():
+def test_the_row_runs_and_the_props_file_does_not_key_it():
+    """The row registers as a command as of #563, and declares no gap.
+
+    Asserted in both directions, because a module that kept `MENU_GAPS` while also
+    registering `MENU_COMMAND` would have the registry answer one thing and the survey
+    another — which is the failure `executer.register_menu_rows` cannot see.
+    """
     import command_survey as cs
 
-    assert set(surface_plotter.MENU_GAPS) == {LABEL}
-    assert surface_plotter.MENU_GAPS[LABEL] is surface_plotter.NOT_TRANSCRIBED["label"]
-    assert not hasattr(surface_plotter, "MENU_ROWS")
-    assert not hasattr(surface_plotter, "MENU_COMMAND")
-    assert executer.MECHANISM_GAPS[LABEL] == surface_plotter.NOT_TRANSCRIBED["label"]
-    assert executer.COMMANDS[LABEL][0] is executer.NeedsMechanism
+    assert not hasattr(surface_plotter, "MENU_GAPS")
+    assert set(surface_plotter.MENU_ROWS) == {LABEL}
+    assert surface_plotter.MENU_ROWS[LABEL] == ""
+    assert surface_plotter.MENU_COMMAND is surface_plotter.SurfacePlotter
+    assert LABEL not in executer.MECHANISM_GAPS
+    assert executer.COMMANDS[LABEL][0] is surface_plotter.SurfacePlotter
     # **Not a props row.** `IJ_Props.txt` never names this label; `Menus.java:226` is a
     # hard-coded `addPlugInItem`, which is why the argument is empty by the call rather
     # than by a parse. Asserted in both directions so a later props entry is a finding
@@ -225,76 +246,80 @@ def test_the_row_is_a_mechanism_gap_and_the_props_file_keys_it():
     assert "Surface Plot" not in PROPS.read_text(encoding="utf-8")
     assert 'add_plug_in_item(analyze_menu, "Surface Plot...",' in \
         MENUS.read_text(encoding="utf-8")
-    assert cs.mechanism_named(surface_plotter.NOT_TRANSCRIBED["label"]) == MECHANISM
+    # The mechanism this row used to wait on is still a live name — two other labels sit
+    # on it — so the right assertion is that this row is no longer one of them.
+    assert MECHANISM in dict(cs.MECHANISM_NAMES)
 
 
-def test_the_sentence_names_exactly_one_mechanism():
-    """`command_survey.MECHANISM_NAMES` must match a live refusal exactly once, which is
-    `tests/test_command_registry.py`'s own rule; this is the same test at the source."""
+def test_no_surviving_sentence_names_a_mechanism():
+    """A refusal inside a row that **runs** may not name a mechanism, because a queue entry
+    means a label waiting on it and nothing here waits.
+
+    One key survives of three. `label` and `text` both named
+    `java.awt.Graphics2D's own rasterisation` and #563 paid both; `stacks` named nothing
+    then and names nothing now, because its sentence points at `ij1/ij.py`'s own refusal
+    (`a modal message box`) instead of restating it. `stack_labeler`'s `overlay` and `font`
+    are the precedent for a key that is not a mechanism.
+    """
     import command_survey as cs
 
-    resolved = {}
-    for key, sentence in surface_plotter.NOT_TRANSCRIBED.items():
-        resolved[key] = [name for name, pattern in cs.MECHANISM_NAMES
-                         if re.search(pattern, sentence)]
-    # The two rasteriser sites name it, and each names it exactly once.
-    assert resolved["label"] == [MECHANISM]
-    assert resolved["text"] == [MECHANISM]
-    # `stacks` names **nothing** this table declares, and that is the right answer
-    # rather than an omission: the sentence points at `ij1/ij.py`'s own refusal
-    # (`a modal message box`) instead of restating it, and a site that is not a row needs
-    # no mechanism to wait on. `stack_labeler`'s `overlay` and `font` are the precedent.
-    assert resolved["stacks"] == []
+    assert set(surface_plotter.NOT_TRANSCRIBED) == {"stacks"}
+    for sentence in surface_plotter.NOT_TRANSCRIBED.values():
+        assert [name for name, pattern in cs.MECHANISM_NAMES
+                if re.search(pattern, sentence)] == []
+        assert cs.mechanism_named(sentence) is None
 
 
-def test_a_click_refuses_before_the_class_is_built():
-    """The row door and the method door say the same sentence.
+def test_the_clicked_arm_draws_and_reproduces_the_reference(reference):
+    """The shipped-defaults arm is the one a click takes, and it is the one that draws text.
 
-    `MENU_GAPS` is what `executer.register_menu_rows` turns into a `NeedsMechanism`, so a
-    click never enters the class at all — and the sentence it gives is the same object
-    `draw_and_label_axis` raises, which is what `_refuse` is for.
+    `recorded-defaults.md:117` records the click as `polygon=100 shade draw_axis smooth`,
+    so `Draw_Axis` is ticked and `drawAndLabelAxis` runs — which is why this row waited on
+    a rasteriser at all. Asserted on the committed digest rather than on *it did not raise*,
+    because a `drawString` that put nothing down would pass the weaker test.
     """
-    with pytest.raises(shortfall.NotTranscribed) as caught:
-        plot_for("a", sv.CASE_BY_NAME["click"])
-    assert surface_plotter.NOT_TRANSCRIBED["label"] in str(caught.value)
-    assert str(caught.value).startswith("PyFiji has no ")
+    plot = plot_for("a", sv.CASE_BY_NAME["click"])
+    assert sv._digest(plot.pixels) == ref(reference, "plot", "a", "sel", "click", "px")
 
 
-def test_the_refusal_is_the_second_draw_string_and_the_first_one_is_answered():
+def test_the_first_draw_string_is_the_empty_one_and_it_still_costs_nothing():
     """`:279` draws the z axis before `:303` labels it, and the z axis's caption is the
     empty string on an uncalibrated image — which `ImageProcessor.java:1425` returns from
     before `setupFontMetrics`.
 
-    So the class's **first** `drawString` costs nothing and the refusal is the second. The
-    assertion is on the message rather than on a counter, because what a reader needs is
-    which statement stopped.
+    That was the reason the class's *first* `drawString` never reached the refusal, and it
+    is still the reason the first one puts no pixel down. Kept after the mechanism landed
+    because the degenerate scratch processor is the thing a reader would not predict: `w`
+    is 0, so `ipH` is 0 and `:349` hands `:362` a box with **no rows at all**.
     """
     assert 'if (s==null || s.equals("")) return;' in java(IP_JAVA, 1426, 1426)
-    with pytest.raises(shortfall.NotTranscribed) as caught:
-        plot_for("a", sv.CASE_BY_NAME["axis"])
-    assert "drawAndLabelAxis:303" in str(caught.value)
-    assert "255.0" in str(caught.value)
-    # The empty caption's own scratch processor, which `:349` builds and `:362` declines.
     box = surface_plotter._label_box(Plane(np.zeros((8, 8), np.uint8), image_plus.GRAY8),
                                      "", -90, antialiased=True)
     assert box.height == 0
+    # And the whole row runs on the arm that reaches it.
+    plot = plot_for("a", sv.CASE_BY_NAME["axis"])
+    assert plot.width > 0 and plot.height > 0
 
 
 def test_the_gate_is_three_cases_and_the_reference_has_what_they_would_have_drawn(reference):
-    """A gate is only honest if the thing behind it was measured.
+    """A gate is only honest if the thing behind it was measured — **and this one was**.
 
-    All three gated cases are `Draw_Axis` arms, and each has a `px` digest in the
-    reference — so the day a rasteriser lands, the cells to diff against are already here.
+    The three cases were gated on `drawAndLabelAxis:303` and each already had a `px` digest
+    in the reference, so when #563 built the rasteriser there was nothing left to go and
+    measure: the cells to diff against had been sitting here since #407. That is the
+    argument for keeping a gated case in the table rather than dropping it, and this test
+    is what it bought.
+
+    The gate is now empty, which is a different claim from the group being absent — so both
+    halves are asserted.
     """
-    assert set(sv.GATED) == {"plot/click", "plot/axis", "plot/axisblack"}
+    assert sv.GATED == {}
     for case in ("click", "axis", "axisblack"):
         assert sv.CASE_BY_NAME[case][4] is True
         digest = ref(reference, "plot", "a", "sel", case, "px")
         assert re.fullmatch(r"[0-9a-f]{8}", digest)
-    # And no arm with the box clear is gated.
-    for case in sv.CASES:
-        if not case[4]:
-            assert f"plot/{case[0]}" not in sv.GATED
+        plot = plot_for("a", sv.CASE_BY_NAME[case])
+        assert sv._digest(plot.pixels) == digest
 
 
 # ---------------------------------------------------------------------------
@@ -348,18 +373,45 @@ def test_copy_transparent_is_built_for_bytes_alone_and_the_other_three_still_ref
     `BYTE_REFUSED` makes visible.
     """
     assert blitter.MODES_NOT_REACHED == (blitter.COPY_INVERTED, blitter.COPY_TRANSPARENT)
+    # **Two blitters answer COPY_TRANSPARENT now, not one.** `ColorBlitter`'s arm became
+    # reachable at #563: `drawAxis:353-357` picks its blitter off the destination's type,
+    # and the destination is RGB whenever `:252-253` converted the plot — a non-grayscale
+    # LUT with *Show Grayscale* ticked, which is the `fire`/`click` cell of the reference.
     assert blitter.BYTE_REFUSED == (blitter.COPY_INVERTED,)
-    for tup in (blitter.SHORT_REFUSED, blitter.FLOAT_REFUSED, blitter.COLOR_REFUSED):
+    assert blitter.COLOR_REFUSED == (blitter.COPY_INVERTED,)
+    for tup in (blitter.SHORT_REFUSED, blitter.FLOAT_REFUSED):
         assert tup == blitter.MODES_NOT_REACHED
     zeros = np.zeros((1, 1), np.uint8)
     blitter.byte_blit(zeros, zeros, 0, 0, blitter.COPY_TRANSPARENT)
+    blitter.color_blit(np.zeros((1, 1), np.uint32), np.zeros((1, 1), np.uint32), 0, 0,
+                       blitter.COPY_TRANSPARENT)
     with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_INVERTED"):
         blitter.byte_blit(zeros, zeros, 0, 0, blitter.COPY_INVERTED)
-    for blit, dtype in ((blitter.short_blit, np.uint16), (blitter.float_blit, np.float32),
-                        (blitter.color_blit, np.uint32)):
+    with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_INVERTED"):
+        blitter.color_blit(np.zeros((1, 1), np.uint32), np.zeros((1, 1), np.uint32), 0, 0,
+                           blitter.COPY_INVERTED)
+    for blit, dtype in ((blitter.short_blit, np.uint16), (blitter.float_blit, np.float32)):
         for mode in blitter.MODES_NOT_REACHED:
             with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_"):
                 blit(np.zeros((1, 1), dtype), np.zeros((1, 1), dtype), 0, 0, mode)
+
+
+def test_the_copy_block_takes_all_three_copy_modes_and_not_two():
+    """`ColorBlitter.java:56` is `COPY || COPY_TRANSPARENT || COPY_ZERO_TRANSPARENT`.
+
+    PyFiji's branch listed **two** of the three while the third was refused, which was
+    consistent and became a silent wrong answer the moment #563 allowed it: the mode fell
+    past the copy block, matched none of the arithmetic arms, and left through the trailing
+    `return` having drawn nothing — no exception and no refusal. The regression test is a
+    blit that must *change* something, because the defect's signature was a blit that
+    changed nothing.
+    """
+    dst = np.full((8, 8), 0xFF112233, dtype=np.uint32)
+    src = np.full((4, 4), 0xFFFFFFFF, dtype=np.uint32)
+    src[1:3, 1:3] = 0xFF445566
+    blitter.color_blit(dst, src, 2, 2, blitter.COPY_TRANSPARENT, 0xFFFFFF)
+    assert int((dst == 0xFF445566).sum()) == 4
+    assert int((dst == 0xFF112233).sum()) == 60
 
 
 def test_the_transparent_index_is_a_field_with_a_default_and_one_setter():
@@ -709,13 +761,16 @@ def test_the_selection_comes_off_the_processor_and_not_off_the_image():
     assert surface_plotter._selection(imp, imp.processor()) == (1, 2, 3, 4)
 
 
-def test_the_row_classifies_as_needs_mechanism():
+def test_the_row_classifies_as_runs():
     """What `command_survey.classify_row` will answer, asked of the registry directly so
     the assertion does not need a menu bar."""
-    factory, _entry = executer.COMMANDS[LABEL]
-    assert factory is executer.NeedsMechanism
-    assert executer.is_built(factory, LABEL) is False
-    command, arg = executer.COMMANDS[LABEL]
-    with pytest.raises(shortfall.NotTranscribed) as exc:
-        command().run(arg)
-    assert MECHANISM.split("'")[0] in str(exc.value) or "drawString" in str(exc.value)
+    import command_survey as cs
+
+    factory, arg = executer.COMMANDS[LABEL]
+    assert factory is surface_plotter.SurfacePlotter
+    assert arg == ""
+    assert executer.is_built(factory, LABEL) is not False
+    assert LABEL not in executer.MECHANISM_GAPS
+    # And the queue no longer holds it.
+    assert LABEL not in {label for label, _ in cs.mechanism_queue()} \
+        if hasattr(cs, "mechanism_queue") else True

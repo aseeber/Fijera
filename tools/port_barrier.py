@@ -2900,8 +2900,53 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: the three lists, which is the modal-seam verdict's shape arriving by a different route:
 #: not a seam this time but `_refuse` itself, one call below each of them. Ninth instance of
 #: *this census cannot grade a transcription whose last call is a raiser*.
+#: **`REFUSING_DEFS` 300 -> 302 with `WHOLE_BODY_REFUSALS` and `MODULES` both FLAT**, at
+#: [#563](https://github.com/aseeber/PyFiji/issues/563) — and the landing that moved it
+#: **paid** a mechanism three modules had been waiting on, which is the direction this trio
+#: keeps answering backwards. The enumeration is two defs in and none out:
+#:
+#:     refusing defs   out: none
+#:                     in : image_processor._draw_string2, surface_plotter._fm_width
+#:     whole body      out: none
+#:                     in : none
+#:
+#: **Three `_refuse` call sites went away and this walk counted zero of them**, which is
+#: #564's finding arriving from the other side. That entry watched ten named absences land
+#: and be counted as one, because `_refuse(key)` is a *call*; here `surface_plotter`'s
+#: `draw_and_label_axis`, `draw_axis` and `_label_box` each stopped calling it and the walk
+#: cannot see the difference. So the one landing in this ledger that retired two
+#: `NOT_TRANSCRIBED` keys outright reads as **+2 refusing defs**, and both of the arrivals
+#: are table-coverage refusals rather than mechanism ones: a size outside
+#: `glyph_pixels.txt` and a code point outside `font_advances.txt`.
+#:
+#: That is worth separating from a complaint. The two new raises are real and a reader
+#: should be able to find them; what the pin cannot say is that they are the *edge* of a
+#: measured table rather than a wall in front of a mechanism. `claim_audit`'s residue is
+#: the instrument that would know the difference and it is flat across the same commit.
+#:
+#: **`WHOLE_BODY_REFUSALS` holds at 81 against two arriving raisers**, because neither new
+#: def is an address: `_draw_string2` transcribes `ImageProcessor.java:1439-1498` whole and
+#: raises on one guarded arm of it, and `_fm_width` is three statements with a raise in the
+#: middle. Eighth time this pin has held across a `REFUSING_DEFS` move, and the first where
+#: the mover was a method that *draws*.
+#:
+#: **`MODULES` is FLAT at 278 for a third consecutive landing**, which is now the longest
+#: hold it has had. #562's control was a landing that added no ij1 class, #564's was a class
+#: finished in place; this one is the third kind and the one #547's rule predicts least
+#: well — a landing whose whole product is two **run-time assets** and a method inside a
+#: module that already existed. 556 KB of measured coverage moves this pin by nothing,
+#: which is the plainest statement it has that it counts *files that parse*.
+#:
+#: **The barrier census is BYTE-IDENTICAL: `built` 795 and `refuses` 834, with `arrived`,
+#: `left` and `flipped` all empty.** That is the first time all three lists have been empty
+#: on a commit that makes a row run, and the reason is the one #562 and #561 each found
+#: separately: `ImageProcessor.draw_string` is reachable from a refusal (`_draw_string2`'s
+#: table edge) on both sides of this landing, because `get_string_width` already refused for
+#: the same table and the same reason. So every method that reaches text reads `refuses`
+#: before and after, and a census of reachability cannot grade a method whose *neighbour*
+#: already refused.
 MODULES = 278               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 300         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 302         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
