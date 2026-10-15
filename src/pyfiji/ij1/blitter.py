@@ -163,7 +163,20 @@ MODES_NOT_REACHED = (COPY_INVERTED, COPY_TRANSPARENT)
 BYTE_REFUSED = (COPY_INVERTED,)
 SHORT_REFUSED = MODES_NOT_REACHED
 FLOAT_REFUSED = MODES_NOT_REACHED
-COLOR_REFUSED = MODES_NOT_REACHED
+#: `COLOR_REFUSED` lost `COPY_TRANSPARENT` at
+#: [#563](https://github.com/aseeber/PyFiji/issues/563), for `byte_blit`'s own reason one
+#: blitter along: `SurfacePlotter.drawAxis:357-362` reaches `ColorBlitter`'s arm whenever
+#: the plot has been converted to RGB (`:252-253`, a non-grayscale LUT with
+#: *Show Grayscale* ticked), and that became reachable the day `drawString` landed and the
+#: three `Draw_Axis` cases came off `surface_plotter_survey.GATED`.
+COLOR_REFUSED = (COPY_INVERTED,)
+
+#: `ColorBlitter.java:11` — `private int transparent = 0xffffff`, white, which
+#: `setTransparentColor` (`:21-22`) overwrites with `c.getRGB()&0xffffff`. A different
+#: default from the byte blitter's below and for the same reason: an index there, a packed
+#: RGB here. `SurfacePlotter.drawAxis:358-359` is the one caller that sets it, and it sets
+#: it to black or white by `blackFill`.
+DEFAULT_TRANSPARENT_RGB = 0xFFFFFF
 
 #: `ByteBlitter.java:10` — `private int transparent = 255`, the field
 #: `setTransparentColor` (`:20-22`) writes `ip.getBestIndex(c)` into and the only
@@ -468,7 +481,61 @@ def float_blit(dst, src, xloc, yloc, mode, divide_by_zero_value=None):
         dst[d] = float_processor.java_float(out)
 
 
-def color_blit(dst, src, xloc, yloc, mode):
+def color_blit_source(plane):
+    """`ColorBlitter.copyBits`' own source conversion, ColorBlitter.java:38-49.
+
+        if (ip instanceof ByteProcessor) {
+            byte[] pixels8 = (byte[])ip.getPixels();
+            ColorModel cm = ip.getColorModel();
+            if (ip.isInvertedLut()) cm = ip.getDefaultColorModel();
+            srcPixels = new int[size];
+            for (int i=0; i<size; i++) srcPixels[i] = cm.getRGB(pixels8[i]&255);
+        } else
+            srcPixels = (int[])ip.getPixels();
+
+    **Not `convertToRGB`, and the difference is the display range.**
+    `ImageProcessor.convertToRGB` scales its source by `getMin()`/`getMax()`
+    (`:2499-2502`, `doScaling` **true**); this maps each byte straight through the colour
+    model with no scaling at all, so an 8-bit source whose display range is not 0..255
+    comes out of the two differently.
+
+    **And no committed cell would have caught it**, which is why the distinction is written
+    here rather than left to the digests. `drawAxis`'s RGB arm was first drafted on
+    `convert_to_rgb` and the three `fire`/`click` cells of
+    `docs/wayfinder/surface-plotter-reference.tsv` reproduced **neither** before nor after
+    the swap -- the two defects they were actually reporting were a missing mode in the
+    copy block below and a little-endian digest in the survey. The scratch processor this
+    row hands over is `0..255` by construction (`_label_box` fills it white and draws
+    black), so the two conversions agree on it and the reference is **silent** on which is
+    right. Transcribed from `:38-47` rather than chosen, and recorded as unevidenced.
+
+    **This arm was documented as unreachable and is not**, which is the whole reason it is
+    here: `ColorProcessor.copyBits` converts before it builds a blitter (`:623`), so no
+    path through a processor ever hands this one a `ByteProcessor`.
+    `SurfacePlotter.drawAxis:349-362` builds the blitter itself and hands it the scratch
+    processor its own `drawString` drew into, which is a `ByteProcessor` whatever the
+    destination is -- and that became reachable at
+    [#563](https://github.com/aseeber/PyFiji/issues/563), when the row started drawing.
+
+    **The inverted-LUT arm substitutes the default ramp rather than inverting the pixels**
+    (`:41-42`), so a source with an inverting palette blits as though it had none.
+    """
+    import numpy as np
+
+    from pyfiji.ij1 import image_plus, rank_filters
+
+    if plane.image_type == image_plus.COLOR_RGB:                        # :48-49
+        return plane.pixels
+    values = plane.pixels.astype(np.int64) & 255                        # :46-47
+    palette = plane.palette
+    if palette is None or rank_filters.is_inverted_lut(plane):          # :40-42
+        return (0xFF000000 | values * 0x010101).astype(np.uint32)
+    lut = np.asarray(palette, dtype=np.int64)
+    return (0xFF000000 | (lut[values, 0] << 16) | (lut[values, 1] << 8)
+            | lut[values, 2]).astype(np.uint32)
+
+
+def color_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT_RGB):
     """`ColorBlitter.copyBits`, ColorBlitter.java:26-138, on two packed-uint32 planes.
 
     **Three samples, each with its own copy of the arithmetic**, and the per-sample
@@ -498,13 +565,23 @@ def color_blit(dst, src, xloc, yloc, mode):
     d, s = region
     a = src[s].astype(np.int64)
     b = dst[d].astype(np.int64)
-    if mode in (COPY, COPY_ZERO_TRANSPARENT):                           # :56-73
-        # One block for both, as ij1 has it, and `trancolor` is the only difference:
-        # 0 for COPY_ZERO_TRANSPARENT and the `transparent` field for the other two.
+    # `if (mode==COPY||mode==COPY_TRANSPARENT||mode==COPY_ZERO_TRANSPARENT)` (`:56`) --
+    # **three modes, and this tuple held two of them until
+    # [#563](https://github.com/aseeber/PyFiji/issues/563)**. That was consistent while
+    # `COLOR_REFUSED` declined the third, and it became a silent wrong answer the moment it
+    # did not: the mode fell past this block, matched none of the arithmetic arms below,
+    # and left through `else: return` having drawn **nothing**. No exception, no refusal,
+    # a blit that did not happen. Taking a mode out of a `*_REFUSED` tuple is therefore two
+    # edits and not one, and the second is in a branch that reads as unrelated.
+    if mode in (COPY, COPY_TRANSPARENT, COPY_ZERO_TRANSPARENT):         # :56-73
+        # One block for all three, as ij1 has it, and `trancolor` is the only difference:
+        # 0 for COPY_ZERO_TRANSPARENT and the `transparent` field for the other one.
+        # `int trancolor = mode==COPY_ZERO_TRANSPARENT?0:transparent;` (`:60`).
+        trancolor = 0 if mode == COPY_ZERO_TRANSPARENT else int(transparent) & 0xFFFFFF
         if mode == COPY:                                                # :61-64
             dst[d] = src[s]
         else:                                                           # :65-70
-            dst[d] = np.where((a & 0xFFFFFF) == 0, b, a).astype(np.uint32)
+            dst[d] = np.where((a & 0xFFFFFF) == trancolor, b, a).astype(np.uint32)
         return
     r1, g1, b1 = (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF            # :80-82
     r2, g2, b2 = (b >> 16) & 0xFF, (b >> 8) & 0xFF, b & 0xFF            # :84-86

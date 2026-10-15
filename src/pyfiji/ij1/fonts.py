@@ -343,6 +343,30 @@ def java_string_bounds_width(text, size, style="PLAIN", family="SansSerif"):
     return total
 
 
+def font_metrics_string_width(text, size, style="PLAIN", family="SansSerif"):
+    """`FontMetrics.stringWidth` — FontDesignMetrics.java:459-486, `(int)(0.5 + width)`.
+
+    **This is not `ImageProcessor.getStringWidth` and the two differ by a pixel often
+    enough to move a label.** `getStringWidth` takes the larger of the advance sum and the
+    rasterized ink box (`ImageProcessor.java:1602-1609`, `image_processor.get_string_width`);
+    this one rounds the advance sum alone and never looks at the ink. A caller has to use
+    the one ij1 uses at that statement: `ij.plugin.SurfacePlotter` asks
+    `ip.getFontMetrics().stringWidth(s)` at `:278`, `:301`, `:305`, `:312`, `:318` and
+    `:368` — every width in the class — while `ij.plugin.ScaleBar` asks `getStringWidth`.
+
+    Measured consequence: the Surface Plot z-axis labels are placed at `p1x - 18 - w`, and
+    building the class on `getStringWidth` put all four captions **one pixel left** of where
+    ij1 draws them on every row of `docs/wayfinder/surface-plot-axis.tsv`. The digest said
+    so; nothing smaller would have.
+
+    `None` outside the measured table, by `advances`' rule.
+    """
+    width = java_string_bounds_width(text, size, style, family)
+    if width is None:
+        return None
+    return int(0.5 + width)
+
+
 def swing_label_baseline(box_h, size, family="SansSerif"):
     """Where a `JLabel` with `VerticalAlignment.CENTER` puts its baseline.
 
@@ -517,3 +541,164 @@ def string_pixel_bounds(text, size, style="PLAIN", antialiased=True):
             right = hi if right is None or hi > right else right
         pen += table[j]
     return (0, 0) if right is None else (left, right)
+
+
+# --------------------------------------------------------------------------
+# Which pixels inside that box are inked, and by how much (#563)
+# --------------------------------------------------------------------------
+# The third table, and the one the two above exist beside rather than instead of.
+# `font_advances.txt` is how far the pen moves; `glyph_ink.txt` is the box the ink lands
+# in; neither says which pixels inside the box are inked. `ImageProcessor.drawString`
+# (`ImageProcessor.java:1425-1467`) needs exactly that, because it draws the string into a
+# `BufferedImage` through a `Graphics2D` and copies the pixels back — so five menu rows
+# end in a digest that includes text and a near miss is a miss.
+#
+# **The coverage is quantised, which is what makes the asset small enough to ship.** Java2D
+# hands out no coverage, so `tools/glyph_pixels_reference.js` recovers it: one glyph over all
+# 256 backgrounds gives every subpixel a 256-long curve, and the number of *distinct* curves
+# is the number of levels the rasterizer can emit. Measured over six glyphs at six
+# (style, size) pairs it is **2** with antialiasing off and **7** with it on, and the same
+# levels in every glyph — `glyph-pixels-env.tsv` carries both counts, derived on the run that
+# wrote the table rather than asserted here.
+#
+# **The blend is a table and not a formula**, which is `font_advances.txt`'s own finding one
+# level down. The antialiased arm composites the glyph over the *cropped destination*
+# (`:1458-1462`), so the port needs the arithmetic as well as the coverage; Java2D
+# gamma-corrects LCD text, so it is not linear in the background, and a sweep of gamma from
+# 1.0 to 2.2 left a worst residual of 4 at every gamma tried. `text_blend.txt` ships values.
+#
+# **The foreground is black and that is the whole domain of the blend.** Every row that
+# reaches `drawString` on the pinned target draws black ink (`HistogramPlot.java:242`,
+# `SurfacePlotter.java:266` and `:394`). `text_blend` answers `None` for any other ink and
+# the caller raises, which is `advances`' rule and not a new one.
+#
+# **It decomposes, and that was not safe to assume.** A per-character table is only enough
+# for a string if Java2D composites glyphs independently at integer origins —
+# `glyph_ink.txt` measured that for the *boxes*, and the antialiased arm is
+# `VALUE_TEXT_ANTIALIAS_LCD_HRGB` (`Java2.java:26`) whose filter kernel spans its
+# neighbours, so the pixels could have bled where the boxes did not. Measured: whole strings
+# drawn both ways and diffed per pixel, **0 differing out of 2,400**.
+#
+# The levels come back as `bytes` rather than as an array because this module still imports
+# nothing but `pathlib` — see the note above `advances`. `image_processor` takes the
+# `memoryview` it wants.
+
+_PIXELS_ASSET = pathlib.Path(__file__).with_name("glyph_pixels.txt")
+_BLEND_ASSET = pathlib.Path(__file__).with_name("text_blend.txt")
+
+_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+_DIGIT_VALUE = {c: i for i, c in enumerate(_DIGITS)}
+
+_PIXELS: dict | None = None
+_BLEND: dict | None = None
+_KEY_BG: dict | None = None
+
+
+def _load_pixels():
+    global _PIXELS
+    if _PIXELS is None:
+        table = {}
+        with _PIXELS_ASSET.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("#") or line.startswith("style\t"):
+                    continue
+                style, size, aa, first, payload = line.rstrip("\n").split("\t")
+                glyphs = []
+                for token in payload.split("|"):
+                    if token == "-":
+                        glyphs.append(None)
+                        continue
+                    head, levels = token.split(":")
+                    x, y, w, h, mode = head.split(",")
+                    glyphs.append((int(x), int(y), int(w), int(h), mode == "g",
+                                   bytes(_DIGIT_VALUE[c] for c in levels)))
+                table[(style, int(size), aa == "true")] = (int(first), tuple(glyphs))
+        _PIXELS = table
+    return _PIXELS
+
+
+def _load_blend():
+    global _BLEND, _KEY_BG
+    if _BLEND is None:
+        table: dict[tuple[bool, int], list] = {}
+        with _BLEND_ASSET.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("#") or line.startswith("aa\t"):
+                    continue
+                if line.startswith("keyBackground\t"):
+                    _, off, on = line.rstrip("\n").split("\t")
+                    _KEY_BG = {False: int(off), True: int(on)}
+                    continue
+                aa, fg, level, out = line.rstrip("\n").split("\t")
+                row = bytes(int(v) for v in out.split(","))
+                assert len(row) == 256, (aa, fg, level)
+                table.setdefault((aa == "true", int(fg)), []).append((int(level), row))
+        _BLEND = {k: tuple(r for _, r in sorted(v)) for k, v in table.items()}
+    return _BLEND
+
+
+def glyph_pixels(size, style="PLAIN", antialiased=True):
+    """`(first_code_point, per-code-point glyph or None)`, or `None` if unmeasured.
+
+    A glyph is `(x, y, w, h, greyscale, levels)`. `x, y` are the ink box's top-left
+    **relative to the pen at the baseline**, so they are usually negative in `y` and may be
+    negative in `x` for a glyph with a negative left side bearing. `levels` is one byte per
+    subpixel in row-major order — one per pixel when `greyscale`, else three in R, G, B
+    order — and each byte indexes `text_blend`'s row for the same `antialiased`.
+
+    **The domain is narrower than `advances`' and `glyph_ink`'s, deliberately**, and this is
+    the one place in this module where the three tables do not answer together. A box is four
+    integers; a glyph's pixels are up to three levels per pixel of that box, so the asset is
+    three orders of magnitude larger and the grid is the sizes the rows that actually
+    *rasterize* text reach: 12 (`HistogramPlot.java:34`), 14 (`SurfacePlotter.java:15`),
+    18 (`StackLabeler`'s shipped default) and 9 (the overlay size). `None` outside it, and
+    the caller raises — a caller that treated a missing size as the nearest one would be
+    inventing pixels Fiji can disagree with, which is `advances`' rule and the reason the
+    edge is worth having somewhere visible.
+    """
+    return _load_pixels().get((style, int(size), bool(antialiased)))
+
+
+def text_blend(antialiased=True, foreground=0):
+    """How a coverage level and a background make a pixel — `tuple[256-byte row]`, or `None`.
+
+    Indexed by level, then by background value: `text_blend(aa, fg)[level][bg]` is what
+    Java2D leaves where a subpixel of that coverage was composited over that background in
+    that ink. Level 0 is no coverage and its row is the identity.
+
+    **`foreground` is a packed RGB and two of them are measured** — `0` and `0xFFFFFF`,
+    which are the two the rows draw: black at `HistogramPlot.java:242`,
+    `SurfacePlotter.java:266` and `:394`, white at `SurfacePlotter.java:268`, the arm
+    *Fill Plot Background with Black* takes. `None` for anything else, including a grey,
+    which would need its own sweep of `tools/glyph_pixels_reference.js`. A coverage *level*
+    is a property of the glyph and not of the ink, so both tables are indexed by the same
+    level and `glyph_pixels.txt` stays one atlas.
+
+    `ImageProcessor.drawString2`'s **non**-antialiased arm does not come through here at
+    all: it builds a binary stencil and hands it to `fill`, so it draws in the processor's
+    own fill value whatever that is, and only the antialiased arm needs a blend.
+    """
+    return _load_blend().get((bool(antialiased), int(foreground)))
+
+
+def text_blend_key_background(antialiased=True):
+    """The background `glyph_pixels.txt` was decoded over, and nothing else will do.
+
+    **White is not it, and that is the finding.** The faintest non-zero coverage level
+    composites over 255 to 255 — exactly what no coverage does — so a glyph decoded over a
+    white background silently loses that level into level 0, and a `drawString` built on it
+    reproduces every pixel of every string drawn on white while being out by one on the
+    first row that crosses onto anything else. The level is not invisible everywhere: over
+    200 it leaves 199.
+
+    `tools/glyph_pixels_reference.js` searches for the brightest background at which every
+    level composites to a *different* value and refuses the run if there is none. It is
+    **254** antialiased and **255** not, and the two differ by exactly the level white
+    cannot see.
+
+    Anyone extending the atlas has to decode over this value. It is carried in the asset
+    rather than spelled here, so the table and the number that decodes it cannot drift
+    apart — `font_advances.txt`'s digest rule, one asset along.
+    """
+    _load_blend()
+    return _KEY_BG[bool(antialiased)]

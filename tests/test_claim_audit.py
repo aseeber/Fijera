@@ -2506,7 +2506,31 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # with neither the sentence nor the tree moving. That is the sharpest form
                 # of the warning available: the two things a reader is told to check — *did
                 # the sentence move, or did the tree* — are both **no**.
-                "ij." + "Macro"})
+                "ij." + "Macro"}) - frozenset({
+                # Subtracted from the WHOLE union rather than from the group above it,
+                # because `|` binds looser than `-` in Python and a `- {...}` written
+                # inline would have applied to `{"ij." + "Macro"}` alone. The first draft
+                # did exactly that and the assertion caught it.
+                #
+                # **`Surface` + `Plotter.drawAndLabelAxis` LEAVES at
+                # [#563](https://github.com/aseeber/PyFiji/issues/563)**, and it is the
+                # second departure this set has ever had -- after
+                # `ij.plugin.frame.PlugInDialog` at #555 -- but by the **opposite** route.
+                # That one went because the last sentence naming the class was rewritten
+                # for a reason of its own. This one goes because the sentence was
+                # **retired**: `surface_plotter.NOT_TRANSCRIBED["label"]` named
+                # `ImageProcessor.drawString`, #563 built it, and the key is gone rather
+                # than re-pointed.
+                #
+                # **`LUT` does not leave with it**, which is the entry above's own
+                # observation read in reverse and the reason that entry is worth its
+                # paragraph. `drawAndLabelAxis` arrived with a sentence that *also*
+                # attributed the mechanism to `Image > Color > Show LUT`, and the set
+                # stayed the same size because another sentence already contributed `LUT`.
+                # Now the sentence is gone and `LUT` is still here, held by #445's. So a
+                # residue member is held alive by **any** live sentence, in both
+                # directions, and this is the first commit to show the second one.
+                "Surface" + "Plotter.drawAndLabelAxis"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "
