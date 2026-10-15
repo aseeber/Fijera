@@ -192,9 +192,10 @@ sentence *one label here is one label that runs the day that mechanism lands* is
 in the loudest available way: the mechanism landed and the label did not move.
 
 **The entry is not re-pointed, and the price is written down.** The honest successor is
-`ParticleAnalyzer.analyze` (`ij1/particle_analyzer.ANALYSIS_ABSENT` is the same sentence from
-that class's side). It was tried on this branch and `mechanism_reach --check` refused it in
-one line:
+`ParticleAnalyzer.analyze` (`ij1/particle_analyzer.ANALYSIS_ABSENT` was the same sentence
+from that class's side; [#564](https://github.com/aseeber/PyFiji/issues/564) retired both the
+constant and the absence, and `particle-rows.md` §8 is what `Benchmark` reaches instead). It
+was tried on this branch and `mechanism_reach --check` refused it in one line:
 
     second-reading: 1 row(s) the port says are waiting on a mechanism,
     which the `sealed` walk rules out: ['Benchmark -> ParticleAnalyzer.analyze']

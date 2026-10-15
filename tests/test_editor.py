@@ -1630,7 +1630,27 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # exact complement of the entry above: there a row ran and the def went, here a row ran
     # and the def stayed, and the difference is whether the module had a second thing left
     # to refuse.
-    assert port_barrier.REFUSING_DEFS == 301
+    # **301 -> 300 with [#564](https://github.com/aseeber/PyFiji/issues/564), against
+    # `WHOLE_BODY_REFUSALS` 80 -> 81** — the first landing in this ledger where the two move
+    # in **opposite directions**, and the #562 entry below bounds it from the other side:
+    # there they moved by different *amounts*, here by different *signs*, so the pair has now
+    # shown every relationship two counts of the same tree can have.
+    #
+    # Enumerated rather than subtracted. `particle_analyzer.ParticleAnalyzer.show_dialog` and
+    # `.run` were two raisers and are two transcriptions, so they leave this pin (-2); and
+    # `particle_analyzer._refuse` arrives as a bare one (+1). It is -1 here and +1 below, and
+    # the sign is the whole finding: this pin had two defs to lose where the one below had
+    # none, because neither departing method was ever **only** a raise.
+    #
+    # **TEN NAMED ABSENCES ARRIVED AND THIS PIN COUNTED ONE**, which is the sharpest statement
+    # it has of its own granularity. `ParticleAnalyzer.NOT_TRANSCRIBED` holds an entry per
+    # checkbox and per `Show:` value, and every one of them is reached by `_refuse(key)` — a
+    # **call** to a raiser, which a predicate that reads bodies for `raise` cannot see. So a
+    # class that went from two refusals to one raiser and ten sentences reads here as a class
+    # that got *less* refusing, and the three instruments that count three different things —
+    # defs here, sentences in `claim_audit`'s residue, labels in
+    # `command_survey.MECHANISM_NAMES` — disagree on a single commit for the first time.
+    assert port_barrier.REFUSING_DEFS == 300
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1736,7 +1756,19 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     #
     # So the difference between the two deltas is **one method**, and it is the method the
     # whole ticket is named for.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 80
+    # **80 -> 81 with [#564](https://github.com/aseeber/PyFiji/issues/564), against
+    # `REFUSING_DEFS` 301 -> 300** — this pin's first **rise** on a landing that makes a row
+    # run, and the pair's first move in opposite directions. One def arrives,
+    # `particle_analyzer._refuse`, and **nothing leaves**: the two methods the wide pin lost
+    # (`ParticleAnalyzer.show_dialog` and `.run`) each computed above their raise before this
+    # ticket, so neither was ever in this subset to be lost from it.
+    #
+    # Which finally makes the one-raiser idiom readable in both directions. #529 and #528
+    # watched it **leave** both pins together when a module's last row was paid; here it
+    # **arrives** in both while a row is paid, because the class kept ten absences a checkbox
+    # each. So the idiom does not track whether a row runs — it tracks whether the module has
+    # anything left to say no to, and those are different questions in a 1,244-line class.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 81
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

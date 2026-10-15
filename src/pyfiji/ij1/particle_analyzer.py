@@ -1,9 +1,10 @@
 """TRANSCRIPTION — ij/plugin/filter/ParticleAnalyzer.java, `Analyze ▸ Analyze Particles...`.
 
 1244 lines, one row, and **the only thing its measured click left behind is a selection the
-class saved in order to put back**. For
-[#301](https://github.com/aseeber/PyFiji/issues/301); findings in
-`docs/wayfinder/analyze-rows.md`.
+class saved in order to put back**. Raised at
+[#301](https://github.com/aseeber/PyFiji/issues/301) and landed at
+[#564](https://github.com/aseeber/PyFiji/issues/564); findings in
+`docs/wayfinder/analyze-rows.md` and `docs/wayfinder/particle-rows.md`.
 
     Analyze ▸ Analyze Particles...    ij.plugin.filter.ParticleAnalyzer    Menus.java:211
 
@@ -37,23 +38,26 @@ single image.** On a one-slice image `slice==1==getStackSize()` and the selectio
 back; `restores_selection` below is the predicate, one line, and it is the oracle for a
 sentence that would otherwise be a reading of somebody's source.
 
-WHERE THE CLICK STOPS HERE, WHICH IS THE LAST WIDGET OF THE DIALOG
-==================================================================
+**AND THE CELL IS NEARLY SILENT BECAUSE OF A WINDOW, NOT BECAUSE OF AN OPTION.** `rt` does
+not move, and the statement that decides it is `analyze:566-577`: with `Display results`
+clear **and a "Results" window open**, ij1 measures into a `new ResultsTable()` nobody can
+see and the displayed accumulator is untouched; with no such window it measures into
+`Analyzer.getResultsTable()` and every particle appends a row. The reference's precondition
+opens one (`tools/command_effects.js:2238`, `rt.show("Results")`, which is the `rt=2` term),
+so the cell records the private-table arm — and a PyFiji run that skipped the staging would
+reproduce `img.roi` and silently disagree on a term the column does not even carry.
+`tests/test_particle_analyzer.py` drives both arms for that reason.
+
+WHAT A CLICK REACHES, WHICH IS STILL THE LAYOUT
+===============================================
 `showDialog:360` is `gd.addCheckboxGroup(5, 2, labels, states)` — the nine options in a
-five-by-two grid. `GenericDialog.addCheckboxGroup` has been in the vocabulary since
-[#307](https://github.com/aseeber/PyFiji/issues/307) and this row is its third.
-
-Everything above it is built and transcribed: the two `addStringField`s, the `addChoice`,
-the calibrated-units arm and the nine labels and states themselves. So this dialog is one
-widget short of drawable, and the widget is the last one it asks for — which is the same
-shape `ij1/scale_dialog.py` and `ij1/calibrator.py` report from the same menu, with a
-different missing widget each.
-
-**Pricing this row by its class would have got the answer upside down**, which is #365's and
-#335's recurring finding and this ticket's fourth instance: 1244 lines, a wand tracer, a
-flood filler and an ellipse fitter, and the row stops on a checkbox grid. The three sibling
-rows of this menu are 486, 209 and 191 lines and stop in exactly the same place — inside
-`GenericDialog`, on a widget.
+five-by-two grid, in **ten** slots (`:349-359`), the tenth `null`. That panel spans both
+columns and needs more width than the label/field pairs above it give them, so a **click**
+reaches `generic_dialog.arrange_grid`'s column-growth raise: 240 px against 196 on ij1's own
+advances, 268 against 238 at seven pixels a character, 44 against 42 with a zero-width
+measurer. This is the eleventh dialog in that queue and #502 is the ruling that makes it
+compatible with *the row runs*: `GenericDialog.showDialog` returns at `:1509-1512` before
+`pack()`, so the arm `command-effects.tsv:348` measures lays nothing out.
 
 THE NINE BOXES DO NOT OPEN THE WAY ij1 DECLARES THEM
 =====================================================
@@ -75,23 +79,58 @@ options string* and none of them is, so every box reads clear whatever the file 
 preference decides what a **user** of this desktop would have seen, and the instrument's arm
 decides what the cell recorded. #370 is the ticket that separated those two readings.
 
-NOT TRANSCRIBED, each named where it is: `analyze` and everything under it — the scan loop
-(`:623-645`), `analyzeParticle`, `eraseOutsideRoi`, `saveResults` and the `ij.process.Wand`
-and `ij.process.FloodFiller` drive that make a particle out of a threshold crossing; the
-eight `showChoice` output images (`:609`, and `ImageStack outlines` at `:135`); the summary
-table (`updateSliceSummary:664-`), which wants a displayed one; `ij.plugin.frame.RoiManager`
-(`:655`); and the RGB arm at `:275-279`, which reads a `"Mask"` property off the image.
+**AND THE ROW WRITES THAT PREFERENCE BACK.** `:425` is `staticOptions = options` after the
+nine reads, so the measured arm leaves the static at **0** where it found 264257 — a write
+that outlives the row, and the one `savePreferences:1241` would put in the file at quit.
+`static_options` below is the store and `tests/test_particle_analyzer.py` is where it is
+asserted; no committed cell carries it, because `command_effects.js` records no preference.
+
+THE WORKING COPY IS `ip.snapshot()` AND `ip.reset()`, AND ADR 0007 IS WHY
+=========================================================================
+`analyze:502` takes a snapshot, fills the image outside the selection, fills every particle
+it measures with a colour outside the threshold so the scan cannot re-enter it, and then
+`:652` puts every pixel back. A frozen `Plane` cannot be written through (ADR 0007), so the
+whole of that is one `numpy` copy taken at `:502` and dropped at `:652`: `run` returns
+`None`, `NO_CHANGES` is in the flag word, and `PlugInFilterRunner._write_back` is therefore
+never called. The two are the same observable because `reset()` restores *everything* the
+method wrote — which is a claim with an oracle, and it is the cell's missing `img.px` term
+on both specimens.
+
+**The scan reads the working copy, not the image**, exactly as ij1's does: `:585-587` grabs
+the live `byte[]` and `:627` reads it, so each particle's fill is visible to the pixels the
+loop has not got to yet. That is the algorithm and not an optimisation — without it the
+scan would re-trace every particle once per pixel of it.
+
+WHAT RUNS AND WHAT IS NAMED
+===========================
+Everything the shipped defaults and the measured arm reach is transcribed: the dialog whole,
+`setThresholdLevels`, `eraseOutsideRoi`, the scan, `ij.gui.Wand` through
+`analyzeParticle`, `ij.process.PolygonFiller` and `ij.process.FloodFiller`'s
+`particleAnalyzerFill`, the size filter, and `ij.plugin.filter.Analyzer.saveResults` into a
+`ResultsTable`. `NOT_TRANSCRIBED` below is the rest, one named arm per checkbox or choice
+that nothing here can serve, and every one of them is **inside a row that runs** —
+`contrast_adjuster`'s shape. None is a `command_survey.MECHANISM_NAMES` name, because a
+mechanism entry means a label waiting on it and no label is.
 """
 from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import macro
-from pyfiji.ij1 import prefs
+import numpy as np
+
+from pyfiji.ij1 import analyzer as analyzer_module
+from pyfiji.ij1 import image_statistics, macro, measurements as measurements_module, prefs
+from pyfiji.ij1 import plugin_filter
+from pyfiji.ij1.flood_filler import FloodFiller
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.results_table import d2s as rt_d2s
+from pyfiji.ij1.ij import IJ, URL2, d2s
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32, NO_THRESHOLD
+from pyfiji.ij1.polygon_filler import traced_polygon_mask
+from pyfiji.ij1.results_table import ResultsTable, d2s as rt_d2s
+from pyfiji.ij1.roi import TRACED_ROI, Roi
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.wand import Wand
+from pyfiji.ij1.window_manager import WindowManager
 
 # ParticleAnalyzer.java:32-88 — the option bits, in ij1's own order. Every one of them is
 # public and five have no checkbox: `SHOW_SUMMARY` is marked obsolete at `:34`,
@@ -118,6 +157,22 @@ SHOW_OVERLAY_MASKS = 65536                                        # :81
 COMPOSITE_ROIS = 131072                                           # :84
 OVERLAY = 262144                                                  # :87
 
+#: `:91` — the four pixel types, and they are **not** `ImagePlus`'s constants: a
+#: `ColorProcessor` is `BYTE` here (`setThresholdLevels:817-818`'s else), which is what
+#: sends an RGB image's scan down the `getPixelValue` arm at `:631`.
+BYTE, SHORT, FLOAT, RGB = 0, 1, 2, 3                              # :91
+
+#: `:104-105` — the *Show:* choice's constants, in `showStrings`' order and **not** in the
+#: order the dialog draws them. `SHOW_STRING_ORDER` below is the permutation.
+NOTHING = 0                                                       # :104
+OUTLINES = 1
+BARE_OUTLINES = 2
+ELLIPSES = 3
+MASKS = 4
+ROI_MASKS = 5
+OVERLAY_OUTLINES = 6                                              # :105
+OVERLAY_MASKS = 7
+
 #: `:92-93` — the two size bounds. `DEFAULT_MAX_SIZE` is `Double.POSITIVE_INFINITY`, and
 #: `showDialog:315-316` rewrites a stored `999999` into it, which is ij1 migrating the
 #: literal an older version wrote into the preference file.
@@ -137,9 +192,10 @@ SHOW_STRING_ORDER = (0, 6, 7, 1, 2, 3, 4, 5)                             # :101
 
 #: `:351-359` — the nine checkbox labels, in the order `addCheckboxGroup(5, 2, ...)` lays
 #: them out. Ten slots are allocated (`:349-350`) and nine are filled; the tenth is `null`,
-#: which `GenericDialog.addCheckboxGroup` skips, so the grid's last cell is empty. Held
-#: beside the bits rather than inside `checkbox_states` so that a reader can see the pairing
-#: is positional and not by name.
+#: which `GenericDialog.addCheckboxGroup` turns into a spacer `Label("")` that consumes a
+#: default value and adds no checkbox — so the grid's last cell is empty and
+#: `getNextBoolean` never sees it. Held beside the bits rather than inside `checkbox_states`
+#: so that a reader can see the pairing is positional and not by name.
 CHECKBOX_LABELS = ("Display results", "Exclude on edges", "Clear results",
                    "Include holes", "Summarize", "Overlay", "Add to Manager",
                    "Composite ROIs", "Record starts")
@@ -147,31 +203,13 @@ CHECKBOX_BITS = (SHOW_RESULTS, EXCLUDE_EDGE_PARTICLES, CLEAR_WORKSHEET,
                  INCLUDE_HOLES, DISPLAY_SUMMARY, OVERLAY, ADD_TO_MANAGER,
                  COMPOSITE_ROIS, RECORD_STARTS)
 
-#: ~~The mechanism this row waits on.~~ What `showDialog` refuses with, and since
-#: [#502](https://github.com/aseeber/PyFiji/issues/502) it is **not** a
-#: `command_survey.MECHANISM_NAMES` name and this row is **not** a `MENU_GAPS` entry: the
-#: sentence named `GridBagLayout's column-growth pass`, and that pass gates a *click*, where
-#: the arm `command-effects.tsv:348` measures goes through `GenericDialog.showDialog`'s macro
-#: return at `:1509-1512` and lays nothing out. What stands between this row and
-#: `img.roi=0:32,32,16,16>none` is the rest of its own class, in two places — `showDialog`
-#: below `:360`, and then `ANALYSIS_ABSENT` in `run(ImageProcessor)`.
-#:
-#: The geometry is kept because it is a measurement and `tests/test_analyze_rows.py` makes
-#: it: the 5x2 grid at `:360` is a Panel spanning both columns needing 240 px where they
-#: give 196 on ij1's own advances, 268 against 238 at seven pixels a character, and 44
-#: against 42 with a zero-width measurer. What changed is that it is the price of **drawing**
-#: this dialog and not the price of this row.
-NOT_TRANSCRIBED_SENTENCE = (
-    "the rest of ParticleAnalyzer.showDialog, from :360 down: the 5x2 grid of option "
-    "boxes, the four widgets below it and the eleven getNext* reads that fill "
-    "staticMinSize, staticMaxSize and staticOptions. Every widget above it was already "
-    "built and the grid itself has been since "
-    "[#378](https://github.com/aseeber/PyFiji/issues/378), so the nine labels and the nine "
-    "states are computed here and nothing places them -- ij1 allocates ten slots and fills "
-    "nine (:349-359), and the null tenth is a grid cell the layout skips. Below that is "
-    "ANALYSIS_ABSENT, which is the row's second wall and the larger one. A click cannot be "
-    "drawn at all until GridBagLayout's column-growth pass lands, which is a fact about "
-    "this dialog and not about this row: the measured arm returns above the layout")
+#: `:161-165` — the outline labeller's font and the line width, all three `static` and all
+#: three reset to their defaults by `setup:263-265` and by the public constructor. Only the
+#: *Show:* arms read them, which is `NOT_TRANSCRIBED["show"]`, so they are constants here
+#: rather than the settable statics `setFontSize`/`setFontColor`/`setLineWidth` write: a
+#: writer with no reader is state PyFiji and ij1 would not share.
+DEFAULT_FONT_SIZE = 9                                             # :161
+DEFAULT_LINE_WIDTH = 1                                            # :165
 
 #: `:96-98` — `staticMinSize`, `staticMaxSize` and `staticOptions`, and only the third has a
 #: preference behind it. `None` until first asked, which is `plot_window._load`'s shape and
@@ -185,6 +223,114 @@ _static_min_circularity = 0.0                                     # :102
 _static_max_circularity = 1.0                                     # :102
 _static_show_choice = 0                                           # :105, NOTHING
 _pixel_units = False                                              # :95
+
+#: `:153-154` — the three objects a *plugin* can park for the next instance, through
+#: `setRoiManager`, `setResultsTable` and `setSummaryTable`. All three are consumed and
+#: cleared by `analyze` (`:483-498`), so they are one-shot and not configuration. No row
+#: writes any of them; they are here because `analyze` reads all three and a reader of that
+#: method would otherwise see three names with no store.
+_static_roi_manager = None                                        # :153
+_static_results_table: ResultsTable | None = None                 # :154
+_static_summary_table: ResultsTable | None = None                 # :154
+
+
+def set_results_table(rt: ResultsTable | None) -> None:
+    """`setResultsTable(ResultsTable)`, `:1208-1210` — the one-shot the next `analyze` eats.
+
+    A **module** function where ij1 has a static method, for `analyzer.set_results_table`'s
+    reason: the store is process-wide in both and a `@staticmethod` would hide that behind
+    an instance. Setting it also clears `showResultsTable` inside `analyze` (`:492`), so the
+    caller's table is filled and never displayed — which is the whole of what a script that
+    calls this is asking for.
+    """
+    global _static_results_table
+    _static_results_table = rt
+
+
+def set_summary_table(rt: ResultsTable | None) -> None:
+    """`setSummaryTable(ResultsTable)`, `:1214-1216`. `set_results_table`'s twin, for the
+    summary; `showSummaryTable` is the flag it clears."""
+    global _static_summary_table
+    _static_summary_table = rt
+
+
+#: Every arm of this class that a checkbox or a choice can reach and nothing here can
+#: serve. One entry per arm, read by `_refuse`, and **none of them is a `MECHANISM_NAMES`
+#: name**: a queue entry means a label waiting on it and all of these sit inside a row that
+#: runs (`threshold_adjuster.NOT_TRANSCRIBED`'s contract, and `contrast_adjuster`'s shape).
+#: `tests/test_particle_analyzer.py` drives each one.
+NOT_TRANSCRIBED = {
+    "show": (
+        "ParticleAnalyzer's seven output images — drawParticle (:1012-1021) and the five "
+        "draw* methods under it, the ij.ImageStack of outlines built at :529, the "
+        "ij.process.ShortProcessor count-mask at :531, makeCustomLut's IndexColorModel "
+        "(:1225-1237) and ImageProcessor.drawString for the particle number at :1075. "
+        "Every one of the eight Show: values but Nothing reaches it, and the two Overlay "
+        "ones reach ij.gui.Overlay.setLabelFont and ij.plugin.LutLoader's Glasbey.lut "
+        "instead (:1030-1054, :1080-1096)"),
+    "manager": (
+        "ij.plugin.frame.RoiManager.add(ImagePlus,Roi,int) and its setEditMode, which "
+        "addToRoiManager (:981-1008) opens by IJ.run(\"ROI Manager...\") when no window is "
+        "up. The Add to Manager checkbox is the only door and the reference's own "
+        "ap.options ticks it"),
+    "summary": (
+        "ResultsTable.getColumn(int) and ResultsTable.getDefaultHeading(int), the two "
+        "indexed doors #508's sparse model did not open: updateSliceSummary:685 reads the "
+        "AREA column by SLOT and addMean:763 names the column it averages the same way, so "
+        "a summary built on the String overloads would key on whatever a measurement word "
+        "happened to spell. Behind them is the rest of updateSliceSummary (:664-715) and "
+        "addMeans (:717-764) -- a second ResultsTable keyed off the Summary window's "
+        "TextPanel, and a mean per column through a FloatProcessor crop. The Summarize "
+        "checkbox is the door and neither the reference's arm nor this desktop's "
+        "ap.options ticks it"),
+    "composite": (
+        "ij.plugin.filter.ThresholdToSelection.convert, which analyzeParticle:917 runs on "
+        "the flood-filled mask to turn a particle with holes into one composite selection. "
+        "The Composite ROIs checkbox, and it needs the ShapeRoi ADR 0007 section 6 leaves "
+        "out"),
+    "circularity": (
+        "ij.gui.PolygonRoi.getLength, the sum of a traced outline's segments, which "
+        "analyzeParticle:924 divides into 4*pi*pixelCount to get circularity. "
+        "ij1/roi.py has the base Roi.getLength and it answers the bounding box's "
+        "perimeter, so serving the filter off it would reject particles by a wrong "
+        "number where there is now a refusal. Only a Circularity field other than 0.0-1.0 "
+        "reaches it"),
+    "redirect": (
+        "Analyzer.getRedirectImage (:504-512), which measures one image through another's "
+        "pixels: ij1/analyzer.py has the flag and not the image, and the slice-matching "
+        "arm at :508-510 picks a plane out of the redirect stack by the analysed image's "
+        "own index. Set Measurements...' Redirect to: choice is the only writer"),
+    "rgb": (
+        "ParticleAnalyzer's RGB arm — run:275-279 reads a thresholded ByteProcessor out "
+        "of the image's \"Mask\" property and analyze:513-518 reads the unthresholded "
+        "original out of \"OriginalImage\", both of which only "
+        "ij.plugin.frame.ColorThresholder writes. ij1/color_thresholder.py has no path "
+        "that sets either"),
+    "display": (
+        "ResultsTable.addResults and ResultsTable.updateResults, the two that append a "
+        "measured row to the Results window's ij.text.TextPanel rather than to the table "
+        "(:649, :977). The Display results checkbox is the door and the reference's own "
+        "ap.options ticks it; showResults:1150-1153 is the third site of the same idea and "
+        "is transcribed, because IJ.getTextPanel and ResultsTable.show are both built"),
+    "insitu": (
+        "IN_SITU_SHOW, the macro-only in_situ keyword, which replaces the analysed image "
+        "with the Show: output in place (:1138-1145) through ij.Undo.setup and "
+        "ImagePlus.setStack. It forces Show: Outlines when Nothing was asked for (:524) "
+        "so it cannot be reached without the output images either"),
+    "four": (
+        "Wand.FOUR_CONNECTED, the macro-only four keyword, which is the wand mode "
+        "ij1/wand.py names as unreachable: autoOutline's legacy arm computes "
+        "fourConnected = !thresholdMode && !isLine(x,y) and thresholdMode is always true "
+        "here, so the four-connected walk at Wand.java:239-245 and the isLine occupancy "
+        "test at :321-341 both need the mode argument this port's Wand has no parameter "
+        "for"),
+}
+
+
+def _refuse(key):
+    """One raiser, so a reader finds every arm in `NOT_TRANSCRIBED` and a test can drive it
+    by name. `threshold_adjuster._refuse`'s contract; see `gel_analyzer.NOT_TRANSCRIBED`."""
+    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
 
 
 def static_options() -> int:
@@ -206,6 +352,31 @@ def static_options() -> int:
     if _static_options is None:
         _static_options = prefs.get(prefs.AP_OPTIONS)             # :98
     return _static_options
+
+
+def set_static_options(options: int) -> None:
+    """`staticOptions = options`, `:425` — the write the dialog makes and the row outlives.
+
+    A setter rather than a bare assignment because the field is memoised above: a caller
+    that wrote the global directly would be indistinguishable from one that had never asked,
+    and the next `static_options()` would read the preference back over the answer. The
+    memo and the write are the same slot in ij1 too; what is different here is only that
+    `None` means *not yet read*.
+    """
+    global _static_options
+    _static_options = int(options)
+
+
+def save_preferences(props: dict) -> None:
+    """`savePreferences(Properties)`, `:1240-1242` — one key, written at quit.
+
+        prefs.put(OPTIONS, Integer.toString(staticOptions));
+
+    `Integer.toString` and not `Prefs.set`, which is the whole reason the key has no dot;
+    `static_options`' docstring is the account. `analyzer.save_preferences` is the sibling
+    two classes over and `prefs.AP_OPTIONS` is the key object both go through.
+    """
+    props[prefs.AP_OPTIONS.name] = str(static_options())          # :1241
 
 
 def checkbox_states(options: int) -> list[bool]:
@@ -362,18 +533,28 @@ def _parse_double(s):
         return float("nan")
 
 
-#: What `run(ImageProcessor)` refuses with. **Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name**: no click reaches it, because the dialog in
-#: `setup` refuses first, and a second name in the queue with no row behind it is dead
-#: vocabulary. `batch_converter.CONVERSION_ABSENT`'s rule.
-ANALYSIS_ABSENT = (
-    "ParticleAnalyzer.analyze (:573-661), the scan that turns a threshold crossing into a "
-    "particle. It drives ij.process.Wand through analyzeParticle once per unvisited "
-    "in-range pixel, fills the traced outline with a colour outside the range so the scan "
-    "cannot re-enter it, and measures each one through ij.plugin.filter.Analyzer. "
-    "ij1/wand.py and ij1/polygon_filler.py are both here and neither is wired to the "
-    "other; eraseOutsideRoi, the eight showChoice output images and the ImageStack of "
-    "outlines are not here at all. Only a thresholded image reaches it")
+def _split_size(text):
+    """`Tools.split(String, " -")`, `Tools.java:98-110` — **a delimiter *set*, not a string.**
+
+    `java.util.StringTokenizer` treats every character of its second argument as a
+    separator and collapses runs of them, so `"0-Infinity"`, `"0 - Infinity"` and
+    `"0  -  Infinity"` all give two tokens. `str.split("-")` would give two, three and five.
+    Written here rather than in a `tools.py` for `_parse_double`'s reason, and used by both
+    the size field and the circularity field — which is why it is a function and not two
+    inline expressions.
+    """
+    out = []
+    token = ""
+    for ch in text:
+        if ch in " -":
+            if token:
+                out.append(token)
+            token = ""
+        else:
+            token += ch
+    if token:
+        out.append(token)
+    return out
 
 
 class ParticleAnalyzer:
@@ -381,26 +562,105 @@ class ParticleAnalyzer:
     `Measurements`, with three public constructors and a public `analyze` beside the row.
 
     **The dialog is in `setup`, not in `run`**, which makes this class the odd one of the
-    three `PlugInFilter`s this ticket answers: `ScaleDialog` and `Calibrator` both show
-    theirs from `run(ImageProcessor)`. The consequence is real rather than stylistic —
-    `setup` returns a flag word that `IJ.setupDialog` has already turned into a *Process
-    Stack?* answer (`:255`), so the number of times `run` is called is decided **after** the
-    options dialog and by a second dialog. `restores_selection` above is what that decision
-    reaches.
+    three `PlugInFilter`s #301 answered: `ScaleDialog` and `Calibrator` both show theirs
+    from `run(ImageProcessor)`. The consequence is real rather than stylistic — `setup`
+    returns a flag word that `IJ.setupDialog` has already turned into a *Process Stack?*
+    answer (`:255`), so the number of times `run` is called is decided **after** the options
+    dialog and by a second dialog. `restores_selection` above is what that decision reaches.
     """
 
-    def __init__(self):
+    def __init__(self, options=None, measurements=0, rt=None,
+                 min_size=DEFAULT_MIN_SIZE, max_size=DEFAULT_MAX_SIZE,
+                 min_circularity=0.0, max_circularity=1.0):
+        """The default constructor (`:234-236`) and the three public ones (`:195-231`), in
+        one signature — `image_statistics.ImageStatistics.__init__`'s arrangement.
+
+        ij1's four differ only in how many of the seven arguments they default, and the
+        seven-argument one is the body (`:195-226`); Python's defaults are those same
+        values, so the three delegations at `:229-231` collapse into the signature. What
+        does **not** collapse is the difference between *no arguments* and *`options=0`*:
+        the default constructor sets `slice = 1` and touches nothing else, where every
+        other one also decodes `options` into a `showChoice` and sets `calledByPlugin`.
+        `options is None` is that distinction, and `calledByPlugin` is what reads it —
+        `showResults:1159` suppresses the *No particles detected* message for a script.
+        """
         self.arg = None
         self.imp = None
-        self.slice = 1                                            # :237
+        self.slice = 1                                            # :205, :235
         self.process_stack = False
         self.save_roi = None
         self.save_slice = 1
         self.canceled = False
-        #: What `show_dialog` had computed when it reached `:360`. Not ij1's; see
-        #: `scale_dialog.ScaleDialog.pending` for the arrangement and its reason.
+        self.rt = rt                                              # :198
+        self.summary_table = None                                 # :136
+        self.analyzer = None                                      # :109
+        self.measurements = measurements                          # :197
+        self.options = 0 if options is None else options          # :196
+        self.min_size = min_size                                  # :201
+        self.max_size = max_size                                  # :202
+        self.min_circularity = min_circularity                    # :203
+        self.max_circularity = max_circularity                    # :204
+        self.show_choice = NOTHING                                # :121
+        self.wand_mode = 0                                        # :158, Wand.LEGACY_MODE
+        self.called_by_plugin = options is not None               # :225
+        self.show_results_table = True                            # :116
+        self.show_summary_table = True                            # :117
+        #: `:112`'s `showResults`, the only one of `analyze`'s twelve locals-shaped fields
+        #: that a *second* method reads: `saveResults:976` is called from inside the scan
+        #: and has no parameter list of its own, because ij1 documents it as a method
+        #: subclasses override. Every other option is a parameter here; this one cannot be,
+        #: and `analyze:474` is where it is set.
+        self.show_results_flag = False                            # :112
+        self.hide_output_image = False                            # :156
+        self.output_image = None                                  # :155
+        self.exclusion_roi = None                                 # :151
+        self.roi_manager = None                                   # :152
+        self.record_starts = False                                # :113
+        self.in_situ_show = False                                 # :114
+        self.no_threshold = False                                 # :169
+        self.hyperstack = False                                   # :171
+        self.max_particle_count = 0                               # :134
+        self.total_count = 0                                      # :135
+        self.particle_count = 0                                   # :133
+        self.beginning_count = 0                                  # :146
+        self.level1 = 0.0                                         # :118
+        self.level2 = 0.0
+        self.fill_color = 0.0                                     # :126
+        self.image_type = BYTE                                    # :138
+        self.image_type2 = BYTE
+        self.calibration = None                                   # :124
+        self.roi_needs_image = False                              # :139
+        self.total_area = 0.0                                     # :149
+        #: `:147-148`, and they are **fields rather than locals**: `analyze:588` only
+        #: computes them `if (r==null)`, so a second `analyze` on one instance reuses the
+        #: first call's rectangle and mask. One `ParticleAnalyzer` per click, so the reuse
+        #: is only reachable from a script; kept because the guard is what makes it so.
+        self.r = None                                             # :147
+        self.mask = None                                          # :148
+        if options is not None:                                   # :206-221
+            if options & SHOW_ROI_MASKS:
+                self.show_choice = ROI_MASKS
+            if options & SHOW_OVERLAY_OUTLINES:
+                self.show_choice = OVERLAY_OUTLINES
+            if options & SHOW_OVERLAY_MASKS:
+                self.show_choice = OVERLAY_MASKS
+            if options & SHOW_OUTLINES:
+                self.show_choice = OUTLINES
+            if options & SHOW_MASKS:
+                self.show_choice = MASKS
+            if options & SHOW_NONE:
+                self.show_choice = NOTHING
+            if options & FOUR_CONNECTED:                          # :218-221
+                _refuse("four")
+            if rt is None:                                        # :199-200
+                self.rt = ResultsTable()
+        #: What `show_dialog` had read when it returned. Not ij1's; see
+        #: `scale_dialog.ScaleDialog.pending` for the arrangement and its reason. Kept
+        #: after the landing because it is the only inspectable record of a dialog that
+        #: disposes itself, and `tests/test_analyze_rows.py` grades it.
         self.pending = None
 
+    # ------------------------------------------------------------------ the row's own
     def setup(self, arg, imp):
         """ParticleAnalyzer.setup, ParticleAnalyzer.java:238-267 — **the row, and the
         dialog is the fourth statement.**
@@ -419,94 +679,832 @@ class ParticleAnalyzer:
         the other's precondition.
 
         **Neither guard fires on either specimen**: both are single-channel stacks with a
-        threshold set, so the click reaches `showDialog` and stops inside it.
+        threshold set, so the click reaches `showDialog`.
+
+        `exclusionRoi` is the saved selection again under a second name (`:260-261`), and it
+        is read only by `eraseOutsideRoi` and `analyzeParticle`'s edge test — both under
+        `excludeEdgeParticles`. So a rectangle selection is *two* things to this class: the
+        region to scan, and, if the box is ticked, the boundary a particle may not touch.
         """
         self.arg = arg                                            # :239
         self.imp = imp                                            # :240
         # `:241` — `IJ.register`, a class-loader pin; see `scale_dialog.ScaleDialog.setup`.
         if imp is None:                                           # :242
             IJ.no_image()                                         # :243
-            return 4096                                           # :244, PlugInFilter.DONE
+            return plugin_filter.DONE                             # :244
         if imp.bit_depth() == 24 and not _is_thresholded_rgb(imp):            # :246
             IJ.error("Particle Analyzer",                         # :247
                      "RGB images must be thresholded using\nImage>Adjust>Color Threshold.")
-            return 4096                                           # :250
-        self.show_dialog()                                        # :252
-        return 4096                                               # unreachable; :253 next
+            return plugin_filter.DONE                             # :250
+        if not self.show_dialog():                                # :252
+            return plugin_filter.DONE                             # :253
+        base_flags = (plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
+                      + plugin_filter.NO_UNDO)                    # :254
+        from pyfiji.ij1.ij import setup_dialog
+
+        flags = setup_dialog(imp, base_flags)                     # :255
+        self.process_stack = bool(flags & plugin_filter.DOES_STACKS)          # :256
+        self.slice = 0                                            # :257
+        self.save_roi = imp.roi                                   # :258
+        self.save_slice = imp.current_slice                       # :259
+        if self.save_roi is not None and self.save_roi.is_area():             # :260
+            self.exclusion_roi = self.save_roi                    # :261
+        # `:262`'s `imp.startTiming()` is `ImagePlus.startTime`, read only by
+        # `IJ.showTime`'s elapsed string — and `PlugInFilterRunner` takes its own clock
+        # (`:96`, `time.monotonic()`), so ij1's field has no reader here. A named absence
+        # rather than a second clock, which is `benchmark.run`'s ruling on `:40`.
+        # `:263-265` resets the three `next*` statics the *Show:* arms read; they are
+        # constants here (`DEFAULT_FONT_SIZE`) and `NOT_TRANSCRIBED["show"]` is why.
+        return flags                                              # :266
 
     def show_dialog(self):
-        """ParticleAnalyzer.showDialog, ParticleAnalyzer.java:290-362 — **stops at `:360`.**
+        """ParticleAnalyzer.showDialog, ParticleAnalyzer.java:290-432 — **the whole of it.**
 
-        Everything above the raise is the dialog's seed and all of it is inspectable
-        afterwards through `self.pending`: the size field's text, the circularity field's,
-        the *Show:* list and its selection, and the nine labels paired with the nine states
-        `ap.options` produced. A later ticket that builds the widget inherits them graded.
+        Six widgets, eleven `getNext*` reads and twenty lines of bounds repair. The repair
+        is the part worth reading twice, because it is five consecutive `if`s on the
+        circularity pair (`:390-394`) and they are not a clamp:
+
+            if (minCircularity<0.0) minCircularity = 0.0;
+            if (minCircularity>maxCircularity && maxCircularity==1.0) minCircularity = 0.0;
+            if (minCircularity>maxCircularity) minCircularity = maxCircularity;
+            if (maxCircularity<minCircularity) maxCircularity = minCircularity;
+            if (minCircularity==1.0 && maxCircularity==1.0) minCircularity = 0.0;
+
+        The second and the fifth both **widen** the filter rather than narrowing it: a user
+        who typed `0.9-1` and then `1-1` gets `0-1` back, i.e. no filter at all, on the
+        reading that a range matching only perfect circles was a mistake. A transcription
+        that collapsed the five into a sort-and-clamp would reject every particle where ij1
+        accepts all of them.
 
         **`cal.scaled()` decides whether there are nine widgets or ten** (`:343-346`): the
         *Pixel units* checkbox exists only on a calibrated image, which is
         `prefs.ENLARGER_PIXELS`' shape one menu over and the reason `getNextBoolean`'s
         reading order at `:368-369` is conditional too. Both ADR 0014 specimens are
         uncalibrated, so the measured dialog has nine.
+
+        `setSmartRecording` is called three times (`:366`, `:384`, `:403`) and PyFiji has no
+        `Recorder`, so all three are named here rather than stubbed: what each one does is
+        suppress the recording of a field the user left at its default, which is a fact
+        about the macro a click writes and not about the dialog.
         """
+        global _static_min_size, _static_max_size
+        global _static_min_circularity, _static_max_circularity, _static_show_choice
+        global _pixel_units
+
         cal = self.imp.calibration if self.imp is not None else None          # :291
         unit_squared = (cal.pixel_width * cal.pixel_height) if cal else 1.0   # :292
         if _pixel_units:                                          # :293
             unit_squared = 1.0                                    # :294
         m_options = macro.get_options()                           # :295
-        min_size, max_size = _static_min_size, _static_max_size
-        min_circularity, max_circularity = _static_min_circularity, _static_max_circularity
-        show_choice = _static_show_choice
         if m_options is not None:                                 # :296
             old_macro = update_macro_options()                    # :297
             if old_macro:                                         # :298
                 unit_squared = 1.0
-            # `:299-304` — the three `contains` tests seed `inSituShow`, `recordStarts` and
-            # the four-connected wand mode, none of which the dialog offers.
-            min_size, max_size = DEFAULT_MIN_SIZE, DEFAULT_MAX_SIZE           # :305
-            min_circularity, max_circularity = 0.0, 1.0           # :306
-            show_choice = 0                                       # :307, NOTHING
+            if "in_situ" in m_options:                            # :299-300
+                self.in_situ_show = True
+            if "record" in m_options:                             # :301-302
+                self.record_starts = True
+            if "four" in m_options:                               # :303-304
+                _refuse("four")
+            _static_min_size, _static_max_size = 0.0, DEFAULT_MAX_SIZE        # :305
+            _static_min_circularity, _static_max_circularity = 0.0, 1.0       # :306
+            _static_show_choice = NOTHING                         # :307
         gd = GenericDialog("Analyze Particles")                   # :309
-        options = static_options()                                # :317
+        self.min_size = _static_min_size                          # :310
+        self.max_size = _static_max_size                          # :311
+        self.min_circularity = _static_min_circularity            # :312
+        self.max_circularity = _static_max_circularity            # :313
+        self.show_choice = _static_show_choice                    # :314
+        if self.max_size == 999999:                               # :315
+            self.max_size = DEFAULT_MAX_SIZE                      # :316
+        self.options = static_options()                           # :317
         unit = cal.get_unit() if cal else "pixel"                 # :318
         scaled = cal.scaled() if cal else False                   # :319
         units = unit + "^2"                                       # :320
-        if max_size == 999999:                                    # :315
-            max_size = DEFAULT_MAX_SIZE                           # :316
-        min_str, max_str = size_strings(unit_squared, min_size, max_size)     # :321-339
+        min_str, max_str = size_strings(unit_squared, self.min_size, self.max_size)   # :321-339
         if scaled:                                                # :340
             gd.set_insets(5, 0, 0)                                # :341
         gd.add_string_field(f"Size ({units}):", f"{min_str}-{max_str}", 12)   # :342
         if scaled:                                                # :343
             gd.set_insets(0, 40, 5)                               # :344
             gd.add_checkbox("Pixel units", _pixel_units)          # :345
-        circularity = f"{d2s(min_circularity)}-{d2s(max_circularity)}"        # :347
+        circularity = f"{d2s(self.min_circularity)}-{d2s(self.max_circularity)}"   # :347
         gd.add_string_field("Circularity:", circularity, 12)      # :347
-        gd.add_choice("Show:", list(SHOW_STRINGS2), SHOW_STRINGS[show_choice])   # :348
-        states = checkbox_states(options)                         # :351-359
+        gd.add_choice("Show:", list(SHOW_STRINGS2),               # :348
+                      SHOW_STRINGS[self.show_choice])
+        # `:349-359`. **Ten slots and nine labels**, which is ij1's own array length and not
+        # a convenience: `addCheckboxGroup`'s `:656` breaks on the *column-major* index, so
+        # a 5x2 grid handed nine entries would stop on a different cell than this one does.
+        states = checkbox_states(self.options)                    # :351-359
+        labels = list(CHECKBOX_LABELS) + [None]                   # :349
+        gd.add_checkbox_group(5, 2, labels, states + [False])     # :360
+        gd.add_help(URL2 + "/docs/menus/analyze.html#ap")         # :361
         self.pending = (f"{min_str}-{max_str}", circularity,
-                        SHOW_STRINGS[show_choice], list(CHECKBOX_LABELS), states)
-        # The raise is here rather than behind a `_refuse` helper; `ij1/scale_dialog.py`
-        # carries the reason, which `tools/mechanism_reach.py` supplied by going red.
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")      # :360
+                        SHOW_STRINGS[self.show_choice], list(CHECKBOX_LABELS), states)
+        gd.show_dialog()                                          # :362
+        if gd.was_canceled:                                       # :363
+            return False                                          # :364
+        # `:366`, `:384` and `:403` are `gd.setSmartRecording(...)`; see the docstring.
+        size = gd.get_next_string()                               # :367
+        if scaled:                                                # :368
+            _pixel_units = gd.get_next_boolean()                  # :369
+        if _pixel_units:                                          # :370
+            unit_squared = 1.0                                    # :371
+        else:                                                     # :372-373
+            unit_squared = (cal.pixel_width * cal.pixel_height) if cal else 1.0
+        min_and_max = _split_size(size)                           # :374
+        mins = _parse_double(min_and_max[0]) if len(min_and_max) >= 1 else 0.0   # :375
+        maxs = _parse_double(min_and_max[1]) if len(min_and_max) == 2 else math.nan   # :376
+        self.min_size = DEFAULT_MIN_SIZE if math.isnan(mins) else mins / unit_squared  # :377
+        self.max_size = DEFAULT_MAX_SIZE if math.isnan(maxs) else maxs / unit_squared  # :378
+        if self.min_size < DEFAULT_MIN_SIZE:                      # :379
+            self.min_size = DEFAULT_MIN_SIZE
+        if self.max_size < self.min_size:                         # :380
+            self.max_size = DEFAULT_MAX_SIZE
+        _static_min_size = self.min_size                          # :381
+        _static_max_size = self.max_size                          # :382
 
-    def run(self, ip):
+        min_and_max = _split_size(gd.get_next_string())           # :385
+        minc = _parse_double(min_and_max[0]) if len(min_and_max) >= 1 else 0.0   # :386
+        maxc = _parse_double(min_and_max[1]) if len(min_and_max) == 2 else math.nan  # :387
+        self.min_circularity = 0.0 if math.isnan(minc) else minc  # :388
+        self.max_circularity = 1.0 if math.isnan(maxc) else maxc  # :389
+        if self.min_circularity < 0.0:                            # :390
+            self.min_circularity = 0.0
+        if self.min_circularity > self.max_circularity and self.max_circularity == 1.0:  # :391
+            self.min_circularity = 0.0
+        if self.min_circularity > self.max_circularity:           # :392
+            self.min_circularity = self.max_circularity
+        if self.max_circularity < self.min_circularity:           # :393
+            self.max_circularity = self.min_circularity
+        if self.min_circularity == 1.0 and self.max_circularity == 1.0:       # :394
+            self.min_circularity = 0.0
+        _static_min_circularity = self.min_circularity            # :395
+        _static_max_circularity = self.max_circularity            # :396
+
+        # `:398-402`. `invalidNumber` is set by `getNextNumber` alone and this dialog calls
+        # none, so the arm is dead in ij1 too — and the message it would show says *"Bins
+        # invalid."*, which is a `Histogram` string left behind in a copied method. Kept
+        # because the field exists and a later widget could set it.
+        if gd.invalid_number:                                     # :398
+            IJ.error("Bins invalid.")                             # :399
+            self.canceled = True                                  # :400
+            return False                                          # :401
+        self.show_choice = SHOW_STRING_ORDER[gd.get_next_choice_index()]      # :404
+        _static_show_choice = self.show_choice                    # :406
+        options = self.options
+        for bit in CHECKBOX_BITS:                                 # :407-424
+            if gd.get_next_boolean():
+                options |= bit
+            else:
+                options &= ~bit
+        self.options = options
+        set_static_options(options)                               # :425
+        self.options |= SHOW_PROGRESS                             # :426
+        if self.options & DISPLAY_SUMMARY:                        # :427
+            analyzer_module.set_measurements(                     # :428
+                analyzer_module.get_measurements() | measurements_module.AREA)
+        # `:429-430`'s `wandMode==FOUR_CONNECTED` arm is unreachable: the only writer is
+        # `:304`, which refuses by name above.
+        return True                                               # :431
+
+    def run(self, plane, *, roi=None, mask=None, snapshot=None):
         """ParticleAnalyzer.run, ParticleAnalyzer.java:269-287 — the per-slice call.
 
-        Unreachable from a click, because `setup` refuses above it, and transcribed as far
-        as the refusal because `:282` is where this row's whole measured cell comes from.
-        `restores_selection` is that comparison lifted out; the module docstring is the
-        reading.
+            if (canceled) return;
+            slice++;
+            if (imp.getStackSize()>1 && processStack) imp.setSlice(slice);
+            if (imp.getType()==ImagePlus.COLOR_RGB) { ... }
+            if (!analyze(imp, ip)) canceled = true;
+            if (slice==imp.getStackSize()) { ... }
+
+        `roi` and `mask` are what `PlugInFilterRunner._prepare_processor` would have set on
+        ij1's processor, and they are carried into `analyze` rather than read back off the
+        plane — ADR 0007, and `plugin_filter_runner`'s own contract docstring. `snapshot` is
+        unread: `NO_CHANGES` is in the flag word so the runner takes none, and this class
+        takes its own inside `analyze`.
+
+        Returns `None` on every path, which is the `NO_CHANGES` half of the runner's
+        contract: ij1's `run(ip)` is `void` and the net effect on the pixels is nil because
+        `analyze:652` resets them.
         """
         if self.canceled:                                         # :270
-            return                                                # :271
+            return None                                           # :271
         self.slice += 1                                           # :272
-        if self.imp.get_stack_size() > 1 and self.process_stack:  # :273
+        if self.imp.stack_size() > 1 and self.process_stack:      # :273
+            # `imp.setSlice(slice)` is the **display** following the scan, not the pixels
+            # being chosen: the runner has already handed this call the plane for its slice
+            # (`plugin_filter_runner._process_stack`), exactly as ij1's hands `ip`. Re-reading
+            # `imp.processor()` here would be a statement ij1 does not make and would couple
+            # the analysis to the window's position in the stack.
             self.imp.set_slice(self.slice)                        # :274
-        raise NotTranscribed(f"PyFiji has no {ANALYSIS_ABSENT}")  # :275-286
+        if self.imp.image_type == COLOR_RGB:                      # :275
+            _refuse("rgb")                                        # :276-278
+        if not self.analyze(self.imp, plane, rect=roi, mask=mask):            # :280
+            self.canceled = True                                  # :281
+        if restores_selection(self.slice, self.imp.stack_size()):             # :282
+            self.imp.update_and_draw()                            # :283
+            if self.save_roi is not None:                         # :284
+                self.imp.roi = self.save_roi
+            if self.process_stack:                                # :285
+                self.imp.set_slice(self.save_slice)
+        return None
+
+    # ------------------------------------------------------------------ the analysis
+    def analyze(self, imp, plane=None, *, rect=None, mask=None):
+        """ParticleAnalyzer.analyze, ParticleAnalyzer.java:466-662 — **the scan.**
+
+        ij1's one-argument overload is `analyze(imp, imp.getProcessor())` (`:466-468`) and
+        is folded into this signature's default, which is the only `analyze` a script calls.
+
+        The method is one long setup and twelve lines of loop. What the setup decides, in
+        the order it decides it:
+
+        * **which table the measurements land in** (`:566-577`) — the module docstring has
+          this one, and it is what makes the committed cell nearly silent;
+        * **what counts as inside** (`setThresholdLevels`), and the fill colour that counts
+          as outside;
+        * **what is erased** (`eraseOutsideRoi`), which is everything beyond the selection,
+          so that the scan's own bounds test can stay a rectangle;
+        * **whether holes are part of a particle** (`floodFill`, `:478`), which is the one
+          option whose sense is inverted in the source.
+
+        **`measurements &= ~LIMIT` at `:565` is load-bearing here and not tidiness.** ij1's
+        comment is *"ignore 'Limit to Threshold'"* and the reason is that every particle is
+        inside the threshold by construction, so the bit would be a no-op — but
+        `image_statistics.get_statistics` refuses `LIMIT` by name, so without this statement
+        a desktop with that box ticked would turn a running row into a refusal.
+        `docs/wayfinder/ij-prefs-fixture.txt:160` is `measurements=19`, which does not carry
+        it; the statement is what makes that irrelevant.
+
+        **`:634`'s `done` is the whole-image shortcut and it pairs with
+        `FloodFiller.particleAnalyzerFill:140`.** An 8-bit image with a 0-255 threshold is
+        one particle covering everything, so ij1 measures the first pixel's trace and then
+        suppresses every later one for the rest of the scan rather than re-entering it.
+
+        Returns `False` only on the three error exits (`:506`, `:521`, `:581`), which is
+        what `run:280` turns into `canceled`.
+        """
+        global _static_roi_manager, _static_results_table, _static_summary_table
+
+        if plane is None:                                         # :466-467
+            plane = imp.processor()
+        if self.imp is None:                                      # :473
+            self.imp = imp
+        show_results = bool(self.options & SHOW_RESULTS)          # :474
+        self.show_results_flag = show_results
+        exclude_edge_particles = bool(self.options & EXCLUDE_EDGE_PARTICLES)  # :475
+        reset_counter = bool(self.options & CLEAR_WORKSHEET)      # :476
+        show_progress = bool(self.options & SHOW_PROGRESS)        # :477
+        flood_fill = (self.options & INCLUDE_HOLES) == 0          # :478
+        if self.options & RECORD_STARTS:                          # :479-480
+            self.record_starts = True
+        show_overlay = bool(self.options & OVERLAY)               # :481
+        add_to_manager = bool(self.options & ADD_TO_MANAGER)      # :482
+        if _static_roi_manager is not None:                       # :483-487
+            add_to_manager = True
+            self.roi_manager = _static_roi_manager
+            _static_roi_manager = None
+        self.hyperstack = imp.is_hyperstack()                     # :488
+        if _static_results_table is not None:                     # :489-493
+            self.rt = _static_results_table
+            _static_results_table = None
+            self.show_results_table = False
+        if _static_summary_table is not None:                     # :494-498
+            self.summary_table = _static_summary_table
+            _static_summary_table = None
+            self.show_summary_table = False
+        display_summary = bool(self.options & DISPLAY_SUMMARY     # :499
+                               or self.options & SHOW_SUMMARY)
+        composite_rois = bool(self.options & COMPOSITE_ROIS)      # :500
+        self.output_image = None                                  # :501
+        # `:502`'s `ip.snapshot()`, and `:652`'s `ip.reset()` is this array going out of
+        # scope. The module docstring is the argument that the two are one observable.
+        work = np.array(plane.pixels, copy=True)                  # :502
+        wip = plane.like(work)
+        # `:503`'s `ip.setProgressBar(null)` silences the per-filter bar; PyFiji's progress
+        # goes through `IJ.show_progress` alone (`progress_bar.show`), which has no
+        # processor-side sink to null out.
+        if analyzer_module.is_redirect_image():                   # :504
+            _refuse("redirect")                                   # :505-512
+        elif imp.image_type == COLOR_RGB:                         # :513
+            _refuse("rgb")                                        # :514-518
+        if not self.set_threshold_levels(imp, wip):               # :520
+            return False                                          # :521
+        width = wip.width                                         # :522
+        height = wip.height                                       # :523
+        if self.in_situ_show and self.show_choice == NOTHING:     # :524
+            _refuse("insitu")                                     # :525
+        if self.show_choice not in (NOTHING, OVERLAY_OUTLINES, OVERLAY_MASKS):   # :526
+            _refuse("show")                                       # :527-559
+        # `:561` is `redirectImp!=null ? redirectImp.getCalibration() : imp.getCalibration()`
+        # and the redirect arm is refused at `:504`, so it is the image's own. A **field**
+        # rather than a local because ij1's is one and `analyzeParticle:892` reads it there.
+        self.calibration = imp.calibration                        # :561
+        if self.measurements == 0:                                # :563
+            self.measurements = analyzer_module.get_measurements()            # :564
+        self.measurements &= ~measurements_module.LIMIT           # :565
+        if self.rt is None:                                       # :566
+            table = WindowManager.get_frame("Results")            # :567
+            if not show_results and table is not None:            # :568
+                self.rt = ResultsTable()                          # :569
+                if reset_counter:                                 # :570
+                    # `:571-573` — `IJ.run("Clear Results")`, `((TextWindow)table).close()`
+                    # and then `rt = Analyzer.getResultsTable()`.
+                    #
+                    # **`text_window.is_text_window` and not `isinstance`**, which is that
+                    # function's own ruling: `ij1/` does not import `ui/` (ADR 0009), and
+                    # the window this registry holds is built by `text_window.show_listener`
+                    # — so an `isinstance` against `ij1.text_window.TextWindow` is **False
+                    # for the window the application actually opens**. Written as an
+                    # `isinstance` in the first draft and measured false by the test below,
+                    # which is the second time this arm has paid for a reading of a name.
+                    from pyfiji.ij1 import executer, text_window
+
+                    if text_window.is_text_window(table):          # :570
+                        # `IJ.run(String)` is `executer.run` here, which is that static
+                        # reduced to its `Executer` call (`IJ.java:325-326`) — imported
+                        # inside the method because `executer` imports every command module
+                        # at registration and this one is one of them.
+                        executer.run("Clear Results")             # :571
+                        table.close()                             # :572
+                        self.rt = analyzer_module.get_results_table()         # :573
+            else:                                                 # :575-576
+                self.rt = analyzer_module.get_results_table()
+        self.analyzer = analyzer_module.Analyzer(imp, self.measurements, self.rt)   # :578
+        if reset_counter and self.slice == 1 and self.rt.size() > 0:          # :579
+            if not analyzer_module.reset_counter():               # :580
+                return False                                      # :581
+        self.beginning_count = analyzer_module.get_counter()      # :583
+
+        if self.r is None:                                        # :588
+            self.r = rect if rect is not None else (0, 0, width, height)      # :589
+            self.mask = mask                                      # :590
+            if display_summary:                                   # :591
+                _refuse("summary")                                # :592-595
+        r = self.r
+        min_x, max_x = r[0], r[0] + r[2]                          # :598
+        min_y, max_y = r[1], r[1] + r[3]
+        if r[2] < width or r[3] < height or self.mask is not None:            # :599
+            if not self.erase_outside_roi(work, wip, r, self.mask,            # :600
+                                          exclude_edge_particles):
+                return False
+        inc = max(r[3] // 25, 1)                                  # :604
+        # `:606-608`'s `win.running = true` is the Escape key's channel into the loop and
+        # `:639-640` reads it back. PyFiji's `ImageWindow` has no `running` flag and
+        # `IJ.escape_pressed` is the port's own door, so both ends are named here rather
+        # than half-built: with no writer, `canceled` can only be set by `run`.
+        # `:609-610`'s `showChoice==ELLIPSES` arm is unreachable — `:526` refused it.
+        self.roi_needs_image = bool(                              # :611
+            self.measurements & measurements_module.PERIMETER
+            or self.measurements & measurements_module.SHAPE_DESCRIPTORS
+            or self.measurements & measurements_module.FERET)
+        self.particle_count = 0                                   # :612
+        wand = Wand(work)                                         # :613
+        # `:614`'s `new PolygonFiller()` is inside `polygon_filler.traced_polygon_mask`,
+        # which is the three lines of `PolygonRoi` beside it — see that function's docstring
+        # on why the pair lives there and not in `roi.py`.
+        ff = None
+        if flood_fill:                                            # :615
+            ipf = np.array(work, copy=True)                       # :616
+            # `:617`'s `ipf.setValue(fillColor)` is the colour `particle_analyzer_fill`
+            # takes as an argument here; ADR 0007 again.
+            ff = FloodFiller(ipf)                                 # :618
+        # `:620`'s `roiType` is `Roi.TRACED_ROI` because `Wand.allPoints()` is false —
+        # `wand.ALL_POINTS` is the constant and its docstring is the reading.
+
+        done = False                                              # :622
+        for y in range(r[1], r[1] + r[3]):                        # :623
+            for x in range(r[0], r[0] + r[2]):                    # :625
+                value = _scan_value(work, self.image_type, x, y)  # :626-631
+                if self.level1 <= value <= self.level2 and not done:          # :632
+                    self.analyze_particle(x, y, imp, work, wip, wand, ff,
+                                          flood_fill, composite_rois,
+                                          exclude_edge_particles, min_x, max_x,
+                                          min_y, max_y, add_to_manager, show_overlay,
+                                          show_results)           # :633
+                    done = (self.level1 == 0.0 and self.level2 == 255.0       # :634
+                            and imp.bit_depth() == 8)
+            if show_progress and (y % inc) == 0:                  # :637
+                IJ.show_progress((y - r[1]) / r[3])               # :638
+            if self.canceled:                                     # :641
+                macro.abort()                                     # :642
+                break                                             # :643
+        if show_progress:                                         # :646
+            IJ.show_progress(1.0)                                 # :647
+        if show_results and self.show_results_table and self.rt.size() > 0:   # :648
+            _refuse("display")                                    # :649
+        imp.delete_roi()                                          # :650
+        # `:651`'s `ip.resetRoi()` and `:652`'s `ip.reset()` are `work` going out of scope.
+        if display_summary:                                       # :653
+            _refuse("summary")                                    # :654
+        if add_to_manager and self.roi_manager is not None:       # :655
+            _refuse("manager")                                    # :656
+        self.max_particle_count = max(self.particle_count, self.max_particle_count)  # :657
+        self.total_count += self.particle_count                   # :658
+        if not self.canceled:                                     # :659
+            self.show_results(show_results, show_overlay)         # :660
+        return True                                               # :661
+
+    def set_threshold_levels(self, imp, plane) -> bool:
+        """setThresholdLevels, ParticleAnalyzer.java:808-875 — **what counts as inside, and
+        what colour counts as outside.**
+
+        Two arms and the second is the short one. With a threshold set (`:845-862`) the
+        levels *are* the threshold and `fillColor` is whichever end of the type's range the
+        threshold leaves free — 0 if the lower bound is above it, the maximum if the upper
+        bound is below it, and **neither if the threshold spans the whole range**, which
+        leaves `fillColor` at 0 and is why a 0-255 threshold on an 8-bit image needs
+        `:634`'s shortcut rather than a fill.
+
+        With no threshold (`:819-844`) ij1 guesses, and only for a **binary** image: the
+        guard is `histogram[0]+histogram[255]!=pixelCount`, i.e. *every pixel is 0 or 255*.
+        Anything else is the error dialog. Which of the two values is the object then
+        depends on `Prefs.blackBackground` and the inverted LUT, and `:838-843` logs the
+        guess unless the two agree — a line on the Log that is this row's only output for a
+        binary image somebody forgot to threshold.
+
+        **The threshold is read off the `ImagePlus` and not off the plane** (ADR 0007 §7,
+        and `ij1/image_plus.py` holds the pair), so `ip.getMinThreshold()` is
+        `imp.min_threshold` here. The two can only disagree for a stack whose slices carried
+        different thresholds, which ij1 cannot represent either: `ImagePlus.setSlice` copies
+        the processor's threshold forward.
+        """
+        t1 = imp.min_threshold                                    # :809
+        t2 = imp.max_threshold                                    # :810
+        inverted_lut = imp.is_inverted_lut()                      # :811
+        if plane.image_type == GRAY16:                            # :813-814
+            self.image_type = SHORT
+        elif plane.image_type == GRAY32:                          # :815-816
+            self.image_type = FLOAT
+        else:                                                     # :817-818
+            self.image_type = BYTE
+        if t1 == NO_THRESHOLD:                                    # :819
+            self.no_threshold = True                              # :820
+            stats = imp.get_raw_statistics()                      # :821
+            if (self.image_type != BYTE                           # :822
+                    or stats.histogram[0] + stats.histogram[255] != stats.pixel_count):
+                IJ.error("Particle Analyzer",                     # :823-826
+                         "A threshold has not been set using the\n"
+                         "Image->Adjust->Threshold tool or the \n"
+                         "setThreshold(min,max) macro function.")
+                self.canceled = True                              # :827
+                return False                                      # :828
+            self.level1 = 255                                     # :830
+            self.level2 = 255                                     # :831
+            self.fill_color = 64                                  # :832
+            if not prefs.black_background() and not inverted_lut:             # :833
+                self.level1 = 0                                   # :834
+                self.level2 = 0                                   # :835
+                self.fill_color = 192                             # :836
+            if not IJ.is_macro():                                 # :838
+                black_background = (self.image_type == BYTE and prefs.black_background()
+                                    and self.level1 == 255 and self.level1 == self.level2)
+                if not black_background:                          # :840
+                    suffix = ("" if prefs.black_background()      # :841
+                              else ' ("Black background" not set)')
+                    IJ.log("ParticleAnalyzer: threshold not set; assumed to be "
+                           f"{int(self.level1)}-{int(self.level2)}{suffix}")   # :842
+        else:                                                     # :845
+            self.level1 = t1                                      # :846
+            self.level2 = t2                                      # :847
+            if self.image_type == BYTE:                           # :848
+                if self.level1 > 0:                               # :849-850
+                    self.fill_color = 0
+                elif self.level2 < 255:                           # :851-852
+                    self.fill_color = 255
+            elif self.image_type == SHORT:                        # :853
+                if self.level1 > 0:                               # :854-855
+                    self.fill_color = 0
+                elif self.level2 < 65535:                         # :856-857
+                    self.fill_color = 65535
+            elif self.image_type == FLOAT:                        # :858-859
+                self.fill_color = -3.4028234663852886e38          # -Float.MAX_VALUE
+            else:                                                 # :860-861
+                return False
+        # `:863-873`. `imageType2` is `imageType` unless a redirect image is in play, and
+        # `:504` refuses that by name — so the two are equal on every path that reaches
+        # here, and `image_statistics.get_statistics`' own dispatch on the plane's dtype is
+        # the same four-way switch `getStatistics:948-960` makes.
+        self.image_type2 = self.image_type                        # :863
+        return True                                               # :874
+
+    def erase_outside_roi(self, work, wip, r, mask, exclude_edge_particles) -> bool:
+        """eraseOutsideRoi, ParticleAnalyzer.java:766-806 — **four rectangles and a repair.**
+
+        The four fills (`:796-803`) paint everything outside the selection's bounding box
+        with `fillColor`, so the scan loop can stay a plain rectangle walk and the wand can
+        never trace out of the region. A non-rectangular selection adds a fifth fill through
+        the inverted mask (`:791-795`).
+
+        **The repair above them is the interesting half and it only runs for
+        `Exclude on edges`** (`:770-788`): if the image already contains the fill colour
+        *inside* the selection, a particle touching it would be indistinguishable from one
+        touching the erased border, so ij1 recolours every such pixel to one just outside
+        the threshold — `level1-1`, or `level2+1` if that is negative or is the fill colour
+        itself, and an error if both are taken. That last case is a real exit, not a
+        formality: an 8-bit image thresholded 0-255 has no free value at all.
+
+        Returns `False` on that one error, which `analyze:600` turns into a cancelled run.
+        """
+        width, height = wip.width, wip.height                     # :767-768
+        if exclude_edge_particles and self.exclusion_roi is not None:         # :770
+            stats = image_statistics.get_statistics(              # :771
+                wip, measurements_module.MIN_MAX, None, r)
+            if stats.min <= self.fill_color <= stats.max:         # :772
+                replace_color = self.level1 - 1.0                 # :773
+                if replace_color < 0.0 or replace_color == self.fill_color:   # :774
+                    replace_color = self.level2 + 1.0             # :775
+                    max_color = 255 if self.image_type == BYTE else 65535     # :776
+                    if replace_color > max_color or replace_color == self.fill_color:  # :777
+                        IJ.error("Particle Analyzer",             # :778
+                                 "Unable to remove edge particles")
+                        return False                              # :779
+                box = work[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]    # :782-787
+                box[box == self.fill_color] = replace_color
+        if mask is not None:                                      # :791-795
+            # `mask.duplicate().invert()` then `ip.fill(mask)` — paint the part of the
+            # bounding box the shape excludes. The mask is 0/255 and `invert` is
+            # `255 - v`, so the test is on what the shape leaves out.
+            box = work[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]
+            box[np.asarray(mask) == 0] = self.fill_color
+        work[:, 0:r[0]] = self.fill_color                         # :796-797
+        work[0:r[1], r[0]:r[0] + r[2]] = self.fill_color          # :798-799
+        work[r[1] + r[3]:height, r[0]:r[0] + r[2]] = self.fill_color          # :800-801
+        work[:, r[0] + r[2]:width] = self.fill_color              # :802-803
+        return True                                               # :805
+
+    def analyze_particle(self, x, y, imp, work, wip, wand, ff, flood_fill,
+                         composite_rois, exclude_edge_particles, min_x, max_x,
+                         min_y, max_y, add_to_manager, show_overlay, show_results):
+        """analyzeParticle, ParticleAnalyzer.java:877-946 — **one particle, start to filled.**
+
+        Six steps: trace it, mask it, flood it, measure it, decide whether it counts, and
+        paint it out so the scan cannot find it again. The last one is unconditional
+        (`:944-945`) and is the only reason the loop terminates in reasonable time.
+
+        **The mask is set only for a particle more than one pixel wide and tall** (`:884`),
+        and the `else` is not missing: `ip2.setRoi(r)` at `:890` drops any mask whose size
+        differs from the new rectangle (`ImageProcessor.java:877-878`), and a mask is only
+        ever set for a box with both sides above 1 — so a 1xN or Nx1 particle always arrives
+        at `getStatistics` with no mask and is measured over its whole box, which is the
+        particle. The stale-mask reuse that rule exists to prevent is unreachable here, and
+        is transcribed as the `None` it always computes to rather than left implicit.
+
+        **The size filter is on `stats.pixelCount` and not on `stats.area`** (`:929`), so it
+        counts pixels where the dialog's field is in calibrated units — which is exactly
+        what `showDialog:377-378`'s division by `unitSquared` is for, and why `Pixel units`
+        changes no comparison here.
+        """
+        ip2 = wip                                                 # :878, no redirect
+        wand.auto_outline(x, y, self.level1, self.level2)         # :879
+        if wand.npoints == 0:                                     # :880
+            IJ.log(f"wand error: {x} {y}")                        # :881
+            return
+        x0, y0, pmask = traced_polygon_mask(wand.xpoints, wand.ypoints, wand.npoints)  # :882
+        r = (x0, y0, pmask.shape[1], pmask.shape[0])              # :883
+        mask = None
+        if r[2] > 1 and r[3] > 1:                                 # :884
+            mask = pmask                                          # :886-887
+            if flood_fill:                                        # :888
+                ff.particle_analyzer_fill(x, y, self.level1, self.level2,
+                                          mask, r, self.fill_color)
+        # `:890`'s `ip2.setRoi(r)` and `:891`'s `ip.setValue(fillColor)` are the rectangle
+        # and the colour, both parameters here. See the docstring on the mask it clears.
+        stats = image_statistics.get_statistics(                  # :892
+            ip2, self.measurements, self.calibration, r, mask)
+        include = True                                            # :893
+        if exclude_edge_particles:                                # :894
+            if r[0] == min_x or r[1] == min_y or r[0] + r[2] == max_x or r[1] + r[3] == max_y:
+                include = False                                   # :895-896
+            if self.exclusion_roi is not None and include:        # :897
+                include = self._inside_exclusion_roi(work, wand, r)           # :898-912
+        if composite_rois and flood_fill and mask is not None:    # :915
+            _refuse("composite")                                  # :916-922
+        if self.min_circularity > 0.0 or self.max_circularity != 1.0:         # :923
+            _refuse("circularity")                                # :924-927
+        if self.min_size <= stats.pixel_count <= self.max_size and include:   # :929
+            self.particle_count += 1                              # :930
+            # `:931-932`'s `roi.setImage(imp)` feeds the three measurements that need the
+            # pixels behind the outline; all three are in `analyzer.save_results`' declined
+            # word, so the back-reference has no reader. `roi_needs_image` is computed at
+            # `:611` and named here.
+            stats.xstart = x                                      # :933
+            stats.ystart = y
+            roi = Roi(x=r[0], y=r[1], width=r[2], height=r[3], type=TRACED_ROI,
+                      xs=tuple(wand.xpoints[:wand.npoints]),
+                      ys=tuple(wand.ypoints[:wand.npoints]))      # :882
+            self.save_results(stats, roi)                         # :934
+            if add_to_manager:                                    # :935
+                _refuse("manager")                                # :936
+            if show_overlay or self.show_choice != NOTHING:       # :937-941
+                _refuse("show")
+        # `:944-945` — the particle is painted out whether or not it was counted, which is
+        # what makes a filtered-out particle cost one trace rather than one per pixel.
+        _fill_rect(work, r, mask, self.fill_color)
+
+    def _inside_exclusion_roi(self, work, wand, r):
+        """`analyzeParticle:897-912` — *"Exclude particle if any point along boundary is not
+        contained in roi"*, and the second test in the loop is the one to read.
+
+            if (!exclusionRoi.contains(x2, y2)) {include = false; break;}
+            if ((x1==x2 && ip.getPixel(x1,y1-1)==fillColor)
+                || (y1==y2 && ip.getPixel(x1-1,y1)==fillColor)) {include = false; break;}
+
+        The first asks whether a vertex is outside the selection. The second asks whether
+        the *pixel beside an axis-aligned edge* is already the fill colour — i.e. whether
+        this particle is touching something `eraseOutsideRoi` painted, which is a particle
+        clipped by the selection's boundary rather than one merely near it. Two different
+        questions, and only the second can catch a particle every one of whose vertices is
+        inside.
+
+        **ij1 reads the vertices back through `bounds.x + wand.xpoints[i]`** because
+        `PolygonRoi`'s traced arm made them relative in place; PyFiji's wand points are
+        never shifted (`polygon_filler.traced_polygon_mask` copies), so they are absolute
+        already and the addition is dropped rather than reproduced with a subtraction in
+        front of it.
+        """
+        n = wand.npoints
+        x1 = wand.xpoints[n - 1]                                  # :900
+        y1 = wand.ypoints[n - 1]                                  # :901
+        height, width = work.shape
+        for i in range(n):                                        # :903
+            x2 = wand.xpoints[i]                                  # :904
+            y2 = wand.ypoints[i]                                  # :905
+            if not self.exclusion_roi.contains(x2, y2):           # :906
+                return False                                      # :907
+            if ((x1 == x2 and _pixel(work, x1, y1 - 1) == self.fill_color)    # :908
+                    or (y1 == y2 and _pixel(work, x1 - 1, y1) == self.fill_color)):
+                return False                                      # :909
+            x1, y1 = x2, y2                                       # :910
+        return True
+
+    def save_results(self, stats, roi) -> None:
+        """saveResults, ParticleAnalyzer.java:965-978 — ij1's own *"a method subclasses can
+        override"*, and three statements on top of `Analyzer`'s.
+
+            analyzer.saveResults(stats, roi);
+            if (maxCircularity>1.0 && rt.columnExists("Circ.") && ...) rt.addValue("Circ.", ...)
+            if (recordStarts) { rt.addValue("XStart", ...); rt.addValue("YStart", ...); }
+            if (showResultsTable && showResults) rt.addResults();
+
+        The first is `ij1/analyzer.py`'s, built by
+        [#508](https://github.com/aseeber/PyFiji/issues/508), and it is where every
+        measurement actually lands. The second is the `maxCircularity>1.0` repair — a user
+        who asked for circularity above 1 gets the *uncomputed* value written back over the
+        clamped one — and it needs `PolygonRoi.getLength`, so it refuses by the same name
+        the filter does.
+
+        **`XStart`/`YStart` are written by heading and every other column by slot**, which
+        is the one place this method differs in kind from `Analyzer.saveResults`: they are
+        not `ResultsTable`'s thirty-eight defaults, so there is no index to use. They are
+        the wand's seed, which is what `doWand(x,y)` in a macro would need to recreate the
+        outline — the whole purpose of the checkbox.
+        """
+        self.analyzer.save_results(stats, roi)                    # :966
+        if self.max_circularity > 1.0 and self.rt.column_exists("Circ."):     # :967
+            _refuse("circularity")                                # :968-970
+        if self.record_starts:                                    # :972
+            self.rt.add_value("XStart", stats.xstart)             # :973
+            self.rt.add_value("YStart", stats.ystart)             # :974
+        if self.show_results_table and self.show_results_flag:    # :976
+            _refuse("display")                                    # :977
+
+    def show_results(self, show_results, show_overlay) -> None:
+        """showResults, ParticleAnalyzer.java:1109-1170 — what is left on screen.
+
+        Three blocks and this port reaches the end of none of them with the shipped
+        defaults. The first installs the overlay, the second shows the *Show:* image, the
+        third either appends to the Results window or, when nothing was found, puts up
+        *No particles detected* with the threshold it used.
+
+        **`Analyzer.firstParticle`/`lastParticle` are set on both arms of `:1149-1158`** and
+        are the channel `Analyze ▸ Summarize` and `ij1/roi_manager.py`'s multi-measure read
+        to know which rows of the table this run produced. The `else` zeroes them, so a
+        stack run leaves no range — which is why summarising after a stack analysis
+        summarises the whole table.
+
+        The *No particles detected* arm (`:1159-1169`) is live and is the only message this
+        row shows on a successful run: `digits` is 0 unless a level is fractional, and
+        `assummed` inserts the word *assumed* when the threshold was guessed. It is
+        suppressed for a script (`calledByPlugin`) and for a macro it becomes a Log line
+        instead of a dialog — so the arm a reference could record is the Log one.
+
+        **`:1150-1153` is transcribed and not refused, and the distinction is worth the
+        paragraph.** It is `IJ.getTextPanel()` and `rt.show("Results")`, both of which this
+        port has had since [#493](https://github.com/aseeber/PyFiji/issues/493) — so a
+        refusal here would name something built, which is the one thing a named absence may
+        not do. It is unreachable anyway, because `showResults` true means
+        `saveResults:976` refused one method earlier; transcribing it is strictly better
+        than refusing on a method that works, and `claim_audit` is the instrument that would
+        have found the difference.
+        """
+        count = self.rt.size()                                    # :1110
+        last_slice = not self.process_stack or self.slice == self.imp.stack_size()   # :1112
+        # `:1113-1125` installs the overlay, and its first conjunct is `overlay!=null`.
+        # `self.overlay` would be written only by `drawOutline`'s `OVERLAY_*` arms, which
+        # `analyzeParticle:937-941` refuses by name before any of them runs — so the field
+        # is the constant `None` on this port and the whole block is `null`'s false arm.
+        # Spelled as the constant rather than raised on, for `_is_thresholded_rgb`'s reason:
+        # a refusal here would fire on a condition ij1 does not raise on.
+        overlay = None
+        if ((show_overlay or self.show_choice in (OVERLAY_OUTLINES, OVERLAY_MASKS))
+                and overlay is not None and count > 0 and last_slice):        # :1113
+            raise AssertionError("unreachable: see this method's docstring")  # :1114-1125
+        # `:1126-1148`'s `outlines!=null` arm is the *Show:* image and is refused at `:526`.
+        if show_results and not self.process_stack:               # :1149
+            if self.show_results_table and self.rt.size() > 0:    # :1150
+                tp = IJ.get_text_panel()                          # :1151
+                if (self.beginning_count > 0 and tp is not None   # :1152
+                        and tp.get_line_count() != count):
+                    self.rt.show("Results")                       # :1153
+            analyzer_module.first_particle = self.beginning_count             # :1155
+            analyzer_module.last_particle = analyzer_module.get_counter() - 1  # :1156
+        else:                                                     # :1157-1158
+            analyzer_module.first_particle = 0
+            analyzer_module.last_particle = 0
+        if (show_results and self.rt.size() == 0 and not self.called_by_plugin
+                and (not self.process_stack
+                     or self.slice == self.imp.stack_size())):    # :1159
+            digits = 0 if (int(self.level1) == self.level1        # :1160
+                           and int(self.level2) == self.level2) else 2
+            rng = f"{d2s(self.level1, digits)}-{d2s(self.level2, digits)}"    # :1161
+            assumed = "assumed" if self.no_threshold else ""      # :1162
+            assumed += "\n" if assumed and not IJ.is_macro() else ""          # :1163
+            msg = (f"No particles detected. The {assumed}threshold ({rng}) "  # :1164
+                   "may not be correct.")
+            if IJ.is_macro():                                     # :1165
+                if assumed:                                       # :1166
+                    IJ.log(msg)
+            else:                                                 # :1167-1168
+                IJ.show_message("Particle Analyzer", msg)
+
+    def get_output_image(self):
+        """`getOutputImage()`, `:1174-1176` — the *Show:* image, or `None`.
+
+        Always `None` here, because every path that would assign it refuses by name at
+        `analyze:526`. Kept rather than dropped because it is the public answer a script
+        asks for after `analyze`, and a missing method reads as *this class cannot* where
+        the truth is *this option cannot*.
+        """
+        return self.output_image
+
+    def set_hide_output_image(self, hide) -> None:
+        """`setHideOutputImage(boolean)`, `:1179-1181`. The flag's one reader is `:1146`,
+        inside the arm `NOT_TRANSCRIBED["show"]` names."""
+        self.hide_output_image = hide
+
+
+def _scan_value(work, image_type, x, y):
+    """`analyze:626-631` — the scan's pixel read, and it is **three reads, not one.**
+
+        if (pixels!=null) value = pixels[offset+x]&255;
+        else if (imageType==SHORT) value = ip.getPixel(x, y);
+        else value = ip.getPixelValue(x, y);
+
+    `pixels` is the live `byte[]` and is null for every type but 8-bit, so the three arms
+    are byte, short and *everything else* — which for a `ColorProcessor` is the weighted
+    grey `getPixelValue` returns, the RGB arm `analyze:513` refuses by name. The short arm
+    is `getPixel`, the **raw** unsigned sample, so a 16-bit image's levels are raw and a
+    32-bit image's are the float value. All three are the plain array read here; the
+    three-way shape is kept because it is what says the thresholds are uncalibrated.
+    """
+    if image_type == BYTE:                                        # :626-627
+        return int(work[y, x])
+    if image_type == SHORT:                                       # :628-629
+        return int(work[y, x])
+    return float(work[y, x])                                      # :630-631
+
+
+def _pixel(work, x, y):
+    """`ImageProcessor.getPixel(int,int)` — **0 outside the image**, as everywhere else here
+    (`flood_filler.FloodFiller.get_pixel`'s docstring is the account). Read by the exclusion
+    test alone, which probes one pixel beyond a particle's own boundary and therefore reaches
+    off the edge for a particle on it."""
+    height, width = work.shape
+    if 0 <= x < width and 0 <= y < height:
+        return float(work[y, x])
+    return 0.0
+
+
+def _fill_rect(work, r, mask, value):
+    """`ip.setRoi(r); ip.fill(mask)` — `analyze`'s and `analyzeParticle`'s paint-out.
+
+    `ImageProcessor.fill(ImageProcessor mask)` is *"fills pixels that are within the roi and
+    part of the mask"* and falls back to the whole rectangle for a null mask
+    (`ImageProcessor.java:1507-1520`), which is the 1xN particle case `analyze_particle`'s
+    docstring settles. A free function because the roi is a parameter on this port and the
+    two call sites would otherwise each spell the slice arithmetic.
+    """
+    box = work[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]
+    if mask is None:
+        box[:, :] = value
+    else:
+        box[np.asarray(mask) != 0] = value
 
 
 def _is_thresholded_rgb(imp):
-    """isThresholdedRGB, ParticleAnalyzer.java — the RGB guard's second conjunct.
+    """isThresholdedRGB, ParticleAnalyzer.java:434-440 — the RGB guard's second conjunct.
 
         ImageProcessor mask = (ImageProcessor)imp.getProperty("Mask");
         ... return mask is a ByteProcessor of the image's size ...
@@ -525,22 +1523,18 @@ def _is_thresholded_rgb(imp):
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: ~~**No `MENU_ROWS` and no `MENU_COMMAND`**: `_register_module` reads that as a module
-#: which registers a refusal and no command.~~ Since
-#: [#502](https://github.com/aseeber/PyFiji/issues/502) there is one of each and an **empty**
-#: `BUILT_LABELS`, which is `ij1/avi_writer.py:853-861`'s shape: a one-label module says
-#: *this label is an unbuilt arm* by declaring the row and then declaring that nothing in it
-#: is built. Without the empty tuple `executer.is_built` answers `True` for a single-label
-#: module and the row would read as running, which is #141's eleven rows exactly.
-#:
-#: The class above is transcribed anyway, for `roi_enlarger.py`'s reason, and here that buys
-#: two graded artefacts a refused click never reaches — `checkbox_states`, which is what the
-#: team's `ap.options` means, and `restores_selection`, which is what the cell records.
+#: ~~**No `MENU_ROWS` and no `MENU_COMMAND`**~~, ~~and then one of each with an **empty**
+#: `BUILT_LABELS`~~ ([#502](https://github.com/aseeber/PyFiji/issues/502)'s *unbuilt arm*).
+#: Since [#564](https://github.com/aseeber/PyFiji/issues/564) the label is in `BUILT_LABELS`
+#: and the row **runs**: `command_survey.classify_row` reads `executer.is_built`, and what
+#: makes that honest rather than a declaration is `tests/test_particle_analyzer.py`, which
+#: drives the row on both of ADR 0014's specimens and asserts `command-effects.tsv:348`.
 MENU_ROWS = {
     "Analyze Particles...": "",                            # Menus.java:211
 }
 MENU_COMMAND = ParticleAnalyzer
 
-#: **Empty, deliberately.** See above: the label is in `MENU_ROWS` and not here, so it is
-#: `an unbuilt arm` and stays in the backlog.
-BUILT_LABELS = ()
+#: One label and it is built. The tuple stays rather than being dropped because
+#: `executer.is_built` falls through to `True` for a label a module does not name, and a
+#: silent fallthrough is how #141's eleven rows read as running — see that function.
+BUILT_LABELS = ("Analyze Particles...",)

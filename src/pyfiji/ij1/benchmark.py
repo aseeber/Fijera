@@ -101,9 +101,16 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   surviving half, and it is exactly what happened: the row moved two statements and stopped.
 * `:99`, `:101` — `IJ.run(imp, "Gaussian Blur...", "sigma=10")` and
   `IJ.run(imp, "Analyze Particles...", "clear overlay composite")`. The blur is built
-  (`ij1/gaussian_blur.py`); the particle analyser is `ij.plugin.filter.ParticleAnalyzer`,
-  which nothing here transcribes and which `Analyze > Analyze Particles...` is still
-  `NotBuilt` for.
+  (`ij1/gaussian_blur.py`); ~~the particle analyser is `ij.plugin.filter.ParticleAnalyzer`,
+  which nothing here transcribes~~ — **[#564](https://github.com/aseeber/PyFiji/issues/564)
+  built that row and this one still does not move**, which is the sharpest reading this
+  entry has. That ticket's own measurement: the three words of `:101`'s options string
+  select `CLEAR_WORKSHEET|OVERLAY|COMPOSITE_ROIS`, and driving exactly that string through
+  `executer.run_with_options` on a thresholded 16-bit image stops at
+  `ParticleAnalyzer.analyzeParticle:917`'s `ij.plugin.filter.ThresholdToSelection` —
+  `particle_analyzer.NOT_TRANSCRIBED["composite"]`, one of ten arms *inside* a row that
+  runs. So `Benchmark` is the second row in a row to show that building a mechanism in full
+  frees nothing here, and the obstacle it would name next is not a class but a checkbox.
 * `:102-116` — the overlay walk, `imp.getStatistics()` and the guard that compares three
   constants against it. `ij.process.ImageStatistics` is named in `ij1/fft.py`'s and
   `ij1/analyzer.py`'s headers as the engine PyFiji has not built.
@@ -186,9 +193,11 @@ NOT_TRANSCRIBED_SENTENCE = (
     "that #555 left: :1512's private static setStackThreshold, and :1507's "
     "ip.setAutoThreshold(ISODATA2, RED_LUT) fallback. Benchmark.analyzeParticles:98 and "
     ":100 take NEITHER — they pass \"Default\", which is the :1502 arm #555 built — so this "
-    "row is two statements past this sentence and stops at ParticleAnalyzer.analyze, which "
-    "ij1/particle_analyzer.ANALYSIS_ABSENT names and the queue cannot yet be re-pointed at. "
-    "See the entry in command_survey.MECHANISM_NAMES for the price of that re-filing")
+    "row is two statements past this sentence, and :101's own options string now stops it "
+    "inside a row that runs, on the Composite ROIs arm of ij1/particle_analyzer's "
+    "NOT_TRANSCRIBED. The queue cannot be re-pointed at either: a command string is not an "
+    "edge in ij1's call graph. See the entry in command_survey.MECHANISM_NAMES for the "
+    "price of that re-filing")
 
 
 def _refuse():

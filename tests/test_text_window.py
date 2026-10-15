@@ -1416,7 +1416,23 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # The ten arrivals and the one departure are all the ticket's own methods, and the
     # departure -- `Convolver.decode_from_options` -- is the first `def` this port has
     # deleted for being paid rather than for being wrong.
-    assert census["refuses"] == 827, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **827 -> 834 with [#564](https://github.com/aseeber/PyFiji/issues/564)**, and the +7 is
+    # **eleven arrivals, no departures and ONE FLIP** — the first flip this column has
+    # recorded since #538's, and the first ever that is the landing's **own** class rather
+    # than a bystander in the component. `ParticleAnalyzer.<init>` goes `built` -> `refuses`
+    # because the seven-argument public constructor decodes `FOUR_CONNECTED` (`:218-221`), a
+    # wand mode `ij1/wand.py` has no parameter for, so a `def` that was a plain field-setter
+    # now reaches a named absence.
+    #
+    # Which makes this landing the sharpest statement the column has of what it grades. The
+    # row `Analyze Particles...` **started running** on this commit, and read off these two
+    # numbers alone `ParticleAnalyzer` got *more* refusing: six of the eleven arrivals refuse,
+    # and `setup`, `show_dialog` and `run` read `refuses` on **both** sides and appear in no
+    # list at all, because what each of them now reaches is `_refuse` one call down. That is
+    # the blind spot the two entries above found in a seam, arriving through a **raiser**
+    # instead: a census of reachability cannot grade a transcription whose last call raises,
+    # whether the raise is a modal seam or a table lookup. Ninth instance, third mechanism.
+    assert census["refuses"] == 834, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1425,7 +1441,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "764 at #526, 768 at #536, 802 at #537, "
                                       "803 at #538, 802 at #548, 801 at #545, "
                                       "802 at #546, 803 at #547, 805 at #556 "
-                                      "and 810 at #555, 818 at #561")
+                                      "and 810 at #555, 818 at #561, 827 at #562 "
+                                      "and 834 at #564")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1665,14 +1682,29 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `Calibration.set_value_unit` and `Calibrator.custom_index` touch nothing modal and
     # land here, while every `Calibrator` method that can reach a chooser lands in the
     # other column. Fifteen methods arrived and the two columns moved by five and nine.
-    assert census["built"] == 791, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **791 -> 795 with [#564](https://github.com/aseeber/PyFiji/issues/564)**, five arrivals
+    # and **one departure that is a flip rather than a deletion** — the net +4 against the
+    # other column's +7, out of eleven arrivals on one class. The five that land here are
+    # `ParticleAnalyzer.{set_threshold_levels, erase_outside_roi, show_results,
+    # set_results_table}` and `FloodFiller.particle_analyzer_fill`; the departure is
+    # `ParticleAnalyzer.<init>`, read in the column above.
+    #
+    # The split with that column is **not** the seam this time, which is what makes the entry
+    # worth keeping: there is no modal anything in a particle scan. It is `_refuse(key)` — the
+    # ten-entry `NOT_TRANSCRIBED` table every option arm goes through — so the methods that
+    # can reach an unserved checkbox land there and the methods that cannot land here. Same
+    # blindness, a second kind of far side, and the reason the two columns can both grow while
+    # the module's own count of *sentences* grows by ten and its count of `def`s that raise
+    # falls by one.
+    assert census["built"] == 795, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
                                     "732 at #525, 733 at #528, 735 at #526, 739 at #536, "
                                     "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
                                     "769 at #546, #547, 770 at #556, 774 at #553 "
-                                    "and 780 at #555")
+                                    "and 780 at #555, 786 at #561, 791 at #562 "
+                                    "and 795 at #564")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)

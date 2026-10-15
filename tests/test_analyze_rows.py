@@ -15,8 +15,13 @@ import csv
 import io
 import math
 import pathlib
+import sys
 
 import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
+
+import command_survey as cs  # noqa: E402
 
 from pyfiji.ij1 import calibrator, curve_fitter, distribution, particle_analyzer, prefs
 from pyfiji.ij1 import scale_dialog
@@ -54,20 +59,27 @@ def test_all_four_rows_are_registered_and_every_one_of_them_refuses():
     """The ticket's criterion, asserted where a test can see it rather than only in
     `destination_check`: each label is in the registry and a click on it refuses.
 
-    ~~under `NeedsMechanism`~~ for three of the four. `Analyze Particles...` is
-    `an unbuilt arm` since [#502](https://github.com/aseeber/PyFiji/issues/502) -- a
+    ~~under `NeedsMechanism`~~ for three of the four. `Analyze Particles...` was
+    `an unbuilt arm` from [#502](https://github.com/aseeber/PyFiji/issues/502) -- a
     `MENU_ROWS` label with an **empty** `BUILT_LABELS` beside it, which is
     `ij1/avi_writer.py:853-861`'s shape -- because the mechanism it named gates no statement
-    on the arm `command-effects.tsv:348` records. The criterion is *every one of them
-    refuses* and that is unchanged; what moved is which of two backlog buckets says why.
+    on the arm `command-effects.tsv:348` records.
+
+    **And [#564](https://github.com/aseeber/PyFiji/issues/564) built it**, so the criterion
+    this test is named for is false for the **third** time and for the last: three of #301's
+    four rows run and one is left. The arms below are the record of that, which is what the
+    name is for -- it says what the menu looked like when somebody last counted it, and each
+    arm says what has happened since. `tests/test_particle_analyzer.py` is where the fourth
+    one's cell is asserted.
     """
     labels = ["Analyze Particles...", "Calibrate...", "Distribution...", "Set Scale..."]
     for label in labels:
         assert label in COMMANDS, label
         if label == "Analyze Particles...":
             assert COMMANDS[label][0] is particle_analyzer.ParticleAnalyzer
-            assert particle_analyzer.BUILT_LABELS == ()
+            assert particle_analyzer.BUILT_LABELS == (label,)
             assert label not in MECHANISM_GAPS
+            assert executer.is_built(COMMANDS[label][0], label) is True
         elif label == "Set Scale...":
             # **And `Set Scale...` **runs** as of
             # [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built
@@ -128,15 +140,24 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # `calibrator.GLOBAL_CALIBRATION_ABSENT`, which is not a `MENU_GAPS` value and therefore
     # not answerable to the disjointness rule — read off the module, exactly as
     # `Analyze Particles...`' is, and for the same reason.
+    # **And [#564](https://github.com/aseeber/PyFiji/issues/564) took the fourth out by
+    # building its class**, which ends this table: one gap entry and three rows that run.
+    # `Analyze Particles...` has no single stopping point any more — it has **ten**, one per
+    # option `ParticleAnalyzer.NOT_TRANSCRIBED` names, and every one of them sits inside a
+    # row that runs. So the property this test was written for is retired rather than
+    # falsified: four rows, and the only two sentences left are not comparable to each other
+    # because one is a queue entry and one is a module's own.
     named = {"Distribution...": MECHANISM_GAPS["Distribution..."]}
-    named["Analyze Particles..."] = particle_analyzer.NOT_TRANSCRIBED_SENTENCE
     named["Calibrate..."] = calibrator.GLOBAL_CALIBRATION_ABSENT
-    assert "ParticleAnalyzer.showDialog" in named["Analyze Particles..."]
     assert "ImagePlus.setGlobalCalibration" in named["Calibrate..."]
     assert "ij.gui.HistogramWindow" in named["Distribution..."]
-    assert len(set(named.values())) == 3
+    assert len(set(named.values())) == 2
     assert "Set Scale..." not in MECHANISM_GAPS
     assert "Calibrate..." not in MECHANISM_GAPS
+    assert "Analyze Particles..." not in MECHANISM_GAPS
+    assert not hasattr(particle_analyzer, "NOT_TRANSCRIBED_SENTENCE")
+    assert not hasattr(particle_analyzer, "ANALYSIS_ABSENT")
+    assert len(particle_analyzer.NOT_TRANSCRIBED) == 10
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():
@@ -162,18 +183,25 @@ def test_a_refusal_sentence_never_quotes_another_refusals_name():
     # names `ImagePlus.setGlobalCalibration`, which `MECHANISM_NAMES` also has no pattern
     # for, so the row is outside the queue and the sentence is answerable to nothing. The
     # assertion is kept because the *property* is a good one for any refusal sentence.
-    others = {"Analyze Particles...": ("HistogramWindow", "addPanel"),
-              "Calibrate...": ("addCheckboxGroup", "HistogramWindow"),
+    # `Analyze Particles...` left this loop with
+    # [#564](https://github.com/aseeber/PyFiji/issues/564) and it left differently from the
+    # other two: it has **ten** sentences now rather than none, and none of them is
+    # answerable to the rule because none is a `MENU_GAPS` value. What is asserted instead
+    # is the property the rule is for, over all ten at once — `mechanism_named` must find
+    # nothing in any of them, so no arm inside a running row can be mistaken for a queue
+    # entry by the survey's first-match-wins pattern.
+    others = {"Calibrate...": ("addCheckboxGroup", "HistogramWindow"),
               "Distribution...": ("addCheckboxGroup", "setGlobalCalibration")}
     for label, forbidden in others.items():
-        # `Analyze Particles...` is no longer a gap entry (#502) and `Calibrate...` stopped
-        # being one at #562, so neither sentence is answerable to the disjointness rule at
-        # all -- `live_refusals` never sees either. Both are read off their modules.
-        sentence = {"Analyze Particles...": particle_analyzer.NOT_TRANSCRIBED_SENTENCE,
-                    "Calibrate...": calibrator.GLOBAL_CALIBRATION_ABSENT}.get(
-                        label) or MECHANISM_GAPS[label]
+        # `Calibrate...` stopped being a gap entry at #562, so its sentence is not
+        # answerable to the disjointness rule at all -- `live_refusals` never sees it. It is
+        # read off its module.
+        sentence = {"Calibrate...": calibrator.GLOBAL_CALIBRATION_ABSENT}.get(
+            label) or MECHANISM_GAPS[label]
         for name in forbidden:
             assert name not in sentence, (label, name)
+    for arm, sentence in particle_analyzer.NOT_TRANSCRIBED.items():
+        assert cs.mechanism_named(sentence) is None, arm
 
 
 def test_the_four_cells_are_where_the_prose_says_they_are():
@@ -584,7 +612,19 @@ def test_the_show_choice_is_two_lists_and_a_permutation():
         assert particle_analyzer.SHOW_STRINGS2[drawn] == particle_analyzer.SHOW_STRINGS[constant]
 
 
-def test_the_row_stops_at_the_layout_with_all_nine_states_computed():
+def test_the_dialog_seeds_all_nine_states_before_the_layout_it_still_cannot_do(monkeypatch):
+    """~~*"the row stops at the layout"*~~ — **the row runs** since
+    [#564](https://github.com/aseeber/PyFiji/issues/564) and its *picture* still does not.
+
+    What is asserted is the pair: the five things `showDialog` has computed by `:360` are
+    unchanged, and a **click** on this dialog reaches `arrange_grid`'s column-growth raise
+    exactly where #502 measured it. `tests/test_particle_analyzer.py` carries the three
+    measurers' figures; this is the seed, and the raise is here because `pending` is only
+    inspectable on a path that reaches it.
+    """
+    from pyfiji.ij1 import generic_dialog, macro as macro_module
+    from pyfiji.ij1.fonts import java_string_bounds_width
+
     class Img:
         def __init__(self):
             self.calibration = Calibration()
@@ -592,12 +632,13 @@ def test_the_row_stops_at_the_layout_with_all_nine_states_computed():
         def bit_depth(self):
             return 8
 
+    monkeypatch.setattr(generic_dialog, "measurer",
+                        lambda: (lambda text: java_string_bounds_width(text, 12)))
+    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    monkeypatch.setattr(macro_module, "get_options", lambda *a, **k: None)
     plugin = particle_analyzer.ParticleAnalyzer()
     with pytest.raises(NotTranscribed) as caught:
         plugin.setup("", Img())
-    # `addCheckboxGroup` until [#378](https://github.com/aseeber/PyFiji/issues/378) built it.
-    # The nine states below are still computed and the row still refuses; what moved is the
-    # floor, from the widget to the layout that cannot place it.
     assert "column-growth pass" in str(caught.value)
     size, circularity, show, labels, states = plugin.pending
     assert size == "0-Infinity"
