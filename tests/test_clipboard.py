@@ -259,7 +259,20 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # #546's entry assumed away: there the one site and the one `def` arrived together. The
     # line below therefore flips from `not transcribes` to `transcribes`, and it is the same
     # positive control read from the other side.
-    assert len(held) == 8, held
+    # **8/7 -> 9/7 with [#563](https://github.com/aseeber/PyFiji/issues/563), and THE GAP
+    # MOVES FOR THE FIRST TIME** -- every entry above it raised both numbers together or
+    # neither. It widens to two because the arriving member is a **second site for a name
+    # already in the set**: `java.awt.Graphics2D's own rasterisation` has been held since
+    # `ImageProcessor.getStringWidth` was built at #378, and #563 built
+    # `ImageProcessor.drawString` beside it.
+    #
+    # That is the property this test is named for, finally exercised. The count is not the
+    # uniqueness, and until now nothing had made them disagree by more than one: a name can
+    # hold several sites, they are built on different tickets, and the day the *last* one
+    # lands the name is still here because its labels are what retire it and not its defs.
+    # Two of this name's three labels still refuse -- `Show LUT` reaches a different
+    # rasteriser entirely -- so the entry stays, with both of its sites transcribed.
+    assert len(held) == 9, held
     assert len({name for name, _c, _m in held}) == 7, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had

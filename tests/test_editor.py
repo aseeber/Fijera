@@ -1187,7 +1187,25 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # tickets, so this ledger has watched a pair of labels walk from one entry to another to
     # a third without either row moving a statement. A queue that can do that is measuring
     # the port's *reading* of a row and not the row.
-    assert len(live) == 52
+    # **52 -> 51 with [#563](https://github.com/aseeber/PyFiji/issues/563)**, the thirteenth
+    # arrangement and the first **one-and-none**: one label ran, no label was re-filed, and
+    # the vocabulary did not move at all. `java.awt.Graphics2D's own rasterisation` had three
+    # labels and keeps two — `Show LUT` and `Label...` — so this is the shape #545 established
+    # and the four entries since have each been a variation on: a mechanism paid in full that
+    # frees **some** of the labels naming it.
+    #
+    # **And the reason the other two did not come with it is worth more than the count.**
+    # `Label...` is one `drawString` away and nothing else, so it is the cheap one.
+    # `Show LUT` is not: its three captions never reach `ij.process.ImageProcessor` at all.
+    # `LutViewer.java:36` takes a `Graphics2D` off an AWT `Image` the ImageJ frame made and
+    # `:50` sets `KEY_TEXT_ANTIALIASING` to the **greyscale** `VALUE_TEXT_ANTIALIAS_ON`,
+    # where every row this ticket paid goes through `Java2.setAntialiasedText`, which is
+    # `VALUE_TEXT_ANTIALIAS_LCD_HRGB`. So the entry's three labels were never one
+    # mechanism: two rasterisers, two antialiasing modes, and a live ImageJ frame on one of
+    # them. The name is still right -- it says *rasterisation* and not a class, which is
+    # #335's own decision -- and a queue keyed by name cannot say that the labels under it
+    # want different work.
+    assert len(live) == 51
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1650,7 +1668,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # that got *less* refusing, and the three instruments that count three different things —
     # defs here, sentences in `claim_audit`'s residue, labels in
     # `command_survey.MECHANISM_NAMES` — disagree on a single commit for the first time.
-    assert port_barrier.REFUSING_DEFS == 300
+    assert port_barrier.REFUSING_DEFS == 302
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1977,7 +1995,7 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # already named an absence, so both joined the moment they stopped refusing. The control
     # sits in the same submenu — `Macro... ` and `Virtual Stack...` re-filed onto another
     # mechanism, stayed in the gap table, and stayed out of this count.
-    assert silent_arms.ROW_EXPOSURE == 190
+    assert silent_arms.ROW_EXPOSURE == 191
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

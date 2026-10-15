@@ -1811,7 +1811,34 @@ POPULATION_FLOOR = 412
 #: `showPlot`) and loses its `MECHANISM_GAPS` entry, which is exactly the definition of an
 #: exposure and is honest: a click on `Calibrate...` runs, and three named things in that
 #: file are still not here.
-ROW_EXPOSURE = 190
+#: **190 -> 191 at [#563](https://github.com/aseeber/PyFiji/issues/563)**, and the rise is
+#: the row that landed. `Analyze > Surface Plot...` stopped being a `MECHANISM_GAPS` entry
+#: while `ij1/surface_plotter.py` went on naming one absence in prose -- its `stacks` key,
+#: `IJ.setupDialog`'s Process-all-images arm -- so the row joins the set this tool calls
+#: exposed: a row that runs, on a module this sweep still has a marker in, with nothing in
+#: `MECHANISM_GAPS` to say so.
+#:
+#: **This is the pin behaving exactly as designed and it still reads like a regression**,
+#: which is worth writing down once: the number goes **up** when a row starts running, and
+#: this tool's own line says *"falling is progress somebody wrote down; rising is a row that
+#: joined the blind spot"*. Both are true here. The absence is real, it is written down, no
+#: click on either specimen reaches it, and there is now one more row whose prose nothing
+#: audits.
+#:
+#: #562's landing is the control that makes this a rule rather than an anecdote: two rows
+#: started running there and the pin moved by one, because `ij1/convolver.py` lost the last
+#: marker it had and a module with none exposes no row. One row here, one marker left, +1.
+#:
+#: **Writing this entry tripped the file's own ratchet**, which earns a line because it is
+#: the third time in this tree and the first in a *ledger* rather than in a fixture. The
+#: paragraph above originally spelled the inline marker, and
+#: `tests/test_silent_arms.py::test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source`
+#: caught it -- the property being that this file **cannot** be its own hit, not that it
+#: happens to sit outside today's corpus. `prose_pins` (#241) and `range_citations` (#235)
+#: each shipped green and went red on the commit that landed their test module; this one
+#: went red on a commit that added nothing but prose to the tool. A sweep's own ledger is as
+#: much of a hazard as its fixtures, and the ledger is the part that keeps being written.
+ROW_EXPOSURE = 191
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

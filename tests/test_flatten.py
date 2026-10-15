@@ -481,7 +481,25 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # produce: #561's two re-filed rows were re-filed again here. So *exactly the rows that
     # ran* and *exactly the entry that was paid* both hold a second time, and the pair shows
     # the reading is stable under a label being counted in the second category twice.
-    assert len(live) == 52, (
+    # **52 -> 51 with [#563](https://github.com/aseeber/PyFiji/issues/563)**, the thirteenth
+    # arrangement and the first **one-and-none**: one label ran, no label was re-filed, and
+    # the vocabulary did not move at all. `java.awt.Graphics2D's own rasterisation` had three
+    # labels and keeps two — `Show LUT` and `Label...` — so this is the shape #545 established
+    # and the four entries since have each been a variation on: a mechanism paid in full that
+    # frees **some** of the labels naming it.
+    #
+    # **And the reason the other two did not come with it is worth more than the count.**
+    # `Label...` is one `drawString` away and nothing else, so it is the cheap one.
+    # `Show LUT` is not: its three captions never reach `ij.process.ImageProcessor` at all.
+    # `LutViewer.java:36` takes a `Graphics2D` off an AWT `Image` the ImageJ frame made and
+    # `:50` sets `KEY_TEXT_ANTIALIASING` to the **greyscale** `VALUE_TEXT_ANTIALIAS_ON`,
+    # where every row this ticket paid goes through `Java2.setAntialiasedText`, which is
+    # `VALUE_TEXT_ANTIALIAS_LCD_HRGB`. So the entry's three labels were never one
+    # mechanism: two rasterisers, two antialiasing modes, and a live ImageJ frame on one of
+    # them. The name is still right -- it says *rasterisation* and not a class, which is
+    # #335's own decision -- and a queue keyed by name cannot say that the labels under it
+    # want different work.
+    assert len(live) == 51, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "

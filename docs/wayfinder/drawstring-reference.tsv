@@ -1,0 +1,1537 @@
+processor	style	size	aa_asked	aa_got	justify	string	x	y	w	h	stringWidth	px
+byte	PLAIN	9	false	false	left	0	60	40	180	60	5	f8994e1a
+byte	PLAIN	9	false	false	left	255	60	40	180	60	15	879de3c2
+byte	PLAIN	9	false	false	left	N: 4096	60	40	180	60	33	2c2d40bc
+byte	PLAIN	9	false	false	left	Mean: 127.500	60	40	180	60	61	069bc6cf
+byte	PLAIN	9	false	false	left	StdDev: 73.901	60	40	180	60	66	49f80b21
+byte	PLAIN	9	false	false	left	Mode: 0 (16)	60	40	180	60	52	15ecfdf0
+byte	PLAIN	9	false	false	left	Intensity (weighted)	60	40	180	60	82	39c043ce
+byte	PLAIN	9	false	false	left	Bin Width: 1	60	40	180	60	51	682acc3e
+byte	PLAIN	9	false	false	left	AVWAWA	60	40	180	60	43	6a80fdb0
+byte	PLAIN	9	false	false	left	illumination	60	40	180	60	46	fea8e4b5
+byte	PLAIN	9	false	false	left	1.0	60	40	180	60	13	512dad27
+byte	PLAIN	9	false	false	left	-12.5	60	40	180	60	21	37061a3f
+byte	PLAIN	9	false	false	left	255.0 µm	60	40	180	60	39	01352557
+byte	PLAIN	9	false	false	left	g	60	40	180	60	5	ac2ab046
+byte	PLAIN	9	false	false	left	 	60	40	180	60	3	36f1228e
+byte	PLAIN	9	false	false	left	Wj	60	40	180	60	11	aa7ad855
+byte	PLAIN	9	false	false	center	0	60	40	180	60	5	fba5765c
+byte	PLAIN	9	false	false	center	255	60	40	180	60	15	553eede5
+byte	PLAIN	9	false	false	center	N: 4096	60	40	180	60	33	66615fc1
+byte	PLAIN	9	false	false	center	Mean: 127.500	60	40	180	60	61	a060d812
+byte	PLAIN	9	false	false	center	StdDev: 73.901	60	40	180	60	66	f0477b6b
+byte	PLAIN	9	false	false	center	Mode: 0 (16)	60	40	180	60	52	e952cf1e
+byte	PLAIN	9	false	false	center	Intensity (weighted)	60	40	180	60	82	74b81884
+byte	PLAIN	9	false	false	center	Bin Width: 1	60	40	180	60	51	00263e6c
+byte	PLAIN	9	false	false	center	AVWAWA	60	40	180	60	43	709cf723
+byte	PLAIN	9	false	false	center	illumination	60	40	180	60	46	43544ce2
+byte	PLAIN	9	false	false	center	1.0	60	40	180	60	13	1fffa54d
+byte	PLAIN	9	false	false	center	-12.5	60	40	180	60	21	ad5338c7
+byte	PLAIN	9	false	false	center	255.0 µm	60	40	180	60	39	ef575401
+byte	PLAIN	9	false	false	center	g	60	40	180	60	5	03a389cd
+byte	PLAIN	9	false	false	center	 	60	40	180	60	3	36f1228e
+byte	PLAIN	9	false	false	center	Wj	60	40	180	60	11	18af070d
+byte	PLAIN	9	false	false	right	0	60	40	180	60	5	0e25c625
+byte	PLAIN	9	false	false	right	255	60	40	180	60	15	71d3a498
+byte	PLAIN	9	false	false	right	N: 4096	60	40	180	60	33	b08580a7
+byte	PLAIN	9	false	false	right	Mean: 127.500	60	40	180	60	61	d44ed5c9
+byte	PLAIN	9	false	false	right	StdDev: 73.901	60	40	180	60	66	951ed634
+byte	PLAIN	9	false	false	right	Mode: 0 (16)	60	40	180	60	52	330f7305
+byte	PLAIN	9	false	false	right	Intensity (weighted)	60	40	180	60	82	1500f6e8
+byte	PLAIN	9	false	false	right	Bin Width: 1	60	40	180	60	51	9d41bc44
+byte	PLAIN	9	false	false	right	AVWAWA	60	40	180	60	43	261c1f30
+byte	PLAIN	9	false	false	right	illumination	60	40	180	60	46	934af5f6
+byte	PLAIN	9	false	false	right	1.0	60	40	180	60	13	13bd04a0
+byte	PLAIN	9	false	false	right	-12.5	60	40	180	60	21	4aaede5b
+byte	PLAIN	9	false	false	right	255.0 µm	60	40	180	60	39	6f05605d
+byte	PLAIN	9	false	false	right	g	60	40	180	60	5	71d6bf41
+byte	PLAIN	9	false	false	right	 	60	40	180	60	3	36f1228e
+byte	PLAIN	9	false	false	right	Wj	60	40	180	60	11	d45e3896
+color	PLAIN	9	false	false	left	0	60	40	180	60	5	7c8b14a6
+color	PLAIN	9	false	false	left	255	60	40	180	60	15	2cf4d84a
+color	PLAIN	9	false	false	left	N: 4096	60	40	180	60	33	521f7d0c
+color	PLAIN	9	false	false	left	Mean: 127.500	60	40	180	60	61	8ff364f9
+color	PLAIN	9	false	false	left	StdDev: 73.901	60	40	180	60	66	c4b8e482
+color	PLAIN	9	false	false	left	Mode: 0 (16)	60	40	180	60	52	b48d46cb
+color	PLAIN	9	false	false	left	Intensity (weighted)	60	40	180	60	82	dbc7668a
+color	PLAIN	9	false	false	left	Bin Width: 1	60	40	180	60	51	5458a76b
+color	PLAIN	9	false	false	left	AVWAWA	60	40	180	60	43	ddbad982
+color	PLAIN	9	false	false	left	illumination	60	40	180	60	46	843f2848
+color	PLAIN	9	false	false	left	1.0	60	40	180	60	13	e122d63e
+color	PLAIN	9	false	false	left	-12.5	60	40	180	60	21	2f88a618
+color	PLAIN	9	false	false	left	255.0 µm	60	40	180	60	39	6deb79c8
+color	PLAIN	9	false	false	left	g	60	40	180	60	5	6a09a547
+color	PLAIN	9	false	false	left	 	60	40	180	60	3	6c95aa08
+color	PLAIN	9	false	false	left	Wj	60	40	180	60	11	f5cf7be3
+color	PLAIN	9	false	false	center	0	60	40	180	60	5	314caca1
+color	PLAIN	9	false	false	center	255	60	40	180	60	15	c67d5ddc
+color	PLAIN	9	false	false	center	N: 4096	60	40	180	60	33	b55a746d
+color	PLAIN	9	false	false	center	Mean: 127.500	60	40	180	60	61	c1ed2d23
+color	PLAIN	9	false	false	center	StdDev: 73.901	60	40	180	60	66	dde02387
+color	PLAIN	9	false	false	center	Mode: 0 (16)	60	40	180	60	52	8682cef5
+color	PLAIN	9	false	false	center	Intensity (weighted)	60	40	180	60	82	aea0040e
+color	PLAIN	9	false	false	center	Bin Width: 1	60	40	180	60	51	9d90f1b9
+color	PLAIN	9	false	false	center	AVWAWA	60	40	180	60	43	a80856dd
+color	PLAIN	9	false	false	center	illumination	60	40	180	60	46	8cbf28f3
+color	PLAIN	9	false	false	center	1.0	60	40	180	60	13	43c97226
+color	PLAIN	9	false	false	center	-12.5	60	40	180	60	21	881bcb0e
+color	PLAIN	9	false	false	center	255.0 µm	60	40	180	60	39	50b46219
+color	PLAIN	9	false	false	center	g	60	40	180	60	5	56ca31b8
+color	PLAIN	9	false	false	center	 	60	40	180	60	3	6c95aa08
+color	PLAIN	9	false	false	center	Wj	60	40	180	60	11	f35efd87
+color	PLAIN	9	false	false	right	0	60	40	180	60	5	884ee581
+color	PLAIN	9	false	false	right	255	60	40	180	60	15	48c64c2d
+color	PLAIN	9	false	false	right	N: 4096	60	40	180	60	33	61691786
+color	PLAIN	9	false	false	right	Mean: 127.500	60	40	180	60	61	f3ad867d
+color	PLAIN	9	false	false	right	StdDev: 73.901	60	40	180	60	66	a6439db1
+color	PLAIN	9	false	false	right	Mode: 0 (16)	60	40	180	60	52	2cb6bc6a
+color	PLAIN	9	false	false	right	Intensity (weighted)	60	40	180	60	82	d17a3197
+color	PLAIN	9	false	false	right	Bin Width: 1	60	40	180	60	51	963cf732
+color	PLAIN	9	false	false	right	AVWAWA	60	40	180	60	43	58fe3014
+color	PLAIN	9	false	false	right	illumination	60	40	180	60	46	0521a646
+color	PLAIN	9	false	false	right	1.0	60	40	180	60	13	6e32cd28
+color	PLAIN	9	false	false	right	-12.5	60	40	180	60	21	4d412b48
+color	PLAIN	9	false	false	right	255.0 µm	60	40	180	60	39	ad1b5adf
+color	PLAIN	9	false	false	right	g	60	40	180	60	5	58808e97
+color	PLAIN	9	false	false	right	 	60	40	180	60	3	6c95aa08
+color	PLAIN	9	false	false	right	Wj	60	40	180	60	11	14adea19
+byte	PLAIN	9	true	true	left	0	60	40	180	60	6	d4767bbd
+byte	PLAIN	9	true	true	left	255	60	40	180	60	16	5ca733ae
+byte	PLAIN	9	true	true	left	N: 4096	60	40	180	60	34	5f693cf5
+byte	PLAIN	9	true	true	left	Mean: 127.500	60	40	180	60	62	ac2488dc
+byte	PLAIN	9	true	true	left	StdDev: 73.901	60	40	180	60	66	02f0cb09
+byte	PLAIN	9	true	true	left	Mode: 0 (16)	60	40	180	60	53	a319e40f
+byte	PLAIN	9	true	true	left	Intensity (weighted)	60	40	180	60	83	752d846d
+byte	PLAIN	9	true	true	left	Bin Width: 1	60	40	180	60	51	f2ede363
+byte	PLAIN	9	true	true	left	AVWAWA	60	40	180	60	44	77ba99cc
+byte	PLAIN	9	true	true	left	illumination	60	40	180	60	47	da2511f9
+byte	PLAIN	9	true	true	left	1.0	60	40	180	60	14	26fbcf02
+byte	PLAIN	9	true	true	left	-12.5	60	40	180	60	22	6cc010bd
+byte	PLAIN	9	true	true	left	255.0 µm	60	40	180	60	40	bf2b5671
+byte	PLAIN	9	true	true	left	g	60	40	180	60	6	202b61d5
+byte	PLAIN	9	true	true	left	 	60	40	180	60	3	36f1228e
+byte	PLAIN	9	true	true	left	Wj	60	40	180	60	12	a4eb7729
+byte	PLAIN	9	true	true	center	0	60	40	180	60	6	9cfc3b1d
+byte	PLAIN	9	true	true	center	255	60	40	180	60	16	bb5af3c4
+byte	PLAIN	9	true	true	center	N: 4096	60	40	180	60	34	de95d352
+byte	PLAIN	9	true	true	center	Mean: 127.500	60	40	180	60	62	0603ab5f
+byte	PLAIN	9	true	true	center	StdDev: 73.901	60	40	180	60	66	3f8bfd20
+byte	PLAIN	9	true	true	center	Mode: 0 (16)	60	40	180	60	53	15f9401f
+byte	PLAIN	9	true	true	center	Intensity (weighted)	60	40	180	60	83	c2c9765d
+byte	PLAIN	9	true	true	center	Bin Width: 1	60	40	180	60	51	8a81994c
+byte	PLAIN	9	true	true	center	AVWAWA	60	40	180	60	44	68b83578
+byte	PLAIN	9	true	true	center	illumination	60	40	180	60	47	a0802ced
+byte	PLAIN	9	true	true	center	1.0	60	40	180	60	14	566707f2
+byte	PLAIN	9	true	true	center	-12.5	60	40	180	60	22	66ef71e3
+byte	PLAIN	9	true	true	center	255.0 µm	60	40	180	60	40	561e2093
+byte	PLAIN	9	true	true	center	g	60	40	180	60	6	cda32026
+byte	PLAIN	9	true	true	center	 	60	40	180	60	3	36f1228e
+byte	PLAIN	9	true	true	center	Wj	60	40	180	60	12	214ac2c4
+byte	PLAIN	9	true	true	right	0	60	40	180	60	6	1fc074a0
+byte	PLAIN	9	true	true	right	255	60	40	180	60	16	24322962
+byte	PLAIN	9	true	true	right	N: 4096	60	40	180	60	34	59911e56
+byte	PLAIN	9	true	true	right	Mean: 127.500	60	40	180	60	62	91b5a6a5
+byte	PLAIN	9	true	true	right	StdDev: 73.901	60	40	180	60	66	951ed634
+byte	PLAIN	9	true	true	right	Mode: 0 (16)	60	40	180	60	53	1e25ac3a
+byte	PLAIN	9	true	true	right	Intensity (weighted)	60	40	180	60	83	07ba2372
+byte	PLAIN	9	true	true	right	Bin Width: 1	60	40	180	60	51	ab8adc60
+byte	PLAIN	9	true	true	right	AVWAWA	60	40	180	60	44	0dd576e7
+byte	PLAIN	9	true	true	right	illumination	60	40	180	60	47	b9f814a2
+byte	PLAIN	9	true	true	right	1.0	60	40	180	60	14	b02762e1
+byte	PLAIN	9	true	true	right	-12.5	60	40	180	60	22	9d025ddc
+byte	PLAIN	9	true	true	right	255.0 µm	60	40	180	60	40	54c0e5aa
+byte	PLAIN	9	true	true	right	g	60	40	180	60	6	7e625ee5
+byte	PLAIN	9	true	true	right	 	60	40	180	60	3	36f1228e
+byte	PLAIN	9	true	true	right	Wj	60	40	180	60	12	4da35d8f
+color	PLAIN	9	true	true	left	0	60	40	180	60	6	f87702b9
+color	PLAIN	9	true	true	left	255	60	40	180	60	16	d4f30424
+color	PLAIN	9	true	true	left	N: 4096	60	40	180	60	34	a3d88dfb
+color	PLAIN	9	true	true	left	Mean: 127.500	60	40	180	60	62	2a27f22a
+color	PLAIN	9	true	true	left	StdDev: 73.901	60	40	180	60	66	f7355cf0
+color	PLAIN	9	true	true	left	Mode: 0 (16)	60	40	180	60	53	804df747
+color	PLAIN	9	true	true	left	Intensity (weighted)	60	40	180	60	83	ac26776a
+color	PLAIN	9	true	true	left	Bin Width: 1	60	40	180	60	51	edc22793
+color	PLAIN	9	true	true	left	AVWAWA	60	40	180	60	44	c0d595ee
+color	PLAIN	9	true	true	left	illumination	60	40	180	60	47	4144dc3d
+color	PLAIN	9	true	true	left	1.0	60	40	180	60	14	5798bdc2
+color	PLAIN	9	true	true	left	-12.5	60	40	180	60	22	7cdeac73
+color	PLAIN	9	true	true	left	255.0 µm	60	40	180	60	40	973a5328
+color	PLAIN	9	true	true	left	g	60	40	180	60	6	d07ae474
+color	PLAIN	9	true	true	left	 	60	40	180	60	3	6c95aa08
+color	PLAIN	9	true	true	left	Wj	60	40	180	60	12	6d0db4b2
+color	PLAIN	9	true	true	center	0	60	40	180	60	6	134eed2a
+color	PLAIN	9	true	true	center	255	60	40	180	60	16	b285c5c0
+color	PLAIN	9	true	true	center	N: 4096	60	40	180	60	34	8ad9e4b6
+color	PLAIN	9	true	true	center	Mean: 127.500	60	40	180	60	62	ce34f9a6
+color	PLAIN	9	true	true	center	StdDev: 73.901	60	40	180	60	66	d3b9290e
+color	PLAIN	9	true	true	center	Mode: 0 (16)	60	40	180	60	53	8020c05b
+color	PLAIN	9	true	true	center	Intensity (weighted)	60	40	180	60	83	fcfe6235
+color	PLAIN	9	true	true	center	Bin Width: 1	60	40	180	60	51	b6a72d48
+color	PLAIN	9	true	true	center	AVWAWA	60	40	180	60	44	67493768
+color	PLAIN	9	true	true	center	illumination	60	40	180	60	47	865da1fe
+color	PLAIN	9	true	true	center	1.0	60	40	180	60	14	06e75142
+color	PLAIN	9	true	true	center	-12.5	60	40	180	60	22	ea31e752
+color	PLAIN	9	true	true	center	255.0 µm	60	40	180	60	40	470433fb
+color	PLAIN	9	true	true	center	g	60	40	180	60	6	6cc2fe54
+color	PLAIN	9	true	true	center	 	60	40	180	60	3	6c95aa08
+color	PLAIN	9	true	true	center	Wj	60	40	180	60	12	07938c63
+color	PLAIN	9	true	true	right	0	60	40	180	60	6	5ca09eb0
+color	PLAIN	9	true	true	right	255	60	40	180	60	16	00e24326
+color	PLAIN	9	true	true	right	N: 4096	60	40	180	60	34	ccda5575
+color	PLAIN	9	true	true	right	Mean: 127.500	60	40	180	60	62	3dffc33c
+color	PLAIN	9	true	true	right	StdDev: 73.901	60	40	180	60	66	a6439db1
+color	PLAIN	9	true	true	right	Mode: 0 (16)	60	40	180	60	53	69881739
+color	PLAIN	9	true	true	right	Intensity (weighted)	60	40	180	60	83	b89ebddb
+color	PLAIN	9	true	true	right	Bin Width: 1	60	40	180	60	51	8bb94b31
+color	PLAIN	9	true	true	right	AVWAWA	60	40	180	60	44	9fff12de
+color	PLAIN	9	true	true	right	illumination	60	40	180	60	47	1310d2e3
+color	PLAIN	9	true	true	right	1.0	60	40	180	60	14	84ccba3d
+color	PLAIN	9	true	true	right	-12.5	60	40	180	60	22	b5c8e7ee
+color	PLAIN	9	true	true	right	255.0 µm	60	40	180	60	40	ead634cf
+color	PLAIN	9	true	true	right	g	60	40	180	60	6	1ecd58a4
+color	PLAIN	9	true	true	right	 	60	40	180	60	3	6c95aa08
+color	PLAIN	9	true	true	right	Wj	60	40	180	60	12	c8bea1da
+byte	BOLD	9	false	false	left	0	60	40	180	60	5	b8dbe09a
+byte	BOLD	9	false	false	left	255	60	40	180	60	15	db567c29
+byte	BOLD	9	false	false	left	N: 4096	60	40	180	60	33	1e2eee23
+byte	BOLD	9	false	false	left	Mean: 127.500	60	40	180	60	62	8e2e5e59
+byte	BOLD	9	false	false	left	StdDev: 73.901	60	40	180	60	66	8cac4ea1
+byte	BOLD	9	false	false	left	Mode: 0 (16)	60	40	180	60	54	4701b5bd
+byte	BOLD	9	false	false	left	Intensity (weighted)	60	40	180	60	89	77732163
+byte	BOLD	9	false	false	left	Bin Width: 1	60	40	180	60	57	1ebc4468
+byte	BOLD	9	false	false	left	AVWAWA	60	40	180	60	39	bb6bc0e6
+byte	BOLD	9	false	false	left	illumination	60	40	180	60	55	a42922f4
+byte	BOLD	9	false	false	left	1.0	60	40	180	60	13	46129cc9
+byte	BOLD	9	false	false	left	-12.5	60	40	180	60	21	c0f46c08
+byte	BOLD	9	false	false	left	255.0 µm	60	40	180	60	39	a9bfb34a
+byte	BOLD	9	false	false	left	g	60	40	180	60	6	e8005579
+byte	BOLD	9	false	false	left	 	60	40	180	60	3	36f1228e
+byte	BOLD	9	false	false	left	Wj	60	40	180	60	12	344368a6
+byte	BOLD	9	false	false	center	0	60	40	180	60	5	7c0172ca
+byte	BOLD	9	false	false	center	255	60	40	180	60	15	223da6bd
+byte	BOLD	9	false	false	center	N: 4096	60	40	180	60	33	4c4aa510
+byte	BOLD	9	false	false	center	Mean: 127.500	60	40	180	60	62	017a0f92
+byte	BOLD	9	false	false	center	StdDev: 73.901	60	40	180	60	66	bcb72e7a
+byte	BOLD	9	false	false	center	Mode: 0 (16)	60	40	180	60	54	fad2ccc4
+byte	BOLD	9	false	false	center	Intensity (weighted)	60	40	180	60	89	bf665665
+byte	BOLD	9	false	false	center	Bin Width: 1	60	40	180	60	57	1843b220
+byte	BOLD	9	false	false	center	AVWAWA	60	40	180	60	39	f8916469
+byte	BOLD	9	false	false	center	illumination	60	40	180	60	55	c590a9ee
+byte	BOLD	9	false	false	center	1.0	60	40	180	60	13	9a638591
+byte	BOLD	9	false	false	center	-12.5	60	40	180	60	21	f086cdcf
+byte	BOLD	9	false	false	center	255.0 µm	60	40	180	60	39	29ec822f
+byte	BOLD	9	false	false	center	g	60	40	180	60	6	003d8d2f
+byte	BOLD	9	false	false	center	 	60	40	180	60	3	36f1228e
+byte	BOLD	9	false	false	center	Wj	60	40	180	60	12	f9b1c9af
+byte	BOLD	9	false	false	right	0	60	40	180	60	5	abe1f7d8
+byte	BOLD	9	false	false	right	255	60	40	180	60	15	bc8e5b68
+byte	BOLD	9	false	false	right	N: 4096	60	40	180	60	33	0e088a2d
+byte	BOLD	9	false	false	right	Mean: 127.500	60	40	180	60	62	28b5d5dc
+byte	BOLD	9	false	false	right	StdDev: 73.901	60	40	180	60	66	86d22ead
+byte	BOLD	9	false	false	right	Mode: 0 (16)	60	40	180	60	54	96a52901
+byte	BOLD	9	false	false	right	Intensity (weighted)	60	40	180	60	89	4b4c1681
+byte	BOLD	9	false	false	right	Bin Width: 1	60	40	180	60	57	37aba622
+byte	BOLD	9	false	false	right	AVWAWA	60	40	180	60	39	898e7ac2
+byte	BOLD	9	false	false	right	illumination	60	40	180	60	55	bf973604
+byte	BOLD	9	false	false	right	1.0	60	40	180	60	13	a574f4a2
+byte	BOLD	9	false	false	right	-12.5	60	40	180	60	21	d6c9a3a2
+byte	BOLD	9	false	false	right	255.0 µm	60	40	180	60	39	08ea46b4
+byte	BOLD	9	false	false	right	g	60	40	180	60	6	8f94cf94
+byte	BOLD	9	false	false	right	 	60	40	180	60	3	36f1228e
+byte	BOLD	9	false	false	right	Wj	60	40	180	60	12	c445eb8a
+color	BOLD	9	false	false	left	0	60	40	180	60	5	1002e479
+color	BOLD	9	false	false	left	255	60	40	180	60	15	a883484a
+color	BOLD	9	false	false	left	N: 4096	60	40	180	60	33	3bf9b5f1
+color	BOLD	9	false	false	left	Mean: 127.500	60	40	180	60	62	7a2d1d58
+color	BOLD	9	false	false	left	StdDev: 73.901	60	40	180	60	66	2e1de61f
+color	BOLD	9	false	false	left	Mode: 0 (16)	60	40	180	60	54	283cedbf
+color	BOLD	9	false	false	left	Intensity (weighted)	60	40	180	60	89	19a6d364
+color	BOLD	9	false	false	left	Bin Width: 1	60	40	180	60	57	03934276
+color	BOLD	9	false	false	left	AVWAWA	60	40	180	60	39	457f25cb
+color	BOLD	9	false	false	left	illumination	60	40	180	60	55	758525ea
+color	BOLD	9	false	false	left	1.0	60	40	180	60	13	500a4bb2
+color	BOLD	9	false	false	left	-12.5	60	40	180	60	21	2cdf76a3
+color	BOLD	9	false	false	left	255.0 µm	60	40	180	60	39	5f042830
+color	BOLD	9	false	false	left	g	60	40	180	60	6	cd1febff
+color	BOLD	9	false	false	left	 	60	40	180	60	3	6c95aa08
+color	BOLD	9	false	false	left	Wj	60	40	180	60	12	aa08d8d7
+color	BOLD	9	false	false	center	0	60	40	180	60	5	435fd853
+color	BOLD	9	false	false	center	255	60	40	180	60	15	bad5fc79
+color	BOLD	9	false	false	center	N: 4096	60	40	180	60	33	6d222347
+color	BOLD	9	false	false	center	Mean: 127.500	60	40	180	60	62	7052f158
+color	BOLD	9	false	false	center	StdDev: 73.901	60	40	180	60	66	f48a76b1
+color	BOLD	9	false	false	center	Mode: 0 (16)	60	40	180	60	54	fec39725
+color	BOLD	9	false	false	center	Intensity (weighted)	60	40	180	60	89	e6982968
+color	BOLD	9	false	false	center	Bin Width: 1	60	40	180	60	57	46a82655
+color	BOLD	9	false	false	center	AVWAWA	60	40	180	60	39	cb875ca3
+color	BOLD	9	false	false	center	illumination	60	40	180	60	55	5ee57f72
+color	BOLD	9	false	false	center	1.0	60	40	180	60	13	696ed267
+color	BOLD	9	false	false	center	-12.5	60	40	180	60	21	7cb9abfa
+color	BOLD	9	false	false	center	255.0 µm	60	40	180	60	39	1253e416
+color	BOLD	9	false	false	center	g	60	40	180	60	6	29f56dfa
+color	BOLD	9	false	false	center	 	60	40	180	60	3	6c95aa08
+color	BOLD	9	false	false	center	Wj	60	40	180	60	12	ffcd33c6
+color	BOLD	9	false	false	right	0	60	40	180	60	5	939e0d34
+color	BOLD	9	false	false	right	255	60	40	180	60	15	d625c0c8
+color	BOLD	9	false	false	right	N: 4096	60	40	180	60	33	837b37bf
+color	BOLD	9	false	false	right	Mean: 127.500	60	40	180	60	62	e27bcf74
+color	BOLD	9	false	false	right	StdDev: 73.901	60	40	180	60	66	8b684d38
+color	BOLD	9	false	false	right	Mode: 0 (16)	60	40	180	60	54	bc9261e6
+color	BOLD	9	false	false	right	Intensity (weighted)	60	40	180	60	89	cbecf885
+color	BOLD	9	false	false	right	Bin Width: 1	60	40	180	60	57	b43e0380
+color	BOLD	9	false	false	right	AVWAWA	60	40	180	60	39	a5aad38d
+color	BOLD	9	false	false	right	illumination	60	40	180	60	55	fc0b078d
+color	BOLD	9	false	false	right	1.0	60	40	180	60	13	aef8cdd5
+color	BOLD	9	false	false	right	-12.5	60	40	180	60	21	df1fb9a5
+color	BOLD	9	false	false	right	255.0 µm	60	40	180	60	39	f02e9df3
+color	BOLD	9	false	false	right	g	60	40	180	60	6	6ba8535c
+color	BOLD	9	false	false	right	 	60	40	180	60	3	6c95aa08
+color	BOLD	9	false	false	right	Wj	60	40	180	60	12	98572358
+byte	BOLD	9	true	true	left	0	60	40	180	60	6	289ee089
+byte	BOLD	9	true	true	left	255	60	40	180	60	16	bb418ae2
+byte	BOLD	9	true	true	left	N: 4096	60	40	180	60	34	71397a1c
+byte	BOLD	9	true	true	left	Mean: 127.500	60	40	180	60	63	3e7208b3
+byte	BOLD	9	true	true	left	StdDev: 73.901	60	40	180	60	66	b2a6563c
+byte	BOLD	9	true	true	left	Mode: 0 (16)	60	40	180	60	55	59540cb2
+byte	BOLD	9	true	true	left	Intensity (weighted)	60	40	180	60	90	32d22d4c
+byte	BOLD	9	true	true	left	Bin Width: 1	60	40	180	60	57	ca5d13c5
+byte	BOLD	9	true	true	left	AVWAWA	60	40	180	60	41	33b1da30
+byte	BOLD	9	true	true	left	illumination	60	40	180	60	56	6a5c063c
+byte	BOLD	9	true	true	left	1.0	60	40	180	60	14	8de7e794
+byte	BOLD	9	true	true	left	-12.5	60	40	180	60	22	d2c205cf
+byte	BOLD	9	true	true	left	255.0 µm	60	40	180	60	40	114e1c2c
+byte	BOLD	9	true	true	left	g	60	40	180	60	7	40675add
+byte	BOLD	9	true	true	left	 	60	40	180	60	3	36f1228e
+byte	BOLD	9	true	true	left	Wj	60	40	180	60	13	463f4a72
+byte	BOLD	9	true	true	center	0	60	40	180	60	6	5200e3d2
+byte	BOLD	9	true	true	center	255	60	40	180	60	16	6b6ace1e
+byte	BOLD	9	true	true	center	N: 4096	60	40	180	60	34	f24134e1
+byte	BOLD	9	true	true	center	Mean: 127.500	60	40	180	60	63	cbfb6dd0
+byte	BOLD	9	true	true	center	StdDev: 73.901	60	40	180	60	66	07b99f82
+byte	BOLD	9	true	true	center	Mode: 0 (16)	60	40	180	60	55	d8667167
+byte	BOLD	9	true	true	center	Intensity (weighted)	60	40	180	60	90	67ca8448
+byte	BOLD	9	true	true	center	Bin Width: 1	60	40	180	60	57	c27af658
+byte	BOLD	9	true	true	center	AVWAWA	60	40	180	60	41	119f002e
+byte	BOLD	9	true	true	center	illumination	60	40	180	60	56	67636494
+byte	BOLD	9	true	true	center	1.0	60	40	180	60	14	08bed296
+byte	BOLD	9	true	true	center	-12.5	60	40	180	60	22	76efd122
+byte	BOLD	9	true	true	center	255.0 µm	60	40	180	60	40	6da5d684
+byte	BOLD	9	true	true	center	g	60	40	180	60	7	fc463399
+byte	BOLD	9	true	true	center	 	60	40	180	60	3	36f1228e
+byte	BOLD	9	true	true	center	Wj	60	40	180	60	13	8816bf8a
+byte	BOLD	9	true	true	right	0	60	40	180	60	6	b3d12fb0
+byte	BOLD	9	true	true	right	255	60	40	180	60	16	ab137075
+byte	BOLD	9	true	true	right	N: 4096	60	40	180	60	34	762bb84f
+byte	BOLD	9	true	true	right	Mean: 127.500	60	40	180	60	63	b947e178
+byte	BOLD	9	true	true	right	StdDev: 73.901	60	40	180	60	66	86d22ead
+byte	BOLD	9	true	true	right	Mode: 0 (16)	60	40	180	60	55	ffe63dc9
+byte	BOLD	9	true	true	right	Intensity (weighted)	60	40	180	60	90	b6d7e4b9
+byte	BOLD	9	true	true	right	Bin Width: 1	60	40	180	60	57	3ddeb9d2
+byte	BOLD	9	true	true	right	AVWAWA	60	40	180	60	41	d654a7e2
+byte	BOLD	9	true	true	right	illumination	60	40	180	60	56	1fd94641
+byte	BOLD	9	true	true	right	1.0	60	40	180	60	14	fb5a3f66
+byte	BOLD	9	true	true	right	-12.5	60	40	180	60	22	90a45400
+byte	BOLD	9	true	true	right	255.0 µm	60	40	180	60	40	58700d57
+byte	BOLD	9	true	true	right	g	60	40	180	60	7	31b332a6
+byte	BOLD	9	true	true	right	 	60	40	180	60	3	36f1228e
+byte	BOLD	9	true	true	right	Wj	60	40	180	60	13	d738a011
+color	BOLD	9	true	true	left	0	60	40	180	60	6	feb3b8dd
+color	BOLD	9	true	true	left	255	60	40	180	60	16	64831277
+color	BOLD	9	true	true	left	N: 4096	60	40	180	60	34	64491c68
+color	BOLD	9	true	true	left	Mean: 127.500	60	40	180	60	63	224698aa
+color	BOLD	9	true	true	left	StdDev: 73.901	60	40	180	60	66	a7d92f0f
+color	BOLD	9	true	true	left	Mode: 0 (16)	60	40	180	60	55	cc5388f7
+color	BOLD	9	true	true	left	Intensity (weighted)	60	40	180	60	90	c528ef4f
+color	BOLD	9	true	true	left	Bin Width: 1	60	40	180	60	57	d79ff3f8
+color	BOLD	9	true	true	left	AVWAWA	60	40	180	60	41	414e2bc2
+color	BOLD	9	true	true	left	illumination	60	40	180	60	56	577af887
+color	BOLD	9	true	true	left	1.0	60	40	180	60	14	2b9f15e7
+color	BOLD	9	true	true	left	-12.5	60	40	180	60	22	c42b4475
+color	BOLD	9	true	true	left	255.0 µm	60	40	180	60	40	6af9b102
+color	BOLD	9	true	true	left	g	60	40	180	60	7	449240a5
+color	BOLD	9	true	true	left	 	60	40	180	60	3	6c95aa08
+color	BOLD	9	true	true	left	Wj	60	40	180	60	13	84598b83
+color	BOLD	9	true	true	center	0	60	40	180	60	6	1e01472e
+color	BOLD	9	true	true	center	255	60	40	180	60	16	4fbb8636
+color	BOLD	9	true	true	center	N: 4096	60	40	180	60	34	9137b792
+color	BOLD	9	true	true	center	Mean: 127.500	60	40	180	60	63	385ba8c2
+color	BOLD	9	true	true	center	StdDev: 73.901	60	40	180	60	66	e199cc73
+color	BOLD	9	true	true	center	Mode: 0 (16)	60	40	180	60	55	6222de20
+color	BOLD	9	true	true	center	Intensity (weighted)	60	40	180	60	90	26ffc5dd
+color	BOLD	9	true	true	center	Bin Width: 1	60	40	180	60	57	51b91170
+color	BOLD	9	true	true	center	AVWAWA	60	40	180	60	41	ec814f7d
+color	BOLD	9	true	true	center	illumination	60	40	180	60	56	1fbdd1fb
+color	BOLD	9	true	true	center	1.0	60	40	180	60	14	556513a9
+color	BOLD	9	true	true	center	-12.5	60	40	180	60	22	8836d07d
+color	BOLD	9	true	true	center	255.0 µm	60	40	180	60	40	e302d601
+color	BOLD	9	true	true	center	g	60	40	180	60	7	9517d845
+color	BOLD	9	true	true	center	 	60	40	180	60	3	6c95aa08
+color	BOLD	9	true	true	center	Wj	60	40	180	60	13	9d9bd977
+color	BOLD	9	true	true	right	0	60	40	180	60	6	76056ec0
+color	BOLD	9	true	true	right	255	60	40	180	60	16	5a02686f
+color	BOLD	9	true	true	right	N: 4096	60	40	180	60	34	d58801d7
+color	BOLD	9	true	true	right	Mean: 127.500	60	40	180	60	63	cd306c99
+color	BOLD	9	true	true	right	StdDev: 73.901	60	40	180	60	66	8b684d38
+color	BOLD	9	true	true	right	Mode: 0 (16)	60	40	180	60	55	0da83274
+color	BOLD	9	true	true	right	Intensity (weighted)	60	40	180	60	90	dc3bc5ca
+color	BOLD	9	true	true	right	Bin Width: 1	60	40	180	60	57	32be6677
+color	BOLD	9	true	true	right	AVWAWA	60	40	180	60	41	7bf2f6fa
+color	BOLD	9	true	true	right	illumination	60	40	180	60	56	9cf67d22
+color	BOLD	9	true	true	right	1.0	60	40	180	60	14	b81e8322
+color	BOLD	9	true	true	right	-12.5	60	40	180	60	22	52e19bc3
+color	BOLD	9	true	true	right	255.0 µm	60	40	180	60	40	0cd333bb
+color	BOLD	9	true	true	right	g	60	40	180	60	7	2230bc0d
+color	BOLD	9	true	true	right	 	60	40	180	60	3	6c95aa08
+color	BOLD	9	true	true	right	Wj	60	40	180	60	13	e8fc7618
+byte	PLAIN	12	false	false	left	0	60	40	180	60	7	b3b934a4
+byte	PLAIN	12	false	false	left	255	60	40	180	60	21	2491d467
+byte	PLAIN	12	false	false	left	N: 4096	60	40	180	60	43	700719d1
+byte	PLAIN	12	false	false	left	Mean: 127.500	60	40	180	60	81	f0229712
+byte	PLAIN	12	false	false	left	StdDev: 73.901	60	40	180	60	83	e6a1bb2e
+byte	PLAIN	12	false	false	left	Mode: 0 (16)	60	40	180	60	68	c2363a89
+byte	PLAIN	12	false	false	left	Intensity (weighted)	60	40	180	60	106	8931eb08
+byte	PLAIN	12	false	false	left	Bin Width: 1	60	40	180	60	65	07c00009
+byte	PLAIN	12	false	false	left	AVWAWA	60	40	180	60	50	71704d11
+byte	PLAIN	12	false	false	left	illumination	60	40	180	60	64	35b50d7c
+byte	PLAIN	12	false	false	left	1.0	60	40	180	60	17	abc7e497
+byte	PLAIN	12	false	false	left	-12.5	60	40	180	60	28	14ccf8f9
+byte	PLAIN	12	false	false	left	255.0 µm	60	40	180	60	52	ecf00cbe
+byte	PLAIN	12	false	false	left	g	60	40	180	60	7	d519c81f
+byte	PLAIN	12	false	false	left	 	60	40	180	60	3	36f1228e
+byte	PLAIN	12	false	false	left	Wj	60	40	180	60	14	411b3386
+byte	PLAIN	12	false	false	center	0	60	40	180	60	7	4eb44b54
+byte	PLAIN	12	false	false	center	255	60	40	180	60	21	bafa974c
+byte	PLAIN	12	false	false	center	N: 4096	60	40	180	60	43	722454ae
+byte	PLAIN	12	false	false	center	Mean: 127.500	60	40	180	60	81	c91c7194
+byte	PLAIN	12	false	false	center	StdDev: 73.901	60	40	180	60	83	103a340d
+byte	PLAIN	12	false	false	center	Mode: 0 (16)	60	40	180	60	68	21963d9c
+byte	PLAIN	12	false	false	center	Intensity (weighted)	60	40	180	60	106	0144d714
+byte	PLAIN	12	false	false	center	Bin Width: 1	60	40	180	60	65	95e61e03
+byte	PLAIN	12	false	false	center	AVWAWA	60	40	180	60	50	a1de0da1
+byte	PLAIN	12	false	false	center	illumination	60	40	180	60	64	fee7acb6
+byte	PLAIN	12	false	false	center	1.0	60	40	180	60	17	58a4ebd8
+byte	PLAIN	12	false	false	center	-12.5	60	40	180	60	28	67b703d9
+byte	PLAIN	12	false	false	center	255.0 µm	60	40	180	60	52	39e5d328
+byte	PLAIN	12	false	false	center	g	60	40	180	60	7	7b92bc88
+byte	PLAIN	12	false	false	center	 	60	40	180	60	3	36f1228e
+byte	PLAIN	12	false	false	center	Wj	60	40	180	60	14	58bc8296
+byte	PLAIN	12	false	false	right	0	60	40	180	60	7	db1532d6
+byte	PLAIN	12	false	false	right	255	60	40	180	60	21	f98f50c3
+byte	PLAIN	12	false	false	right	N: 4096	60	40	180	60	43	f2f01622
+byte	PLAIN	12	false	false	right	Mean: 127.500	60	40	180	60	81	a5fd1e75
+byte	PLAIN	12	false	false	right	StdDev: 73.901	60	40	180	60	83	b5da6e15
+byte	PLAIN	12	false	false	right	Mode: 0 (16)	60	40	180	60	68	c9878206
+byte	PLAIN	12	false	false	right	Intensity (weighted)	60	40	180	60	106	f0523409
+byte	PLAIN	12	false	false	right	Bin Width: 1	60	40	180	60	65	8e261d50
+byte	PLAIN	12	false	false	right	AVWAWA	60	40	180	60	50	b0b8f6a1
+byte	PLAIN	12	false	false	right	illumination	60	40	180	60	64	d9bf99ec
+byte	PLAIN	12	false	false	right	1.0	60	40	180	60	17	64989f7e
+byte	PLAIN	12	false	false	right	-12.5	60	40	180	60	28	6099ee05
+byte	PLAIN	12	false	false	right	255.0 µm	60	40	180	60	52	c30a060e
+byte	PLAIN	12	false	false	right	g	60	40	180	60	7	3e57f0ea
+byte	PLAIN	12	false	false	right	 	60	40	180	60	3	36f1228e
+byte	PLAIN	12	false	false	right	Wj	60	40	180	60	14	744314c2
+color	PLAIN	12	false	false	left	0	60	40	180	60	7	a42af803
+color	PLAIN	12	false	false	left	255	60	40	180	60	21	8c42fc6c
+color	PLAIN	12	false	false	left	N: 4096	60	40	180	60	43	d8f19b5c
+color	PLAIN	12	false	false	left	Mean: 127.500	60	40	180	60	81	aeac7a6c
+color	PLAIN	12	false	false	left	StdDev: 73.901	60	40	180	60	83	012b1364
+color	PLAIN	12	false	false	left	Mode: 0 (16)	60	40	180	60	68	63fcb362
+color	PLAIN	12	false	false	left	Intensity (weighted)	60	40	180	60	106	63e97951
+color	PLAIN	12	false	false	left	Bin Width: 1	60	40	180	60	65	2a5461e6
+color	PLAIN	12	false	false	left	AVWAWA	60	40	180	60	50	e0171aea
+color	PLAIN	12	false	false	left	illumination	60	40	180	60	64	c5ac2bf3
+color	PLAIN	12	false	false	left	1.0	60	40	180	60	17	4ed33ccf
+color	PLAIN	12	false	false	left	-12.5	60	40	180	60	28	631802be
+color	PLAIN	12	false	false	left	255.0 µm	60	40	180	60	52	a1d273ec
+color	PLAIN	12	false	false	left	g	60	40	180	60	7	8c8547ef
+color	PLAIN	12	false	false	left	 	60	40	180	60	3	6c95aa08
+color	PLAIN	12	false	false	left	Wj	60	40	180	60	14	3a717bb0
+color	PLAIN	12	false	false	center	0	60	40	180	60	7	bcd2a9ef
+color	PLAIN	12	false	false	center	255	60	40	180	60	21	15750eca
+color	PLAIN	12	false	false	center	N: 4096	60	40	180	60	43	511ad0d3
+color	PLAIN	12	false	false	center	Mean: 127.500	60	40	180	60	81	a48aa5b7
+color	PLAIN	12	false	false	center	StdDev: 73.901	60	40	180	60	83	09b01309
+color	PLAIN	12	false	false	center	Mode: 0 (16)	60	40	180	60	68	ac0cde5a
+color	PLAIN	12	false	false	center	Intensity (weighted)	60	40	180	60	106	0eaf30cf
+color	PLAIN	12	false	false	center	Bin Width: 1	60	40	180	60	65	4438ba15
+color	PLAIN	12	false	false	center	AVWAWA	60	40	180	60	50	02c09c15
+color	PLAIN	12	false	false	center	illumination	60	40	180	60	64	c53f89f2
+color	PLAIN	12	false	false	center	1.0	60	40	180	60	17	e9fe4377
+color	PLAIN	12	false	false	center	-12.5	60	40	180	60	28	e6bb83f6
+color	PLAIN	12	false	false	center	255.0 µm	60	40	180	60	52	bdca611a
+color	PLAIN	12	false	false	center	g	60	40	180	60	7	a747b472
+color	PLAIN	12	false	false	center	 	60	40	180	60	3	6c95aa08
+color	PLAIN	12	false	false	center	Wj	60	40	180	60	14	3c27e8b3
+color	PLAIN	12	false	false	right	0	60	40	180	60	7	6dc785c5
+color	PLAIN	12	false	false	right	255	60	40	180	60	21	2090fd37
+color	PLAIN	12	false	false	right	N: 4096	60	40	180	60	43	8c87a459
+color	PLAIN	12	false	false	right	Mean: 127.500	60	40	180	60	81	0fb9d9fd
+color	PLAIN	12	false	false	right	StdDev: 73.901	60	40	180	60	83	496d9f60
+color	PLAIN	12	false	false	right	Mode: 0 (16)	60	40	180	60	68	9f4a5854
+color	PLAIN	12	false	false	right	Intensity (weighted)	60	40	180	60	106	22303875
+color	PLAIN	12	false	false	right	Bin Width: 1	60	40	180	60	65	871578a6
+color	PLAIN	12	false	false	right	AVWAWA	60	40	180	60	50	b20974d1
+color	PLAIN	12	false	false	right	illumination	60	40	180	60	64	5d3d9e18
+color	PLAIN	12	false	false	right	1.0	60	40	180	60	17	1edbe6c5
+color	PLAIN	12	false	false	right	-12.5	60	40	180	60	28	411a0442
+color	PLAIN	12	false	false	right	255.0 µm	60	40	180	60	52	69e05775
+color	PLAIN	12	false	false	right	g	60	40	180	60	7	d9e2a2a5
+color	PLAIN	12	false	false	right	 	60	40	180	60	3	6c95aa08
+color	PLAIN	12	false	false	right	Wj	60	40	180	60	14	b47c636e
+byte	PLAIN	12	true	true	left	0	60	40	180	60	8	c61849fd
+byte	PLAIN	12	true	true	left	255	60	40	180	60	22	42bf6d62
+byte	PLAIN	12	true	true	left	N: 4096	60	40	180	60	44	0ae43461
+byte	PLAIN	12	true	true	left	Mean: 127.500	60	40	180	60	82	607dbb61
+byte	PLAIN	12	true	true	left	StdDev: 73.901	60	40	180	60	83	42bd3f58
+byte	PLAIN	12	true	true	left	Mode: 0 (16)	60	40	180	60	69	7d5a6d00
+byte	PLAIN	12	true	true	left	Intensity (weighted)	60	40	180	60	107	8dd413fc
+byte	PLAIN	12	true	true	left	Bin Width: 1	60	40	180	60	65	82f349e5
+byte	PLAIN	12	true	true	left	AVWAWA	60	40	180	60	52	71681ecc
+byte	PLAIN	12	true	true	left	illumination	60	40	180	60	64	4e02dba3
+byte	PLAIN	12	true	true	left	1.0	60	40	180	60	18	60a40f60
+byte	PLAIN	12	true	true	left	-12.5	60	40	180	60	29	9390771c
+byte	PLAIN	12	true	true	left	255.0 µm	60	40	180	60	53	a58a63e2
+byte	PLAIN	12	true	true	left	g	60	40	180	60	8	30987753
+byte	PLAIN	12	true	true	left	 	60	40	180	60	3	36f1228e
+byte	PLAIN	12	true	true	left	Wj	60	40	180	60	15	e0b96125
+byte	PLAIN	12	true	true	center	0	60	40	180	60	8	0fdb7cbd
+byte	PLAIN	12	true	true	center	255	60	40	180	60	22	8523136e
+byte	PLAIN	12	true	true	center	N: 4096	60	40	180	60	44	398caa1f
+byte	PLAIN	12	true	true	center	Mean: 127.500	60	40	180	60	82	d3c0d3dc
+byte	PLAIN	12	true	true	center	StdDev: 73.901	60	40	180	60	83	51ad84d1
+byte	PLAIN	12	true	true	center	Mode: 0 (16)	60	40	180	60	69	a28c5f8e
+byte	PLAIN	12	true	true	center	Intensity (weighted)	60	40	180	60	107	2d3ed0fc
+byte	PLAIN	12	true	true	center	Bin Width: 1	60	40	180	60	65	80895c4c
+byte	PLAIN	12	true	true	center	AVWAWA	60	40	180	60	52	4b05c778
+byte	PLAIN	12	true	true	center	illumination	60	40	180	60	64	e62b9696
+byte	PLAIN	12	true	true	center	1.0	60	40	180	60	18	9563c95e
+byte	PLAIN	12	true	true	center	-12.5	60	40	180	60	29	69cbffff
+byte	PLAIN	12	true	true	center	255.0 µm	60	40	180	60	53	420fdeca
+byte	PLAIN	12	true	true	center	g	60	40	180	60	8	a7630c6e
+byte	PLAIN	12	true	true	center	 	60	40	180	60	3	36f1228e
+byte	PLAIN	12	true	true	center	Wj	60	40	180	60	15	c929d9f4
+byte	PLAIN	12	true	true	right	0	60	40	180	60	8	96dfc268
+byte	PLAIN	12	true	true	right	255	60	40	180	60	22	d20618b8
+byte	PLAIN	12	true	true	right	N: 4096	60	40	180	60	44	dbd355b9
+byte	PLAIN	12	true	true	right	Mean: 127.500	60	40	180	60	82	ef000eef
+byte	PLAIN	12	true	true	right	StdDev: 73.901	60	40	180	60	83	b5da6e15
+byte	PLAIN	12	true	true	right	Mode: 0 (16)	60	40	180	60	69	fb5b8b2d
+byte	PLAIN	12	true	true	right	Intensity (weighted)	60	40	180	60	107	46138a86
+byte	PLAIN	12	true	true	right	Bin Width: 1	60	40	180	60	65	8e261d50
+byte	PLAIN	12	true	true	right	AVWAWA	60	40	180	60	52	58ee3c46
+byte	PLAIN	12	true	true	right	illumination	60	40	180	60	64	d9bf99ec
+byte	PLAIN	12	true	true	right	1.0	60	40	180	60	18	27c81897
+byte	PLAIN	12	true	true	right	-12.5	60	40	180	60	29	2b08a8e6
+byte	PLAIN	12	true	true	right	255.0 µm	60	40	180	60	53	a61fd71b
+byte	PLAIN	12	true	true	right	g	60	40	180	60	8	6b6bf3b9
+byte	PLAIN	12	true	true	right	 	60	40	180	60	3	36f1228e
+byte	PLAIN	12	true	true	right	Wj	60	40	180	60	15	dcc7dec6
+color	PLAIN	12	true	true	left	0	60	40	180	60	8	bdd045ca
+color	PLAIN	12	true	true	left	255	60	40	180	60	22	7bdf3221
+color	PLAIN	12	true	true	left	N: 4096	60	40	180	60	44	bbaf14b6
+color	PLAIN	12	true	true	left	Mean: 127.500	60	40	180	60	82	546eb5d5
+color	PLAIN	12	true	true	left	StdDev: 73.901	60	40	180	60	83	eea9f208
+color	PLAIN	12	true	true	left	Mode: 0 (16)	60	40	180	60	69	5376334e
+color	PLAIN	12	true	true	left	Intensity (weighted)	60	40	180	60	107	08e7f624
+color	PLAIN	12	true	true	left	Bin Width: 1	60	40	180	60	65	2fa27e82
+color	PLAIN	12	true	true	left	AVWAWA	60	40	180	60	52	1fa92fb9
+color	PLAIN	12	true	true	left	illumination	60	40	180	60	64	2c053d31
+color	PLAIN	12	true	true	left	1.0	60	40	180	60	18	271eaf70
+color	PLAIN	12	true	true	left	-12.5	60	40	180	60	29	5b94f608
+color	PLAIN	12	true	true	left	255.0 µm	60	40	180	60	53	5c718107
+color	PLAIN	12	true	true	left	g	60	40	180	60	8	44ada8ac
+color	PLAIN	12	true	true	left	 	60	40	180	60	3	6c95aa08
+color	PLAIN	12	true	true	left	Wj	60	40	180	60	15	8e27eaf3
+color	PLAIN	12	true	true	center	0	60	40	180	60	8	0a180304
+color	PLAIN	12	true	true	center	255	60	40	180	60	22	e2f92e7c
+color	PLAIN	12	true	true	center	N: 4096	60	40	180	60	44	65772562
+color	PLAIN	12	true	true	center	Mean: 127.500	60	40	180	60	82	f73a5f6e
+color	PLAIN	12	true	true	center	StdDev: 73.901	60	40	180	60	83	e3952e30
+color	PLAIN	12	true	true	center	Mode: 0 (16)	60	40	180	60	69	b577068a
+color	PLAIN	12	true	true	center	Intensity (weighted)	60	40	180	60	107	72161f4f
+color	PLAIN	12	true	true	center	Bin Width: 1	60	40	180	60	65	f2ef88f2
+color	PLAIN	12	true	true	center	AVWAWA	60	40	180	60	52	1d5f9e70
+color	PLAIN	12	true	true	center	illumination	60	40	180	60	64	9f855709
+color	PLAIN	12	true	true	center	1.0	60	40	180	60	18	9864980c
+color	PLAIN	12	true	true	center	-12.5	60	40	180	60	29	ae22d276
+color	PLAIN	12	true	true	center	255.0 µm	60	40	180	60	53	dce023da
+color	PLAIN	12	true	true	center	g	60	40	180	60	8	fd3ab321
+color	PLAIN	12	true	true	center	 	60	40	180	60	3	6c95aa08
+color	PLAIN	12	true	true	center	Wj	60	40	180	60	15	90880887
+color	PLAIN	12	true	true	right	0	60	40	180	60	8	07925569
+color	PLAIN	12	true	true	right	255	60	40	180	60	22	ec792a11
+color	PLAIN	12	true	true	right	N: 4096	60	40	180	60	44	f15a5a80
+color	PLAIN	12	true	true	right	Mean: 127.500	60	40	180	60	82	2d8d32cc
+color	PLAIN	12	true	true	right	StdDev: 73.901	60	40	180	60	83	496d9f60
+color	PLAIN	12	true	true	right	Mode: 0 (16)	60	40	180	60	69	de72a42c
+color	PLAIN	12	true	true	right	Intensity (weighted)	60	40	180	60	107	83a8c05b
+color	PLAIN	12	true	true	right	Bin Width: 1	60	40	180	60	65	871578a6
+color	PLAIN	12	true	true	right	AVWAWA	60	40	180	60	52	ec9ccda3
+color	PLAIN	12	true	true	right	illumination	60	40	180	60	64	5d3d9e18
+color	PLAIN	12	true	true	right	1.0	60	40	180	60	18	e831b5e0
+color	PLAIN	12	true	true	right	-12.5	60	40	180	60	29	5a8fea86
+color	PLAIN	12	true	true	right	255.0 µm	60	40	180	60	53	8af9f37a
+color	PLAIN	12	true	true	right	g	60	40	180	60	8	1494af15
+color	PLAIN	12	true	true	right	 	60	40	180	60	3	6c95aa08
+color	PLAIN	12	true	true	right	Wj	60	40	180	60	15	22bce6f3
+byte	BOLD	12	false	false	left	0	60	40	180	60	7	48a4b005
+byte	BOLD	12	false	false	left	255	60	40	180	60	21	02375320
+byte	BOLD	12	false	false	left	N: 4096	60	40	180	60	42	b39336b2
+byte	BOLD	12	false	false	left	Mean: 127.500	60	40	180	60	82	71eed96d
+byte	BOLD	12	false	false	left	StdDev: 73.901	60	40	180	60	84	600e7f24
+byte	BOLD	12	false	false	left	Mode: 0 (16)	60	40	180	60	69	8036f7ad
+byte	BOLD	12	false	false	left	Intensity (weighted)	60	40	180	60	111	8a83cdb5
+byte	BOLD	12	false	false	left	Bin Width: 1	60	40	180	60	67	cd8d872e
+byte	BOLD	12	false	false	left	AVWAWA	60	40	180	60	56	12bddb56
+byte	BOLD	12	false	false	left	illumination	60	40	180	60	65	6f52ffc1
+byte	BOLD	12	false	false	left	1.0	60	40	180	60	17	63fb3ff6
+byte	BOLD	12	false	false	left	-12.5	60	40	180	60	28	2bae21bf
+byte	BOLD	12	false	false	left	255.0 µm	60	40	180	60	52	265eacae
+byte	BOLD	12	false	false	left	g	60	40	180	60	7	3f15cbde
+byte	BOLD	12	false	false	left	 	60	40	180	60	3	36f1228e
+byte	BOLD	12	false	false	left	Wj	60	40	180	60	15	dfc0f07d
+byte	BOLD	12	false	false	center	0	60	40	180	60	7	a7e9ad6c
+byte	BOLD	12	false	false	center	255	60	40	180	60	21	a1e50dd1
+byte	BOLD	12	false	false	center	N: 4096	60	40	180	60	42	876ca232
+byte	BOLD	12	false	false	center	Mean: 127.500	60	40	180	60	82	4ac7e638
+byte	BOLD	12	false	false	center	StdDev: 73.901	60	40	180	60	84	502e8acb
+byte	BOLD	12	false	false	center	Mode: 0 (16)	60	40	180	60	69	8c603458
+byte	BOLD	12	false	false	center	Intensity (weighted)	60	40	180	60	111	816e20ce
+byte	BOLD	12	false	false	center	Bin Width: 1	60	40	180	60	67	9857c88a
+byte	BOLD	12	false	false	center	AVWAWA	60	40	180	60	56	213ef5a6
+byte	BOLD	12	false	false	center	illumination	60	40	180	60	65	74aae441
+byte	BOLD	12	false	false	center	1.0	60	40	180	60	17	0426d10b
+byte	BOLD	12	false	false	center	-12.5	60	40	180	60	28	3451958d
+byte	BOLD	12	false	false	center	255.0 µm	60	40	180	60	52	2c89e52e
+byte	BOLD	12	false	false	center	g	60	40	180	60	7	07d6a4c4
+byte	BOLD	12	false	false	center	 	60	40	180	60	3	36f1228e
+byte	BOLD	12	false	false	center	Wj	60	40	180	60	15	f034606b
+byte	BOLD	12	false	false	right	0	60	40	180	60	7	e1e398f6
+byte	BOLD	12	false	false	right	255	60	40	180	60	21	3fa14e9f
+byte	BOLD	12	false	false	right	N: 4096	60	40	180	60	42	2ee4c6fb
+byte	BOLD	12	false	false	right	Mean: 127.500	60	40	180	60	82	5d59a763
+byte	BOLD	12	false	false	right	StdDev: 73.901	60	40	180	60	84	dd25a757
+byte	BOLD	12	false	false	right	Mode: 0 (16)	60	40	180	60	69	d624965f
+byte	BOLD	12	false	false	right	Intensity (weighted)	60	40	180	60	111	3245d27a
+byte	BOLD	12	false	false	right	Bin Width: 1	60	40	180	60	67	fc275d6a
+byte	BOLD	12	false	false	right	AVWAWA	60	40	180	60	56	d086216f
+byte	BOLD	12	false	false	right	illumination	60	40	180	60	65	74a8f92f
+byte	BOLD	12	false	false	right	1.0	60	40	180	60	17	a5098991
+byte	BOLD	12	false	false	right	-12.5	60	40	180	60	28	36818fee
+byte	BOLD	12	false	false	right	255.0 µm	60	40	180	60	52	1379f28b
+byte	BOLD	12	false	false	right	g	60	40	180	60	7	220f509a
+byte	BOLD	12	false	false	right	 	60	40	180	60	3	36f1228e
+byte	BOLD	12	false	false	right	Wj	60	40	180	60	15	9f6895a6
+color	BOLD	12	false	false	left	0	60	40	180	60	7	aad0a592
+color	BOLD	12	false	false	left	255	60	40	180	60	21	0dc2f929
+color	BOLD	12	false	false	left	N: 4096	60	40	180	60	42	950cabb6
+color	BOLD	12	false	false	left	Mean: 127.500	60	40	180	60	82	138e7e55
+color	BOLD	12	false	false	left	StdDev: 73.901	60	40	180	60	84	027f67f9
+color	BOLD	12	false	false	left	Mode: 0 (16)	60	40	180	60	69	b1bccdc5
+color	BOLD	12	false	false	left	Intensity (weighted)	60	40	180	60	111	51ac0f9f
+color	BOLD	12	false	false	left	Bin Width: 1	60	40	180	60	67	15f2ec34
+color	BOLD	12	false	false	left	AVWAWA	60	40	180	60	56	bc408489
+color	BOLD	12	false	false	left	illumination	60	40	180	60	65	b56b7a41
+color	BOLD	12	false	false	left	1.0	60	40	180	60	17	e02c12d8
+color	BOLD	12	false	false	left	-12.5	60	40	180	60	28	d33da97a
+color	BOLD	12	false	false	left	255.0 µm	60	40	180	60	52	0ce4b963
+color	BOLD	12	false	false	left	g	60	40	180	60	7	45217607
+color	BOLD	12	false	false	left	 	60	40	180	60	3	6c95aa08
+color	BOLD	12	false	false	left	Wj	60	40	180	60	15	50fb3b97
+color	BOLD	12	false	false	center	0	60	40	180	60	7	00a20520
+color	BOLD	12	false	false	center	255	60	40	180	60	21	821e2577
+color	BOLD	12	false	false	center	N: 4096	60	40	180	60	42	88e85504
+color	BOLD	12	false	false	center	Mean: 127.500	60	40	180	60	82	9c2b0a28
+color	BOLD	12	false	false	center	StdDev: 73.901	60	40	180	60	84	1d31f438
+color	BOLD	12	false	false	center	Mode: 0 (16)	60	40	180	60	69	b1ba141f
+color	BOLD	12	false	false	center	Intensity (weighted)	60	40	180	60	111	d554aa6e
+color	BOLD	12	false	false	center	Bin Width: 1	60	40	180	60	67	132ea03f
+color	BOLD	12	false	false	center	AVWAWA	60	40	180	60	56	9fd3e621
+color	BOLD	12	false	false	center	illumination	60	40	180	60	65	3cff3bac
+color	BOLD	12	false	false	center	1.0	60	40	180	60	17	fd6a22d7
+color	BOLD	12	false	false	center	-12.5	60	40	180	60	28	77d816cf
+color	BOLD	12	false	false	center	255.0 µm	60	40	180	60	52	4b6a1938
+color	BOLD	12	false	false	center	g	60	40	180	60	7	fbd9cbe2
+color	BOLD	12	false	false	center	 	60	40	180	60	3	6c95aa08
+color	BOLD	12	false	false	center	Wj	60	40	180	60	15	2b1e2bdf
+color	BOLD	12	false	false	right	0	60	40	180	60	7	ffae6f9e
+color	BOLD	12	false	false	right	255	60	40	180	60	21	cb7d48aa
+color	BOLD	12	false	false	right	N: 4096	60	40	180	60	42	0a69b380
+color	BOLD	12	false	false	right	Mean: 127.500	60	40	180	60	82	a649353d
+color	BOLD	12	false	false	right	StdDev: 73.901	60	40	180	60	84	9fdd2e86
+color	BOLD	12	false	false	right	Mode: 0 (16)	60	40	180	60	69	7a28a7da
+color	BOLD	12	false	false	right	Intensity (weighted)	60	40	180	60	111	56554f1f
+color	BOLD	12	false	false	right	Bin Width: 1	60	40	180	60	67	a0923e4e
+color	BOLD	12	false	false	right	AVWAWA	60	40	180	60	56	fd6648c3
+color	BOLD	12	false	false	right	illumination	60	40	180	60	65	e7e24a6d
+color	BOLD	12	false	false	right	1.0	60	40	180	60	17	48515112
+color	BOLD	12	false	false	right	-12.5	60	40	180	60	28	7d064706
+color	BOLD	12	false	false	right	255.0 µm	60	40	180	60	52	d7891f86
+color	BOLD	12	false	false	right	g	60	40	180	60	7	941b6a76
+color	BOLD	12	false	false	right	 	60	40	180	60	3	6c95aa08
+color	BOLD	12	false	false	right	Wj	60	40	180	60	15	aea81495
+byte	BOLD	12	true	true	left	0	60	40	180	60	8	84fe58b6
+byte	BOLD	12	true	true	left	255	60	40	180	60	22	5aac597b
+byte	BOLD	12	true	true	left	N: 4096	60	40	180	60	43	8770f725
+byte	BOLD	12	true	true	left	Mean: 127.500	60	40	180	60	83	04d1e7fb
+byte	BOLD	12	true	true	left	StdDev: 73.901	60	40	180	60	84	d46f83ad
+byte	BOLD	12	true	true	left	Mode: 0 (16)	60	40	180	60	70	4c2c636b
+byte	BOLD	12	true	true	left	Intensity (weighted)	60	40	180	60	112	7ab00b74
+byte	BOLD	12	true	true	left	Bin Width: 1	60	40	180	60	67	377e1531
+byte	BOLD	12	true	true	left	AVWAWA	60	40	180	60	57	41f7467f
+byte	BOLD	12	true	true	left	illumination	60	40	180	60	65	72f12a92
+byte	BOLD	12	true	true	left	1.0	60	40	180	60	18	9f6f88d5
+byte	BOLD	12	true	true	left	-12.5	60	40	180	60	29	a172f373
+byte	BOLD	12	true	true	left	255.0 µm	60	40	180	60	53	2d7e0164
+byte	BOLD	12	true	true	left	g	60	40	180	60	7	3e2d2c6a
+byte	BOLD	12	true	true	left	 	60	40	180	60	3	36f1228e
+byte	BOLD	12	true	true	left	Wj	60	40	180	60	16	616dc07f
+byte	BOLD	12	true	true	center	0	60	40	180	60	8	affc651c
+byte	BOLD	12	true	true	center	255	60	40	180	60	22	7234918d
+byte	BOLD	12	true	true	center	N: 4096	60	40	180	60	43	9cef719e
+byte	BOLD	12	true	true	center	Mean: 127.500	60	40	180	60	83	e87f8e81
+byte	BOLD	12	true	true	center	StdDev: 73.901	60	40	180	60	84	ee702a2e
+byte	BOLD	12	true	true	center	Mode: 0 (16)	60	40	180	60	70	7805c4c2
+byte	BOLD	12	true	true	center	Intensity (weighted)	60	40	180	60	112	0d6ecd1a
+byte	BOLD	12	true	true	center	Bin Width: 1	60	40	180	60	67	3cb5abc7
+byte	BOLD	12	true	true	center	AVWAWA	60	40	180	60	57	7cd5d1fc
+byte	BOLD	12	true	true	center	illumination	60	40	180	60	65	20168d04
+byte	BOLD	12	true	true	center	1.0	60	40	180	60	18	0da8079a
+byte	BOLD	12	true	true	center	-12.5	60	40	180	60	29	af9c8dd3
+byte	BOLD	12	true	true	center	255.0 µm	60	40	180	60	53	6bfdeaa6
+byte	BOLD	12	true	true	center	g	60	40	180	60	7	65a67d51
+byte	BOLD	12	true	true	center	 	60	40	180	60	3	36f1228e
+byte	BOLD	12	true	true	center	Wj	60	40	180	60	16	76e3b3bb
+byte	BOLD	12	true	true	right	0	60	40	180	60	8	7d34a6f6
+byte	BOLD	12	true	true	right	255	60	40	180	60	22	de95d993
+byte	BOLD	12	true	true	right	N: 4096	60	40	180	60	43	fc2ff018
+byte	BOLD	12	true	true	right	Mean: 127.500	60	40	180	60	83	c66c2497
+byte	BOLD	12	true	true	right	StdDev: 73.901	60	40	180	60	84	dd25a757
+byte	BOLD	12	true	true	right	Mode: 0 (16)	60	40	180	60	70	d32adcc8
+byte	BOLD	12	true	true	right	Intensity (weighted)	60	40	180	60	112	99df32b0
+byte	BOLD	12	true	true	right	Bin Width: 1	60	40	180	60	67	fc275d6a
+byte	BOLD	12	true	true	right	AVWAWA	60	40	180	60	57	89608a8c
+byte	BOLD	12	true	true	right	illumination	60	40	180	60	65	74a8f92f
+byte	BOLD	12	true	true	right	1.0	60	40	180	60	18	4840cd77
+byte	BOLD	12	true	true	right	-12.5	60	40	180	60	29	9c0d790e
+byte	BOLD	12	true	true	right	255.0 µm	60	40	180	60	53	4bacdca5
+byte	BOLD	12	true	true	right	g	60	40	180	60	7	09c70280
+byte	BOLD	12	true	true	right	 	60	40	180	60	3	36f1228e
+byte	BOLD	12	true	true	right	Wj	60	40	180	60	16	dab87279
+color	BOLD	12	true	true	left	0	60	40	180	60	8	5ca09201
+color	BOLD	12	true	true	left	255	60	40	180	60	22	fe0f9f07
+color	BOLD	12	true	true	left	N: 4096	60	40	180	60	43	c7f9ead9
+color	BOLD	12	true	true	left	Mean: 127.500	60	40	180	60	83	ab723ed1
+color	BOLD	12	true	true	left	StdDev: 73.901	60	40	180	60	84	a9815dfb
+color	BOLD	12	true	true	left	Mode: 0 (16)	60	40	180	60	70	725adc5e
+color	BOLD	12	true	true	left	Intensity (weighted)	60	40	180	60	112	a1869128
+color	BOLD	12	true	true	left	Bin Width: 1	60	40	180	60	67	458ce141
+color	BOLD	12	true	true	left	AVWAWA	60	40	180	60	57	7ab3f839
+color	BOLD	12	true	true	left	illumination	60	40	180	60	65	64ade616
+color	BOLD	12	true	true	left	1.0	60	40	180	60	18	5c079351
+color	BOLD	12	true	true	left	-12.5	60	40	180	60	29	e535bf6c
+color	BOLD	12	true	true	left	255.0 µm	60	40	180	60	53	80f9f30a
+color	BOLD	12	true	true	left	g	60	40	180	60	7	7c05f1b3
+color	BOLD	12	true	true	left	 	60	40	180	60	3	6c95aa08
+color	BOLD	12	true	true	left	Wj	60	40	180	60	16	1385b66a
+color	BOLD	12	true	true	center	0	60	40	180	60	8	04f76265
+color	BOLD	12	true	true	center	255	60	40	180	60	22	8e70fc80
+color	BOLD	12	true	true	center	N: 4096	60	40	180	60	43	eb1298ae
+color	BOLD	12	true	true	center	Mean: 127.500	60	40	180	60	83	8b1203d7
+color	BOLD	12	true	true	center	StdDev: 73.901	60	40	180	60	84	8c68adb6
+color	BOLD	12	true	true	center	Mode: 0 (16)	60	40	180	60	70	e64974e8
+color	BOLD	12	true	true	center	Intensity (weighted)	60	40	180	60	112	27405d4f
+color	BOLD	12	true	true	center	Bin Width: 1	60	40	180	60	67	9e639242
+color	BOLD	12	true	true	center	AVWAWA	60	40	180	60	57	f033d3a5
+color	BOLD	12	true	true	center	illumination	60	40	180	60	65	3155a3e5
+color	BOLD	12	true	true	center	1.0	60	40	180	60	18	fdeb1e1a
+color	BOLD	12	true	true	center	-12.5	60	40	180	60	29	460f2dd7
+color	BOLD	12	true	true	center	255.0 µm	60	40	180	60	53	0eebb217
+color	BOLD	12	true	true	center	g	60	40	180	60	7	4e9f3d1b
+color	BOLD	12	true	true	center	 	60	40	180	60	3	6c95aa08
+color	BOLD	12	true	true	center	Wj	60	40	180	60	16	826ac7e9
+color	BOLD	12	true	true	right	0	60	40	180	60	8	5a007102
+color	BOLD	12	true	true	right	255	60	40	180	60	22	39e2e2b6
+color	BOLD	12	true	true	right	N: 4096	60	40	180	60	43	63981e25
+color	BOLD	12	true	true	right	Mean: 127.500	60	40	180	60	83	c08abe3e
+color	BOLD	12	true	true	right	StdDev: 73.901	60	40	180	60	84	9fdd2e86
+color	BOLD	12	true	true	right	Mode: 0 (16)	60	40	180	60	70	ff83bf86
+color	BOLD	12	true	true	right	Intensity (weighted)	60	40	180	60	112	beef50ee
+color	BOLD	12	true	true	right	Bin Width: 1	60	40	180	60	67	a0923e4e
+color	BOLD	12	true	true	right	AVWAWA	60	40	180	60	57	8ca2fe15
+color	BOLD	12	true	true	right	illumination	60	40	180	60	65	e7e24a6d
+color	BOLD	12	true	true	right	1.0	60	40	180	60	18	8fe6452a
+color	BOLD	12	true	true	right	-12.5	60	40	180	60	29	2ec0cc70
+color	BOLD	12	true	true	right	255.0 µm	60	40	180	60	53	db578c6c
+color	BOLD	12	true	true	right	g	60	40	180	60	7	c8be9846
+color	BOLD	12	true	true	right	 	60	40	180	60	3	6c95aa08
+color	BOLD	12	true	true	right	Wj	60	40	180	60	16	169d05fc
+byte	PLAIN	14	false	false	left	0	60	40	180	60	8	7f7d9ff8
+byte	PLAIN	14	false	false	left	255	60	40	180	60	24	1cce18e0
+byte	PLAIN	14	false	false	left	N: 4096	60	40	180	60	49	dc789a76
+byte	PLAIN	14	false	false	left	Mean: 127.500	60	40	180	60	95	c407d6c0
+byte	PLAIN	14	false	false	left	StdDev: 73.901	60	40	180	60	98	f293810d
+byte	PLAIN	14	false	false	left	Mode: 0 (16)	60	40	180	60	81	4c8bb150
+byte	PLAIN	14	false	false	left	Intensity (weighted)	60	40	180	60	122	3272590e
+byte	PLAIN	14	false	false	left	Bin Width: 1	60	40	180	60	76	b9cd0662
+byte	PLAIN	14	false	false	left	AVWAWA	60	40	180	60	62	ed5d08f2
+byte	PLAIN	14	false	false	left	illumination	60	40	180	60	70	a6af7773
+byte	PLAIN	14	false	false	left	1.0	60	40	180	60	20	7895a448
+byte	PLAIN	14	false	false	left	-12.5	60	40	180	60	33	79c9ec0f
+byte	PLAIN	14	false	false	left	255.0 µm	60	40	180	60	59	e14b6425
+byte	PLAIN	14	false	false	left	g	60	40	180	60	8	e966af4d
+byte	PLAIN	14	false	false	left	 	60	40	180	60	4	36f1228e
+byte	PLAIN	14	false	false	left	Wj	60	40	180	60	16	15a0d7b3
+byte	PLAIN	14	false	false	center	0	60	40	180	60	8	66637130
+byte	PLAIN	14	false	false	center	255	60	40	180	60	24	d1998cdc
+byte	PLAIN	14	false	false	center	N: 4096	60	40	180	60	49	54b14586
+byte	PLAIN	14	false	false	center	Mean: 127.500	60	40	180	60	95	0b14ec08
+byte	PLAIN	14	false	false	center	StdDev: 73.901	60	40	180	60	98	2fed82bf
+byte	PLAIN	14	false	false	center	Mode: 0 (16)	60	40	180	60	81	0fac582c
+byte	PLAIN	14	false	false	center	Intensity (weighted)	60	40	180	60	122	cd8c91f8
+byte	PLAIN	14	false	false	center	Bin Width: 1	60	40	180	60	76	10418d49
+byte	PLAIN	14	false	false	center	AVWAWA	60	40	180	60	62	7f57b74f
+byte	PLAIN	14	false	false	center	illumination	60	40	180	60	70	9b6ee8f3
+byte	PLAIN	14	false	false	center	1.0	60	40	180	60	20	4bf1184e
+byte	PLAIN	14	false	false	center	-12.5	60	40	180	60	33	0c3cac01
+byte	PLAIN	14	false	false	center	255.0 µm	60	40	180	60	59	60fff99c
+byte	PLAIN	14	false	false	center	g	60	40	180	60	8	01be044a
+byte	PLAIN	14	false	false	center	 	60	40	180	60	4	36f1228e
+byte	PLAIN	14	false	false	center	Wj	60	40	180	60	16	78a033a4
+byte	PLAIN	14	false	false	right	0	60	40	180	60	8	1fcfc4f6
+byte	PLAIN	14	false	false	right	255	60	40	180	60	24	ce2e2574
+byte	PLAIN	14	false	false	right	N: 4096	60	40	180	60	49	6ccc4685
+byte	PLAIN	14	false	false	right	Mean: 127.500	60	40	180	60	95	08697df3
+byte	PLAIN	14	false	false	right	StdDev: 73.901	60	40	180	60	98	44a35979
+byte	PLAIN	14	false	false	right	Mode: 0 (16)	60	40	180	60	81	fd291181
+byte	PLAIN	14	false	false	right	Intensity (weighted)	60	40	180	60	122	575b1167
+byte	PLAIN	14	false	false	right	Bin Width: 1	60	40	180	60	76	c3ba9a4a
+byte	PLAIN	14	false	false	right	AVWAWA	60	40	180	60	62	cfe5d397
+byte	PLAIN	14	false	false	right	illumination	60	40	180	60	70	974a3ab4
+byte	PLAIN	14	false	false	right	1.0	60	40	180	60	20	cfa50c1c
+byte	PLAIN	14	false	false	right	-12.5	60	40	180	60	33	079cec5e
+byte	PLAIN	14	false	false	right	255.0 µm	60	40	180	60	59	0c0fddbd
+byte	PLAIN	14	false	false	right	g	60	40	180	60	8	32ee2755
+byte	PLAIN	14	false	false	right	 	60	40	180	60	4	36f1228e
+byte	PLAIN	14	false	false	right	Wj	60	40	180	60	16	3d557d99
+color	PLAIN	14	false	false	left	0	60	40	180	60	8	0b33038a
+color	PLAIN	14	false	false	left	255	60	40	180	60	24	357961d0
+color	PLAIN	14	false	false	left	N: 4096	60	40	180	60	49	a7ab7357
+color	PLAIN	14	false	false	left	Mean: 127.500	60	40	180	60	95	1cdfb43f
+color	PLAIN	14	false	false	left	StdDev: 73.901	60	40	180	60	98	3db866cc
+color	PLAIN	14	false	false	left	Mode: 0 (16)	60	40	180	60	81	f69afb54
+color	PLAIN	14	false	false	left	Intensity (weighted)	60	40	180	60	122	43e70a0f
+color	PLAIN	14	false	false	left	Bin Width: 1	60	40	180	60	76	e7accef2
+color	PLAIN	14	false	false	left	AVWAWA	60	40	180	60	62	8ea71a6d
+color	PLAIN	14	false	false	left	illumination	60	40	180	60	70	63eab21c
+color	PLAIN	14	false	false	left	1.0	60	40	180	60	20	2557d33a
+color	PLAIN	14	false	false	left	-12.5	60	40	180	60	33	f532aace
+color	PLAIN	14	false	false	left	255.0 µm	60	40	180	60	59	7bee48f9
+color	PLAIN	14	false	false	left	g	60	40	180	60	8	5d3c51f1
+color	PLAIN	14	false	false	left	 	60	40	180	60	4	6c95aa08
+color	PLAIN	14	false	false	left	Wj	60	40	180	60	16	d872c1af
+color	PLAIN	14	false	false	center	0	60	40	180	60	8	949099f9
+color	PLAIN	14	false	false	center	255	60	40	180	60	24	8073a16b
+color	PLAIN	14	false	false	center	N: 4096	60	40	180	60	49	81516902
+color	PLAIN	14	false	false	center	Mean: 127.500	60	40	180	60	95	561993d4
+color	PLAIN	14	false	false	center	StdDev: 73.901	60	40	180	60	98	f09f875f
+color	PLAIN	14	false	false	center	Mode: 0 (16)	60	40	180	60	81	f52142d4
+color	PLAIN	14	false	false	center	Intensity (weighted)	60	40	180	60	122	23be62f3
+color	PLAIN	14	false	false	center	Bin Width: 1	60	40	180	60	76	05b1e971
+color	PLAIN	14	false	false	center	AVWAWA	60	40	180	60	62	8a455bb8
+color	PLAIN	14	false	false	center	illumination	60	40	180	60	70	c81ea6db
+color	PLAIN	14	false	false	center	1.0	60	40	180	60	20	c31e95f9
+color	PLAIN	14	false	false	center	-12.5	60	40	180	60	33	bbcb814d
+color	PLAIN	14	false	false	center	255.0 µm	60	40	180	60	59	c4da9d6d
+color	PLAIN	14	false	false	center	g	60	40	180	60	8	dc829f1c
+color	PLAIN	14	false	false	center	 	60	40	180	60	4	6c95aa08
+color	PLAIN	14	false	false	center	Wj	60	40	180	60	16	4dc00652
+color	PLAIN	14	false	false	right	0	60	40	180	60	8	f9294ab7
+color	PLAIN	14	false	false	right	255	60	40	180	60	24	ba33dc04
+color	PLAIN	14	false	false	right	N: 4096	60	40	180	60	49	3276de03
+color	PLAIN	14	false	false	right	Mean: 127.500	60	40	180	60	95	46af6580
+color	PLAIN	14	false	false	right	StdDev: 73.901	60	40	180	60	98	b23d5bb9
+color	PLAIN	14	false	false	right	Mode: 0 (16)	60	40	180	60	81	0c30b96e
+color	PLAIN	14	false	false	right	Intensity (weighted)	60	40	180	60	122	af9d7805
+color	PLAIN	14	false	false	right	Bin Width: 1	60	40	180	60	76	081770d1
+color	PLAIN	14	false	false	right	AVWAWA	60	40	180	60	62	ac6e6c1b
+color	PLAIN	14	false	false	right	illumination	60	40	180	60	70	5d2735fc
+color	PLAIN	14	false	false	right	1.0	60	40	180	60	20	00c551e5
+color	PLAIN	14	false	false	right	-12.5	60	40	180	60	33	9847ca31
+color	PLAIN	14	false	false	right	255.0 µm	60	40	180	60	59	a3f4017a
+color	PLAIN	14	false	false	right	g	60	40	180	60	8	f38f34ae
+color	PLAIN	14	false	false	right	 	60	40	180	60	4	6c95aa08
+color	PLAIN	14	false	false	right	Wj	60	40	180	60	16	481b0559
+byte	PLAIN	14	true	true	left	0	60	40	180	60	9	1e94639c
+byte	PLAIN	14	true	true	left	255	60	40	180	60	25	4dc2800c
+byte	PLAIN	14	true	true	left	N: 4096	60	40	180	60	50	214115e9
+byte	PLAIN	14	true	true	left	Mean: 127.500	60	40	180	60	96	85ed5ec0
+byte	PLAIN	14	true	true	left	StdDev: 73.901	60	40	180	60	98	2e016136
+byte	PLAIN	14	true	true	left	Mode: 0 (16)	60	40	180	60	82	dacf6cd8
+byte	PLAIN	14	true	true	left	Intensity (weighted)	60	40	180	60	123	4e1ce6d0
+byte	PLAIN	14	true	true	left	Bin Width: 1	60	40	180	60	76	0072c4df
+byte	PLAIN	14	true	true	left	AVWAWA	60	40	180	60	64	1f0d9f63
+byte	PLAIN	14	true	true	left	illumination	60	40	180	60	70	0c38be5e
+byte	PLAIN	14	true	true	left	1.0	60	40	180	60	21	ac710059
+byte	PLAIN	14	true	true	left	-12.5	60	40	180	60	34	9448c0c5
+byte	PLAIN	14	true	true	left	255.0 µm	60	40	180	60	60	31096257
+byte	PLAIN	14	true	true	left	g	60	40	180	60	8	3142bef6
+byte	PLAIN	14	true	true	left	 	60	40	180	60	4	36f1228e
+byte	PLAIN	14	true	true	left	Wj	60	40	180	60	17	f861465e
+byte	PLAIN	14	true	true	center	0	60	40	180	60	9	d5023479
+byte	PLAIN	14	true	true	center	255	60	40	180	60	25	68a29a5c
+byte	PLAIN	14	true	true	center	N: 4096	60	40	180	60	50	389231c0
+byte	PLAIN	14	true	true	center	Mean: 127.500	60	40	180	60	96	8fc6a447
+byte	PLAIN	14	true	true	center	StdDev: 73.901	60	40	180	60	98	2c0838b5
+byte	PLAIN	14	true	true	center	Mode: 0 (16)	60	40	180	60	82	a4c44d30
+byte	PLAIN	14	true	true	center	Intensity (weighted)	60	40	180	60	123	cd8c91f8
+byte	PLAIN	14	true	true	center	Bin Width: 1	60	40	180	60	76	a76f00a9
+byte	PLAIN	14	true	true	center	AVWAWA	60	40	180	60	64	2c159342
+byte	PLAIN	14	true	true	center	illumination	60	40	180	60	70	c909f1c0
+byte	PLAIN	14	true	true	center	1.0	60	40	180	60	21	0456dd6d
+byte	PLAIN	14	true	true	center	-12.5	60	40	180	60	34	c668c5d1
+byte	PLAIN	14	true	true	center	255.0 µm	60	40	180	60	60	4b254573
+byte	PLAIN	14	true	true	center	g	60	40	180	60	8	a7de5ccd
+byte	PLAIN	14	true	true	center	 	60	40	180	60	4	36f1228e
+byte	PLAIN	14	true	true	center	Wj	60	40	180	60	17	7365f1b7
+byte	PLAIN	14	true	true	right	0	60	40	180	60	9	f1b77e8a
+byte	PLAIN	14	true	true	right	255	60	40	180	60	25	9011f958
+byte	PLAIN	14	true	true	right	N: 4096	60	40	180	60	50	62769435
+byte	PLAIN	14	true	true	right	Mean: 127.500	60	40	180	60	96	8f5f2340
+byte	PLAIN	14	true	true	right	StdDev: 73.901	60	40	180	60	98	44a35979
+byte	PLAIN	14	true	true	right	Mode: 0 (16)	60	40	180	60	82	a26fc8ed
+byte	PLAIN	14	true	true	right	Intensity (weighted)	60	40	180	60	123	cf024e45
+byte	PLAIN	14	true	true	right	Bin Width: 1	60	40	180	60	76	c3ba9a4a
+byte	PLAIN	14	true	true	right	AVWAWA	60	40	180	60	64	e9a6379b
+byte	PLAIN	14	true	true	right	illumination	60	40	180	60	70	974a3ab4
+byte	PLAIN	14	true	true	right	1.0	60	40	180	60	21	31b4bac8
+byte	PLAIN	14	true	true	right	-12.5	60	40	180	60	34	c28be22c
+byte	PLAIN	14	true	true	right	255.0 µm	60	40	180	60	60	78927ff5
+byte	PLAIN	14	true	true	right	g	60	40	180	60	8	2cca9e9c
+byte	PLAIN	14	true	true	right	 	60	40	180	60	4	36f1228e
+byte	PLAIN	14	true	true	right	Wj	60	40	180	60	17	f874efe7
+color	PLAIN	14	true	true	left	0	60	40	180	60	9	187884fc
+color	PLAIN	14	true	true	left	255	60	40	180	60	25	46f3424c
+color	PLAIN	14	true	true	left	N: 4096	60	40	180	60	50	f1bdf43d
+color	PLAIN	14	true	true	left	Mean: 127.500	60	40	180	60	96	9023c8bb
+color	PLAIN	14	true	true	left	StdDev: 73.901	60	40	180	60	98	fe4de53b
+color	PLAIN	14	true	true	left	Mode: 0 (16)	60	40	180	60	82	f4dcf59d
+color	PLAIN	14	true	true	left	Intensity (weighted)	60	40	180	60	123	4647e35b
+color	PLAIN	14	true	true	left	Bin Width: 1	60	40	180	60	76	b7ddf6e0
+color	PLAIN	14	true	true	left	AVWAWA	60	40	180	60	64	5a38083b
+color	PLAIN	14	true	true	left	illumination	60	40	180	60	70	c6f7d6c6
+color	PLAIN	14	true	true	left	1.0	60	40	180	60	21	2509227d
+color	PLAIN	14	true	true	left	-12.5	60	40	180	60	34	eeed207b
+color	PLAIN	14	true	true	left	255.0 µm	60	40	180	60	60	de826783
+color	PLAIN	14	true	true	left	g	60	40	180	60	8	8a16e532
+color	PLAIN	14	true	true	left	 	60	40	180	60	4	6c95aa08
+color	PLAIN	14	true	true	left	Wj	60	40	180	60	17	e9ac995a
+color	PLAIN	14	true	true	center	0	60	40	180	60	9	e759a70a
+color	PLAIN	14	true	true	center	255	60	40	180	60	25	f7d4055a
+color	PLAIN	14	true	true	center	N: 4096	60	40	180	60	50	1c7c6b76
+color	PLAIN	14	true	true	center	Mean: 127.500	60	40	180	60	96	5a0a6a5e
+color	PLAIN	14	true	true	center	StdDev: 73.901	60	40	180	60	98	95f70cfc
+color	PLAIN	14	true	true	center	Mode: 0 (16)	60	40	180	60	82	3fbd48f2
+color	PLAIN	14	true	true	center	Intensity (weighted)	60	40	180	60	123	23be62f3
+color	PLAIN	14	true	true	center	Bin Width: 1	60	40	180	60	76	65db19ad
+color	PLAIN	14	true	true	center	AVWAWA	60	40	180	60	64	cc52a848
+color	PLAIN	14	true	true	center	illumination	60	40	180	60	70	5632a5ae
+color	PLAIN	14	true	true	center	1.0	60	40	180	60	21	25a2456d
+color	PLAIN	14	true	true	center	-12.5	60	40	180	60	34	60638a41
+color	PLAIN	14	true	true	center	255.0 µm	60	40	180	60	60	9c6be6f8
+color	PLAIN	14	true	true	center	g	60	40	180	60	8	3e6190d0
+color	PLAIN	14	true	true	center	 	60	40	180	60	4	6c95aa08
+color	PLAIN	14	true	true	center	Wj	60	40	180	60	17	866184fb
+color	PLAIN	14	true	true	right	0	60	40	180	60	9	f7517bd8
+color	PLAIN	14	true	true	right	255	60	40	180	60	25	fa93211c
+color	PLAIN	14	true	true	right	N: 4096	60	40	180	60	50	e1c11eea
+color	PLAIN	14	true	true	right	Mean: 127.500	60	40	180	60	96	2caf82f8
+color	PLAIN	14	true	true	right	StdDev: 73.901	60	40	180	60	98	b23d5bb9
+color	PLAIN	14	true	true	right	Mode: 0 (16)	60	40	180	60	82	6f3fa81c
+color	PLAIN	14	true	true	right	Intensity (weighted)	60	40	180	60	123	6add304c
+color	PLAIN	14	true	true	right	Bin Width: 1	60	40	180	60	76	081770d1
+color	PLAIN	14	true	true	right	AVWAWA	60	40	180	60	64	ebf51fdc
+color	PLAIN	14	true	true	right	illumination	60	40	180	60	70	5d2735fc
+color	PLAIN	14	true	true	right	1.0	60	40	180	60	21	ae081aa5
+color	PLAIN	14	true	true	right	-12.5	60	40	180	60	34	4c2734e3
+color	PLAIN	14	true	true	right	255.0 µm	60	40	180	60	60	0890d4dd
+color	PLAIN	14	true	true	right	g	60	40	180	60	8	1e3e1dfe
+color	PLAIN	14	true	true	right	 	60	40	180	60	4	6c95aa08
+color	PLAIN	14	true	true	right	Wj	60	40	180	60	17	22c3414a
+byte	BOLD	14	false	false	left	0	60	40	180	60	8	48a5594d
+byte	BOLD	14	false	false	left	255	60	40	180	60	24	873fc5b6
+byte	BOLD	14	false	false	left	N: 4096	60	40	180	60	50	ce74ef0e
+byte	BOLD	14	false	false	left	Mean: 127.500	60	40	180	60	99	05223a81
+byte	BOLD	14	false	false	left	StdDev: 73.901	60	40	180	60	103	c67f2354
+byte	BOLD	14	false	false	left	Mode: 0 (16)	60	40	180	60	86	cbc868d2
+byte	BOLD	14	false	false	left	Intensity (weighted)	60	40	180	60	139	e9d24d8c
+byte	BOLD	14	false	false	left	Bin Width: 1	60	40	180	60	83	621af56c
+byte	BOLD	14	false	false	left	AVWAWA	60	40	180	60	62	842d7b4c
+byte	BOLD	14	false	false	left	illumination	60	40	180	60	81	9d90e899
+byte	BOLD	14	false	false	left	1.0	60	40	180	60	20	53b7fa34
+byte	BOLD	14	false	false	left	-12.5	60	40	180	60	33	27f6fcb9
+byte	BOLD	14	false	false	left	255.0 µm	60	40	180	60	60	3522ab79
+byte	BOLD	14	false	false	left	g	60	40	180	60	9	b2fec077
+byte	BOLD	14	false	false	left	 	60	40	180	60	4	36f1228e
+byte	BOLD	14	false	false	left	Wj	60	40	180	60	17	b4f4fc1f
+byte	BOLD	14	false	false	center	0	60	40	180	60	8	b7ddd44d
+byte	BOLD	14	false	false	center	255	60	40	180	60	24	474b0a98
+byte	BOLD	14	false	false	center	N: 4096	60	40	180	60	50	fc93a3a0
+byte	BOLD	14	false	false	center	Mean: 127.500	60	40	180	60	99	abac1f6a
+byte	BOLD	14	false	false	center	StdDev: 73.901	60	40	180	60	103	242c6947
+byte	BOLD	14	false	false	center	Mode: 0 (16)	60	40	180	60	86	38a27eb9
+byte	BOLD	14	false	false	center	Intensity (weighted)	60	40	180	60	139	604c8f39
+byte	BOLD	14	false	false	center	Bin Width: 1	60	40	180	60	83	90d803b4
+byte	BOLD	14	false	false	center	AVWAWA	60	40	180	60	62	fa03e1eb
+byte	BOLD	14	false	false	center	illumination	60	40	180	60	81	c3539cac
+byte	BOLD	14	false	false	center	1.0	60	40	180	60	20	54292786
+byte	BOLD	14	false	false	center	-12.5	60	40	180	60	33	9c20aadf
+byte	BOLD	14	false	false	center	255.0 µm	60	40	180	60	60	79bdf9d8
+byte	BOLD	14	false	false	center	g	60	40	180	60	9	16fc3a58
+byte	BOLD	14	false	false	center	 	60	40	180	60	4	36f1228e
+byte	BOLD	14	false	false	center	Wj	60	40	180	60	17	5608bd9b
+byte	BOLD	14	false	false	right	0	60	40	180	60	8	f34fd131
+byte	BOLD	14	false	false	right	255	60	40	180	60	24	ba3c0f92
+byte	BOLD	14	false	false	right	N: 4096	60	40	180	60	50	e878db3a
+byte	BOLD	14	false	false	right	Mean: 127.500	60	40	180	60	99	39d3377f
+byte	BOLD	14	false	false	right	StdDev: 73.901	60	40	180	60	103	e246291b
+byte	BOLD	14	false	false	right	Mode: 0 (16)	60	40	180	60	86	13333ae1
+byte	BOLD	14	false	false	right	Intensity (weighted)	60	40	180	60	139	3d6b139c
+byte	BOLD	14	false	false	right	Bin Width: 1	60	40	180	60	83	05a82d02
+byte	BOLD	14	false	false	right	AVWAWA	60	40	180	60	62	83e83488
+byte	BOLD	14	false	false	right	illumination	60	40	180	60	81	c9aa81a8
+byte	BOLD	14	false	false	right	1.0	60	40	180	60	20	3c140d67
+byte	BOLD	14	false	false	right	-12.5	60	40	180	60	33	fa415319
+byte	BOLD	14	false	false	right	255.0 µm	60	40	180	60	60	611e76c6
+byte	BOLD	14	false	false	right	g	60	40	180	60	9	bd3963fa
+byte	BOLD	14	false	false	right	 	60	40	180	60	4	36f1228e
+byte	BOLD	14	false	false	right	Wj	60	40	180	60	17	45a99913
+color	BOLD	14	false	false	left	0	60	40	180	60	8	e75c2491
+color	BOLD	14	false	false	left	255	60	40	180	60	24	4b71190b
+color	BOLD	14	false	false	left	N: 4096	60	40	180	60	50	55b13dc5
+color	BOLD	14	false	false	left	Mean: 127.500	60	40	180	60	99	1244e266
+color	BOLD	14	false	false	left	StdDev: 73.901	60	40	180	60	103	43aecd54
+color	BOLD	14	false	false	left	Mode: 0 (16)	60	40	180	60	86	33f41372
+color	BOLD	14	false	false	left	Intensity (weighted)	60	40	180	60	139	949d545a
+color	BOLD	14	false	false	left	Bin Width: 1	60	40	180	60	83	b15b8c15
+color	BOLD	14	false	false	left	AVWAWA	60	40	180	60	62	da99d4c6
+color	BOLD	14	false	false	left	illumination	60	40	180	60	81	edaa59bf
+color	BOLD	14	false	false	left	1.0	60	40	180	60	20	07d2783c
+color	BOLD	14	false	false	left	-12.5	60	40	180	60	33	edf1af1d
+color	BOLD	14	false	false	left	255.0 µm	60	40	180	60	60	0409fa5b
+color	BOLD	14	false	false	left	g	60	40	180	60	9	bd886709
+color	BOLD	14	false	false	left	 	60	40	180	60	4	6c95aa08
+color	BOLD	14	false	false	left	Wj	60	40	180	60	17	65149003
+color	BOLD	14	false	false	center	0	60	40	180	60	8	42e3d4ed
+color	BOLD	14	false	false	center	255	60	40	180	60	24	e6e9aeab
+color	BOLD	14	false	false	center	N: 4096	60	40	180	60	50	695e46f9
+color	BOLD	14	false	false	center	Mean: 127.500	60	40	180	60	99	4c08de31
+color	BOLD	14	false	false	center	StdDev: 73.901	60	40	180	60	103	aea9c0e3
+color	BOLD	14	false	false	center	Mode: 0 (16)	60	40	180	60	86	e25bf85b
+color	BOLD	14	false	false	center	Intensity (weighted)	60	40	180	60	139	9ba84914
+color	BOLD	14	false	false	center	Bin Width: 1	60	40	180	60	83	b48e434d
+color	BOLD	14	false	false	center	AVWAWA	60	40	180	60	62	7e166b4d
+color	BOLD	14	false	false	center	illumination	60	40	180	60	81	062b7638
+color	BOLD	14	false	false	center	1.0	60	40	180	60	20	b74f047f
+color	BOLD	14	false	false	center	-12.5	60	40	180	60	33	001233ac
+color	BOLD	14	false	false	center	255.0 µm	60	40	180	60	60	f5ff106c
+color	BOLD	14	false	false	center	g	60	40	180	60	9	cc06f420
+color	BOLD	14	false	false	center	 	60	40	180	60	4	6c95aa08
+color	BOLD	14	false	false	center	Wj	60	40	180	60	17	9c538cd1
+color	BOLD	14	false	false	right	0	60	40	180	60	8	143919fb
+color	BOLD	14	false	false	right	255	60	40	180	60	24	1f0f13b6
+color	BOLD	14	false	false	right	N: 4096	60	40	180	60	50	d11268f7
+color	BOLD	14	false	false	right	Mean: 127.500	60	40	180	60	99	b68405dd
+color	BOLD	14	false	false	right	StdDev: 73.901	60	40	180	60	103	c13459ea
+color	BOLD	14	false	false	right	Mode: 0 (16)	60	40	180	60	86	4afa340d
+color	BOLD	14	false	false	right	Intensity (weighted)	60	40	180	60	139	180eaa16
+color	BOLD	14	false	false	right	Bin Width: 1	60	40	180	60	83	d86b8a2f
+color	BOLD	14	false	false	right	AVWAWA	60	40	180	60	62	3dd8ef3e
+color	BOLD	14	false	false	right	illumination	60	40	180	60	81	977022e0
+color	BOLD	14	false	false	right	1.0	60	40	180	60	20	031a28a8
+color	BOLD	14	false	false	right	-12.5	60	40	180	60	33	73b00f92
+color	BOLD	14	false	false	right	255.0 µm	60	40	180	60	60	edbd4b81
+color	BOLD	14	false	false	right	g	60	40	180	60	9	bb39bcbf
+color	BOLD	14	false	false	right	 	60	40	180	60	4	6c95aa08
+color	BOLD	14	false	false	right	Wj	60	40	180	60	17	5441772e
+byte	BOLD	14	true	true	left	0	60	40	180	60	9	d85abc80
+byte	BOLD	14	true	true	left	255	60	40	180	60	25	b981a4a3
+byte	BOLD	14	true	true	left	N: 4096	60	40	180	60	51	c38bf7f3
+byte	BOLD	14	true	true	left	Mean: 127.500	60	40	180	60	100	62b23034
+byte	BOLD	14	true	true	left	StdDev: 73.901	60	40	180	60	103	a7ac35f2
+byte	BOLD	14	true	true	left	Mode: 0 (16)	60	40	180	60	87	0678d7a5
+byte	BOLD	14	true	true	left	Intensity (weighted)	60	40	180	60	140	9fd80ac2
+byte	BOLD	14	true	true	left	Bin Width: 1	60	40	180	60	83	2e3fa795
+byte	BOLD	14	true	true	left	AVWAWA	60	40	180	60	63	d3d60eb3
+byte	BOLD	14	true	true	left	illumination	60	40	180	60	81	901081ae
+byte	BOLD	14	true	true	left	1.0	60	40	180	60	21	2fc2925b
+byte	BOLD	14	true	true	left	-12.5	60	40	180	60	34	e2eed3e8
+byte	BOLD	14	true	true	left	255.0 µm	60	40	180	60	61	e8204ce7
+byte	BOLD	14	true	true	left	g	60	40	180	60	9	d9d9abaa
+byte	BOLD	14	true	true	left	 	60	40	180	60	4	36f1228e
+byte	BOLD	14	true	true	left	Wj	60	40	180	60	17	7c63f002
+byte	BOLD	14	true	true	center	0	60	40	180	60	9	eb16fe73
+byte	BOLD	14	true	true	center	255	60	40	180	60	25	91a63881
+byte	BOLD	14	true	true	center	N: 4096	60	40	180	60	51	ed485229
+byte	BOLD	14	true	true	center	Mean: 127.500	60	40	180	60	100	46f93e56
+byte	BOLD	14	true	true	center	StdDev: 73.901	60	40	180	60	103	1b065778
+byte	BOLD	14	true	true	center	Mode: 0 (16)	60	40	180	60	87	ab9e99f4
+byte	BOLD	14	true	true	center	Intensity (weighted)	60	40	180	60	140	ca9edbf6
+byte	BOLD	14	true	true	center	Bin Width: 1	60	40	180	60	83	9e3efc64
+byte	BOLD	14	true	true	center	AVWAWA	60	40	180	60	63	a052ebe2
+byte	BOLD	14	true	true	center	illumination	60	40	180	60	81	4cee5c35
+byte	BOLD	14	true	true	center	1.0	60	40	180	60	21	d0cf6cf1
+byte	BOLD	14	true	true	center	-12.5	60	40	180	60	34	af7cf0cf
+byte	BOLD	14	true	true	center	255.0 µm	60	40	180	60	61	5466b2be
+byte	BOLD	14	true	true	center	g	60	40	180	60	9	e30b53fe
+byte	BOLD	14	true	true	center	 	60	40	180	60	4	36f1228e
+byte	BOLD	14	true	true	center	Wj	60	40	180	60	17	4eb5fc52
+byte	BOLD	14	true	true	right	0	60	40	180	60	9	482fcf1b
+byte	BOLD	14	true	true	right	255	60	40	180	60	25	488c0e71
+byte	BOLD	14	true	true	right	N: 4096	60	40	180	60	51	35b42697
+byte	BOLD	14	true	true	right	Mean: 127.500	60	40	180	60	100	dd901a22
+byte	BOLD	14	true	true	right	StdDev: 73.901	60	40	180	60	103	e246291b
+byte	BOLD	14	true	true	right	Mode: 0 (16)	60	40	180	60	87	4e1aaad5
+byte	BOLD	14	true	true	right	Intensity (weighted)	60	40	180	60	140	94227904
+byte	BOLD	14	true	true	right	Bin Width: 1	60	40	180	60	83	05a82d02
+byte	BOLD	14	true	true	right	AVWAWA	60	40	180	60	63	3711d4ad
+byte	BOLD	14	true	true	right	illumination	60	40	180	60	81	c9aa81a8
+byte	BOLD	14	true	true	right	1.0	60	40	180	60	21	3e6ce8b8
+byte	BOLD	14	true	true	right	-12.5	60	40	180	60	34	fdb55745
+byte	BOLD	14	true	true	right	255.0 µm	60	40	180	60	61	d8a1666c
+byte	BOLD	14	true	true	right	g	60	40	180	60	9	06b02499
+byte	BOLD	14	true	true	right	 	60	40	180	60	4	36f1228e
+byte	BOLD	14	true	true	right	Wj	60	40	180	60	17	bfa8b4d8
+color	BOLD	14	true	true	left	0	60	40	180	60	9	7687c6ee
+color	BOLD	14	true	true	left	255	60	40	180	60	25	3523aa4c
+color	BOLD	14	true	true	left	N: 4096	60	40	180	60	51	a6dfa3f1
+color	BOLD	14	true	true	left	Mean: 127.500	60	40	180	60	100	9262fbb4
+color	BOLD	14	true	true	left	StdDev: 73.901	60	40	180	60	103	9ea855d8
+color	BOLD	14	true	true	left	Mode: 0 (16)	60	40	180	60	87	89e58d82
+color	BOLD	14	true	true	left	Intensity (weighted)	60	40	180	60	140	3d23065e
+color	BOLD	14	true	true	left	Bin Width: 1	60	40	180	60	83	7e2efa6c
+color	BOLD	14	true	true	left	AVWAWA	60	40	180	60	63	1da79b16
+color	BOLD	14	true	true	left	illumination	60	40	180	60	81	5f492b50
+color	BOLD	14	true	true	left	1.0	60	40	180	60	21	81886d5d
+color	BOLD	14	true	true	left	-12.5	60	40	180	60	34	85b42b14
+color	BOLD	14	true	true	left	255.0 µm	60	40	180	60	61	0e6b666f
+color	BOLD	14	true	true	left	g	60	40	180	60	9	4722d842
+color	BOLD	14	true	true	left	 	60	40	180	60	4	6c95aa08
+color	BOLD	14	true	true	left	Wj	60	40	180	60	17	3b43e4e6
+color	BOLD	14	true	true	center	0	60	40	180	60	9	56023ecf
+color	BOLD	14	true	true	center	255	60	40	180	60	25	eb2b2ef4
+color	BOLD	14	true	true	center	N: 4096	60	40	180	60	51	bd79886d
+color	BOLD	14	true	true	center	Mean: 127.500	60	40	180	60	100	c146d05e
+color	BOLD	14	true	true	center	StdDev: 73.901	60	40	180	60	103	7a99eb63
+color	BOLD	14	true	true	center	Mode: 0 (16)	60	40	180	60	87	653e3242
+color	BOLD	14	true	true	center	Intensity (weighted)	60	40	180	60	140	996dbf1e
+color	BOLD	14	true	true	center	Bin Width: 1	60	40	180	60	83	64667fdb
+color	BOLD	14	true	true	center	AVWAWA	60	40	180	60	63	8a2b772c
+color	BOLD	14	true	true	center	illumination	60	40	180	60	81	7e709c79
+color	BOLD	14	true	true	center	1.0	60	40	180	60	21	508267a9
+color	BOLD	14	true	true	center	-12.5	60	40	180	60	34	acaf4204
+color	BOLD	14	true	true	center	255.0 µm	60	40	180	60	61	d64bf1ab
+color	BOLD	14	true	true	center	g	60	40	180	60	9	3d569752
+color	BOLD	14	true	true	center	 	60	40	180	60	4	6c95aa08
+color	BOLD	14	true	true	center	Wj	60	40	180	60	17	aa6708fd
+color	BOLD	14	true	true	right	0	60	40	180	60	9	e3e1c1c6
+color	BOLD	14	true	true	right	255	60	40	180	60	25	b4562b45
+color	BOLD	14	true	true	right	N: 4096	60	40	180	60	51	f972f92e
+color	BOLD	14	true	true	right	Mean: 127.500	60	40	180	60	100	924ad4b5
+color	BOLD	14	true	true	right	StdDev: 73.901	60	40	180	60	103	c13459ea
+color	BOLD	14	true	true	right	Mode: 0 (16)	60	40	180	60	87	64c89267
+color	BOLD	14	true	true	right	Intensity (weighted)	60	40	180	60	140	b6d494ed
+color	BOLD	14	true	true	right	Bin Width: 1	60	40	180	60	83	d86b8a2f
+color	BOLD	14	true	true	right	AVWAWA	60	40	180	60	63	2d033df2
+color	BOLD	14	true	true	right	illumination	60	40	180	60	81	977022e0
+color	BOLD	14	true	true	right	1.0	60	40	180	60	21	79908658
+color	BOLD	14	true	true	right	-12.5	60	40	180	60	34	2cdf8d54
+color	BOLD	14	true	true	right	255.0 µm	60	40	180	60	61	338503ba
+color	BOLD	14	true	true	right	g	60	40	180	60	9	37914e23
+color	BOLD	14	true	true	right	 	60	40	180	60	4	6c95aa08
+color	BOLD	14	true	true	right	Wj	60	40	180	60	17	d30c39f8
+byte	PLAIN	18	false	false	left	0	60	40	180	60	10	2e7b20cf
+byte	PLAIN	18	false	false	left	255	60	40	180	60	30	e39be9c2
+byte	PLAIN	18	false	false	left	N: 4096	60	40	180	60	63	a4af14f2
+byte	PLAIN	18	false	false	left	Mean: 127.500	60	40	180	60	120	6acb54c5
+byte	PLAIN	18	false	false	left	StdDev: 73.901	60	40	180	60	124	a975bef6
+byte	PLAIN	18	false	false	left	Mode: 0 (16)	60	40	180	60	102	f9885170
+byte	PLAIN	18	false	false	left	Intensity (weighted)	60	40	180	60	155	43967403
+byte	PLAIN	18	false	false	left	Bin Width: 1	60	40	180	60	97	1d32e1a6
+byte	PLAIN	18	false	false	left	AVWAWA	60	40	180	60	78	739640ac
+byte	PLAIN	18	false	false	left	illumination	60	40	180	60	89	8c3baee6
+byte	PLAIN	18	false	false	left	1.0	60	40	180	60	25	ea1c455b
+byte	PLAIN	18	false	false	left	-12.5	60	40	180	60	41	a65973d8
+byte	PLAIN	18	false	false	left	255.0 µm	60	40	180	60	74	4ce8632c
+byte	PLAIN	18	false	false	left	g	60	40	180	60	10	d72d9b78
+byte	PLAIN	18	false	false	left	 	60	40	180	60	5	36f1228e
+byte	PLAIN	18	false	false	left	Wj	60	40	180	60	21	d8f1ba99
+byte	PLAIN	18	false	false	center	0	60	40	180	60	10	7d6fc234
+byte	PLAIN	18	false	false	center	255	60	40	180	60	30	98dd558c
+byte	PLAIN	18	false	false	center	N: 4096	60	40	180	60	63	c6109fbe
+byte	PLAIN	18	false	false	center	Mean: 127.500	60	40	180	60	120	51dd7c2a
+byte	PLAIN	18	false	false	center	StdDev: 73.901	60	40	180	60	124	ca91d144
+byte	PLAIN	18	false	false	center	Mode: 0 (16)	60	40	180	60	102	07b57918
+byte	PLAIN	18	false	false	center	Intensity (weighted)	60	40	180	60	155	14c13d33
+byte	PLAIN	18	false	false	center	Bin Width: 1	60	40	180	60	97	b8aab052
+byte	PLAIN	18	false	false	center	AVWAWA	60	40	180	60	78	de4d2241
+byte	PLAIN	18	false	false	center	illumination	60	40	180	60	89	ed9f62db
+byte	PLAIN	18	false	false	center	1.0	60	40	180	60	25	6057febf
+byte	PLAIN	18	false	false	center	-12.5	60	40	180	60	41	4cb5c084
+byte	PLAIN	18	false	false	center	255.0 µm	60	40	180	60	74	dccbc05e
+byte	PLAIN	18	false	false	center	g	60	40	180	60	10	867fe23a
+byte	PLAIN	18	false	false	center	 	60	40	180	60	5	36f1228e
+byte	PLAIN	18	false	false	center	Wj	60	40	180	60	21	c482746e
+byte	PLAIN	18	false	false	right	0	60	40	180	60	10	6e284bdc
+byte	PLAIN	18	false	false	right	255	60	40	180	60	30	2c9e71cc
+byte	PLAIN	18	false	false	right	N: 4096	60	40	180	60	63	7f45ead1
+byte	PLAIN	18	false	false	right	Mean: 127.500	60	40	180	60	120	06a972a2
+byte	PLAIN	18	false	false	right	StdDev: 73.901	60	40	180	60	124	00c406b8
+byte	PLAIN	18	false	false	right	Mode: 0 (16)	60	40	180	60	102	e5ba7482
+byte	PLAIN	18	false	false	right	Intensity (weighted)	60	40	180	60	155	334a6bbc
+byte	PLAIN	18	false	false	right	Bin Width: 1	60	40	180	60	97	78b57eb7
+byte	PLAIN	18	false	false	right	AVWAWA	60	40	180	60	78	3f2c76ac
+byte	PLAIN	18	false	false	right	illumination	60	40	180	60	89	2a8c3808
+byte	PLAIN	18	false	false	right	1.0	60	40	180	60	25	d65e81a6
+byte	PLAIN	18	false	false	right	-12.5	60	40	180	60	41	39c3b426
+byte	PLAIN	18	false	false	right	255.0 µm	60	40	180	60	74	d5d964e8
+byte	PLAIN	18	false	false	right	g	60	40	180	60	10	9e56f207
+byte	PLAIN	18	false	false	right	 	60	40	180	60	5	36f1228e
+byte	PLAIN	18	false	false	right	Wj	60	40	180	60	21	ff683841
+color	PLAIN	18	false	false	left	0	60	40	180	60	10	6475225d
+color	PLAIN	18	false	false	left	255	60	40	180	60	30	a9332eec
+color	PLAIN	18	false	false	left	N: 4096	60	40	180	60	63	b1f16aed
+color	PLAIN	18	false	false	left	Mean: 127.500	60	40	180	60	120	00ce7185
+color	PLAIN	18	false	false	left	StdDev: 73.901	60	40	180	60	124	ec831945
+color	PLAIN	18	false	false	left	Mode: 0 (16)	60	40	180	60	102	a05601a6
+color	PLAIN	18	false	false	left	Intensity (weighted)	60	40	180	60	155	33451b66
+color	PLAIN	18	false	false	left	Bin Width: 1	60	40	180	60	97	ed2e074d
+color	PLAIN	18	false	false	left	AVWAWA	60	40	180	60	78	dfad68ef
+color	PLAIN	18	false	false	left	illumination	60	40	180	60	89	14ffbe4c
+color	PLAIN	18	false	false	left	1.0	60	40	180	60	25	a944824a
+color	PLAIN	18	false	false	left	-12.5	60	40	180	60	41	00593007
+color	PLAIN	18	false	false	left	255.0 µm	60	40	180	60	74	a6575e20
+color	PLAIN	18	false	false	left	g	60	40	180	60	10	f5637369
+color	PLAIN	18	false	false	left	 	60	40	180	60	5	6c95aa08
+color	PLAIN	18	false	false	left	Wj	60	40	180	60	21	3d64285a
+color	PLAIN	18	false	false	center	0	60	40	180	60	10	6f304334
+color	PLAIN	18	false	false	center	255	60	40	180	60	30	42b7a5f6
+color	PLAIN	18	false	false	center	N: 4096	60	40	180	60	63	f4a9e24d
+color	PLAIN	18	false	false	center	Mean: 127.500	60	40	180	60	120	de284560
+color	PLAIN	18	false	false	center	StdDev: 73.901	60	40	180	60	124	c961a683
+color	PLAIN	18	false	false	center	Mode: 0 (16)	60	40	180	60	102	1a5dd805
+color	PLAIN	18	false	false	center	Intensity (weighted)	60	40	180	60	155	cfd0c3c9
+color	PLAIN	18	false	false	center	Bin Width: 1	60	40	180	60	97	0e158a9e
+color	PLAIN	18	false	false	center	AVWAWA	60	40	180	60	78	fbb5dd73
+color	PLAIN	18	false	false	center	illumination	60	40	180	60	89	9b633440
+color	PLAIN	18	false	false	center	1.0	60	40	180	60	25	c02d9d82
+color	PLAIN	18	false	false	center	-12.5	60	40	180	60	41	7b57eb84
+color	PLAIN	18	false	false	center	255.0 µm	60	40	180	60	74	0400b307
+color	PLAIN	18	false	false	center	g	60	40	180	60	10	a7e68588
+color	PLAIN	18	false	false	center	 	60	40	180	60	5	6c95aa08
+color	PLAIN	18	false	false	center	Wj	60	40	180	60	21	502502d0
+color	PLAIN	18	false	false	right	0	60	40	180	60	10	a3e13b47
+color	PLAIN	18	false	false	right	255	60	40	180	60	30	4b789be7
+color	PLAIN	18	false	false	right	N: 4096	60	40	180	60	63	f9e149ef
+color	PLAIN	18	false	false	right	Mean: 127.500	60	40	180	60	120	4f629c47
+color	PLAIN	18	false	false	right	StdDev: 73.901	60	40	180	60	124	45447ab5
+color	PLAIN	18	false	false	right	Mode: 0 (16)	60	40	180	60	102	f59b7f28
+color	PLAIN	18	false	false	right	Intensity (weighted)	60	40	180	60	155	540abfc7
+color	PLAIN	18	false	false	right	Bin Width: 1	60	40	180	60	97	f1aadfcc
+color	PLAIN	18	false	false	right	AVWAWA	60	40	180	60	78	d6ca8459
+color	PLAIN	18	false	false	right	illumination	60	40	180	60	89	6e25aaad
+color	PLAIN	18	false	false	right	1.0	60	40	180	60	25	e4bdcbe6
+color	PLAIN	18	false	false	right	-12.5	60	40	180	60	41	b422d302
+color	PLAIN	18	false	false	right	255.0 µm	60	40	180	60	74	d6f2a617
+color	PLAIN	18	false	false	right	g	60	40	180	60	10	5ab2b94c
+color	PLAIN	18	false	false	right	 	60	40	180	60	5	6c95aa08
+color	PLAIN	18	false	false	right	Wj	60	40	180	60	21	42a50af4
+byte	PLAIN	18	true	true	left	0	60	40	180	60	11	ee4ac87d
+byte	PLAIN	18	true	true	left	255	60	40	180	60	31	b0b33508
+byte	PLAIN	18	true	true	left	N: 4096	60	40	180	60	64	d568784f
+byte	PLAIN	18	true	true	left	Mean: 127.500	60	40	180	60	121	25d657b8
+byte	PLAIN	18	true	true	left	StdDev: 73.901	60	40	180	60	124	67774b3e
+byte	PLAIN	18	true	true	left	Mode: 0 (16)	60	40	180	60	103	83576fa7
+byte	PLAIN	18	true	true	left	Intensity (weighted)	60	40	180	60	156	d9f08992
+byte	PLAIN	18	true	true	left	Bin Width: 1	60	40	180	60	97	5efd437d
+byte	PLAIN	18	true	true	left	AVWAWA	60	40	180	60	80	74be443b
+byte	PLAIN	18	true	true	left	illumination	60	40	180	60	89	4b90842b
+byte	PLAIN	18	true	true	left	1.0	60	40	180	60	26	c74d705b
+byte	PLAIN	18	true	true	left	-12.5	60	40	180	60	42	63a8d131
+byte	PLAIN	18	true	true	left	255.0 µm	60	40	180	60	74	715f6290
+byte	PLAIN	18	true	true	left	g	60	40	180	60	10	4665571e
+byte	PLAIN	18	true	true	left	 	60	40	180	60	5	36f1228e
+byte	PLAIN	18	true	true	left	Wj	60	40	180	60	21	af84479a
+byte	PLAIN	18	true	true	center	0	60	40	180	60	11	59c470ab
+byte	PLAIN	18	true	true	center	255	60	40	180	60	31	6703a429
+byte	PLAIN	18	true	true	center	N: 4096	60	40	180	60	64	cdbea992
+byte	PLAIN	18	true	true	center	Mean: 127.500	60	40	180	60	121	2952a28d
+byte	PLAIN	18	true	true	center	StdDev: 73.901	60	40	180	60	124	ca91d144
+byte	PLAIN	18	true	true	center	Mode: 0 (16)	60	40	180	60	103	49f3b019
+byte	PLAIN	18	true	true	center	Intensity (weighted)	60	40	180	60	156	ad5f602e
+byte	PLAIN	18	true	true	center	Bin Width: 1	60	40	180	60	97	9809dcf3
+byte	PLAIN	18	true	true	center	AVWAWA	60	40	180	60	80	9ff79443
+byte	PLAIN	18	true	true	center	illumination	60	40	180	60	89	58f799c5
+byte	PLAIN	18	true	true	center	1.0	60	40	180	60	26	3ab2ef08
+byte	PLAIN	18	true	true	center	-12.5	60	40	180	60	42	441a4ff3
+byte	PLAIN	18	true	true	center	255.0 µm	60	40	180	60	74	c42b6469
+byte	PLAIN	18	true	true	center	g	60	40	180	60	10	1898a0b3
+byte	PLAIN	18	true	true	center	 	60	40	180	60	5	36f1228e
+byte	PLAIN	18	true	true	center	Wj	60	40	180	60	21	2475c9ec
+byte	PLAIN	18	true	true	right	0	60	40	180	60	11	e11279dd
+byte	PLAIN	18	true	true	right	255	60	40	180	60	31	218c6066
+byte	PLAIN	18	true	true	right	N: 4096	60	40	180	60	64	8f09963f
+byte	PLAIN	18	true	true	right	Mean: 127.500	60	40	180	60	121	f022c360
+byte	PLAIN	18	true	true	right	StdDev: 73.901	60	40	180	60	124	00c406b8
+byte	PLAIN	18	true	true	right	Mode: 0 (16)	60	40	180	60	103	4e73a77f
+byte	PLAIN	18	true	true	right	Intensity (weighted)	60	40	180	60	156	59fdf9a8
+byte	PLAIN	18	true	true	right	Bin Width: 1	60	40	180	60	97	78b57eb7
+byte	PLAIN	18	true	true	right	AVWAWA	60	40	180	60	80	82f80d98
+byte	PLAIN	18	true	true	right	illumination	60	40	180	60	89	2a8c3808
+byte	PLAIN	18	true	true	right	1.0	60	40	180	60	26	858c5cbc
+byte	PLAIN	18	true	true	right	-12.5	60	40	180	60	42	5e529c80
+byte	PLAIN	18	true	true	right	255.0 µm	60	40	180	60	74	d5d964e8
+byte	PLAIN	18	true	true	right	g	60	40	180	60	10	3f5a46a0
+byte	PLAIN	18	true	true	right	 	60	40	180	60	5	36f1228e
+byte	PLAIN	18	true	true	right	Wj	60	40	180	60	21	6d84f6c4
+color	PLAIN	18	true	true	left	0	60	40	180	60	11	11e7d108
+color	PLAIN	18	true	true	left	255	60	40	180	60	31	af00451e
+color	PLAIN	18	true	true	left	N: 4096	60	40	180	60	64	59548938
+color	PLAIN	18	true	true	left	Mean: 127.500	60	40	180	60	121	ed15b316
+color	PLAIN	18	true	true	left	StdDev: 73.901	60	40	180	60	124	0f2337f1
+color	PLAIN	18	true	true	left	Mode: 0 (16)	60	40	180	60	103	7e74bc47
+color	PLAIN	18	true	true	left	Intensity (weighted)	60	40	180	60	156	a1d3b0b8
+color	PLAIN	18	true	true	left	Bin Width: 1	60	40	180	60	97	110c73bb
+color	PLAIN	18	true	true	left	AVWAWA	60	40	180	60	80	87b27fdf
+color	PLAIN	18	true	true	left	illumination	60	40	180	60	89	9a019af2
+color	PLAIN	18	true	true	left	1.0	60	40	180	60	26	804c82f4
+color	PLAIN	18	true	true	left	-12.5	60	40	180	60	42	363dd9c0
+color	PLAIN	18	true	true	left	255.0 µm	60	40	180	60	74	f78dea04
+color	PLAIN	18	true	true	left	g	60	40	180	60	10	199b4c6f
+color	PLAIN	18	true	true	left	 	60	40	180	60	5	6c95aa08
+color	PLAIN	18	true	true	left	Wj	60	40	180	60	21	ef7ad03d
+color	PLAIN	18	true	true	center	0	60	40	180	60	11	e45cf441
+color	PLAIN	18	true	true	center	255	60	40	180	60	31	bcd1e13f
+color	PLAIN	18	true	true	center	N: 4096	60	40	180	60	64	6c4523f6
+color	PLAIN	18	true	true	center	Mean: 127.500	60	40	180	60	121	735709e6
+color	PLAIN	18	true	true	center	StdDev: 73.901	60	40	180	60	124	c961a683
+color	PLAIN	18	true	true	center	Mode: 0 (16)	60	40	180	60	103	057df2cb
+color	PLAIN	18	true	true	center	Intensity (weighted)	60	40	180	60	156	ed7c7944
+color	PLAIN	18	true	true	center	Bin Width: 1	60	40	180	60	97	d1bd860d
+color	PLAIN	18	true	true	center	AVWAWA	60	40	180	60	80	5ff6d221
+color	PLAIN	18	true	true	center	illumination	60	40	180	60	89	0fa67d18
+color	PLAIN	18	true	true	center	1.0	60	40	180	60	26	a7b66566
+color	PLAIN	18	true	true	center	-12.5	60	40	180	60	42	fd8b82de
+color	PLAIN	18	true	true	center	255.0 µm	60	40	180	60	74	ada53ca0
+color	PLAIN	18	true	true	center	g	60	40	180	60	10	657e0a6a
+color	PLAIN	18	true	true	center	 	60	40	180	60	5	6c95aa08
+color	PLAIN	18	true	true	center	Wj	60	40	180	60	21	a3e815ff
+color	PLAIN	18	true	true	right	0	60	40	180	60	11	f22f06b6
+color	PLAIN	18	true	true	right	255	60	40	180	60	31	85eba268
+color	PLAIN	18	true	true	right	N: 4096	60	40	180	60	64	7d35d612
+color	PLAIN	18	true	true	right	Mean: 127.500	60	40	180	60	121	3063cf65
+color	PLAIN	18	true	true	right	StdDev: 73.901	60	40	180	60	124	45447ab5
+color	PLAIN	18	true	true	right	Mode: 0 (16)	60	40	180	60	103	7c38fb5d
+color	PLAIN	18	true	true	right	Intensity (weighted)	60	40	180	60	156	79c9667f
+color	PLAIN	18	true	true	right	Bin Width: 1	60	40	180	60	97	f1aadfcc
+color	PLAIN	18	true	true	right	AVWAWA	60	40	180	60	80	e9e7bf94
+color	PLAIN	18	true	true	right	illumination	60	40	180	60	89	6e25aaad
+color	PLAIN	18	true	true	right	1.0	60	40	180	60	26	99f45483
+color	PLAIN	18	true	true	right	-12.5	60	40	180	60	42	d788bfc3
+color	PLAIN	18	true	true	right	255.0 µm	60	40	180	60	74	d6f2a617
+color	PLAIN	18	true	true	right	g	60	40	180	60	10	577a6c5a
+color	PLAIN	18	true	true	right	 	60	40	180	60	5	6c95aa08
+color	PLAIN	18	true	true	right	Wj	60	40	180	60	21	659c3745
+byte	BOLD	18	false	false	left	0	60	40	180	60	10	61192ecc
+byte	BOLD	18	false	false	left	255	60	40	180	60	30	8141aef6
+byte	BOLD	18	false	false	left	N: 4096	60	40	180	60	65	52c05dac
+byte	BOLD	18	false	false	left	Mean: 127.500	60	40	180	60	124	58c049fd
+byte	BOLD	18	false	false	left	StdDev: 73.901	60	40	180	60	131	b0807568
+byte	BOLD	18	false	false	left	Mode: 0 (16)	60	40	180	60	107	cc02f2b4
+byte	BOLD	18	false	false	left	Intensity (weighted)	60	40	180	60	174	293a030d
+byte	BOLD	18	false	false	left	Bin Width: 1	60	40	180	60	106	60e173eb
+byte	BOLD	18	false	false	left	AVWAWA	60	40	180	60	86	70a994b5
+byte	BOLD	18	false	false	left	illumination	60	40	180	60	102	166b22ee
+byte	BOLD	18	false	false	left	1.0	60	40	180	60	25	ff265b2f
+byte	BOLD	18	false	false	left	-12.5	60	40	180	60	41	d2326406
+byte	BOLD	18	false	false	left	255.0 µm	60	40	180	60	77	8ef076cd
+byte	BOLD	18	false	false	left	g	60	40	180	60	11	2af14c2f
+byte	BOLD	18	false	false	left	 	60	40	180	60	5	36f1228e
+byte	BOLD	18	false	false	left	Wj	60	40	180	60	22	3e3c1322
+byte	BOLD	18	false	false	center	0	60	40	180	60	10	29a6d949
+byte	BOLD	18	false	false	center	255	60	40	180	60	30	08cc2bce
+byte	BOLD	18	false	false	center	N: 4096	60	40	180	60	65	1f290bd6
+byte	BOLD	18	false	false	center	Mean: 127.500	60	40	180	60	124	2659f191
+byte	BOLD	18	false	false	center	StdDev: 73.901	60	40	180	60	131	80974e6e
+byte	BOLD	18	false	false	center	Mode: 0 (16)	60	40	180	60	107	28bc6259
+byte	BOLD	18	false	false	center	Intensity (weighted)	60	40	180	60	174	9f8d5bd4
+byte	BOLD	18	false	false	center	Bin Width: 1	60	40	180	60	106	f51513d2
+byte	BOLD	18	false	false	center	AVWAWA	60	40	180	60	86	72d57a54
+byte	BOLD	18	false	false	center	illumination	60	40	180	60	102	63ef93da
+byte	BOLD	18	false	false	center	1.0	60	40	180	60	25	2a82f615
+byte	BOLD	18	false	false	center	-12.5	60	40	180	60	41	287a1c9c
+byte	BOLD	18	false	false	center	255.0 µm	60	40	180	60	77	0551c3e5
+byte	BOLD	18	false	false	center	g	60	40	180	60	11	9f23585d
+byte	BOLD	18	false	false	center	 	60	40	180	60	5	36f1228e
+byte	BOLD	18	false	false	center	Wj	60	40	180	60	22	d42f0791
+byte	BOLD	18	false	false	right	0	60	40	180	60	10	ca17140c
+byte	BOLD	18	false	false	right	255	60	40	180	60	30	6309d823
+byte	BOLD	18	false	false	right	N: 4096	60	40	180	60	65	56002a97
+byte	BOLD	18	false	false	right	Mean: 127.500	60	40	180	60	124	3152e1b0
+byte	BOLD	18	false	false	right	StdDev: 73.901	60	40	180	60	131	552521b1
+byte	BOLD	18	false	false	right	Mode: 0 (16)	60	40	180	60	107	19267b11
+byte	BOLD	18	false	false	right	Intensity (weighted)	60	40	180	60	174	d1d3442c
+byte	BOLD	18	false	false	right	Bin Width: 1	60	40	180	60	106	6eccaa86
+byte	BOLD	18	false	false	right	AVWAWA	60	40	180	60	86	dbab5134
+byte	BOLD	18	false	false	right	illumination	60	40	180	60	102	0ca8c790
+byte	BOLD	18	false	false	right	1.0	60	40	180	60	25	67038fdd
+byte	BOLD	18	false	false	right	-12.5	60	40	180	60	41	02627a86
+byte	BOLD	18	false	false	right	255.0 µm	60	40	180	60	77	fd7b4cc2
+byte	BOLD	18	false	false	right	g	60	40	180	60	11	4d2f7257
+byte	BOLD	18	false	false	right	 	60	40	180	60	5	36f1228e
+byte	BOLD	18	false	false	right	Wj	60	40	180	60	22	77fabdf5
+color	BOLD	18	false	false	left	0	60	40	180	60	10	cf03e92e
+color	BOLD	18	false	false	left	255	60	40	180	60	30	e92d5d9a
+color	BOLD	18	false	false	left	N: 4096	60	40	180	60	65	b270df8c
+color	BOLD	18	false	false	left	Mean: 127.500	60	40	180	60	124	f05a2936
+color	BOLD	18	false	false	left	StdDev: 73.901	60	40	180	60	131	24198251
+color	BOLD	18	false	false	left	Mode: 0 (16)	60	40	180	60	107	15f683c6
+color	BOLD	18	false	false	left	Intensity (weighted)	60	40	180	60	174	7f8bc9c5
+color	BOLD	18	false	false	left	Bin Width: 1	60	40	180	60	106	966ce4f8
+color	BOLD	18	false	false	left	AVWAWA	60	40	180	60	86	2f8464c4
+color	BOLD	18	false	false	left	illumination	60	40	180	60	102	f019913d
+color	BOLD	18	false	false	left	1.0	60	40	180	60	25	4de23c71
+color	BOLD	18	false	false	left	-12.5	60	40	180	60	41	475bd2d4
+color	BOLD	18	false	false	left	255.0 µm	60	40	180	60	77	bbe8f40d
+color	BOLD	18	false	false	left	g	60	40	180	60	11	a9a8024d
+color	BOLD	18	false	false	left	 	60	40	180	60	5	6c95aa08
+color	BOLD	18	false	false	left	Wj	60	40	180	60	22	2f978571
+color	BOLD	18	false	false	center	0	60	40	180	60	10	25f69693
+color	BOLD	18	false	false	center	255	60	40	180	60	30	bad4e95d
+color	BOLD	18	false	false	center	N: 4096	60	40	180	60	65	197def2b
+color	BOLD	18	false	false	center	Mean: 127.500	60	40	180	60	124	aa2cd277
+color	BOLD	18	false	false	center	StdDev: 73.901	60	40	180	60	131	39af1a10
+color	BOLD	18	false	false	center	Mode: 0 (16)	60	40	180	60	107	cc913262
+color	BOLD	18	false	false	center	Intensity (weighted)	60	40	180	60	174	c9c3d25b
+color	BOLD	18	false	false	center	Bin Width: 1	60	40	180	60	106	288679a6
+color	BOLD	18	false	false	center	AVWAWA	60	40	180	60	86	9c4f32e4
+color	BOLD	18	false	false	center	illumination	60	40	180	60	102	6731f1e5
+color	BOLD	18	false	false	center	1.0	60	40	180	60	25	e9da77a6
+color	BOLD	18	false	false	center	-12.5	60	40	180	60	41	9174c81b
+color	BOLD	18	false	false	center	255.0 µm	60	40	180	60	77	8d363637
+color	BOLD	18	false	false	center	g	60	40	180	60	11	3c11abdb
+color	BOLD	18	false	false	center	 	60	40	180	60	5	6c95aa08
+color	BOLD	18	false	false	center	Wj	60	40	180	60	22	3af7f12d
+color	BOLD	18	false	false	right	0	60	40	180	60	10	1cbd1803
+color	BOLD	18	false	false	right	255	60	40	180	60	30	d4866cfc
+color	BOLD	18	false	false	right	N: 4096	60	40	180	60	65	f2c87332
+color	BOLD	18	false	false	right	Mean: 127.500	60	40	180	60	124	d09ce49a
+color	BOLD	18	false	false	right	StdDev: 73.901	60	40	180	60	131	79970c94
+color	BOLD	18	false	false	right	Mode: 0 (16)	60	40	180	60	107	57c2e096
+color	BOLD	18	false	false	right	Intensity (weighted)	60	40	180	60	174	513fb896
+color	BOLD	18	false	false	right	Bin Width: 1	60	40	180	60	106	4be7bf92
+color	BOLD	18	false	false	right	AVWAWA	60	40	180	60	86	40837a9b
+color	BOLD	18	false	false	right	illumination	60	40	180	60	102	d75fcda3
+color	BOLD	18	false	false	right	1.0	60	40	180	60	25	0edb9675
+color	BOLD	18	false	false	right	-12.5	60	40	180	60	41	d68c0f57
+color	BOLD	18	false	false	right	255.0 µm	60	40	180	60	77	44aedfa6
+color	BOLD	18	false	false	right	g	60	40	180	60	11	d42f9a80
+color	BOLD	18	false	false	right	 	60	40	180	60	5	6c95aa08
+color	BOLD	18	false	false	right	Wj	60	40	180	60	22	4d412f95
+byte	BOLD	18	true	true	left	0	60	40	180	60	11	ce97e2d9
+byte	BOLD	18	true	true	left	255	60	40	180	60	31	7cb01912
+byte	BOLD	18	true	true	left	N: 4096	60	40	180	60	66	b58e5c82
+byte	BOLD	18	true	true	left	Mean: 127.500	60	40	180	60	125	3a4c0902
+byte	BOLD	18	true	true	left	StdDev: 73.901	60	40	180	60	131	7115a900
+byte	BOLD	18	true	true	left	Mode: 0 (16)	60	40	180	60	108	96376291
+byte	BOLD	18	true	true	left	Intensity (weighted)	60	40	180	60	175	5fb56bc8
+byte	BOLD	18	true	true	left	Bin Width: 1	60	40	180	60	106	cc5fa088
+byte	BOLD	18	true	true	left	AVWAWA	60	40	180	60	87	3d1e77f3
+byte	BOLD	18	true	true	left	illumination	60	40	180	60	102	c1959447
+byte	BOLD	18	true	true	left	1.0	60	40	180	60	26	58fa58f0
+byte	BOLD	18	true	true	left	-12.5	60	40	180	60	42	4ee9ebcd
+byte	BOLD	18	true	true	left	255.0 µm	60	40	180	60	77	e732975d
+byte	BOLD	18	true	true	left	g	60	40	180	60	11	92819ff6
+byte	BOLD	18	true	true	left	 	60	40	180	60	5	36f1228e
+byte	BOLD	18	true	true	left	Wj	60	40	180	60	22	88841437
+byte	BOLD	18	true	true	center	0	60	40	180	60	11	08ace35e
+byte	BOLD	18	true	true	center	255	60	40	180	60	31	2587dc11
+byte	BOLD	18	true	true	center	N: 4096	60	40	180	60	66	f3f15bdc
+byte	BOLD	18	true	true	center	Mean: 127.500	60	40	180	60	125	2659f191
+byte	BOLD	18	true	true	center	StdDev: 73.901	60	40	180	60	131	80974e6e
+byte	BOLD	18	true	true	center	Mode: 0 (16)	60	40	180	60	108	d73dd02d
+byte	BOLD	18	true	true	center	Intensity (weighted)	60	40	180	60	175	9f8d5bd4
+byte	BOLD	18	true	true	center	Bin Width: 1	60	40	180	60	106	e25deeb4
+byte	BOLD	18	true	true	center	AVWAWA	60	40	180	60	87	6913ad63
+byte	BOLD	18	true	true	center	illumination	60	40	180	60	102	26abd8cf
+byte	BOLD	18	true	true	center	1.0	60	40	180	60	26	1d24d6f5
+byte	BOLD	18	true	true	center	-12.5	60	40	180	60	42	784eb789
+byte	BOLD	18	true	true	center	255.0 µm	60	40	180	60	77	15a8e926
+byte	BOLD	18	true	true	center	g	60	40	180	60	11	d2861f53
+byte	BOLD	18	true	true	center	 	60	40	180	60	5	36f1228e
+byte	BOLD	18	true	true	center	Wj	60	40	180	60	22	a509be7a
+byte	BOLD	18	true	true	right	0	60	40	180	60	11	0f88d395
+byte	BOLD	18	true	true	right	255	60	40	180	60	31	a8cec07c
+byte	BOLD	18	true	true	right	N: 4096	60	40	180	60	66	573c6c1e
+byte	BOLD	18	true	true	right	Mean: 127.500	60	40	180	60	125	7a672d51
+byte	BOLD	18	true	true	right	StdDev: 73.901	60	40	180	60	131	552521b1
+byte	BOLD	18	true	true	right	Mode: 0 (16)	60	40	180	60	108	c23d9ace
+byte	BOLD	18	true	true	right	Intensity (weighted)	60	40	180	60	175	f4602b87
+byte	BOLD	18	true	true	right	Bin Width: 1	60	40	180	60	106	6eccaa86
+byte	BOLD	18	true	true	right	AVWAWA	60	40	180	60	87	89936b51
+byte	BOLD	18	true	true	right	illumination	60	40	180	60	102	0ca8c790
+byte	BOLD	18	true	true	right	1.0	60	40	180	60	26	05c9f0c8
+byte	BOLD	18	true	true	right	-12.5	60	40	180	60	42	09ee6be8
+byte	BOLD	18	true	true	right	255.0 µm	60	40	180	60	77	fd7b4cc2
+byte	BOLD	18	true	true	right	g	60	40	180	60	11	0b1466df
+byte	BOLD	18	true	true	right	 	60	40	180	60	5	36f1228e
+byte	BOLD	18	true	true	right	Wj	60	40	180	60	22	ad6cda1f
+color	BOLD	18	true	true	left	0	60	40	180	60	11	5c999666
+color	BOLD	18	true	true	left	255	60	40	180	60	31	6f72bbea
+color	BOLD	18	true	true	left	N: 4096	60	40	180	60	66	906beeac
+color	BOLD	18	true	true	left	Mean: 127.500	60	40	180	60	125	4eadb149
+color	BOLD	18	true	true	left	StdDev: 73.901	60	40	180	60	131	d64e7e42
+color	BOLD	18	true	true	left	Mode: 0 (16)	60	40	180	60	108	86a99418
+color	BOLD	18	true	true	left	Intensity (weighted)	60	40	180	60	175	5ea080f6
+color	BOLD	18	true	true	left	Bin Width: 1	60	40	180	60	106	59e4b440
+color	BOLD	18	true	true	left	AVWAWA	60	40	180	60	87	74e46e9a
+color	BOLD	18	true	true	left	illumination	60	40	180	60	102	993a3b91
+color	BOLD	18	true	true	left	1.0	60	40	180	60	26	d8d2dd25
+color	BOLD	18	true	true	left	-12.5	60	40	180	60	42	ac5d1e13
+color	BOLD	18	true	true	left	255.0 µm	60	40	180	60	77	b5b1556d
+color	BOLD	18	true	true	left	g	60	40	180	60	11	5ab99457
+color	BOLD	18	true	true	left	 	60	40	180	60	5	6c95aa08
+color	BOLD	18	true	true	left	Wj	60	40	180	60	22	45e6e3a6
+color	BOLD	18	true	true	center	0	60	40	180	60	11	75967599
+color	BOLD	18	true	true	center	255	60	40	180	60	31	a364763d
+color	BOLD	18	true	true	center	N: 4096	60	40	180	60	66	10ded965
+color	BOLD	18	true	true	center	Mean: 127.500	60	40	180	60	125	aa2cd277
+color	BOLD	18	true	true	center	StdDev: 73.901	60	40	180	60	131	39af1a10
+color	BOLD	18	true	true	center	Mode: 0 (16)	60	40	180	60	108	4e9560db
+color	BOLD	18	true	true	center	Intensity (weighted)	60	40	180	60	175	c9c3d25b
+color	BOLD	18	true	true	center	Bin Width: 1	60	40	180	60	106	5581c030
+color	BOLD	18	true	true	center	AVWAWA	60	40	180	60	87	39b12ed0
+color	BOLD	18	true	true	center	illumination	60	40	180	60	102	5a266785
+color	BOLD	18	true	true	center	1.0	60	40	180	60	26	9b11df4e
+color	BOLD	18	true	true	center	-12.5	60	40	180	60	42	85c9b5b2
+color	BOLD	18	true	true	center	255.0 µm	60	40	180	60	77	8fa92f04
+color	BOLD	18	true	true	center	g	60	40	180	60	11	14ffc0a4
+color	BOLD	18	true	true	center	 	60	40	180	60	5	6c95aa08
+color	BOLD	18	true	true	center	Wj	60	40	180	60	22	819baf66
+color	BOLD	18	true	true	right	0	60	40	180	60	11	276e1b15
+color	BOLD	18	true	true	right	255	60	40	180	60	31	c1c87c48
+color	BOLD	18	true	true	right	N: 4096	60	40	180	60	66	8351b712
+color	BOLD	18	true	true	right	Mean: 127.500	60	40	180	60	125	368e007d
+color	BOLD	18	true	true	right	StdDev: 73.901	60	40	180	60	131	79970c94
+color	BOLD	18	true	true	right	Mode: 0 (16)	60	40	180	60	108	c599716b
+color	BOLD	18	true	true	right	Intensity (weighted)	60	40	180	60	175	fdaefecb
+color	BOLD	18	true	true	right	Bin Width: 1	60	40	180	60	106	4be7bf92
+color	BOLD	18	true	true	right	AVWAWA	60	40	180	60	87	edc70350
+color	BOLD	18	true	true	right	illumination	60	40	180	60	102	d75fcda3
+color	BOLD	18	true	true	right	1.0	60	40	180	60	26	d24e97c9
+color	BOLD	18	true	true	right	-12.5	60	40	180	60	42	549719bb
+color	BOLD	18	true	true	right	255.0 µm	60	40	180	60	77	44aedfa6
+color	BOLD	18	true	true	right	g	60	40	180	60	11	03bd8831
+color	BOLD	18	true	true	right	 	60	40	180	60	5	6c95aa08
+color	BOLD	18	true	true	right	Wj	60	40	180	60	22	a2ace740

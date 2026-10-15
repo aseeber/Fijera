@@ -4686,6 +4686,286 @@ def get_string_width(plane: Plane, text: str, size: int, style: str = "PLAIN",
     return int(max(advance, right))
 
 
+# --------------------------------------------------------------------------
+# The drawing half, over the measured glyph atlas (#563)
+# --------------------------------------------------------------------------
+# `drawString` was refused by name in six modules and had no implementation anywhere, on a
+# standing reading that Java2D's antialiased coverage is a rasterizer's output and so not a
+# thing to reimplement. That reading was right about the *arithmetic* and wrong about the
+# *obligation*: the coverage does not have to be computed, it has to be **measured**, which
+# is exactly what `font_advances.txt` and `glyph_ink.txt` already did for the two other
+# halves of a string. `src/pyfiji/ij1/glyph_pixels.txt` is the third table and
+# `src/pyfiji/ij1/text_blend.txt` is the compositing it feeds.
+#
+# **The claim that makes a per-character table enough is that Java2D composites glyphs
+# independently at integer origins**, and it is measured rather than assumed — whole strings
+# drawn both ways and diffed per pixel, 0 differing out of 2,400
+# (`docs/wayfinder/glyph-pixels-env.tsv`). It was not safe to assume: the antialiased arm is
+# `VALUE_TEXT_ANTIALIAS_LCD_HRGB` (`Java2.java:26`) and an LCD filter kernel spans its
+# neighbours, so the pixels could have bled where `glyph_ink.txt`'s boxes did not.
+#
+# **The two arms are two different mechanisms and only one of them blends.** `drawString2`'s
+# non-antialiased arm (`:1477-1495`) builds a white box, draws black text into it, converts
+# it to a byte mask, inverts it and hands it to `fill` — so it is a *binary stencil* painted
+# in the processor's own fill value, measured at exactly 2 coverage levels, and it works for
+# any ink colour. The antialiased arm (`:1455-1474`) composites the glyph over the **cropped
+# destination**, so it needs the blend as well as the coverage, and the blend is measured for
+# black ink alone because black is what every row on the pinned target draws.
+
+LEFT_JUSTIFY = 0            # ImageProcessor.java:76-78
+CENTER_JUSTIFY = 1
+RIGHT_JUSTIFY = 2
+
+
+def _glyph_level_block(glyph) -> np.ndarray:
+    """A glyph's coverage as `(h, w, 3)` level indices, greyscale rows broadcast to three.
+
+    The asset stores one level per *pixel* when a glyph's three channels agree and three per
+    pixel when they do not, which is what keeps the whole antialiasing-off grid to a third of
+    its size. Both come back the same shape here, because the compositing below is per
+    subpixel either way and an `if` per pixel is the thing to avoid.
+    """
+    _x, _y, w, h, grey, levels = glyph
+    block = np.frombuffer(levels, dtype=np.uint8)
+    if grey:
+        return np.repeat(block.reshape(h, w, 1), 3, axis=2)
+    return block.reshape(h, w, 3)
+
+
+def _text_glyphs(text: str, size: int, style: str, antialiased: bool):
+    """`(pen_x, glyph)` for each inked glyph of `text`, and the pen's total advance.
+
+    The pen walks **every** character whether or not it has ink, which is
+    `string_pixel_bounds`' rule and for its reason: a character skipped rather than advanced
+    past is a wrong answer wearing a right one. `None` when the (style, size, antialiased)
+    row is unmeasured or the text reaches a code point outside it — the caller raises.
+
+    **The space is ink-less here and is not ink-less in `glyph_ink.txt`**, which is a
+    measurement and a surprise. `GlyphVector.getPixelBounds(" ")` comes back `(-1, 2)` on
+    this face (`fonts.glyph_ink`'s docstring records 0 empty boxes over 17,024 code points),
+    and the rasterized space puts down **no pixel at all**. Both are true: a pixel *bounds*
+    is the glyph vector's idea of its box and this table is what `drawString` actually inks.
+    So a trailing space widens `getStringWidth` and draws nothing, and the two tables
+    disagreeing is the finding rather than a defect in either.
+    """
+    from pyfiji.ij1 import fonts
+    pixels = fonts.glyph_pixels(size, style, antialiased)
+    adv = fonts.advances(size, style)
+    if pixels is None or adv is None:
+        return None
+    first, glyphs = pixels
+    adv_first, table = adv
+    pen = 0
+    out = []
+    for ch in text:
+        i, j = ord(ch) - first, ord(ch) - adv_first
+        if not (0 <= i < len(glyphs) and 0 <= j < len(table)):
+            return None
+        if glyphs[i] is not None:
+            out.append((pen, glyphs[i]))
+        pen += table[j]
+    return out, pen
+
+
+def _composite(channels: np.ndarray, placed, baseline: int, blend) -> None:
+    """Blend each glyph over `channels` **in order**, in place. `channels` is `(h, w, 3)`.
+
+    In order, and not as one merged coverage map, because that is what Java2D does and the
+    two part company wherever glyph boxes overlap: a later glyph composites over the earlier
+    one's result rather than replacing it, and on a face with a negative left side bearing
+    the boxes do overlap. The decomposition measurement drove the sequential form, so this is
+    the shape that was graded.
+
+    Level 0 is no coverage and its blend row is the identity, so those subpixels are left
+    alone rather than passed through the table — which is the difference between touching
+    every pixel of a glyph's bounding box and touching only its ink.
+    """
+    bh, bw = channels.shape[0], channels.shape[1]
+    for pen, glyph in placed:
+        gx, gy = glyph[0], glyph[1]
+        gw, gh = glyph[2], glyph[3]
+        x0, y0 = pen + gx, baseline + gy
+        # the glyph's box clipped to the buffer, and the matching window of its levels
+        sx0, sy0 = max(0, -x0), max(0, -y0)
+        dx0, dy0 = max(0, x0), max(0, y0)
+        dx1, dy1 = min(bw, x0 + gw), min(bh, y0 + gh)
+        if dx1 <= dx0 or dy1 <= dy0:
+            continue
+        levels = _glyph_level_block(glyph)[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)]
+        target = channels[dy0:dy1, dx0:dx1]
+        inked = levels != 0
+        if not inked.any():
+            continue
+        target[inked] = blend[levels[inked], target[inked]]
+
+
+def _stencil(width: int, height: int, placed, baseline: int) -> np.ndarray:
+    """The non-antialiased arm's binary mask — where any glyph put ink down.
+
+    `drawString2:1488-1490` converts the rendered box to a byte mask and **inverts** it, so
+    the mask is non-zero exactly where the text is. With antialiasing off the rasterizer
+    emits two coverage levels and nothing between, so `level != 0` is that mask exactly and
+    an OR over the glyphs is the same answer as compositing them: level 0 is the identity, so
+    a later glyph's blank subpixel cannot rub out an earlier glyph's ink.
+    """
+    mask = np.zeros((height, width), dtype=bool)
+    for pen, glyph in placed:
+        gx, gy, gw, gh = glyph[0], glyph[1], glyph[2], glyph[3]
+        x0, y0 = pen + gx, baseline + gy
+        sx0, sy0 = max(0, -x0), max(0, -y0)
+        dx0, dy0 = max(0, x0), max(0, y0)
+        dx1, dy1 = min(width, x0 + gw), min(height, y0 + gh)
+        if dx1 <= dx0 or dy1 <= dy0:
+            continue
+        levels = _glyph_level_block(glyph)[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)]
+        mask[dy0:dy1, dx0:dx1] |= (levels != 0).any(axis=2)
+    return mask
+
+
+def draw_string(plane: Plane, text: str, x: int, y: int, size: int, style: str = "PLAIN",
+                antialiased: bool | None = None, color=(0, 0, 0),
+                justification: int = LEFT_JUSTIFY) -> tuple[Plane, int]:
+    """`drawString(String)` after a `moveTo(x, y)` — ImageProcessor.java:1425-1435.
+
+        if (s==null || s.equals("")) return;
+        setupFontMetrics();
+        if (s.indexOf("\\n")==-1) drawString2(s);
+        else { String[] s2 = Tools.split(s, "\\n");
+               for (int i=0; i<s2.length; i++) drawString2(s2[i]); }
+
+    `x` is the left, centre or right end of the string by `justification`; `y` is the
+    **bottommost** position including the descent, and it is the first line's for a
+    multi-line string. Returns `(plane, cy)` — the plane because PyFiji's is frozen where
+    ij1 draws in place, and `cy` because `drawString2` advances it by one line height per
+    line and a caller that draws a second string relative to the first needs the number ij1
+    would have left on the processor (ADR 0007: there is no processor to leave it on).
+
+    `antialiased=None` asks `antialiased_text`, which is the flag `setFont` and
+    `setAntialiasedText` would have left — and is **not** simply "large font": it is read off
+    the pixel type and the display range of the image behind the text.
+
+    The empty string returns before `setupFontMetrics`, so a caller gets the plane back
+    untouched and `cy` unmoved — which matters on this port rather than in the abstract,
+    because `SurfacePlotter.drawAxis:349` passes `""` for every uncalibrated image and ij1's
+    own early return is what makes that silence rather than an empty box.
+    """
+    if not text:                                                   # :1426
+        return plane, int(y)
+    if antialiased is None:
+        antialiased = antialiased_text(plane, size)
+    cy = int(y)
+    lines = text.split("\n") if "\n" in text else [text]           # :1428-1433
+    for line in lines:
+        plane, cy = _draw_string2(plane, line, int(x), cy, size, style, antialiased,
+                                  color, justification)
+    return plane, cy
+
+
+def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: str,
+                  antialiased: bool, color, justification: int) -> tuple[Plane, int]:
+    """One line of it — ImageProcessor.java:1439-1498, both arms.
+
+    The arms are chosen by `antialiasedText && cxx>=0 && cy-h>=0` (`:1455`), so a string
+    whose box hangs off the **top or left** silently takes the binary arm however the flag is
+    set — and a string hanging off the right or bottom does not, which is an asymmetry worth
+    keeping rather than tidying: `insert` and `fill` both clip, and the two arms clip
+    differently.
+    """
+    from pyfiji.ij1 import fonts, rank_filters
+
+    w = get_string_width(plane, text, size, style, antialiased)     # :1440
+    cxx = cx
+    if justification == CENTER_JUSTIFY:                             # :1442-1445
+        cxx -= w // 2
+    elif justification == RIGHT_JUSTIFY:
+        cxx -= w
+    _ascent, descent, _leading, h = fonts.java_font_metrics(size)   # :1446, :1451-1452
+    if w <= 0 or h <= 0:                                            # :1447
+        return plane, cy
+    # **The two arms do not read the same atlas, and the width does not follow the arm.**
+    # `w` comes from `getStringWidth`, which measures through the processor's own
+    # `fontMetrics` and so moves with `antialiasedText`. The *rendering* does not: the
+    # fallback arm builds its own `Graphics2D` and sets `Java2.setAntialiasedText(g, false)`
+    # at `:1477` whatever the flag says, so a string that lands there draws
+    # non-antialiased glyphs inside a box measured with the antialiased metrics. Reading
+    # one atlas for both was wrong on every right-justified string whose box starts left of
+    # the origin -- 116 rows of `drawstring-reference.tsv`, and none of the left-justified
+    # ones, because that is exactly the set `:1455`'s `cxx>=0` sends down here.
+    arm_a = antialiased and cxx >= 0 and cy - h >= 0                # :1455
+    placed = _text_glyphs(text, size, style, arm_a)
+    if placed is None:
+        raise shortfall.NotTranscribed(
+            f"no measured glyph coverage for {style} {size}px antialiased={arm_a}, or "
+            f"a code point outside it in {text!r} -- src/pyfiji/ij1/glyph_pixels.txt carries "
+            f"sizes 9, 12, 14 and 18, which is narrower than font_advances.txt on purpose "
+            f"(a glyph's pixels are three orders of magnitude more than its box); extending "
+            f"it means running tools/glyph_pixels_reference.js rather than interpolating")
+    glyphs, _advance = placed
+    baseline = h - descent                                          # :1464, :1482
+
+    if arm_a:
+        blend = fonts.text_blend(True, color_value_for_blend(plane, color))
+        if blend is None:
+            raise shortfall.NotTranscribed(
+                f"no measured text blend for ink {color!r} -- the antialiased arm of "
+                f"ImageProcessor.drawString2 (:1458-1464) composites the glyph over the "
+                f"cropped destination, and src/pyfiji/ij1/text_blend.txt measures that "
+                f"arithmetic for BLACK alone, which is what every row on the pinned target "
+                f"draws (HistogramPlot.java:242, SurfacePlotter.java:266 and :394); "
+                f"tools/glyph_pixels_reference.js is what would widen it")
+        rx, ry, rw, rh = set_roi(plane, (cxx, cy - h, w, h))        # :1457
+        if rw == 0 or rh == 0:                                      # :1460-1461
+            return plane, cy
+        # `new BufferedImage(w, h, TYPE_INT_RGB)` is black, and `drawImage` paints the crop
+        # at 0,0 — so when the roi clipped, the rest of the box stays BLACK and is inserted.
+        buf = np.zeros((h, w, 3), dtype=np.uint8)                   # :1448
+        packed = convert_to_rgb(crop(plane, (rx, ry, rw, rh))).pixels   # :1462
+        buf[:rh, :rw, 0] = (packed >> 16) & 0xFF
+        buf[:rh, :rw, 1] = (packed >> 8) & 0xFF
+        buf[:rh, :rw, 2] = packed & 0xFF
+        table = np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
+        _composite(buf, glyphs, baseline, table)                # :1463-1464
+        # `new ColorProcessor(bi)` grabs an INT_RGB image, whose pixels carry an opaque
+        # alpha -- so the high byte is 0xFF and not 0, which `insert` then writes through
+        # to an RGB destination. Dropping it is invisible on a ByteProcessor, where
+        # `convertToByte` reads the low three bytes, and wrong on every pixel of a
+        # ColorProcessor.
+        rgb = (np.uint32(0xFF000000)                                # :1466
+               | (buf[:, :, 0].astype(np.uint32) << 16)
+               | (buf[:, :, 1].astype(np.uint32) << 8)
+               | buf[:, :, 2].astype(np.uint32))
+        text_plane = Plane(rgb, COLOR_RGB, None, None, None)
+        if plane.image_type in (GRAY8, COLOR_256):                  # :1467-1470
+            text_plane = convert_to_byte(text_plane, False)
+            if rank_filters.is_inverted_lut(plane):
+                text_plane = invert(text_plane)
+        return insert(plane, text_plane, cxx, cy - h), cy + h        # :1472-1473
+
+    mask = _stencil(w, h, glyphs, baseline)                          # :1477-1490
+    if cxx < plane.width and cy - h < plane.height:                  # :1491
+        rect = set_roi(plane, (cxx, cy - h, w, h))                   # :1493
+        clipped = set_roi_mask(plane, (cxx, cy - h, w, h), mask.astype(np.uint8))
+        plane = fill(plane, rect, color_value(plane, color), clipped)   # :1492-1494
+    return plane, cy + h                                             # :1497
+
+
+def color_value_for_blend(plane: Plane, color) -> int:
+    """The ink the antialiased arm hands to `Graphics2D.setColor`, as a packed RGB.
+
+    The argument is an `(r, g, b)` triple, which is `color_value`'s own contract so the two
+    are given the same thing at a call site.
+
+    `:1463` is `g.setColor(drawingColor)` — the `java.awt.Color` `setColor` was given, and
+    **not** `fgColor`, which is the palette index or rescaled value `color_value` returns.
+    The two differ on every non-RGB processor, and the difference is the whole reason this
+    is a separate function from `color_value` rather than a second use of it: a 16-bit
+    processor whose display range starts above zero fills black as `getMin()` and still
+    *draws text* in literal black.
+    """
+    r, g, b = (int(v) for v in color)
+    return ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
+
+
 def reset(plane: Plane, snapshot_pixels: np.ndarray) -> Plane:
     """`reset()`, ImageProcessor's four overrides -- the pixels, and nothing else.
 

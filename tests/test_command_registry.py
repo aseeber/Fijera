@@ -1986,7 +1986,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # lands but to the fact that a label can be re-filed **again**. Nothing in a count of
     # live refusals distinguishes a row whose reading has moved three times from one nobody
     # has looked at.
-    assert sum(counts) == len(live) == 52, (
+    # **52 -> 51 with [#563](https://github.com/aseeber/PyFiji/issues/563)**, the thirteenth
+    # arrangement and the first **one-and-none**: one label ran, no label was re-filed, and
+    # the vocabulary did not move at all. `java.awt.Graphics2D's own rasterisation` had three
+    # labels and keeps two — `Show LUT` and `Label...` — so this is the shape #545 established
+    # and the four entries since have each been a variation on: a mechanism paid in full that
+    # frees **some** of the labels naming it.
+    #
+    # **And the reason the other two did not come with it is worth more than the count.**
+    # `Label...` is one `drawString` away and nothing else, so it is the cheap one.
+    # `Show LUT` is not: its three captions never reach `ij.process.ImageProcessor` at all.
+    # `LutViewer.java:36` takes a `Graphics2D` off an AWT `Image` the ImageJ frame made and
+    # `:50` sets `KEY_TEXT_ANTIALIASING` to the **greyscale** `VALUE_TEXT_ANTIALIAS_ON`,
+    # where every row this ticket paid goes through `Java2.setAntialiasedText`, which is
+    # `VALUE_TEXT_ANTIALIAS_LCD_HRGB`. So the entry's three labels were never one
+    # mechanism: two rasterisers, two antialiasing modes, and a live ImageJ frame on one of
+    # them. The name is still right -- it says *rasterisation* and not a class, which is
+    # #335's own decision -- and a queue keyed by name cannot say that the labels under it
+    # want different work.
+    assert sum(counts) == len(live) == 51, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
