@@ -2922,11 +2922,22 @@ def color_value(plane: Plane, color):
     60000. Take that arm away and `docs/wayfinder/command-effects.b.tsv:92`'s
     `img.px=95e1f19c>79ddcc9d` does not reproduce.
 
-    The first arm (`:990-992`) is the *unset*-range case, `getMin()==0 && getMax()==0`,
-    which a `Plane` spells `dmin is None and dmax is None` — but `range()` answers a scan
-    for 16- and 32-bit, so the literal test has to be on the fields and not on `range()`.
-    It also calls `setMinAndMax(0,255)`, a second effect this cannot return; a caller that
-    reaches it is refused by name rather than given the value without the range change.
+    **The first arm (`:990-992`) is `getMin()==0 && getMax()==0` and NOT "the range was
+    never set", and [#571](https://github.com/aseeber/PyFiji/issues/571) corrected it.** It
+    used to read `plane.dmin is None and plane.dmax is None`, on the reading that `range()`
+    answers a scan for 16- and 32-bit so the literal test had to be on the fields — which is
+    true of where the number comes from and false of what the number is. ij1's `getMin()`
+    *is* that scan (`ShortProcessor.java:248-250`, `FloatProcessor.java:145-147`, both
+    `if (!minMaxSet) findMinAndMax()`), so the arm is taken when the image **is all zeros**,
+    not when nobody has set a range; and `Plane.range()` is the same four methods. The old
+    test was wrong in both directions — it refused a 16-bit image with pixels and no
+    explicit range, where ij1 takes the `else` arm, and it would have taken the `else` arm
+    for a plane whose range was deliberately set to `(0, 0)`, where ij1 takes this one.
+    `StackLabeler.drawLabel:245` is the caller that found it: `command-effects.tsv:191`'s
+    specimen b is 16-bit, carries no display range, and draws a white label.
+
+    The arm also calls `setMinAndMax(0,255)`, a second effect this cannot return; a caller
+    that reaches it is refused by name rather than given the value without the range change.
 
     `isSigned16Bit` is `image_processor.is_signed_16_bit`, the calibration test, so the
     32768 arm is reachable and is not an ij1 quirk about the dtype.
@@ -2938,15 +2949,13 @@ def color_value(plane: Plane, color):
     if plane.image_type in (GRAY8, COLOR_256):                 # ByteProcessor.java:326
         return fill_value(plane, index)
     # The three arms `ShortProcessor` and `FloatProcessor` share.
-    unset = plane.dmin is None and plane.dmax is None          # `getMin()==0&&getMax()==0`
-    if index > 0 and unset:                                    # ShortProcessor.java:990
+    lo, hi = plane.range()                                     # `getMin()`, `getMax()`
+    if index > 0 and lo == 0.0 and hi == 0.0:                  # ShortProcessor.java:990
         raise shortfall.NotTranscribed(
-            "ImageProcessor.setColor on a 16- or 32-bit plane whose display range has "
-            "never been set also calls setMinAndMax(0, 255) (ShortProcessor.java:990-992, "
-            "FloatProcessor.java:1023-1025), which is a second effect this function has "
-            "nowhere to return; no PyFiji caller reaches it, because every ImagePlus "
-            "carries a range by the time a command draws on it")
-    lo, hi = plane.range()
+            "ImageProcessor.setColor on an all-zero 16- or 32-bit plane, whose getMin() "
+            "and getMax() both scan to 0, also calls setMinAndMax(0, 255) "
+            "(ShortProcessor.java:990-992, FloatProcessor.java:1022-1024), which is a "
+            "second effect this function has nowhere to return")
     rgb = (int(color[0]) << 16) | (int(color[1]) << 8) | int(color[2])
     if index == 0 and lo > 0.0 and rgb == 0:                   # `:993`, `:1026`
         if plane.image_type == GRAY16 and is_signed_16_bit(plane):

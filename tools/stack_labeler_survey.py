@@ -55,18 +55,28 @@ ORACLE = REPO / "tools" / "stack_labeler_reference.js"
 
 MISSING = "<absent>"
 
-#: Whole groups PyFiji cannot answer. One entry, and it is the refusal itself.
-GATED: dict[str, str] = {
-    "width": ("ImageProcessor.getStringWidth takes the larger of a metric sum and the inked "
-              "box of a rasterised GlyphVector, and src/pyfiji has no rasteriser"),
-}
+#: Whole groups PyFiji cannot answer. **Empty since
+#: [#571](https://github.com/aseeber/PyFiji/issues/571)**, and kept rather than deleted
+#: because `compare` prints its census and an absent dict and an empty one read differently
+#: to the next person who needs one: the `width` entry said *"src/pyfiji has no rasteriser"*,
+#: which stopped being true at #378 for the measuring half and at #563 for the drawing half.
+GATED: dict[str, str] = {}
 
-#: Single cells PyFiji cannot answer, keyed `group.field`. All three are statements of
-#: `dialogItemChanged` at or below `:158`.
-GATED_FIELDS: dict[str, str] = {
-    "listener.maxWidth": "assigned by :158, which is the refusal",
-    "listener.fieldWidth": "assigned by :159-163, three statements below the refusal",
-    "listener.prefs.labelFormat": "written by :164, the last statement of the method",
+#: Single cells PyFiji cannot answer, keyed `group.field`. **Empty since #571**: all three
+#: named statements of `dialogItemChanged` at or below `:158`, and all three are transcribed.
+GATED_FIELDS: dict[str, str] = {}
+
+#: The one thing left in escrow, and it is **not the mechanism** — it is a row of a table.
+#: The `width` group drives four font sizes and `src/pyfiji/ij1/font_advances.txt` and
+#: `glyph_ink.txt` start at **9**, so the 7 px cases have no measured advances and no measured
+#: ink box and `get_string_width` raises by name rather than interpolating (#18's rule). It is
+#: reachable from a click: `showDialog:53-55` seeds the font size off a selection and floors it
+#: at 7, so a selection seven pixels tall or less gets this size. Widening it means re-running
+#: `tools/roi_bounds_reference.js` and `tools/glyph_ink_reference.js`, which is two assets and
+#: two surveys' pins, and is not what #571 bought.
+GATED_SIZES: dict[int, str] = {
+    7: ("font_advances.txt and glyph_ink.txt are measured from 9 px up, so there is no row "
+        "for a 7 px face and no nearest one to use (#18)"),
 }
 
 #: `[w, h, slices, depth, c, z, t]`, mirrored from `tools/stack_labeler_reference.js`. A
@@ -254,7 +264,7 @@ def case_answers(row: dict[str, str]) -> dict:
 def _drive(row: dict[str, str]) -> dict:
     group = row["group"]
     if group == "width":
-        return {"gated": GATED["width"]}
+        return _drive_width(row)
     if group == "statics":
         return _drive_statics()
     if group == "setup":
@@ -278,6 +288,69 @@ def _sq(value) -> str:
     """The oracle's `sq` — a string cell is bracketed so that `""` and *absent* are
     different spellings. See `tools/stack_labeler_reference.js`."""
     return "null" if value is None else f"[{value}]"
+
+
+#: `WIDTH_KINDS`, mirrored from `tools/stack_labeler_reference.js:814`. The reference names a
+#: *processor class* and PyFiji names an `image_type`, which is the same four things.
+_WIDTH_KINDS = {"byte": 8, "short": 16, "float": 32, "color": 24}
+
+
+def _drive_width(row: dict[str, str]) -> dict:
+    """One case of the `width` group — `getStringWidth` and both terms of its `max`.
+
+    The oracle's case is four statements (`:827-835`): build a processor of the kind, set
+    `new Font("SansSerif", Font.PLAIN, size)`, ask `getStringWidth`, and read the two terms
+    off the processor's own `fontMetrics` and `getStringBounds`. Here the processor is a
+    `Plane` and the font is a triple, and `image_processor.antialiased_text` is the one
+    statement of `setFont`/`setupFontMetrics` that decides which measurement comes back —
+    which is why the kind is in the state and not just in the `depth` column.
+
+    **`pixelRight` is read off `get_string_bounds` and not recomputed.** The oracle writes
+    `wrect.getX() + wrect.getWidth()` of a `java.awt.Rectangle` whose two fields ij1 already
+    cast to `int` (`ImageProcessor.java:1619`), so the sum is integral and `d2s` prints it
+    with a `.0`; this returns the pair and formats the same way, rather than calling the
+    advance table twice and risking the two spellings drifting.
+    """
+    on_path()
+    import numpy as np
+
+    from pyfiji.ij1 import fonts, image_processor
+    from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+    from pyfiji.ij1.image_processor import Plane
+
+    state = dict(part.split("=", 1) for part in row["state"].split("|"))
+    kind, size = state["kind"], int(state["size"])
+    text = state["s"][1:-1]                                    # the oracle's `s=[...]`
+    if size in GATED_SIZES:
+        return {"gated": GATED_SIZES[size]}
+    depth = _WIDTH_KINDS[kind]
+    dtype, image_type = {8: (np.uint8, GRAY8), 16: (np.uint16, GRAY16),
+                         32: (np.float32, GRAY32), 24: (np.uint32, COLOR_RGB)}[depth]
+    plane = Plane(np.zeros((64, 64), dtype=dtype), image_type, None, None, None)
+
+    antialiased = image_processor.antialiased_text(plane, size)          # :829
+    total = image_processor.get_string_width(plane, text, size, "PLAIN")  # :830
+    metric = fonts.java_string_bounds_width(text, size, "PLAIN")          # :833
+    _left, pixel = image_processor.get_string_bounds(                     # :834-835
+        plane, text, size, "PLAIN", antialiased)
+    return {"outcome": "OK",
+            "getStringWidth": total,
+            "metricBounds": _js_double(metric),
+            "pixelRight": _js_double(pixel),
+            "fm.stringWidth": fonts.font_metrics_string_width(text, size, "PLAIN"),
+            "antialiased": str(bool(antialiased)).lower(),
+            "winner": "pixel" if pixel > metric else "metric"}
+
+
+def _js_double(value) -> str:
+    """The oracle's `d2s`, which is `Double.toString` — so `4` prints as `4.0`.
+
+    `docs/agents/measuring.md` §1's hazard the other way up: a Nashorn script that wrote
+    `"" + v` would have printed `4`, and this one calls `Double.toString` on purpose. The
+    integral case is the only one these two columns produce, because both terms come out of
+    tables of integers, but the `.0` has to be spelled or every cell mismatches on format.
+    """
+    return repr(float(value))
 
 
 def _statics(module) -> dict:
@@ -418,6 +491,12 @@ def _drive_dialog(row: dict[str, str]) -> dict:
 
     group = row["group"]
     _reset(stack_labeler)
+    # The oracle removes `.label.format` in a `finally` so that a case which never reaches
+    # `:164` reads `null` rather than the previous case's answer; `prefs.set` is a session
+    # table here, so dropping the entry is the same isolation.
+    from pyfiji.ij1 import prefs as _prefs
+
+    _prefs._session.pop(_prefs.LABEL_FORMAT.name, None)
     imp = _image(row["specimen"])
     if group == "seed":
         roi = _seed_roi(row["state"])
@@ -469,10 +548,35 @@ def _drive_dialog(row: dict[str, str]) -> dict:
                "font.name": "null" if plugin.font is None else plugin.font[0],
                "font.size": "null" if plugin.font is None else plugin.font[2],
                "font.style": "null" if plugin.font is None else plugin.font[1],
+               "prefs.labelFormat": _label_format_property(),
+               "maxWidth": plugin.max_width,
+               "fieldWidth": plugin.field_width,
                "ipRoi": _ip_roi(imp)}
+    # `:158` through `:164` are one straight line with no branch in them, so a font size the
+    # atlas has no row for takes all three of the method's tail cells with it -- the same
+    # gate the `width` group's 7 px cases carry, reached from the other direction.
+    # `LISTENER_OPTIONS[9]` is ` font=7 `, which is the only option string that asks for one.
+    if plugin.font is not None and plugin.font[2] in GATED_SIZES:
+        answers["gated_fields"] = dict.fromkeys(
+            ("maxWidth", "fieldWidth", "prefs.labelFormat"), GATED_SIZES[plugin.font[2]])
     answers.update(_statics(stack_labeler))
     _reset(stack_labeler)
     return answers
+
+
+def _label_format_property() -> str:
+    """`Prefs.ijPrefs.getProperty(".label.format")` — the **raw property**, as a string.
+
+    The oracle reads the property and not `Prefs.get`, so a key `dialogItemChanged:164`
+    never reached comes back `null` rather than as the default. `prefs.set` is the only
+    writer PyFiji has and ADR 0011 keeps it out of the file, so the session table is the
+    whole of it; `Prefs.java:240`'s `Integer.toString` is why this is `str(int)` and not
+    `repr(float)`.
+    """
+    from pyfiji.ij1 import prefs
+
+    value = prefs._session.get(prefs.LABEL_FORMAT.name)
+    return "null" if value is None else str(int(value))
 
 
 def _ip_roi(imp) -> str:
@@ -650,7 +754,14 @@ def compare() -> int:
     for row in rows:
         counts[row["group"]] = counts.get(row["group"], 0) + 1
         answers = case_answers(row)
-        reason = answers.get("gated") or GATED_FIELDS.get(f'{row["group"]}.{row["field"]}')
+        # Three levels, widest first: a whole group, then the fields of *this case* a drive
+        # declared it could not answer, then a field gated for every case of its group. The
+        # middle one arrived with #571 and is what lets `listener` `opt=9` be graded on the
+        # fifteen fields it answers and held on the three it cannot — where a case-wide gate
+        # would have thrown away eighteen agreements to hide three absences.
+        reason = (answers.get("gated")
+                  or answers.get("gated_fields", {}).get(row["field"])
+                  or GATED_FIELDS.get(f'{row["group"]}.{row["field"]}'))
         if reason:
             gated[row["group"]] = gated.get(row["group"], 0) + 1
             reasons[reason] = reasons.get(reason, 0) + 1

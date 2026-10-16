@@ -1126,7 +1126,28 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `PRODUCED` could close that: it is a ruling, like `sysclip`, and not an absence.
     # `tests/test_batch_rows.py` §8 and `tests/test_directory_chooser.py` §3 are the
     # different assertions the docstring's rule asks for, and they assert `macro.aborted()`.
-    assert len(unanswerable) == 107, "built rows with an unanswerable key in their cell"
+    # **107 -> 108 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, one
+    # arrival — `Image ▸ Stacks ▸ Label...` — and its unanswerable key is `prefs`, the
+    # oldest kind on this list and the one the whole section opened on. So the run of
+    # entries with no new *kind* of key restarts at one after #561 ended it at nine.
+    #
+    # **What this arrival is worth is the other two keys.** The cell is
+    # `undo`, `prefs` and `img.px`, so two of three are answerable and the row is
+    # unanswerable and emphatically **not** blind — and the answerable one is a digest of
+    # every pixel of a seventeen-slice stack, reproduced on both specimens. That is the
+    # far end of the range the docstring's last paragraph was describing: this list now
+    # holds rows whose cell is *nothing but* an unanswerable key (`Gel Analyzer
+    # Options...`, `prefs` alone) and a row whose single unanswerable key sits beside the
+    # strongest cell any row here has. The same `prefs` key, at both extremes, and the
+    # distance between them is the whole argument for reading the split rather than the
+    # total.
+    #
+    # And `prefs` is unanswerable here for the ordinary reason rather than a ruling:
+    # `dialogItemChanged:164`'s `Prefs.set("label.format", format)` is written and
+    # `tests/test_stack_labeler.py` asserts it off `prefs._session` directly, because
+    # ADR 0011 keeps PyFiji out of the file and `PRODUCED` has no serialiser for the
+    # table. A different assertion, which is what the docstring's rule asks for.
+    assert len(unanswerable) == 108, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

@@ -8,7 +8,16 @@ key in `src/pyfiji/ij1/prefs.py`; the evidence is
 and `docs/wayfinder/command-effects.tsv:191`, which a running Fiji recorded long before this
 ticket; the assertions are `tests/test_stack_labeler.py`.
 
-The row is a **`NeedsMechanism`** row on `java.awt.Graphics2D's own rasterisation`, the name
+> **THE ROW RUNS SINCE [#571](https://github.com/aseeber/PyFiji/issues/571), and everything
+> below this line is #445's reading of why it did not.** It is kept rather than rewritten,
+> because every measurement in it is still true and §11 is only legible against it. The two
+> corrections are: the refusal was **already stale when it was written down** — the measuring
+> half of `getStringWidth` landed at
+> [#378](https://github.com/aseeber/PyFiji/issues/378), *one day after this module* — and
+> §10's *"nothing this ticket can pay"* turned out to understate the rest of the method as
+> badly as it overstated the mechanism.
+
+The row **was** a `NeedsMechanism` row on `java.awt.Graphics2D's own rasterisation`, the name
 [#335](https://github.com/aseeber/PyFiji/issues/335) created for `Image ▸ Color ▸ Show LUT`.
 Read the number of labels on that sentence off `command_survey --pane mechanism` and never
 off a comment.
@@ -370,3 +379,103 @@ Nothing this ticket can pay. The row turns green the day `java.awt.Graphics2D's 
 rasterisation` lands, and when it does, all three of `:158`, `:201` and `:249` come with it —
 they are one mechanism at three statements. The `width` group is already the shape a
 transcription of `getStringWidth` would be graded against.
+
+---
+
+## 11. What it actually cost, and the four reasons the paragraph above was wrong
+
+[#571](https://github.com/aseeber/PyFiji/issues/571). The row runs; both digests of
+`command-effects.tsv:191` reproduce through `Executer` on the first attempt after the last
+of the four was fixed. The escrow in §10 fell from **1,305 cells to 315**, and the 315 are
+not the mechanism — they are 7 px, which `font_advances.txt` and `glyph_ink.txt` start
+above. The `width` group is **1,248 cells, 936 compared, 936 agree**, which is the first
+time anything has graded `getStringWidth` outside `ij.plugin.ScaleBar`'s 144 combinations.
+
+**§10's last paragraph was right about the shape and wrong in both directions.**
+
+*Too pessimistic about the mechanism.* "The row turns green the day the rasterisation lands"
+read as a future tense and was a past one. `image_processor.get_string_width` was built at
+#378 and `image_processor.draw_string` at #563, so this module raised a sentence whose
+subject was in the next file for a hundred and ninety tickets. Nothing caught it because
+`claim_audit` **exempts a claim whose row is in `MECHANISM_GAPS`** — the audit that exists to
+find a stale sentence is switched off for exactly the rows whose sentences nothing else
+re-reads. #562 found that exemption inheriting three sentences at once; this is a fourth and
+the oldest, and it is the general lesson of this ticket: *a refusal is only audited once it
+stops refusing.*
+
+*Too optimistic about the rest of the method.* "All three of `:158`, `:201` and `:249` come
+with it" is true of those three statements and says nothing about the forty-eight between
+them. Four things had to be built or fixed.
+
+### 11.1 The committed cell draws at **15 px**, and 18 is the size it never draws
+
+`StackLabeler.java:19` is `private static int fontSize = 18`, and #563 put 18 in
+`glyph_pixels.txt`'s grid for that reason, naming this row. But `showDialog:50-55` reseeds
+the three statics off `imp.getProcessor().getRoi()` whenever the selection is smaller than
+the image, and **both** specimens' `pre_` columns carry `roi=32,32,16,16`:
+
+| | |
+| --- | --: |
+| `(int)((16 - 1.10526)/0.934211)` | 15 |
+| the `seed` group's cell for `roi=32,32,16,16` | `fontSize = 15` |
+
+That number was sitting in this reference's own §9 the whole time. The atlas grew a fifth
+size (`tools/glyph_pixels_reference.js:122`), and re-running the oracle rewrote the other
+four byte for byte — checked by running `--measure` unchanged *first* and finding `git diff`
+empty, which is the reproducibility the ticket asked for.
+
+**And 15 is below `:246`'s threshold and above `:200`'s.** `drawLabel:246` is
+`ip.setAntialiasedText(fontSize>=18)`; `ImageProcessor.setFont:1572-1573` is
+`if (font.getSize()>=14) antialiasedText = true`. So between 14 and 17 px inclusive the label
+is **measured antialiased and drawn binary** — #563's *"the width does not follow the arm"*,
+found there on 116 right-justified reference rows and here deciding a committed digest.
+
+### 11.2 The contrast block is dead on the install this repository measures
+
+`drawLabel:202-210` is the half #563 called genuinely untranscribed, and its gate is
+`(color.getRGB()&0xffffff)==0` — *the foreground is black*. `Toolbar.java:102` is
+`Prefs.getColor(Prefs.FCOLOR, Color.white)` and `docs/wayfinder/ij-prefs-fixture.txt:155`
+records `fcolor=\#FFFFFF` on the Fiji that took `command-effects.tsv`. So on every click
+this repository can grade the colour is **white**, the mean over
+`(x, y-fontSize, maxWidth+textWidth, fontSize)` is never taken, and the rectangle whose
+width is the sum of *both* measurements is never built.
+
+It is transcribed anyway, and the reason is the gate: a preference, not a property of the
+row. A user who has clicked the colour picker black reaches it on the next click, and
+`color` is an instance field assigned on slice 1, so whichever colour slice 1 asks for is the
+colour of the whole stack.
+
+### 11.3 A defect in `image_processor.color_value`, and specimen b is the only input that finds it
+
+`ShortProcessor.setColor:990`'s first arm is `if (bestIndex>0 && getMin()==0.0 &&
+getMax()==0.0)`. The port tested `plane.dmin is None and plane.dmax is None` — *the display
+range was never set* — on the reading that `range()` answers a scan for 16- and 32-bit so the
+literal test had to be on the fields. That is true of where the number comes from and false
+of what the number is: ij1's `getMin()` **is** that scan (`ShortProcessor.java:248-250`,
+`if (!minMaxSet) findMinAndMax()`), so the arm is taken when the image is all zeros, not when
+nobody has set a range. The old test was wrong in both directions, and the message beneath it
+said *"no PyFiji caller reaches it"*.
+
+`drawLabel:245` is the caller that reaches it, and specimen b is the input: 16-bit, pixels,
+no explicit range, white ink. The port refused where ij1 draws.
+
+**The fix exposed a second fact the digest then pinned.** With the arm corrected, white maps
+through `:999` to `getMax()` — and the right `getMax()` is **65535**, the whole stack's, not
+slice 1's 62999. `ImageStack.getProcessor:329-330` stamps the stack's stored range onto every
+per-slice processor, and the reference's precondition gets it by *saving the specimen to a
+TIFF and reopening it* (`command_effects.js:2200`). A suite that built the specimen from an
+array without `set_display_range(60000, 65535)` reproduces specimen a exactly and misses
+specimen b by every label pixel.
+
+### 11.4 The 315 cells left are a missing row of a table, not a missing subsystem
+
+`showDialog:53-55` floors the seeded font size at **7**, and both measured tables start at 9.
+So the 52 `width` cases at 7 px (312 cells) and the three tail fields of `listener` `opt=9`
+(whose option string is ` font=7 `) are held by `stack_labeler_survey.GATED_SIZES` — one
+reason where §10 had four, and a reason that names the **asset** rather than the mechanism.
+Widening it is `tools/roi_bounds_reference.js` and `tools/glyph_ink_reference.js`, which is
+two assets and two surveys' pins, and is not what this ticket bought.
+
+`GATED` and `GATED_FIELDS` are now empty dicts rather than deleted, because `compare` prints
+both censuses and *a gate that is not printed is a gate nobody re-examines* — an absent dict
+and an empty one read differently to the next person who needs one.

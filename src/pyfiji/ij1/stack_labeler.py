@@ -1,110 +1,135 @@
 """TRANSCRIPTION — ij/plugin/filter/StackLabeler.java, and `Image ▸ Stacks ▸ Label...`.
 
-306 lines, eight methods, ten statics — and **the row stops at a measurement, not at the
-draw.** For [#445](https://github.com/aseeber/PyFiji/issues/445); findings in
-`docs/wayfinder/stack-labeler-rows.md`.
+306 lines, eight methods, ten statics — and **the row runs**, since
+[#571](https://github.com/aseeber/PyFiji/issues/571). For
+[#445](https://github.com/aseeber/PyFiji/issues/445), which transcribed everything above the
+measurement and named the measurement; findings in `docs/wayfinder/stack-labeler-rows.md`.
 
     setup(arg, imp)                 four writes, and DOES_STACKS is conditional     :37-47
     showDialog(imp, cmd, pfr)       the selection seed, the macro reset, ten widgets :49-108
     addRange(gd, label, start, end) one string field spelling `start-end`           :110-112
     getRange(gd, start, end)        `Tools.split(s, " -")` and four repairs         :114-128
-    dialogItemChanged(gd, e)        eleven reads, a veto, a font — and the refusal  :130-166
+    dialogItemChanged(gd, e)        eleven reads, a veto, a font, and the width     :130-166
     run(ip)                         the per-slice door, virtual or not              :168-187
     updateIndex(n)                  the hyperstack rescale                          :189-196
     drawLabel(ip, image, n)         the colour, the position, and the ink           :198-251
     getString(index, interval, fmt) six formats                                     :253-289
     pad(n) / zeroFill(n)            two and `fieldWidth` characters wide            :291-302
 
-THE REFUSAL IS `getStringWidth`, AND A READER OF THIS CLASS WOULD EXPECT `drawString`
-=====================================================================================
+THE ROW RUNS, AND BOTH OF ITS REFUSALS WERE STALE BEFORE #571 OPENED THE FILE
+=============================================================================
 
-`Filler.drawLabel` and `HyperStackMaker.labelHyperstack` both refuse on
-`ImageProcessor.drawString`, and this class has one too, at `:249`. It is **not** where the
-row stops. `dialogItemChanged:158` is
-
-    maxWidth = ip.getStringWidth(getString(size, interval, format));
-
-ninety-one lines earlier and in a different method, and `ImageProcessor.getStringWidth`
-(`:1602-1610`) is **not** `FontMetrics.stringWidth`:
+This class refused at three statements — `dialogItemChanged:158`, `drawLabel:201` and
+`drawLabel:249` — and #445 was right that the first is the one a click stops at, ninety-one
+lines above the `drawString` a reader of this class would expect. It was also right that
+`ImageProcessor.getStringWidth` is not `FontMetrics.stringWidth`:
 
     Rectangle2D rect = getStringBounds(s);
     return (int)Math.max(fontMetrics.getStringBounds(s, fmGraphics).getWidth(),
                          rect.getX()+rect.getWidth());
 
-The second term comes from `getStringBounds` (`:1615-1620`), which is
-`font.createGlyphVector(fmGraphics.getFontRenderContext(), s).getPixelBounds(...)` — the inked
-box of the **rasterised** glyphs, off the same `BufferedImage`/`Graphics2D` pair
-`setupFontMetrics:1402-1414` builds under `Java2.setAntialiasedText`. So measuring the string
-reaches the same rasteriser as drawing it, and
-`ij1/filler.py`'s standing sentence — *"Measuring the string is not the missing half:
-fonts.java_string_bounds_width already does that"* — is true of `TextRoi.stringWidth`
-(`TextRoi.java:544-547`, which *is* `getStringBounds`) and **false of this method**.
+**Both halves were built and the sentences outlived them.** The measuring half landed at
+[#378](https://github.com/aseeber/PyFiji/issues/378) — one day after this module — as
+`image_processor.get_string_width` over `font_advances.txt` and `glyph_ink.txt`; the drawing
+half landed at [#563](https://github.com/aseeber/PyFiji/issues/563) as
+`image_processor.draw_string` over `glyph_pixels.txt` and `text_blend.txt`. So for a hundred
+and ninety tickets this file raised a sentence whose subject was sitting in the next module,
+and nothing said so, because `claim_audit` exempts a claim whose row is in `MECHANISM_GAPS`.
+That exemption is a good trade and this is its bill: **the audit is switched off for exactly
+the rows nobody else re-reads.** [#562](https://github.com/aseeber/PyFiji/issues/562) found
+it inheriting three sentences at once; this is a fourth, and the oldest.
 
-**Measured, not argued.** `docs/wayfinder/stack-labeler-reference.tsv`'s `width` group is 208
-cases over four processor types, four font sizes and thirteen strings, and the glyph term wins
-the `max` on **10** of them: `0`, `00:00`, `00:00:00` and `Text` at 18 px and `Text` at 24 px,
-on a `ByteProcessor` and a `ColorProcessor` and on neither of the other two. The split is
-`setupFontMetrics:1406-1407`, which clears `antialiasedText` for `ShortProcessor` and
-`FloatProcessor`, and `setFont:1572-1573`, which sets it only at size >= 14. So a
-transcription built on the advance table would be right on 198 cases and wrong on the four
-strings the **default** click produces at the **default** 18 px font on an 8-bit image.
+WHAT IT COST TO BUILD ANYWAY, WHICH IS NOT NOTHING
+===================================================
 
-AND THE ROW'S TWO ADR 0014 SPECIMENS ARE ONE OF EACH
-=====================================================
+A wiring job would have been `:158` and `:201`. The ticket was four more things.
+
+* **`drawLabel:202-219`**, the contrast-and-frame block, which #563 named as genuinely
+  untranscribed and which is **dead on the install this repository measures**. Its gate is
+  `(color.getRGB()&0xffffff)==0` — *the foreground is black* — and `Toolbar.java:102` reads
+  `Prefs.getColor(Prefs.FCOLOR, Color.white)`, which `ij-prefs-fixture.txt:155` records as
+  `fcolor=\\#FFFFFF`. Both committed digests are digests of a **white** label and the mean
+  over `(x, y-fontSize, maxWidth+textWidth, fontSize)` is never taken.
+* **A fifth size in the glyph atlas.** `:19` ships `fontSize = 18` and `showDialog:50-55`
+  reseeds it off the selection, and `command-effects.tsv:191` sets `roi=32,32,16,16` on both
+  specimens — so a click draws at **15**, the one size #563's grid, chosen off the field
+  declaration, had no row for.
+* **A defect in `image_processor.color_value`.** `ShortProcessor.setColor:990`'s first arm is
+  `getMin()==0 && getMax()==0` and the port tested *the display range was never set*, which
+  is a different question: `getMin()` is itself the scan. Specimen b carries pixels and no
+  explicit range, so the port refused where ij1 draws. Corrected there.
+* **`ImagePlus.convertIndexToPosition`**, which `:214` is the only caller of in this tree.
+
+NOT TRANSCRIBED — TWO SITES, AND NEITHER OF THEM IS A ROW
+==========================================================
+
+    overlay  :233   ij.gui.TextRoi's constructor   the other arm of :220
+    font     :151   TextRoi.getDefaultFontName     the *Use text tool font* arm
+
+Both are below `:201`, both need a ticked checkbox, and `showDialog:65-66` clears both on
+every macro-driven click — so no click this repository can grade reaches either, and
+`MENU_ROWS` declares the row with no gap beside it. `ij.gui.TextRoi` is not a mechanism name
+and `command_survey.py:1187-1192` says why: the name would price a module that deliberately
+transcribes one method of a 743-line file.
+
+THE TWO ADR 0014 SPECIMENS ARE ONE PROCESSOR TYPE EACH, AND BOTH DIGESTS REPRODUCE
+===================================================================================
 
 `docs/wayfinder/command-effects.tsv:191` is this row driven by a running Fiji:
 
     specimen a   64x64x17  8-bit    img.px=d3ad2131>0f0eac2f  prefs +.label.format=0
     specimen b   96x64x16  16-bit   img.px=95e1f19c>afe59c8e  prefs +.label.format=0
 
-Both moved pixels, so both took the `ip.drawString` arm at `:249` and not the overlay one —
-which is what `IJ.run(command, options)` guarantees, because it sets `IJ.macroRunning` and
-`:65` then forces `useOverlay` false. And the two are a `ByteProcessor` and a `ShortProcessor`,
-so the `max` at `:1609-1610` is decided differently on each. The reference's `listener` group
-measures `maxWidth` on both and they agree at 25 — the strings a 17- and a 16-slice stack
-produce are `17 ` and `16 `, and neither is one of the four the glyph term wins.
+Both are reproduced by a click through `Executer`, in `tests/test_stack_labeler.py`. The two
+sit on opposite sides of the antialiasing split (`setupFontMetrics:1406-1407` clears the flag
+for `ShortProcessor`), so the `max` at `:1609` is decided differently on each — and at 15 px
+**neither is drawn antialiased**, because `:246` is `setAntialiasedText(fontSize>=18)` and
+`setFont`'s own threshold is 14. The label on specimen a is therefore measured antialiased
+and drawn binary, which is #563's *"the width does not follow the arm"* deciding a committed
+cell rather than a reference row.
+
+AND THE GLYPH TERM IS NOT DEAD WEIGHT, MEASURED
+================================================
+
+`docs/wayfinder/stack-labeler-reference.tsv`'s `width` group is 208 cases over four processor
+types, four font sizes and thirteen strings, and the glyph term wins the `max` on **10**:
+`0`, `00:00`, `00:00:00` and `Text` at 18 px and `Text` at 24 px, on a `ByteProcessor` and a
+`ColorProcessor` and on neither of the other two. So a transcription built on the advance
+table alone would be right on 198 cases and wrong on four strings a default click produces.
+156 of those 208 cases are now **graded** rather than held: the 52 at 7 px are not, because
+`font_advances.txt` and `glyph_ink.txt` start at 9 and `showDialog:55` floors the seeded size
+at 7. That is the whole of what `stack_labeler_survey.GATED_SIZES` holds.
 
 WHAT IS TRANSCRIBED
 ===================
 
-Every statement above `:158`, and everything callable beside it. `setup`, `showDialog` down to and
-including the ten widgets, `getRange`, `dialogItemChanged:131-157`, `updateIndex`, `getString`
-with all six of its formats, `pad` and `zeroFill` are here and are graded cell by cell —
-`profiler.plot_defaults_dialog`'s seam and its reason: *"a geometry inside a method that
-raises two statements later cannot be measured. Splitting it is what makes the claim
-testable."*
+All of it, bar the two arms above. `setup`, `showDialog` and its ten widgets, `getRange`,
+`dialogItemChanged` end to end, `run`, `updateIndex`, `drawLabel` end to end, `getString`
+with all six formats, `pad` and `zeroFill`.
 
-**`:149`'s veto is above the refusal, and it is the one path a click can take past it.**
-`if (gd.invalidNumber()) return false;` fires when one of the three *numeric* fields
-(`X location:`, `Y location:`, `Font size:`) will not parse — `Starting value:` and `Interval:`
-are string fields, so `Tools.parseDouble` answers NaN there and `invalidNumber` stays false.
-On that path `dialogItemChanged` returns before `:158`, `showDialog` returns its flags, and
-the row reaches `drawLabel:201` — which is `ip.getStringWidth` again. Two statements, one
-mechanism, and the reference drives both.
-
-NOT TRANSCRIBED
-===============
-
-Four sites, all of them at or below `:158`, and `MENU_GAPS` names only the first:
-
-    width    :158, :201   ImageProcessor.getStringWidth   the row's refusal
-    draw     :249         ImageProcessor.drawString       the ink, below :201
-    overlay  :233         ij.gui.TextRoi's constructor    the other arm of :220, below :201
-    font     :151         TextRoi.getDefaultFontName      the *Use text tool font* arm
-
-`ij.gui.TextRoi` is not a mechanism name and `command_survey.py:1187-1192` says why — the name
-would price a module that deliberately transcribes one method of a 743-line file. It is named
-here as a site and not as a gap, because `:233` is below `:201` and no click reaches it.
+**`:149`'s veto is still the one path past `:158`.** `if (gd.invalidNumber()) return false;`
+fires when one of the three *numeric* fields will not parse — `Starting value:` and
+`Interval:` are string fields, so `Tools.parseDouble` answers NaN there and `invalidNumber`
+stays false. On that path `dialogItemChanged` returns before the tail and the row draws with
+`maxWidth` still 0, which right-aligns every label against nothing.
 """
 from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import image_stack, macro, plugin_filter, prefs
+from pyfiji.ij1 import (image_processor, image_statistics, image_stack, macro, measurements,
+                        plugin_filter, prefs, rank_filters, toolbar)
 from pyfiji.ij1.image_plus import java_int_cast
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2, d2s
 from pyfiji.ij1.shortfall import NotTranscribed
+
+#: `java.awt.Font`'s style bits as `fonts.py` spells them, which is the seam ADR 0007 puts
+#: between `new Font(name, style, size)` and a table keyed on a triple. `roi_decoder._FONT_STYLE`
+#: is the same map one module over; this class only ever builds `Font.PLAIN` (`:153`), because
+#: the other arm (`:151`) is `NOT_TRANSCRIBED["font"]`, so the map is a single live entry and
+#: three that name what a widened `TextRoi.getDefaultFontStyle` would hand over.
+_STYLE_NAMES = {0: "PLAIN", 1: "BOLD", 2: "ITALIC", 3: "BOLDITALIC"}
 
 #: `StackLabeler.formats`, `:12` — `private static final String[]`, and it is the **choice's
 #: item text**, which is what a macro's `format=` key is matched against. `formats[0]` is the
@@ -198,34 +223,19 @@ def reset() -> None:
 #: The mechanism each site waits on. `z_axis_profiler.NOT_TRANSCRIBED`'s shape, and `MENU_GAPS`
 #: below is derived from it so the class door and the row door cannot say different sentences.
 #:
-#: **Four keys and one of them is the row's.** Only `width` is in `MENU_GAPS`:
-#: `tests/test_command_registry.py`'s
-#: `test_the_patterns_are_disjoint_over_every_live_refusal` requires *exactly one* entry of
-#: `command_survey.MECHANISM_NAMES` to match each live sentence, and all four of these would
-#: match `java.awt.Graphics2D's own rasterisation` if they were all rows. They are not: `draw`,
-#: `overlay` and `font` are sites below the one a click stops at, and they are declared for
-#: `profile_plot.MIN_WIDTH`'s reason — a reader finding a bare `return None` there would have
-#: to guess whether the absence had been read.
+#: **Two keys, and neither is a row.** `width` and `draw` retired with
+#: [#571](https://github.com/aseeber/PyFiji/issues/571): `ImageProcessor.getStringWidth` was
+#: built at #378 and `ImageProcessor.drawString` at #563, so both sentences had been *stale*
+#: — the first by a hundred and ninety tickets — and the module went on raising them because
+#: nothing audits a refusal whose row is in `MECHANISM_GAPS`
+#: (`claim_audit`'s own exemption, the one #562 found inheriting three sentences at once).
+#:
+#: What is left is two sites below `:201`, declared for `profile_plot.MIN_WIDTH`'s reason —
+#: a reader finding a bare `return None` there would have to guess whether the absence had
+#: been read — and **neither is a `MENU_ROWS` gap**, because no click on a resident stack
+#: reaches either: `:220`'s arm needs *Use overlay* ticked and `:150`'s needs *Use text tool
+#: font*, and `:65-66` clears both on every macro-driven click.
 NOT_TRANSCRIBED = {
-    "width": (
-        "ImageProcessor.getStringWidth (ImageProcessor.java:1602-1610), which "
-        "StackLabeler.dialogItemChanged:158 calls to size the label column and "
-        "drawLabel:201 calls again to place each label in it. It is not a sum of advances: "
-        "it returns the larger of FontMetrics.getStringBounds and the inked box of a "
-        "GlyphVector taken off a BufferedImage's Graphics2D under Java2.setAntialiasedText "
-        "(:1615-1620 into setupFontMetrics :1402-1414), which is java.awt.Graphics2D's own "
-        "rasterisation -- the mechanism #335 named for Image > Color > Show LUT. Measured: "
-        "the glyph term wins the max on 10 of 208 cells of "
-        "docs/wayfinder/stack-labeler-reference.tsv's width group, all of them 8-bit or RGB "
-        "at 18 px or more, which is what the default click is"),
-    "draw": (
-        "ImageProcessor.drawString (ImageProcessor.java:1425-1435 into drawString2 at "
-        ":1439-1467), which StackLabeler.drawLabel:249 calls once per slice and which "
-        "allocates a BufferedImage, takes a Graphics2D, draws the string and reads the "
-        "rasterised pixels back into the processor -- java.awt.Graphics2D's own "
-        "rasterisation, the same mechanism the width above names. Filler.drawLabel and "
-        "HyperStackMaker.labelHyperstack name the same statement; this row does not reach "
-        "it, because :201 measures the same string first"),
     "overlay": (
         "ij.gui.TextRoi's four-argument constructor, which StackLabeler.drawLabel:233 uses "
         "on the arm :220 takes when Use overlay is ticked -- with setNonScalable(true) at "
@@ -546,12 +556,19 @@ class StackLabeler:
         fontSize+5`, a static write, so a user who typed `y=2` gets `fontSize+5` back in the
         field next time the dialog opens. Measured at 14 for a 9 px font.
 
-        **`:158` is the refusal**, and `getString` is its *argument*, so the string is built
-        before the width is asked for. It is built from `size = defaultLastFrame` — the
-        **field**, which `setup:43` set to the stack size — where the widest label a click
-        ever draws is `getString(stackSize-1, ...)`, one interval lower. On a ten-slice stack
-        that is `10 ` against `9 `: a maximum measured 10 px wider than any label, and
-        `drawLabel:232` right-aligns every one of them against it.
+        **`:158` measures a label this method never draws**, and `getString` is its
+        *argument*, so the string is built before the width is asked for. It is built from
+        `size = defaultLastFrame` — the **field**, which `setup:43` set to the stack size —
+        where the widest label a click ever draws is `getString(stackSize-1, ...)`, one
+        interval lower. On a ten-slice stack that is `10 ` against `9 `: a maximum measured
+        10 px wider than any label, and `drawLabel:232` right-aligns every one of them
+        against it.
+
+        **`:159-163` is a decimal-digit count written as four tests**, and it is three
+        statements *below* the call that already used it: `zeroFill` pads to `fieldWidth`
+        and `:158`'s `getString` ran while the field was still Java's zero default. ij1's
+        order, kept — see `tests/test_stack_labeler.py` for the measurement that says it
+        costs nothing, which is that every digit of this face advances by the same amount.
         """
         global x, y, font_size, start, interval, text, decimal_places
         global use_overlay, use_text_tool_font
@@ -586,17 +603,38 @@ class StackLabeler:
         # for this class: nothing else in `StackLabeler` reads `ip.getFont()`.
         size = self.default_last_frame                           # :157
         label = self.get_string(size, interval, label_format())  # :158, the argument
-        _refuse("width", f"The string it was asked to measure is {label!r} in "
-                         f"{self.font[0]} {self.font[2]} px")    # :158
+        # `:155` — `ImageProcessor ip = imp.getProcessor()`, and it is a `Plane` rather than
+        # the raw array because `getStringWidth` reads the pixel type and the display range
+        # off it: the same label measures one width on an 8-bit image and another on a
+        # 16-bit one, through `setupFontMetrics:1406-1407`.
+        self.max_width = image_processor.get_string_width(       # :158
+            self.imp.processor(), label, self.font[2], _STYLE_NAMES[self.font[1]])
+        self.field_width = 1                                     # :159
+        if size >= 10:                                           # :160
+            self.field_width = 2
+        if size >= 100:                                          # :161
+            self.field_width = 3
+        if size >= 1000:                                         # :162
+            self.field_width = 4
+        if size >= 10000:                                        # :163
+            self.field_width = 5
+        # `:164` — `Prefs.set("label.format", format)`, and `format` is an `int`, so the
+        # overload is `Prefs.java:240`'s `Integer.toString(value)` and the file gets `0` and
+        # not `0.0`. `command-effects.tsv:191`'s `+.label.format=0` is that spelling, and the
+        # key's own default here is `0.0` because the *reader* is `Prefs.get(String,double)`.
+        prefs.set(prefs.LABEL_FORMAT, label_format())            # :164
         return True                                              # :165
 
     # ------------------------------------------------------------------ the per-slice door
     def run(self, plane, *, roi=None, mask=None, snapshot=None):
         """`run(ImageProcessor)`, `:168-187` — once per slice, or once for the whole stack.
 
-        `plugin_filter_runner`'s contract where ij1 mutates the processor; the parameters are
-        named and not used, because every statement below decides *where* to draw and the
-        drawing is the refusal.
+        `plugin_filter_runner`'s contract where ij1 mutates the processor: the plane is
+        threaded through each `draw_label` and returned, because the flag word carries no
+        `NO_CHANGES` and a filter that returned `None` would leave the runner marking the
+        image dirty with nothing to write. `roi`, `mask` and `snapshot` are named and not
+        used — every statement below decides *where* to draw, and `drawLabel:205` sets the
+        only rectangle this class reads.
 
         **The virtual arm is a loop inside the one call** (`:172-179`): a virtual stack gets
         `DOES_STACKS` withheld at `setup:42`, so the runner hands this method one plane and
@@ -607,7 +645,11 @@ class StackLabeler:
         back before drawing, which is how a second preview does not stack labels on top of
         the first. Transcribed; `imp.set_overlay` is the write.
 
-        Reaches `draw_label`, which refuses at `:201`.
+        **The virtual arm cannot reach the ink and never could.** `setup:40` forces
+        `useOverlay` true for a virtual stack and nothing puts it back, so every iteration of
+        this loop takes `drawLabel:220` and stops at `NOT_TRANSCRIBED["overlay"]` — which
+        means the one arm that threads a plane through more than one `draw_label` is the one
+        arm that raises before the first of them returns a changed plane.
         """
         image = self._slice_number()                             # :169
         n = image - 1                                            # :170
@@ -622,13 +664,13 @@ class StackLabeler:
                 n = i - 1
                 if self.imp.is_hyperstack():                     # :177
                     n = self.update_index(n)
-                self.draw_label(plane, image, n)                 # :178
+                plane = self.draw_label(plane, image, n)         # :178
         else:
             if self.previewing and self.overlay is not None:     # :181
                 self.imp.set_overlay(self.base_overlay)          # :182
                 self.overlay = None                              # :183
-            self.draw_label(plane, image, n)                     # :185
-        return None
+            plane = self.draw_label(plane, image, n)             # :185
+        return plane
 
     def _slice_number(self):
         """`ip.getSliceNumber()`, `ImageProcessor.java:2896-2901` — through the runner.
@@ -684,35 +726,93 @@ class StackLabeler:
         return n                                                 # :195
 
     def draw_label(self, plane, image: int, n: int):
-        """`drawLabel(ImageProcessor, int, int)`, `:198-251` — **refuses at `:201`.**
+        """`drawLabel(ImageProcessor, int, int)`, `:198-251` — the colour, the frame, the ink.
 
-            String s = getString(n, interval, format);
-            ip.setFont(font);
-            int textWidth = ip.getStringWidth(s);        // :201 — the refusal
+        Returns the new `Plane` where ij1 mutates `ip` in place (ADR 0007), which is
+        `plugin_filter_runner`'s `run(plane, ...) -> Plane | None` contract one call up; the
+        plane comes back **unchanged** rather than as `None` when `:244`'s range test fails,
+        because the runner reads `None` as a filter that has nothing to write.
 
-        Two statements run first and the second is ADR 0007's no-op, so the string this method
-        would have drawn is computed and is in the message. Everything below `:201` is named
-        in the module docstring rather than reached:
+        **`:202-210`'s contrast block is dead on the install this repository measures, and
+        that is a measurement rather than a simplification.** Its gate is
+        `(color.getRGB()&0xffffff)==0` — *the foreground is black* — and
+        `Toolbar.java:102`'s field is `Prefs.getColor(Prefs.FCOLOR, Color.white)`, which
+        `docs/wayfinder/ij-prefs-fixture.txt:155` records as `fcolor=\\#FFFFFF` on the Fiji
+        that took `command-effects.tsv`. So every label of both committed specimens is drawn
+        in **white**, the mean is never taken, and the rectangle whose width is the sum of
+        both measurements (`maxWidth+textWidth`) is never built. It is transcribed anyway,
+        because the gate is a preference and a user who has clicked the colour picker black
+        reaches it on the next click.
 
-        * `:202-210` — the colour. `Toolbar.getForegroundColor()` is
-          `toolbar.FOREGROUND_COLOR` and is here; what is not is the rectangle it measures
-          over, `ip.setRoi(x, y-fontSize, maxWidth+textWidth, fontSize)`, whose width is the
-          sum of **both** refused measurements. The mean over it decides white-on-dark, and
-          `color` is an instance field, so slice 1 decides it for the whole stack.
-        * `:211-219` — `frame`, which reads `convertIndexToPosition` and then takes `pos[2]`
-          or `pos[1]`. This is the *other* order from `updateIndex` above: both test
-          `getNFrames()>1` first, so they agree, and a hyperstack with frames and slices both
-          above one is labelled by frame twice over.
-        * `:220-243` — the overlay arm, `new TextRoi(...)` and `setNonScalable(true)`.
-          `NOT_TRANSCRIBED["overlay"]` names it.
-        * `:244-250` — the pixel arm, ending at `ip.drawString(s)`.
-          `NOT_TRANSCRIBED["draw"]` names it, and it is the statement
-          `command-effects.tsv:191` recorded moving both specimens' pixels.
+        **`color` is an instance field and the assignment is unconditional**, so the branch
+        runs on slice 1 only and whatever slice 1 decided is the colour of the whole stack —
+        a dark first slice under a black foreground labels a bright last slice in white.
+
+        **`:211-219` is the *other* dimension order from `updateIndex`.** Both test
+        `getNFrames()>1` before `getNSlices()>1`, so the two agree, and a hyperstack with
+        frames and slices both above one is labelled by frame twice over.
+
+        **`:246` sets the antialiasing flag a second time and to a different number.**
+        `:200`'s `setFont` already raised it at size >= 14 (`ImageProcessor.java:1572-1573`),
+        and `:201` measured the string under *that* flag; `:246` is
+        `ip.setAntialiasedText(fontSize>=18)`, which is `setAntialiasedText`'s stricter gate
+        and a different threshold. Between 14 and 17 px inclusive the two disagree, so the
+        label is **measured antialiased and drawn binary** — #563's *"the width does not
+        follow the arm"* at a second site, and the site that decides both committed digests,
+        because the seeded font size is 15.
+
+        `:220-243`'s overlay arm is `NOT_TRANSCRIBED["overlay"]` at `:233`; everything
+        `:221-229` does above that statement runs, because a refusal that skipped them would
+        be a refusal in the wrong place.
         """
         s = self.get_string(n, interval, label_format())          # :199
         # `:200` — `ip.setFont(font)`. See `dialog_item_changed`: the triple is the effect.
-        _refuse("width", f"drawLabel was placing {s!r} on slice {image}")     # :201
-        return None
+        style = _STYLE_NAMES[self.font[1]]
+        text_width = image_processor.get_string_width(            # :201
+            plane, s, self.font[2], style)
+        if self.color is None:                                    # :202
+            self.color = toolbar.FOREGROUND_COLOR                 # :203
+            r, g, b = self.color
+            if ((r << 16) | (g << 8) | b) & 0xFFFFFF == 0:        # :204
+                rect = image_processor.set_roi(                   # :205
+                    plane, (x, y - font_size, self.max_width + text_width, font_size))
+                mean = image_statistics.get_statistics(           # :206
+                    plane, measurements.MEAN, None, rect).mean
+                if mean < 50.0 and not rank_filters.is_inverted_lut(plane):   # :207
+                    self.color = (255, 255, 255)                  # :208
+                # `:209` — `ip.resetRoi()`. A `Plane` carries no roi, so the restore is the
+                # absence of one: `set_roi` above returned a rectangle and wrote nothing.
+        frame = image                                             # :211
+        pos = (0, 0, 0)                                           # :212
+        if self.imp.is_hyperstack():                              # :213
+            pos = _convert_index_to_position(self.imp, image)     # :214
+            if self.imp.n_frames > 1:                             # :215-216
+                frame = pos[2]
+            elif self.imp.n_slices > 1:                           # :217-218
+                frame = pos[1]
+        if use_overlay:                                           # :220
+            if image == 1:                                        # :221
+                self.overlay = []                                 # :222
+                if self.base_overlay is not None:                 # :223
+                    for roi in list(self.base_overlay):           # :224-225
+                        self.overlay.append(roi)
+                roi = getattr(self.imp, "roi", None)              # :226
+                bounds = roi.bounds() if roi is not None else None   # :227
+                self.yoffset = bounds[3] if bounds is not None else font_size   # :228
+            if self.first_frame <= frame <= self.last_frame:      # :230
+                _refuse("overlay", f"The label it was placing is {s!r} on slice {image}")
+            # `:241-242` — `if (image==imp.getStackSize()||previewing) imp.setOverlay(overlay)`.
+            # Below the refusal on every path that reaches the loop at all.
+        elif self.first_frame <= frame <= self.last_frame:        # :244
+            # `:245` — `ip.setColor(color)`. `draw_string` takes the ink as an argument.
+            antialiased = image_processor.antialiased_text(       # :246
+                plane, font_size, font_size >= 18)
+            xloc = x if label_format() == LABEL else x + self.max_width - text_width   # :247
+            # `:248` — `ip.moveTo(xloc, y)`, which `draw_string` takes as two arguments.
+            plane, _cy = image_processor.draw_string(             # :249
+                plane, s, xloc, y, self.font[2], style,
+                antialiased=antialiased, color=self.color)
+        return plane
 
     # ------------------------------------------------------------------ the strings
     def get_string(self, index: int, interval_value: float, fmt: int) -> str:
@@ -809,6 +909,37 @@ class StackLabeler:
         while len(s) < self.field_width:                         # :299
             s = "0" + s                                          # :300
         return s                                                 # :301
+
+
+def _convert_index_to_position(imp, n: int) -> tuple[int, int, int]:
+    """`ImagePlus.convertIndexToPosition(int)`, ImagePlus.java:1948-1957.
+
+        if (n<1 || n>getStackSize()) throw new IllegalArgumentException("n out of range: "+n);
+        int[] dim = getDimensions();
+        position[0] = ((n-1)%dim[2])+1;
+        position[1] = (((n-1)/dim[2])%dim[3])+1;
+        position[2] = (((n-1)/(dim[2]*dim[3]))%dim[4])+1;
+
+    Here rather than in `ij1/image_plus.py` because `drawLabel:214` is its only caller in
+    this port and the method has no other reader yet; it moves the day a second class wants
+    it, which is `prefs`' own rule for where a one-caller constant lives.
+
+    **It is channel-fastest and `updateIndex:189-196` is a rescale, and they agree.** That is
+    the measurement `update_index`'s docstring carries and `stack-labeler-reference.tsv`'s
+    `index` group holds, 24 of 24 — and the two would part on a stack whose three dimensions
+    do not multiply out to `getStackSize()`, which `ImagePlus.setDimensions` permits and
+    nothing in this tree builds.
+
+    The range guard is ij1's own `IllegalArgumentException` and is reachable: `drawLabel`
+    passes `image`, which the virtual arm (`run:175-176`) counts to `getStackSize()` off a
+    stack the runner is not iterating.
+    """
+    if n < 1 or n > imp.stack_size():                            # :1949-1950
+        raise ValueError(f"n out of range: {n}")
+    _w, _h, n_c, n_z, n_t = imp.dimensions()                     # :1952
+    return (((n - 1) % n_c) + 1,                                 # :1953
+            (((n - 1) // n_c) % n_z) + 1,                        # :1954
+            (((n - 1) // (n_c * n_z)) % n_t) + 1)                # :1955
 
 
 # --------------------------------------------------------------------------- showDialog's
@@ -944,17 +1075,17 @@ def _macro_reset() -> None:
         macro.set_options(options.replace(" slice=", " range="))  # :72-73
 
 
-#: The row, and the mechanism it waits on. One label, so no `BUILT_LABELS` — and no
-#: `MENU_ROWS`/`MENU_COMMAND` either, because the click does not finish: a module that
-#: registered this class as a command would have `command_survey.classify_row` answer **runs**
-#: for a row that raises inside its own dialog listener, which is the one answer this port
-#: must never give. `circular_roi_maker.py` is the shape.
+#: The row. One label, so no `BUILT_LABELS`; `IJ_Props.txt:162`'s `stacks16` is a bare class
+#: name, so the argument is the empty string.
 #:
-#: The value is `NOT_TRANSCRIBED["width"]` itself rather than a copy of its words, so the row
-#: door and the four method doors cannot drift apart. Read the number of labels on
-#: `java.awt.Graphics2D's own rasterisation` off `command_survey --pane mechanism`, never off
-#: a comment.
-MENU_GAPS = {
-    # IJ_Props.txt:162, stacks16 — and the label carries no trailing space.
-    "Label...": NOT_TRANSCRIBED["width"],
-}
+#: **`MENU_GAPS` is gone rather than emptied**, which is the shape #445's own comment asked
+#: for in reverse: it said a module that registered this class as a command *"would have
+#: `command_survey.classify_row` answer **runs** for a row that raises inside its own dialog
+#: listener, which is the one answer this port must never give."* The listener no longer
+#: raises — `:158` through `:164` are transcribed and `drawLabel` draws — so **runs** is now
+#: the true answer and the gap table is the thing that would be lying. The two refusals this
+#: class keeps are both below `:201` and neither is reachable from a click on a resident
+#: stack: `overlay` wants a ticked checkbox the macro arm forces off (`:65`), and `font`
+#: wants the other one.
+MENU_ROWS = {"Label...": ""}
+MENU_COMMAND = StackLabeler

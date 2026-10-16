@@ -499,13 +499,37 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # them. The name is still right -- it says *rasterisation* and not a class, which is
     # #335's own decision -- and a queue keyed by name cannot say that the labels under it
     # want different work.
-    assert len(live) == 51, (
+    # **51 -> 50 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, the
+    # fourteenth arrangement and the **second consecutive one-and-none**: one label ran,
+    # none was re-filed, and the vocabulary did not move, because
+    # `java.awt.Graphics2D's own rasterisation` keeps `Show LUT`. Two consecutive is the
+    # first repeat of any arrangement since the two-and-twos at #561 and #562.
+    #
+    # **And the paragraph above was wrong about the price, which is the entry worth
+    # reading.** *`Label...` is one `drawString` away and nothing else, so it is the
+    # cheap one* -- true of where the row stopped and false of what it cost. The
+    # `drawString` had been there since #563 and `getStringWidth` since **#378, one day
+    # after `StackLabeler` landed**, so *both* of that row's refusals were already stale
+    # when this comment was written; what the ticket actually bought was a fifth size in
+    # the glyph atlas (a click draws at 15 px, not at the shipped 18, because
+    # `showDialog:50-55` reseeds the size off the selection and the committed cell sets
+    # one), `drawLabel:202-219`'s contrast-and-frame block, a defect in
+    # `image_processor.color_value`'s transcription of `ShortProcessor.setColor:990`, and
+    # `ImagePlus.convertIndexToPosition`.
+    #
+    # The general form, and it is about this ledger rather than about that row: **a queue
+    # entry's age is evidence about the queue and not about the work.** `claim_audit`
+    # exempts a claim whose row is in `MECHANISM_GAPS`, so a refusal is only audited once
+    # it stops refusing -- which means the cheapest-looking label in any arrangement here
+    # is also the one whose sentence has gone longest unread.
+    assert len(live) == 50, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
         "61 after #556's two of two; 60 after #553's one of four; "
         "57 after #554's three of three; 56 after #555's one of one; "
-        "54 after #561's two of four, and 52 after #562's two of four")
+        "54 after #561's two of four, 52 after #562's two of four, 51 after #563's one of "
+        "three, and 50 after #571's one of two")
     assert len(cs.MECHANISM_NAMES) == 26, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "

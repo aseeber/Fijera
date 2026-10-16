@@ -343,7 +343,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
     from pyfiji.ij1 import image_properties, particle_analyzer, printer
     from pyfiji.ij1 import rotator, scale_dialog, translator
-    from pyfiji.ij1 import calibrator, convolver
+    from pyfiji.ij1 import calibrator, convolver, stack_labeler
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -439,7 +439,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         particle_analyzer.MENU_ROWS) | set(image_properties.MENU_ROWS) | set(
         rotator.MENU_ROWS) | set(translator.MENU_ROWS) | set(
         scale_dialog.MENU_ROWS) | set(calibrator.MENU_ROWS) | set(
-        convolver.MENU_ROWS), (
+        convolver.MENU_ROWS) | set(stack_labeler.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -474,7 +474,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "nothing about this class moved except which of executer's two tables holds its "
         "label. What the runner buys it is the type gate and one call, and the two filters "
         "whose flag word #525 *did* fix -- ScaleDialog and Calibrator -- are not here, "
-        "because both rows still refuse inside their dialogs, and #545's two -- Rotate... and Translate..., the first rows here that arrive because a *peer was measured*: both classes have been transcribed whole since #431 and #447 with setup returning its flag word all along, and what moved is a 50x17 Scrollbar in docs/wayfinder/awt-peer-metrics.tsv three files away. #525's Properties... is the nearest precedent -- a widget landing rather than a transcription -- and the difference is that addToSameRow was ten statements of GenericDialog's own arithmetic while this was a jjs run nobody had made. Make Circular Selection... landed on the same commit and is NOT here, because ij.plugin.CircularRoiMaker is a PlugIn and not a PlugInFilter, which is what this partition is for, and #553's one -- Set Scale..., which closes the sentence five entries up: the two filters whose flag word #525 fixed were ScaleDialog and Calibrator, both kept out because their rows refused inside their dialogs, and one of the two is now in. So this union has watched a class arrive 28 tickets after the defect that would have hidden it was fixed, with nothing about setup or run changing in between -- the clearest instance here of is_filter answering a question about the registry rather than about the class, and #562's two -- Convolve... and Calibrate..., which close that sentence completely: the OTHER of #525's two filters is now in, 37 tickets after its flag word was fixed, and so is a class that was never in the #525 pair at all. Both arrived for the same reason as Set Scale... -- the row stopped refusing inside its dialog -- so this union has now gained a class by transcription, by re-classification, by a widget landing, by a peer being measured and, three times over, by a dialog being finished, and is_filter was right about every one of them the whole time")
+        "because both rows still refuse inside their dialogs, and #545's two -- Rotate... and Translate..., the first rows here that arrive because a *peer was measured*: both classes have been transcribed whole since #431 and #447 with setup returning its flag word all along, and what moved is a 50x17 Scrollbar in docs/wayfinder/awt-peer-metrics.tsv three files away. #525's Properties... is the nearest precedent -- a widget landing rather than a transcription -- and the difference is that addToSameRow was ten statements of GenericDialog's own arithmetic while this was a jjs run nobody had made. Make Circular Selection... landed on the same commit and is NOT here, because ij.plugin.CircularRoiMaker is a PlugIn and not a PlugInFilter, which is what this partition is for, and #553's one -- Set Scale..., which closes the sentence five entries up: the two filters whose flag word #525 fixed were ScaleDialog and Calibrator, both kept out because their rows refused inside their dialogs, and one of the two is now in. So this union has watched a class arrive 28 tickets after the defect that would have hidden it was fixed, with nothing about setup or run changing in between -- the clearest instance here of is_filter answering a question about the registry rather than about the class, and #562's two -- Convolve... and Calibrate..., which close that sentence completely: the OTHER of #525's two filters is now in, 37 tickets after its flag word was fixed, and so is a class that was never in the #525 pair at all. Both arrived for the same reason as Set Scale... -- the row stopped refusing inside its dialog -- so this union has now gained a class by transcription, by re-classification, by a widget landing, by a peer being measured and, three times over, by a dialog being finished, and is_filter was right about every one of them the whole time, and #571's one -- Label..., which is a SIXTH cause and the one that says the most about the predicate: StackLabeler's setup has returned 63 since #445 and its row refused inside its dialog LISTENER rather than inside the dialog, so the three dialog-finishing arrivals above are not quite its shape. What kept it out was a MECHANISM_GAPS entry naming a mechanism that had already been built -- getStringWidth at #378, one day after that module landed -- so for a hundred and ninety tickets this union was missing a row for a reason that was not true of the tree, and nothing could see it because claim_audit exempts a claim whose row is in MECHANISM_GAPS. is_filter was right about this class the whole time too, and this is the first entry here where being right was invisible because the REGISTRY was wrong rather than incomplete")
     # **[#502](https://github.com/aseeber/PyFiji/issues/502)'s two are the first here that
     # `is_filter` was always right about and nobody could ask.** `Printer` and
     # `ParticleAnalyzer` have had `setup` methods in this tree since #308 and #301; what kept
@@ -758,7 +758,25 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     #
     # `ij.plugin.filter.Calibrator` also closes #525's pair: both filters whose flag word
     # that ticket corrected are now in, 37 and 28 tickets after the correction.
-    assert len(filters) == 98
+    #
+    # **98 -> 99 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, `Label...`, and
+    # it is a **seventh** consecutive entry of that shape with a seventh distinct cause — but
+    # the sentence those six built needs one word changed. *"This census moves when
+    # `executer`'s tables move, and nothing about a `PlugInFilter` predicts whether its row is
+    # in them"* is right, and the six readings behind it all had the row held out by something
+    # that was **true**: a widget that did not exist, a peer nobody had measured, a door that
+    # was missing. This one was held out by a `MECHANISM_GAPS` entry that had been **false
+    # since #378** — `ImageProcessor.getStringWidth` was built one day after `StackLabeler`
+    # landed — so for a hundred and ninety tickets this number was one too low for a reason
+    # that was not a fact about the tree.
+    #
+    # That is the seventh cause and it is of a different kind from the other six: not *the
+    # registry moved*, but *the registry was wrong*. Nothing could see it, because
+    # `claim_audit` exempts a claim whose row is in `MECHANISM_GAPS`. So the positive
+    # statement survives and gains a caveat worth more than it: this census tracks
+    # `executer`'s tables faithfully, and `executer`'s tables are only as true as the
+    # refusals in them.
+    assert len(filters) == 99
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545
