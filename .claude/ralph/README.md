@@ -330,6 +330,69 @@ and the smFRET jar live untracked at the repo root on purpose.
 reset: it means "come and look", and resetting would destroy the evidence somebody is being
 asked to read.
 
+### When the usage limit hits
+
+When the Claude usage limit is reached, `claude -p` prints one line and exits in seconds:
+
+    You've hit your session limit · resets 2:50pm (America/New_York)
+
+That used to read as an iteration with no sentinel, which is a strike. The iteration the limit
+cut off took one strike, and the next two died in two seconds each on the same line, so three
+campaigns in one week (2026-10-12, -13 and -16) stopped on "3 consecutive failures" while
+nothing was wrong with the loop or the backlog. **A limit is a clock, not a failure**, and
+ralph now treats it as one. When an iteration with no sentinel ends in that line:
+
+1. **No strike.** The consecutive-failure counter does not move.
+2. **The usual cleanup still runs**: the claim is released, leftover tracked edits are stashed,
+   and the tree goes back to main, the same as for any silent iteration.
+3. **It sleeps until the reset**, plus `-LimitBufferMinutes` (5). The time is read in the zone
+   the line names, and a time a few minutes in the past means the reset has just happened, not
+   that it is 24 hours away. If no time can be read, it sleeps `-LimitFallbackMinutes` (30) and
+   the next iteration is the re-check: if the limit still holds, the agent exits in seconds and
+   ralph comes back here. A heartbeat line prints every 15 minutes while it waits.
+4. **It retries the same iteration number**, so a limited attempt does not use up `-Iterations`.
+5. **Waiting has a cap.** Consecutive limited attempts share `-MaxLimitWaitHours` (6). A wait
+   that would go past the cap is not started at all: ralph stops at once with **exit 3**, and
+   campaign.ps1 reports that as its own stop reason, not as a stall or a failure. The weekly
+   limit (`resets Oct 7, 11pm`) always takes this path. The logs hold two of those, and
+   sleeping six hours before giving up would buy nothing.
+
+The detector lives in `session_limit.ps1`. Only the last ten non-empty lines of the log are
+read, and the match is anchored to the start of a line, so an agent that merely *quotes* the
+phrase (in a ticket about this loop, say) is not mistaken for a limit. The log does not hold a
+real `·`: the console decodes the CLI's UTF-8 as code page 437, so the separator arrives as two
+box-drawing characters. The match therefore keys on the words, never on the separator.
+
+**Check it without a campaign:**
+
+```powershell
+.\.claude\ralph\test_session_limit.ps1                                   # the cases; exit 1 on a failure
+.\.claude\ralph\test_session_limit.ps1 (Get-ChildItem .claude\ralph\logs\iter-*.log).FullName  # dry run over real logs
+```
+
+The second form reports what ralph would have done with each log, timed from when the log was
+written. Over the history up to 2026-10-16 it finds 21 limited logs in seven campaigns and no
+false positives. `tests/test_ralph_session_limit.py` runs the first form, so the merge gate
+grades the detector.
+
+**Optional: keep the cut-off work on its branch (`-RescueLimitedWork`, off by default).** With
+this switch, an iteration the limit cut off on a ticket branch (`aseeber/<slug>-<n>`) is not
+stashed. Its leftover tracked edits become a WIP commit on that branch, made with the hooks
+running (never `--no-verify`, never `git add -A`). The branch is pushed, and the ticket gets a
+comment that names the branch and lists any files the iteration created but never staged.
+Those files are reported, not committed. If the commit is refused, the edits fall back to the
+stash. PROMPT.md tells the next agent to resume from such a branch. `campaign.ps1` passes
+the switch through. The same script also covers the **manual** case, a stash an earlier run
+already left behind:
+
+```powershell
+.\.claude\ralph\wip_rescue.ps1 -Branch aseeber/<slug>-<n> -Stash <stash sha> -DryRun
+.\.claude\ralph\wip_rescue.ps1 -Branch aseeber/<slug>-<n> -Stash <stash sha>
+```
+
+It *applies* the stash and never pops it, because the stash stack is shared with every
+worktree. Drop the stash yourself once the push is confirmed.
+
 ### The permission decision, again, because unattended is where it bites
 
 `-p` is headless, so `acceptEdits` does **not** stop and ask -- there is nobody to ask. A
@@ -402,7 +465,9 @@ Every iteration ends with exactly one, and the loop branches on it:
 | `COMPLETE` | eligible set was empty | exits 0 |
 | `BLOCKED` | a human must look | exits 2 |
 
-No sentinel at all is treated as `BLOCKED`. A silent iteration is a failed one.
+No sentinel at all is treated as `BLOCKED`. A silent iteration is a failed one, **unless** its
+log ends in the usage-limit line. That costs no strike: the loop sleeps until the reset, or
+exits 3 if the reset is past its wait cap. See "When the usage limit hits".
 
 ## What it will not do
 

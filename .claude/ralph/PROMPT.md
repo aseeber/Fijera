@@ -39,7 +39,15 @@ Do not skim for the easiest one. Ralph gravitates to quick wins; resist it.
     gh issue edit <n> --add-assignee @me
 
 The assignee **is** the claim. This is the session's first write, before you read a
-single file for the ticket. A concurrent session skips an assigned ticket; an unassigned
+single file for the ticket.
+
+**Then check whether an earlier iteration left work for this ticket.** When the usage limit
+cuts off an iteration, the loop can push its leftovers to the ticket's branch as a WIP commit
+and comment on the ticket saying so. Look for that comment (`gh issue view <n> --comments`)
+or for the branch (`git ls-remote --heads origin "aseeber/*-<n>"`). If there is one,
+`git fetch origin` and `git switch` to that branch. Read its diff against `origin/main` and
+continue from it. Do not cut a fresh branch in section 6. The WIP commit was never gated:
+treat it as a draft to finish, not as work that is already done. A concurrent session skips an assigned ticket; an unassigned
 one it is silently duplicating.
 
 ## 3. Refuse the work you must not do AFK

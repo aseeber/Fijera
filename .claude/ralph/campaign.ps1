@@ -15,6 +15,8 @@
 # Stop conditions, each of which ends the campaign rather than the wave:
 #   - the derived queue is empty and the frontier is empty     (the project is done)
 #   - ralph exits 1 (preflight) or 2 (BLOCKED / systemic)      (a human must look)
+#   - ralph exits 3: the usage limit did not reset within its   (rerun after the reset;
+#     wait cap. Shorter limits ralph sleeps through itself       nothing is wrong)
 #   - a wave ends with the backlog not smaller than it began   (a stall: the loop is
 #     spending iterations without moving the Destination, and more of them will not help)
 #   - the iteration budget is spent                            (the usage cap; rerun tomorrow)
@@ -41,6 +43,10 @@ param(
     [string]$Model = 'claude-opus-5',
     [ValidateSet('low', 'medium', 'high', 'xhigh', 'max')]
     [string]$Effort = 'high',
+
+    # Passed through to ralph.ps1: commit a limit-interrupted iteration's leftovers as a WIP
+    # on its ticket branch instead of stashing them. Off by default; see wip_rescue.ps1.
+    [switch]$RescueLimitedWork,
 
     [switch]$DryRun,
     [string]$Repo = 'aseeber/PyFiji'
@@ -153,13 +159,21 @@ for ($wave = 1; $wave -le $MaxWaves; $wave++) {
         break
     }
     Write-Host "`nFrontier holds $($frontier.Count) ticket(s); running ralph for up to $iterations iteration(s)." -ForegroundColor Green
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ralph 'ralph.ps1') `
-        -Iterations $iterations -Model $Model -Effort $Effort
+    $ralphArgs = @('-Iterations', $iterations, '-Model', $Model, '-Effort', $Effort)
+    if ($RescueLimitedWork) { $ralphArgs += '-RescueLimitedWork' }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ralph 'ralph.ps1') @ralphArgs
     $ralphExit = $LASTEXITCODE
     $spent += $iterations
 
     if ($ralphExit -eq 2) {
         $stopReason = "ralph stopped (BLOCKED or consecutive failures) -- read .claude\ralph\logs\ before rerunning"
+        break
+    }
+    if ($ralphExit -eq 3) {
+        # Not a stall and not a defect: ralph slept on the usage limit as long as it is
+        # allowed to and the limit outlasted it. The backlog is not re-read, because nothing
+        # after the limit ran.
+        $stopReason = "the Claude usage limit resets past ralph's wait cap (-MaxLimitWaitHours) -- rerun after it resets"
         break
     }
     if ($ralphExit -eq 1) {
