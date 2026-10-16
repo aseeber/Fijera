@@ -1205,7 +1205,21 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # them. The name is still right -- it says *rasterisation* and not a class, which is
     # #335's own decision -- and a queue keyed by name cannot say that the labels under it
     # want different work.
-    assert len(live) == 51
+    # **51 -> 50 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, the
+    # fourteenth arrangement and the **second consecutive one-and-none**: one label ran,
+    # none re-filed, the vocabulary flat, because the entry keeps `Show LUT`.
+    #
+    # **The paragraph above was wrong about the price and right about the shape.**
+    # *`Label...` is one `drawString` away and nothing else, so it is the cheap one* is
+    # true of where that row stopped and false of what it cost: the `drawString` had been
+    # there since #563 and `getStringWidth` since **#378, one day after `StackLabeler`
+    # landed**, so both of that row's refusals were already stale when this comment was
+    # written -- and what the ticket bought was a fifth size in the glyph atlas, the
+    # contrast-and-frame block, a defect in `image_processor.color_value` and
+    # `ImagePlus.convertIndexToPosition`. A queue entry's age is evidence about the
+    # queue, not about the work, because `claim_audit` exempts a claim whose row is in
+    # `MECHANISM_GAPS`.
+    assert len(live) == 50
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1995,7 +2009,17 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # already named an absence, so both joined the moment they stopped refusing. The control
     # sits in the same submenu — `Macro... ` and `Virtual Stack...` re-filed onto another
     # mechanism, stayed in the gap table, and stayed out of this count.
-    assert silent_arms.ROW_EXPOSURE == 191
+    # **191 -> 192 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, one row,
+    # the plain implication again: `Label...` left `MECHANISM_GAPS` and
+    # `ij1/stack_labeler.py` kept its block marker, so the row joined the exposed set.
+    # The corpus is **flat at 501 absences over 161 files** -- measured by stashing that
+    # one file and re-running, and flat *even though* its `NOT_TRANSCRIBED` went from
+    # four keys to two, because the sweep reads the marker block in the prose and not the
+    # dict. **The experiment for what makes this pin fall got run by accident on the way**:
+    # a draft docstring replaced the marker heading with a prose one while leaving both
+    # absences in the code, the file left the corpus (501 -> 500 over 161 -> 160), and
+    # this pin read 191 on a landing that made a row run. `check_sweep` caught it.
+    assert silent_arms.ROW_EXPOSURE == 192
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

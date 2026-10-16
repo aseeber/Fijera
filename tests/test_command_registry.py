@@ -2004,7 +2004,30 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # them. The name is still right -- it says *rasterisation* and not a class, which is
     # #335's own decision -- and a queue keyed by name cannot say that the labels under it
     # want different work.
-    assert sum(counts) == len(live) == 51, (
+    # **51 -> 50 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, the
+    # fourteenth arrangement and the **second consecutive one-and-none**: one label ran,
+    # none was re-filed, and the vocabulary did not move, because
+    # `java.awt.Graphics2D's own rasterisation` keeps `Show LUT`. Two consecutive is the
+    # first repeat of any arrangement since the two-and-twos at #561 and #562.
+    #
+    # **And the paragraph above was wrong about the price, which is the entry worth
+    # reading.** *`Label...` is one `drawString` away and nothing else, so it is the
+    # cheap one* -- true of where the row stopped and false of what it cost. The
+    # `drawString` had been there since #563 and `getStringWidth` since **#378, one day
+    # after `StackLabeler` landed**, so *both* of that row's refusals were already stale
+    # when this comment was written; what the ticket actually bought was a fifth size in
+    # the glyph atlas (a click draws at 15 px, not at the shipped 18, because
+    # `showDialog:50-55` reseeds the size off the selection and the committed cell sets
+    # one), `drawLabel:202-219`'s contrast-and-frame block, a defect in
+    # `image_processor.color_value`'s transcription of `ShortProcessor.setColor:990`, and
+    # `ImagePlus.convertIndexToPosition`.
+    #
+    # The general form, and it is about this ledger rather than about that row: **a queue
+    # entry's age is evidence about the queue and not about the work.** `claim_audit`
+    # exempts a claim whose row is in `MECHANISM_GAPS`, so a refusal is only audited once
+    # it stops refusing -- which means the cheapest-looking label in any arrangement here
+    # is also the one whose sentence has gone longest unread.
+    assert sum(counts) == len(live) == 50, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2360,7 +2383,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `GenericDialog.java` has been in this set since the beginning and
                        # is the oldest member to leave.
                        "ImageMath.java",
-                       "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
+                       # ~~`ImageProcessor.java`~~ **left with
+                       # [#571](https://github.com/aseeber/PyFiji/issues/571)**, and it is
+                       # the last of this set's members to go by the standing rule (*a file
+                       # leaves when the last sentence citing it goes*) having **already
+                       # survived that rule twice on the smallest margin it records**. #518
+                       # retired `a processor-level threshold` and the file was held by
+                       # `Edit > Paste`'s and `Remove Outliers...`' sentences; #527 took
+                       # `Edit > Paste` and it was held by `Remove Outliers...` alone; #556
+                       # took that, and what held it from then on was `Label...`'s two —
+                       # `width` citing `:1602-1610` and `draw` citing `:1425-1435` into
+                       # `drawString2`. Both of those sentences are now **deleted**, and the
+                       # entry worth reading is why they could be: neither was true when it
+                       # was written. `ImageProcessor.getStringWidth` was built at #378 —
+                       # *one day after `StackLabeler` landed* — and `drawString` at #563, so
+                       # this file has been in this set since #445 on the strength of a
+                       # citation to a method the port already had.
+                       #
+                       # So the standing rule is sound and the thing it was ranging over was
+                       # not. A citation set derived from live refusals is exactly as true as
+                       # the refusals, and `claim_audit` cannot check a refusal whose row is
+                       # in `MECHANISM_GAPS` — which is the one condition every member of
+                       # this set satisfies by construction.
+                       "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java",
                        # ~~`RankFilters.java`~~ **left with

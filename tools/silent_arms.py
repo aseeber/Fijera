@@ -1838,7 +1838,33 @@ POPULATION_FLOOR = 412
 #: each shipped green and went red on the commit that landed their test module; this one
 #: went red on a commit that added nothing but prose to the tool. A sweep's own ledger is as
 #: much of a hazard as its fixtures, and the ledger is the part that keeps being written.
-ROW_EXPOSURE = 191
+#:
+#: **191 -> 192 at [#571](https://github.com/aseeber/PyFiji/issues/571)**, the plain
+#: implication a fourth time: `Image > Stacks > Label...` left `MECHANISM_GAPS`,
+#: `ij1/stack_labeler.py` kept its block marker, and the row joined the exposed set. The
+#: two absences that remain are honest in the way this tool wants -- `:220`'s overlay arm
+#: and `:150`'s font arm are both below the statement the row used to stop at, both need a
+#: ticked checkbox, and `showDialog:65-66` clears both on every macro-driven click -- so a
+#: click runs and two named things in that file are still not here.
+#:
+#: **The corpus is FLAT at 501 absences over 161 files across that landing, and it was
+#: measured rather than assumed.** `NOT_TRANSCRIBED` went from four keys to two and the
+#: sweep's count did not move, because what this tool reads is the **marker block in the
+#: prose** and not the dict -- so *a module can pay half its absences without this corpus
+#: noticing*, which is the same gap between a convention and a declaration that the header's
+#: `bounded` paragraph is about, measured from the other side. `git stash push` of that one
+#: file and a second run is the control, and it answered 501/161 both ways.
+#:
+#: **And the experiment for what would have made this pin FALL got run by accident.** A
+#: draft of that module's rewritten docstring replaced the `BLOCK_MARKER` heading with a
+#: prose one while leaving both absences in the dict and both raises in the code: the file
+#: dropped out of the corpus entirely (501 -> 500 over 161 -> 160), the row stopped being
+#: exposed, and this pin read **191** -- a landing that made a row run, reported as no
+#: change, with two real absences newly invisible. `check_sweep` caught it as an undeclared
+#: red. So the honest statement of what this number counts is: *rows on modules that still
+#: spell the marker*, and the cheapest way to make it fall has nothing to do with paying an
+#: absence.
+ROW_EXPOSURE = 192
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

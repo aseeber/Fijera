@@ -6343,7 +6343,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   #
                                   # `destination_check.py` reads 44 → 43 still somebody's
                                   # to build.
-                                  - len(stack_labeler.MENU_GAPS)
+                                  #
+                                  # **It became `- len(stack_labeler.MENU_ROWS)` at
+                                  # [#571](https://github.com/aseeber/PyFiji/issues/571)**
+                                  # — one row off `NotBuilt` either way, so the
+                                  # arithmetic did not move and only the spelling did.
+                                  # `surface_plotter` four terms down is the precedent
+                                  # and the reading is its, repeated because a second
+                                  # instance is what makes it a rule: a row leaving
+                                  # `NotBuilt` for `NeedsMechanism` and the same row
+                                  # later leaving `NeedsMechanism` for `runs` are two
+                                  # different events and **neither is visible here**.
+                                  #
+                                  # The paragraph above has to be corrected on one
+                                  # point and it is the ticket's own finding. It reads
+                                  # *a term that costs the vocabulary nothing can still
+                                  # cost a narrowness* -- true -- and the thing it
+                                  # could not see is that the mechanism this row
+                                  # arrived on **was already built**:
+                                  # `ImageProcessor.getStringWidth` landed at #378, one
+                                  # day after #445. So the second label that took
+                                  # #335's name out of `mechanism_reach.NARROW` was
+                                  # waiting on nothing, and this term sat in the
+                                  # subtracted column for a hundred and ninety tickets
+                                  # on a sentence that was false when it was written.
+                                  - len(stack_labeler.MENU_ROWS)
                                   # **`- len(histogram.MENU_GAPS)` as of
                                   # [#369](https://github.com/aseeber/PyFiji/issues/369)**,
                                   # one row off `NotBuilt` and **none** onto `runs` — the
@@ -7767,6 +7791,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # and `IJ_Props.txt` never names the label, so there is no
                                # argument to have an unbuilt arm of.
                                + len(surface_plotter.MENU_ROWS)
+                               # **`+ len(stack_labeler.MENU_ROWS)` as of
+                               # [#571](https://github.com/aseeber/PyFiji/issues/571)**,
+                               # one row — `Image > Stacks > Label...` — and it does
+                               # need a term of its own: the warning two entries up is
+                               # about a grouped `len()` silently absorbing a landing,
+                               # and `Image > Stacks` has no such grouped term here.
+                               # Checked the way that entry says to, by adding the term
+                               # and reading the assertion rather than by reasoning
+                               # about it.
+                               #
+                               # `MENU_ROWS` and not `BUILT_LABELS`: one table, one
+                               # label, so `executer.is_built`'s `built is None`
+                               # fallthrough answers — and this is the same `len()` the
+                               # subtraction on the other side started reading on this
+                               # commit, which is #563's pairing a second time.
+                               + len(stack_labeler.MENU_ROWS)
                                # **[#564](https://github.com/aseeber/PyFiji/issues/564) adds
                                # no term here and that is the finding this expression's
                                # grouped terms exist to produce.** `Analyze Particles...`
@@ -9501,7 +9541,17 @@ BACKLOG_GROUPS = 33
 #: at all. `BACKLOG_GROUPS` holds at 33 and `TICKETS` at 33/17/16 for the plainest reason in
 #: the table's history: `Analyze @ invariant` keeps other rows, and one invariant row at one
 #: path is never a class key.
-BACKLOG_ROWS = 91
+#:
+#: **92 -> 91 with [#563](https://github.com/aseeber/PyFiji/issues/563)** and
+#: **91 -> 90 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, one row each,
+#: and the pair is the cleanest control this pin has for what a *mechanism* costs. Both
+#: rows left `NeedsMechanism` on the same name, `java.awt.Graphics2D's own
+#: rasterisation`; the first landing built the mechanism and the second one found it had
+#: been built twice over -- `getStringWidth` at #378 and `drawString` at #563 -- so the
+#: second row's whole price was below the statement its refusal named. The queue cannot
+#: tell those two falls apart and this pin cannot either, which is the honest reading of
+#: both: **a backlog row is a row nobody has made run, and nothing here says why.**
+BACKLOG_ROWS = 90
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10788,8 +10838,21 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: three rows and keeps two. Two rows, two one-row classes, two different halves of this
 #: pin, and the only thing that differs between them is whether the committed cell has a
 #: digest in it.
-TICKETS = 32
-TICKETS_BY_CLASS = 16
+#:
+#: **33 -> 32 with [#563](https://github.com/aseeber/PyFiji/issues/563)** and
+#: **32 -> 31 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, both off the
+#: **class** half -- 17 -> 16 -> **15** by class, 16 by submenu unchanged across both.
+#: Derived (`Counter(k[0] for k in tickets(backlog))`) rather than subtracted.
+#:
+#: `ij.plugin.filter.StackLabeler` is #562's `Convolver` reading a second time and it
+#: makes the rule above stable: one menu row, one backlog row, and a class key anyway,
+#: because `ticket_rule` keys by class when the class is `spanning` **or** `measuring`
+#: and `measuring` is *every class with a specimen-dependent backlog row*. `Label...`
+#: writes pixels on both specimens, so its tier is `specimen-dependent`, so its class was
+#: a ticket of its own from the day the row was measured -- a **column of the reference**
+#: deciding it, not a count of anything in the menu. Five consecutive class-half falls.
+TICKETS = 31
+TICKETS_BY_CLASS = 15
 TICKETS_BY_SUBMENU = 16
 
 
@@ -11292,7 +11355,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the chosen rule raises no ticket of its own. That is the clause buying something for
     # the second time since #526, by the shrinking route #562's entry called the only one
     # that ever says anything.
-    assert TICKETS - len(span_only) == 4, "computed, because writing it down went stale twice"
+    # **4 -> 3 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, and it is
+    # the entry above's **opposite**, on the submenu one over. `ij.plugin.filter
+    # .StackLabeler` is also a one-row measuring class keyed by class under the chosen
+    # rule and by submenu under the `spans`-only one -- but its submenu key is
+    # `Image > Stacks @ specimen-dependent`, which other classes still fill, so
+    # `len(span_only)` holds at **28** while `TICKETS` falls. That is #548's shape
+    # rather than #563's, and the two landing back to back is what makes the
+    # discrimination this subtraction exists for legible in one place: the same kind of
+    # class, keyed the same two ways, moving the gap in opposite directions purely on
+    # whether anything else was left under its submenu key.
+    #
+    # The `measures` clause is load-bearing here for the same reason it was there --
+    # take it away and this class is not spanning, its row files under the submenu key,
+    # and the chosen rule raises no ticket of its own -- but the clause **buys nothing**
+    # on this commit, because the key it would have filed under survives either way.
+    assert TICKETS - len(span_only) == 3, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -11628,9 +11706,26 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # specimen-dependent row**, so a class can lose its last such row and stay in the tree —
     # which is the distinction between this pin and the `TICKETS` one above, stated for the
     # first time from the side where the class survives.
-    assert max(len(v) for v in owed.values()) == 3, (
-        "two keys tie at three references: Image > Stacks and Analyze > Tools, both "
-        "specimen-dependent — File > Save As held five until #482 discharged three")
+    # **3 -> 2 with [#571](https://github.com/aseeber/PyFiji/issues/571)**, and the tie
+    # **widens** rather than holding: `Image > Stacks @ specimen-dependent` loses
+    # `ij.plugin.filter.StackLabeler` and comes down to `Orthogonal_Views` and
+    # `ZAxisProfiler`, and what it lands on is a **three-way** tie at two --
+    # `File > Save As` (`filter.Writer`, `filter.AVI_Writer`), `Image > Stacks` itself,
+    # and `Analyze` (`Histogram`, `Profiler`). Derived, and the three are named because
+    # a maximum of two is the floor above *every key owes one reference*: one more
+    # landing on any of the three and this assertion is measuring a tie between seven
+    # keys at one, which is a number that has stopped discriminating.
+    #
+    # Worth saying now rather than then: **this pin has a horizon and it is close.**
+    # It exists to show that the `measures` clause raises tickets the `spans` clause
+    # would not, and it does that by finding a submenu key that several classes crowd.
+    # At two the crowding is a pair, and at one there is none — so the next ticket to
+    # draw one of these three down should either re-point this assertion at
+    # `sum(1 for v in owed.values() if len(v) > 1)` three lines up, which still has
+    # three to lose, or say in its own write-up that the pin has bottomed out.
+    assert max(len(v) for v in owed.values()) == 2, (
+        "three keys tie at two references: File > Save As, Image > Stacks and Analyze, "
+        "all specimen-dependent — File > Save As held five until #482 discharged three")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.
