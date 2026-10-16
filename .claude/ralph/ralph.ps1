@@ -8,6 +8,10 @@
 # and -- if the loop's own ratchet run is clean -- merges it and closes the issue. A failed
 # iteration costs that ticket and not the run; three failures in a row stop it.
 #
+# An iteration the Claude usage limit cut off is NOT a failure and costs neither a strike nor
+# an iteration: the loop cleans up as for a silent iteration, sleeps until the limit resets,
+# and goes again. See session_limit.ps1 and README.md ("When the usage limit hits").
+#
 # Serial and in the main checkout on purpose. `.venv`'s editable install pins
 # `_editable_impl_pyfiji.pth` at this repo's own `src/`, so a worktree running these tests
 # would import THIS tree's source and report a green that belongs to somebody else's work.
@@ -69,6 +73,20 @@ param(
     # Turn the heartbeat process off entirely, for a console where a second writer is noise.
     [switch]$SkipProgress,
 
+    # The usage limit. An iteration whose log ends "You've hit your session limit ... resets
+    # <time> (<zone>)" sleeps until <time> plus the buffer, or for the fallback when no time
+    # can be read (the next iteration is then the re-check). Consecutive limited attempts
+    # share one cap; a wait that would overrun it stops the run with exit 3 instead -- a
+    # weekly limit, or a reset that never comes, is somebody's to look at rather than sleep on.
+    [int]$LimitBufferMinutes = 5,
+    [int]$LimitFallbackMinutes = 30,
+    [int]$MaxLimitWaitHours = 6,
+
+    # Optional. When the limit cuts off an iteration on a ticket branch, commit its leftover
+    # tracked edits there as a WIP commit (hooks running), push, and comment on the ticket,
+    # instead of stashing them. Off by default; see wip_rescue.ps1.
+    [switch]$RescueLimitedWork,
+
     [string]$Repo = 'aseeber/PyFiji'
 )
 
@@ -100,6 +118,7 @@ if ((Test-Path $gitUsrBin) -and (($env:PATH -split ';') -notcontains $gitUsrBin)
 }
 
 $ralph = Join-Path $root '.claude\ralph'
+. (Join-Path $ralph 'session_limit.ps1')
 $stateDir = Join-Path $ralph 'state'
 $logDir = Join-Path $ralph 'logs'
 $progress = Join-Path $stateDir 'progress.md'
@@ -342,10 +361,34 @@ function Invoke-Ratchets {
     return , $failed
 }
 
+function Wait-ForLimitReset {
+    # Sleep in chunks and say so, for the same reason watch.ps1 exists: a console silent for
+    # three hours looks equally like a hang and a finished run. The deadline is wall-clock, so
+    # a machine that slept through part of the wait does not sleep the whole of it again.
+    param([int]$Seconds, [DateTimeOffset]$Until)
+
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline) {
+        $left = [int][Math]::Ceiling(($deadline - (Get-Date)).TotalSeconds)
+        Start-Sleep -Seconds ([Math]::Max(1, [Math]::Min(900, $left)))
+        if ((Get-Date) -lt $deadline) {
+            $left = [int][Math]::Ceiling(($deadline - (Get-Date)).TotalSeconds)
+            Write-Host ("  [usage limit] still waiting -- {0} left, resuming at {1:HH:mm}" -f
+                (Format-LimitDuration $left), $Until.ToLocalTime()) -ForegroundColor DarkGray
+        }
+    }
+}
+
 Write-Banner "Ralph -- $Iterations iteration(s), model=$Model, effort=$Effort, permissions=$PermissionMode"
 
 $merged = 0
 $consecutiveFailures = 0
+
+# Seconds slept on the usage limit since the last iteration that was NOT limited. One cap
+# across consecutive limited attempts, so an unreadable reset re-checked every half hour
+# still stops at -MaxLimitWaitHours rather than forever.
+$limitWaited = 0
+$limitAttempts = 0
 
 for ($i = 1; $i -le $Iterations; $i++) {
 
@@ -473,6 +516,13 @@ for ($i = 1; $i -le $Iterations; $i++) {
     $text = ($output | Out-String)
     Write-Utf8NoBom -Path $log -Text $text
     Write-Host ("  agent finished in {0:hh\:mm\:ss}" -f ((Get-Date) - $started)) -ForegroundColor DarkGray
+
+    # Read here, acted on only in the no-sentinel branch below: a sentinel always wins.
+    $limit = Get-SessionLimit -Text $text
+    if (-not $limit) {
+        $limitWaited = 0
+        $limitAttempts = 0
+    }
 
     if ($text -match '<promise>COMPLETE</promise>') {
         Write-Banner "Frontier empty after $i iteration(s) -- $merged ticket(s) landed and closed."
@@ -668,6 +718,54 @@ for ($i = 1; $i -le $Iterations; $i++) {
         $merged++
         $consecutiveFailures = 0
         git pull --ff-only --quiet
+        continue
+    }
+
+    if ($limit) {
+        # THE USAGE LIMIT, WHICH IS A CLOCK AND NOT A FAILURE. Three campaigns this week
+        # (2026-10-12, -13, -16) ended the same way: one long iteration cut off by the limit,
+        # two more dead in two seconds each on the same line, and "3 consecutive failures"
+        # from a loop with nothing wrong in it. So: the same cleanup a silent iteration gets,
+        # then a sleep until the reset, then this iteration's number again -- no strike, and
+        # no iteration spent, because nothing was attempted that the next try will not redo.
+        $limitAttempts++
+        Write-Host "Usage limit hit -- not a failed iteration, no strike. The log says:" -ForegroundColor Yellow
+        Write-Host "  $($limit.Line)" -ForegroundColor Yellow
+
+        $limitedBranch = (git rev-parse --abbrev-ref HEAD).Trim()
+        if ($limitedBranch -ne 'main') {
+            if ($RescueLimitedWork) {
+                # Optional, so it may fail but must never end the run: whatever it leaves
+                # uncommitted, Reset-ToMain stashes exactly as it would have without it.
+                try {
+                    $rescue = & (Join-Path $ralph 'wip_rescue.ps1') -Branch $limitedBranch -Repo $Repo -InPlace `
+                        -Since $started -Why "iteration $i cut off by the Claude usage limit"
+                    Write-Host "  WIP rescue: $($rescue.Message)" -ForegroundColor Yellow
+                }
+                catch {
+                    Write-Host "  WIP rescue threw ($($_.Exception.Message)); falling back to the stash." -ForegroundColor Yellow
+                }
+            }
+            Release-Claim -Branch $limitedBranch
+        }
+        Reset-ToMain -Why "usage limit, iteration $i"
+
+        $wait = Get-LimitWait -Limit $limit -BufferMinutes $LimitBufferMinutes `
+            -FallbackMinutes $LimitFallbackMinutes
+        $capSeconds = $MaxLimitWaitHours * 3600
+        if (-not (Test-LimitWaitFits -Seconds $wait.Seconds -WaitedSeconds $limitWaited -CapSeconds $capSeconds)) {
+            Write-Banner "Ralph STOPPED on the usage limit -- its reset is past the $MaxLimitWaitHours h wait cap. $merged ticket(s) landed."
+            Write-Host ("  already waited {0} over {1} limited attempt(s); the next wait would be {2} ({3})." -f
+                (Format-LimitDuration $limitWaited), $limitAttempts, (Format-LimitDuration $wait.Seconds), $wait.Note) -ForegroundColor Red
+            Write-Host "  This is not a strike and not a defect in the work: rerun once the limit has reset." -ForegroundColor Red
+            exit 3
+        }
+
+        Write-Host ("Waiting for the usage limit to reset: {0}. Sleeping {1}, until {2:yyyy-MM-dd HH:mm} local, then retrying iteration {3}." -f
+            $wait.Note, (Format-LimitDuration $wait.Seconds), $wait.Until.ToLocalTime(), $i) -ForegroundColor Yellow
+        Wait-ForLimitReset -Seconds $wait.Seconds -Until $wait.Until
+        $limitWaited += $wait.Seconds
+        $i--
         continue
     }
 
