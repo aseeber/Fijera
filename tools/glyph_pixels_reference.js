@@ -119,7 +119,17 @@ var PREF_KEYS_BEFORE = prefKeys();
 //    9  ij1/fonts.py's SMALL_FONT_SIZE, the overlay/ROI size
 // `ij1/fonts.py` returns None outside it and the caller raises, which is the same contract
 // the other two tables have; the difference is only where the edge is.
-var SIZES = [9, 12, 14, 18];
+//
+// 15 IS #571's, AND IT IS A CORRECTION TO THE LINE ABOVE IT RATHER THAN AN ADDITION.
+// 18 is `StackLabeler.java:19`'s `private static int fontSize = 18` and is the size that row
+// draws at when nothing is selected -- but `showDialog:50-55` reseeds `x`, `y` and `fontSize`
+// off `imp.getProcessor().getRoi()` whenever the selection is smaller than the image, and
+// `command-effects.tsv:191` -- the ONLY committed evidence of what this row puts on a pixel --
+// sets `roi=32,32,16,16` in its `pre_` column on both specimens. `(int)((16 - 1.10526)/0.934211)`
+// is 15, measured at `stack-labeler-reference.tsv`'s `seed` group (`roi=32,32,16,16 | fontSize
+// = 15`). So the shipped default is the one size that row's own reference never draws, and a
+// grid picked off the field declaration covered every size but the graded one.
+var SIZES = [9, 12, 14, 15, 18];
 var STYLES = [["PLAIN", Font.PLAIN], ["BOLD", Font.BOLD]];
 var FIRST_CHAR = 32;
 var LAST_CHAR = 255;

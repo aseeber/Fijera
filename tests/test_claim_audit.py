@@ -2277,7 +2277,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # This one joins with its sentence untouched and its row still refusing, which is
             # the cleanest instance this set has of a residue that is a fact about the port
             # rather than about anybody's prose.
-            "Image" + "Processor.getStringWidth",
+            # ~~`Image` + `Processor.getStringWidth`~~ **left with
+            # [#571](https://github.com/aseeber/PyFiji/issues/571)**, and it leaves by a
+            # route this set has not recorded: **the sentence that carried it was
+            # deleted as false.** Every departure above is a sentence rewritten, a
+            # sentence retired, or a row running past one. This name arrived because the
+            # *tree* grew a `def` the sentence already named -- which the entry above
+            # calls *a residue that is a fact about the port rather than about anybody's
+            # prose* -- and the same fact, read one step further, is that the sentence
+            # was **wrong from the moment the method landed**. #378 was one day after
+            # #445. So this residue sat here for a hundred and ninety tickets being, on
+            # its own terms, exactly the signal it was built to raise: *which of the two
+            # moved, the sentence or the tree?* -- and the answer was *the tree, and the
+            # sentence should have moved with it*.
+            #
+            # What stopped anyone reading it that way is the exemption one function over:
+            # `claim_audit` suppresses a claim whose row is in `MECHANISM_GAPS`, so the
+            # name could sit in this residue while the ruling it came from went
+            # unaudited. A residue entry is a question, and nothing was obliged to
+            # answer it.
             # **#410's one, and it is this shape's limit case: the method the sentence names
             # is transcribed and its body is the refusal.**
             # `File ▸ Save As ▸ AVI... ` stops at `ij.io.SaveDialog`, and the ruling says
@@ -2459,7 +2477,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # set has found in its own predicate — after `Text` + `Writer.saveText`'s
             # overload split and `Grid.` + `drawGrid`'s two-methods-one-name — and the first
             # that mistakes a *menu label* for a class.
-            "Stack" + "Labeler.dialogItemChanged", "LUT",
+            # ~~`Stack` + `Labeler.dialogItemChanged`~~ and ~~`LUT`~~ **both left with
+            # [#571](https://github.com/aseeber/PyFiji/issues/571)**, because the one
+            # sentence that put both here is deleted: `Label...` runs, and the ruling it
+            # raised named a method built at #378 and a `drawString` built at #563.
+            # *The first time a single refusal put two names in here* is therefore also
+            # the first time a single deletion took two out, which is the property that
+            # paragraph was describing read backwards.
+            #
+            # **The `LUT` half is the one worth keeping in view.** It was pinned as a
+            # defect in the predicate -- a last-dot split reading the final token of the
+            # menu path *Image > Color > Show LUT* as a type -- and the defect has **not**
+            # been fixed; it has merely lost its only live instance. `Show LUT` is still
+            # a refusing row on `java.awt.Graphics2D's own rasterisation`, and the next
+            # ruling that explains where a mechanism name came from by quoting a menu
+            # path will put a menu label back in this set. Recorded rather than cleaned
+            # up, because a blindness that leaves with its instance is a blindness nobody
+            # will remember when it returns.
             # **#407's one, and it is `Stack` + `Plotter.run`'s shape on a refusal whose
             # method is *not* the one a reader would go to.** `Surface` +
             # `Plotter.drawAndLabelAxis` is in `surface_plotter.NOT_TRANSCRIBED["label"]`

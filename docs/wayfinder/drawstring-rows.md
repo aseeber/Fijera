@@ -24,18 +24,37 @@ earlier: *a table and not a formula, and that is the finding*.
 |---|---|---|---|
 | `src/pyfiji/ij1/font_advances.txt` | how far the pen moves | 38 | #18 |
 | `src/pyfiji/ij1/glyph_ink.txt` | the box the ink lands in | 76 | #378 |
-| **`src/pyfiji/ij1/glyph_pixels.txt`** | **which pixels inside that box are inked, and by how much** | **16** | **#563** |
+| **`src/pyfiji/ij1/glyph_pixels.txt`** | **which pixels inside that box are inked, and by how much** | **20** | **#563**, #571 |
 | `src/pyfiji/ij1/text_blend.txt` | how a coverage level and a background make a pixel | 20 | #563 |
 
 **The domain is narrower than its two siblings and that is deliberate.** A box is four
 integers; a glyph's pixels are up to three coverage levels per pixel of that box, so the
-asset is three orders of magnitude larger (556 KB against 83) and the grid is the sizes
-the rows that actually *rasterise* text reach: 12 (`HistogramPlot.java:34`), 14
-(`SurfacePlotter.java:15`), 18 (`StackLabeler`'s shipped default) and 9 (the overlay size).
+asset is three orders of magnitude larger and the grid is the sizes the rows that actually
+*rasterise* text reach: 12 (`HistogramPlot.java:34`), 14 (`SurfacePlotter.java:15`), 18
+(`StackLabeler`'s shipped default), 9 (the overlay size) — and **15**, added by
+[#571](https://github.com/aseeber/PyFiji/issues/571).
 `fonts.glyph_pixels` answers `None` outside it and the caller raises, which is #18's rule —
 a missing row is not the nearest one. It is the **one** place in `fonts.py` where the three
 tables do not answer together, and `tests/test_drawstring.py` asserts the edge in both
 directions, using sizes 10, 13 and 24 as the probe because the two older tables have them.
+
+**The fifth size is a correction to how the first four were chosen, and it is the one
+reading in this section worth carrying forward.** Four of the five came off a *field
+declaration* — `StackLabeler.java:19` is `private static int fontSize = 18`, so 18 went in
+the grid. But `showDialog:50-55` reseeds `x`, `y` and `fontSize` off
+`imp.getProcessor().getRoi()` whenever the selection is smaller than the image, and
+`command-effects.tsv:191` — the only committed evidence of what that row puts on a pixel —
+sets `roi=32,32,16,16` on both specimens. `(int)((16 - 1.10526)/0.934211)` is **15**. So the
+grid covered every size that row can be configured to draw at except the one its own
+reference drives, and the atlas was one row short of a landing that looked like wiring.
+A size belongs in this table when a **committed cell** draws at it, not when a field
+initialiser mentions it.
+
+Re-running the oracle with the fifth size added also re-wrote the four that were already
+there, **byte for byte** — checked by running `--measure` once with the grid unchanged
+before editing it, and finding `git diff` empty. `text_blend.txt` did not move either: 15 px
+introduces no coverage level the other four had not already found, which is the level set
+being the rasterizer's rather than a size's.
 
 ## 2. The assumption the ticket said to test first, and it holds
 
@@ -171,7 +190,7 @@ keeps want **different work**:
 | label | reaches | antialiasing |
 |---|---|---|
 | `Surface Plot...` | `ImageProcessor.drawString` | `LCD_HRGB` — **paid** |
-| `Label...` | `ImageProcessor.drawString` | `LCD_HRGB` — one statement away |
+| `Label...` | `ImageProcessor.drawString` | `LCD_HRGB` — **paid at #571**, and it was *not* one statement |
 | `Show LUT` | a raw `Graphics2D` from `IJ.getInstance().createImage(...)` | `VALUE_TEXT_ANTIALIAS_ON` — **greyscale** |
 
 `ij.plugin.filter.LutViewer` never calls `ImageProcessor.drawString`. `:36` takes a `Graphics2D`
@@ -182,8 +201,16 @@ needs a live ImageJ frame, a different antialiasing mode, and a `Graphics2D` sur
 port reaches through `pyfiji/raster_painter.py` rather than through a `Plane`.
 
 The name is still right — #335 named the *rasterisation* and not a class, deliberately — and
-a queue keyed by a name cannot say that the labels under it want different work. The two
-remaining labels are accounted for in §8.
+a queue keyed by a name cannot say that the labels under it want different work. After #571
+the entry keeps **one** label, `Show LUT`, and it is the one that wants the greyscale mode.
+
+**And *one statement away* was wrong about `Label...`, which is the useful half of this
+table.** The column was reading what the row *stops at*, and a refusal's statement number is
+not a price: #571 paid four more things — a fifth atlas size (above), `drawLabel:202-219`'s
+contrast-and-frame block, a defect in `image_processor.color_value`'s transcription of
+`ShortProcessor.setColor:990`, and `ImagePlus.convertIndexToPosition`. What a queue can see
+is where a row stops; what it costs is everything between there and the end of the method,
+and `drawLabel` had fifty lines left.
 
 `Histogram` and `Distribution...` sit on `ij.gui.HistogramWindow`, a different entry, and
 both go through `ImageProcessor.drawString` at SansSerif PLAIN 12 with
@@ -231,13 +258,9 @@ escrow and it hid a defect in the thing that would eventually read it.
 ## 8. Declared and not paid
 
 - **`Show LUT`** — a different rasteriser and a different antialiasing mode; §6.
-- **`Label...`** — `ij.plugin.StackLabeler`'s `drawLabel:201` and `:249`. Its
-  `getStringWidth` refusal is **stale** (built at #378, one day after that module landed)
-  and `drawLabel:202-219`'s contrast-and-frame block is not transcribed, so it is more than
-  a wiring job even though the mechanism is now here.
 - **`Histogram`, `Distribution...`** — `ij.gui.HistogramWindow`, a different queue entry;
   the cost is in §6.
-- **Sizes outside 9, 12, 14 and 18**, and **styles outside PLAIN and BOLD**, and **families
+- **Sizes outside 9, 12, 14, 15 and 18**, and **styles outside PLAIN and BOLD**, and **families
   outside SansSerif**, and **ink colours outside black and white**. Each answers `None` and
   raises by name; `tools/glyph_pixels_reference.js` is what would widen any of them.
 - **`SurfacePlotter`'s stack arm** — `NOT_TRANSCRIBED["stacks"]`, `ij.gui.YesNoCancelDialog`

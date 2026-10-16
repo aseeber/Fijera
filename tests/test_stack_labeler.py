@@ -31,11 +31,14 @@ lock. `stack_labeler.NOT_TRANSCRIBED` names both and §8 asserts that it does.
 from __future__ import annotations
 
 import csv
+import hashlib
 import pathlib
 import re
 import sys
 import threading
+from unittest import mock
 
+import numpy as np
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -45,10 +48,12 @@ sys.path.insert(0, str(ROOT / "src"))
 import stack_labeler_survey as sv  # noqa: E402
 
 from pyfiji.ij1 import (  # noqa: E402
-    executer, generic_dialog, image_stack, macro, prefs, shortfall, stack_labeler,
-    window_manager,
+    executer, fonts, generic_dialog, image_processor as IP, image_stack, macro, prefs,
+    shortfall, stack_labeler, toolbar, undo, window_manager,
 )
 from pyfiji.ij1.ij import IJ  # noqa: E402
+from pyfiji.ij1.image_plus import ImagePlus  # noqa: E402
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE  # noqa: E402
 from pyfiji.ij1.roi import Roi  # noqa: E402
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -89,19 +94,38 @@ def env():
 def _clean():
     """Every static this row writes, put back — and the thread, the options and the log.
 
-    `stack_labeler.reset` is the module's own door and is what the survey uses; the three
-    around it are the ambient state a drive borrows. `IJ.logs` is truncated rather than
-    cleared, because the refusal this row makes is *logged* rather than raised and a test
-    that left its entry behind would make the next one's tail ambiguous.
+    `stack_labeler.reset` is the module's own door and is what the survey uses; the rest is
+    the ambient state a drive borrows. `IJ.logs` is truncated rather than cleared, because
+    this row *logged* its refusal rather than raising it and a test that left an entry behind
+    would make the next one's tail ambiguous.
+
+    **The registry, the undo slot and the preference table are #571's**, and they are reset
+    on **both** sides for `test_contrast_adjuster.py`'s `_empty_registry` reason. §6a's
+    `specimen()` does what `command_effects.js:2206-2230` does — adds an image, makes it
+    current, and stamps `Undo.FILTER` — and none of that is this module's static, so the
+    old fixture had nothing to put back.
+
+    It leaked, and the test that found it is in another file: four cases of
+    `tests/test_plugin_filter_runner.py`'s `flags` and `refuse` groups went red in a combined
+    run and green alone, because `refuse no image` asserts `calls=setup` and a leaked current
+    image lets `PlugInFilterRunner` reach `run`. **An order flake is the shape a leak takes
+    when the leaking suite does not use what it leaks** — nothing in this file reads
+    `WindowManager` after a drive, so nothing here could have caught it.
     """
     name = threading.current_thread().name
     running = IJ.macro_running()
     logs = len(IJ.logs)
+    window_manager.WindowManager.reset()
+    undo.Undo.reset()
+    prefs._session.pop(prefs.LABEL_FORMAT.name, None)
     yield
     stack_labeler.reset()
     macro.set_options(None)
     IJ.set_macro_running(running)
     window_manager.WindowManager.set_temp_current_image(None)
+    window_manager.WindowManager.reset()
+    undo.Undo.reset()
+    prefs._session.pop(prefs.LABEL_FORMAT.name, None)
     threading.current_thread().name = name
     del IJ.logs[logs:]
 
@@ -178,138 +202,228 @@ def test_the_tables_own_size_is_what_this_file_says(reference, env):
 
 
 def test_every_cell_the_port_can_answer_agrees(reference):
-    """`--compare` is 0, and **the gate is four reasons and not one**.
+    """`--compare` is 0, and **the gate is one reason where it was four**.
 
-    1,305 of 3,060 cells are gated: the whole `width` group, which *is* the refusal, and three
-    single fields of `listener` that `dialogItemChanged` assigns at or below `:158`. Everything
-    else — 1,755 cells — is compared and agrees.
+    #445 held 1,305 of 3,060 cells: the whole `width` group, which *was* the refusal, and the
+    three `listener` fields `dialogItemChanged` assigns at or below `:158`. #571 paid all four
+    and the escrow fell to **315** — and the 315 are not the mechanism. They are 7 px, which
+    `font_advances.txt` and `glyph_ink.txt` start above, so what is left is a missing *row of
+    a table* rather than a missing subsystem.
+
+    **The two surviving gates are one gate reached from two directions**, which is why they
+    are asserted as one reason rather than as two numbers: 312 cells of `width` at `size=7`,
+    and the three tail fields of `listener` `opt=9`, whose option string is ` font=7 `.
     """
     assert sv.compare() == 0
-    assert set(sv.GATED) == {"width"}
-    assert set(sv.GATED_FIELDS) == {"listener.maxWidth", "listener.fieldWidth",
-                                    "listener.prefs.labelFormat"}
-    width = sum(1 for r in reference if r["group"] == "width")
-    listener_cases = len({(r["specimen"], r["state"]) for r in reference
-                          if r["group"] == "listener"})
-    assert width + 3 * listener_cases == 1305
+    assert sv.GATED == {}
+    assert sv.GATED_FIELDS == {}
+    assert set(sv.GATED_SIZES) == {7}
+    seven = sum(1 for r in reference
+                if r["group"] == "width" and "size=7|" in r["state"])
+    assert seven == 312
+    assert " font=7 " in sv.LISTENER_OPTIONS[9]
+    assert seven + 3 == 315
 
 
 # ===========================================================================
 # 2. The row is a mechanism gap, and the mechanism is a measurement
 # ===========================================================================
 
-def test_the_row_is_a_mechanism_gap_and_the_props_file_keys_it():
-    import command_survey as cs
+def test_the_row_runs_and_the_props_file_keys_it():
+    """The partition's move: `NeedsMechanism` -> `runs`, once.
 
-    assert stack_labeler.MENU_GAPS == {LABEL: stack_labeler.NOT_TRANSCRIBED["width"]}
-    assert not hasattr(stack_labeler, "MENU_ROWS")
-    assert not hasattr(stack_labeler, "MENU_COMMAND")
-    assert executer.MECHANISM_GAPS[LABEL] == stack_labeler.NOT_TRANSCRIBED["width"]
-    assert executer.COMMANDS[LABEL][0] is executer.NeedsMechanism
+    `executer._register_module` reads `MENU_GAPS` first and `MENU_ROWS` second and `_claim`
+    refuses a label declared twice, so `not hasattr(..., "MENU_GAPS")` is also the assertion
+    that the old table is **gone** rather than shadowed by the new one.
+    """
+    assert not hasattr(stack_labeler, "MENU_GAPS")
+    assert stack_labeler.MENU_ROWS == {LABEL: ""}
+    assert stack_labeler.MENU_COMMAND is stack_labeler.StackLabeler
+    assert LABEL not in executer.MECHANISM_GAPS
+    factory, arg = executer.COMMANDS[LABEL]
+    assert factory is stack_labeler.StackLabeler and arg == ""
+    assert executer.is_built(factory, LABEL)
     assert 'stacks16="Label...",ij.plugin.filter.StackLabeler' in \
         PROPS.read_text(encoding="utf-8")
-    assert cs.mechanism_named(stack_labeler.NOT_TRANSCRIBED["width"]) == MECHANISM
 
 
-def test_a_click_refuses_before_the_class_is_built():
-    """`register_menu_rows` answers off `MECHANISM_GAPS`, so nothing constructs the class.
+def test_the_mechanism_this_row_waited_on_is_named_nowhere_in_it_now():
+    """#445's two rasteriser sentences are **gone**, not reworded, and that is the finding.
 
-    That matters here more than it did for the three rows before it, because this class's own
-    refusal is *swallowed* (§3): if a click did build it, the row would run its whole dialog,
-    log an error and then stop two methods later. It does not get that far.
-    """
-    command, _arg = executer.COMMANDS[LABEL]
-    with pytest.raises(shortfall.NotTranscribed) as exc:
-        command().run(executer.MECHANISM_GAPS[LABEL])
-    assert "getStringWidth" in str(exc.value)
-    assert MECHANISM in str(exc.value)
+    Both were already stale when #563 inherited them — `ImageProcessor.getStringWidth` was
+    built at #378 and `drawString` at #563 — and the module went on raising them, because
+    `claim_audit` exempts a claim whose row is in `MECHANISM_GAPS`. So the audit that exists
+    to catch a stale sentence is switched off for exactly the rows whose sentences nothing
+    else re-reads, and a landing inherits every sentence the exemption was covering.
 
-
-def test_the_sentence_names_exactly_one_mechanism():
-    """`tests/test_command_registry.py` requires the patterns to stay disjoint over every live
-    refusal; this is the same question asked of this row's four sentences one at a time.
-
-    Only `width` is a row. The other three are **sites**, and all three would match the same
-    name — which is why `MENU_GAPS` carries one of them and the module docstring carries the
-    rest.
+    What is left names no mechanism at all, which is the right answer rather than an
+    omission: `command_survey.py:1187-1192` rules `ij.gui.TextRoi` out as a name, and
+    neither surviving site is a row, so neither has a mechanism to wait on.
     """
     import command_survey as cs
 
-    resolved = {}
-    for key, sentence in stack_labeler.NOT_TRANSCRIBED.items():
-        resolved[key] = [name for name, pattern in cs.MECHANISM_NAMES
-                         if re.search(pattern, sentence)]
-    # The two rasteriser sites name it, and each names it exactly once.
-    assert resolved["width"] == [MECHANISM]
-    assert resolved["draw"] == [MECHANISM]
-    # The other two name **nothing** this table declares, and that is the right answer rather
-    # than an omission: `command_survey.py:1187-1192` rules `ij.gui.TextRoi` out as a name —
-    # *"naming the class would price a module that deliberately transcribes one method of a
-    # 743-line file"* — and neither site is a row, so neither needs a mechanism to wait on.
-    assert resolved["overlay"] == []
-    assert resolved["font"] == []
+    assert set(stack_labeler.NOT_TRANSCRIBED) == {"overlay", "font"}
+    for sentence in stack_labeler.NOT_TRANSCRIBED.values():
+        assert [name for name, pattern in cs.MECHANISM_NAMES
+                if re.search(pattern, sentence)] == []
+    source = pathlib.Path(stack_labeler.__file__).read_text(encoding="utf-8")
+    assert "getStringWidth (ImageProcessor.java" not in source
+    assert MECHANISM not in source
 
 
 # ===========================================================================
 # 3. The refusal is raised inside a listener, and ij1's own dialog swallows it
 # ===========================================================================
 
-def test_the_listener_refuses_and_show_dialog_returns_anyway():
-    """**ij1's arrangement, transcribed, and it moves where the row visibly stops.**
+def test_the_listener_runs_to_its_last_statement_and_writes_the_preference():
+    """`:158` through `:164` — the four statements #445 could only name.
 
+    **The swallow is still ij1's arrangement and still transcribed**, and it is what made
+    this method's tail invisible for a hundred and twenty-six tickets:
     `GenericDialog.finalizeRecording:1581-1586` catches whatever a `DialogListener` throws,
-    beeps and logs it — *"deliberately, because a modal dialog covering the input is worse
-    than a logged error"*. So `dialog_item_changed` raises at `:158` and `show_dialog` returns
-    its flags, with the refusal in `IJ.logs`. A driven click then reaches `drawLabel:201`,
-    which is the same method and the same mechanism two statements later.
+    beeps and logs it, *"deliberately, because a modal dialog covering the input is worse
+    than a logged error"*. So a refusal here never reached a caller, and a cell-by-cell diff
+    saw `show_dialog` return the same flags and the same seven statics whether the tail ran
+    or not. The assertion that **nothing is logged** is the one that can tell the two apart.
+
+    `maxWidth` 25 and `fieldWidth` 2 are `stack-labeler-reference.tsv`'s `listener` `opt=0`,
+    which the survey now grades rather than holds; they are restated here so a reader can see
+    what the numbers are, and `--compare` is what checks them.
     """
     plugin, logged = drive("a", " format=0 starting=0 interval=1 x=5 y=20 font=18 "
                                 "text=[] range=1-17 ")
     assert plugin.flags == 63
-    assert any("getStringWidth" in line for line in logged)
-    assert any("dialogItemChanged:158" in line for line in logged)
-    # The seven statics above the raise were all written, which is what makes the `listener`
-    # group gradable at all.
+    assert logged == []
     assert (stack_labeler.x, stack_labeler.y, stack_labeler.font_size) == (5, 20, 18)
     assert plugin.font == ("SansSerif", 0, 18)
-    # And the three below it were not.
-    assert plugin.max_width == 0
-    assert plugin.field_width == 0
+    assert plugin.max_width == 25                                # :158
+    assert plugin.field_width == 2                               # :159-163, 17 >= 10
+    assert prefs.get(prefs.LABEL_FORMAT) == 0                    # :164
 
 
-def test_the_raise_is_the_same_sentence_from_both_statements():
-    """`:158` and `:201` are one mechanism and one `_refuse`, so the two cannot drift."""
+def test_the_measured_column_is_right_aligned_against_a_width_the_row_never_draws():
+    """`drawLabel:247`'s `x+maxWidth-textWidth`, with both terms now measured.
+
+    §6 of the rows doc reads the ten-slice case off the reference: `:158` measures
+    `getString(defaultLastFrame, ...)` — `10 ` — and the widest label a click ever draws is
+    `9 `, one interval lower. The gap is ten pixels at 18 px, and every label on that stack
+    therefore sits ten pixels further right than the widest of them needs.
+
+    This is the first assertion in this file that *both* numbers exist, which is the whole of
+    what #571 bought: #445 could state the argument and could not evaluate either side of the
+    subtraction.
+    """
+    imp = sv._image("ten")
+    plugin, logged = drive("ten", " format=0 starting=0 interval=1 x=5 y=20 font=18 "
+                                  "text=[] range=1-10 ")
+    assert logged == []
+    assert plugin.max_width == 25                                # the string `10 `
+    drawn = IP.get_string_width(imp.processor(), "9 ", 18, "PLAIN")
+    assert drawn == 15
+    assert 5 + plugin.max_width - drawn == 15                    # :247, ten px to the right
+
+
+def test_draw_label_returns_a_plane_and_the_runner_requires_one():
+    """ADR 0007's seam at the one method that writes pixels.
+
+    ij1's `drawLabel` is `void` and mutates `ip`; here it returns the new `Plane`, and
+    `plugin_filter_runner._call` raises by name for a filter that clears `NO_CHANGES` and
+    returns `None`. `flags` is 63 — `DOES_ALL|DOES_STACKS` with no `NO_CHANGES` — so the
+    contract applies to this filter and the return is load-bearing rather than tidy.
+    """
     imp = sv._image("a")
     plugin = stack_labeler.StackLabeler()
     plugin.setup("", imp)
     plugin.font = ("SansSerif", 0, 18)
-    with pytest.raises(shortfall.NotTranscribed) as exc:
-        plugin.draw_label(None, 1, 0)
-    assert stack_labeler.NOT_TRANSCRIBED["width"] in str(exc.value)
-    # `drawLabel:199` runs first, so the string the row was about to draw is in the message.
-    assert "'0 '" in str(exc.value)
+    plugin.max_width = 25
+    before = imp.processor()
+    after = plugin.draw_label(before, 1, 0)
+    assert after is not None and after.pixels.shape == before.pixels.shape
+    assert not (after.pixels == before.pixels).all(), "slice 1 should carry a label"
 
 
-def test_the_invalid_number_veto_is_above_the_refusal():
-    """`:149` is the one path a click takes *past* `:158` without refusing there.
+def test_the_label_is_white_because_the_foreground_is_and_the_mean_is_never_taken():
+    """`drawLabel:204`'s gate is *the foreground is black*, and on this install it is not.
+
+    `Toolbar.java:102` is `Prefs.getColor(Prefs.FCOLOR, Color.white)` and
+    `docs/wayfinder/ij-prefs-fixture.txt` records `fcolor=\\#FFFFFF` on the Fiji that took
+    `command-effects.tsv`. So `:205-209` — the `ImageStatistics.getStatistics` over
+    `(x, y-fontSize, maxWidth+textWidth, fontSize)` whose width is the sum of **both**
+    measurements — is dead on every click this repository can grade, and both committed
+    digests are digests of a *white* label.
+
+    Asserted off the fixture rather than off the constant, so the day somebody's picker
+    turns the foreground black this test says which half changed.
+    """
+    fixture = (ROOT / "docs" / "wayfinder" / "ij-prefs-fixture.txt").read_text(
+        encoding="utf-8")
+    assert "fcolor=\\#FFFFFF" in fixture
+    assert toolbar.FOREGROUND_COLOR == (255, 255, 255)
+
+    imp = sv._image("a")
+    plugin = stack_labeler.StackLabeler()
+    plugin.setup("", imp)
+    plugin.font = ("SansSerif", 0, 18)
+    plugin.max_width = 25
+    plugin.draw_label(imp.processor(), 1, 0)
+    assert plugin.color == (255, 255, 255)
+
+    # And the other arm is reachable rather than absent: a black foreground over a dark
+    # image takes `:207` and flips to white, which is the branch the fixture hides.
+    dark = sv._image("a")
+    other = stack_labeler.StackLabeler()
+    other.setup("", dark)
+    other.font = ("SansSerif", 0, 18)
+    other.max_width = 25
+    with mock.patch.object(toolbar, "FOREGROUND_COLOR", (0, 0, 0)):
+        other.draw_label(dark.processor(), 1, 0)
+    assert other.color == (255, 255, 255), "mean 0 < 50 on an all-zero specimen"
+
+
+def test_the_invalid_number_veto_is_above_the_tail():
+    """`:149` is the one path a click takes that never reaches `:158`.
 
     `gd.invalidNumber()` is set by `getNextNumber` and by nothing else, so only the three
     numeric fields can trip it — `Starting value:` and `Interval:` are string fields whose
     `Tools.parseDouble` answers NaN in silence. The reference's `opt=17` case proves the
-    silence; this proves the veto.
+    silence; this proves the veto, and the tell moved with #571: it used to be *whether the
+    refusal was logged* and is now *whether `maxWidth` was assigned*.
     """
     plugin, logged = drive("a", " format=0 starting=0 interval=1 x=abc y=20 font=18 "
                                 "text=[] range=1-17 ")
     # ij1 logs a *Macro Error* of its own here — `GenericDialog.getNextNumber:1221-1226`,
-    # which is `generic_dialog`'s transcribed `IJ.error` and not this row's refusal. What
-    # matters is that the refusal is not among them.
-    assert not any("getStringWidth" in line for line in logged)
+    # which is `generic_dialog`'s transcribed `IJ.error`.
     assert any("Numeric value expected" in line for line in logged)
     assert plugin.font is None
+    assert plugin.max_width == 0 and plugin.field_width == 0
     # And the NaN arm is not a veto: the reference recorded ij1 reaching `:164` for it.
-    _plugin, logged2 = drive("a", " format=0 starting=abc interval=xyz x=5 y=20 font=18 "
+    plugin2, logged2 = drive("a", " format=0 starting=abc interval=xyz x=5 y=20 font=18 "
                                   "text=[] range=1-17 ")
-    assert any("getStringWidth" in line for line in logged2)
+    assert logged2 == []
+    assert plugin2.max_width > 0 and plugin2.field_width == 2
+
+
+def test_a_seven_pixel_font_refuses_by_naming_the_table_and_not_the_rasteriser():
+    """The one thing left in escrow, asserted at the statement that hits it.
+
+    `showDialog:53-55` seeds the font size off a selection and floors it at 7, and
+    `font_advances.txt` and `glyph_ink.txt` are measured from 9 px up — so a selection seven
+    pixels tall or less asks for a row neither table has. The refusal is
+    `image_processor.get_string_width`'s and it names the **asset**, which is the difference
+    between #445's gate and this one: that one said *src/pyfiji has no rasteriser* and this
+    one says *nobody has run the measurement at this size*.
+
+    Still swallowed by `finalizeRecording`, so it reads as a logged error and a row that
+    returns — which is why `sv.GATED_SIZES` exists rather than the survey simply disagreeing.
+    """
+    plugin, logged = drive("a", " format=0 starting=0 interval=1 x=5 y=20 font=7 "
+                                "text=[] range=1-17 ")
+    assert plugin.font == ("SansSerif", 0, 7)
+    assert len(logged) == 1
+    assert "font_advances.txt" in logged[0]
+    assert "nearest one" in logged[0]
+    assert plugin.max_width == 0
+    assert set(sv.GATED_SIZES) == {7}
 
 
 # ===========================================================================
@@ -485,6 +599,148 @@ def test_the_two_adr_0014_specimens_are_one_processor_type_each():
     assert "img.px=d3ad2131>0f0eac2f" in row["obs_a"]
     assert "img.px=95e1f19c>afe59c8e" in row["obs_b"]
     assert "+.label.format=0" in row["obs_a"] and "+.label.format=0" in row["obs_b"]
+
+
+# ===========================================================================
+# 6a. The click, and the only evidence in this tree of what it puts on a pixel
+# ===========================================================================
+
+def specimen(bits=8):
+    """ADR 0014's specimen, **pixels included** — `tools/command_effects.js:1922-1951`
+    and the precondition at `:2206-2230`.
+
+    `tests/test_threshold_adjuster.py::specimen` is the precedent and its reason is this
+    row's too: almost every suite here builds `image_stack.create`, which is `IJ.createImage`
+    and therefore all zeros, and says *"the pixels are not the reference's (nothing here
+    grades a pixel)"*. This row grades two digests of the whole stack, so the recipe is
+    transcribed from the instrument — both patched slices, the ROI, the overlay, the
+    threshold and the one pixel `:2227-2229` increments.
+
+    **The display range is part of the specimen and it is the term that decides specimen b.**
+    `command-effects.js:2200` *reopens a saved TIFF*, so ij1's `ImageStack.min/max` carry the
+    whole stack's 60000..65535 and `ImageStack.getProcessor:329-330` stamps it onto every
+    per-slice processor. `ShortProcessor.setColor:999` then maps white to `getMax()` — so the
+    label is drawn at **65535**, not at slice 1's own maximum. Building the specimen without
+    it reproduces specimen a exactly and misses specimen b by every label pixel, which is a
+    defect no 8-bit grading could have found. `docs/wayfinder/command-effects.b.tsv:372`
+    records the same `img.dmin=60000; img.dmax=65535`.
+    """
+    if bits == 8:
+        arr = np.zeros((17, 64, 64), dtype=np.uint8)
+        z, y, x = np.indices(arr.shape)
+        arr[:] = (x * 4 + y * 7 + (z + 1) * 11) % 256              # :1928
+        arr[0, 0, 0], arr[0, 0, 1] = 0, 255                        # :1929
+        arr[0, 0, 2], arr[0, 0, 3] = 127, 128
+    else:
+        arr = np.zeros((16, 64, 96), dtype=np.uint16)
+        z, y, x = np.indices(arr.shape)
+        arr[:] = np.where(z == 0,                                  # :1943-1946
+                          61000 + ((x * 5 + y * 13) % 2000),
+                          60000 + ((x * 5 + y * 13 + (z + 1) * 29) % 5536))
+        arr[1, 0, 0], arr[1, 0, 1] = 65535, 60000                  # :1948
+    imp = ImagePlus("s.tif", arr)
+    if bits == 16:
+        imp.set_display_range(60000, 65535)                        # the TIFF round trip
+    imp.roi = Roi(32, 32, 16, 16)                                  # :2216
+    # `:2217-2219` — `new Overlay()` with one ROI in it. ADR 0007 §6: PyFiji's overlay is a
+    # plain list of `Roi`, so `ij1/overlay.py` is four functions and there is no class.
+    imp.set_overlay([Roi(4, 4, 8, 8)])
+    if bits == 8:
+        imp.set_threshold(51, 199, NO_LUT_UPDATE)                  # :2220
+        imp.plane()[1, 0] = (int(imp.plane()[1, 0]) + 1) % 256     # :2227-2229
+    else:
+        imp.set_threshold(61259, 62009, NO_LUT_UPDATE)
+        imp.plane()[1, 0] = (int(imp.plane()[1, 0]) + 1) % 65536
+    window_manager.WindowManager.add_image(imp)
+    window_manager.WindowManager.set_current_image(imp)
+    undo.Undo.what = undo.FILTER                                   # :2225
+    undo.Undo.image_id = imp.id
+    return imp
+
+
+def stack_digest(imp):
+    """`stackDigest`, `tools/command_effects.js:1212-1218` — `img.px`.
+
+    SHA-256 over every slice's pixels in flat-index order, truncated to four bytes by
+    `hex8`. `command_survey.bytes_of` is the layout and it is **big-endian** for a 16-bit
+    stack, which is the one thing here that is not obvious: `ByteBuffer.allocate` returns a
+    big-endian buffer and numpy on x86 does not.
+    """
+    import command_survey as cs
+
+    md = hashlib.sha256()
+    for i in range(1, imp.stack_size() + 1):
+        md.update(cs.bytes_of(imp.plane(*imp.position_from_index(i))))
+    return cs.hex8(md.digest())
+
+
+@pytest.mark.parametrize("bits,pre,post", [(8, "d3ad2131", "0f0eac2f"),
+                                           (16, "95e1f19c", "afe59c8e")])
+def test_a_click_reproduces_the_digest_a_running_fiji_recorded(bits, pre, post):
+    """**The landing assertion**: `command-effects.tsv:191`, both specimens, byte for byte.
+
+    `run_with_options(label, "", imp)` is the click — `Executer` into
+    `PlugInFilterRunner`, the dialog suppressed by an options string, the listener run once
+    by `finalizeRecording` and `run(ip)` once per slice. Nothing here calls `draw_label`
+    directly, because #525's rule is that a row runs when a **click** reaches it.
+
+    The `pre` half is asserted as well and it is not ceremony: it is the only thing that can
+    tell *"the port drew the right label"* from *"the port built a different specimen and
+    drew something that happens to hash the same"*, and it is what caught the missing
+    65535 patch on slice 2 of specimen b while this was being written.
+    """
+    imp = specimen(bits)
+    assert stack_digest(imp) == pre
+    threading.current_thread().name = "Run$_test_stack_labeler"
+    executer.run_with_options(LABEL, "", imp)
+    assert stack_digest(imp) == post
+    assert IJ.logs == []
+
+
+def test_the_click_writes_the_one_preference_the_cell_records():
+    """`prefs=(+.label.format=0)` on both specimens — `dialogItemChanged:164`.
+
+    #445 could not reach it: the statement is six below `:158`, so a PyFiji click left the
+    key where it found it where ij1's moved it, and the rows doc recorded that as *the one
+    difference in the prefs cell this port can state rather than reproduce*. It reproduces.
+    """
+    assert prefs.LABEL_FORMAT.name not in prefs._session
+    imp = specimen(8)
+    threading.current_thread().name = "Run$_test_stack_labeler"
+    executer.run_with_options(LABEL, "", imp)
+    assert prefs._session[prefs.LABEL_FORMAT.name] == 0
+    assert "+.label.format=0" in effects_row()["obs_a"]
+
+
+def test_the_seeded_font_size_is_fifteen_and_not_the_shipped_eighteen():
+    """The term that decides both digests, and the one a reader would take off `:19`.
+
+    `StackLabeler.java:19` is `private static int fontSize = 18`, and `showDialog:50-55`
+    **reseeds it** off `imp.getProcessor().getRoi()` whenever the selection is smaller than
+    the image. Both committed specimens carry `roi=32,32,16,16` in their `pre_` column, so
+    the font a click draws with is `(int)((16 - 1.10526)/0.934211)` = 15.
+
+    Two consequences and both cost something. `src/pyfiji/ij1/glyph_pixels.txt` had to grow a
+    fifth size, because #563 chose its grid off the field declaration and 18 is the one size
+    this row's own reference never draws at. And `drawLabel:246`'s
+    `setAntialiasedText(fontSize>=18)` is **false** at 15 while `setFont`'s own
+    `size>=14` left the flag **true** for the measurement at `:201` — so the label is
+    measured antialiased and drawn binary, which is #563's *"the width does not follow the
+    arm"* deciding a committed cell rather than a reference row.
+    """
+    seeded = {r["field"]: r["value"] for r in sv.read_reference()
+              if r["group"] == "seed" and r["state"] == "roi=32,32,16,16"}
+    assert seeded["fontSize"] == "15"
+    assert seeded["x"] == "32" and seeded["y"] == "48"
+    assert "roi=32,32,16,16" in effects_row()["pre_a"]
+    assert "roi=32,32,16,16" in effects_row()["pre_b"]
+    assert "int fontSize = 18" in java(SL_JAVA, 19, 19)
+
+    plane = sv._image("a").processor()
+    assert IP.antialiased_text(plane, 15) is True                  # setFont, :1572-1573
+    assert IP.antialiased_text(plane, 15, 15 >= 18) is False       # :246
+    assert fonts.glyph_pixels(15, "PLAIN", False) is not None
+    assert fonts.glyph_pixels(15, "PLAIN", True) is not None
 
 
 # ===========================================================================
