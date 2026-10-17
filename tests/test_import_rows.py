@@ -581,8 +581,20 @@ def test_the_avi_rows_two_doors_are_two_different_statements():
     #: the click arm — no macro options, so `show_dialog` lays out
     macro.set_options(None)
     IJ.set_macro_running(False)
-    with pytest.raises(NotTranscribed) as clicked:
-        avi_reader.AVI_Reader().run("")
+    # A measurer, because [#578](https://github.com/aseeber/PyFiji/issues/578) built
+    # `ij.gui.MultiLineLabel` and the click now stops **below** the measurer gate, at
+    # `GridBagLayout`'s column-growth pass. The reading below survives whole and is
+    # sharpened by the move: the raise still comes out of `ij1/generic_dialog.py` and
+    # still says what the *widget* needs, and it still names nothing the queue declares.
+    from pyfiji.ij1 import generic_dialog
+
+    previous = generic_dialog.measurer
+    generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    try:
+        with pytest.raises(NotTranscribed) as clicked:
+            avi_reader.AVI_Reader().run("")
+    finally:
+        generic_dialog.measurer = previous
     #: **The two texts are not equal and must not be asserted equal**, which is
     #: `ij1/compiler.py`'s shape: the raise comes out of `ij1/generic_dialog.py` and says
     #: what the *widget* needs, where `MENU_GAPS` says what the *row* needs. What ties them
@@ -596,7 +608,7 @@ def test_the_avi_rows_two_doors_are_two_different_statements():
     #: is the demuxer instead. The two texts were never equal and the thing that tied them
     #: has been removed on purpose: a click on this row is a shortfall recorded in prose,
     #: and the queue ranks the arm the reference took.
-    assert "MultiLineLabel" in str(clicked.value), "the click still stops at the widget"
+    assert "column-growth" in str(clicked.value), "the click still stops at the widget"
     assert cs.mechanism_named(str(clicked.value)) is None
     assert cs.mechanism_named(avi_reader.NOT_TRANSCRIBED_SENTENCE) is None
     assert cs.mechanism_named(executer.MECHANISM_GAPS["AVI..."]) == (

@@ -1,0 +1,1556 @@
+group	case	field	value
+cell	a	dmax	255
+cell	a	dmin	0
+cell	a	outcome	OK
+cell	a	post	177c056c
+cell	a	pre	d3ad2131
+cell	b	dmax	62294
+cell	b	dmin	61000
+cell	b	outcome	OK
+cell	b	post	4e8832d2
+cell	b	pre	95e1f19c
+expr	abs_nan	bits	9221120237041090560
+expr	abs_nan	d	NaN
+expr	abs_nan	outcome	OK
+expr	abs_nan	src	v=abs(0/0)
+expr	abs_neg	bits	4615063718147915776
+expr	abs_neg	d	3.5
+expr	abs_neg	outcome	OK
+expr	abs_neg	src	v=abs(-3.5)
+expr	acos_0	bits	4609753056924675352
+expr	acos_0	d	1.5707963267948966
+expr	acos_0	outcome	OK
+expr	acos_0	src	v=acos(0)
+expr	acos_2	bits	-2251799813685248
+expr	acos_2	d	NaN
+expr	acos_2	outcome	OK
+expr	acos_2	src	v=acos(2)
+expr	arr_init	bits	4613937818241073152
+expr	arr_init	d	3.0
+expr	arr_init	outcome	OK
+expr	arr_init	src	a=newArray(1,2,3); v=a[2]
+expr	arr_len	bits	4616189618054758400
+expr	arr_len	d	4.0
+expr	arr_len	outcome	OK
+expr	arr_len	src	a=newArray(4); v=a.length
+expr	arr_new	bits	4622382067542392832
+expr	arr_new	d	11.0
+expr	arr_new	outcome	OK
+expr	arr_new	src	a=newArray(3); a[0]=5; a[1]=6; v=a[0]+a[1]
+expr	asin_1	bits	4609753056924675352
+expr	asin_1	d	1.5707963267948966
+expr	asin_1	outcome	OK
+expr	asin_1	src	v=asin(1)
+expr	asin_2	bits	-2251799813685248
+expr	asin_2	d	NaN
+expr	asin_2	outcome	OK
+expr	asin_2	src	v=asin(2)
+expr	assign_div	bits	4612811918334230528
+expr	assign_div	d	2.5
+expr	assign_div	outcome	OK
+expr	assign_div	src	v=10;v/=4
+expr	assign_minus	bits	4619567317775286272
+expr	assign_minus	d	7.0
+expr	assign_minus	outcome	OK
+expr	assign_minus	src	v=10;v-=3
+expr	assign_mul	bits	4622945017495814144
+expr	assign_mul	d	12.0
+expr	assign_mul	outcome	OK
+expr	assign_mul	src	v=3;v*=4
+expr	assign_plus	bits	4613937818241073152
+expr	assign_plus	d	3.0
+expr	assign_plus	outcome	OK
+expr	assign_plus	src	v=1;v+=2
+expr	atan2_00	bits	0
+expr	atan2_00	d	0.0
+expr	atan2_00	outcome	OK
+expr	atan2_00	src	v=atan2(0,0)
+expr	atan2_11	bits	4605249457297304856
+expr	atan2_11	d	0.7853981633974483
+expr	atan2_11	outcome	OK
+expr	atan2_11	src	v=atan2(1,1)
+expr	atan2_neg	bits	-4610883939740737070
+expr	atan2_neg	d	-2.356194490192345
+expr	atan2_neg	outcome	OK
+expr	atan2_neg	src	v=atan2(-1,-1)
+expr	atan_1	bits	4605249457297304856
+expr	atan_1	d	0.7853981633974483
+expr	atan_1	outcome	OK
+expr	atan_1	src	v=atan(1)
+expr	bit_and	bits	4611686018427387904
+expr	bit_and	d	2.0
+expr	bit_and	outcome	OK
+expr	bit_and	src	v=6&3
+expr	bit_notint	bits	-4604930618986332160
+expr	bit_notint	d	-6.0
+expr	bit_notint	outcome	OK
+expr	bit_notint	src	v=~5
+expr	bit_or	bits	4619567317775286272
+expr	bit_or	d	7.0
+expr	bit_or	outcome	OK
+expr	bit_or	src	v=6|3
+expr	bit_truncneg	bits	4611686018427387904
+expr	bit_truncneg	d	2.0
+expr	bit_truncneg	outcome	OK
+expr	bit_truncneg	src	v=-2.9&3
+expr	bit_truncpos	bits	4611686018427387904
+expr	bit_truncpos	d	2.0
+expr	bit_truncpos	outcome	OK
+expr	bit_truncpos	src	v=2.9&3
+expr	bit_xor	bits	4617315517961601024
+expr	bit_xor	d	5.0
+expr	bit_xor	outcome	OK
+expr	bit_xor	src	v=6^3
+expr	block	bits	4613937818241073152
+expr	block	d	3.0
+expr	block	outcome	OK
+expr	block	src	{ v=1; v+=2; }
+expr	cast_nan	bits	0
+expr	cast_nan	d	0.0
+expr	cast_nan	outcome	OK
+expr	cast_nan	src	v=(0/0)&255
+expr	cast_saturate	bits	4746794007244308480
+expr	cast_saturate	d	2.147483647E9
+expr	cast_saturate	outcome	OK
+expr	cast_saturate	src	v=1e18&-1
+expr	chain_assign	bits	4613937818241073152
+expr	chain_assign	d	3.0
+expr	chain_assign	outcome	OK
+expr	chain_assign	src	v=w=3
+expr	cmp_eq	bits	4607182418800017408
+expr	cmp_eq	d	1.0
+expr	cmp_eq	outcome	OK
+expr	cmp_eq	src	v=(1==1)
+expr	cmp_gt	bits	4607182418800017408
+expr	cmp_gt	d	1.0
+expr	cmp_gt	outcome	OK
+expr	cmp_gt	src	v=(2>1)
+expr	cmp_gte	bits	4607182418800017408
+expr	cmp_gte	d	1.0
+expr	cmp_gte	outcome	OK
+expr	cmp_gte	src	v=(2>=2)
+expr	cmp_lt	bits	4607182418800017408
+expr	cmp_lt	d	1.0
+expr	cmp_lt	outcome	OK
+expr	cmp_lt	src	v=(1<2)
+expr	cmp_lte	bits	4607182418800017408
+expr	cmp_lte	d	1.0
+expr	cmp_lte	outcome	OK
+expr	cmp_lte	src	v=(2<=2)
+expr	cmp_nan	bits	0
+expr	cmp_nan	d	0.0
+expr	cmp_nan	outcome	OK
+expr	cmp_nan	src	v=((0/0)==(0/0))
+expr	cmp_neq	bits	0
+expr	cmp_neq	d	0.0
+expr	cmp_neq	outcome	OK
+expr	cmp_neq	src	v=(1!=1)
+expr	const_false	bits	0
+expr	const_false	d	0.0
+expr	const_false	outcome	OK
+expr	const_false	src	v=false
+expr	const_nan	bits	9221120237041090560
+expr	const_nan	d	NaN
+expr	const_nan	outcome	OK
+expr	const_nan	src	v=NaN
+expr	const_pi	bits	4614256656552045848
+expr	const_pi	d	3.141592653589793
+expr	const_pi	outcome	OK
+expr	const_pi	src	v=PI
+expr	const_true	bits	4607182418800017408
+expr	const_true	d	1.0
+expr	const_true	outcome	OK
+expr	const_true	src	v=true
+expr	cos_0	bits	4607182418800017408
+expr	cos_0	d	1.0
+expr	cos_0	outcome	OK
+expr	cos_0	src	v=cos(0)
+expr	cos_pi	bits	-4616189618054758400
+expr	cos_pi	d	-1.0
+expr	cos_pi	outcome	OK
+expr	cos_pi	src	v=cos(PI)
+expr	dec_post	bits	4631530004285489152
+expr	dec_post	d	45.0
+expr	dec_post	outcome	OK
+expr	dec_post	src	v=5;w=v--;v=v*10+w
+expr	dec_pre	bits	4631389266797133824
+expr	dec_pre	d	44.0
+expr	dec_pre	outcome	OK
+expr	dec_pre	src	v=5;w=--v;v=v*10+w
+expr	div_exact	bits	4612811918334230528
+expr	div_exact	d	2.5
+expr	div_exact	outcome	OK
+expr	div_exact	src	v=10/4
+expr	div_negzero	bits	-4503599627370496
+expr	div_negzero	d	-Infinity
+expr	div_negzero	outcome	OK
+expr	div_negzero	src	v=-1/0
+expr	div_zero	bits	9218868437227405312
+expr	div_zero	d	Infinity
+expr	div_zero	outcome	OK
+expr	div_zero	src	v=1/0
+expr	div_zerozero	bits	-2251799813685248
+expr	div_zerozero	d	NaN
+expr	div_zerozero	outcome	OK
+expr	div_zerozero	src	v=0/0
+expr	do_loop	bits	4621819117588971520
+expr	do_loop	d	10.0
+expr	do_loop	outcome	OK
+expr	do_loop	src	v=0; i=0; do { v+=i; i++; } while (i<5)
+expr	do_once	bits	4607182418800017408
+expr	do_once	d	1.0
+expr	do_once	outcome	OK
+expr	do_once	src	v=0; i=10; do { v++; i++; } while (i<5)
+expr	exp_0	bits	4607182418800017408
+expr	exp_0	d	1.0
+expr	exp_0	outcome	OK
+expr	exp_0	src	v=exp(0)
+expr	exp_1	bits	4613303445314885481
+expr	exp_1	d	2.718281828459045
+expr	exp_1	outcome	OK
+expr	exp_1	src	v=exp(1)
+expr	exp_big	bits	9218868437227405312
+expr	exp_big	d	Infinity
+expr	exp_big	outcome	OK
+expr	exp_big	src	v=exp(1000)
+expr	floor_neg	bits	-4609434218613702656
+expr	floor_neg	d	-3.0
+expr	floor_neg	outcome	OK
+expr	floor_neg	src	v=floor(-2.1)
+expr	floor_pos	bits	4611686018427387904
+expr	floor_pos	d	2.0
+expr	floor_pos	outcome	OK
+expr	floor_pos	src	v=floor(2.7)
+expr	for_break	bits	4621819117588971520
+expr	for_break	d	10.0
+expr	for_break	outcome	OK
+expr	for_break	src	v=0; for (i=0;i<10;i++) { if (i==5) break; v+=i; }
+expr	for_continue	bits	4620693217682128896
+expr	for_continue	d	8.0
+expr	for_continue	outcome	OK
+expr	for_continue	src	v=0; for (i=0;i<5;i++) { if (i==2) continue; v+=i; }
+expr	for_multi	bits	4617315517961601024
+expr	for_multi	d	5.0
+expr	for_multi	outcome	OK
+expr	for_multi	src	v=0; for (i=0,j=10;i<j;i++,j--) v++
+expr	for_nested	bits	4621256167635550208
+expr	for_nested	d	9.0
+expr	for_nested	outcome	OK
+expr	for_nested	src	v=0; for (i=0;i<3;i++) for (j=0;j<3;j++) v++
+expr	for_sum	bits	4621819117588971520
+expr	for_sum	d	10.0
+expr	for_sum	outcome	OK
+expr	for_sum	src	v=0; for (i=0;i<5;i++) v+=i
+expr	func_add	bits	4619567317775286272
+expr	func_add	d	7.0
+expr	func_add	outcome	OK
+expr	func_add	src	function f(a,b) {return a+b;} v=f(3,4)
+expr	func_local	bits	4637089135075524608
+expr	func_local	d	105.0
+expr	func_local	outcome	OK
+expr	func_local	src	function g(a) {b=a*2; return b;} b=99; v=g(3)+b
+expr	func_nested	bits	4620693217682128896
+expr	func_nested	d	8.0
+expr	func_nested	outcome	OK
+expr	func_nested	src	function f(a){return a+1;} function g(a){return f(a)*2;} v=g(3)
+expr	func_noret	bits	4607182418800017408
+expr	func_noret	d	1.0
+expr	func_noret	outcome	OK
+expr	func_noret	src	function g(a) {} v=1
+expr	func_recur	bits	4638144666238189568
+expr	func_recur	d	120.0
+expr	func_recur	outcome	OK
+expr	func_recur	src	function fact(n) {if (n<=1) return 1; return n*fact(n-1);} v=fact(5)
+expr	getpixel	bits	4630122629401935872
+expr	getpixel	d	35.0
+expr	getpixel	outcome	OK
+expr	getpixel	src	v=getPixel(3,4)
+expr	getpixel_expr	bits	4628293042053316608
+expr	getpixel_expr	d	27.0
+expr	getpixel_expr	outcome	OK
+expr	getpixel_expr	src	v=getPixel(x+1,y+1)
+expr	if_false	bits	4626322717216342016
+expr	if_false	d	20.0
+expr	if_false	outcome	OK
+expr	if_false	src	if (1>2) v=10; else v=20
+expr	if_nested	bits	4607182418800017408
+expr	if_nested	d	1.0
+expr	if_nested	outcome	OK
+expr	if_nested	src	if (1<2) { if (2<3) v=1; else v=2; } else v=3
+expr	if_noelse	bits	4619567317775286272
+expr	if_noelse	d	7.0
+expr	if_noelse	outcome	OK
+expr	if_noelse	src	v=7; if (1>2) v=10
+expr	if_true	bits	4621819117588971520
+expr	if_true	d	10.0
+expr	if_true	outcome	OK
+expr	if_true	src	if (1<2) v=10; else v=20
+expr	inc_post	bits	4626604192193052672
+expr	inc_post	d	21.0
+expr	inc_post	outcome	OK
+expr	inc_post	src	v=1;w=v++;v=v*10+w
+expr	inc_pre	bits	4626885667169763328
+expr	inc_pre	d	22.0
+expr	inc_pre	outcome	OK
+expr	inc_pre	src	v=1;w=++v;v=v*10+w
+expr	lit_decimal	bits	4599075939470750516
+expr	lit_decimal	d	0.30000000000000004
+expr	lit_decimal	outcome	OK
+expr	lit_decimal	src	v=0.1+0.2
+expr	lit_hex	bits	4643176031446892544
+expr	lit_hex	d	255.0
+expr	lit_hex	outcome	OK
+expr	lit_hex	src	v=0xff
+expr	lit_sci	bits	4564560351926583034
+expr	lit_sci	d	0.0015
+expr	lit_sci	outcome	OK
+expr	lit_sci	src	v=1.5e-3
+expr	lit_sciplus	bits	4643000109586448384
+expr	lit_sciplus	d	250.0
+expr	lit_sciplus	outcome	OK
+expr	lit_sciplus	src	v=2.5e+2
+expr	log_0	bits	-4503599627370496
+expr	log_0	d	-Infinity
+expr	log_0	outcome	OK
+expr	log_0	src	v=log(0)
+expr	log_1	bits	0
+expr	log_1	d	0.0
+expr	log_1	outcome	OK
+expr	log_1	src	v=log(1)
+expr	log_neg	bits	-2251799813685248
+expr	log_neg	d	NaN
+expr	log_neg	outcome	OK
+expr	log_neg	src	v=log(-1)
+expr	logic_and	bits	0
+expr	logic_and	d	0.0
+expr	logic_and	outcome	OK
+expr	logic_and	src	v=(1&&0)
+expr	logic_both	bits	4607182418800017408
+expr	logic_both	d	1.0
+expr	logic_both	outcome	OK
+expr	logic_both	src	v=((1<2)&&(3>2))
+expr	logic_chain	bits	4607182418800017408
+expr	logic_chain	d	1.0
+expr	logic_chain	outcome	OK
+expr	logic_chain	src	v=((0||0)||1)
+expr	logic_or	bits	4607182418800017408
+expr	logic_or	d	1.0
+expr	logic_or	outcome	OK
+expr	logic_or	src	v=(1||0)
+expr	maxof	bits	4617315517961601024
+expr	maxof	d	5.0
+expr	maxof	outcome	OK
+expr	maxof	src	v=maxOf(3,5)
+expr	maxof_nan	bits	-2251799813685248
+expr	maxof_nan	d	NaN
+expr	maxof_nan	outcome	OK
+expr	maxof_nan	src	v=maxOf(0/0,1)
+expr	minof	bits	4613937818241073152
+expr	minof	d	3.0
+expr	minof	outcome	OK
+expr	minof	src	v=minOf(3,5)
+expr	minof_nan	bits	-2251799813685248
+expr	minof_nan	d	NaN
+expr	minof_nan	outcome	OK
+expr	minof_nan	src	v=minOf(0/0,1)
+expr	mod	bits	4607182418800017408
+expr	mod	d	1.0
+expr	mod	outcome	OK
+expr	mod	src	v=10%3
+expr	mod_float	bits	4609434218613702656
+expr	mod_float	d	1.5
+expr	mod_float	outcome	OK
+expr	mod_float	src	v=10.5%3
+expr	mod_neg	bits	-4616189618054758400
+expr	mod_neg	d	-1.0
+expr	mod_neg	outcome	OK
+expr	mod_neg	src	v=-10%3
+expr	mod_negdiv	bits	4607182418800017408
+expr	mod_negdiv	d	1.0
+expr	mod_negdiv	outcome	OK
+expr	mod_negdiv	src	v=10%-3
+expr	mod_zero	bits	9221120237041090560
+expr	mod_zero	d	NaN
+expr	mod_zero	outcome	OK
+expr	mod_zero	src	v=10%0
+expr	not_0	bits	4607182418800017408
+expr	not_0	d	1.0
+expr	not_0	outcome	OK
+expr	not_0	src	v=!0
+expr	not_1	bits	0
+expr	not_1	d	0.0
+expr	not_1	outcome	OK
+expr	not_1	src	v=!1
+expr	pow_00	bits	4607182418800017408
+expr	pow_00	d	1.0
+expr	pow_00	outcome	OK
+expr	pow_00	src	v=pow(0,0)
+expr	pow_23	bits	4620693217682128896
+expr	pow_23	d	8.0
+expr	pow_23	outcome	OK
+expr	pow_23	src	v=pow(2,3)
+expr	pow_neg1	bits	4602678819172646912
+expr	pow_neg1	d	0.5
+expr	pow_neg1	outcome	OK
+expr	pow_neg1	src	v=pow(2,-1)
+expr	pow_negfrac	bits	-2251799813685248
+expr	pow_negfrac	d	NaN
+expr	pow_negfrac	outcome	OK
+expr	pow_negfrac	src	v=pow(-8,1/3)
+expr	prec_and	bits	4613937818241073152
+expr	prec_and	d	3.0
+expr	prec_and	outcome	OK
+expr	prec_and	src	v=1+2&3
+expr	prec_chain	bits	4616189618054758400
+expr	prec_chain	d	4.0
+expr	prec_chain	outcome	OK
+expr	prec_chain	src	v=1+2-3+4
+expr	prec_divmul	bits	4616189618054758400
+expr	prec_divmul	d	4.0
+expr	prec_divmul	outcome	OK
+expr	prec_divmul	src	v=8/4*2
+expr	prec_mul	bits	4619567317775286272
+expr	prec_mul	d	7.0
+expr	prec_mul	outcome	OK
+expr	prec_mul	src	v=1+2*3
+expr	prec_mul2	bits	4619567317775286272
+expr	prec_mul2	d	7.0
+expr	prec_mul2	outcome	OK
+expr	prec_mul2	src	v=2*3+1
+expr	prec_notpar	bits	4607182418800017408
+expr	prec_notpar	d	1.0
+expr	prec_notpar	outcome	OK
+expr	prec_notpar	src	v=!(1>2)
+expr	prec_paren	bits	4621256167635550208
+expr	prec_paren	d	9.0
+expr	prec_paren	outcome	OK
+expr	prec_paren	src	v=(1+2)*3
+expr	prec_shift	bits	4621256167635550208
+expr	prec_shift	d	9.0
+expr	prec_shift	outcome	OK
+expr	prec_shift	src	v=1+1<<3
+expr	prec_unary	bits	4618441417868443648
+expr	prec_unary	d	6.0
+expr	prec_unary	outcome	OK
+expr	prec_unary	src	v=-2*-3
+expr	round_2half	bits	4613937818241073152
+expr	round_2half	d	3.0
+expr	round_2half	outcome	OK
+expr	round_2half	src	v=round(2.5)
+expr	round_big	bits	4861130398305394688
+expr	round_big	d	1.0E17
+expr	round_big	outcome	OK
+expr	round_big	src	v=round(1e17+0.5)
+expr	round_half	bits	4607182418800017408
+expr	round_half	d	1.0
+expr	round_half	outcome	OK
+expr	round_half	src	v=round(0.5)
+expr	round_neg2half	bits	-4611686018427387904
+expr	round_neg2half	d	-2.0
+expr	round_neg2half	outcome	OK
+expr	round_neg2half	src	v=round(-2.5)
+expr	round_neghalf	bits	0
+expr	round_neghalf	d	0.0
+expr	round_neghalf	outcome	OK
+expr	round_neghalf	src	v=round(-0.5)
+expr	shift_left	bits	4625196817309499392
+expr	shift_left	d	16.0
+expr	shift_left	outcome	OK
+expr	shift_left	src	v=1<<4
+expr	shift_overflow	bits	-4476578029606273024
+expr	shift_overflow	d	-2.147483648E9
+expr	shift_overflow	outcome	OK
+expr	shift_overflow	src	v=1<<31
+expr	shift_right	bits	4629700416936869888
+expr	shift_right	d	32.0
+expr	shift_right	outcome	OK
+expr	shift_right	src	v=256>>3
+expr	shift_rightneg	bits	-4616189618054758400
+expr	shift_rightneg	d	-1.0
+expr	shift_rightneg	outcome	OK
+expr	shift_rightneg	src	v=-1>>1
+expr	shift_wrap	bits	4611686018427387904
+expr	shift_wrap	d	2.0
+expr	shift_wrap	outcome	OK
+expr	shift_wrap	src	v=1<<33
+expr	sin_0	bits	0
+expr	sin_0	d	0.0
+expr	sin_0	outcome	OK
+expr	sin_0	src	v=sin(0)
+expr	sin_cell	bits	4605110819303788326
+expr	sin_cell	d	0.7700062541484598
+expr	sin_cell	outcome	OK
+expr	sin_cell	src	v=sin(d/10)
+expr	sin_pi	bits	4368955796522032135
+expr	sin_pi	d	1.2246467991473532E-16
+expr	sin_pi	outcome	OK
+expr	sin_pi	src	v=sin(PI)
+expr	sqrt_2	bits	4609047870845172685
+expr	sqrt_2	d	1.4142135623730951
+expr	sqrt_2	outcome	OK
+expr	sqrt_2	src	v=sqrt(2)
+expr	sqrt_4	bits	4611686018427387904
+expr	sqrt_4	d	2.0
+expr	sqrt_4	outcome	OK
+expr	sqrt_4	src	v=sqrt(4)
+expr	sqrt_neg	bits	-2251799813685248
+expr	sqrt_neg	d	NaN
+expr	sqrt_neg	outcome	OK
+expr	sqrt_neg	src	v=sqrt(-1)
+expr	strcmp_case	bits	4607182418800017408
+expr	strcmp_case	d	1.0
+expr	strcmp_case	outcome	OK
+expr	strcmp_case	src	v=("abc"=="ABC")
+expr	strcmp_eq	bits	4607182418800017408
+expr	strcmp_eq	d	1.0
+expr	strcmp_eq	outcome	OK
+expr	strcmp_eq	src	v=("abc"=="abc")
+expr	strcmp_lt	bits	4607182418800017408
+expr	strcmp_lt	d	1.0
+expr	strcmp_lt	outcome	OK
+expr	strcmp_lt	src	v=("abc"<"abd")
+expr	tan_0	bits	0
+expr	tan_0	d	0.0
+expr	tan_0	outcome	OK
+expr	tan_0	src	v=tan(0)
+expr	tan_halfpi	bits	4849535219099880885
+expr	tan_halfpi	d	1.633123935319537E16
+expr	tan_halfpi	outcome	OK
+expr	tan_halfpi	src	v=tan(PI/2)
+expr	var_bound	bits	4631107791820423168
+expr	var_bound	d	42.0
+expr	var_bound	outcome	OK
+expr	var_bound	src	v=x*y
+expr	var_cell	bits	4633148529411232726
+expr	var_cell	d	56.50031270742299
+expr	var_cell	outcome	OK
+expr	var_cell	src	v=v+50*sin(d/10)
+expr	var_plus	bits	4631107791820423168
+expr	var_plus	d	42.0
+expr	var_plus	outcome	OK
+expr	var_plus	src	v=v+1
+expr	while_break	bits	4618441417868443648
+expr	while_break	d	6.0
+expr	while_break	outcome	OK
+expr	while_break	src	v=0; i=0; while (i<10) { if (i==4) break; v+=i; i++; }
+expr	while_sum	bits	4621819117588971520
+expr	while_sum	d	10.0
+expr	while_sum	outcome	OK
+expr	while_sum	src	v=0; i=0; while (i<5) { v+=i; i++; }
+pgm	accum	n.bits	4621819117588971520
+pgm	accum	n.d	10.0
+pgm	accum	outcome	OK
+pgm	accum	s.bits	4632937379169042432
+pgm	accum	s.d	55.0
+pgm	accum	src	s=0;n=0;for(i=1;i<=10;i++){s+=i;n++;}
+pgm	cellloop	outcome	OK
+pgm	cellloop	q.bits	4620693217682128896
+pgm	cellloop	q.d	8.0
+pgm	cellloop	s.bits	4638742800563699712
+pgm	cellloop	s.d	129.0
+pgm	cellloop	src	s=0;for(q=0;q<8;q++){s+=floor(50*sin(q/10));}
+pgm	fib	a.bits	4632937379169042432
+pgm	fib	a.d	55.0
+pgm	fib	b.bits	4635963235168681984
+pgm	fib	b.d	89.0
+pgm	fib	i.bits	4621819117588971520
+pgm	fib	i.d	10.0
+pgm	fib	outcome	OK
+pgm	fib	src	a=0;b=1;for(i=0;i<10;i++){t=a+b;a=b;b=t;}
+pgm	gcd	a.bits	4618441417868443648
+pgm	gcd	a.d	6.0
+pgm	gcd	b.bits	0
+pgm	gcd	b.d	0.0
+pgm	gcd	outcome	OK
+pgm	gcd	src	a=48;b=18;while(b!=0){t=b;b=a%b;a=t;}
+pgm	globalvar	g.bits	4617315517961601024
+pgm	globalvar	g.d	5.0
+pgm	globalvar	outcome	OK
+pgm	globalvar	r.bits	4617315517961601024
+pgm	globalvar	r.d	5.0
+pgm	globalvar	src	var g; function f(){g=5;} f(); r=g
+pgm	nestedbreak	c.bits	4620693217682128896
+pgm	nestedbreak	c.d	8.0
+pgm	nestedbreak	i.bits	4616189618054758400
+pgm	nestedbreak	i.d	4.0
+pgm	nestedbreak	j.bits	4611686018427387904
+pgm	nestedbreak	j.d	2.0
+pgm	nestedbreak	outcome	OK
+pgm	nestedbreak	src	c=0;for(i=0;i<4;i++){for(j=0;j<4;j++){if(j==2)break;c++;}}
+pgm	scope	m.bits	4619567317775286272
+pgm	scope	m.d	7.0
+pgm	scope	outcome	OK
+pgm	scope	r.bits	4618441417868443648
+pgm	scope	r.d	6.0
+pgm	scope	src	function f(n){m=n*2;return m;} m=7; r=f(3)
+pgm	swap	a.bits	4611686018427387904
+pgm	swap	a.d	2.0
+pgm	swap	b.bits	4607182418800017408
+pgm	swap	b.d	1.0
+pgm	swap	outcome	OK
+pgm	swap	src	a=1;b=2;t=a;a=b;b=t
+pgm	swap	t.bits	4607182418800017408
+pgm	swap	t.d	1.0
+str	cat_big	outcome	OK
+str	cat_big	s	n=1.0000E10
+str	cat_big	src	s="n="+1e10
+str	cat_expr	outcome	OK
+str	cat_expr	s	3
+str	cat_expr	src	s=""+(1+2)
+str	cat_float	outcome	OK
+str	cat_float	s	n=1.5
+str	cat_float	src	s="n="+1.5
+str	cat_inf	outcome	OK
+str	cat_inf	s	n=Infinity
+str	cat_inf	src	s="n="+(1/0)
+str	cat_int	outcome	OK
+str	cat_int	s	n=5
+str	cat_int	src	s="n="+5
+str	cat_long	outcome	OK
+str	cat_long	s	n=0.6667
+str	cat_long	src	s="n="+(2/3)
+str	cat_nan	outcome	OK
+str	cat_nan	s	n=NaN
+str	cat_nan	src	s="n="+(0/0)
+str	cat_neg	outcome	OK
+str	cat_neg	s	n=-1.25
+str	cat_neg	src	s="n="+(-1.25)
+str	cat_plusequal	outcome	OK
+str	cat_plusequal	s	ab
+str	cat_plusequal	src	s="a"; s+="b"
+str	cat_third	outcome	OK
+str	cat_third	s	n=0.3333
+str	cat_third	src	s="n="+(1/3)
+str	cat_tiny	outcome	OK
+str	cat_tiny	s	n=0.00001
+str	cat_tiny	src	s="n="+0.00001
+str	cat_two	outcome	OK
+str	cat_two	s	ab
+str	cat_two	src	s="a"+"b"
+str	d2s_0	outcome	OK
+str	d2s_0	s	2
+str	d2s_0	src	s=d2s(1.6,0)
+str	d2s_2	outcome	OK
+str	d2s_2	s	1.23
+str	d2s_2	src	s=d2s(1.23456,2)
+str	dotted_len	outcome	OK
+str	dotted_len	s	abcd
+str	dotted_len	src	s="abcd"; t=""+s.length
+str	escape_nl	outcome	OK
+str	escape_nl	s	a\nb
+str	escape_nl	src	s="a\\nb"
+str	escape_quote	outcome	OK
+str	escape_quote	s	a"b
+str	escape_quote	src	s="a\\"b"
+str	escape_tab	outcome	OK
+str	escape_tab	s	a\tb
+str	escape_tab	src	s="a\\tb"
+str	lower	outcome	OK
+str	lower	s	abc
+str	lower	src	s=toLowerCase("aBc")
+str	single_quote	outcome	OK
+str	single_quote	s	abc
+str	single_quote	src	s='abc'
+str	substr	outcome	OK
+str	substr	s	bc
+str	substr	src	s=substring("abcdef",1,3)
+str	upper	outcome	OK
+str	upper	s	ABC
+str	upper	src	s=toUpperCase("aBc")
+tok	array	hasFunctions	false
+tok	array	hasVars	false
+tok	array	macroCount	0
+tok	array	n	22
+tok	array	outcome	OK
+tok	array	s226	129 0.0 a
+tok	array	s227	0 3.0 null
+tok	array	s228	0 0.0 null
+tok	array	s229	0 1.0 null
+tok	array	s230	129 0.0 v
+tok	array	s231	0 0.0 null
+tok	array	src	a=newArray(3);a[0]=1;v=a[0];
+tok	array	stLoc	231
+tok	array	sysLoc	225
+tok	array	t000	925825 1 a
+tok	array	t001	61 1 =
+tok	array	t002	872585 1 newArray
+tok	array	t003	40 1 (
+tok	array	t004	929922 1 3
+tok	array	t005	41 1 )
+tok	array	t006	59 1 ;
+tok	array	t007	925825 1 a
+tok	array	t008	91 1 [
+tok	array	t009	934018 1 0
+tok	array	t010	93 1 ]
+tok	array	t011	61 1 =
+tok	array	t012	938114 1 1
+tok	array	t013	59 1 ;
+tok	array	t014	942209 1 v
+tok	array	t015	61 1 =
+tok	array	t016	925825 1 a
+tok	array	t017	91 1 [
+tok	array	t018	946306 1 0
+tok	array	t019	93 1 ]
+tok	array	t020	59 1 ;
+tok	array	t021	128 1 EOF
+tok	assignops	hasFunctions	false
+tok	assignops	hasVars	false
+tok	assignops	macroCount	0
+tok	assignops	n	26
+tok	assignops	outcome	OK
+tok	assignops	s226	129 0.0 v
+tok	assignops	s227	0 1.0 null
+tok	assignops	s228	0 2.0 null
+tok	assignops	s229	0 3.0 null
+tok	assignops	s230	0 4.0 null
+tok	assignops	s231	0 5.0 null
+tok	assignops	src	v=1;v+=2;v-=3;v*=4;v/=5;v++;v--
+tok	assignops	stLoc	231
+tok	assignops	sysLoc	225
+tok	assignops	t000	925825 1 v
+tok	assignops	t001	61 1 =
+tok	assignops	t002	929922 1 1
+tok	assignops	t003	59 1 ;
+tok	assignops	t004	925825 1 v
+tok	assignops	t005	9 1 +=
+tok	assignops	t006	934018 1 2
+tok	assignops	t007	59 1 ;
+tok	assignops	t008	925825 1 v
+tok	assignops	t009	10 1 -=
+tok	assignops	t010	938114 1 3
+tok	assignops	t011	59 1 ;
+tok	assignops	t012	925825 1 v
+tok	assignops	t013	11 1 *=
+tok	assignops	t014	942210 1 4
+tok	assignops	t015	59 1 ;
+tok	assignops	t016	925825 1 v
+tok	assignops	t017	12 1 /=
+tok	assignops	t018	946306 1 5
+tok	assignops	t019	59 1 ;
+tok	assignops	t020	925825 1 v
+tok	assignops	t021	1 1 ++
+tok	assignops	t022	59 1 ;
+tok	assignops	t023	925825 1 v
+tok	assignops	t024	2 1 --
+tok	assignops	t025	128 1 EOF
+tok	bitwise	hasFunctions	false
+tok	bitwise	hasVars	false
+tok	bitwise	macroCount	0
+tok	bitwise	n	16
+tok	bitwise	outcome	OK
+tok	bitwise	s226	129 0.0 v
+tok	bitwise	s227	0 1.0 null
+tok	bitwise	s228	0 2.0 null
+tok	bitwise	s229	0 3.0 null
+tok	bitwise	s230	0 4.0 null
+tok	bitwise	s231	0 5.0 null
+tok	bitwise	s232	0 6.0 null
+tok	bitwise	s233	0 7.0 null
+tok	bitwise	src	v=1+2&3|4^5<<6>>7
+tok	bitwise	stLoc	233
+tok	bitwise	sysLoc	225
+tok	bitwise	t000	925825 1 v
+tok	bitwise	t001	61 1 =
+tok	bitwise	t002	929922 1 1
+tok	bitwise	t003	43 1 +
+tok	bitwise	t004	934018 1 2
+tok	bitwise	t005	38 1 &
+tok	bitwise	t006	938114 1 3
+tok	bitwise	t007	124 1 |
+tok	bitwise	t008	942210 1 4
+tok	bitwise	t009	94 1 ^
+tok	bitwise	t010	946306 1 5
+tok	bitwise	t011	16 1 
+tok	bitwise	t012	950402 1 6
+tok	bitwise	t013	15 1 
+tok	bitwise	t014	954498 1 7
+tok	bitwise	t015	128 1 EOF
+tok	builtins	hasFunctions	false
+tok	builtins	hasVars	false
+tok	builtins	macroCount	0
+tok	builtins	n	38
+tok	builtins	outcome	OK
+tok	builtins	s226	129 0.0 v
+tok	builtins	s227	0 0.0 null
+tok	builtins	s228	0 0.0 null
+tok	builtins	s229	0 4.0 null
+tok	builtins	s230	0 2.0 null
+tok	builtins	s231	0 3.0 null
+tok	builtins	s232	0 1.0 null
+tok	builtins	s233	0 2.0 null
+tok	builtins	s234	0 1.0 null
+tok	builtins	s235	0 2.0 null
+tok	builtins	src	v=sin(0)+cos(0)+sqrt(4)+pow(2,3)+minOf(1,2)+maxOf(1,2)
+tok	builtins	stLoc	235
+tok	builtins	sysLoc	225
+tok	builtins	t000	925825 1 v
+tok	builtins	t001	61 1 =
+tok	builtins	t002	524423 1 sin
+tok	builtins	t003	40 1 (
+tok	builtins	t004	929922 1 0
+tok	builtins	t005	41 1 )
+tok	builtins	t006	43 1 +
+tok	builtins	t007	491655 1 cos
+tok	builtins	t008	40 1 (
+tok	builtins	t009	934018 1 0
+tok	builtins	t010	41 1 )
+tok	builtins	t011	43 1 +
+tok	builtins	t012	528519 1 sqrt
+tok	builtins	t013	40 1 (
+tok	builtins	t014	938114 1 4
+tok	builtins	t015	41 1 )
+tok	builtins	t016	43 1 +
+tok	builtins	t017	516231 1 pow
+tok	builtins	t018	40 1 (
+tok	builtins	t019	942210 1 2
+tok	builtins	t020	44 1 ,
+tok	builtins	t021	946306 1 3
+tok	builtins	t022	41 1 )
+tok	builtins	t023	43 1 +
+tok	builtins	t024	512135 1 minOf
+tok	builtins	t025	40 1 (
+tok	builtins	t026	950402 1 1
+tok	builtins	t027	44 1 ,
+tok	builtins	t028	954498 1 2
+tok	builtins	t029	41 1 )
+tok	builtins	t030	43 1 +
+tok	builtins	t031	508039 1 maxOf
+tok	builtins	t032	40 1 (
+tok	builtins	t033	958594 1 1
+tok	builtins	t034	44 1 ,
+tok	builtins	t035	962690 1 2
+tok	builtins	t036	41 1 )
+tok	builtins	t037	128 1 EOF
+tok	cell	hasFunctions	false
+tok	cell	hasVars	false
+tok	cell	macroCount	0
+tok	cell	n	13
+tok	cell	outcome	OK
+tok	cell	s226	129 0.0 v
+tok	cell	s227	0 50.0 null
+tok	cell	s228	129 0.0 d
+tok	cell	s229	0 10.0 null
+tok	cell	src	v=v+50*sin(d/10)
+tok	cell	stLoc	229
+tok	cell	sysLoc	225
+tok	cell	t000	925825 1 v
+tok	cell	t001	61 1 =
+tok	cell	t002	925825 1 v
+tok	cell	t003	43 1 +
+tok	cell	t004	929922 1 50
+tok	cell	t005	42 1 *
+tok	cell	t006	524423 1 sin
+tok	cell	t007	40 1 (
+tok	cell	t008	934017 1 d
+tok	cell	t009	47 1 /
+tok	cell	t010	938114 1 10
+tok	cell	t011	41 1 )
+tok	cell	t012	128 1 EOF
+tok	compare	hasFunctions	false
+tok	compare	hasVars	false
+tok	compare	macroCount	0
+tok	compare	n	38
+tok	compare	outcome	OK
+tok	compare	s226	129 0.0 v
+tok	compare	s227	0 1.0 null
+tok	compare	s228	0 2.0 null
+tok	compare	s229	0 1.0 null
+tok	compare	s230	0 2.0 null
+tok	compare	s231	0 1.0 null
+tok	compare	s232	0 2.0 null
+tok	compare	s233	0 1.0 null
+tok	compare	s234	0 2.0 null
+tok	compare	s235	0 1.0 null
+tok	compare	s236	0 2.0 null
+tok	compare	s237	0 1.0 null
+tok	compare	s238	0 2.0 null
+tok	compare	src	v=(1==2)+(1!=2)+(1>2)+(1>=2)+(1<2)+(1<=2)
+tok	compare	stLoc	238
+tok	compare	sysLoc	225
+tok	compare	t000	925825 1 v
+tok	compare	t001	61 1 =
+tok	compare	t002	40 1 (
+tok	compare	t003	929922 1 1
+tok	compare	t004	3 1 ==
+tok	compare	t005	934018 1 2
+tok	compare	t006	41 1 )
+tok	compare	t007	43 1 +
+tok	compare	t008	40 1 (
+tok	compare	t009	938114 1 1
+tok	compare	t010	4 1 !=
+tok	compare	t011	942210 1 2
+tok	compare	t012	41 1 )
+tok	compare	t013	43 1 +
+tok	compare	t014	40 1 (
+tok	compare	t015	946306 1 1
+tok	compare	t016	5 1 >
+tok	compare	t017	950402 1 2
+tok	compare	t018	41 1 )
+tok	compare	t019	43 1 +
+tok	compare	t020	40 1 (
+tok	compare	t021	954498 1 1
+tok	compare	t022	6 1 >=
+tok	compare	t023	958594 1 2
+tok	compare	t024	41 1 )
+tok	compare	t025	43 1 +
+tok	compare	t026	40 1 (
+tok	compare	t027	962690 1 1
+tok	compare	t028	7 1 <
+tok	compare	t029	966786 1 2
+tok	compare	t030	41 1 )
+tok	compare	t031	43 1 +
+tok	compare	t032	40 1 (
+tok	compare	t033	970882 1 1
+tok	compare	t034	8 1 <=
+tok	compare	t035	974978 1 2
+tok	compare	t036	41 1 )
+tok	compare	t037	128 1 EOF
+tok	decimal	hasFunctions	false
+tok	decimal	hasVars	false
+tok	decimal	macroCount	0
+tok	decimal	n	12
+tok	decimal	outcome	OK
+tok	decimal	s226	129 0.0 v
+tok	decimal	s227	0 1.5 null
+tok	decimal	s228	129 0.0 w
+tok	decimal	s229	0 0.25 null
+tok	decimal	s230	129 0.0 h
+tok	decimal	s231	0 100.0 null
+tok	decimal	src	v=1.5;w=0.25;h=100.0
+tok	decimal	stLoc	231
+tok	decimal	sysLoc	225
+tok	decimal	t000	925825 1 v
+tok	decimal	t001	61 1 =
+tok	decimal	t002	929922 1 1.5
+tok	decimal	t003	59 1 ;
+tok	decimal	t004	934017 1 w
+tok	decimal	t005	61 1 =
+tok	decimal	t006	938114 1 0.25
+tok	decimal	t007	59 1 ;
+tok	decimal	t008	942209 1 h
+tok	decimal	t009	61 1 =
+tok	decimal	t010	946306 1 100
+tok	decimal	t011	128 1 EOF
+tok	doloop	hasFunctions	false
+tok	doloop	hasVars	false
+tok	doloop	macroCount	0
+tok	doloop	n	13
+tok	doloop	outcome	OK
+tok	doloop	s226	129 0.0 v
+tok	doloop	s227	0 3.0 null
+tok	doloop	src	do {v++;} while (v<3)
+tok	doloop	stLoc	227
+tok	doloop	sysLoc	225
+tok	doloop	t000	20685 1 do
+tok	doloop	t001	123 1 {
+tok	doloop	t002	925825 1 v
+tok	doloop	t003	1 1 ++
+tok	doloop	t004	59 1 ;
+tok	doloop	t005	125 1 }
+tok	doloop	t006	16588 1 while
+tok	doloop	t007	40 1 (
+tok	doloop	t008	925825 1 v
+tok	doloop	t009	7 1 <
+tok	doloop	t010	929922 1 3
+tok	doloop	t011	41 1 )
+tok	doloop	t012	128 1 EOF
+tok	dotted	hasFunctions	false
+tok	dotted	hasVars	false
+tok	dotted	macroCount	0
+tok	dotted	n	11
+tok	dotted	outcome	OK
+tok	dotted	s226	129 0.0 s
+tok	dotted	s227	133 0.0 abc
+tok	dotted	s228	129 0.0 v
+tok	dotted	s229	129 0.0 length
+tok	dotted	src	s="abc";v=s.length;
+tok	dotted	stLoc	229
+tok	dotted	sysLoc	225
+tok	dotted	t000	925825 1 s
+tok	dotted	t001	61 1 =
+tok	dotted	t002	929925 1 "abc"
+tok	dotted	t003	59 1 ;
+tok	dotted	t004	934017 1 v
+tok	dotted	t005	61 1 =
+tok	dotted	t006	925825 1 s
+tok	dotted	t007	46 1 .
+tok	dotted	t008	938113 1 length
+tok	dotted	t009	59 1 ;
+tok	dotted	t010	128 1 EOF
+tok	emptylines	hasFunctions	false
+tok	emptylines	hasVars	false
+tok	emptylines	macroCount	0
+tok	emptylines	n	9
+tok	emptylines	outcome	OK
+tok	emptylines	s226	129 0.0 v
+tok	emptylines	s227	0 1.0 null
+tok	emptylines	s228	0 2.0 null
+tok	emptylines	src	v=1;\n\n/* c */\n\nv=2;\n
+tok	emptylines	stLoc	228
+tok	emptylines	sysLoc	225
+tok	emptylines	t000	925825 1 v
+tok	emptylines	t001	61 1 =
+tok	emptylines	t002	929922 1 1
+tok	emptylines	t003	59 1 ;
+tok	emptylines	t004	925825 5 v
+tok	emptylines	t005	61 5 =
+tok	emptylines	t006	934018 5 2
+tok	emptylines	t007	59 5 ;
+tok	emptylines	t008	128 6 EOF
+tok	forloop	hasFunctions	false
+tok	forloop	hasVars	false
+tok	forloop	macroCount	0
+tok	forloop	n	20
+tok	forloop	outcome	OK
+tok	forloop	s226	129 0.0 i
+tok	forloop	s227	0 0.0 null
+tok	forloop	s228	0 3.0 null
+tok	forloop	s229	129 0.0 v
+tok	forloop	src	for (i=0;i<3;i++) {v+=i;}
+tok	forloop	stLoc	229
+tok	forloop	sysLoc	225
+tok	forloop	t000	24782 1 for
+tok	forloop	t001	40 1 (
+tok	forloop	t002	925825 1 i
+tok	forloop	t003	61 1 =
+tok	forloop	t004	929922 1 0
+tok	forloop	t005	59 1 ;
+tok	forloop	t006	925825 1 i
+tok	forloop	t007	7 1 <
+tok	forloop	t008	934018 1 3
+tok	forloop	t009	59 1 ;
+tok	forloop	t010	925825 1 i
+tok	forloop	t011	1 1 ++
+tok	forloop	t012	41 1 )
+tok	forloop	t013	123 1 {
+tok	forloop	t014	938113 1 v
+tok	forloop	t015	9 1 +=
+tok	forloop	t016	925825 1 i
+tok	forloop	t017	59 1 ;
+tok	forloop	t018	125 1 }
+tok	forloop	t019	128 1 EOF
+tok	globals	hasFunctions	true
+tok	globals	hasVars	true
+tok	globals	macroCount	0
+tok	globals	n	12
+tok	globals	outcome	OK
+tok	globals	s226	129 0.0 g
+tok	globals	s227	0 1.0 null
+tok	globals	s228	138 6.0 h
+tok	globals	src	var g=1;\nfunction h() {}\n
+tok	globals	stLoc	228
+tok	globals	sysLoc	225
+tok	globals	t000	4297 1 var
+tok	globals	t001	925825 1 g
+tok	globals	t002	61 1 =
+tok	globals	t003	929922 1 1
+tok	globals	t004	59 1 ;
+tok	globals	t005	28879 2 function
+tok	globals	t006	934017 2 h
+tok	globals	t007	40 2 (
+tok	globals	t008	41 2 )
+tok	globals	t009	123 2 {
+tok	globals	t010	125 2 }
+tok	globals	t011	128 3 EOF
+tok	hex	hasFunctions	false
+tok	hex	hasVars	false
+tok	hex	macroCount	0
+tok	hex	n	12
+tok	hex	outcome	OK
+tok	hex	s226	129 0.0 v
+tok	hex	s227	0 255.0 null
+tok	hex	s228	129 0.0 w
+tok	hex	s229	0 31.0 null
+tok	hex	s230	129 0.0 h
+tok	hex	s231	0 3.735928559E9 null
+tok	hex	src	v=0xff;w=0x1F;h=0xdeadbeef
+tok	hex	stLoc	231
+tok	hex	sysLoc	225
+tok	hex	t000	925825 1 v
+tok	hex	t001	61 1 =
+tok	hex	t002	929922 1 255
+tok	hex	t003	59 1 ;
+tok	hex	t004	934017 1 w
+tok	hex	t005	61 1 =
+tok	hex	t006	938114 1 31
+tok	hex	t007	59 1 ;
+tok	hex	t008	942209 1 h
+tok	hex	t009	61 1 =
+tok	hex	t010	946306 1 3.735928559E9
+tok	hex	t011	128 1 EOF
+tok	ifelse	hasFunctions	false
+tok	ifelse	hasVars	false
+tok	ifelse	macroCount	0
+tok	ifelse	n	20
+tok	ifelse	outcome	OK
+tok	ifelse	s226	129 0.0 v
+tok	ifelse	s227	0 1.0 null
+tok	ifelse	s228	129 0.0 w
+tok	ifelse	s229	0 1.0 null
+tok	ifelse	s230	0 2.0 null
+tok	ifelse	src	if (v>1) {w=1;} else {w=2;}
+tok	ifelse	stLoc	230
+tok	ifelse	sysLoc	225
+tok	ifelse	t000	8394 1 if
+tok	ifelse	t001	40 1 (
+tok	ifelse	t002	925825 1 v
+tok	ifelse	t003	5 1 >
+tok	ifelse	t004	929922 1 1
+tok	ifelse	t005	41 1 )
+tok	ifelse	t006	123 1 {
+tok	ifelse	t007	934017 1 w
+tok	ifelse	t008	61 1 =
+tok	ifelse	t009	938114 1 1
+tok	ifelse	t010	59 1 ;
+tok	ifelse	t011	125 1 }
+tok	ifelse	t012	12491 1 else
+tok	ifelse	t013	123 1 {
+tok	ifelse	t014	934017 1 w
+tok	ifelse	t015	61 1 =
+tok	ifelse	t016	942210 1 2
+tok	ifelse	t017	59 1 ;
+tok	ifelse	t018	125 1 }
+tok	ifelse	t019	128 1 EOF
+tok	logical	hasFunctions	false
+tok	logical	hasVars	false
+tok	logical	macroCount	0
+tok	logical	n	24
+tok	logical	outcome	OK
+tok	logical	s226	129 0.0 v
+tok	logical	s227	0 1.0 null
+tok	logical	s228	0 0.0 null
+tok	logical	s229	0 1.0 null
+tok	logical	s230	0 0.0 null
+tok	logical	s231	0 0.0 null
+tok	logical	s232	0 5.0 null
+tok	logical	src	v=(1&&0)+(1||0)+(!0)+(~5)
+tok	logical	stLoc	232
+tok	logical	sysLoc	225
+tok	logical	t000	925825 1 v
+tok	logical	t001	61 1 =
+tok	logical	t002	40 1 (
+tok	logical	t003	929922 1 1
+tok	logical	t004	13 1 &&
+tok	logical	t005	934018 1 0
+tok	logical	t006	41 1 )
+tok	logical	t007	43 1 +
+tok	logical	t008	40 1 (
+tok	logical	t009	938114 1 1
+tok	logical	t010	14 1 ||
+tok	logical	t011	942210 1 0
+tok	logical	t012	41 1 )
+tok	logical	t013	43 1 +
+tok	logical	t014	40 1 (
+tok	logical	t015	33 1 !
+tok	logical	t016	946306 1 0
+tok	logical	t017	41 1 )
+tok	logical	t018	43 1 +
+tok	logical	t019	40 1 (
+tok	logical	t020	126 1 ~
+tok	logical	t021	950402 1 5
+tok	logical	t022	41 1 )
+tok	logical	t023	128 1 EOF
+tok	macroblock	hasFunctions	false
+tok	macroblock	hasVars	false
+tok	macroblock	macroCount	1
+tok	macroblock	n	9
+tok	macroblock	outcome	OK
+tok	macroblock	s226	133 0.0 Test
+tok	macroblock	s227	129 0.0 v
+tok	macroblock	s228	0 1.0 null
+tok	macroblock	src	macro "Test" {v=1;}
+tok	macroblock	stLoc	228
+tok	macroblock	sysLoc	225
+tok	macroblock	t000	200 1 macro
+tok	macroblock	t001	925829 1 "Test"
+tok	macroblock	t002	123 1 {
+tok	macroblock	t003	929921 1 v
+tok	macroblock	t004	61 1 =
+tok	macroblock	t005	934018 1 1
+tok	macroblock	t006	59 1 ;
+tok	macroblock	t007	125 1 }
+tok	macroblock	t008	128 1 EOF
+tok	negative	hasFunctions	false
+tok	negative	hasVars	false
+tok	negative	macroCount	0
+tok	negative	n	17
+tok	negative	outcome	OK
+tok	negative	s226	129 0.0 v
+tok	negative	s227	0 5.0 null
+tok	negative	s228	129 0.0 w
+tok	negative	s229	0 3.0 null
+tok	negative	s230	0 2.0 null
+tok	negative	s231	129 0.0 h
+tok	negative	s232	0 3.0 null
+tok	negative	s233	0 2.0 null
+tok	negative	src	v=-5;w=3-2;h=3 - -2
+tok	negative	stLoc	233
+tok	negative	sysLoc	225
+tok	negative	t000	925825 1 v
+tok	negative	t001	61 1 =
+tok	negative	t002	45 1 -
+tok	negative	t003	929922 1 5
+tok	negative	t004	59 1 ;
+tok	negative	t005	934017 1 w
+tok	negative	t006	61 1 =
+tok	negative	t007	938114 1 3
+tok	negative	t008	45 1 -
+tok	negative	t009	942210 1 2
+tok	negative	t010	59 1 ;
+tok	negative	t011	946305 1 h
+tok	negative	t012	61 1 =
+tok	negative	t013	950402 1 3
+tok	negative	t014	2 1 --
+tok	negative	t015	954498 1 2
+tok	negative	t016	128 1 EOF
+tok	nolines	hasFunctions	false
+tok	nolines	hasVars	false
+tok	nolines	macroCount	0
+tok	nolines	n	9
+tok	nolines	outcome	OK
+tok	nolines	s226	129 0.0 v
+tok	nolines	s227	0 1.0 null
+tok	nolines	s228	0 2.0 null
+tok	nolines	src	v=1;\n\n\nv=2;\n
+tok	nolines	stLoc	228
+tok	nolines	sysLoc	225
+tok	nolines	t000	925825 1 v
+tok	nolines	t001	61 1 =
+tok	nolines	t002	929922 1 1
+tok	nolines	t003	59 1 ;
+tok	nolines	t004	925825 4 v
+tok	nolines	t005	61 4 =
+tok	nolines	t006	934018 4 2
+tok	nolines	t007	59 4 ;
+tok	nolines	t008	128 5 EOF
+tok	ops	hasFunctions	false
+tok	ops	hasVars	false
+tok	ops	macroCount	0
+tok	ops	n	14
+tok	ops	outcome	OK
+tok	ops	s226	129 0.0 v
+tok	ops	s227	0 1.0 null
+tok	ops	s228	0 2.0 null
+tok	ops	s229	0 3.0 null
+tok	ops	s230	0 4.0 null
+tok	ops	s231	0 5.0 null
+tok	ops	s232	0 6.0 null
+tok	ops	src	v=1+2*3-4/5%6
+tok	ops	stLoc	232
+tok	ops	sysLoc	225
+tok	ops	t000	925825 1 v
+tok	ops	t001	61 1 =
+tok	ops	t002	929922 1 1
+tok	ops	t003	43 1 +
+tok	ops	t004	934018 1 2
+tok	ops	t005	42 1 *
+tok	ops	t006	938114 1 3
+tok	ops	t007	45 1 -
+tok	ops	t008	942210 1 4
+tok	ops	t009	47 1 /
+tok	ops	t010	946306 1 5
+tok	ops	t011	37 1 %
+tok	ops	t012	950402 1 6
+tok	ops	t013	128 1 EOF
+tok	override	hasFunctions	true
+tok	override	hasVars	false
+tok	override	macroCount	0
+tok	override	n	18
+tok	override	outcome	OK
+tok	override	s226	129 0.0 a
+tok	override	s227	129 0.0 v
+tok	override	s228	0 2.0 null
+tok	override	s229	138 1.0 sin
+tok	override	src	function sin(a) {return a;}\nv=sin(2);
+tok	override	stLoc	229
+tok	override	sysLoc	225
+tok	override	t000	28879 1 function
+tok	override	t001	938113 1 sin
+tok	override	t002	40 1 (
+tok	override	t003	925825 1 a
+tok	override	t004	41 1 )
+tok	override	t005	123 1 {
+tok	override	t006	32976 1 return
+tok	override	t007	925825 1 a
+tok	override	t008	59 1 ;
+tok	override	t009	125 1 }
+tok	override	t010	929921 2 v
+tok	override	t011	61 2 =
+tok	override	t012	938122 2 sin
+tok	override	t013	40 2 (
+tok	override	t014	934018 2 2
+tok	override	t015	41 2 )
+tok	override	t016	59 2 ;
+tok	override	t017	128 2 EOF
+tok	sci	hasFunctions	false
+tok	sci	hasVars	false
+tok	sci	macroCount	0
+tok	sci	n	16
+tok	sci	outcome	OK
+tok	sci	s226	129 0.0 v
+tok	sci	s227	0 1000.0 null
+tok	sci	s228	129 0.0 w
+tok	sci	s229	0 0.015 null
+tok	sci	s230	129 0.0 h
+tok	sci	s231	0 25.0 null
+tok	sci	s232	129 0.0 d
+tok	sci	s233	0 1.0 null
+tok	sci	src	v=1e3;w=1.5E-2;h=2.5e+1;d=1e0
+tok	sci	stLoc	233
+tok	sci	sysLoc	225
+tok	sci	t000	925825 1 v
+tok	sci	t001	61 1 =
+tok	sci	t002	929922 1 1000
+tok	sci	t003	59 1 ;
+tok	sci	t004	934017 1 w
+tok	sci	t005	61 1 =
+tok	sci	t006	938114 1 0.015
+tok	sci	t007	59 1 ;
+tok	sci	t008	942209 1 h
+tok	sci	t009	61 1 =
+tok	sci	t010	946306 1 25
+tok	sci	t011	59 1 ;
+tok	sci	t012	950401 1 d
+tok	sci	t013	61 1 =
+tok	sci	t014	954498 1 1
+tok	sci	t015	128 1 EOF
+tok	slashslash	hasFunctions	false
+tok	slashslash	hasVars	false
+tok	slashslash	macroCount	0
+tok	slashslash	n	8
+tok	slashslash	outcome	OK
+tok	slashslash	s226	129 0.0 v
+tok	slashslash	s227	0 1.0 null
+tok	slashslash	s228	0 2.0 null
+tok	slashslash	src	v=1; // a comment\nv=2
+tok	slashslash	stLoc	228
+tok	slashslash	sysLoc	225
+tok	slashslash	t000	925825 1 v
+tok	slashslash	t001	61 1 =
+tok	slashslash	t002	929922 1 1
+tok	slashslash	t003	59 1 ;
+tok	slashslash	t004	925825 2 v
+tok	slashslash	t005	61 2 =
+tok	slashslash	t006	934018 2 2
+tok	slashslash	t007	128 2 EOF
+tok	slashstar	hasFunctions	false
+tok	slashstar	hasVars	false
+tok	slashstar	macroCount	0
+tok	slashstar	n	4
+tok	slashstar	outcome	OK
+tok	slashstar	s226	129 0.0 v
+tok	slashstar	s227	0 3.0 null
+tok	slashstar	src	/* a\n   block */\nv=3
+tok	slashstar	stLoc	227
+tok	slashstar	sysLoc	225
+tok	slashstar	t000	925825 3 v
+tok	slashstar	t001	61 3 =
+tok	slashstar	t002	929922 3 3
+tok	slashstar	t003	128 3 EOF
+tok	strings	hasFunctions	false
+tok	strings	hasVars	false
+tok	strings	macroCount	0
+tok	strings	n	18
+tok	strings	outcome	OK
+tok	strings	s226	129 0.0 s
+tok	strings	s227	133 0.0 hi
+tok	strings	s228	129 0.0 t
+tok	strings	s229	133 0.0 there
+tok	strings	s230	129 0.0 u
+tok	strings	s231	133 0.0 tab\there
+tok	strings	s232	129 0.0 r
+tok	strings	s233	133 0.0 a
+tok	strings	s234	133 0.0 b
+tok	strings	src	s="hi";t='there';u="tab\\there";r="a"+"b"
+tok	strings	stLoc	234
+tok	strings	sysLoc	225
+tok	strings	t000	925825 1 s
+tok	strings	t001	61 1 =
+tok	strings	t002	929925 1 "hi"
+tok	strings	t003	59 1 ;
+tok	strings	t004	934017 1 t
+tok	strings	t005	61 1 =
+tok	strings	t006	938117 1 "there"
+tok	strings	t007	59 1 ;
+tok	strings	t008	942209 1 u
+tok	strings	t009	61 1 =
+tok	strings	t010	946309 1 "tab\there"
+tok	strings	t011	59 1 ;
+tok	strings	t012	950401 1 r
+tok	strings	t013	61 1 =
+tok	strings	t014	954501 1 "a"
+tok	strings	t015	43 1 +
+tok	strings	t016	958597 1 "b"
+tok	strings	t017	128 1 EOF
+tok	underscore	hasFunctions	false
+tok	underscore	hasVars	false
+tok	underscore	macroCount	0
+tok	underscore	n	14
+tok	underscore	outcome	OK
+tok	underscore	s226	129 0.0 x_1
+tok	underscore	s227	0 2.0 null
+tok	underscore	s228	129 0.0 _y
+tok	underscore	s229	0 3.0 null
+tok	underscore	s230	129 0.0 v
+tok	underscore	src	x_1=2;_y=3;v=x_1+_y
+tok	underscore	stLoc	230
+tok	underscore	sysLoc	225
+tok	underscore	t000	925825 1 x_1
+tok	underscore	t001	61 1 =
+tok	underscore	t002	929922 1 2
+tok	underscore	t003	59 1 ;
+tok	underscore	t004	934017 1 _y
+tok	underscore	t005	61 1 =
+tok	underscore	t006	938114 1 3
+tok	underscore	t007	59 1 ;
+tok	underscore	t008	942209 1 v
+tok	underscore	t009	61 1 =
+tok	underscore	t010	925825 1 x_1
+tok	underscore	t011	43 1 +
+tok	underscore	t012	934017 1 _y
+tok	underscore	t013	128 1 EOF
+tok	userfunc	hasFunctions	true
+tok	userfunc	hasVars	false
+tok	userfunc	macroCount	0
+tok	userfunc	n	24
+tok	userfunc	outcome	OK
+tok	userfunc	s226	138 1.0 f
+tok	userfunc	s227	129 0.0 a
+tok	userfunc	s228	129 0.0 b
+tok	userfunc	s229	129 0.0 v
+tok	userfunc	s230	0 1.0 null
+tok	userfunc	s231	0 2.0 null
+tok	userfunc	src	function f(a,b) {return a+b;}\nv=f(1,2);
+tok	userfunc	stLoc	231
+tok	userfunc	sysLoc	225
+tok	userfunc	t000	28879 1 function
+tok	userfunc	t001	925825 1 f
+tok	userfunc	t002	40 1 (
+tok	userfunc	t003	929921 1 a
+tok	userfunc	t004	44 1 ,
+tok	userfunc	t005	934017 1 b
+tok	userfunc	t006	41 1 )
+tok	userfunc	t007	123 1 {
+tok	userfunc	t008	32976 1 return
+tok	userfunc	t009	929921 1 a
+tok	userfunc	t010	43 1 +
+tok	userfunc	t011	934017 1 b
+tok	userfunc	t012	59 1 ;
+tok	userfunc	t013	125 1 }
+tok	userfunc	t014	938113 2 v
+tok	userfunc	t015	61 2 =
+tok	userfunc	t016	925834 2 f
+tok	userfunc	t017	40 2 (
+tok	userfunc	t018	942210 2 1
+tok	userfunc	t019	44 2 ,
+tok	userfunc	t020	946306 2 2
+tok	userfunc	t021	41 2 )
+tok	userfunc	t022	59 2 ;
+tok	userfunc	t023	128 2 EOF
+tok	whileloop	hasFunctions	false
+tok	whileloop	hasVars	false
+tok	whileloop	macroCount	0
+tok	whileloop	n	12
+tok	whileloop	outcome	OK
+tok	whileloop	s226	129 0.0 v
+tok	whileloop	s227	0 3.0 null
+tok	whileloop	src	while (v<3) {v++;}
+tok	whileloop	stLoc	227
+tok	whileloop	sysLoc	225
+tok	whileloop	t000	16588 1 while
+tok	whileloop	t001	40 1 (
+tok	whileloop	t002	925825 1 v
+tok	whileloop	t003	7 1 <
+tok	whileloop	t004	929922 1 3
+tok	whileloop	t005	41 1 )
+tok	whileloop	t006	123 1 {
+tok	whileloop	t007	925825 1 v
+tok	whileloop	t008	1 1 ++
+tok	whileloop	t009	59 1 ;
+tok	whileloop	t010	125 1 }
+tok	whileloop	t011	128 1 EOF
+tok	wrapper	hasFunctions	true
+tok	wrapper	hasVars	true
+tok	wrapper	macroCount	0
+tok	wrapper	n	37
+tok	wrapper	outcome	OK
+tok	wrapper	s226	129 0.0 v
+tok	wrapper	s227	129 0.0 x
+tok	wrapper	s228	129 0.0 y
+tok	wrapper	s229	129 0.0 z
+tok	wrapper	s230	129 0.0 w
+tok	wrapper	s231	129 0.0 h
+tok	wrapper	s232	129 0.0 d
+tok	wrapper	s233	129 0.0 a
+tok	wrapper	s234	138 18.0 dummy
+tok	wrapper	s235	0 50.0 null
+tok	wrapper	s236	0 10.0 null
+tok	wrapper	src	var v,x,y,z,w,h,d,a;\nfunction dummy() {}\nv=v+50*sin(d/10);\n
+tok	wrapper	stLoc	236
+tok	wrapper	sysLoc	225
+tok	wrapper	t000	4297 1 var
+tok	wrapper	t001	925825 1 v
+tok	wrapper	t002	44 1 ,
+tok	wrapper	t003	929921 1 x
+tok	wrapper	t004	44 1 ,
+tok	wrapper	t005	934017 1 y
+tok	wrapper	t006	44 1 ,
+tok	wrapper	t007	938113 1 z
+tok	wrapper	t008	44 1 ,
+tok	wrapper	t009	942209 1 w
+tok	wrapper	t010	44 1 ,
+tok	wrapper	t011	946305 1 h
+tok	wrapper	t012	44 1 ,
+tok	wrapper	t013	950401 1 d
+tok	wrapper	t014	44 1 ,
+tok	wrapper	t015	954497 1 a
+tok	wrapper	t016	59 1 ;
+tok	wrapper	t017	28879 2 function
+tok	wrapper	t018	958593 2 dummy
+tok	wrapper	t019	40 2 (
+tok	wrapper	t020	41 2 )
+tok	wrapper	t021	123 2 {
+tok	wrapper	t022	125 2 }
+tok	wrapper	t023	925825 3 v
+tok	wrapper	t024	61 3 =
+tok	wrapper	t025	925825 3 v
+tok	wrapper	t026	43 3 +
+tok	wrapper	t027	962690 3 50
+tok	wrapper	t028	42 3 *
+tok	wrapper	t029	524423 3 sin
+tok	wrapper	t030	40 3 (
+tok	wrapper	t031	950401 3 d
+tok	wrapper	t032	47 3 /
+tok	wrapper	t033	966786 3 10
+tok	wrapper	t034	41 3 )
+tok	wrapper	t035	59 3 ;
+tok	wrapper	t036	128 4 EOF
+tok	zero	hasFunctions	false
+tok	zero	hasVars	false
+tok	zero	macroCount	0
+tok	zero	n	14
+tok	zero	outcome	OK
+tok	zero	s226	129 0.0 v
+tok	zero	s227	0 0.0 null
+tok	zero	s228	129 0.0 w
+tok	zero	s229	0 0.0 null
+tok	zero	s230	129 0.0 h
+tok	zero	s231	0 0.0 null
+tok	zero	s232	0 1.0 null
+tok	zero	src	v=0;w=0.0;h=0+1
+tok	zero	stLoc	232
+tok	zero	sysLoc	225
+tok	zero	t000	925825 1 v
+tok	zero	t001	61 1 =
+tok	zero	t002	929922 1 0
+tok	zero	t003	59 1 ;
+tok	zero	t004	934017 1 w
+tok	zero	t005	61 1 =
+tok	zero	t006	938114 1 0
+tok	zero	t007	59 1 ;
+tok	zero	t008	942209 1 h
+tok	zero	t009	61 1 =
+tok	zero	t010	946306 1 0
+tok	zero	t011	43 1 +
+tok	zero	t012	950402 1 1
+tok	zero	t013	128 1 EOF

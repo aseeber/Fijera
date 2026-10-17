@@ -230,7 +230,14 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
     # Stated rather than smoothed: the `arms` group has 70 rows for each of five ops and
     # could have seven more for this one, and taking them is a `jjs` run under
     # `tools/image_math_survey.py --measure` that this landing did not make.
-    assert args == image_math.BUILT - {"mul", "div", "nan", "gamma"}, (
+    # ~~`{"mul", "div", "nan", "gamma"}`~~ gains a **fifth** with
+    # [#578](https://github.com/aseeber/PyFiji/issues/578), and `macro` is excluded for
+    # `gamma`'s reason rather than `mul`'s: it is measured nowhere in this table and its
+    # oracle is `command-effects.tsv:315` plus the whole of
+    # `docs/wayfinder/macro-reference.tsv` -- ij1's own tokenizer and interpreter over 132
+    # expressions, which is a larger grading than an `arms` row could be. A row here would
+    # drive one expression over one ramp.
+    assert args == image_math.BUILT - {"mul", "div", "nan", "gamma", "macro"}, (
         "`mul` and `div` are the `row` group's, measured since #95; `gamma` is graded "
         "against command-effects.tsv:306 and has no row in this table at all")
     assert args.isdisjoint(image_math.NOT_TRANSCRIBED)
@@ -955,10 +962,25 @@ def test_every_arm_of_the_menu_row_is_built_or_named():
     # `ShortProcessor` and `FloatProcessor` have `process` of their own. The sentence that
     # left said *"over the four processors"*, which is true of the method and wrong about
     # the work -- see `docs/wayfinder/image-math.md` section 11 for the three arithmetics.
-    assert set(image_math.NOT_TRANSCRIBED) == {"macro"}
-    assert len(image_math.BUILT) == 18
-    # And the two that refuse are the two `MENU_GAPS` labels, so the arg-level partition
-    # and the row-level one cannot disagree about which rows are answered.
+    # ~~`{"macro"}`~~ -- `macro` left with
+    # [#578](https://github.com/aseeber/PyFiji/issues/578), which built the macro language:
+    # `ij.macro.Tokenizer`, `Program`, `Symbol`, `Variable`, the `Interpreter` core and
+    # sixteen of `Functions`' four hundred built-ins, over a transcription of
+    # `java.io.StreamTokenizer` because ij1's lexer owns no character loop of its own. The
+    # sentence that left priced the row at *"the macro language"*, and what the row needed
+    # was four classes and a sixteenth of a fifth -- see `functions.py`, where the other
+    # 384 built-ins each refuse by their own name.
+    #
+    # **So the table is empty and the parametrised refusal tests below loop zero times.**
+    # The pair of assertions here is what keeps the emptiness honest: an arg that stopped
+    # being built would have to be *added* back to `NOT_TRANSCRIBED` for
+    # `BUILT | NOT_TRANSCRIBED` to stay the inventory's nineteen.
+    assert set(image_math.NOT_TRANSCRIBED) == set()
+    assert len(image_math.BUILT) == 19
+    # And the refusals are the `MENU_GAPS` labels, so the arg-level partition and the
+    # row-level one cannot disagree about which rows are answered. Both are empty now and
+    # the identity still holds, which is the only form of this assertion that survives the
+    # table emptying.
     assert set(image_math.MENU_ROWS.values()) == image_math.BUILT
     assert len(image_math.MENU_GAPS) == len(image_math.NOT_TRANSCRIBED)
 
@@ -1085,12 +1107,20 @@ def test_show_dialog_builds_fifteen_arms_and_refuses_the_two_that_want_a_widget(
     and `getValue` then overrides both from `Analyzer.getPrecision()` — so the literal is
     recorded and the derivation stays in the docstring.
     """
-    math = image_math.ImageMath()
-    math.setup("macro", None)
-    with pytest.raises(NotTranscribed) as excinfo:
-        math.show_dialog(None, "x", None)
-    assert "ij.macro.Interpreter" in str(excinfo.value), "run's own sentence, first"
-    assert "image_math.DIALOGS" in str(excinfo.value), "then the dialog arm"
+    # ~~`macro` refuses here one step earlier than `run` would~~ --
+    # [#578](https://github.com/aseeber/PyFiji/issues/578) built it, and its dialog is the
+    # **fifth** builder in this class and the only one that is not `getValue`'s shape:
+    # `getMacro` (`ImageMath.java:409-422`) rewrites `Macro.getOptions()` before it opens
+    # anything, puts up a 42-column string field where `getValue`'s is 12, and is the one
+    # `addMessage` in `Process > Math`. So all four of `DIALOGS`, `BINARY_DIALOGS`,
+    # `getGammaValue` and `getMacro` are live and nothing in this method refuses.
+    #
+    # The *layout* of that dialog is what the ticket had to pay for and it is asserted in
+    # `test_the_expression_evaluator_dialog_lays_out` below, not here: this test owns the
+    # method's **shape** and that one owns its geometry.
+    assert image_math.NOT_TRANSCRIBED == {}, (
+        "nothing in this class refuses an arg any more; if something does, this test "
+        "wants the refusal back")
 
     assert image_math.DIALOGS["mul"] == ("Multiply", "Value: ", 2)
     assert image_math.DIALOGS["div"] == ("Divide", "Value: ", 2)
@@ -1110,8 +1140,13 @@ def test_show_dialog_builds_fifteen_arms_and_refuses_the_two_that_want_a_widget(
     #: (`ImageMath.java:166-175`) is a **fourth** builder with a widget neither table can
     #: describe -- a `Scrollbar` on the live arm and a numeric field on the headless one.
     #: ij1 spells it as its own `else if` at `:456-457` for the same reason.
+    #: **And `macro` is in none of the three either**, for `gamma`'s reason and one more:
+    #: `getMacro` (`:409-422`) is the **fifth** builder, and the only one whose first two
+    #: statements are not about a widget at all -- `:411-412` rewrites the global options
+    #: string so that a pre-`code=` recorded macro still parses. A `(title, prompt, digits)`
+    #: row could not say that, so the arm is its own `else if` here as it is at `:436-437`.
     assert (set(image_math.DIALOGS) | set(image_math.BINARY_DIALOGS) | ARGLESS
-            | {"gamma"}) == image_math.BUILT
+            | {"gamma", "macro"}) == image_math.BUILT
     assert set(image_math.DIALOGS).isdisjoint(image_math.BINARY_DIALOGS)
     assert set(image_math.DIALOGS).isdisjoint(image_math.NOT_TRANSCRIBED)
     assert set(image_math.BINARY_DIALOGS).isdisjoint(image_math.NOT_TRANSCRIBED)
@@ -1177,15 +1212,30 @@ def test_seventeen_rows_run_and_the_other_two_each_name_a_mechanism():
     # -- the paragraph above records the first (`NaN Background`, #518) as a sentence that
     # described an absence that was not there. This one described an absence that was real
     # and named only half of it.
-    assert len(image_math.MENU_ROWS) == 18
+    # **18 -> 19 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, and
+    # `Macro...` is this table's **third** departure and the first by building a mechanism
+    # rather than by building an arm. The paragraph above records the other two: #518's
+    # sentence described an absence that was not there, #556's described one that was real
+    # and named half of it. This one described an absence that was real, named it whole --
+    # *"the macro language, which PyFiji does not have"* -- and still mispriced it, because
+    # the row needs the language's **core** and sixteen of four hundred built-ins.
+    #
+    # Three kinds of wrong refusal, in one table of three: not there, half-named, and
+    # correctly named at the wrong granularity. The third is the one no oracle in this
+    # repository can catch, because `claim_audit` reads which class a sentence names and
+    # not how much of it the row wants.
+    assert len(image_math.MENU_ROWS) == 19
     assert set(image_math.BUILT_LABELS) == set(image_math.MENU_ROWS)
     for label, arg in image_math.MENU_ROWS.items():
         assert label not in executer.MECHANISM_GAPS, label
         assert executer.COMMANDS[label] == (image_math.ImageMath, arg), label
 
-    # And the two gaps register as `NeedsMechanism` with their own sentence — not as
-    # `NotBuilt` with the class name, which is what every one of the seventeen said before.
-    assert set(image_math.MENU_GAPS) == {"Macro..."}
+    # **And `MENU_GAPS` is empty**, which is the end state this test has been walking
+    # towards since #307's three. The loop below runs zero times and is kept rather than
+    # deleted: the next arg that stops being built goes back into the table and the shape
+    # it has to have -- `NeedsMechanism`, a sentence, and no mention of this class -- is
+    # still written down here.
+    assert set(image_math.MENU_GAPS) == set()
     for label, sentence in image_math.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] == sentence, label
         factory, entry = executer.COMMANDS[label]

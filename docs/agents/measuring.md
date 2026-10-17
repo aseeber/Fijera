@@ -572,6 +572,29 @@ file would have confirmed the wrong answer.
 **Measure values, read rules — and read the whole tree when the rule might have
 exceptions.**
 
+**AND THE RULE IS SOMETIMES IN THE JDK, WHICH NEEDS A SECOND FETCH AND A SECOND TAG**
+([#578](https://github.com/aseeber/PyFiji/issues/578)). `ij.macro.Tokenizer` owns no
+character loop: `Tokenizer.java:19-26` builds a `java.io.StreamTokenizer` and changes six
+things about its syntax table, so the macro language's lexical grammar is a JDK class.
+The bundled JRE ships no `src.zip`, and the tree to read is the **install's own build
+tag** — Zulu 8.0.322, so `jdk8u322-b06`:
+
+```
+gh api "repos/openjdk/jdk8u/contents/jdk/src/share/classes/java/io/StreamTokenizer.java?ref=jdk8u322-b06" \
+   --jq .content | base64 -d > build/ij1src/ImageJ-1.54p/java/io/StreamTokenizer.java
+```
+
+**The path is not decoration.** `tools/line_citations.py` resolves a bare `:NNN` by
+`rglob`-ing the anchor's filename under `build/ij1src/ImageJ-1.54p`, so a JDK source
+dropped there is *graded* exactly as ij1's own is — eighteen citations in
+`ij1/java_stream_tokenizer.py` are checked against it and none drifts. Put it anywhere
+else and those eighteen read `UNKNOWN ANCHOR`, which is that tool saying the right thing:
+a citation against a file nobody can open is unfalsifiable.
+
+**`gh api` and not `curl`**, because the loop's permission layer refuses a bare `curl`
+and `gh` is already authorised for the issue tracker. Same bytes, one less thing to ask
+for.
+
 ### 3. `jjs` is in the bundled JRE
 
 Java 8 ships the Nashorn shell in the JRE as well as the JDK, so

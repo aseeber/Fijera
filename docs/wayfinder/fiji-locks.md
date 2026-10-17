@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 78 |
+| neither | nothing shared | 79 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1366,3 +1366,26 @@ test greps for. The test is a *sufficient* condition for needing the lock and no
 one, and batch mode is the documented arm that makes the difference — `Interpreter.batchMode`
 is ij1's own switch for exactly this, and the env table records it rather than leaving a
 reader to infer it from a silence.
+
+**78 → 79 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, and
+`tools/macro_reference.js` is the first instrument here that would have **shown something**
+had it not said otherwise. Every other `neither` row is an instrument with nothing to show;
+this one drives `ij.macro.Interpreter`, whose `error()` ends in a modal `GenericDialog`
+(`Interpreter.java:1410-1429`) before it throws, so a corpus case with a typo in it would
+have put a dialog on an unattended desktop. The script sets `java.awt.headless` **before
+the first AWT class loads** and records `GraphicsEnvironment.isHeadless()` in its env
+table, and `tools/macro_survey.py --measure` refuses the reference if that cell is not
+`true`.
+
+That is a **sixth** reason to land in this bucket and the first that is a *guard* rather
+than a property: the five above are instruments that could not have taken a lock, and this
+is one that could and was stopped. `docs/agents/measuring.md` §3's mechanical test —
+grep for `WindowManager` — finds this script too, through `Interpreter.error:1370` and
+`finishUp:2074`, so the test reads the same here as it does for `plot_reference.js` and the
+reason it is safe is a different one. Two instruments, one grep hit each, two unrelated
+arms making them harmless.
+
+`prefs.before`/`prefs.after` is `0` and **`1`** rather than `0` and `0`, which no other row
+in this census records: the `cell` group runs `ImageMath.applyMacro`, whose `:257` is
+`Prefs.set(MACRO_KEY, macro)`. #89's witness is therefore read as *exactly one key arrived*
+and not as *none did* — a run that left it at zero would mean the arm never fired.

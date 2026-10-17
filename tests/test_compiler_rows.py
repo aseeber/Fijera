@@ -453,28 +453,49 @@ def test_the_checkbox_answers_presence_and_not_value_under_macro_options():
 
 
 def test_the_interactive_arm_refuses_on_the_multi_line_label():
-    """A click. `generic_dialog.layout` tests for a newline in a `Label` before it measures
-    anything, and `Compiler.info` is four lines.
+    """A click. ~~`generic_dialog.layout` tests for a newline in a `Label` before it
+    measures anything, and `Compiler.info` is four lines.~~
 
-    The module's `MENU_GAPS` sentence and this raise are the same absence said twice, so the
-    match is on the phrase `command_survey.MECHANISM_NAMES` keys off.
+    **[#578](https://github.com/aseeber/PyFiji/issues/578) built
+    `ij.gui.MultiLineLabel`**, so the first absence is gone and the click stops at the
+    **second** — `GridBagLayout`'s column-growth pass, which the test two below has been
+    measuring from the other side since this file was written.
+
+    That makes this file's own pair the clearest statement of what happened: *take the
+    newlines out and the dialog still refuses, at 262 px against 101* was written as a
+    probe, and it is now the live reading. The module's `MENU_GAPS` sentence names the
+    label and wants re-pointing at the growth pass, which is a ticket of its own —
+    `command_survey.MECHANISM_NAMES` keys off that phrase and re-pointing it moves the
+    queue's vocabulary.
     """
     prefs.reset()
     compiler.reset()
     generic_dialog.measurer = lambda: crude
     generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="MultiLineLabel"):
+    with pytest.raises(NotTranscribed, match="column-growth"):
         compiler.Compiler().run("options")
 
 
 def test_the_refusal_does_not_depend_on_the_measurer():
-    """A measurer that returns 0 for everything still refuses: the test is on the text, above
-    the measurer, which is what makes the claim a property of the dialog's shape."""
+    """A measurer that returns 0 for everything still refuses — **and it is a different
+    claim now than it was before #578.**
+
+    It used to say *the test is on the text, above the measurer*, which was a property of
+    where the refusal sat. The growth pass is **below** the measurer and reads real
+    widths, so the claim has to be earned rather than asserted: at a zero measurer the
+    two columns are 0 px and `MultiLineLabel`'s own `max(min_width, max_width + 12)` is
+    **12**, because the two 6 px margins are constants. Twelve against zero still
+    overflows.
+
+    So the refusal survives a measurer that measures nothing, for a reason that is about
+    the component's margins rather than about the order of two tests — which is the
+    stronger version of the same sentence.
+    """
     prefs.reset()
     compiler.reset()
     generic_dialog.measurer = lambda: (lambda text, font=None: 0)
     generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="MultiLineLabel"):
+    with pytest.raises(NotTranscribed, match="column-growth"):
         compiler.Compiler().run("options")
 
 

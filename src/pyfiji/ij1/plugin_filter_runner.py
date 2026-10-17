@@ -756,6 +756,23 @@ class PlugInFilterRunner:
         self.imp.materialise_stack()
         view = self.imp.plane(c, z, t)
         view[...] = result.pixels
+        # **The display range does NOT come back this way, and that is a ruling**
+        # ([#578](https://github.com/aseeber/PyFiji/issues/578)). It was written here first
+        # and it cannot work: a `Plane`'s range is a value, so the runner can only see
+        # *whether it differs*, and `ip.resetMinAndMax()` on an 8-bit image changes no
+        # range at all while still clearing the threshold (`ByteProcessor:476-478` is
+        # `setMinAndMax(0,255)` and `:472` assigns `minThreshold=NO_THRESHOLD`).
+        # `command-effects.tsv`'s `Macro...` records exactly that — specimen a moves
+        # `img.thr` and not `img.dmin` — so a diff-based propagation reproduces one
+        # specimen and not the other. Carrying it unconditionally is worse: it fired
+        # `set_display_range` for every filter and reset the threshold on `Gamma...`,
+        # whose cell says it does not move.
+        #
+        # A filter that resets the range therefore calls `imp.reset_min_and_max()` itself,
+        # which is `ip.resetMinAndMax()` reaching the image — the identity ij1 has for
+        # free, because `processOneImage`'s processor **is** the `ImagePlus`'s `ip`.
+        # `image_math._reset_image_min_and_max` is the worked example and names the three
+        # arms that need it.
 
     # ------------------------------------------------------------------ small parts
     def _is_extended(self):

@@ -140,7 +140,18 @@ def test_the_reference_files_are_there_and_have_the_rows_we_think():
     silently lost its rows is worse — every assertion below would vacuously pass."""
     assert len(_widget_rows("zprojection")) == 9
     peers = _peer_rows()
-    assert len([r for r in peers if r["kind"] == "Label"]) == 15
+    # **15 -> 37 with [#578](https://github.com/aseeber/PyFiji/issues/578)**: four strings
+    # from `ImageMath`'s Expression Evaluator, the three lines of
+    # `maximum_finder.THRESHOLD_WARNING`, the seven lines plus three widget labels of
+    # `XYCoordinates.java:49-66`'s dialog, and the two lines plus three widget labels of
+    # `SubstackMaker.java:155-158`'s. **Four dialogs hold a `MultiLineLabel`**, and every
+    # one of them had to become layable in a toolkit-free test when that class stopped
+    # being a refusal — three of the four reach `GridBagLayout`'s column-growth pass and
+    # the fourth, `SubstackMaker`'s, lays out, which is the only one whose answer needed
+    # real advances to settle. They are `Label` rows and not `MultiLineLabel` ones on
+    # purpose: what a multi-line label needs is the **per line** advance, and a `Label` is
+    # what measures one line.
+    assert len([r for r in peers if r["kind"] == "Label"]) == 37
     assert len([r for r in peers if r["kind"] == "TextField"]) == 15
     assert len([r for r in peers if r["kind"] == "Choice"]) >= 8
     assert any(r["kind"] == "Dialog" for r in peers)
@@ -1348,15 +1359,49 @@ def test_the_peer_sweep_grew_three_sections_and_kept_the_190_rows_it_had():
     than any single new row.
 
     Asserted as a shape rather than as the diff itself, which only a working tree can see:
-    the counts the older test above pins are unchanged, and the three new kinds are here.
+    the counts the older test above pins are unchanged, and the new kinds are here.
+
+    **[#578](https://github.com/aseeber/PyFiji/issues/578) is the third re-run and the
+    third `0` in the delete column**: `git diff --numstat` read `14 0` after the
+    `MultiLineLabel` and `FontMetrics` sections and `36 0` once twenty-two `Label` strings
+    were added for them across four re-runs, on a tree where the control run before any
+    edit came back byte-identical. Six re-runs, five hundred tickets apart, and nothing
+    underneath has moved.
     """
     peers = _peer_rows()
-    assert len([r for r in peers if r["kind"] == "Label"]) == 15
+    # 15 -> 37; see the sibling test above for which twenty-two and why they are `Label`
+    # rows rather than `MultiLineLabel` ones.
+    assert len([r for r in peers if r["kind"] == "Label"]) == 37
     assert len([r for r in peers if r["kind"] == "TextField"]) == 15
     assert len([r for r in peers if r["kind"] == "Scrollbar"]) == 18
     assert len([r for r in peers if r["kind"] == "TextArea"]) == 32
     assert len([r for r in peers if r["kind"] == "SliderPanel"]) == 33
     assert len([r for r in peers if r["kind"] == "PlainPanel"]) == 6
+
+    # **A fourth section, [#578](https://github.com/aseeber/PyFiji/issues/578)'s**, and it
+    # is the first one in this file that is not a native peer: `ij.gui.MultiLineLabel` is
+    # a `Canvas` whose `getPreferredSize` is eight lines of ij1's own arithmetic. Seven
+    # texts, chosen for the three ways `StringTokenizer` drops an empty token -- a
+    # trailing newline, a blank line between two others, and a leading one -- because
+    # each of those is one row of height a `str.split` would have added.
+    #
+    # It is also why this instrument grew a `-cp`: every kind above it is `java.awt`'s.
+    multi = [r for r in peers if r["kind"] == "MultiLineLabel"]
+    assert len(multi) == 7
+    # `num_lines * fm.getHeight() + 2*margin_height`, and the heights here are the proof:
+    # 44 for two lines, 60 for three, 28 for one -- at `FONT_METRICS_HEIGHTS[12] == 16`.
+    assert {int(r["prefH"]) for r in multi} == {28, 44, 60}
+    for row in multi:
+        assert int(r"prefH" and row["prefH"]) - int(row["minH"]) == 12, row["detail"]
+        assert int(row["prefW"]) - int(row["minW"]) == 12, row["detail"]
+
+    # And the `FontMetrics` height sweep the arithmetic above reads, which is **not** the
+    # peer row height beside it: 14,15,16,18,19,20,21 against 21,22,23,24,24,25,27.
+    fm = {r["detail"]: int(r["prefH"]) for r in peers
+          if r["kind"] == "sweep:FontMetrics"}
+    assert len(fm) == 7
+    assert {int(k.split("=")[1]): v for k, v in fm.items()} == gd.FONT_METRICS_HEIGHTS
+    assert gd.FONT_METRICS_HEIGHTS != gd.PEER_ROW_HEIGHTS
 
 
 def test_a_horizontal_scrollbar_is_one_size_whatever_you_do_to_it():

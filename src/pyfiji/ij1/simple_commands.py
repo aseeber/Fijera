@@ -177,8 +177,22 @@ search_arg = None
 #: the class is transcribed and what is missing is underneath it. That is `MECHANISM_GAPS`'
 #: rule from #95, applied to twenty rows at once.
 NOT_TRANSCRIBED = {
-    "search": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:Search') "
-               "(SimpleCommands.java:116)"),
+    # ~~`ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:Search')`~~ --
+    # [#578](https://github.com/aseeber/PyFiji/issues/578) built the interpreter's **core**
+    # and this row still refuses on the same name, so the sentence has to say which half.
+    # All four of this module's `runMacroFile('ij.jar:...')` keys are re-pointed the same
+    # way and the macro file's own contents are what re-pointed them: each is read out of
+    # `ij-1.54p.jar` and grepped against `macro_constants`' five name tables, so the
+    # built-ins listed are measured rather than guessed.
+    "search": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
+               "IJ.runMacroFile('ij.jar:Search') (SimpleCommands.java:116) needs "
+               "Macro_Runner.runMacroFromIJJar (Macro_Runner.java:212-240), which "
+               "ij1/macro_runner.py names as absent, and then macros/Search.txt's 139 "
+               "lines call seventeen built-ins ij.macro.Functions does not have here -- "
+               "Dialog, File, getFileList, getString, split, matches, open, parseInt, "
+               "print, exit, is, indexOf, endsWith, showStatus, showProgress, getArgument "
+               "and the language's own directory accessor. The core -- the tokenizer, the "
+               "program and the expression grammar -- is built"),
     # **`import` and `table` are gone**, removed by
     # [#516](https://github.com/aseeber/PyFiji/issues/516), which built both statics into
     # `ij1/opener.py`. Their sentences were
@@ -250,8 +264,13 @@ NOT_TRANSCRIBED = {
     # the most it has ever lost at once**, and the four are not one mechanism: two statics
     # of `ij.measure.ResultsTable`, two of `ij.io.Opener`, and one shared chooser under
     # both of the second pair.
-    "display": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:ShowAllLuts') "
-                "(SimpleCommands.java:44)"),
+    "display": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
+                "IJ.runMacroFile('ij.jar:ShowAllLuts') (SimpleCommands.java:44) needs "
+                "Macro_Runner.runMacroFromIJJar, and macros/ShowAllLuts.txt's 37 lines "
+                "call sixteen built-ins ij.macro.Functions does not have here -- newImage, "
+                "run, rename, selectWindow, setBatchMode, setFont, setColor, "
+                "setForegroundColor, setBackgroundColor, setJustification, drawString, "
+                "makeRectangle, getList, Image, saveSettings and restoreSettings"),
     # `"missing"` is **gone** as of
     # [#509](https://github.com/aseeber/PyFiji/issues/509): `show_missing_plugins_message`
     # calls `ij.show_message` now. It had no label, so no queue ever counted it — which is
@@ -282,15 +301,37 @@ NOT_TRANSCRIBED = {
     # the only one of the three that shrinks the entry without a row starting to run. The old
     # sentence named a class this port now transcribes, and
     # `test_no_sentence_this_module_raises_names_something_pyfiji_transcribes` is what said so.
-    "interactive": ("ij.macro.Interpreter, which enterInteractiveMode (Editor.java:1227-1245) "
-                    "builds for the window SimpleCommands.java:214-218 opens under the name "
-                    "Interactive Interpreter. All three of that method's statements run -- the "
-                    "frame, its 600x500 size and its create() call -- and Editor.java:346-347 "
-                    "is what routes that name into the interpreter"),
-    "measure": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:MeasureStack') "
-                "(SimpleCommands.java:272)"),
-    "invert": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:InvertAllLuts') "
-               "(SimpleCommands.java:60)"),
+    # ~~`which enterInteractiveMode (Editor.java:1227-1245) builds`~~ -- **false, and
+    # [#578](https://github.com/aseeber/PyFiji/issues/578) found it by reading the method
+    # to re-point it.** `enterInteractiveMode` builds no interpreter at all: `:1228-1243`
+    # is a guard, a `GenericDialog` on text over 400 characters, and two assignments. What
+    # builds one is `keyPressed:1135` -- `if (interactiveMode && e.getKeyChar()=='\n')
+    # runMacro(e)` -- so the interpreter arrives on the **Enter key** and not on the open.
+    #
+    # The clause was wrong in the direction that matters: it said the row stops at an
+    # absent interpreter on the way *in*, and the row opens a window that then needs one
+    # per line typed. So this key is on the right mechanism entry for the wrong reason,
+    # which is a thing only re-reading the method could say.
+    "interactive": ("ij.macro.Interpreter, which Editor.runMacro (Editor.java:1139-1178) "
+                    "builds for each line typed into the window SimpleCommands.java:214-218 "
+                    "opens under the name Interactive Interpreter -- keyPressed:1135 is the "
+                    "door, 'if (interactiveMode && e.getKeyChar()==chr(10)) runMacro(e)'. All "
+                    "three of :214-218's statements run, the frame, its 600x500 size and its "
+                    "create() call, and Editor.java:346-347 is what puts the window in "
+                    "interactive mode; what the row then needs is a Qt text area that "
+                    "reports a keystroke, which is this module's 'wins' absence and not the "
+                    "language"),
+    "measure": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
+                "IJ.runMacroFile('ij.jar:MeasureStack') (SimpleCommands.java:272) needs "
+                "Macro_Runner.runMacroFromIJJar, and macros/MeasureStack.txt's 121 lines "
+                "call twelve built-ins ij.macro.Functions does not have here -- Dialog, "
+                "Stack, Table, getDimensions, getVoxelSize, nSlices, setSlice, setOption, "
+                "run, exit, saveSettings and restoreSettings"),
+    "invert": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
+               "IJ.runMacroFile('ij.jar:InvertAllLuts') (SimpleCommands.java:60) needs "
+               "Macro_Runner.runMacroFromIJJar, and macros/InvertAllLuts.txt's 68 lines "
+               "call eight built-ins ij.macro.Functions does not have here -- getLut, "
+               "setLut, Stack, Property, getDimensions, is, requires and updateDisplay"),
 }
 
 #: `IJ.getDir` answers all seven of these, and **that is the whole of the split now**:

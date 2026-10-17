@@ -877,6 +877,24 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # `tests/test_claim_audit.py`'s census. Not droppable: it is the only word in the
         # sentence that says which window.
         "ControlPanel",
+        # **[#578](https://github.com/aseeber/PyFiji/issues/578)'s three**, and they are
+        # `ControlPanel`'s case at a different granularity. That one is a class PyFiji
+        # transcribes whose *window* a row still waits on; these are a package PyFiji
+        # transcribes whose **built-in library** four rows still wait on.
+        #
+        # `ij.macro.Interpreter` is built — the tokenizer, the program, the expression
+        # grammar and sixteen of `ij.macro.Functions`' four hundred built-ins. The four
+        # macro-file rows each need `Macro_Runner.runMacroFromIJJar` plus between eight
+        # and seventeen *more* built-ins, named one by one in each sentence off the macro
+        # file's own contents; the fifth (`interactive`) needs a text area that reports a
+        # keystroke. Not droppable: the name is what files these five on the mechanism
+        # entry, and `command_survey.mechanism_named` matches on exactly this string.
+        #
+        # `claim_audit.owed_by_a_prose_ruling` carries the same names and says the same
+        # thing in its own words — *a claim naming one of them and no row is judged on the
+        # class alone* — so this exemption and that residue entry are one fact written
+        # down in two instruments, which `tests/test_claim_audit.py` pins.
+        "ij.macro.Interpreter", "ij.macro.Functions", "Interpreter",
     }
     import claim_audit as ca
 

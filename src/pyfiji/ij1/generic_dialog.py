@@ -211,6 +211,17 @@ DIALOG_FONT_SIZE = 12
 #: sequence 21,22,23,24,**24**,25,27 repeats 24 and then jumps two, so interpolating it
 #: would be wrong at 14 and at 16.
 PEER_ROW_HEIGHTS = {10: 21, 11: 22, 12: 23, 13: 24, 14: 24, 15: 25, 16: 27}
+#: `FontMetrics.getHeight()` at each swept size, which is **not** the row height above and
+#: is the one metric in this module that belongs to the *font* rather than to a peer.
+#: `ij.gui.MultiLineLabel` is the only component `GenericDialog` lays out that computes its
+#: own size, and `num_lines * fm.getHeight() + 12` is the whole of its height
+#: ([#578](https://github.com/aseeber/PyFiji/issues/578)).
+#:
+#: Swept 10-16 by `tools/awt_dialog_peers.js` rather than taken at 12 alone, for
+#: `PEER_ROW_HEIGHTS`' reason and with the same payoff: the sequence
+#: 14,15,16,**18**,19,20,21 skips 17, so interpolating it would be wrong at 13.
+FONT_METRICS_HEIGHTS = {10: 14, 11: 15, 12: 16, 13: 18, 14: 19, 15: 20, 16: 21}
+
 #: `Choice`, which is `PEER_ROW_HEIGHTS` minus two at every size — stated as its own
 #: table rather than as `row - 2`, because two tables agreeing is the measurement and
 #: the subtraction would be a rule nothing here tests.
@@ -442,6 +453,34 @@ def peer_row_height(font=None):
 def label_size(text, measure, font=None):
     """`java.awt.Label`'s preferred size. Measured; no ij1 source owns it."""
     return (advance(text, measure, font) + PEER_TEXT_PAD, peer_row_height(font))
+
+
+def multi_line_label_size(text, measure, font=None):
+    """`ij.gui.MultiLineLabel`'s preferred size — **ij1's own arithmetic, not a peer's.**
+
+    Every other function here returns a measured Win32 peer size. This one returns what
+    `MultiLineLabel.getPreferredSize` computes, because the component is a `Canvas` and
+    the peer has no opinion: `max(min_width, max_width + 12)` by `num_lines * height + 12`.
+    `multi_line_label.py` is the class; this is the seam that hands it the two numbers it
+    reads off a `FontMetrics` there.
+
+    Graded against the real class rather than derived: `docs/wayfinder/awt-peer-metrics.tsv`
+    drives `new MultiLineLabel(s)` inside the same packed `Frame` the peer sweep uses, for
+    seven texts including the one live caller's.
+    """
+    from pyfiji.ij1.multi_line_label import MultiLineLabel
+
+    size = DIALOG_FONT_SIZE if font is None else font[1]
+    if size not in FONT_METRICS_HEIGHTS:
+        raise NotTranscribed(
+            f"no measured FontMetrics height at {size} px; "
+            f"docs/wayfinder/awt-peer-metrics.tsv sweeps "
+            f"{min(FONT_METRICS_HEIGHTS)}-{max(FONT_METRICS_HEIGHTS)} and the sequence "
+            "skips 17, so this cannot be interpolated")
+    label = MultiLineLabel(text)
+    label.measure(FONT_METRICS_HEIGHTS[size],
+                  lambda line: advance(line, measure, font))
+    return label.get_preferred_size()
 
 
 def button_size(text, measure, font=None):
@@ -963,6 +1002,13 @@ class Cell:
 
     def preferred_size(self, measure):
         if self.kind == "Label":
+            # **`addMessage` picks a different class for a newline** (`:793-795`), and the
+            # cell keeps the kind `Label` anyway: `ui/generic_dialog.py` renders both with
+            # one `QLabel`, which wraps on a newline of its own accord, so splitting the
+            # kind would have bought a second renderer arm and nothing else. What differs
+            # is the *size*, and that is here.
+            if self.text and "\n" in self.text:
+                return multi_line_label_size(self.text, measure, self.font)
             return label_size(self.text, measure, self.font)
         # `Button` covers `ij.gui.TrimmedButton` as well — see `button_size`.
         if self.kind == "Button":
@@ -3000,19 +3046,22 @@ class GenericDialog:
         built by a test that passed its own measurer, so `Image ▸ Stacks ▸ Z Project...`
         would have raised the `ValueError` below on a real click.
         """
-        # `:794-795`'s named absence, refused where the height is wanted — see
-        # `add_message`, and #167 for why it is not refused where the text is stored. The
-        # test is the same one ij1 makes, on the same string, one step later. **Above the
-        # measurer**, because the component is missing whether or not a toolkit is
-        # installed, and this seam exists to be asserted without one.
-        for cell in self.cells:
-            if cell.kind == "Label" and cell.text and "\n" in cell.text:
-                raise NotTranscribed(
-                    "addMessage with a newline builds an ij.gui.MultiLineLabel "
-                    "(GenericDialog.java:794-795), a Canvas whose height is its own line "
-                    "count rather than the peer's; no measured dialog has one, so this "
-                    "dialog cannot be laid out. Building and disposing it is fine: that is "
-                    "what a macro does.")
+        # ~~A `Label` whose text holds a newline was refused here from
+        # [#167](https://github.com/aseeber/PyFiji/issues/167) to
+        # [#578](https://github.com/aseeber/PyFiji/issues/578)~~ — *"addMessage with a
+        # newline builds an ij.gui.MultiLineLabel (GenericDialog.java:794-795), a Canvas
+        # whose height is its own line count rather than the peer's; no measured dialog
+        # has one, so this dialog cannot be laid out"*. Both halves were true when
+        # written, and the second stopped being true when `tools/awt_dialog_peers.js` grew
+        # seven `ij.gui.MultiLineLabel` rows: the class computes its own size and the two
+        # numbers it needs are a `FontMetrics` height and a string advance, neither of
+        # which is a peer's. `multi_line_label_size` is the arm now.
+        #
+        # **The refusal's placement outlives it**, and `add_message`'s docstring keeps it:
+        # this was a *build*-time refusal for a *geometry* absence until #167 moved it
+        # here, which meant three `IJ.showMessageWithCancel` messages were refused on the
+        # arm where ij1 shows nothing at all. Where a port notices an absence is a
+        # decision of its own, separate from whether the absence is real.
         measure = measure or self.measure or (measurer() if measurer else None)
         if measure is None:
             raise ValueError(

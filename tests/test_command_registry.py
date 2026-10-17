@@ -2079,7 +2079,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # other half is still owed. `profile_plot.NOT_TRANSCRIBED["line"]` is where it is owed
     # from, cited once, by `ij1/z_axis_profiler.py`'s `line` key -- a refusal with no row,
     # which #572's entry in `stack_writer` named as the one shape no oracle here watches.
-    assert sum(counts) == len(live) == 47, (
+    # **47 -> 46 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, one label and
+    # no vocabulary change, because `ij.macro.Interpreter` keeps eight. What is worth
+    # recording here is the *shape of what is left*: those eight each want a different
+    # member of `ij.macro.Functions`, so the entry is one name standing in front of nine
+    # unrelated built-ins. The queue ranks by labels and cannot see that, which is the same
+    # blindness the entry above names for `ij.gui.ProfilePlot` -- a count of rows says
+    # nothing about whether the rows want the same thing.
+    assert sum(counts) == len(live) == 46, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2434,7 +2441,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        #
                        # `GenericDialog.java` has been in this set since the beginning and
                        # is the oldest member to leave.
-                       "ImageMath.java",
+                       # ~~`ImageMath.java`~~ **left with
+                       # [#578](https://github.com/aseeber/PyFiji/issues/578)**, by
+                       # the standing rule and in its plainest form:
+                       # `image_math.MENU_GAPS` held the file's last citing sentence,
+                       # the arm it named was built, and the table emptied. One
+                       # module, one sentence, one file.
+                       #
+                       # It is worth a line anyway for what it is *not*. The three
+                       # departures above went together because four sentences were
+                       # one borrowed object; `Commands.java` outlived every sentence
+                       # that put it here. This is the base case both of those are
+                       # exceptions to, and it arrives after both — so the set has now
+                       # recorded a file leaving with its last sentence, a file leaving
+                       # while four sentences remained, and a file staying with none.
                        # ~~`ImageProcessor.java`~~ **left with
                        # [#571](https://github.com/aseeber/PyFiji/issues/571)**, and it is
                        # the last of this set's members to go by the standing rule (*a file

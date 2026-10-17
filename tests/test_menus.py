@@ -8365,7 +8365,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: at #563 and `Plot Profile` was the last row under the key. A group falls when the key
 #: runs out of rows, which is the only thing this pin says and the thing eight consecutive
 #: one-row landings could not make it say.
-BACKLOG_GROUPS = 32
+BACKLOG_GROUPS = 31
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8444,10 +8444,13 @@ BACKLOG_GROUPS = 32
 #:
 #: **The residue is the fourth different place in four tickets, and it is the first that is
 #: not in ij1 at all.** #158's was another class, #290's a guard, #304's a callee; two of
-#: these three are *PyFiji's own architecture*. `Gamma...` waits on `GenericDialog.addSlider`
-#: — a widget this project has not built — and `NaN Background` waits on a threshold that ij1
-#: keeps on the `ImageProcessor` and **ADR 0007 deliberately moved to the `ImagePlus`**. Only
-#: `Macro...` names a piece of ij1. So a class ticket's residue can be a decision this repo
+#: these three were *PyFiji's own architecture*: one named a slider widget this project
+#: had not built, one named a threshold that ij1 keeps on the `ImageProcessor` and
+#: **ADR 0007 deliberately moved to the `ImagePlus`**, and only `Macro...` named a piece of
+#: ij1. **All three have since been paid** — #518, #556 and
+#: [#578](https://github.com/aseeber/PyFiji/issues/578) — and the residue reading survives
+#: them: the one that named a piece of ij1 is the one that cost eleven modules, and the two
+#: that named this repo's own decisions each cost one. So a class ticket's residue can be a decision this repo
 #: made rather than a corner of the source, and no amount of reading `ImageMath.java` would
 #: have predicted two of the three.
 #:
@@ -9618,7 +9621,19 @@ BACKLOG_GROUPS = 32
 #: those two was this row. So a group's cost is not a property of the menu but of **how many
 #: rows are left under the key**, and the same submenu can answer both ways two landings
 #: apart.
-BACKLOG_ROWS = 87
+#:
+#: **87 -> 86 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, one row, and
+#: `BACKLOG_GROUPS` falls with it, 32 -> 31. `Process @ specimen-dependent` empties:
+#: `Macro...` was the last row the backlog had at that key, out of a `Process ▸ Math`
+#: submenu that holds nineteen menu rows.
+#:
+#: **Two consecutive landings have now emptied a group, which has not happened before.**
+#: The eight before #570 could not move this pin at all; #570 emptied
+#: `Analyze @ specimen-dependent` and this one empties `Process @ specimen-dependent`, and
+#: both times the dying key was the *last* row of a class whose other rows had all been
+#: built years of tickets earlier. So the shape that empties a group is a class finishing,
+#: not a class arriving — which is why eight one-row landings in a row could not do it.
+BACKLOG_ROWS = 86
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10945,8 +10960,20 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: submenu key that died was never a ticket of its own. `Profiler` had taken it by the
 #: class clause. So the two halves of `ticket_rule` can lose a key each on one landing and
 #: only one of them shows, which is the sharpest statement this pair of pins has made.
-TICKETS = 29
-TICKETS_BY_CLASS = 13
+#:
+#: **29 -> 28 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, off the **class**
+#: half again (13 -> 12) with `TICKETS_BY_SUBMENU` flat at 16, which is a **seventh**
+#: consecutive class-half fall. `ij.plugin.filter.ImageMath` empties: nineteen menu rows,
+#: one class key, and the key dies when the last of the nineteen runs.
+#:
+#: Read against the six above it, this one is the plainest instance the ledger has and that
+#: is its value. Those six each had a reason the class clause fired that was not obvious —
+#: a one-row class keyed by `measuring`, a column of the reference deciding the key, a
+#: submenu key dying invisibly alongside. Here the class clause fires because the class
+#: really does span the backlog: nineteen rows in one submenu under one class, the largest
+#: single-class group the backlog ever held, emptied by its last row.
+TICKETS = 28
+TICKETS_BY_CLASS = 12
 TICKETS_BY_SUBMENU = 16
 
 
@@ -11688,7 +11715,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # So the clause's payoff depends on something neither rule names: whether anybody else
     # is standing in the submenu when the class leaves. Nine no-ops and one payoff, and the
     # difference between the ninth and the one is one unrelated row.
-    assert len(span_only) == 27
+    # **27 -> 26 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, one key for
+    # one row, and the clause buys nothing a **tenth** time -- by the *emptying* route
+    # again, and this time with the survivor the ninth lacked. `ij.plugin.filter.ImageMath`
+    # has one backlog row left and is not in `spanning`, so `span_only` keys it by submenu
+    # (`Process @ specimen-dependent`) and the chosen rule keys it by class; both keys
+    # empty, so both rules lose one and the separation is invisible again.
+    #
+    # Ten no-ops and one payoff. The entry above said *the difference between the ninth and
+    # the one is one unrelated row*, and this is that sentence tested rather than restated:
+    # `Process ▸ Math` has nineteen rows and not one of them is left in the backlog, so the
+    # submenu key dies with the class key for the second landing running. A clause whose
+    # payoff needs a survivor cannot pay on a landing that finishes a submenu.
+    assert len(span_only) == 26
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -12457,7 +12496,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # emptied key is `Analyze @ specimen-dependent` and `ij.plugin.Profiler` held it under
     # the *class* clause, so the rival never had a pair to lose. Four landings, one score
     # unmoved, four different ways of not seeing a class become a ticket.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (32, 32)
+    # **(32, 32) -> (31, 32) with [#578](https://github.com/aseeber/PyFiji/issues/578)**:
+    # one row leaves, the group count **holds** and the pair count **falls** — which is the
+    # first time in this ledger that the two have moved in that direction, and it is the
+    # four entries above read backwards.
+    #
+    # Those four were *the chosen rule sees a class become a ticket and the rival does
+    # not*. Here the rival loses a line and the chosen rule's group count does not, because
+    # `Process @ specimen-dependent` keeps rows while `ij.plugin.filter.ImageMath`'s own
+    # `(submenu, tier)` pair runs out — `Macro...` was the last `Process ▸ Math` row at that
+    # tier. So the rival is not uniformly blind: it is blind to a class *becoming* a ticket
+    # and sighted about a class *finishing*, and five landings were needed to separate the
+    # two because only a class with rows at more than one tier can tell them apart.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (31, 32)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -12775,7 +12826,18 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # rules lose the same row off two keys that both die. The count is the same for a third
     # landing and the reason is new again.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (31, 4)
+    # **(31, 4) -> (30, 4) with [#578](https://github.com/aseeber/PyFiji/issues/578)**, one
+    # key and no pair for one row, and the rival agrees with the chosen rule a **fourth**
+    # consecutive time by the same route the third took: `ij.plugin.filter.ImageMath` is
+    # not in `spanning`, so this rival keys it by submenu and loses
+    # `Process @ specimen-dependent`, while the chosen rule keys it by class. Both keys
+    # die, so the count falls by one on both sides and the split stays invisible.
+    #
+    # Four landings, four agreements, and the reason has now repeated: two of the four are
+    # *the submenu key also empties*. That is the first repeat this ledger has, and it is
+    # what the ninth and tenth `span_only` entries say from the other side — a class
+    # finishing its last submenu row makes every rule here agree, whatever it keys on.
+                 else (r["submenu"], r["tier"])) == (30, 4)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

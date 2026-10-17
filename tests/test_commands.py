@@ -563,10 +563,27 @@ def test_the_clicked_arm_of_save_still_meets_the_dialog_the_measured_arm_skipped
     imp = WindowManager.current_image
 
     # The clicked arm: nothing has set `macroRunning`, so `:53`'s guard is true.
+    #
+    # **~~`MultiLineLabel`~~ was built at
+    # [#578](https://github.com/aseeber/PyFiji/issues/578)**, so this arm stops one
+    # absence later — at `GridBagLayout`'s column-growth pass, which a dialog holding
+    # nothing but a message always reaches because both its columns are 0 px wide. The
+    # measurer is installed because the wall moved *below* the measurer gate and a
+    # toolkit-free test has to get past it to see the real one; the assertion on
+    # `where they give 0px` is what says the refusal is a property of the dialog's shape
+    # rather than of the stand-in advances.
     assert IJ.is_macro() is False
-    with pytest.raises(NotTranscribed) as raised:
-        file_saver.FileSaver(imp).save()
-    assert "MultiLineLabel" in str(raised.value)
+    from pyfiji.ij1 import generic_dialog
+
+    previous = generic_dialog.measurer
+    generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    try:
+        with pytest.raises(NotTranscribed) as raised:
+            file_saver.FileSaver(imp).save()
+    finally:
+        generic_dialog.measurer = previous
+    assert "column-growth" in str(raised.value)
+    assert "where they give 0px" in str(raised.value)
     assert imp.changes is True, "and it wrote nothing"
 
     # The measured arm: the same call inside the bracket `executer.run` sets.
