@@ -883,16 +883,33 @@ class ResultsTable:
             out.append(heading if heading is not None else f"C{i + 1}")
         return out
 
-    def get_column(self, column: str) -> list[float]:
-        """`getColumn(String)`, `:309-314`, through `getColumnAsDoubles`.
+    def get_column(self, column) -> list[float] | None:
+        """`getColumn(String)`, `:309-314`, and `getColumn(int)`, `:335-346`.
 
-        A **copy**, as ij1's is, and only the rows below `counter` — the allocated tail is
-        not part of the column.
+        **Two methods behind one name, and they disagree about everything but the copy.**
+        The string one goes through `getColumnAsDoubles`, raises when the heading is absent
+        *or* the slot is empty, and never returns null; the int one range-checks against
+        `maxColumns`, throws `IllegalArgumentException` outside it, and returns **null** for
+        an empty slot. Dispatched on the argument's type here because that is how Java
+        dispatches it, and because `HistogramPlot.show:375` depends on the int one's throw:
+        `getColumnIndex("value")` answers `-1` on a histogram whose bins are not one unit
+        wide, `getColumn(-1)` raises, and `:380`'s `catch (Exception e) {}` turns the whole
+        of the macro language's view of that plot into silence.
+
+        A **copy** either way, as ij1's is, and only the rows below `counter` — the
+        allocated tail is not part of the column.
 
         `columns[col]==null` raises the *same* sentence as a heading that is not there
         (`:310-311`), so a slot `set_default_headings` named and nothing filled is
         indistinguishable from an absent column through this door, and distinguishable
         through `get_column_heading`. Both are ij1's."""
+        if isinstance(column, (int, np.integer)) and not isinstance(column, bool):
+            if column < 0 or column >= MAX_COLUMNS:                   # :336-337
+                raise IndexError(f"Index out of range: {column}")
+            if self._columns[column] is None:                         # :338-339
+                return None
+            # `(float)` per cell (`:343`) — the narrowing ij1's `float[]` return forces.
+            return [float(np.float32(v)) for v in self._columns[column][:self.counter]]
         col = self.get_column_index(column)
         if col == COLUMN_NOT_FOUND or self._columns[col] is None:     # :310-311
             raise ValueError(f'"{column}" column not found')

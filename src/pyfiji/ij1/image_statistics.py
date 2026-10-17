@@ -136,9 +136,11 @@ NOT TRANSCRIBED, each named rather than dropped
 
     ij1's own field comment at `:8` says *"Use the hIstogram() method"* and no such method
     exists — the reader is `histogram()`. A stale name in a javadoc, left as found.
-  * **`histYMax`, `stackStatistics`'s readers, `xstart`/`ystart`.** Fields for
-    `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither of which
-    PyFiji has. `stack_statistics` sets its own flag because `StackStatistics.java:21`
+  * ~~**`histYMax`**~~ is carried as of
+    [#569](https://github.com/aseeber/PyFiji/issues/569), which built
+    `ij.gui.HistogramPlot`; **`stackStatistics`'s readers, `xstart`/`ystart`** are still
+    fields for `ij.plugin.filter.ParticleAnalyzer`'s *Record starts*, which PyFiji does
+    not reach. `stack_statistics` sets its own flag because `StackStatistics.java:21`
     does and a reader would otherwise have to guess.
 """
 from __future__ import annotations
@@ -286,6 +288,13 @@ class ImageStatistics:
         #: `:50`, *"Used by HistogramWindow"* — set by `StackStatistics` and by nothing
         #: else, so it is how a caller tells the two apart.
         self.stack_statistics = False
+        #: `:52`, *"Maximum of the histogram"* — and **no constructor in ij1 writes it.**
+        #: `Histogram.run:76` and `ParticleAnalyzer.analyzeParticle` assign it from
+        #: outside, and `HistogramPlot.draw:94` reads it straight back into the plot's own
+        #: `yMax`, so the field is a channel from a dialog field to a y-axis and never a
+        #: measurement. [#569](https://github.com/aseeber/PyFiji/issues/569); the header's
+        #: *"fields for ij.gui.HistogramWindow … which PyFiji has"* list is one shorter.
+        self.hist_y_max = 0                             # :52
         self.width = 0
         self.height = 0
         self.roi_x = 0.0
@@ -549,7 +558,8 @@ _FLOAT_HISTOGRAM_OPTIONS = MIN_MAX | MODE
 
 
 def get_statistics(plane, m_options: int = MIN_MAX, cal=None, rect=None,
-                   mask=None) -> ImageStatistics:
+                   mask=None, hist_size: int = 256, hist_min: float = 0.0,
+                   hist_max: float = 0.0) -> ImageStatistics:
     """`ImageStatistics.getStatistics(ip, mOptions, cal)`, `:92-104`.
 
         Object pixels = ip.getPixels();
@@ -568,6 +578,18 @@ def get_statistics(plane, m_options: int = MIN_MAX, cal=None, rect=None,
     this module's header: the missing bits are a method per subclass each, and the bit a
     given row needs is usually one. `CENTROID` is the second bit to be bought that way and
     the first of the eight shape and moment options — see `IMPLEMENTED`.
+
+    **`hist_size`/`hist_min`/`hist_max` are processor state in ij1 and parameters here.**
+    `ShortStatistics:81-83` and `FloatStatistics:52-54` read them off the processor
+    (`setHistogramSize`, `setHistogramRange`), which a `Plane` does not carry (ADR 0007) —
+    the same move `rect` and `mask` already make for `ip.getRoi()` and `ip.getMaskArray()`.
+    **The byte and colour arms take no such parameter and that is ij1's**:
+    `ByteStatistics` and `ColorStatistics` hard-code 256 bins and never ask, which is why
+    `ImagePlus.getStatistics:1139-1140` converts an 8-bit or RGB image to short before a
+    custom bin count can reach them. [#569](https://github.com/aseeber/PyFiji/issues/569)
+    bought these three because `HistogramPlot.draw:69` passes a range on every 16-bit
+    click; before it, both were 0.0 at every call site in the tree and the second
+    assignment in `_short_statistics` restored the first.
     """
     unimplemented = m_options & ~IMPLEMENTED
     if unimplemented & LIMIT:
@@ -579,11 +601,13 @@ def get_statistics(plane, m_options: int = MIN_MAX, cal=None, rect=None,
     if t in (GRAY8, COLOR_256):
         return _byte_statistics(plane, m_options, cal, rect, mask)
     if t == GRAY16:
-        return _short_statistics(plane, m_options, cal, rect, mask)
+        return _short_statistics(plane, m_options, cal, rect, mask,
+                                 hist_size, hist_min, hist_max)
     if t == COLOR_RGB:
         return _color_statistics(plane, m_options, cal, rect, mask)
     if t == GRAY32:
-        return _float_statistics(plane, m_options, cal, rect, mask)
+        return _float_statistics(plane, m_options, cal, rect, mask,
+                                 hist_size, hist_min, hist_max)
     raise ValueError("Pixels are not byte, short, int or float")
 
 
@@ -642,7 +666,8 @@ def _color_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
     return st
 
 
-def _short_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
+                      hist_min=0.0, hist_max=0.0) -> ImageStatistics:
     """`ShortStatistics(ip, mOptions, cal)`, ShortStatistics.java:18-64.
 
     Two histograms and two mins. `histogram16` is the raw array — `getHistogram2()`'s
@@ -652,11 +677,17 @@ def _short_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
     rather than Byte's hard-coded 255, because the array's length is not 256.
 
     `histMin`/`histMax` are assigned **twice** — at `:43-44` from the raw extremes and
-    again inside `getStatistics` at `:85-93` from `ip.getHistogramMin()`/`Max()`. Those
-    two accessors return a field pair that only `setHistogramRange` writes and nothing in
-    PyFiji does, so both are 0.0 and the second assignment restores the first. Transcribed
-    as two statements because the *else* arm is a clamp of `min`/`max` and would otherwise
-    read as dead.
+    again inside `getStatistics` at `:85-93` from `ip.getHistogramMin()`/`Max()`.
+    ~~*"Those two accessors return a field pair that only `setHistogramRange` writes and
+    nothing in PyFiji does, so both are 0.0 and the second assignment restores the
+    first."*~~ — **false as of [#569](https://github.com/aseeber/PyFiji/issues/569)**:
+    `ImagePlus.getStatistics:1157` calls `setHistogramRange` on every
+    `HistogramPlot.draw:69`, and a 16-bit click on `Analyze ▸ Histogram` arrives here with
+    `hist_min`/`hist_max` at the image's display range. The *else* arm is live, the clamp
+    of `min`/`max` into the fixed range happens, and `bin_size` stops being 1.0 — which is
+    the term `HistogramWindow.getResultsTable:508` reads to name its column, so a port
+    that kept ignoring the pair would have silently given a 16-bit histogram two macro
+    properties ij1 does not set.
     """
     from pyfiji.ij1 import float_processor, image_processor
 
@@ -685,9 +716,9 @@ def _short_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
 
     # `getStatistics(ip, hist, (int)min, (int)max, cTable)`, `:79-122`.
     lo_i, hi_i = int(st.min), int(st.max)
-    st.n_bins = 256                                      # :84, ip.getHistogramSize()
-    st.hist_min = 0.0                                    # :85, ip.getHistogramMin()
-    st.hist_max = 0.0                                    # :86
+    st.n_bins = int(hist_size)                           # :84, ip.getHistogramSize()
+    st.hist_min = float(hist_min)                        # :85, ip.getHistogramMin()
+    st.hist_max = float(hist_max)                        # :86
     if st.hist_min == 0.0 and st.hist_max == 0.0:        # :87-89
         st.hist_min = float(lo_i)
         st.hist_max = float(hi_i)
@@ -749,7 +780,8 @@ def _get_mode_from_bins(st: ImageStatistics) -> None:
             st.mode = i
 
 
-def _float_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+def _float_statistics(plane, m_options, cal, rect, mask, hist_size=256,
+                      hist_min=0.0, hist_max=0.0) -> ImageStatistics:
     """`FloatStatistics(ip, mOptions, cal)`, FloatStatistics.java:18-47 and `:49-118`.
 
     Two passes over the roi: one for the extremes and one for the histogram, and the
@@ -778,9 +810,9 @@ def _float_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
         box = box[keep != 0] if keep.shape == box.shape else box
     flat = box.reshape(-1)
 
-    st.n_bins = 256                                                  # :52
-    st.hist_min = 0.0                                                # :53
-    st.hist_max = 0.0                                                # :54
+    st.n_bins = int(hist_size)                                       # :52
+    st.hist_min = float(hist_min)                                    # :53
+    st.hist_max = float(hist_max)                                    # :54
     st.histogram = np.zeros(st.n_bins, dtype=np.int64)               # :55
 
     # `roiMin`/`roiMax` start at +/-Double.MAX_VALUE and a value outside the thresholds
@@ -1378,20 +1410,21 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
         extremes become the range (`:110-111`); a fixed range clamps `min`/`max` into it
         instead (`:107-108`).
 
-    A calibrated stack and a non-32-bit image both refuse by name: the first through
-    `cal.getRawValue` at `:147-148`, and the second because nothing in PyFiji can reach
-    this door with one and a silent wrong answer is worse than a refusal.
+    A calibrated stack still refuses by name, through `cal.getRawValue` at `:147-148`.
+    ~~*"and a non-32-bit image [refuses] because nothing in PyFiji can reach this door with
+    one"*~~ — **something does, as of
+    [#569](https://github.com/aseeber/PyFiji/issues/569)**: `Histogram.run:75` is
+    `new StackStatistics(imp2, nBins, xMin, xMax)` and a click on an 8-bit image arrives
+    with `xMax=255.0`, which is one short of the `256.0` `:22` wants, so every 8-bit
+    `Analyze ▸ Histogram` comes down here. The scan is depth-independent because it is
+    written over `ip.getPixelValue`, which is four overrides and
+    `image_processor.pixel_values` is all four — so lifting the refusal was a one-line
+    change of what the box is read through and not a second transcription.
     """
     from pyfiji.ij1 import float_processor, image_processor
 
     if _calibrated(imp):
         _refuse("calibration")
-    if imp.bit_depth() != 32:
-        raise NotTranscribed(
-            "PyFiji has no StackStatistics.doCalculations for a "
-            f"{imp.bit_depth()}-bit stack yet: ij1 reaches it only through a custom bin "
-            "count or a calibrated 16-bit image, and ij.plugin.ContrastEnhancer's "
-            "one-argument constructor (ContrastEnhancer.java:103) reaches neither")
 
     min_threshold, max_threshold = -FLOAT_MAX, FLOAT_MAX             # :33-34
     if _limit_to_threshold(imp):                                     # :36-39
@@ -1421,7 +1454,12 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
         keep = np.asarray(image_processor.set_roi_mask(planes[0], rect, mask))
     boxes = []
     for p in planes:
-        box = np.asarray(p.pixels[y:y + h, x:x + w], dtype=np.float64)
+        # `v = ip.getPixelValue(x,y)` (`:92`, `:131`) — **four overrides**, which is why
+        # this is `pixel_values` and not `p.pixels`: on an RGB stack the raw array is a
+        # packed `0xAARRGGBB` and the value ij1 bins is `ColorProcessor.java:402-413`'s
+        # grey. ij1 reads the `float` into a `double`, so the widen here is the cast.
+        box = np.asarray(image_processor.pixel_values(p)[y:y + h, x:x + w],
+                         dtype=np.float64)
         boxes.append(box[keep != 0].reshape(-1) if keep is not None
                      and keep.shape == box.shape else box.reshape(-1))
     roi_min = float(np.finfo(np.float64).max)                        # :80
@@ -1468,6 +1506,19 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
     st.bin_size = (st.hist_max - st.hist_min + 1) / st.n_bins        # :149
     if imp.bit_depth() == 32:                                        # :150-151
         st.bin_size = (st.hist_max - st.hist_min) / st.n_bins
+    # `:152-154` — the one line that is about a *number* rather than a depth:
+    #
+    #     if (histMin==0.0 && histMax==256.0 && (bits==8||bits==24)) histMax = 255.0;
+    #
+    # `256.0` is the *Stack histogram* range `Histogram.run:57` writes, and `binSize` two
+    # lines up has already been computed from it — so this undoes the extra unit for the
+    # axis without touching the bins. Reaching it needs **both** boxes: tick
+    # *Stack histogram* and type a bin count other than 256, because `nBins==256` with
+    # that range is `:22`'s first arm and goes to `sum8BitHistograms` instead. Neither
+    # specimen of `command-effects.tsv:356` reaches it (a click leaves the checkbox
+    # false, so `run:60` writes `useImageMinAndMax` and the range is the display range).
+    if st.hist_min == 0.0 and st.hist_max == 256.0 and imp.bit_depth() in (8, 24):
+        st.hist_max = 255.0                                          # :153
     st.dmode = _mode_long(st)                                        # :155
     _copy_histogram(st, st.n_bins)                                   # :156
     # `:157` is `getMedian(longHistogram, (int)minThreshold, (int)maxThreshold, cal)`, and

@@ -6392,7 +6392,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   #
                                   # `destination_check.py` reads 44 → 43 still somebody's
                                   # to build.
-                                  - len(histogram.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` became `MENU_ROWS` at
+                                  # [#569](https://github.com/aseeber/PyFiji/issues/569)**,
+                                  # which built the class the entry named in advance. The
+                                  # term stays in the subtracted column and changes which
+                                  # dict it reads, exactly as `stack_labeler`'s did one
+                                  # entry up — and the two are now the **pair** that says
+                                  # what this column measures: a term here is *one row of
+                                  # this menu that `NotBuilt` does not get to claim*, and
+                                  # whether the row refuses or runs is a different question
+                                  # the partition answers elsewhere.
+                                  - len(histogram.MENU_ROWS)
                                   # **`- len(scale_bar.MENU_ROWS)` as of
                                   # [#378](https://github.com/aseeber/PyFiji/issues/378)**,
                                   # one row off `NotBuilt` and onto `runs`, and the **first
@@ -7807,6 +7818,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # subtraction on the other side started reading on this
                                # commit, which is #563's pairing a second time.
                                + len(stack_labeler.MENU_ROWS)
+                               # **`+ len(histogram.MENU_ROWS)` as of
+                               # [#569](https://github.com/aseeber/PyFiji/issues/569)**,
+                               # one row — `Analyze > Histogram` — and it needs a term of
+                               # its own for the same reason the two above it do:
+                               # `ANALYZE_ROWS_301_RUN` four screens up is a `len()` over
+                               # #301's four modules and `histogram` is not one of them.
+                               #
+                               # **This is the one term on the list whose row was already
+                               # counted on the other side of the expression**, because
+                               # `- len(histogram.MENU_GAPS)` became
+                               # `- len(histogram.MENU_ROWS)` on the same commit. So the
+                               # row's label is read out of the *same dict* twice, once to
+                               # keep it off `NotBuilt` and once to put it on `runs`, which
+                               # is the pairing #563 introduced and #571 repeated — and it
+                               # is why renaming that dict is a two-site edit and the
+                               # second site reads as unrelated.
+                               + len(histogram.MENU_ROWS)
                                # **[#564](https://github.com/aseeber/PyFiji/issues/564) adds
                                # no term here and that is the finding this expression's
                                # grouped terms exist to produce.** `Analyze Particles...`
@@ -9551,7 +9579,14 @@ BACKLOG_GROUPS = 33
 #: second row's whole price was below the statement its refusal named. The queue cannot
 #: tell those two falls apart and this pin cannot either, which is the honest reading of
 #: both: **a backlog row is a row nobody has made run, and nothing here says why.**
-BACKLOG_ROWS = 90
+#: **90 -> 89 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, one row —
+#: `Analyze > Histogram` — and a *third* consecutive fall of one off the same queue entry
+#: shape. What separates it from the two above is where the price was: #571's row turned
+#: out to be paid for twice over below its own refusal, and this one's refusal named a
+#: 1,110-line pair of classes and cost about 1,500 lines of Python — the first of the
+#: three where the estimate in `docs/wayfinder/drawstring-rows.md` was **high**, because
+#: only one of `HistogramWindow`'s seven constructors is on the row's path.
+BACKLOG_ROWS = 89
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10851,8 +10886,21 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: writes pixels on both specimens, so its tier is `specimen-dependent`, so its class was
 #: a ticket of its own from the day the row was measured -- a **column of the reference**
 #: deciding it, not a count of anything in the menu. Five consecutive class-half falls.
-TICKETS = 31
-TICKETS_BY_CLASS = 15
+#:
+#: **31 -> 30 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, a **sixth**
+#: consecutive class-half fall: 15 -> 14 by class, 16 by submenu unchanged for the third
+#: landing running. `ij.plugin.Histogram` backs one menu row and one backlog row and was a
+#: class key anyway, for the reason the paragraph above gives -- `Analyze > Histogram`'s
+#: cell is `specimen-dependent`, so the class is `measuring`, so `ticket_rule` keys it by
+#: class whatever the submenu holds.
+#:
+#: **`Analyze` keeps every one of its `(submenu, tier)` keys**, which is why
+#: `TICKETS_BY_SUBMENU` and `BACKLOG_GROUPS` are both flat. `Distribution...` is still a
+#: backlog row at the same submenu and the same tier is still spelled by `Plot Profile`
+#: and `Surface Plot...` -- so the menu this landing emptied a class out of is the one
+#: menu where emptying a class costs no group at all.
+TICKETS = 30
+TICKETS_BY_CLASS = 14
 TICKETS_BY_SUBMENU = 16
 
 
@@ -11370,7 +11418,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # take it away and this class is not spanning, its row files under the submenu key,
     # and the chosen rule raises no ticket of its own -- but the clause **buys nothing**
     # on this commit, because the key it would have filed under survives either way.
-    assert TICKETS - len(span_only) == 3, "computed, because writing it down went stale twice"
+    # **3 -> 2 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, and it is the
+    # #571 entry directly above repeated on the **same** submenu key: `ij.plugin.Histogram`
+    # is a one-row measuring class keyed by class under the chosen rule and by submenu
+    # under the `spans`-only one, its submenu key is `Analyze @ specimen-dependent`, and
+    # `Plot Profile` and `Surface Plot...` still fill it. So `len(span_only)` holds at
+    # **28** for a second consecutive landing while `TICKETS` falls, and the gap shrinks
+    # for the third commit running.
+    #
+    # **Two is where this subtraction stops being able to say anything**, and that is
+    # written down now rather than discovered later: the gap is the number of tickets the
+    # chosen rule raises that the `spans`-only rule does not, so at two the discrimination
+    # rests on a pair and at one it rests on a single key. The `measures` clause has bought
+    # something exactly twice since #526 (#563 and #562's own entry), and both times by the
+    # shrinking route; a third consecutive landing that shrinks it without the clause buying
+    # anything is evidence the clause is cheap, not that it is wrong.
+    assert TICKETS - len(span_only) == 2, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -11659,7 +11722,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # have reduced a two-class key to one, three left a ticket somebody can take and **two**
     # left a row nobody can — the entry above's *"the count is the only thing they have in
     # common"* holding at five.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 3
+    # **4 -> 3 with [#563](https://github.com/aseeber/PyFiji/issues/563)** and
+    # **3 -> 2 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, both in
+    # `Analyze`, and the second is the first of the *narrower* shape whose survivor is a
+    # row that was **left strictly smaller rather than untouched**. Under the `spans`-only
+    # rule `('submenu', 'Analyze', 'specimen-dependent')` held `ij.plugin.Profiler`,
+    # `ij.plugin.SurfacePlotter`, `ij.plugin.Histogram` and `ij.plugin.Distribution`;
+    # `Surface Plot...` left it at #563 and `Histogram` at #569, and what is still owed
+    # there are `Plot Profile` and `Distribution...`.
+    #
+    # `Distribution...` is the survivor worth naming, because it is **not** a row nobody
+    # can take and it is not a row that was untouched: #569 built the class its refusal
+    # named and rewrote the sentence to name the 250 lines of `HistogramWindow`'s own copy
+    # of the drawing that are left. So the three kinds of survivor this ledger has counted
+    # — a ticket somebody can take, a row nobody can, and now a row whose ticket got
+    # cheaper without moving — are three, and the count alone still cannot tell them apart.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 2
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under

@@ -728,9 +728,18 @@ function hd2s(d) {
 function modeCount(st, hist) {
     // `drawText:322-331` -- the ` (count)` suffix, with a `*` when the modal count is not
     // unique, and dropped whole when the result is longer than twelve characters.
+    //
+    // `Number(...)` ON BOTH SIDES, AND #569 IS WHY. `hist` is a Java `long[]` and
+    // `st.maxCount` an `int`; under Nashorn the first arrives as a boxed value and `===`
+    // against a JS number is **false for every element**, so `m` stayed 0 and this helper
+    // reported *unique* on every specimen in the table. The `pixels` digest two cells over
+    // is drawn by ij1's own `drawText` and carries the `*`, so the reference disagreed
+    // with itself and the port that reproduced the pixels failed the caption. A cell a
+    // script computes is not a cell the oracle answered -- `==` would have worked here and
+    // `Number()` is spelled because it says which conversion is meant.
     var s = " (" + st.maxCount + ")", m = 0, t;
     for (t = 0; t < hist.length; t++) {
-        if (hist[t] === st.maxCount) m++;
+        if (Number(hist[t]) === Number(st.maxCount)) m++;
         if (m > 1) break;
     }
     if (m > 1) s = s + "*";

@@ -522,7 +522,18 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # exempts a claim whose row is in `MECHANISM_GAPS`, so a refusal is only audited once
     # it stops refusing -- which means the cheapest-looking label in any arrangement here
     # is also the one whose sentence has gone longest unread.
-    assert len(live) == 50, (
+    # **50 -> 49 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, a **third**
+    # consecutive one-and-none and the first time this ledger has recorded three of one
+    # arrangement in a row. `Analyze > Histogram` ran, `ij.gui.HistogramWindow` keeps
+    # `Distribution...`, and the vocabulary is flat at 26 for the third commit running.
+    #
+    # **What the surviving label is waiting for changed and this count cannot say so.**
+    # #569 built the class and the one of its seven constructors `Histogram` takes;
+    # `Distribution...` takes a different one and now waits on that constructor's own copy
+    # of the drawing. The two entries above are about a *price* being misread; this one is
+    # about a refusal getting strictly smaller **without moving**, which is a third thing
+    # a queue keyed by name cannot express.
+    assert len(live) == 49, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "

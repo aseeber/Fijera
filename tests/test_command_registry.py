@@ -2027,7 +2027,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # exempts a claim whose row is in `MECHANISM_GAPS`, so a refusal is only audited once
     # it stops refusing -- which means the cheapest-looking label in any arrangement here
     # is also the one whose sentence has gone longest unread.
-    assert sum(counts) == len(live) == 50, (
+    # **50 -> 49 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, the fifteenth
+    # arrangement, a **third consecutive one-and-none**, and the first time this ledger has
+    # recorded three of anything in a row. `Analyze > Histogram` ran and
+    # `ij.gui.HistogramWindow` keeps `Distribution...`, so the vocabulary is flat at 26 for
+    # a third consecutive landing as well.
+    #
+    # **And this one is the sharpest case yet of the sum being blind to the shape**, in a
+    # direction the fourteen entries above have not had: the surviving label's sentence was
+    # *rewritten to name something else*. #569 built the class, and the one constructor of
+    # seven that `Analyze > Histogram` takes -- `:57-71`, which draws nothing, because
+    # `HistogramPlot.show:371` hands over a plot that has already drawn itself.
+    # `Distribution...` takes `:103`, which makes its own canvas and redraws the whole
+    # picture through the window's **duplicate** of `HistogramPlot.java:113-342`. So the
+    # name is unchanged, the count is unchanged, the label is unchanged, and what the label
+    # is waiting for went from *a window class* to *250 lines of copied drawing inside a
+    # class that now exists*. Every earlier entry here could at least see a re-filing as a
+    # change of name; a refusal that gets strictly smaller without moving is invisible to
+    # both columns.
+    assert sum(counts) == len(live) == 49, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2860,13 +2878,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # unchanged; the new case is a class PyFiji has none of that still owes
                        # a line, because one field of it lives here.
                        #
-                       # `Histogram.java` is the other, cited three times — `:85`, `:143` and
-                       # `run:80` — which is the first sentence in this queue to cite three
-                       # lines of the refusing class's own file. #328's `RankFilters.java` also
-                       # carried three, and the difference is that those were three statements
-                       # of one dialog; these are two halves of a static's lifetime and the
-                       # window that never reads it.
-                       "Histogram.java", "HistogramWindow.java",
+                       # ~~`Histogram.java`~~ **left with
+                       # [#569](https://github.com/aseeber/PyFiji/issues/569)**: it was cited
+                       # three times — `:85`, `:143` and `run:80` — by the one sentence this
+                       # queue had for `Analyze ▸ Histogram`, and that row runs.
+                       #
+                       # **`HistogramPlot.java` arrived on the same commit and no new row
+                       # refuses**, which is a direction this set has been moved in once
+                       # before (#388's `WindowManager.java`, a corrected sentence) and never
+                       # for this reason: `Distribution...`'s sentence was rewritten to name
+                       # the class #569 **built**. What that row waits on is no longer *a
+                       # window* but `HistogramWindow`'s own duplicate of
+                       # `HistogramPlot.java:113-342`, so the refusal got strictly smaller
+                       # and this set got one file bigger. A citation can therefore arrive
+                       # because something was *finished*, not because something was found
+                       # missing — and the queue's own count (49, unchanged by this file)
+                       # can see neither half.
+                       "HistogramWindow.java", "HistogramPlot.java",
                        # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s two**, and they are the
                        # two halves of one method: `DirectoryChooser.java` for the `else`
                        # arm of `IJ.getDirectory` and `JavaProperties.java` for the dump

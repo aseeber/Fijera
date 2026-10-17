@@ -169,13 +169,25 @@ trailing space widens `getStringWidth` and draws nothing.
 
 ## 6. The landing row, and why it is not the one the ticket named
 
-The ticket nominated `Histogram`. It is not the cheapest of the five and the gap is not
-close: beyond `drawString`, `Histogram` needs `ij.gui.HistogramPlot` and
-`ij.gui.HistogramWindow` transcribed (1,110 Java lines), a Qt window subclass,
-`IJ.d2s(n, dp, sigDigits)`, `ImagePlus.getStatistics` honouring its bin arguments, and
-`ImageStatistics.histYMax` — **2,300 to 3,200 new lines**, measured against this repo's own
-Java-to-Python ratio. It also still refuses on any stack of more than one slice
-(`ij.gui.YesNoCancelDialog`).
+The ticket nominated `Histogram`. It was not the cheapest of the five and the gap was not
+close: beyond `drawString`, that row needed the two histogram classes transcribed (1,110
+Java lines), a Qt window subclass, `IJ.d2s(n, dp, sigDigits)`,
+`ImagePlus.getStatistics` honouring its bin arguments, and `ImageStatistics.histYMax` —
+**2,300 to 3,200 new lines**, measured against this repo's own Java-to-Python ratio.
+
+**[#569](https://github.com/aseeber/PyFiji/issues/569) paid it and the estimate was
+high**, which is worth recording beside the one #571 found was *low*: the landing is about
+1,500 new lines, because only **one** of `HistogramWindow`'s seven constructors is on the
+row's path — `HistogramPlot.show:371` hands over a plot that has already drawn itself, so
+the window copies eleven fields and draws nothing. The 250 lines of its own duplicate of
+the drawing are what `Analyze ▸ Distribution...` still waits on. A cost taken off a class's
+**line count** was wrong in the same way `#571` found a cost taken off a refusal's
+**statement number** was: neither says which of the class's doors the row opens.
+
+The one thing in that paragraph that held exactly: the row still refuses on any stack of
+more than one slice (`ij.gui.YesNoCancelDialog`) **when it is clicked by hand**. A driven
+click carries a macro options string and takes `setupDialog:164` instead, which is the arm
+`command-effects.tsv:356` recorded and the arm `classify_row` grades.
 
 `Surface Plot...` was **one statement** from running, with every other arm already
 reproducing both committed digests. So it is the landing row, and the ticket's acceptance

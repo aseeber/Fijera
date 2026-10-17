@@ -2937,6 +2937,21 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: module that already existed. 556 KB of measured coverage moves this pin by nothing,
 #: which is the plainest statement it has that it counts *files that parse*.
 #:
+#: **[#569](https://github.com/aseeber/PyFiji/issues/569) moves the trio in a fourth
+#: pattern: `MODULES` 278 -> 281, `WHOLE_BODY_REFUSALS` 81 -> 83, and `REFUSING_DEFS`
+#: FLAT at 302.** Three modules arrived (`ij1/histogram_plot.py`,
+#: `ij1/histogram_window.py`, `ui/histogram_window.py`) carrying **ten** new named
+#: absences between their two refusal dicts, and the count of `def`s that raise did not
+#: move at all — because every one of those ten is reached through `_refuse(key)`, a
+#: **call**, which a predicate that reads bodies for `raise` cannot see. What it does see
+#: is the two new `_refuse` helpers themselves, which are whole-body raises; and
+#: `Histogram.run` lost the one `raise` it had, so +2 and -1 and a third `def` somewhere
+#: in the arithmetic make 302 again.
+#:
+#: #564 found the same blindness and reported it as *"ten named absences arrived and the
+#: trio counted one"*; this is the sharper form, because here the trio counted **zero** —
+#: the only pin that moved for the ten is the one counting helpers.
+#:
 #: **The barrier census is BYTE-IDENTICAL: `built` 795 and `refuses` 834, with `arrived`,
 #: `left` and `flipped` all empty.** That is the first time all three lists have been empty
 #: on a commit that makes a row run, and the reason is the one #562 and #561 each found
@@ -2945,9 +2960,9 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: the same table and the same reason. So every method that reaches text reads `refuses`
 #: before and after, and a census of reachability cannot grade a method whose *neighbour*
 #: already refused.
-MODULES = 278               # .py files under src/pyfiji that parse
+MODULES = 281               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 302         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

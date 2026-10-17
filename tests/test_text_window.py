@@ -1432,7 +1432,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the blind spot the two entries above found in a seam, arriving through a **raiser**
     # instead: a census of reachability cannot grade a transcription whose last call raises,
     # whether the raise is a modal seam or a table lookup. Ninth instance, third mechanism.
-    assert census["refuses"] == 834, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **834 -> 845 with [#569](https://github.com/aseeber/PyFiji/issues/569)**: seventeen
+    # methods arrived, **none left and none flipped**, and eleven of the seventeen read
+    # `refuses` on a commit that made `Analyze ▸ Histogram` run. That is #564's
+    # `ParticleAnalyzer` reading a second time and sharper, because here the eleven include
+    # `HistogramPlot.__init__` — the **constructor of the class the ticket built**, which
+    # every successful click goes through, and which reads `refuses` because
+    # `NewImage.createRGBImage` can raise three calls down. A census of reachability
+    # grades methods, not rows: the row runs on both ADR 0014 specimens and its own
+    # constructor is a refusal in this column.
+    assert census["refuses"] == 845, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1442,7 +1451,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "803 at #538, 802 at #548, 801 at #545, "
                                       "802 at #546, 803 at #547, 805 at #556 "
                                       "and 810 at #555, 818 at #561, 827 at #562 "
-                                      "and 834 at #564")
+                                      "and 834 at #564, 845 at #569")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1696,7 +1705,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # blindness, a second kind of far side, and the reason the two columns can both grow while
     # the module's own count of *sentences* grows by ten and its count of `def`s that raise
     # falls by one.
-    assert census["built"] == 795, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **795 -> 801 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, six of the
+    # seventeen arrivals. The six are worth naming because of which they are:
+    # `HistogramPlot.show` — the statement the row used to stop at — is **built**, and so
+    # is `HistogramWindow.__init__` and `get_results_table`; the three drawing methods
+    # under them are not. So this column reads the window as transcribed and the picture
+    # as refusing, which is the exact inverse of what the row's own refusal said for two
+    # hundred tickets.
+    assert census["built"] == 801, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1704,7 +1720,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
                                     "769 at #546, #547, 770 at #556, 774 at #553 "
                                     "and 780 at #555, 786 at #561, 791 at #562 "
-                                    "and 795 at #564")
+                                    "and 795 at #564, 801 at #569")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2032,7 +2048,23 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # this was one. The other, `ImagePlus.getRawStatistics`, was never in `flat` and
         # moved nothing either, which is the one thing that reading cannot explain and the
         # reason the numstat is derived rather than predicted.
-    assert len(flat) == 7, "sealed still discriminates on 22 of the 29"
+        #
+        # **7 -> 6 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, the third
+        # landing to take a member and **the first where the departing entry did not
+        # retire**. `ij.gui.HistogramWindow` read `guarded 2, sealed 2` — two rows, each
+        # reached one way — and it now reads `guarded 2, sealed 1`, because
+        # `Analyze > Histogram` runs and `Distribution...` does not. The name is still in
+        # the vocabulary with one label on it; what it stopped being is *flat*.
+        #
+        # So the rule the two entries above built — *a member of this set is a member whose
+        # departure this asset cannot feel* — is **not** what happened here, and the
+        # difference is instructive: those two left by their one row going, so `guarded`
+        # and `sealed` fell together and the asset did not move. This one lost one of two
+        # rows, so the two readings came apart and `mechanism-reach.tsv` moved by twenty
+        # lines. A flat entry with **one** row leaves silently; a flat entry with two
+        # leaves loudly, and the loudness is the asset learning that the name discriminates
+        # now.
+    assert len(flat) == 6, "sealed still discriminates on 23 of the 29"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six
@@ -2091,7 +2123,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # rest of the queue through it, and they stopped. `guarded` is unmoved at `(421, 1)` a
     # third time, which is still the half saying the boundary moved and the ij1 call graph
     # did not.
-    assert by[MECHANISM]["sealed"] == (357, 65)
+    # **(357, 65) -> (356, 66) with
+    # [#569](https://github.com/aseeber/PyFiji/issues/569)**, and for a fourth consecutive
+    # landing this entry's own mechanism was not the one paid: that ticket built
+    # `ij.gui.HistogramPlot` and `ij.gui.HistogramWindow`. One row crossed from *reaches*
+    # to *does not*, and the uniformity the entries above measured holds at the lower
+    # bound — **every one of the surviving entries falls by exactly one and none by more**,
+    # which is the flattest this column has moved on a commit that built code. `guarded`
+    # does not move, so the boundary moved and ij1's call graph did not.
+    assert by[MECHANISM]["sealed"] == (356, 66)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

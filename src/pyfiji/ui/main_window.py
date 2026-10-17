@@ -15,9 +15,10 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster, editor,
-                        executer, frame_commands, gui, image_canvas, image_plus, imagej,
-                        line_width_adjuster, macro_installer, menus, paste_controller,
-                        roi_manager, sync_windows, text_window, threshold_adjuster)
+                        executer, frame_commands, gui, histogram_window, image_canvas,
+                        image_plus, imagej, line_width_adjuster, macro_installer, menus,
+                        paste_controller, roi_manager, sync_windows, text_window,
+                        threshold_adjuster)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -406,6 +407,14 @@ class MainWindow(QWidget):
         # `Threshold...` is one row of one class, so the factory is a bare class again and
         # this slot is back to `_open_channels`' shape after one landing away from it.
         threshold_adjuster.show_listener = self._open_threshold_adjuster
+        # The eighteenth, #569's, and **the first that is an image window rather than a
+        # frame**: `ij.gui.HistogramWindow` extends `ImageWindow`, so it goes through
+        # `open_image`'s bookkeeping and not through `Marshal.plug_in_frame`. It needs a
+        # seam of its own all the same, because `HistogramPlot.show:369-381` overrides
+        # `ImagePlus.show()` and never calls it — routing the plot through
+        # `image_plus.show_listener` would run machinery ij1 skips, and `open_image`'s
+        # stack-size fork would then have had to learn an `ij1` class name to undo it.
+        histogram_window.show_listener = self._open_histogram_window
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1582,7 +1591,7 @@ class MainWindow(QWidget):
     def set_status(self, s):
         self.status_bar.set_status(s)
 
-    def open_image(self, imp, show=True):
+    def open_image(self, imp, show=True, factory=None):
         """Show an `ImagePlus` and make it the current image.
 
         Takes an `ImagePlus` rather than an array and a name: a command asks
@@ -1606,8 +1615,16 @@ class MainWindow(QWidget):
         # that swap is deliberately not built.
         from pyfiji.ui.image_window import ImageWindow
         from pyfiji.ui.stack_window import StackWindow
-        cls = StackWindow if imp.stack_size() > 1 else ImageWindow
-        w = cls(self, imp)
+        if factory is not None:
+            # ij1 makes the same choice in a *third* place: `HistogramPlot.show:371` is
+            # `new HistogramWindow(this, …)` with no test at all, because the caller
+            # already knows which subclass it wants. `factory` is that call site —
+            # everything below this line is still `ImageWindow`'s constructor's job and is
+            # done once, here, for whichever subclass arrived.
+            w = factory(self, imp)
+        else:
+            cls = StackWindow if imp.stack_size() > 1 else ImageWindow
+            w = cls(self, imp)
         self.image_windows.append(w)
         imp.win = w
         # The image's own two seams — repaint and the stack sliders — marshalled the
@@ -1619,8 +1636,22 @@ class MainWindow(QWidget):
             display(w)
         return w
 
+    def _open_histogram_window(self, plot, src_imp):
+        """`histogram_window.show_listener` — `HistogramPlot.show:371`'s constructor.
+
+        The same emit-and-wait as `_show_image`, because it **is** `_show_image`: ij1's
+        `HistogramWindow` constructor reaches `WindowManager.addWindow` through
+        `ImageWindow`'s, so the registration this needs is the registration every image
+        window needs. What the factory carries is the one thing `open_image` could not
+        derive — the source image, which `setup:194` reads to decide the button row.
+        """
+        from pyfiji.ui.histogram_window import HistogramWindow
+
+        return self._show_image(
+            plot, lambda app, imp: HistogramWindow(app, imp, src_imp))
+
     # -- ImagePlus.show's two halves ---------------------------------------
-    def _show_image(self, imp):
+    def _show_image(self, imp, factory=None):
         """`image_plus.show_listener` — runs on whatever thread the command is on.
 
         Emit and wait, which is `ui/generic_dialog._show`'s mechanism for
@@ -1642,7 +1673,8 @@ class MainWindow(QWidget):
         so a failure to build a window surfaces where `Executer.run`'s handler can
         see it instead of only in Qt's own output.
         """
-        box = {"done": threading.Event(), "win": None, "error": None}
+        box = {"done": threading.Event(), "win": None, "error": None,
+               "factory": factory}
         self.marshal.show_image.emit((imp, box))
         box["done"].wait()
         if box["error"] is not None:
@@ -1659,7 +1691,7 @@ class MainWindow(QWidget):
         """
         imp, box = payload
         try:
-            box["win"] = self.open_image(imp)
+            box["win"] = self.open_image(imp, factory=box.get("factory"))
         except BaseException as e:                          # noqa: BLE001
             box["error"] = e
         finally:
