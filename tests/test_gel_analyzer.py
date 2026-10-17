@@ -1147,7 +1147,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `tests/test_stack_labeler.py` asserts it off `prefs._session` directly, because
     # ADR 0011 keeps PyFiji out of the file and `PRODUCED` has no serialiser for the
     # table. A different assertion, which is what the docstring's rule asks for.
-    assert len(unanswerable) == 108, "built rows with an unanswerable key in their cell"
+    # **108 -> 109 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, one arrival —
+    # `File ▸ Save As ▸ PNG...` — and its unanswerable key is `files=`, which
+    # `command_survey.PRODUCED` refuses by name. That is `ZIP...`'s key arriving by `ZIP...`'s
+    # route a second time, so there is still no new *kind* on this list.
+    #
+    # **What the second instance settles is the reading #546 could only state once.** That
+    # entry called `ZIP...` *the one member whose unanswerable key is nonetheless graded* —
+    # true, and a sample of one. `tests/test_png_writer.py` reads this row's `files=` term by
+    # hand too, digest included (`o.tif 1350:00803d13` and `733:8b1c84d0`), and it does so
+    # **without** the trick that made ZIP's possible: there the grading had to recover the
+    # clock Fiji stamped into the archive, and here the bytes are a function of the image
+    # alone. So the pair now bounds the claim rather than illustrating it — `files=` is
+    # unanswerable because no serialiser can emit a file, and whether a *ticket* can answer it
+    # anyway depends on whether the format's bytes depend on anything but the image.
+    assert len(unanswerable) == 109, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

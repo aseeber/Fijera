@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 76 |
+| neither | nothing shared | 77 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1333,3 +1333,20 @@ have written and enters at `:84` instead.
 So *neither* is not a claim about how little a script does. Both of these measure ij1's own
 code; one of them drives a plugin end to end. It is a claim about what that code reads, and
 `prefs.keysBefore`/`keysAfter` in both env tables is the witness — `0` and `0` on each.
+
+**76 → 77 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, and
+`tools/png_reference.js` is the first instrument in this census with **no `-cp` at all**.
+Every other `.js` here loads `ij-1.54p.jar`, because its subject is ij1; this one's subject
+is `com.sun.imageio.plugins.png`, which `ij.plugin.PNG_Writer` reaches in five one-line calls
+and which the loop could not read the source of — the bundled Java is a JRE with no
+`src.zip`, the package is in no ij1 tree, and there is no network.
+
+That makes the classification trivial and the entry worth keeping anyway, because it names a
+**fourth** reason to land in this bucket. The three above it are *what the script declines to
+call* (#328), *what no script on this classpath can reach* (#426) and *what the subject's own
+code does not read* (#563). This one is the degenerate case under all three: a script that
+names no ij1 class cannot read a preference, cannot find a window and cannot decline an arm,
+so the usual witness — `prefs.keysBefore`/`keysAfter` — has nothing to witness and the `env`
+table says so in words rather than in a number (`ij.classes.loaded: none`). A census whose
+every row is a judgement about ij1 needs one row that is not, if only to show where its
+instrument's own floor is.

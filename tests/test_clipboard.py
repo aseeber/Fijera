@@ -272,8 +272,21 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # lands the name is still here because its labels are what retire it and not its defs.
     # Two of this name's three labels still refuse -- `Show LUT` reaches a different
     # rasteriser entirely -- so the entry stays, with both of its sites transcribed.
-    assert len(held) == 9, held
-    assert len({name for name, _c, _m in held}) == 7, held
+    # **9/7 -> 10/8 with [#572](https://github.com/aseeber/PyFiji/issues/572), both rising
+    # together and the gap holding at the two #563 opened.** The arriving member is
+    # `('an ImageIO encoder', 'PNG_Writer', 'writeImage')`, a **new name** rather than a second
+    # site for one already here, so this is #555's shape and not #563's: a mechanism entry
+    # whose site the port has a `def` for and whose remaining label still refuses.
+    #
+    # What is new is *why* the label still refuses, and it is the sharpest statement this set
+    # has of its own membership rule. #555's survivor refused because `Benchmark` stops two
+    # statements past the built site. This one's refuses because the name gates **two labels**
+    # and only one of them was paid: `PNG...` runs through `PNG_Writer.writeImage` and
+    # `Jpeg...` stops at a DCT under the same four words. So a name can be held here by a
+    # label that never reaches the site at all — the entry is retired by its *labels* and the
+    # set is keyed on its *defs*, and those two populations need not even intersect.
+    assert len(held) == 10, held
+    assert len({name for name, _c, _m in held}) == 8, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

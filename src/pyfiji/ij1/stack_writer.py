@@ -201,17 +201,32 @@ ERROR_PREFIX = "Directory not found: "
 #: and four refusals away from the rest, each by `file_saver`'s own sentence rather than by
 #: this module's — and the four are now *three encoders and a container* where #517 made
 #: them *one paint and a container*.
+#:
+#: **Re-counted at [#572](https://github.com/aseeber/PyFiji/issues/572), which found the
+#: arithmetic stale by TWO tickets and only one of them its own.** `ZIP` has written since
+#: [#546](https://github.com/aseeber/PyFiji/issues/546) and `PNG` since #572, so *six write
+#: and four refuse* was wrong before this ticket touched anything, and the sentence had gone
+#: three tickets saying it. Eight of the ten write now and the two that refuse are `JPEG` and
+#: `GIF`.
+#:
+#: **That is this sentence's own hazard arriving, and it is worth naming because the usual
+#: guard does not cover it.** `claim_audit` exempts a claim whose row is in `MECHANISM_GAPS`
+#: and `silent_arms` reads refusal *sentences*, but this string is carried by **no label at
+#: all** (`MENU_GAPS` has been empty here since #500) — so `live_refusals` cannot see it,
+#: the disjointness test never reaches it, and the only thing that has ever caught a figure
+#: in it is a ticket that happened to read the file. The count is a hand count of
+#: `file_saver`'s arms against `CHOICES` above, it will go stale again the day `Jpeg...` or
+#: `Gif...` lands, and saying so is cheaper than pretending it has an oracle.
 NOT_TRANSCRIBED_SENTENCE = (
-    "an ImageIO encoder and two absences beside it, which the static StackWriter's "
+    "an ImageIO encoder and one absence beside it, which the static StackWriter's "
     "write loop reaches through IJ.saveAs once per slice (StackWriter.java:178) -- the "
     f"Format: choice offers ten ({', '.join(CHOICES)}), ij1/ij.py builds the dispatcher and "
-    "ij1/file_saver.py builds six of the ten arms, so six formats write and four refuse: "
-    "JPEG and PNG each reach javax.imageio one statement past the flatten #526 built, GIF "
-    "takes ij1's own AnimatedGifEncoder2 on the stack arm both specimens drive, and ZIP "
-    "wants the java.util.zip container FileSaver.saveAsZip puts around a whole TIFF -- "
-    "three names over four arms since #526, where #517 left all three of the first group "
-    "on one, so this sentence spells the one TWO of the four stop at. No "
-    "committed cell reaches any of them: the "
+    "ij1/file_saver.py builds eight of the ten arms, so eight formats write and two refuse: "
+    "JPEG reaches javax.imageio one statement past the flatten #526 built and GIF "
+    "takes ij1's own AnimatedGifEncoder2 on the stack arm both specimens drive -- "
+    "two names over two arms since #572, where #517 left all three of the first group "
+    "on one, so this sentence spells the one just ONE of the two stops at. No "
+    "committed cell reaches either of them: the "
     "reference's folder does not exist, so :80's IJ.error returns three statements earlier")
 
 

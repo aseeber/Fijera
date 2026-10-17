@@ -1280,7 +1280,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # Read with the entry above, the pair now bounds the ratio from both sides on
     # consecutive landings: a 1,244-line class finished in place moved the numerator and
     # not the denominator, and three new files moved the denominator and not the numerator.
-    assert (recorder_hits, total) == (71, 281)
+    #
+    # **(71, 281) -> (71, 283) with [#572](https://github.com/aseeber/PyFiji/issues/572)**, the
+    # entry above repeated with a different cause, which is what turns one reading into a rule.
+    # Both new files are writers — `ij1/png_writer.py` and `ij1/png_image_writer.py` — and
+    # **neither names the recorder, because ij1's `PNG_Writer` does not either.** `grep -n
+    # Recorder` over `PNG_Writer.java` returns nothing: the row records through
+    # `ij.plugin.filter.Writer`'s own dispatch and the format writers are below that level. So
+    # the ratio falls, and what it is measuring when it falls is a **JDK stand-in** joining the
+    # denominator — `png_image_writer.py` is not ij1's code at all and could not name an ij1
+    # class if it wanted to, which is the second time this census has counted a file of that
+    # kind (`zip_output_stream.py` was the first) and the first time two arrived at once.
+    assert (recorder_hits, total) == (71, 283)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

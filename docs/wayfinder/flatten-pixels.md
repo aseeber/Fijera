@@ -179,6 +179,15 @@ name, because the two statements are one JDK subsystem.
 
 So the vocabulary goes one out and two in: `MECHANISM_NAMES` 34 → 35, and the queue 77 → 76.
 
+> **LATER ([#572](https://github.com/aseeber/PyFiji/issues/572)): `PNG...` runs, `Jpeg...`
+> does not, and the collision outlived the landing.** The row above the pair is still right
+> about where they stop and about it being one subsystem. What it could not say is that one
+> subsystem is not one difficulty: PNG's encoder has four free choices and all four fell to a
+> single `jjs` round over 115 designed cases, where JPEG's is a DCT and a quantisation table
+> and `:62-76`'s `ImageWriteParam` carries a **lossy** quality PNG has no counterpart for. So
+> the third row of the table above now reads **runs**, the fourth is unchanged, and
+> `an ImageIO encoder` keeps one label. `save-as-writers.md` §7 is the account.
+
 ### Why `Java2D's antialiased coverage` is not a second spelling of `java.awt.Graphics2D's own rasterisation`
 
 The tree already held a mechanism named for Java2D ([#335](https://github.com/aseeber/PyFiji/issues/335)),

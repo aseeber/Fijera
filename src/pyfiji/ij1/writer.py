@@ -212,10 +212,21 @@ DIALOG_ARMS = {
 #: six specimens, and the container around it is four records whose every field is now graded
 #: against archives Fiji's own JVM wrote (`writer-reference.tsv`'s `bytes` group). The other
 #: three stay, and the same measurement is why — see `MENU_GAPS` below.
+#:
+#: **`png` left at [#572](https://github.com/aseeber/PyFiji/issues/572), and the collision
+#: `jpeg` was half of has turned out to be the shallower claim of the two.** `an ImageIO
+#: encoder` was one name for two rows because both stop in `javax.imageio` — true, and what
+#: the landing shows is that the subsystem is not where the work is. PNG's encoder is a few
+#: hundred lines of `com.sun.imageio.plugins.png` whose every free choice was measurable in
+#: one `jjs` round over 115 designed cases; JPEG's is a DCT, a quantisation table and a
+#: Huffman coder, and `JpegWriter.java:62-76` additionally spends `FileSaver.getJpegQuality()`
+#: on an `ImageWriteParam`, which is a *lossy* parameter and so a seventh free choice the PNG
+#: arm does not have. **So `jpeg` keeps the name and is not thereby one ticket away**: the two
+#: rows shared a package and never shared a difficulty, and this table could not say so while
+#: the name was all either row had.
 PATH_ARMS = {
     "gif": ("ij.plugin.GifWriter", ":359-363"),
     "jpeg": ("an ImageIO encoder", ":388-393"),
-    "png": ("an ImageIO encoder", ":446-450"),
 }
 
 #: The six arguments [#494](https://github.com/aseeber/PyFiji/issues/494) built, with the
@@ -227,6 +238,12 @@ PATH_ARMS = {
 #: the first whose named module is not the thing that encodes the pixels: `zip`'s payload is
 #: `ij.io.TiffEncoder`, which `tiff` has used since #89, and what it was missing was the
 #: stream between that encoder and the file.
+#: **Eight since [#572](https://github.com/aseeber/PyFiji/issues/572)**, and `png` is named
+#: for `ij1/png_writer.py` — the ij1 class — rather than for `ij1/png_image_writer.py`, the
+#: JDK stand-in under it, because this table's question is *which module holds the class the
+#: arm calls* and `FileSaver.saveAsPng:447` calls `ij.plugin.PNG_Writer`. `zip` is the
+#: precedent in the other direction and the pair now bounds the rule: there the arm calls
+#: nothing of ij1's that was missing and the named module **is** the JDK stand-in.
 BUILT_ARMS = {
     "raw": "pyfiji.ij1.image_writer",
     "lut": "pyfiji.ij1.image_writer",
@@ -235,14 +252,17 @@ BUILT_ARMS = {
     "pgm": "pyfiji.ij1.pnm_writer",
     "fits": "pyfiji.ij1.fits_writer",
     "zip": "pyfiji.ij1.zip_output_stream",
+    "png": "pyfiji.ij1.png_writer",
 }
 
 #: `argument -> the mechanism that arm stops on`, one sentence per arm, derived so that the
 #: rows and the sentences cannot drift — `batch_processor.MENU_GAPS`' arrangement with the
 #: table one level further out. **Ten of each until
-#: [#494](https://github.com/aseeber/PyFiji/issues/494); four of each since**, and derived
-#: from `PATH_ARMS` for exactly that reason: six arms left that table and took their
-#: sentences with them without anybody deleting one.
+#: [#494](https://github.com/aseeber/PyFiji/issues/494), four of each from there, three since
+#: [#546](https://github.com/aseeber/PyFiji/issues/546) and two since
+#: [#572](https://github.com/aseeber/PyFiji/issues/572)**, and derived from `PATH_ARMS` for
+#: exactly that reason: eight arms have left that table and taken their sentences with them
+#: without anybody deleting one.
 #:
 #: **Phrased as the encoder and never as this class**, which is the rule
 #: `analyzer.NOT_TRANSCRIBED` states and which matters more here than usual: the class is

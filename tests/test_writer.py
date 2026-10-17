@@ -114,18 +114,26 @@ def test_the_bytes_group_has_no_pyfiji_side_for_exactly_the_arms_that_still_refu
     the set it is admitted for is asserted here against `writer.PATH_ARMS` — the table that
     says which formats are still waiting — and against `BUILT_ARMS` from the other side.
 
-    Today that is `gif`, `jpeg` and `png`, and the two arms with a PyFiji side are `tiff` and
-    `zip`. A format that stops refusing and keeps the sentinel is red here; so is one that
-    starts.
+    Today that is `gif` and `jpeg`, and the three arms with a PyFiji side are `tiff`, `zip`
+    and `png`. A format that stops refusing and keeps the sentinel is red here; so is one
+    that starts.
+
+    **`png` left at [#572](https://github.com/aseeber/PyFiji/issues/572)**, and this test is
+    where that shows as a *widening* rather than as a deletion: the group's 24 PNG cells had
+    been excused by the sentinel and are now compared against Fiji's own bytes, which takes
+    `--compare`'s exact-comparison count from 189 cells to 213. The sentence above predicted
+    exactly this failure — *"a format that stops refusing and keeps the sentinel is red
+    here"* — and it fired on the commit that made it true.
     """
     want = set(writer.PATH_ARMS) & set(survey.BYTE_ARGS)
-    assert want == {"gif", "jpeg", "png"}
+    assert want == {"gif", "jpeg"}
     got = {row["case"] for row in survey.read_reference()
            if row["group"] == "bytes"
            and survey.case_answers(row).get(row["field"]) == survey.NO_ENCODER}
     assert got == want
-    assert set(survey.BYTE_ARGS) - want == {"tiff", "zip"}
-    assert {"tiff"} | (set(writer.BUILT_ARMS) & set(survey.BYTE_ARGS)) == {"tiff", "zip"}
+    assert set(survey.BYTE_ARGS) - want == {"tiff", "zip", "png"}
+    assert {"tiff"} | (set(writer.BUILT_ARMS) & set(survey.BYTE_ARGS)) == {"tiff", "zip",
+                                                                           "png"}
 
 
 def test_the_reference_is_the_shape_its_finding_claims():
@@ -454,20 +462,22 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     function `report_mechanism_queue` grades every live refusal with.
 
     **Ten gaps and one row until [#494](https://github.com/aseeber/PyFiji/issues/494); four
-    and seven after it.** The two halves are asserted against `PATH_ARMS` and `BUILT_ARMS`
-    rather than against the numerals, so that an arm moving between those two tables and
-    forgetting one of these two dictionaries is red here. The numerals are kept as well,
-    because a *pair* of tables that moved together but wrongly — an arm dropped from both —
-    would satisfy the set equality and not the count.
+    and seven after it; three and eight after
+    [#546](https://github.com/aseeber/PyFiji/issues/546); two and nine after
+    [#572](https://github.com/aseeber/PyFiji/issues/572).** The two halves are asserted
+    against `PATH_ARMS` and `BUILT_ARMS` rather than against the numerals, so that an arm
+    moving between those two tables and forgetting one of these two dictionaries is red here.
+    The numerals are kept as well, because a *pair* of tables that moved together but wrongly
+    — an arm dropped from both — would satisfy the set equality and not the count.
     """
     assert len(writer.ARGUMENTS) == 11
-    assert len(writer.MENU_GAPS) == 3 and len(writer.MENU_ROWS) == 8
+    assert len(writer.MENU_GAPS) == 2 and len(writer.MENU_ROWS) == 9
     assert set(writer.MENU_GAPS) == {writer.LABELS[a] for a in writer.PATH_ARMS}
     assert set(writer.MENU_ROWS) == {writer.LABELS[a] for a in writer.BUILT_ARMS} | {
         writer.LABELS["tiff"]}
     assert set(writer.MENU_GAPS) | set(writer.MENU_ROWS) == set(writer.LABELS.values())
     assert not set(writer.MENU_GAPS) & set(writer.MENU_ROWS)
-    assert len(set(writer.MENU_GAPS.values())) == 3, "three distinct sentences"
+    assert len(set(writer.MENU_GAPS.values())) == 2, "two distinct sentences"
     named = set()
     for label, sentence in writer.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] is sentence
@@ -496,9 +506,26 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     # three-on-two and the *shape* — one mechanism answering two labels — did not. That is
     # what makes this an inequality rather than a pair of numerals: `len(named)` is the number
     # of things that would have to be paid, and it has never once been the number of rows.
-    assert len(named) == 2 < len(writer.MENU_GAPS)
-    assert (cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["png"]])
-            == cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["jpeg"]]))
+    #
+    # **And at [#572](https://github.com/aseeber/PyFiji/issues/572) the collision ENDS, by the
+    # one route the paragraph above did not consider.** Two rows on two names: the mapping is
+    # injective again, three tickets after #494's injectivity was struck as *"never the
+    # property worth pinning"*. It did not come back by the name being refined — `an ImageIO
+    # encoder` is spelled exactly as #526 spelled it — but by **one of its two labels being
+    # paid**, which is the first time anything here has left this table by running.
+    #
+    # So the strict inequality is retired rather than loosened, and what replaces it is the
+    # claim it was standing in for: `len(named)` is the number of things that would have to be
+    # paid, it is still never more than the number of rows, and the one remaining collision
+    # risk is named from the other side — `an ImageIO encoder` must still answer `Jpeg...` and
+    # must no longer answer anything else. A `<=` would have passed silently on the day the
+    # last gap left, and an `==` would read as though the two numbers were the same quantity.
+    assert len(named) == len(writer.MENU_GAPS) == 2
+    assert named == {"ij.plugin.GifWriter", "an ImageIO encoder"}
+    assert cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["jpeg"]]) == "an ImageIO encoder"
+    assert "png" not in writer.PATH_ARMS, (
+        "PNG... runs since #572; the encoder it was waiting on is ij1/png_image_writer.py "
+        "and a name back in this table would mean those bytes stopped being written")
     assert "zip" not in writer.PATH_ARMS, (
         "ZIP... runs since #546; a name back in this table would mean the container "
         "stopped being written, not that the queue grew")
@@ -536,7 +563,7 @@ def test_three_sentences_lead_with_the_encoder_and_the_eight_rows_have_none_at_a
         assert sentence.startswith(name), arg
         assert cs.mechanism_named(sentence) == name, arg
         assert " " in sentence
-    assert len(writer.PATH_ARMS) == 3
+    assert len(writer.PATH_ARMS) == 2
     assert not set(writer.PATH_ARMS) & set(writer.BUILT_ARMS)
     assert "tiff" not in writer.PATH_ARMS and "tiff" not in writer.BUILT_ARMS
 
@@ -563,10 +590,16 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_eight_of_them_run():
     """`command_survey`'s own view of the submenu, and the bucket every one of them is in.
 
     **One ran until [#494](https://github.com/aseeber/PyFiji/issues/494); seven did until
-    [#546](https://github.com/aseeber/PyFiji/issues/546); eight do now.**
-    `is_built` is asked of every one of the eight rather than of `Tiff...` alone, because
+    [#546](https://github.com/aseeber/PyFiji/issues/546); eight until
+    [#572](https://github.com/aseeber/PyFiji/issues/572); nine do now.**
+    `is_built` is asked of every one of the nine rather than of `Tiff...` alone, because
     that is the predicate the partition's `runs` bucket is computed from and it is the only
     thing here that could tell a registered label from a running one.
+
+    Nine of eleven, and the two that are left are `Gif...` and `Jpeg...` — which is the
+    submenu arriving at the shape #517 guessed for it backwards. That ticket called the four
+    survivors *"the four with a compression codec in the way"* and was wrong about three of
+    them; the two still standing are the two that really do have one.
     """
     rows = [r for r in cs.leaves()
             if r["path"].startswith("File > Save As >") and r["origin"] == "ij-1.54p.jar"]
@@ -575,7 +608,7 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_eight_of_them_run():
     assert len(ours) == 11
     assert {r["label"] for r in ours} == set(writer.LABELS.values())
     assert writer.MENU_COMMAND is writer.Writer
-    assert len(writer.BUILT_LABELS) == 8
+    assert len(writer.BUILT_LABELS) == 9
     assert set(writer.BUILT_LABELS) == set(writer.MENU_ROWS)
     for label in writer.BUILT_LABELS:
         factory, argument = executer.COMMANDS[label]

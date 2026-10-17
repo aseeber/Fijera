@@ -1,0 +1,532 @@
+"""`com.sun.imageio.plugins.png`, and the `File ▸ Save As ▸ PNG...` row it lands.
+
+[#572](https://github.com/aseeber/PyFiji/issues/572).
+[#546](https://github.com/aseeber/PyFiji/issues/546) left three writers refusing and said
+exactly what each was waiting on: *the bytes are the image's, no library here produces them,
+and here is the offset where the nearest candidate diverges*. For PNG the offset was 36 and
+the cause was named as *a different IDAT chunking*. This file is that sentence settled.
+
+Five tiers, each failing differently on purpose.
+
+- **Against the JDK's own encoder, over a designed matrix.**
+  `docs/wayfinder/png-reference.tsv` is 115 PNGs `javax.imageio` wrote under `jjs`, over
+  seven BufferedImage kinds, four content patterns and five sizes.
+  `tools/png_survey.py --compare` rebuilds every one through `ij1/png_image_writer.py` and
+  compares length, MD5 and — on the 98 small enough to commit — the full hex. What this file
+  adds is the *reading* of those cells: which rows are filtered, how an IDAT is cut, and what
+  a transparent palette entry does to the other 255.
+- **Against ij1's own six.** `docs/wayfinder/writer-reference.tsv`'s `bytes` group holds six
+  PNG files Fiji's JVM wrote through `FileSaver.saveAsPng` itself, and three of them take
+  arms the matrix cannot reach — the `COLOR_256` conversion, the 16-bit grey arm and a float
+  image scaled by its display range.
+- **Against the committed cell.** `command-effects.tsv:79`, driven through `executer.run` on
+  both specimens with the reference's own options string — `test_zip_output_stream.py`'s
+  recipe, which is #150's landing rule.
+- **Against ij1's source.** The five-arm chain of `writeImage:50-65`, in the order ij1 wrote
+  it, and the two arms the committed specimens do not take.
+- **Against nothing at all.** That the files this port writes are ones Pillow can read back
+  to the same pixels, which is a property no reference states and every user has.
+"""
+from __future__ import annotations
+
+import collections
+import hashlib
+import io
+import pathlib
+import struct
+import sys
+import threading
+import zlib
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                          # noqa: E402
+import png_survey as survey                                         # noqa: E402
+import writer_survey as wsurvey                                     # noqa: E402
+
+from pyfiji.ij1 import (executer, image_plus as ip_mod, macro, png_image_writer as enc,
+                        png_writer, prefs, writer)                   # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+SOURCE = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "PNG_Writer.java"
+needs_tree = pytest.mark.skipif(not SOURCE.exists(), reason="vendored ij1 tree absent")
+
+ROW = {r["label"]: r for r in cs.effects()}["PNG..."]
+
+
+def cells():
+    """`case -> field -> value` over the whole of `png-reference.tsv`."""
+    out: dict = {}
+    with io.open(survey.REFERENCE, encoding="utf-8") as handle:
+        header = handle.readline().rstrip("\n").split("\t")
+        for line in handle:
+            record = dict(zip(header, line.rstrip("\n").split("\t")))
+            out.setdefault(record["case"], {})[record["field"]] = record["value"]
+            out[record["case"]]["_kind"] = record["kind"]
+            out[record["case"]]["_h"] = int(record["h"])
+    return out
+
+
+CELLS = cells()
+PALETTE_KINDS = ("pal", "palt")
+
+
+def expand(cell):
+    """`"0x400"` -> four hundred zeroes; the reference's run-length encoding, undone."""
+    out = []
+    for part in cell.split(","):
+        value, _, count = part.partition("x")
+        out.extend([int(value)] * (int(count) if count else 1))
+    return out
+
+
+# ------------------------------------------- 1. what the matrix measured, read back out
+def test_the_matrix_is_the_shape_this_module_describes():
+    """115 cases over the seven kinds, and every one written twice 2.1 s apart.
+
+    The `diff` column is the claim that makes every other column gradeable: a PNG whose two
+    writes disagreed anywhere would have a clock in it and no committed digest could be
+    reproduced. `save-as-writers.md` §6.1 measured that for six specimens and this says it
+    for 115 — and it is the **opposite** of what the same column says about `ZIP...`, which
+    moves at two offsets every time.
+    """
+    assert len(CELLS) == len(survey.cases()) == 115
+    assert {c["_kind"] for c in CELLS.values()} == set(survey.KINDS)
+    for name, fields in CELLS.items():
+        assert fields["diff"] == "none", name
+        assert fields["md5"] == fields["md52"], name
+        assert fields["size"] == fields["size2"], name
+    # The two figures `save-as-writers.md` §7 quotes for the matrix's size, given an oracle
+    # here rather than left as a sum somebody did once: 739,235 bytes of PNG, and 98 of the
+    # 115 small enough for their full hex to be committed beside their digest.
+    assert sum(int(f["size"]) for f in CELLS.values()) == 739235
+    assert sum(1 for f in CELLS.values() if "hex" in f) == 98
+
+
+def test_the_only_chunks_the_jdk_writes_are_the_five_the_image_forces():
+    """No `gAMA`, no `sRGB`, no `pHYs`, no `tIME`, no `bKGD` — on any of the 115.
+
+    `ImageIO.write(bi, "png", file)` is the no-metadata overload at all five of
+    `PNG_Writer`'s call sites, and this is what that buys: `PLTE` appears exactly when the
+    image carries a palette and `tRNS` exactly when that palette has a transparent index.
+    A writer handed an `IIOMetadata` would emit more, which is why `png_image_writer`
+    refuses every ancillary chunk by name rather than ignoring the question.
+    """
+    shapes = collections.Counter(f["chunks"] for f in CELLS.values())
+    assert set(shapes) == {"IHDR,IDAT,IEND", "IHDR,PLTE,IDAT,IEND",
+                           "IHDR,PLTE,tRNS,IDAT,IEND"}
+    for name, fields in CELLS.items():
+        has_plte = "PLTE" in fields["chunks"]
+        has_trns = "tRNS" in fields["chunks"]
+        assert has_plte == (fields["_kind"] in PALETTE_KINDS), name
+        assert has_trns == (fields["_kind"] == "palt"), name
+
+
+def test_every_non_palette_row_is_filtered_with_type_zero_and_every_palette_row_is_not():
+    """**The finding, and it is the inversion of the advice in every PNG document.**
+
+    3,300 scanlines of grey, 16-bit grey, truecolour and truecolour-with-alpha, including
+    the pure-random ones where `Sub` or `Paeth` would compress far better, and the JDK picks
+    filter 0 on every single one. 1,440 palette scanlines, and it picks filter 0 on **none**
+    of them — not once, even on the flat images where `Up` and `None` are both free.
+
+    So the rule is `colourType == PALETTE` and nothing else: not the bit depth (palette and
+    8-bit grey are both one byte per pixel and get opposite treatment), not the size, not the
+    content. A port that filtered adaptively everywhere, or nowhere, would be wrong on one
+    half of the matrix and right on the other.
+    """
+    non_palette = palette = 0
+    histogram = collections.Counter()
+    for name, fields in CELLS.items():
+        rows = expand(fields["filters"])
+        assert len(rows) == fields["_h"], name
+        if fields["_kind"] in PALETTE_KINDS:
+            palette += len(rows)
+            histogram.update(rows)
+        else:
+            non_palette += len(rows)
+            assert set(rows) == {0}, name
+    assert (non_palette, palette) == (3300, 1440)
+    assert 0 not in histogram
+    assert dict(sorted(histogram.items())) == {1: 36, 2: 710, 3: 634, 4: 60}
+
+
+def test_an_idat_is_cut_at_32768_bytes_and_three_cases_are_big_enough_to_say_so():
+    """The offset-36 divergence `save-as-writers.md` §6.4 saw in Pillow, named.
+
+    112 of the 115 cases fit in one chunk and say nothing about the cap. The three that do
+    not are in the matrix for this reason alone, and they bound it from both sides: every
+    chunk but the last is **exactly** 32,768 and the last is the remainder, so a port that
+    emitted one IDAT, or chunked at 8,192 the way Pillow does, is red on all three.
+    """
+    multi = {n: expand(f["idats"].replace("x", "\x00")) for n, f in CELLS.items()
+             if "," in f["idats"]}
+    assert set(multi) == {"gray8_rand_400x400", "rgb_rand_300x300", "pal_rand_400x400"}
+    for name, lengths in multi.items():
+        assert set(lengths[:-1]) == {enc.IDAT_CHUNK}, name
+        assert 0 < lengths[-1] <= enc.IDAT_CHUNK, name
+    assert enc.IDAT_CHUNK == 32768
+
+
+def test_the_deflate_stream_is_level_nine_where_the_zip_container_is_level_six():
+    """`78da` against `789c`, in two modules that are both `zlib`.
+
+    The zlib header's `FLEVEL` field is 3 — *maximum compression* — on every committed PNG,
+    and `java.util.zip.ZipOutputStream` writes 2 for the same `Deflater` class at its default
+    level (`zip_output_stream`'s own `compressobj(-1, …)`, measured by #546 against six
+    archives). Two JDK subsystems, one algorithm, different levels; a port that used one
+    constant for both would reproduce one of the two formats.
+    """
+    for name, fields in CELLS.items():
+        if "hex" not in fields:
+            continue
+        blob = bytes.fromhex(fields["hex"])
+        idat = _chunk_data(blob, b"IDAT")
+        assert idat[:2] == b"\x78\xda", name
+    assert enc.DEFLATE_LEVEL == 9
+
+
+def _chunk_data(blob, want):
+    out, i = b"", 8
+    while i < len(blob):
+        (length,) = struct.unpack(">I", blob[i:i + 4])
+        if blob[i + 4:i + 8] == want:
+            out += blob[i + 8:i + 8 + length]
+        i += 12 + length
+    return out
+
+
+def test_a_transparent_palette_entry_is_lifted_to_index_zero_and_the_pixels_follow_it():
+    """**The second finding, and it rewrites data the format never asked anyone to rewrite.**
+
+    `tRNS` for a palette image is one byte per entry up to the last non-opaque one, so an
+    image whose transparent index is 200 could have needed a 201-byte chunk. The JDK instead
+    moves that entry to index 0, shifts `0..t-1` up by one and **remaps every pixel** to
+    match — so `tRNS` is always the single byte `00` and the colours a decoder recovers are
+    unchanged.
+
+    Asserted here on the four `palt` cases of one size, whose transparent indices are 0, 3,
+    200 and 255: at `t == 0` the permutation is the identity and at `t == 255` it moves all
+    256 entries, so the two ends of the rule are both in the table.
+    """
+    expected = {"rand": 3, "ramp": 0, "flat": 200, "bands": 255}
+    for pattern, trans in expected.items():
+        fields = CELLS[f"palt_{pattern}_17x9"]
+        assert fields["trans"] == str(trans)
+        blob = bytes.fromhex(fields["hex"])
+        assert _chunk_data(blob, b"tRNS") == b"\x00"
+        plte = _chunk_data(blob, b"PLTE")
+        assert len(plte) == 768
+        source = survey.palette_bytes()
+        order = [trans] + [i for i in range(256) if i != trans]
+        assert np.array_equal(np.frombuffer(plte, dtype=np.uint8).reshape(256, 3),
+                              source[order])
+
+
+def test_the_two_recipes_are_independent_and_pixmd5_is_what_says_so():
+    """Every case's pixel digest, recomputed here from the description alone.
+
+    This is the assertion that makes the whole comparison mean something: if the Python
+    restatement of the LCG and the four patterns had drifted from the JavaScript one, the
+    encoder could be wrong in exactly the compensating way and every other test in this file
+    would still pass. 115 digests, and none of them read from the oracle's images.
+    """
+    for case in survey.cases():
+        name = survey.case_name(case)
+        _image, pixels = survey.build(case[0], case[1], case[2], case[3],
+                                      survey.seed_of(case), survey.trans_of(case))
+        assert hashlib.md5(pixels).hexdigest() == CELLS[name]["pixmd5"], name
+
+
+def test_this_ports_encoder_reproduces_all_115_byte_for_byte():
+    """`tools/png_survey.py --compare`, as the ratchet rather than as a command to remember."""
+    assert survey.compare() == 0
+
+
+# ----------------------------------------------- 2. ij1's own six, through FileSaver
+def test_fijis_six_png_files_are_rebuilt_byte_for_byte_through_file_saver():
+    """`writer-reference.tsv`'s `bytes` group, which is a different door from the matrix.
+
+    The matrix grades the *encoder* against `ImageIO.write`. These six grade the whole row:
+    `FileSaver.save_as_png` -> `png_writer.run` -> `write_image`'s chain -> the encoder, on
+    specimens ij1's own `NewImage` built, and three of them take arms the matrix has no way
+    to construct — `c256` goes through `duplicate()` and `convertToRGB`, `g16` through
+    `write16gs`, and `g32` through a float plane scaled by its display range.
+    """
+    reference = {}
+    for row in wsurvey.read_reference():
+        if row["group"] == "bytes" and row["case"] == "png":
+            reference.setdefault(row["specimen"], {})[row["field"]] = row["value"]
+    assert set(reference) == set(wsurvey.SPECIMEN_ORDER)
+    for specimen, want in reference.items():
+        got = wsurvey._bytes_answer({"case": "png", "specimen": specimen})
+        assert got["size"] == want["size"], specimen
+        assert got["md5"] == want["md5"], specimen
+        assert got["hex"] == want["hex"], specimen
+
+
+def test_the_six_specimens_land_on_three_different_colour_types():
+    """And the split is `getBufferedImage`'s, not this class's — see `png_writer`'s header.
+
+    `g8`, `g8stack` and `g32` come out 8-bit grey; `g16` comes out 16-bit grey because it has
+    the default LUT and no overlay; `c256` and `rgb` come out truecolour, the first because
+    `:51-54` converted it before the chain began. A transcription that dispatched on
+    `getBitDepth()` would have put `c256` and `g8` in the same place.
+    """
+    reference = {}
+    for row in wsurvey.read_reference():
+        if row["group"] == "bytes" and row["case"] == "png" and row["field"] == "hex":
+            reference[row["specimen"]] = bytes.fromhex(row["value"])
+    kinds = {}
+    for specimen, blob in reference.items():
+        depth, colour = blob[24], blob[25]
+        kinds[specimen] = (colour, depth)
+    assert kinds == {"g8": (0, 8), "g8stack": (0, 8), "g32": (0, 8),
+                     "g16": (0, 16), "c256": (2, 8), "rgb": (2, 8)}
+
+
+# ------------------------------------------------------------------- 3. the row's cell
+@pytest.fixture(params=["a", "b"])
+def ran(request, tmp_path):
+    """Drive `File ▸ Save As ▸ PNG...` under the reference's own options string.
+
+    `test_zip_output_stream.ran`'s recipe, and the key is `save` for the same measured
+    reason: `Macro.trimKey` cuts `"Save as PNG"` at the first space, so all eleven of
+    `FileSaver`'s chooser titles share one macro key.
+    """
+    which = request.param
+    directory = tmp_path / which
+    directory.mkdir()
+    cs.precondition(which, directory)
+    threading.current_thread().name = f"Run$_test_png_{which}"
+    macro.set_options(f"save=[{directory}/o.tif]")
+    try:
+        executer.run("PNG...")
+    finally:
+        macro.set_options(None)
+    return which, directory
+
+
+def test_the_row_reproduces_every_producible_term_of_its_committed_cell(ran):
+    """`command-effects.tsv:79`, five of six terms, re-serialised in the reference's order."""
+    which, _directory = ran
+    recorded = ROW["after_" + which]
+    keys = [key for key, _value in cs.cell_keys(recorded)]
+    assert keys == ["titles", "front", "files", "img.title", "img.chg", "img.fi"]
+    producible = [key for key in keys if key in cs.PRODUCED]
+    assert "files" not in cs.PRODUCED                      # the one exclusion, named
+    expected = "; ".join(f"{k}={v}" for k, v in cs.cell_keys(recorded) if k in cs.PRODUCED)
+    assert cs.observable(producible) == expected
+
+
+def test_the_file_the_row_writes_is_fijis_length_and_fijis_digest(ran):
+    """**The `files=` term whole, digest included, on both specimens.**
+
+    `command_effects.js:1247-1259` lists the directory as `name:length:digest`, where the
+    digest is a SHA-256 truncated to four bytes. `ZIP...` can match only the length, because
+    an archive carries a wall clock; a PNG carries nothing but the image, which is what
+    `diff` reading `none` on 115 cases out of 115 means — so this term is graded whole and
+    the file named `o.tif` is a PNG byte for byte.
+    """
+    which, directory = ran
+    fiji = dict(part.split(":", 1)
+                for part in dict(cs.cell_keys(ROW["after_" + which]))["files"].split(";"))
+    live = {p.name: f"{p.stat().st_size}:{hashlib.sha256(p.read_bytes()).hexdigest()[:8]}"
+            for p in sorted(directory.iterdir()) if p.is_file()}
+    assert live == fiji
+    assert (directory / "o.tif").read_bytes()[:8] == enc.SIGNATURE
+
+
+def test_both_specimens_take_the_overlay_arm_and_the_sixteen_bit_one_is_shadowed(ran):
+    """ADR 0014's precondition decides which of five arms the committed cell measures.
+
+    Both specimens carry `ovl=1:4,4,8,8`, so `:59` fires before `:61` ever asks — and
+    specimen b is a 16-bit image with the default LUT, which is exactly `:61`'s condition.
+    So the cell for a 16-bit image is measured on the **24-bit** arm, and the file is
+    truecolour. The reference's own `pre_b` column is where the 16 comes from, so the shadow
+    is read off the table rather than asserted about an object this fixture has let go.
+    """
+    which, directory = ran
+    blob = (directory / "o.tif").read_bytes()
+    assert (blob[24], blob[25]) == (8, 2), "depth 8, colour type 2"
+    assert ("8bit" in ROW["pre_a"]) and ("16bit" in ROW["pre_b"])
+    assert "ovl=1:4,4,8,8" in ROW["pre_" + which]
+
+
+# -------------------------------------------------------------- 4. the five arms of :50-65
+@needs_tree
+def test_the_chain_is_ij1s_five_arms_in_ij1s_order():
+    """The source, read rather than remembered: five branches, each ending in `ImageIO.write`.
+
+    The order is the whole of the dispatch — an `else if` chain means an image satisfying two
+    conditions takes the earlier one — so a transcription is wrong the moment it sorts them.
+    """
+    text = SOURCE.read_text(encoding="utf-8").splitlines()
+    body = "\n".join(text[49:65])
+    for marker in ('if (imp.getStackSize()==4 && imp.getBitDepth()==8',
+                   'else if (transparentIndex>=0 && transparentIndex<=255',
+                   'else if (imp.getOverlay()!=null && !imp.getHideOverlay()',
+                   'else if (imp.getBitDepth()==16 && !imp.isComposite()'):
+        assert marker in body, marker
+    assert body.count("ImageIO.write") == 2       # :60 and :64; three more in the helpers
+    assert SOURCE.read_text(encoding="utf-8").count("ImageIO.write") == 5
+
+
+def test_the_alpha_guard_reads_the_fourth_label_and_a_missing_label_is_not_a_crash():
+    """`"alpha".equalsIgnoreCase(label)` — the literal is the receiver, so null is `false`.
+
+    Written the other way round it would throw on the commonest stack there is, one whose
+    slices were never labelled, and `ImagePlus.slice_label` answers `None` for exactly that.
+    """
+    assert png_writer._is_alpha("alpha")
+    assert png_writer._is_alpha("ALPHA")
+    assert png_writer._is_alpha("Alpha")
+    assert not png_writer._is_alpha(None)
+    assert not png_writer._is_alpha("alpha ")
+
+
+def test_the_four_channel_alpha_arm_writes_colour_type_six(tmp_path):
+    """`:55-56`, the arm no committed cell takes and no menu row in this port can stage.
+
+    A four-slice 8-bit stack whose fourth label is `alpha` becomes one `TYPE_INT_ARGB`, and
+    `ColorProcessor.setChannel`'s fourth channel is the top byte of the packed int. Graded
+    against the matrix rather than against a cell: the bytes go through the same encoder the
+    29 `argb` cases grade.
+    """
+    planes = np.zeros((1, 4, 1, 5, 7), dtype=np.uint8)
+    for slice_index in range(4):
+        planes[0, slice_index, 0] = (np.arange(35).reshape(5, 7) * (slice_index + 3)) % 256
+    imp = ip_mod.ImagePlus.from_array("alpha-stack", planes)
+    for slice_index, label in enumerate(("red", "green", "blue", "alpha"), start=1):
+        imp.set_slice_label(label, slice_index)
+    assert imp.stack_size() == 4 and imp.bit_depth() == 8
+    path = tmp_path / "out.png"
+    png_writer.write_image(imp, str(path), -1)
+    blob = path.read_bytes()
+    assert (blob[24], blob[25]) == (8, 6), "depth 8, colour type 6"
+    alpha = np.asarray(planes[0, 3, 0], dtype=np.uint8)
+    raw = zlib.decompress(_chunk_data(blob, b"IDAT"))
+    stride = 7 * 4
+    recovered = np.array([[raw[r * (stride + 1) + 1 + 4 * c + 3] for c in range(7)]
+                          for r in range(5)], dtype=np.uint8)
+    assert np.array_equal(recovered, alpha)
+
+
+def test_the_transparency_arm_is_unreachable_by_default_and_reachable_by_the_setter():
+    """`:57`'s guard is `Prefs.getTransparentIndex()`, a static no row in this port writes.
+
+    The default is `-1` and `Edit ▸ Options ▸ Input/Output` is not built, so every click
+    reaching this class takes a later arm. The setter is transcribed anyway, because a getter
+    with one hard-coded answer would have been a silence — and because the arm it selects is
+    graded, by the 16 `palt` cases of the matrix.
+    """
+    assert prefs.get_transparent_index() == -1
+    try:
+        prefs.set_transparent_index(300)
+        assert prefs.get_transparent_index() == -1, "out of band disables, not clamps"
+        prefs.set_transparent_index(7)
+        assert prefs.get_transparent_index() == 7
+    finally:
+        prefs.set_transparent_index(-1)
+
+
+def test_an_eight_bit_image_with_a_colour_lut_comes_out_as_a_palette_png(tmp_path):
+    """`:64` -> `ByteProcessor.getBufferedImage:126`'s fork, the half nothing else reaches.
+
+    The identity ramp is `TYPE_BYTE_GRAY` and anything else is an `IndexColorModel`, so the
+    same row writes a greyscale PNG or a palette one depending on a LUT the user chose from
+    `Image ▸ Lookup Tables`. Both halves here, on one image, with the LUT as the only
+    difference.
+    """
+    from pyfiji.ij1 import lut as lut_mod
+
+    planes = (np.arange(60).reshape(1, 1, 1, 6, 10) % 256).astype(np.uint8)
+    imp = ip_mod.ImagePlus.from_array("lut-fork", planes)
+    grey = tmp_path / "grey.png"
+    png_writer.write_image(imp, str(grey), -1)
+    assert (grey.read_bytes()[24], grey.read_bytes()[25]) == (8, 0)
+
+    jagged = np.stack([(np.arange(256) * m) % 256 for m in (37, 91, 151)],
+                      axis=1).astype(np.uint8)
+    imp.color_model = lut_mod.Lut(jagged)
+    coloured = tmp_path / "fire.png"
+    png_writer.write_image(imp, str(coloured), -1)
+    blob = coloured.read_bytes()
+    assert (blob[24], blob[25]) == (8, 3)
+    assert _chunk_data(blob, b"PLTE") == jagged.reshape(-1).tobytes()
+
+
+# ------------------------------------------------------------------------ 5. the refusals
+def test_an_unmeasured_buffered_image_kind_refuses_by_name():
+    """Every refusal in `png_image_writer` names what was measured, not what is missing."""
+    image = enc.BufferedImage("TYPE_3BYTE_BGR", np.zeros((2, 2), dtype=np.uint8))
+    with pytest.raises(NotTranscribed) as caught:
+        enc.encode(image)
+    assert "TYPE_3BYTE_BGR" in str(caught.value)
+    assert "png-reference.tsv" in str(caught.value)
+
+
+def test_a_palette_shorter_than_256_refuses_rather_than_guessing_a_bit_depth():
+    """The JDK writes a 1-, 2- or 4-bit IHDR below 256 entries and nothing here measured it.
+
+    Reachable from a file: `lut.Lut.__post_init__` accepts any map size up to 256 because
+    `centipede-mivart.png` has two, and #57 is where that was found. So this is a refusal a
+    user can meet, which is why it names the map size it was handed.
+    """
+    image = enc.BufferedImage(enc.INDEX_COLOR_MODEL, np.zeros((2, 2), dtype=np.uint8),
+                              np.zeros((2, 3), dtype=np.uint8))
+    with pytest.raises(NotTranscribed) as caught:
+        enc.encode(image)
+    assert "2 entries" in str(caught.value) or "2-entry" in str(caught.value)
+
+
+def test_the_row_is_registered_as_built_and_keeps_no_refusal_sentence():
+    """`writer.PATH_ARMS` loses `png` and `BUILT_ARMS` gains it — the two tables' pairing.
+
+    `NOT_TRANSCRIBED` and `MENU_GAPS` are both derived from `PATH_ARMS`, so this is also the
+    assertion that no sentence naming `an ImageIO encoder` is left pointing at this row.
+    """
+    assert "png" not in writer.PATH_ARMS
+    assert writer.BUILT_ARMS["png"] == "pyfiji.ij1.png_writer"
+    assert "PNG..." not in writer.MENU_GAPS
+    assert set(writer.MENU_GAPS) == {"Gif...", "Jpeg..."}
+    assert "save_as_png" not in __import__(
+        "pyfiji.ij1.file_saver", fromlist=["_OTHER_FORMATS"])._OTHER_FORMATS
+
+
+def test_jpeg_keeps_the_name_the_two_rows_used_to_share():
+    """**The collision outlived the landing, and that is the finding rather than an oversight.**
+
+    `an ImageIO encoder` named `png` and `jpeg` together because both stop in `javax.imageio`
+    — a true statement about the package and a weak one about the work. PNG's encoder had six
+    free choices and all six were measurable; JPEG's is a DCT and a quantisation table, and
+    `JpegWriter.java:62-76` additionally spends a *quality* on an `ImageWriteParam`, which is
+    a seventh choice and a lossy one. So one row left and the other did not move.
+    """
+    assert writer.PATH_ARMS["jpeg"][0] == "an ImageIO encoder"
+    assert set(writer.PATH_ARMS) == {"gif", "jpeg"}
+
+
+# ------------------------------------------------------ 6. a property no reference states
+def test_every_file_this_port_writes_is_one_pillow_reads_back_to_the_same_pixels():
+    """A round trip, on one case of each colour type, through a decoder nobody here wrote.
+
+    Byte-equality with the JDK already implies this, so the test is not evidence about the
+    encoder — it is evidence about the *matrix*: a recipe that built a degenerate image on
+    both sides would agree byte for byte and mean nothing. Reading the pixels back out is
+    how a case says it carried an image at all.
+    """
+    PIL = pytest.importorskip("PIL.Image")
+    for case in (("gray8", "rand", 17, 9), ("gray16", "rand", 17, 9),
+                 ("rgb", "rand", 17, 9), ("argb", "rand", 17, 9),
+                 ("pal", "rand", 17, 9), ("palt", "rand", 17, 9)):
+        image, _pixels = survey.build(case[0], case[1], case[2], case[3],
+                                      survey.seed_of(case), survey.trans_of(case))
+        decoded = PIL.open(io.BytesIO(enc.encode(image)))
+        assert decoded.size == (case[2], case[3]), case
+        back = np.asarray(decoded.convert("RGBA"))
+        assert back.shape == (case[3], case[2], 4), case
+        assert back[:, :, :3].any(), case

@@ -1203,6 +1203,19 @@ MECHANISM_NAMES = (
     # the collision is the point**: those two statements are the same JDK subsystem, so the
     # pair that shared a paint now shares an encoder, and the two writer classes #517 retired
     # do not come back.
+    #
+    # **`PNG...` left at [#572](https://github.com/aseeber/PyFiji/issues/572) and the
+    # collision survived it — which is the finding, not the leftover.** One label here where
+    # there were two, and the entry does **not** retire. What that landing measured is that
+    # *the same JDK subsystem* was a true statement about the package and a weak one about
+    # the work: PNG's encoder has four free choices and all four fell to one `jjs` round over
+    # 115 designed cases, where JPEG's is a DCT and a quantisation table and
+    # `JpegWriter.java:62-76` additionally spends `FileSaver.getJpegQuality()` on an
+    # `ImageWriteParam` — a **lossy** parameter PNG has no counterpart for. So this is the
+    # first entry in this table whose two labels were shown to be unequal *by one of them
+    # being paid*, and the bet #526 placed — that a collision marks a shared difficulty — is
+    # settled against the name while the name stays. Contrast `ij.plugin.frame.RoiManager`
+    # below, where both rows left on one landing and the bet was won.
     ("an ImageIO encoder", r"an ImageIO encoder"),
     # ~~`ij.plugin.frame.RoiManager`~~ IS RETIRED BY
     # [#537](https://github.com/aseeber/PyFiji/issues/537), **by being built**, and it is
