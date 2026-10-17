@@ -948,9 +948,13 @@ def bit(b: Bit) -> bool:
 #: A plain `public static boolean` with no load line, no save line and no bit in either
 #: options word, so it never reaches `IJ_Prefs.txt` in either direction and `Key`/`Bit`
 #: below would both be the wrong shape for it. The only writer in the whole of ij1 is the
-#: macro function `setOption("DisableUndo", state)` (`Functions.java:4731`), which PyFiji
-#: has no interpreter to run — so `False` is what every session ij1 itself starts with and
-#: what every session here has.
+#: macro function `setOption("DisableUndo", state)` (`Functions.java:4731`). ~~which PyFiji
+#: has no interpreter to run~~ — **PyFiji has had an interpreter since
+#: [#578](https://github.com/aseeber/PyFiji/issues/578)**, and the conclusion is unchanged
+#: for a narrower reason: `setOption` is a `PREDEFINED_FUNCTION`, and
+#: `functions.Functions.do_function` refuses that whole band by name. So `False` is still
+#: what every session ij1 itself starts with and what every session here has, and the
+#: thing standing between a macro and this field is one built-in rather than a language.
 #:
 #: Its one reader is `PlugInFilterRunner:108`, `Prefs.disableUndo || (flags&NO_UNDO)!=0`,
 #: where it decides whether a filter's image gets a snapshot for undo. With the left term
@@ -2579,6 +2583,32 @@ PRECISION = Key(
          "`ResultsTable.setPrecision` one call away clamps only above. PyFiji refuses "
          "that row on one absent widget, so the file's value stands for a whole "
          "session unless something calls `analyzer.set_precision`.",
+)
+
+MATH_MACRO = Key(
+    ".math.macro", "v=v+50*sin(d/10)",
+    load="ImageMath.java:27, a static field initialiser",
+    save="ImageMath.java:257, Prefs.set(MACRO_KEY, macro) — not Prefs.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_string,
+    note="`Process ▸ Math ▸ Macro...`'s expression, and **the one preference in this "
+         "registry a menu row writes on every successful click**. `ImageMath.MACRO_KEY` "
+         "is the four characters `math.macro`; the leading dot is `Prefs.get`'s and "
+         "`Prefs.set`'s own `if (key.indexOf('.')!=0) key = \".\"+key` (`Prefs.java:239`, "
+         "`:265`), so the name on disk and in `command-effects.tsv:315`'s "
+         "`prefs=(+.math.macro=v=v+50*sin(d/10))` carries it. `GROUP_NAMES` is the other "
+         "key spelled with the dot and for the same reason.\n"
+         "\n"
+         "**Not in `REGISTRY`**, which is `JPEG`'s reason: that tuple is the *startup*-read "
+         "set and `ij.plugin.filter.ImageMath` is loaded the first time somebody opens the "
+         "`Process ▸ Math` submenu. `image_math.default_macro()` defers the read for the "
+         "same reason `file_saver.get_jpeg_quality` does — and here the deferral is also "
+         "#89's hazard, because merely resolving the class in a reference run would have "
+         "touched `ijPrefs` before the run recorded it.\n"
+         "\n"
+         "The default is a **literal in ij1's source** and the measured one: "
+         "`tools/image_math_reference.js` recorded 0 preference keys before and after, so "
+         "`defaultMacro` came back as `Prefs.get`'s fallback rather than as a file value.",
 )
 
 JPEG = Key(

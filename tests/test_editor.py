@@ -911,7 +911,19 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # largest entry is now 12 to 9, inside a factor of 1.5. `tests/test_xy_coordinates.py`
     # recorded the end of the factor-of-two bound at #554; this is the first narrowing of
     # it caused by the **runner-up** rising rather than by the leader falling.
-    assert ranked["ij.macro.Interpreter"] == 9
+    # **9 -> 8 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, which built the
+    # interpreter's **core** and moved exactly one label off it. The entry it leaves is the
+    # same entry: eight labels, all of them wanting *built-ins* rather than more of the
+    # language — four run a macro file out of `ij.jar` through
+    # `Macro_Runner.runMacroFromIJJar`, two are `Process ▸ Batch`'s, one is the Macro
+    # Interpreter window and one is `Run...`.
+    #
+    # So the entry stops being *one* mechanism on this landing and the count cannot say so:
+    # the nine were held by a language that did not exist, and the eight are held by nine
+    # different members of a library that does. The paragraph above records the entry
+    # *gaining* labels on a landing that shrank the queue; this is the inverse reading,
+    # where it loses one and what remains stops being a single thing.
+    assert ranked["ij.macro.Interpreter"] == 8
 
 
 def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
@@ -1235,7 +1247,12 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `Plot XY Profile`; the first runs, the second re-points at `ij.gui.Plot` because the
     # constructor it stopped at now returns, and the name retires with **half its class
     # still absent** — the three line arms of `ProfilePlot`, which no row waits on.
-    assert len(live) == 47
+    # **47 -> 46 with [#578](https://github.com/aseeber/PyFiji/issues/578)**: one label ran
+    # and none moved, a one-and-none again, and the vocabulary is **flat at 25** because
+    # `ij.macro.Interpreter` keeps its other eight. That is the first time in this ledger
+    # that a label has left the single largest entry in the queue without the entry even
+    # changing rank: the name was ranked second with nine and is ranked second with eight.
+    assert len(live) == 46
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1572,7 +1589,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # two files* (an ADR forbidding the second half to the first) or *one class and something
     # that is not ij1*. The count is the same +1 either way, which is the pin being blind to
     # the thing that distinguishes eight landings from each other.
-    assert port_barrier.MODULES == 284
+    # **284 -> 295 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, which is
+    # the **largest arrival this pin has recorded** and the first where the arriving files
+    # are a *package* rather than a class: `ij/macro/` is six ij1 classes
+    # (`macro_constants`, `tokenizer`, `symbol`, `program`, `variable`, `interpreter`,
+    # `functions`, with `MacroException` and `ReturnException` sharing one file), plus two
+    # things that are not ij1 at all -- `java_stream_tokenizer` and `java_math` -- and one
+    # from `ij/gui/` (`multi_line_label`) that the row needed and the mechanism did not.
+    #
+    # So the eight entries above are each *one class, one or two files*, and this is eleven
+    # files for one **queue entry**. The pin counts files and the queue counts labels, and
+    # this landing is the widest those two readings have ever been apart.
+    assert port_barrier.MODULES == 295
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1748,7 +1776,19 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # and `plot.py` arrives with eight more named absences inside methods that otherwise run.
     # So a class that lands with its unbuilt arms **named** costs more `raise` sites than the
     # single door it replaced, and the pin answers a payment as an increase a third time.
-    assert port_barrier.REFUSING_DEFS == 309
+    # **309 -> 312 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, three defs
+    # against **384 named absences** -- the built-ins `ij.macro.Functions` has and this
+    # slice does not. They cost one `raise` site between them, because
+    # `functions._refuse(identifier, kind)` is a call that five dispatchers end in and each
+    # covers a whole id band.
+    #
+    # Read against the entry above it, the pair settles something those three readings were
+    # circling: #570 said *a class that lands with its unbuilt arms named costs more raise
+    # sites than the door it replaced*, and that is true of a class whose arms are named
+    # **where they are reached**. Route a band through one helper and four hundred absences
+    # cost one. **`REFUSING_DEFS` measures the spelling and not the debt**, and the only
+    # thing that makes it a ratchet is that the spelling is stable between landings.
+    assert port_barrier.REFUSING_DEFS == 312
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

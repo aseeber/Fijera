@@ -34,8 +34,9 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import (executer, gel_analyzer, macro, prefs,      # noqa: E402
-                        roi as roi_module, simple_commands, stack_inserter)
+from pyfiji.ij1 import (executer, gel_analyzer, generic_dialog,    # noqa: E402
+                        macro, prefs, roi as roi_module, simple_commands,
+                        stack_inserter)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
@@ -1161,7 +1162,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # alone. So the pair now bounds the claim rather than illustrating it — `files=` is
     # unanswerable because no serialiser can emit a file, and whether a *ticket* can answer it
     # anyway depends on whether the format's bytes depend on anything but the image.
-    assert len(unanswerable) == 109, "built rows with an unanswerable key in their cell"
+    #
+    # **109 -> 110 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, one arrival
+    # — `Process ▸ Math ▸ Macro...` — and its unanswerable key is **`prefs=`**, which is a
+    # third route onto this list and the first that is not a file. `ImageMath.java:257` is
+    # `Prefs.set(MACRO_KEY, macro)` on every successful click, and `command_survey.PRODUCED`
+    # has no serialiser for the preference table because ADR 0011 keeps PyFiji out of the
+    # file at all.
+    #
+    # So it arrives by the route the `label.format` paragraph above describes rather than
+    # by `ZIP...`'s, and it is **graded the same way**: `tests/test_macro_language.py`
+    # reads `prefs.get(prefs.MATH_MACRO)` directly and asserts the cell's own
+    # `(+.math.macro=v=v+50*sin(d/10))` term beside it. Two kinds of unanswerable key, both
+    # answered by hand, and the difference is only which table the serialiser lacks.
+    assert len(unanswerable) == 110, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1925,9 +1939,18 @@ def test_the_aspect_test_is_java_integer_division(staged):
     assert gel_analyzer.is_vertical is True, "31//16 == 1"
 
     imp.roi = roi_module.Roi(0, 0, 32, 16)
-    with pytest.raises(NotTranscribed) as raised:
-        executer.run("Select First Lane")
-    assert "MultiLineLabel" in str(raised.value), "32//16 == 2, so the confirmation is reached"
+    # A measurer, because [#578](https://github.com/aseeber/PyFiji/issues/578) built
+    # `ij.gui.MultiLineLabel` and the wall moved below the measurer gate — see the test
+    # below for the whole reading. What this one needs is only that the confirmation is
+    # *reached*, which the refusal's identity is evidence of either way.
+    previous = generic_dialog.measurer
+    generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    try:
+        with pytest.raises(NotTranscribed) as raised:
+            executer.run("Select First Lane")
+    finally:
+        generic_dialog.measurer = previous
+    assert "column-growth" in str(raised.value), "32//16 == 2, so the confirmation is reached"
 
 
 def test_the_horizontal_arm_refuses_one_statement_later_than_it_used_to(staged):
@@ -1937,9 +1960,20 @@ def test_the_horizontal_arm_refuses_one_statement_later_than_it_used_to(staged):
 
     That ticket needed `setOKLabel` for `Process ▸ Batch ▸ Convert...`'s *Convert* button, so
     `gel_analyzer.NOT_TRANSCRIBED["ok-label"]` became a false red and the five statements of
-    `:180-185` are transcribed. What stops the arm now is `:183`'s `showDialog`: the message
-    at `:181` has newlines, which makes it an `ij.gui.MultiLineLabel`, and no measured
-    reference dialog has one — `GenericDialog`'s own absence, raised by the widget.
+    `:180-185` are transcribed. ~~What stops the arm now is `:183`'s `showDialog`: the
+    message at `:181` has newlines, which makes it an `ij.gui.MultiLineLabel`, and no
+    measured reference dialog has one.~~
+
+    **A third wall, and the same arm**
+    ([#578](https://github.com/aseeber/PyFiji/issues/578)). `MultiLineLabel` is built, so
+    the message is sized and the dialog reaches `GridBagLayout`'s **column-growth pass** —
+    which was named in the same breath as the first wall at #167 and has never been
+    reached until now, because the label refused above the measurer gate and hid it.
+
+    So this arm has stopped at three different statements in three tickets without a
+    single one of them being about `GelAnalyzer`, and the entry worth keeping is what the
+    sequence shows about pricing: each wall was *visible* only once the one above it came
+    down. The first two were named together; the third was named with the second.
 
     **The sentence this class owned is gone and nothing replaced it**, which is
     `ij1/calibrator.py`'s arrangement: the widget raises, so there is no second spelling to
@@ -1953,10 +1987,22 @@ def test_the_horizontal_arm_refuses_one_statement_later_than_it_used_to(staged):
     """
     from pyfiji.ij1.window_manager import WindowManager
     WindowManager.current_image.roi = roi_module.Roi(0, 0, 64, 8)
-    with pytest.raises(NotTranscribed) as raised:
-        executer.run("Select First Lane")
+    # A measurer, because the wall moved **below** the measurer gate and a toolkit-free
+    # test now has to get past it to see the real one. Crude on purpose and the assertion
+    # says why: the dialog holds nothing but the message, so both its columns are 0 px and
+    # the refusal reads *where they give 0px* whatever the message measures — the second
+    # case below drives a measurer that returns 0 for everything and still refuses.
+    previous = generic_dialog.measurer
+    generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    try:
+        with pytest.raises(NotTranscribed) as raised:
+            executer.run("Select First Lane")
+    finally:
+        generic_dialog.measurer = previous
     message = str(raised.value)
-    assert "MultiLineLabel" in message
+    assert "column-growth" in message
+    assert "where they give 0px" in message
+    assert "MultiLineLabel" not in message, "built at #578"
     assert "setOKLabel" not in message, "built at #561"
     assert "ok-label" not in gel_analyzer.NOT_TRANSCRIBED
     assert "Select First Lane" in gel_analyzer.BUILT_LABELS

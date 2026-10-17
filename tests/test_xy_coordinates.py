@@ -15,7 +15,9 @@ Four tiers, failing differently on purpose.
   nothing while the same number spelled with a trailing zero changes the file.
 - **Against ij1's source** — the shape of the class, at the lines this module cites.
 - **Against the menu** — the row is registered at the props entry the module names, it
-  refuses at `ij.gui.MultiLineLabel` since #482 built the chooser it named before, and its
+  refuses at `GridBagLayout`'s column-growth pass since
+  [#578](https://github.com/aseeber/PyFiji/issues/578) built `ij.gui.MultiLineLabel` — the
+  second of the two absences `xy_coordinates`' docstring named together — and its
   selection door runs whole.
 
 **The mutation pass is here rather than in a probe.** `MUTANTS_WORTH` applies six
@@ -952,7 +954,11 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # deleted: the entry is still strictly the largest. What the pair of readings adds is
     # that the margin is a *two-sided* quantity, and eight landings of watching one side
     # made it look like one.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 9)
+    # **9 -> 8 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, which built
+    # `ij.macro.Interpreter`'s core and moved `Process > Math > Macro...` off it. The
+    # runner-up is still that name and the margin widened from three to four, on a landing
+    # that touched neither side of this comparison's subject.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 8)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():
@@ -1083,6 +1089,20 @@ def test_the_dialog_this_row_builds_is_refused_at_layout_and_not_at_add_message(
     `add_message` (#167), which is why the macro arm — the arm every case of the reference is
     driven on — runs the whole dialog and the *clicked* arm does not. Both halves asserted,
     because the placement is the finding.
+
+    **~~`MultiLineLabel`~~ is built since
+    [#578](https://github.com/aseeber/PyFiji/issues/578)**, so the clicked arm stops one
+    absence later and this test moved with it. The *placement* finding survives whole and
+    is the reason the move is small: the refusal is still in `layout` and not in
+    `add_message`, so the macro arm still runs the dialog and still returns above the
+    geometry. What changed is which sentence the geometry raises -- `GridBagLayout`'s
+    column-growth pass, which this dialog reaches because its message is wider than the
+    columns its other rows give.
+
+    That is the second absence `xy_coordinates`' own docstring named in the same breath as
+    the first (`:28-36`), and the pair is worth reading: one was a `Canvas` with an
+    eight-line `getPreferredSize` and the other is a layout algorithm, and naming them
+    together priced them as one thing.
     """
     from pyfiji.ij1 import generic_dialog
 
@@ -1093,8 +1113,67 @@ def test_the_dialog_this_row_builds_is_refused_at_layout_and_not_at_add_message(
         assert xy.read_dialog(imp) == (0.0, False, False, False), "the macro arm runs"
     finally:
         macro.set_options(None)
-    gd = generic_dialog.GenericDialog("Save XY Coordinates")
-    gd.add_message("two\nlines", None, xy.DARK_GRAY)
-    with pytest.raises(NotTranscribed) as caught:
-        gd.layout()
-    assert "MultiLineLabel" in str(caught.value)
+    # The **row's own dialog**, measured. Every advance below is a committed cell of
+    # `docs/wayfinder/awt-peer-metrics.tsv` -- the seven message lines and the three widget
+    # labels -- so this is where the full-image door stops on this install and not where a
+    # stand-in measurer puts it. The message needs 354 px and the two columns its other
+    # rows give are 239, which is the overflow.
+    generic_dialog.measurer = lambda: _xy_measure
+    try:
+        with pytest.raises(NotTranscribed) as caught:
+            xy.read_dialog(xcs.image(xcs.CASES["plain"]))
+    finally:
+        generic_dialog.measurer = None
+    assert "column-growth" in str(caught.value)
+    assert "MultiLineLabel" not in str(caught.value), "built at #578"
+
+    # And the message itself is **sized** now rather than refused, which is the half that
+    # moved. Seven lines by `FONT_METRICS_HEIGHTS[12]` plus the two 6 px margins.
+    from pyfiji.ij1 import multi_line_label
+
+    label = multi_line_label.MultiLineLabel(_XY_MESSAGE)
+    label.measure(generic_dialog.FONT_METRICS_HEIGHTS[12], _xy_measure)
+    assert label.num_lines == 7
+    assert label.get_preferred_size() == (322 + 12, 7 * 16 + 12)
+
+    # And `add_message` still stores it without complaint, which is #167's half.
+    plain = generic_dialog.GenericDialog("Save XY Coordinates")
+    cell = plain.add_message("two\nlines", None, xy.DARK_GRAY)
+    assert cell.text == "two\nlines"
+
+
+#: `XYCoordinates.java:49-55`'s message, as `read_dialog` builds it. Written out here so
+#: the measurer below can be a closed table: a string this test has not measured is a
+#: `KeyError` rather than a guess, which is `tests/test_generic_dialog.measure`'s rule.
+_XY_MESSAGE = (
+    "This plugin writes to a text file the XY coordinates and\n"
+    "pixel value of all non-background pixels. Backround\n"
+    "defaults to be the value of the pixel in the upper\n"
+    "left corner of the image.\n \n"
+    "If there is a selection, this dialog is skipped and the\n"
+    "coordinates and values of pixels in the selection are saved.\n")
+
+#: Every one of these is a `textAdvance` cell of `docs/wayfinder/awt-peer-metrics.tsv`,
+#: measured by `tools/awt_dialog_peers.js` on the same unshown `Frame` as the peer sweep.
+_XY_ADVANCES = {
+    "This plugin writes to a text file the XY coordinates and": 289,
+    "pixel value of all non-background pixels. Backround": 279,
+    "defaults to be the value of the pixel in the upper": 255,
+    "left corner of the image.": 128,
+    " ": 3,
+    "If there is a selection, this dialog is skipped and the": 280,
+    "coordinates and values of pixels in the selection are saved.": 322,
+    "Background value:": 101,
+    "Invert y coordinates off (0 at top of image)": 223,
+    "Suppress Log output": 115,
+    "0": 7,
+    "  OK  ": 36,
+    "Cancel": 40,
+}
+
+
+def _xy_measure(text, font=None):
+    """A closed table, so an unmeasured string fails rather than being invented."""
+    if text not in _XY_ADVANCES:
+        raise KeyError(f"no measured advance for {text!r}")
+    return _XY_ADVANCES[text]

@@ -285,8 +285,18 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # `Jpeg...` stops at a DCT under the same four words. So a name can be held here by a
     # label that never reaches the site at all — the entry is retired by its *labels* and the
     # set is keyed on its *defs*, and those two populations need not even intersect.
-    assert len(held) == 10, held
-    assert len({name for name, _c, _m in held}) == 8, held
+    # **10 -> 11 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, and the
+    # arrival is `('ij.macro.Interpreter', 'Interpreter', 'run')` — a name held here whose
+    # class this port now **transcribes**, which is the first of that kind. The entry
+    # survives on eight labels that each want a different `ij.macro.Functions` member, so
+    # the def the set is keyed on is built and the labels are not freed: the paragraph
+    # above says a name can be held by a label that never reaches the site, and this is
+    # the complement — a *site* that is reached and a name that stays.
+    assert len(held) == 11, held
+    # 8 -> 9 with the same arrival, and the pair of counts keeps saying what it is for:
+    # eleven `(name, class, method)` triples over nine distinct names, so two names hold
+    # two defs each and `ij.macro.Interpreter` holds one.
+    assert len({name for name, _c, _m in held}) == 9, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

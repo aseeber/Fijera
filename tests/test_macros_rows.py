@@ -1302,7 +1302,26 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # So the three causes are *a finished class*, *a foreign class* and *a class ij1 wrote
     # with no recorder in it*, and only the last of the three is evidence about ij1 rather
     # than about this port's shape.
-    assert (recorder_hits, total) == (71, 284)
+    #
+    # **(71, 284) -> (73, 295) with [#578](https://github.com/aseeber/PyFiji/issues/578)**,
+    # which ends a run of three and does so in the **largest** denominator move this ledger
+    # has: eleven modules for one queue label. Two of the eleven name the recorder and the
+    # pair is the point —
+    #
+    #   * `ij1/interpreter.py`, because `Interpreter.runMacro:191` ends
+    #     `Recorder.recordInMacros = false` and that entry point is a named absence. So the
+    #     name is here for the **fifth** reason this ledger records, *this is absent*, which
+    #     is the one `ij1/curve_fitter.py` introduced.
+    #   * `ij1/multi_line_label.py`, because `new MultiLineLabel(s, n)`'s only caller in the
+    #     1.54p tree is `ij.plugin.frame.Recorder` and the two-argument constructor is a
+    #     named absence for that reason. That is a **sixth**: the name is not in the class
+    #     being transcribed at all, it is in the *caller* a named absence had to cite to say
+    #     why the arm has no door.
+    #
+    # And nine of the eleven do not name it, which is the three causes above arriving in
+    # one commit: `ij/macro/`'s classes are a language, `java_stream_tokenizer` and
+    # `java_math` are not ij1's code, and `macro_constants` is a table of names.
+    assert (recorder_hits, total) == (73, 295)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1466,7 +1485,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     #
     # Which is why this pin and `ROW_EXPOSURE` disagree about the same file: that sweep
     # reads a marker block and finds nothing here, and this one reads the word.
-    assert interpreter_hits == 45
+    # **45 -> 53 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, and it is the
+    # **first entry in this ledger where the name is in the file because the file *is* the
+    # class.** Every one of the thirty-two entries above counts a mention: *this is
+    # absent*, *ij1 wrote this and commented out its only reader*, *the name is inside a
+    # predicate quoted to be taken apart*, *ij1's own batch test is the statement being
+    # transcribed*. Eight of this landing's eleven modules name `Interpreter` because they
+    # are `ij.macro.Interpreter` and the five classes it is made of.
+    #
+    # So the word search finally counts what its name suggests, once, after thirty-two
+    # landings of counting something else — and the instruction the four blind-spot entries
+    # built still stands, because the other forty-five mentions have not changed meaning.
+    # **Read both pins as *modules that mention the class*, never as *modules that use
+    # it*** — and note that for the first time a few of them do both.
+    assert interpreter_hits == 53
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1754,7 +1786,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `Interpreter` because the branch it transcribes mentions one. Four landings have now
     # moved the recorder half alone and one has moved the interpreter half alone, and the
     # asymmetry is the whole of what the inequality below is asserting.
-    assert (before, before_interp) == (61, 40)
+    # **(61, 40) -> (63, 48) with [#578](https://github.com/aseeber/PyFiji/issues/578)**,
+    # and it is the first landing to move **both** halves at once — four landings had moved
+    # the recorder alone and one the interpreter alone. Both move for the same eleven
+    # modules, so the asymmetry the inequality below asserts survives on a landing that
+    # tested it hardest: the gap widens from 21 to 15 in favour of the recorder... no, it
+    # **narrows**, by six, which is the only direction this pin has never gone before.
+    #
+    # That is the reading worth keeping. Every other landing adds files that mention the
+    # recorder because ij1's classes record, and the interpreter half crawls. A landing
+    # that builds `ij.macro` itself moves the interpreter half eight at a stroke, and the
+    # inequality survives only because 63 is still more than 48. The next one of these
+    # would end it.
+    assert (before, before_interp) == (63, 48)
     assert recorder_hits > interpreter_hits
 
 

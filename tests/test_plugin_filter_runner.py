@@ -793,7 +793,19 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # crossed this line because a class two levels below it in another language's runtime was
     # reproduced byte for byte. Eight readings, one sentence, and the caveat #571 added still
     # the only thing that has ever needed changing in it.
-    assert len(filters) == 100
+    #
+    # **100 -> 101 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, `Macro...`, a
+    # **ninth** consecutive entry of that shape and the first one whose cause the sentence
+    # above gets wrong in the other direction. The eight before it each say *the row was held
+    # out by something that is not about filtering*, and this one was held out by a whole
+    # **language** — `ij.macro.Tokenizer`, `Program`, `Interpreter` and sixteen of
+    # `Functions`' four hundred built-ins, about 2,000 lines under a row whose own `run(ip)`
+    # arm is two statements. So the positive statement still holds (`executer`'s tables moved
+    # and nothing about the `PlugInFilter` predicted it), and the thing the nine readings now
+    # say together is sharper: **the distance between a row being in this census and not is
+    # uncorrelated with the size of the class the census is about.** `ImageMath` is 516 lines
+    # and its last row cost four times that, in a package it does not live in.
+    assert len(filters) == 101
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545
@@ -1185,6 +1197,41 @@ def _provoked(imp, options, warning=True, statics=None):
     return finder, flags, asked
 
 
+#: A measurer for the two message-box arms below, and **the refusal it reaches does not
+#: depend on it** ([#578](https://github.com/aseeber/PyFiji/issues/578)).
+#:
+#: `IJ.showMessageWithCancel` builds a dialog holding one `addMessage` and nothing else,
+#: so every column is 0 px wide and the message spans two of them -- the refusal reads
+#: *"needs Npx where they give 0px"*, and only the `N` moves with the advances. Before
+#: #578 these arms never reached a measurer at all, because `layout` refused on the
+#: newline above the measurer gate; now `MultiLineLabel` is built and the gate is live, so
+#: a measurer has to exist for the *next* absence to be the one that fires.
+#:
+#: Crude on purpose, and the assertion says so by matching the 0 px rather than the N.
+def _crude_measure(text, font=None):
+    return 7 * len(text)
+
+
+def _with_a_measurer():
+    """`generic_dialog.measurer` installed and restored, as `ui/generic_dialog.install`
+    would. A context manager because both arms below need it and the autouse fixture in
+    `tests/test_generic_dialog.py` is in another file."""
+    import contextlib
+
+    from pyfiji.ij1 import generic_dialog
+
+    @contextlib.contextmanager
+    def _ctx():
+        previous = generic_dialog.measurer
+        generic_dialog.measurer = lambda: _crude_measure
+        try:
+            yield
+        finally:
+            generic_dialog.measurer = previous
+
+    return _ctx()
+
+
 def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
     """`docs/wayfinder/message-box.tsv` — ij1 1.54p asked, not read. All eleven rows.
 
@@ -1222,7 +1269,7 @@ def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
         "the control that says no window was displayed, and it is not the window *count*")
 
     # #194's five. The three `message label` rows first, because they are one claim.
-    from pyfiji.ij1 import generic_dialog, lut_applier, z_projector
+    from pyfiji.ij1 import generic_dialog, lut_applier, multi_line_label, z_projector
 
     messages = {"Find Maxima": maximum_finder.THRESHOLD_WARNING,
                 "ZProjection": z_projector.LUT_MESSAGE,
@@ -1237,13 +1284,29 @@ def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
         assert f"{message.count(chr(10))} newlines" in case["note"], title
         assert "isShowing" not in case["note"], "a label row measures no window"
 
-        # PyFiji's answer to `ij.gui.MultiLineLabel` is the refusal that names it. Above
-        # the measurer and out of `layout`, which is where #167 moved it.
+        # ~~PyFiji's answer to `ij.gui.MultiLineLabel` is the refusal that names it~~ --
+        # [#578](https://github.com/aseeber/PyFiji/issues/578) **built the class**, so the
+        # answer is now the component's own size and the three rows are answered rather
+        # than refused. `multi_line_label.split_lines` is ij1's `StringTokenizer`, which
+        # drops empty tokens, and that is the half a newline count cannot give: the
+        # reference's note says how many newlines the string has and this says how many
+        # *lines* the component makes of them.
+        lines = multi_line_label.split_lines(message)
+        label = multi_line_label.MultiLineLabel(message)
+        label.measure(generic_dialog.FONT_METRICS_HEIGHTS[12], _crude_measure)
+        assert label.num_lines == len(lines), title
+        assert label.get_preferred_size()[1] == len(lines) * 16 + 12, title
+
+        # And the **next** absence is what the dialog now stops on, which this arm asserts
+        # so that the three rows keep an end-to-end answer rather than only a unit one.
+        # The comment below has named it since #167; this is the first time anything has
+        # reached it.
         previous = generic_dialog.show_listener
         generic_dialog.show_listener = lambda gd: None
         try:
-            with pytest.raises(NotTranscribed, match="MultiLineLabel"):
-                IJ.show_message_with_cancel(title, message)
+            with _with_a_measurer():
+                with pytest.raises(NotTranscribed, match="column-growth"):
+                    IJ.show_message_with_cancel(title, message)
         finally:
             generic_dialog.show_listener = previous
 
@@ -1425,15 +1488,22 @@ def test_the_threshold_warning_is_a_generic_dialog_and_the_macro_arm_answers_it_
     finally:
         macro.set_options(None)
 
-    # A *window* needs two things `GenericDialog` still does not have, and neither of them
-    # is a message box: `MultiLineLabel` for the newline, and — once that is past —
+    # ~~A *window* needs two things `GenericDialog` still does not have~~ -- **one**, since
+    # [#578](https://github.com/aseeber/PyFiji/issues/578) built `MultiLineLabel`. The
+    # sentence named both in the right order and the second is now the live one:
     # `GridBagLayout`'s column-growth pass, which a dialog holding nothing but a message
-    # reaches. Both are named absences of the dialog, and this is the arm that says so.
+    # reaches because every column is 0 px wide and the message spans two of them.
+    #
+    # **The pair is worth reading as a pair.** Both were named in the same breath in #167
+    # and one of them was a `Canvas` with an eight-line `getPreferredSize` while the other
+    # is a layout algorithm; a refusal naming two absences prices them as one.
     previous = generic_dialog.show_listener
     generic_dialog.show_listener = lambda gd: None
     try:
-        with pytest.raises(NotTranscribed, match="MultiLineLabel"):
-            IJ.show_message_with_cancel("Find Maxima", maximum_finder.THRESHOLD_WARNING)
+        with _with_a_measurer():
+            with pytest.raises(NotTranscribed, match="column-growth"):
+                IJ.show_message_with_cancel("Find Maxima",
+                                            maximum_finder.THRESHOLD_WARNING)
     finally:
         generic_dialog.show_listener = previous
 

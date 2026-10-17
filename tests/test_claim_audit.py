@@ -1428,7 +1428,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # three it gained are `Histo` + `gram`, `ij.gui.` + `Histogram` + `Window` and
         # `HistogramPlot` + `.show`, every one of them a name that sentence now spells and
         # the tree now transcribes.
-        "Generic" + "Dialog", "Image" + "Math",
+        "Generic" + "Dialog",
+        # **`Image` + `Math` LEAVES and `Inter` + `preter` arrives twice, on one commit**
+        # ([#578](https://github.com/aseeber/PyFiji/issues/578)), which is this set's
+        # **first one-out-two-in** and the first time a departure and an arrival have had
+        # the *same* cause. `image_math.MENU_GAPS` emptied, so the one sentence that named
+        # this class is gone; the sentences that replaced it in the queue -- four
+        # `SimpleCommands` keys, `macro_runner` and `batch_processor` -- name
+        # `ij.macro.Interpreter`, which the tree now transcribes, and `curve_fitter`'s
+        # bare `Interpreter` comes with it.
+        #
+        # So the residue grew by paying a refusal. That is not a defect in the set, it is
+        # what the set is for: a row that now waits on a *member* of a class this port has
+        # is exactly the claim this tool cannot lift out of a sentence, and there are
+        # **nine** such members behind the eight labels left on that name.
+        "Inter" + "preter", "ij.macro." + "Interpreter", "ij.macro." + "Functions",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
         # **`Comm` + `ands` LEFT with
         # [#535](https://github.com/aseeber/PyFiji/issues/535)**, with `Chan` + `nels` below,

@@ -98,10 +98,20 @@ FLAGS = DOES_ALL | SUPPORTS_MASKING | KEEP_PREVIEW | PARALLELIZE_STACKS
 #: A default nothing measures is what this file declined to hold, and the fix was never a
 #: better reading of `:21-26` — it was giving the value a caller.
 #:
-#: The two that are still absent are the two whose arms still refuse. `defaultGammaValue`
-#: belongs to a row waiting on `GenericDialog.addSlider`; `defaultMacro` is not a literal at
-#: all, because its initialiser reads a preference — `MACRO_KEY` is the part of it that is a
-#: fact, and the module docstring says why merely resolving the class is a measurement hazard.
+#: **Both of the two that used to be absent have arrived, and the sentence that said so
+#: had been false for twenty-two tickets.** It gave `defaultGammaValue` to a row held up
+#: by a slider widget; #556 built the widget and the static came with it.
+#: `defaultMacro` is `default_macro()` since
+#: [#578](https://github.com/aseeber/PyFiji/issues/578) and is still not a literal, because
+#: its initialiser reads a preference — `MACRO_KEY` is the part of it that is a fact, and
+#: the module docstring says why merely resolving the class is a measurement hazard.
+#:
+#: **Nothing could see the first clause go stale, and the reason is this module's own
+#: `MENU_GAPS`.** `claim_audit` exempts a claim whose row is in `MECHANISM_GAPS`, and
+#: `Macro...` was in it — so every *"waits on"* sentence anywhere in this file was exempt
+#: for as long as any one row of the class refused. The sentence fell out on the commit
+#: that emptied the table, which is #571's rule (*a refusal is only audited once it stops
+#: refusing*) one level up: **a module is only audited once its last row stops refusing.**
 DEFAULT_MUL_VALUE = 1.25
 
 #: `:21` — `defaultAddValue`, shared by the `add`, `sub` and `set` arms through `addValue`
@@ -159,6 +169,51 @@ LAST_MIN_VALUE = DEFAULT_MIN_VALUE
 LAST_MAX_VALUE = DEFAULT_MAX_VALUE
 LAST_AND_VALUE = DEFAULT_AND_VALUE
 LAST_GAMMA_VALUE = DEFAULT_GAMMA_VALUE
+
+#: `lastMacro`, `:35` — the seventh and the one that was absent until
+#: [#578](https://github.com/aseeber/PyFiji/issues/578). `None` means *not yet read*, which
+#: is the deferral `default_macro` exists for; it is seeded on the first `show_dialog` and
+#: written back from `macro2` at `:473`.
+LAST_MACRO: str | None = None
+
+
+def default_macro() -> str:
+    """`defaultMacro`, `ImageMath.java:27` — **a static field initialiser that reads a
+    preference**, deferred to a function for the two reasons the module docstring gives.
+
+        private static String defaultMacro = Prefs.get(MACRO_KEY, "v=v+50*sin(d/10)");
+
+    Deferred and not a module-level constant: `file_saver.get_jpeg_quality` is the same
+    arrangement, and here the read is also #89's hazard in its sharpest form — merely
+    *importing* this module would touch `ijPrefs`, so a reference that resolved the class
+    before recording the preference state would have lost the measurement.
+
+    `prefs.MATH_MACRO` carries the key's leading dot, which is `Prefs.get`'s own and the
+    spelling `command-effects.tsv:315`'s `prefs=(+.math.macro=…)` uses.
+    """
+    from pyfiji.ij1 import prefs
+
+    return prefs.get(prefs.MATH_MACRO)
+
+
+#: `:235` — `int PCStart = 23`, the program-counter location the per-pixel re-entry starts
+#: at, hard-coded against the exact wrapper `apply_macro` builds below.
+#:
+#: **It is an index into a token stream and not a line number**, and the arithmetic is
+#: worth having in one place because nothing in ij1 checks it: `var v,x,y,z,w,h,d,a;` is
+#: seventeen tokens (the keyword, eight names, seven commas and the semicolon),
+#: `function dummy() {}` is six more, and 17+6 is 23. `docs/wayfinder/macro-reference.tsv`'s
+#: `tok` group has a `wrapper` case that is this exact source, so the 23 is graded against
+#: ij1's own `code[]` rather than counted here. Change a character of the wrapper and the
+#: row runs the wrong statement on every pixel after the first with no error at all.
+PC_START = 23
+
+#: `:246-247` — the wrapper, whose two halves do different jobs. The `var` line declares
+#: the eight bindings so `setVariable` has slots to write; `function dummy() {}` is there
+#: so that `pgm.hasVars && pgm.hasFunctions` is true at `Interpreter.java:90`, which is the
+#: only thing that makes the eight **globals** rather than locals — and only globals
+#: survive `run(PCStart)`'s `topOfStack = topOfGlobals`.
+MACRO_WRAPPER = "var v,x,y,z,w,h,d,a;\nfunction dummy() {}\n{macro};\n"
 
 #: `showDialog`'s two built arms, `:442-445` — `(title, prompt, digits)`.
 #:
@@ -272,11 +327,33 @@ NOT_TRANSCRIBED: dict[str, str] = {
     # still a widget away and `macro` is still a language away, where this one was never
     # anything but a sentence about where a field lives. Three different kinds of missing
     # became two, and the one that went was the one that was not really missing.
-    "macro":("ImageMath's macro arm (ImageMath.java:136-137) needs applyMacro "
-              "(ImageMath.java:230-397), which runs ij.macro.Interpreter over every pixel "
-              "with v, x, y, z, w, h, d and a bound per iteration — the macro language, "
-              "which PyFiji does not have"),
+    # **RETIRED ([#578](https://github.com/aseeber/PyFiji/issues/578)).** The sentence read:
+    #
+    #     ImageMath's macro arm (ImageMath.java:136-137) needs applyMacro
+    #     (ImageMath.java:230-397), which runs ij.macro.Interpreter over every pixel with
+    #     v, x, y, z, w, h, d and a bound per iteration -- the macro language, which
+    #     PyFiji does not have
+    #
+    # Every clause true, and the one worth keeping is the arithmetic the last one hid:
+    # *the macro language* priced this row at `ij/macro/`'s 11,587 lines, and what the row
+    # actually needs is `Tokenizer`, `Program`, the `Interpreter` core and **sixteen** of
+    # `Functions`' four hundred built-ins. The other 384 are refused by their own names in
+    # `functions.py`, one message each, so a macro that reaches one says which. A refusal
+    # that names a *package* prices the package; this one named a language.
+    #
+    # **And it was the last of the three.** `nan` went at #518 by reading a guard, `gamma`
+    # at #556 by building three arithmetics behind one widget, and this one by building a
+    # mechanism — so the three kinds of missing thing the module docstring named in #307
+    # are now gone in three different ways, and the one that cost most is the one whose
+    # sentence named a thing rather than a method.
 }
+
+#: `:416` — `getMacro`'s `addMessage`, the only multi-line one in this class and the
+#: only place the eight bindings are named to the user. The trailing newline is ij1's
+#: and is load-bearing for the layout: `GenericDialog.add_message` splits on the
+#: newline, so the string ends in an empty third line.
+MACRO_HELP = ("v=pixel value, x,y&z=pixel coordinates, w=image width,\n"
+              "h=image height, a=angle, d=distance from center\n")
 
 #: `IJ.error("Gamma must be between 0.05 and 5.0")` at `:101` and
 #: `IJ.showStatus("Gamma must be between 0.05 and 5.0")` at `:498` — **the same eight words
@@ -314,7 +391,7 @@ NAN_ERROR_MESSAGE = "Thresholded 32-bit float image required:"
 #: [#518](https://github.com/aseeber/PyFiji/issues/518)'s.
 BUILT: frozenset[str] = frozenset({
     "mul", "div", "add", "sub", "set", "and", "or", "xor", "min", "max", "gamma",
-    "log", "exp", "sqr", "sqrt", "abs", "reciprocal", "nan"})
+    "log", "exp", "sqr", "sqrt", "abs", "reciprocal", "nan", "macro"})
 
 #: `showDialog`'s numeric arms and which instance field each fills — `:436-461`. `add`,
 #: `sub` and `set` share `addValue`, which is ij1's own arrangement and not a simplification:
@@ -348,6 +425,85 @@ PLAIN_OPS: dict[str, int] = {
 }
 
 
+def _distance(dx: int, dy: int) -> float:
+    """`getD`, ImageMath.java:399-401 — `Math.sqrt(dx*dx + dy*dy)`.
+
+    **`dx` and `dy` are `int`s and the products are computed in `int`**, so the squares
+    wrap at 2^31 before the `double` widening. Unreachable for any image this port can
+    hold — it would take a half-width past 46,341 — and spelled as ij1 does so the next
+    reader does not have to re-derive that.
+    """
+    import math as _math
+
+    return _math.sqrt(float(dx * dx + dy * dy))
+
+
+def _angle(y: int, x: int) -> float:
+    """`getA`, ImageMath.java:403-407 — `atan2`, folded into 0..2π.
+
+        double angle = Math.atan2(y, x);
+        if (angle<0) angle += 2*Math.PI;
+
+    **The arguments are swapped relative to the call site's reading**: `:281` is
+    `getA((h-y-1)-h2, x-w2)`, so the *row* goes in first and the method's own parameters
+    are named `(y, x)`. The `h-y-1` is a flip, so the angle grows anticlockwise from the
+    image's bottom-left rather than clockwise from its top-left.
+    """
+    import math as _math
+
+    angle = _math.atan2(float(y), float(x))
+    if angle < 0:
+        angle += 2 * _math.pi
+    return angle
+
+
+def _clamp(value: float, upper: int) -> int:
+    """`(int)v` then `if (v2<0) v2=0; if (v2>upper) v2=upper;` — `:284-287`, `:365-368`.
+
+    The cast comes **first**, which is why this takes `java_math.cast_int` rather than
+    `int()`: a macro that leaves `v` at NaN writes 0, and one that leaves it at an
+    infinity writes the clamp's own end rather than raising.
+    """
+    from pyfiji.ij1.java_math import cast_int
+
+    v2 = cast_int(value)
+    if v2 < 0:
+        v2 = 0
+    if v2 > upper:
+        v2 = upper
+    return v2
+
+
+def _blank_like(pixels):
+    """The fresh output buffer `:271`, `:296`, `:352` and `:376` allocate for
+    `hasGetPixel` — a Java array, so every element is zero. See `apply_macro`."""
+    return np.zeros_like(pixels)
+
+
+def _rgb_pixel(interp, rgb: int, has_get_pixel: bool) -> int:
+    """`:305-328` — the 24-bit arm's inner body, which runs the macro **three times**.
+
+    Once per channel, each clamped to 0..255 on its own, and the alpha is forced to
+    `0xff000000` on the way out. The `hasGetPixel` arm is the exception and runs it
+    **once** over the whole packed int, so a macro that mentions `getPixel` sees an RGB
+    pixel as a single number in the millions where one that does not sees three bytes.
+    Same macro text, two meanings, decided by a word appearing anywhere in it.
+    """
+    from pyfiji.ij1.java_math import cast_int
+
+    if has_get_pixel:                                         # :307-310
+        interp.set_variable("v", float(rgb))
+        interp.run(PC_START)
+        return cast_int(interp.get_variable("v")) & 0xFFFFFFFF
+    channels = []
+    for shift in (16, 8, 0):                                  # :312-326, red, green, blue
+        interp.set_variable("v", float((rgb >> shift) & 0xFF))
+        interp.run(PC_START)
+        channels.append(_clamp(interp.get_variable("v"), 255))
+    red, green, blue = channels
+    return 0xFF000000 | (red << 16) | (green << 8) | blue     # :327
+
+
 class ImageMath:
     """`ij.plugin.filter.ImageMath` — `setup`, `run(ip)`'s `mul` and `div` arms, and the rest
     named.
@@ -374,15 +530,24 @@ class ImageMath:
         #: multiplies by 1.25 — which #95's reference measures rather than assumes, and the
         #: four beside it are #307's four `default` rows in the `arms` group.
         #:
-        #: `macro` is the one that is absent, because its arm is the module's last
-        #: `MENU_GAPS` entry — see `NOT_TRANSCRIBED`. `gammaValue` joined at
-        #: [#556](https://github.com/aseeber/PyFiji/issues/556).
+        #: `gammaValue` joined at [#556](https://github.com/aseeber/PyFiji/issues/556) and
+        #: `macro` at [#578](https://github.com/aseeber/PyFiji/issues/578), which was the
+        #: last of the six to arrive and is the only one whose default is not a literal —
+        #: `:43` is `private String macro = defaultMacro`, and `defaultMacro` is a
+        #: preference read. `default_macro()` is the deferral and says why.
         self.mul_value = DEFAULT_MUL_VALUE
         self.add_value = DEFAULT_ADD_VALUE                # :37
         self.min_value = DEFAULT_MIN_VALUE                # :39
         self.max_value = DEFAULT_MAX_VALUE                # :40
         self.and_value = DEFAULT_AND_VALUE                # :41
         self.gamma_value = DEFAULT_GAMMA_VALUE            # :42
+        self.macro = None                                 # :43, lazily `default_macro()`
+        #: `:17` — `macro2`, which is **not** `macro`: the listener writes the *entered*
+        #: text here and `applyMacro:221-222` copies it over `macro` only when the filter
+        #: actually runs. `None` until a dialog has been laid out, and `:221`'s
+        #: `if (macro2==null) return` is what makes a programmatic `run(ip)` with no dialog
+        #: a silent no-op rather than an error.
+        self.macro2 = None
         #: `:16` — `private double lower=-1.0, upper=-1.0`, and **the pair is a latch rather
         #: than a setting**: `setBackgroundToNaN` fills them from the image's threshold the
         #: first time it runs and `:179`'s `lower==-1.0 && upper==-1.0` is false ever after.
@@ -539,6 +704,8 @@ class ImageMath:
                 return image_processor.reset_min_and_max(out)                # :133
             self.canceled = True                                             # :135
             return plane
+        if arg == "macro":                                    # :136-137
+            return self._apply_macro(plane, roi)              # :137
         if arg in NOT_TRANSCRIBED:
             raise NotTranscribed(NOT_TRANSCRIBED[arg])
         # ij1's chain has no `else`: an unknown arg falls off the end of `run` and the
@@ -605,8 +772,7 @@ class ImageMath:
         IJ.error("Binary number required")                    # :73
         return None
 
-    @staticmethod
-    def _reset_unless_byte(plane):
+    def _reset_unless_byte(self, plane):
         """`if (!(ip instanceof ByteProcessor)) ip.resetMinAndMax()`, ImageMath.java:91-92.
 
         The `min` and `max` arms are the only two that touch the display range themselves,
@@ -621,6 +787,11 @@ class ImageMath:
         """
         if plane.image_type in (image_plus.GRAY8, image_plus.COLOR_256):
             return plane
+        # **And at the image too** — see `_reset_image_min_and_max`, which is why this is
+        # a method on the instance since #578 rather than the `staticmethod` it was. The
+        # `Plane` half is what `run`'s caller gets back; the image half is what
+        # `command-effects.tsv`'s `Min...` and `Max...` cells record.
+        self._reset_image_min_and_max()
         return image_processor.reset_min_and_max(plane)
 
     @staticmethod
@@ -767,6 +938,192 @@ class ImageMath:
         pixels[outside] = np.float32("nan")                   # :198
         return image_processor.reset_min_and_max(plane.like(pixels))      # :202
 
+    def _apply_macro(self, plane, roi):
+        """`applyMacro(ImageProcessor)`, ImageMath.java:220-228 — the **private** one.
+
+            if (macro2==null) return;
+            macro = macro2;
+            ip.setSliceNumber(pfr.getSliceNumber());
+            boolean showProgress = pfr.getSliceNumber()==1 && !Interpreter.isBatchMode();
+            applyMacro(ip, macro, showProgress);
+            if (pfr.getSliceNumber()==1) ip.resetMinAndMax();
+
+        Six statements and three of them are about *which slice this is*. `resetMinAndMax`
+        on slice 1 only is what `command-effects.tsv:315`'s `img.dmin`/`img.dmax` record —
+        specimen b goes from the specimen's 60000..65535 to slice 1's own 61000..62294 —
+        and it is the one arm of this class whose display-range effect is per-stack rather
+        than per-plane.
+
+        **`macro = macro2` is a write to the field the dialog seeded**, so a second pass
+        over a stack re-reads the same text; and the null test is what makes a
+        programmatic `run(plane)` with no dialog return the plane untouched.
+        """
+        from pyfiji.ij1.interpreter import Interpreter
+
+        if self.macro2 is None:                               # :221
+            return plane
+        self.macro = self.macro2                              # :222
+        slice_number = self.pfr.get_slice_number() if self.pfr is not None else 1
+        show_progress = slice_number == 1 and not Interpreter.is_batch_mode()   # :224
+        out = self.apply_macro(plane, self.macro, show_progress,
+                               roi=roi, slice_number=slice_number)              # :225
+        if slice_number == 1:                                 # :226
+            self._reset_image_min_and_max()                   # :227
+        return out
+
+    def _reset_image_min_and_max(self):
+        """`ip.resetMinAndMax()` where `ip` is the **image's** processor — the identity
+        ij1 has for free and ADR 0007 takes away.
+
+        `PlugInFilterRunner.processOneImage` hands a filter `imp.getProcessor()`, which in
+        ij1 is the `ImagePlus`'s own `ip` field, and `getDisplayRangeMin/Max`
+        (`ImagePlus.java:3126-3134`) read straight off it. So `ip.resetMinAndMax()` inside
+        a filter has already changed the image. Here a `Plane` is a value and the runner
+        writes only pixels back, so the reset has to be made at the image.
+
+        **Three committed cells need it and only one of them is this ticket's.**
+        `command-effects.tsv`'s `Min...`, `Max...` and `Macro...` each carry
+        `img.dmin=61000; img.dmax=62294` on specimen b and `img.thr=none` on both, and
+        before #578 this port answered the specimen's own 60000..65535 and left the
+        threshold standing. `_reset_unless_byte` had been computing the right numbers
+        since #307 and handing them to a `Plane` nobody read the range off.
+
+        **The threshold is why this cannot be the runner's job.** `resetMinAndMax` clears
+        it on three processors of four — `ShortProcessor:285` and `FloatProcessor` call
+        `resetThreshold()` and `ByteProcessor:476-478` goes through `setMinAndMax(0,255)`,
+        whose `:472` assigns `NO_THRESHOLD` — and on an 8-bit image that happens with the
+        range not moving at all. A runner comparing the returned plane's range against the
+        incoming one sees nothing to do and is wrong on specimen a; see
+        `plugin_filter_runner._write_back`, where the attempt is recorded.
+
+        `self.imp` is `setup`'s second argument. It is `None` for a direct `run(plane)`
+        with no `setup`, which the survey's own groups do, and then there is no image to
+        reset — ij1 cannot reach that state because its `ip` always belongs to something.
+        """
+        if self.imp is not None:
+            self.imp.reset_min_and_max()
+
+    @staticmethod
+    def apply_macro(plane, macro, show_progress, *, roi=None, slice_number=1):
+        """`applyMacro(ImageProcessor,String,boolean)`, ImageMath.java:230-397 — **public
+        and static**, and the only door into the macro language this port has.
+
+        One interpreter is built, run **once** over the whole wrapper to create the eight
+        globals, and then re-entered at `PC_START` for every pixel with `v` and up to four
+        more bindings rewritten in place. That is the shape worth holding on to: tokenizing
+        is done once and the per-pixel cost is a walk of about a dozen tokens.
+
+        `"v=" + macro` WHEN THERE IS NO `=` AT ALL (`:231-232`)
+        -------------------------------------------------------
+        So `sin(d/10)` is a legal entry and means `v=sin(d/10)`. The test is a bare
+        `contains("=")`, so `v==1` — a comparison — is *not* rewritten and is then a legal
+        expression statement that assigns nothing.
+
+        `hasX`, `hasA`, `hasD`, `hasGetPixel` (`:237-240`)
+        ---------------------------------------------------
+        Four `pgm.hasWord` calls against a **separately tokenized** copy of the user's text
+        (`:236`), not against the wrapper. Each one turns a per-pixel `setVariable` on, so
+        a macro that does not mention `x` costs three fewer stack writes per pixel. The
+        fourth does more than that — see below.
+
+        **`hasGetPixel` ZEROES EVERY PIXEL OUTSIDE THE SELECTION.** When the macro mentions
+        `getPixel`, `:271` allocates a *fresh* `pixels2` so that reads see the unmodified
+        image, the loops write only the roi rectangle into it, and `:290` copies the whole
+        `w*h` array back. Every pixel outside the roi is therefore the fresh array's zero.
+        That is ij1's behaviour on all four depth arms and it is transcribed rather than
+        tidied: a selection plus `getPixel` blanks the rest of the plane.
+
+        `z` IS THE SLICE INDEX MINUS ONE AND IS SET ONCE (`:260`)
+        ---------------------------------------------------------
+        `w`, `h` and `z` are bound before the loops and never again, so `z` is zero-based
+        where every other slice number in ij1 is one-based.
+
+        Returns a new `Plane`, where ij1 mutates `ip`'s array — `run`'s own contract, and
+        the reason the two output buffers below are explicit rather than aliased.
+        """
+        from pyfiji.ij1 import image_plus
+        from pyfiji.ij1 import prefs
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter
+        from pyfiji.ij1.tokenizer import Tokenizer
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if "=" not in macro:                                  # :231
+            macro = "v=" + macro                              # :232
+        temp = WindowManager.temp_current_image               # :233
+        # `:234` — `new ImagePlus("", ip)`, which is what `Functions.getImage` finds. It
+        # wraps the **unmodified** plane, which is only observable on the `hasGetPixel`
+        # arm, where it is the whole point.
+        source = image_plus.ImagePlus.from_array("", plane.pixels[None])
+        WindowManager.set_temp_current_image(source)
+        try:
+            pgm = Tokenizer().tokenize(macro)                 # :236
+            has_x = pgm.has_word("x")                         # :237
+            has_a = pgm.has_word("a")                         # :238
+            has_d = pgm.has_word("d")                         # :239
+            has_get_pixel = pgm.has_word("getPixel")          # :240
+            height, width = plane.pixels.shape[0], plane.pixels.shape[1]
+            w2 = width // 2                                   # :243, integer division
+            h2 = height // 2                                  # :244
+            code = MACRO_WRAPPER.replace("{macro}", macro)    # :245-248
+            interp = Interpreter()
+            interp.run_with_argument(code, None)              # :251
+            if interp.was_error():                            # :253
+                return plane                                  # :255
+            prefs.set(prefs.MATH_MACRO, macro)                # :257
+            interp.set_variable("w", float(width))            # :258
+            interp.set_variable("h", float(height))           # :259
+            interp.set_variable("z", float(slice_number - 1))  # :260
+            x0, y0, rw, rh = image_processor.set_roi(plane, roi)  # :262
+            inc = rh // 50                                    # :263
+            if inc < 1:                                       # :264
+                inc = 1
+            if image_processor.is_signed_16_bit(plane):       # :333
+                raise NotTranscribed(
+                    "ImageMath.applyMacro:333-347's signed-16-bit arm reads each pixel "
+                    "through ip.getPixelValue and writes it back through "
+                    "ip.putPixelValue, and PyFiji's image_processor has no "
+                    "put_pixel_value — the calibrated inverse of pixel_values. The other "
+                    "three arms (8-bit, 16-bit unsigned, RGB and 32-bit float) are built")
+            pixels1 = plane.pixels
+            fresh = _blank_like(pixels1) if has_get_pixel else pixels1.copy()
+            bit_depth = plane.bit_depth
+            for y in range(y0, y0 + rh):
+                if show_progress and y % inc == 0:            # :273-274
+                    IJ.show_progress_index(y - y0, rh)
+                interp.set_variable("y", float(y))            # :275
+                for x in range(x0, x0 + rw):
+                    if has_x:
+                        interp.set_variable("x", float(x))    # :280
+                    if has_a:
+                        interp.set_variable("a", _angle((height - y - 1) - h2, x - w2))
+                    if has_d:
+                        interp.set_variable("d", _distance(x - w2, y - h2))
+                    if bit_depth == 24:                       # :291-331
+                        fresh[y, x] = _rgb_pixel(interp, int(pixels1[y, x]),
+                                                 has_get_pixel)
+                        continue
+                    if bit_depth == 8:                        # :267-289
+                        v = float(int(pixels1[y, x]) & 255)   # :278
+                    elif bit_depth == 16:                     # :348-370
+                        v = float(int(pixels1[y, x]) & 65535)  # :359
+                    else:                                     # :372-392, 32-bit
+                        v = float(pixels1[y, x])              # :383
+                    interp.set_variable("v", v)
+                    interp.run(PC_START)
+                    out = interp.get_variable("v")
+                    if bit_depth == 8:
+                        fresh[y, x] = _clamp(out, 255)        # :284-287
+                    elif bit_depth == 16:
+                        fresh[y, x] = _clamp(out, 65535)      # :365-368
+                    else:
+                        fresh[y, x] = out                     # :389, a float cast
+            if show_progress:                                 # :394-395
+                IJ.show_progress(1.0)
+            return plane.like(fresh)
+        finally:
+            WindowManager.set_temp_current_image(temp)        # :396
+
     @staticmethod
     def _process(plane, op, value, roi):
         """One arm's `ImageProcessor` call, **through the processor's roi**.
@@ -843,6 +1200,42 @@ class ImageMath:
         self.gd.add_dialog_listener(self)                     # :173
         self.gd.show_dialog()                                 # :174
 
+    def _get_macro(self, macro, imp, pfr):
+        """`getMacro`, ImageMath.java:409-422 — **and the first two lines are a rewrite of
+        the caller's own options string.**
+
+            String options = Macro.getOptions();
+            if (options!=null && options.startsWith("v="))
+                Macro.setOptions("code="+options);
+
+        A macro recorded before the `code=` key existed reads
+        `run("Macro...", "v=v+50*sin(d/10)")`, with the expression as a bare value and no
+        key at all. Those two lines turn it into `code=v=v+50*sin(d/10)` so that
+        `getNextString` can find it — a **backwards-compatibility shim that mutates the
+        global options string** for the rest of the command, which no other
+        `Process ▸ Math` row does. The test is `startsWith("v=")` and nothing else, so an
+        old-style `x=...` macro is not rescued.
+
+        The field is 42 columns, the widest in this class (`getValue`'s is 12 and
+        `getBinaryValue`'s the default 8), and the message underneath is the only
+        multi-line `addMessage` in `ImageMath`.
+        """
+        from pyfiji.ij1 import gui, macro as macro_module
+        from pyfiji.ij1.ij import URL2
+
+        options = macro_module.get_options()                  # :410
+        if options is not None and options.startswith("v="):  # :411
+            macro_module.set_options("code=" + options)       # :412
+        self.gd = gui.new_non_blocking_dialog("Expression Evaluator", imp)   # :413
+        self.gd.add_string_field("Code:", macro, 42)          # :414
+        self.gd.set_insets(0, 40, 0)                          # :415
+        self.gd.add_message(MACRO_HELP)                       # :416
+        self.gd.set_insets(5, 40, 0)                          # :417
+        self.gd.add_preview_checkbox(pfr)                     # :418
+        self.gd.add_dialog_listener(self)                     # :419
+        self.gd.add_help(URL2 + "/docs/menus/process.html#math-macro")       # :420
+        self.gd.show_dialog()                                 # :421
+
     def _get_value(self, title, prompt, default_value, digits, imp, pfr):
         """`getValue`, ImageMath.java:146-157 — and **the digits argument is a flag**.
 
@@ -914,7 +1307,7 @@ class ImageMath:
         from pyfiji.ij1.ij import setup_dialog
 
         global LAST_ADD_VALUE, LAST_AND_VALUE, LAST_GAMMA_VALUE, LAST_MAX_VALUE
-        global LAST_MIN_VALUE, LAST_MUL_VALUE
+        global LAST_MACRO, LAST_MIN_VALUE, LAST_MUL_VALUE
 
         self.pfr = pfr                                        # :425
         interactive = macro.get_options() is None             # :426
@@ -929,7 +1322,19 @@ class ImageMath:
             self.max_value = LAST_MAX_VALUE                   # :431
             self.and_value = LAST_AND_VALUE                   # :432
             self.gamma_value = LAST_GAMMA_VALUE               # :433
-        if self.arg == "gamma":                               # :456-457
+            # `:434` — and the seventh is the one whose static starts out unread. `None`
+            # means *nobody has consulted the preference yet*, which is `default_macro`'s
+            # deferral; `lastMacro` is seeded from it the first time a dialog is laid out,
+            # exactly as ij1's `private static String lastMacro = defaultMacro` (`:35`)
+            # does at class-load time.
+            if LAST_MACRO is None:
+                LAST_MACRO = default_macro()
+            self.macro = LAST_MACRO                           # :434
+        if self.macro is None:
+            self.macro = default_macro()                      # :43
+        if self.arg == "macro":                               # :436-437
+            self._get_macro(self.macro, imp, pfr)             # :437
+        elif self.arg == "gamma":                             # :456-457
             # **Not in `DIALOGS`**, and that is the table's own contract rather than an
             # omission: `DIALOGS` is `getValue`'s `(title, prompt, digits)` and this arm
             # calls a different method with a different widget and no prompt at all. ij1
@@ -966,6 +1371,12 @@ class ImageMath:
             LAST_MAX_VALUE = self.max_value                   # :470
             LAST_AND_VALUE = self.and_value                   # :471
             LAST_GAMMA_VALUE = self.gamma_value               # :472
+            # **`:473` is `lastMacro = macro2` and not `lastMacro = macro`**, which is the
+            # one asymmetry in the write-back: every other `last*` takes the instance
+            # field, and this one takes the text the *listener* stored. So a cancelled
+            # dialog whose listener never fired writes `None` back over the remembered
+            # macro, and the next click opens with `defaultMacro` again.
+            LAST_MACRO = self.macro2                          # :473
         return setup_dialog(imp, FLAGS)                       # :475
 
     def _get_binary_value(self, title, prompt, default_value, imp, pfr):
@@ -1036,7 +1447,20 @@ class ImageMath:
         """
         from pyfiji.ij1.ij import IJ
 
-        if self.arg == "gamma":                               # :495-503
+        if self.arg == "macro":                               # :480-484
+            # **The preview box is cleared by the listener, not by the user.** `:482-483`
+            # is `if (previewing() && macro2!=null && !str.equals(macro2))
+            # gd.getPreviewCheckbox().setState(false)` — so editing the expression while a
+            # preview is up turns the preview *off*, and the guard's middle conjunct is
+            # what stops the very first keystroke (when `macro2` is still null) doing it.
+            # No other arm of this class touches the checkbox.
+            string = gd.get_next_string()                     # :481
+            if self.previewing() and self.macro2 is not None and string != self.macro2:
+                # `setState(false)` on a `java.awt.Checkbox`; this port's preview checkbox
+                # carries the flag as an attribute, which `is_preview_active` reads.
+                gd.get_preview_checkbox().state = False       # :483
+            self.macro2 = string                              # :484
+        elif self.arg == "gamma":                             # :495-503
             # **The one arm that can return false, and only while previewing.** A typed
             # 6 with the preview box clear falls through to `:505`, leaves `gammaValue` at
             # 6, and `run:98` is what refuses it — with a message box, because
@@ -1102,7 +1526,7 @@ class ImageMath:
 #: `Macro canceled`, raised by a `canceled` flag three other arms of this class set too.
 BUILT_LABELS = ("Add...", "Subtract...", "Multiply...", "Divide...", "AND...", "OR...",
                 "XOR...", "Min...", "Max...", "Gamma...", "Set...", "Log", "Exp", "Square",
-                "Square Root", "Abs", "Reciprocal", "NaN Background")
+                "Square Root", "Abs", "Reciprocal", "NaN Background", "Macro...")
 
 MENU_ROWS = {
     "Add...": "add",                          # IJ_Props.txt math01
@@ -1123,6 +1547,7 @@ MENU_ROWS = {
     "Abs": "abs",                             # math18
     "Reciprocal": "reciprocal",               # math16
     "NaN Background": "nan",                  # math17
+    "Macro...": "macro",                      # math19
 }
 
 #: The **one** row that stays in the backlog, naming the mechanism it waits on rather than
@@ -1155,8 +1580,10 @@ MENU_ROWS = {
 #: handed, and that processor is the image's. The sentence was a reading of one statement
 #: taken without the `if` above it, which is #502's rule arriving on a *refusal* that had
 #: stood since #307.
-MENU_GAPS = {
-    "Macro...": NOT_TRANSCRIBED["macro"],     # math19
-}
+#: **Empty since [#578](https://github.com/aseeber/PyFiji/issues/578)**, and kept as a
+#: declared empty dict rather than deleted: `executer._register_module` reads this name on
+#: every module it walks, and a module that drops it is indistinguishable from one that
+#: never had a gap. All nineteen `Process ▸ Math` rows run.
+MENU_GAPS: dict[str, str] = {}
 
 MENU_COMMAND = ImageMath

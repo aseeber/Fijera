@@ -227,7 +227,19 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     # mechanism cannot distinguish a row arriving for the first time from one arriving for
     # the third, which is why this assertion is kept beside the by-name one above rather
     # than instead of it.
-    assert counts["ij.macro.Interpreter"] == 9
+    # **9 -> 8 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, which built
+    # the interpreter's core and moved `Process > Math > Macro...` off this entry. The two
+    # rows the paragraph above is about — `Process > Batch`'s `Macro... ` and
+    # `Virtual Stack...` — are still here and are now the entry's *oldest* members by
+    # arrival, which is a thing the count cannot say either.
+    #
+    # And the eight that remain stopped being one mechanism on that landing, which is the
+    # sharper version of this entry's own caveat: four want
+    # `Macro_Runner.runMacroFromIJJar` plus a macro file's own built-ins, two are the batch
+    # rows, one is a text area that reports a keystroke and one is `Run...`. A count of
+    # labels per mechanism cannot distinguish nine rows waiting on one absent thing from
+    # eight waiting on nine different members of a present one.
+    assert counts["ij.macro.Interpreter"] == 8
     assert "GenericDialog.addTextAreas" not in counts, "retired by being built at #562"
     assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"

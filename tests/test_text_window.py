@@ -1468,7 +1468,43 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # not how much a landing builds: it is whether the **names** it builds under are already
     # in somebody else's pool. A commit can pay a mechanism and make four unrelated classes
     # read refusing; a commit can land 4,440 lines of Java and touch nothing it did not add.
-    assert census["refuses"] == 883, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **883 -> 1016 with [#578](https://github.com/aseeber/PyFiji/issues/578), and it is
+    # the largest move this column has ever recorded: 157 methods arrived, NONE left, and
+    # FORTY-THREE flipped.** Measured against a copy of `HEAD` materialised outside the
+    # repo with `git archive`, not inferred.
+    #
+    # Forty-two of the forty-three went `built -> refuses` and **not one of them is in a
+    # file this landing touched**: `GenericDialog`'s eleven `add_*` builders,
+    # `ImagePlus.short_title`, `DragAndDrop.repair_https`, eight filters'
+    # `dialog_item_changed`, four classes' `error`. Each gained **296 refusing functions
+    # behind it** where it had none, which is the whole tree.
+    #
+    # **The cause is #375's, at four times the scale, and it is this column's own
+    # sentence coming back.** That entry recorded `ij.text.TextPanel` as the first class
+    # whose ij1 method names are the commonest identifiers in Python — `append`, `clear`,
+    # `get_text` — and one bare `split` flipping 130 methods. `ij.macro.Interpreter` and
+    # `ij.macro.Functions` are the second and third, and worse: a language's runtime is
+    # nothing *but* ordinary verbs. `replace`, `append`, `run`, `log`, `error`, `push`,
+    # `measure`, `get_value`, `set_value` are all ij1's own names and all already in the
+    # `attr:loose` pool, so adding 157 methods under them made the pool transitively
+    # universal — `GenericDialog.add_checkbox` calls `replace` on a string, that `replace`
+    # now resolves by name to `Functions.replace`, and from there the interpreter reaches
+    # every refusal in `src/pyfiji`.
+    #
+    # **The cause was measured and the first guess was wrong**, which is why it is stated
+    # this precisely. `Interpreter.undefined:2026-2041` runs a one-token program as a menu
+    # command — `IJ.run(cmd)` over `Menus.getCommands()` — and that is a *real* edge from
+    # the language to every row in the port, so it looked like the universal one. Replacing
+    # it with a `raise` and re-measuring gave **43 flips again**, unchanged. One probe, one
+    # refuted hypothesis, and the actual answer is the duller and more general one.
+    #
+    # **Recorded rather than fixed**, which is #572's ruling applied a second time: the
+    # fix there would have been to rename `write`, and *shaping a transcription's names to
+    # an instrument's resolver is the wrong direction*. Every one of these names is ij1's.
+    # What the pair of entries now says together is sharper than either: this census is
+    # informative about a landing exactly until the landing's names are ordinary, and a
+    # **language** is the case where they always are.
+    assert census["refuses"] == 1016, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1479,7 +1515,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "802 at #546, 803 at #547, 805 at #556 "
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
-                                      "849 at #572 and 883 at #570")
+                                      "849 at #572, 883 at #570 and 1016 at #578")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1499,7 +1535,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `listener.image_opened(...)` is not *unresolved*, it is *resolved to every class that
     # has an `image_opened`*, which today is one. This column counts calls with **no**
     # candidate; a registry produces calls with too many, and those go to `refuses`.
-    assert census["unresolved"] == 5, "4 from #375 to #529, and #528 is the first move"
+    # **5 -> 4 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, and it is the
+    # first *fall* this figure has had. `LutLoader._invert_lut` went `unresolved ->
+    # refuses`: the walk met a dispatch it could not follow and now finds a refusal behind
+    # it instead, through the same by-name widening that flipped the other forty-two. So
+    # the two directions of that widening are both visible on one commit — forty-two
+    # methods lost a verdict they had earned, and one gained a definite answer where it
+    # had none, and neither is evidence about `LutLoader`.
+    assert census["unresolved"] == 4, (
+        "4 from #375 to #529, 5 at #528 — the first move — and 4 again at #578")
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair
@@ -1761,7 +1805,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `HistogramPlot.__init__` a third time. Three landings running, the class the ticket
     # built reads refusing at the door the ticket proved; the census grades methods and the
     # digest grades the row, and only one of the two is a verdict about the click.
-    assert census["built"] == 824, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **824 -> 849 with [#578](https://github.com/aseeber/PyFiji/issues/578)**: sixty-seven
+    # of the 157 arrivals read `built` and forty-two methods left this bucket for the
+    # by-name reason the `refuses` entry above measures, so the net is +25 on a commit that
+    # added 157 whole methods. A reader who took this figure alone would conclude the
+    # landing built a quarter of what it did.
+    assert census["built"] == 849, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2126,7 +2175,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # lines. A flat entry with **one** row leaves silently; a flat entry with two
         # leaves loudly, and the loudness is the asset learning that the name discriminates
         # now.
-    assert len(flat) == 6, "sealed still discriminates on 23 of the 29"
+        #
+        # **6 -> 7 with [#578](https://github.com/aseeber/PyFiji/issues/578), and it is
+        # `ij.gui.HistogramWindow` COMING BACK one landing later.** Its `sealed` went 1 ->
+        # 2 and `guarded` held at 2, so the two readings closed up again and the entry is
+        # flat for the second time.
+        #
+        # **Nothing about that name moved.** `Analyze > Histogram` still runs and
+        # `Distribution...` still does not; what changed is that `sealed` unsealed
+        # seventeen methods on *every* entry in the asset, because the macro interpreter's
+        # ordinary verb names widened the `attr:loose` pool — `tests/test_text_window.py`'s
+        # `refuses` entry has the measurement and the refuted hypothesis.
+        #
+        # So this set has now been moved in both directions by two different kinds of
+        # thing: #569 took a member out because a **row started running**, and this put
+        # one back because an **instrument's resolver got wider**. Only the first is
+        # evidence about the port. A reader of this number alone cannot tell them apart,
+        # which is the strongest argument in this ledger for why the asset is re-derived
+        # and diffed rather than described.
+    assert len(flat) == 7, "sealed still discriminates on 22 of the 29"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six
@@ -2193,7 +2260,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # bound — **every one of the surviving entries falls by exactly one and none by more**,
     # which is the flattest this column has moved on a commit that built code. `guarded`
     # does not move, so the boundary moved and ij1's call graph did not.
-    assert by[MECHANISM]["sealed"] == (356, 66)
+    # **(356, 66) -> (373, 49) with [#578](https://github.com/aseeber/PyFiji/issues/578)**,
+    # and it is the largest move this reading has had by a factor of seventeen: every
+    # surviving entry in the asset unsealed the **same** seventeen methods, which is what
+    # `git diff --numstat` reading `19 19` means — nineteen rows rewritten, no row added or
+    # removed, and `guarded` unmoved at `(421, 1)` a fourth time.
+    #
+    # The direction is the opposite of #569's and the cause is not a boundary at all. This
+    # landing deleted one `raise NotTranscribed` in `generic_dialog.layout`, and a dialog's
+    # geometry sits under a great many rows, so unsealing *that* node let seventeen through
+    # on every entry at once. The eleven modules the ticket actually added unsealed nothing.
+    #
+    # So the two halves of this column's own pair reading now have a third case between
+    # them: `guarded` not moving says *ij1's call graph did not change*, which is still
+    # true; `sealed` moving by seventeen uniformly says *the port's refusal boundary
+    # moved*, which is also true; and neither says anything about the work, because the
+    # work was 2,000 lines under a different name and the boundary that moved was one line
+    # in a class that was already built.
+    assert by[MECHANISM]["sealed"] == (373, 49)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

@@ -894,7 +894,25 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: #569's moved every entry's `sealed` by one, #563's held byte-identical five times running.
 #: A name retiring and a name's reading changing are two different edits to this table and
 #: only one of them is evidence about the port.
-DIGEST = "27cea3622f3f70ca61148adce400a814054dca824b34111297a030178aaaceca"
+#: **[#578](https://github.com/aseeber/PyFiji/issues/578) moves `sealed` on every
+#: surviving entry and nothing else**, which is #569's shape with a different sign and a
+#: much larger step: `git diff --numstat` is `19 19`, nineteen rows rewritten and no row
+#: added or removed, because the vocabulary is flat at 25 and only one reading moved.
+#:
+#: Seventeen methods **unsealed** on the common entries -- 328/94 to 345/77 -- and the
+#: cause is a landing that built eleven modules under one queue label. `sealed` is the
+#: strictest reading, *no refusal reachable anywhere below*, so a barrier that stops
+#: refusing unseals everything above it; `generic_dialog.layout` is the one that did the
+#: work here, since a dialog's geometry sits under a great many rows and its
+#: `MultiLineLabel` refusal was the thing under them.
+#:
+#: **The macro language itself unsealed nothing**, and that is the reading to keep. Eleven
+#: new modules, 384 named absences and one row made to run moved this column by zero; one
+#: deleted `raise` in a class that was already built moved it by seventeen. What this
+#: table measures is the *depth* of a refusal in the call graph and not the size of the
+#: work that removed it — the same lesson `port_barrier`'s `REFUSING_DEFS` entry records
+#: on the same commit from the opposite side, where four hundred absences cost one site.
+DIGEST = "92df11ba21a09d108875b8e57da92dd4bcb32e9c6cda1b7f84caefe075303f2a"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

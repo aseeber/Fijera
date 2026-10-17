@@ -1159,7 +1159,25 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
     # are built. So the set has gone three -> two -> zero, every departure by discharge and
     # none by a re-reading, and the equality is kept rather than dropped: a *new* specimen is
     # still a finding, and with the set empty it is a finding the moment anything appears.
-    assert gained_narrow == set(), (
+    # **One again with [#578](https://github.com/aseeber/PyFiji/issues/578)**, and it is
+    # the first member of this set that is **not** `ij.io.TextEncoder`'s shape. The three
+    # before it were all *a mechanism pinned to one row at the correct boundary and none at
+    # the loose one, because its row refuses below a method `transcribes` calls built*, and
+    # every one of them left by being discharged.
+    #
+    # `ij.gui.HistogramWindow` is here for a different reason and a duller one: nothing
+    # about it moved. That landing deleted one `raise NotTranscribed` in
+    # `generic_dialog.layout`, and a dialog's geometry sits under a great many rows, so
+    # `sealed` unsealed seventeen methods on **every** entry in the asset — this is the one
+    # entry narrow enough for that to show as a gained row. `tests/test_text_window.py`'s
+    # `sealed` entry has the measurement (`19 19`, no row added or removed) and the same
+    # name re-joining the `flat` set.
+    #
+    # So the set has now gone three -> two -> zero -> one, and the four members are three
+    # of one shape and one of another. Named rather than exempted, as the paragraph above
+    # asks: a **second** mechanism gaining on this landing's cause would be a finding, and
+    # so would this one gaining for its own.
+    assert gained_narrow == {"ij.gui." + "HistogramWindow"}, (
         "a NARROW mechanism gained a row, so it is not pinned to a single one any more")
     assert all(row["lost"] == [] for row in moved), \
         "a row stopped reaching a mechanism, which a strict subset of the old boundary cannot do"
