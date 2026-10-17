@@ -204,7 +204,13 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # `ij.macro.Interpreter`, which already had seven. So a surviving entry has now doubled
     # once and grown by two again, two tickets running, and the two memberships this test
     # owns have still not moved. Eight landings, eight arrangements, one unmoved claim.
-    assert len(names) == 26
+    # **25 since [#570](https://github.com/aseeber/PyFiji/issues/570)** retired
+    # `ij.gui.ProfilePlot` -- a **ninth** consecutive landing, and the ninth is the first
+    # whose retired entry was not a dialog, a widget or a window at all. The eight above
+    # trace this vocabulary losing every way a *window* can be missing while these two
+    # memberships held; this one takes a drawing class out, and takes it out **half built**.
+    # Nine landings, nine arrangements, one unmoved claim.
+    assert len(names) == 25
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

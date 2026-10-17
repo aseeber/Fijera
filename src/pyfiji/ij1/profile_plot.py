@@ -1,6 +1,25 @@
-"""TRANSCRIPTION — ij/gui/ProfilePlot.java, the two static fields and their three accessors.
+"""TRANSCRIPTION — ij/gui/ProfilePlot.java: the class, as far as a rectangle goes.
 
-**This is not the class, and the class is a declared mechanism.**
+~~**This is not the class, and the class is a declared mechanism.**~~
+[#570](https://github.com/aseeber/PyFiji/issues/570) built the constructor, the two
+area-selection profile arms and `getPlot`, so the paragraphs below about *what is here is
+the pair of statics* are the module's own history and are kept struck through rather than
+deleted — they are the argument for where the statics live, and that argument is unchanged.
+
+    ProfilePlot(imp, vertical)      :45-87     the guard, the units and one of four arms
+    get_column_average_profile      :223-240   a rectangle, averaged down its columns
+    get_row_average_profile         :202-221   the same rectangle, averaged across its rows
+    get_plot()                      :117-138   the labels, the x values and the Plot
+    get_profile() / get_min/max     :149-165, :323-337
+    get_plot_size()                 :93-108    refused: it needs GUI.getMaxWindowBounds
+
+**The line arms are not here.** `getStraightLineProfile:184-200` needs `Line.getPixels`,
+`getIrregularProfile:249-295` a polyline walk at 0.01-pixel steps, and
+`getWideLineProfile:297-321` the whole of `ij.plugin.Straightener`; all three are named in
+`NOT_TRANSCRIBED` and raise by name. Both specimens of `command-effects.tsv:357` carry a
+rectangular selection, so what the committed cell measures is the `else` at `:80-81`.
+
+~~**This is not the class, and the class is a declared mechanism.**~~
 `command_survey.MECHANISM_NAMES` has carried `ij.gui.ProfilePlot` since
 [#290](https://github.com/aseeber/PyFiji/issues/290), where `Analyze ▸ Gels`' plot rows named
 it, and `mechanism_reach.SITES` points at the two members those rows reach —
@@ -47,14 +66,45 @@ collected between runs), and Python module state has no equivalent problem to gu
 """
 from __future__ import annotations
 
+import numpy as np
+
+from pyfiji.ij1 import image_processor
+from pyfiji.ij1.shortfall import NotTranscribed
+
 #: `ProfilePlot.MIN_WIDTH` / `ASPECT_RATIO`, `ProfilePlot.java:14-15` — package-private, and
-#: read by exactly one method: `getPlotSize` (`:93-108`), which is inside the mechanism and
-#: is not transcribed here. Declared anyway, for `profiler.MIN_FRAMEWIDTH`'s reason — a later
-#: reader finding them absent would have to guess whether that was a reading or an
-#: oversight, and the aspect ratio in particular is the sort of number a re-derivation
-#: would invent.
+#: read by exactly one method: `getPlotSize` (`:93-108`), which is `NOT_TRANSCRIBED`'s
+#: `plot_size` key: it asks `GUI.getMaxWindowBounds` for the monitor the image's window is
+#: on, which is `plot_window`'s own named absence one class over. Declared anyway, for
+#: `profiler.MIN_FRAMEWIDTH`'s reason — a later reader finding them absent would have to
+#: guess whether that was a reading or an oversight, and the aspect ratio in particular is
+#: the sort of number a re-derivation would invent.
 MIN_WIDTH = 350
 ASPECT_RATIO = 0.5
+
+NOT_TRANSCRIBED = {
+    "line": (
+        "ij.gui.Line.getPixels and ij.plugin.Straightener, which ProfilePlot's three line "
+        "arms need -- getStraightLineProfile:184-200 for a straight line, "
+        "getIrregularProfile:249-295 for a polyline walked at 0.01-pixel steps, and "
+        "getWideLineProfile:297-321 for either at a stroke width above 1. Both specimens of "
+        "command-effects.tsv:357 carry a rectangle, so the measured arm of every row this "
+        "class backs is the column average at :80-81"),
+    "rotated": (
+        "ij.gui.RotatedRectRoi, whose getParams:52-65 arm turns a rotated rectangle into a "
+        "Line with a stroke width and then takes the line arm above. PyFiji has no such Roi "
+        "class, so the third disjunct of :55's guard is false here and would be false in "
+        "ij1 for every selection this port can make"),
+    "plot_size": (
+        "ij.gui.GUI.getMaxWindowBounds, which getPlotSize:103 asks for the monitor the "
+        "source image's window is on so that a profile wider than the screen is capped at "
+        "min(screen.width-200, 1000). plot_window.py's docstring names the same absence for "
+        "PlotWindow.java:110-114's guard, and nothing in ij1/ij.py asks the desktop for its "
+        "size"),
+}
+
+
+def _refuse(key: str):
+    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
 
 #: `ProfilePlot.fixedMin` / `fixedMax`, `:18-19`. `private static double`, declared — so
 #: `0.0`, which is `getFixedMin`'s documented *auto-scale* sentinel and not a limit.
@@ -110,3 +160,210 @@ def reset() -> None:
     global _fixed_min, _fixed_max
     _fixed_min = 0.0
     _fixed_max = 0.0
+
+
+# ---------------------------------------------------------------------------
+# The class (#570)
+# ---------------------------------------------------------------------------
+
+def get_column_average_profile(rect, plane) -> np.ndarray:
+    """`:223-240` — **`public static`, and it is the one arm `Plot Profile` measures.**
+
+        for (int y=rect.y; y<rect.y+rect.height; y++) {
+            aLine = ip.getLine(rect.x, y, rect.x+rect.width-1, y);
+            for (int i=0; i<aLine.length; i++)
+                if (!Double.isNaN(aLine[i])) { profile[i] += aLine[i]; counts[i]++; }
+        }
+
+    The NaN test and the per-column `counts` are not decoration: a float image with NaNs
+    averages each column over the rows that *have* a value, so a column of all-NaN divides
+    by zero and comes back NaN rather than 0. Kept rather than collapsed to a mean, because
+    the collapse agrees on every integer image and on no float one.
+
+    `ip.setInterpolate(false)` at `:227` is why this arm never resamples: the row is read
+    at `n+1` samples with `xinc` exactly 1 (`image_processor.get_line`'s own note).
+    """
+    x, y, w, h = (int(v) for v in rect)
+    profile = np.zeros(w, dtype=np.float64)                     # :224
+    counts = np.zeros(w, dtype=np.int64)                        # :225
+    for row in range(y, y + h):                                 # :228-236
+        a_line = image_processor.get_line(plane, x, row, x + w - 1, row, False)
+        finite = ~np.isnan(a_line)
+        profile[:w] += np.where(finite[:w], a_line[:w], 0.0)
+        counts[:w] += finite[:w]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return profile / counts                                 # :237-238
+
+
+def get_row_average_profile(rect, cal, plane) -> tuple[np.ndarray, float]:
+    """`:202-221` — the vertical plot, and it is the **only** profile arm that rewrites
+    `xInc`.
+
+    `:218-219` sets the x increment to `cal.pixelHeight` because the profile now runs down
+    the selection rather than across it, so a calibrated image's vertical profile is in the
+    *other* axis' units. Returns the pair rather than mutating, which is this port's way of
+    carrying an out-parameter.
+
+    Reached when `Prefs.verticalProfile` is on or Alt is held (`Profiler.java:19`); neither
+    is true of any committed cell, so this arm is built and ungraded by a digest.
+    """
+    x, y, w, h = (int(v) for v in rect)
+    profile = np.zeros(h, dtype=np.float64)                     # :203
+    counts = np.zeros(h, dtype=np.int64)                        # :204
+    for col in range(x, x + w):                                 # :207-215
+        a_line = image_processor.get_line(plane, col, y, col, y + h - 1, False)
+        finite = ~np.isnan(a_line)
+        profile[:h] += np.where(finite[:h], a_line[:h], 0.0)
+        counts[:h] += finite[:h]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        values = profile / counts                               # :216-217
+    return values, (cal.pixel_height if cal is not None else 1.0)    # :218-219
+
+
+class ProfilePlot:
+    """`ij.gui.ProfilePlot`, the area-selection half.
+
+    `Analyze ▸ Plot Profile`, `Image ▸ Stacks ▸ Plot XY Profile` and
+    `ZAxisProfiler.getLineStatistics:265` all construct one; the first two hand it a
+    rectangle and the third a line, which is `NOT_TRANSCRIBED["line"]`.
+    """
+
+    def __init__(self, imp, vertical_plot: bool = False):
+        """`:45-87` — **the guard, then one of four arms, and the calibration in between.**
+
+        `average_horizontally = verticalPlot` at `:47` is ij1's own renaming of the
+        argument and is kept: the flag means *average across the rows* on the way in and
+        *draw the profile vertically* on the way out, and a reader of either name alone
+        gets the axis backwards.
+
+        The error arms at `:50-52` and `:56-58` leave `profile` null and **return without
+        raising**, which is what `Profiler.getPlot:39` then turns into a `null` Plot. They
+        are reachable only from a caller that did not check, because `Profiler.getPlot:33`
+        tests the same predicate first.
+        """
+        from pyfiji.ij1 import ij as ij_module
+        from pyfiji.ij1 import roi as roi_module
+
+        self.imp = imp                                          # :46
+        self.profile = None                                     # :22
+        self.magnification = 1.0                                # :23
+        self.x_inc = 1.0                                        # :24
+        self.units = ""                                         # :25
+        self.y_label = ""                                       # :26
+        self.x_values = None                                    # :27
+        self._min = 0.0                                         # :15
+        self._max = 0.0
+        self._min_and_max_calculated = False                    # :16
+        average_horizontally = vertical_plot                    # :47
+        roi = imp.roi                                           # :48
+        if roi is None:                                         # :49-53
+            ij_module.IJ.error("Profile Plot", "Selection required.")
+            return
+        roi_type = roi.type                                     # :53
+        if not (roi.is_line() or roi_type == roi_module.RECTANGLE):   # :55-59
+            # `rotatedRect` is the third disjunct and is `NOT_TRANSCRIBED["rotated"]`; a
+            # rotated rectangle reports POLYGON here, so this branch is where ij1 would
+            # *not* be and PyFiji is.
+            ij_module.IJ.error("Line or rectangular selection required.")
+            return
+        cal = imp.calibration                                   # :66
+        self.x_inc = cal.pixel_width                            # :67
+        self.units = cal.get_units()                            # :68
+        self.y_label = cal.value_unit                           # :69
+        plane = imp.processor()                                 # :70
+        if roi_type != roi_module.RECTANGLE:                    # :71-78
+            _refuse("line")
+        if average_horizontally:                                # :78-79
+            self.profile, self.x_inc = get_row_average_profile(
+                roi.bounds_rect(), cal, plane)
+        else:                                                   # :80-81
+            self.profile = get_column_average_profile(roi.bounds_rect(), plane)
+        # `:82`'s `ip.setCalibrationTable(null)` clears a field a `Plane` does not carry
+        # across calls; `:83-87` reads the canvas magnification, which only `get_plot_size`
+        # uses and which is 1.0 for a window-less image either way.
+
+    def get_plot_size(self):                                    # :93-108
+        _refuse("plot_size")
+
+    def create_window(self):
+        """`:111-115` — `getPlot()` then `plot.show()`, and `null` shows nothing."""
+        plot = self.get_plot()
+        if plot is not None:
+            plot.show()
+
+    def get_plot(self):
+        """`:117-138` — the labels, the x values and the `Plot`.
+
+        `xLabel` is `"Distance ("+units+")"` where `units` is `Calibration.getUnits()`, the
+        **plural** form — so an uncalibrated image's axis reads *Distance (pixels)* and not
+        *(pixel)*. `yLabel` is `getValueUnit()`, *Gray Value* by default. Both strings reach
+        `string_to_pixels` and both are in the committed digest, which is why they are read
+        off the calibration here rather than spelled anywhere.
+
+        `fixedYScale` is the two statics' sentinel (module docstring), and the `setLimits`
+        at `:135` takes the x limits from the data and the y limits from the dialog.
+        """
+        from pyfiji.ij1 import plot as plot_module
+
+        if self.profile is None:                                # :118-119
+            return None
+        x_label = "Distance (" + self.units + ")"               # :121
+        n = len(self.profile)                                   # :122
+        if self.x_values is None:                               # :123-127
+            self.x_values = np.asarray(
+                [np.float32(i * self.x_inc) for i in range(n)], dtype=np.float32)
+        y_values = np.asarray(self.profile, dtype=np.float32)   # :128-130
+        fixed_y_scale = _fixed_min != 0.0 or _fixed_max != 0.0  # :131
+        plot = plot_module.Plot("Plot of " + self.get_short_title(self.imp),
+                                x_label, self.y_label, self.x_values, y_values)   # :132
+        if fixed_y_scale:                                       # :133-136
+            lo = float(self.x_values.min()) if n else 0.0
+            hi = float(self.x_values.max()) if n else 0.0
+            plot.set_limits(lo, hi, _fixed_min, _fixed_max)
+        return plot                                             # :137
+
+    @staticmethod
+    def get_short_title(imp) -> str:
+        """`:140-146` — **the extension comes off only if it is four characters or fewer.**
+
+        `(title.length()-index)<=5` counts the dot, so `s.tif` becomes `s` and a title
+        ending in `.something-longer` keeps it. `command-effects.tsv:357` is
+        `img.title=Plot of s` and that is this rule firing on `s.tif`.
+        """
+        title = imp.title
+        index = title.rfind(".")
+        if index > 0 and (len(title) - index) <= 5:
+            title = title[:index]
+        return title
+
+    def get_profile(self):                                      # :149-151
+        return self.profile
+
+    def get_min(self) -> float:                                 # :154-158
+        if not self._min_and_max_calculated:
+            self._find_min_and_max()
+        return self._min
+
+    def get_max(self) -> float:                                 # :161-165
+        if not self._min_and_max_calculated:
+            self._find_min_and_max()
+        return self._max
+
+    def _find_min_and_max(self) -> None:
+        """`:323-337` — and `minAndMaxCalculated` is **never set true**.
+
+        The field is declared at `:16`, read at `:155` and `:162`, and assigned nowhere in
+        the file, so every `getMin()` rescans. Transcribed as written: a port that set it
+        would be fixing a bug that changes nothing observable and would make the next reader
+        of ij1's source think PyFiji had the flag backwards.
+        """
+        if self.profile is None:                                # :324
+            return
+        self._min = float(self.profile[0])                      # :325-326
+        self._max = float(self.profile[0])
+        for i in range(1, len(self.profile)):                   # :328-334
+            value = float(self.profile[i])
+            if value < self._min:
+                self._min = value
+            elif value > self._max:
+                self._max = value

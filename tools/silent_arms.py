@@ -1887,7 +1887,16 @@ POPULATION_FLOOR = 412
 #: it, the pair bounds the relationship in both directions on consecutive landings: #569 rose
 #: without the corpus moving by what its dicts said, and this one leaves the pin alone while
 #: the corpus moves by exactly what its two new prose blocks name.
-ROW_EXPOSURE = 193
+#:
+#: **193 -> 194 with [#570](https://github.com/aseeber/PyFiji/issues/570), and the arriving
+#: row is one whose module stopped backing a `MECHANISM_GAPS` entry.** `Analyze ▸ Plot
+#: Profile` ran, so `profiler.MENU_GAPS` emptied — and `ij1/profiler.py` still spells the
+#: marker, because its `doOptions` half still names four absences. A row leaves the queue and
+#: joins this blind spot in the same commit, which is the inverse of #563's reading (*this
+#: pin rising BECAUSE a row started running*) arriving through the **gaps table** rather than
+#: through the corpus: there, a new module carried new prose; here, an old module kept its
+#: prose and lost its refusal. Both are the number working.
+ROW_EXPOSURE = 194
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2016,10 +2025,19 @@ ROW_EXPOSURE = 193
 #: apart, so the gate's number is a count of corrections made and not of defects avoided.
 #: That ticket's own `stale` finding was printed by this tool against the commit that caused
 #: it: the module named the notification absent at `:93` and called it live at `:601`.
+#: **`corrected` went 5 -> 6 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, and
+#: the sixth is a **second** plain discharge — `ij1/profiler.py`'s paragraph naming
+#: `setPlotMaker()`, `show()` and the `"Label"` write as unreachable, struck through because
+#: `ij.gui.ProfilePlot` and `ij.gui.Plot` landed and `run:24-28` now runs whole. What makes it
+#: worth a line rather than a bump is that this tool **printed the `stale` finding first**:
+#: the landing called `set_plot_maker()` live at `:283` under a docstring that still named it
+#: absent, and the clause caught it inside the session that caused it — the third time that
+#: has happened (#538's was the second), and the only evidence this gate's number is anything
+#: but a tally.
 GATED = {
     "bounded": 5,
     "subject": 10,
-    "corrected": 5,
+    "corrected": 6,
     "arity": 0,
 }
 

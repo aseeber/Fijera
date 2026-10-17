@@ -3527,9 +3527,28 @@ class _Pen:
 
 
 def draw_line(plane: Plane, x1: int, y1: int, x2: int, y2: int, value,
-              line_width: int = 1) -> Plane:
-    """`drawLine`, ImageProcessor.java:1273-1276 — `moveTo(x1,y1); lineTo(x2,y2)`."""
+              line_width: int = 1, clip=None) -> Plane:
+    """`drawLine`, ImageProcessor.java:1273-1276 — `moveTo(x1,y1); lineTo(x2,y2)`.
+
+    `clip` is `setClipRect`'s rectangle (`:2636-2648`) as `(x, y, width, height)`, or `None`
+    for the whole plane, which is what `resetRoi` leaves (`:956`). It is a per-call argument
+    where ij1's is a field for ADR 0007's reason — there is no processor to leave it on —
+    and `ij.gui.Plot` is the first caller to need one: `drawPlotObject:3029` clips every
+    curve to the drawing frame and `:3076` resets it, so a data point outside the current
+    range is **not drawn** rather than drawn outside the axes. `_Pen`'s own docstring named
+    this as the extension it was shaped for.
+
+    ij1 clamps the rectangle to the image and clears the clip for a null argument; both are
+    `:2637-2647` and both are here, because a plot zoomed past its own frame hands in a
+    rectangle that does not fit.
+    """
     pen = _Pen(plane, fill_value(plane, value), line_width)
+    if clip is not None:                                  # `:2636-2647`
+        cx, cy, cw, ch = (int(v) for v in clip)
+        pen.clip_x_min = max(cx, 0)
+        pen.clip_x_max = min(cx + cw - 1, plane.width - 1)
+        pen.clip_y_min = max(cy, 0)
+        pen.clip_y_max = min(cy + ch - 1, plane.height - 1)
     pen.move_to(int(x1), int(y1))                         # `:1274`
     pen.line_to(int(x2), int(y2))                         # `:1275`
     return plane.like(pen.pixels)
@@ -4656,6 +4675,38 @@ def get_string_bounds(plane: Plane, text: str, size: int, style: str = "PLAIN",
     return pair
 
 
+def get_string_rect(plane: Plane, text: str, size: int, style: str = "PLAIN",
+                    antialiased: bool | None = None,
+                    family: str = "SansSerif") -> tuple[int, int, int, int]:
+    """`getStringBounds` whole — the `Rectangle`, ImageProcessor.java:1612-1619.
+
+    `get_string_bounds` above answers the two numbers `getStringWidth` reads and has done
+    since [#378](https://github.com/aseeber/PyFiji/issues/378); this answers all four,
+    because `ij.gui.Plot` reads the other two. Both go through the same measured asset and
+    neither is derived from the other, so there is one table and two readings of it rather
+    than a wider return that would have made every existing call site unpack a pair it did
+    not ask for.
+
+    The pair of them is also where the two readings of the *same* font differ: a y-axis
+    number is positioned off `rect.y` and `rect.height` of the literal `"0169"`
+    (`Plot.java:2622-2623`) while its horizontal place comes from `getStringWidth` of the
+    number itself, so a plot whose numbers are a pixel low and correctly spaced is this
+    function being wrong and the other one right.
+    """
+    from pyfiji.ij1 import fonts
+
+    if antialiased is None:
+        antialiased = antialiased_text(plane, size)
+    rect = fonts.string_pixel_rect(text, size, style, antialiased, family)
+    if rect is None:
+        raise shortfall.NotTranscribed(
+            f"no measured glyph ink for {style} {size}px antialiased={antialiased}, or a "
+            f"code point outside it in {text!r} -- src/pyfiji/ij1/glyph_ink.txt carries the "
+            f"sizes font_advances.txt carries, and extending either means running "
+            f"tools/glyph_ink_reference.js rather than interpolating")
+    return rect
+
+
 def get_string_width(plane: Plane, text: str, size: int, style: str = "PLAIN",
                      antialiased: bool | None = None) -> int:
     """`getStringWidth`, ImageProcessor.java:1602-1609 -- **the larger of two rulers.**
@@ -4833,7 +4884,8 @@ def _stencil(width: int, height: int, placed, baseline: int) -> np.ndarray:
 
 def draw_string(plane: Plane, text: str, x: int, y: int, size: int, style: str = "PLAIN",
                 antialiased: bool | None = None, color=(0, 0, 0),
-                justification: int = LEFT_JUSTIFY) -> tuple[Plane, int]:
+                justification: int = LEFT_JUSTIFY,
+                family: str = "SansSerif") -> tuple[Plane, int]:
     """`drawString(String)` after a `moveTo(x, y)` — ImageProcessor.java:1425-1435.
 
         if (s==null || s.equals("")) return;
@@ -4857,6 +4909,15 @@ def draw_string(plane: Plane, text: str, x: int, y: int, size: int, style: str =
     untouched and `cy` unmoved — which matters on this port rather than in the abstract,
     because `SurfacePlotter.drawAxis:349` passes `""` for every uncalibrated image and ij1's
     own early return is what makes that silence rather than an empty box.
+
+    **`family` reaches the box and not the glyphs.** `drawString2` sizes its rendering box
+    from `fontMetrics.getHeight()` and puts the baseline at `h - getDescent()` (`:1451-1452`,
+    `:1464`), and those two numbers are the composite logical font's where `SansSerif` is
+    asked for and the physical face's where `Arial` is — 19 and 4 against 17 and 3 at 14 px.
+    The *glyphs* are the same, which is ADR 0003 and is why there is one atlas; the box they
+    sit in is not, which is why there is an argument. `ij.gui.Plot` is the only caller that
+    passes one ([#570](https://github.com/aseeber/PyFiji/issues/570)); it is the only class
+    in the pinned tree that names a physical family for text it rasterizes itself.
     """
     if not text:                                                   # :1426
         return plane, int(y)
@@ -4866,12 +4927,13 @@ def draw_string(plane: Plane, text: str, x: int, y: int, size: int, style: str =
     lines = text.split("\n") if "\n" in text else [text]           # :1428-1433
     for line in lines:
         plane, cy = _draw_string2(plane, line, int(x), cy, size, style, antialiased,
-                                  color, justification)
+                                  color, justification, family)
     return plane, cy
 
 
 def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: str,
-                  antialiased: bool, color, justification: int) -> tuple[Plane, int]:
+                  antialiased: bool, color, justification: int,
+                  family: str = "SansSerif") -> tuple[Plane, int]:
     """One line of it — ImageProcessor.java:1439-1498, both arms.
 
     The arms are chosen by `antialiasedText && cxx>=0 && cy-h>=0` (`:1455`), so a string
@@ -4888,7 +4950,7 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
         cxx -= w // 2
     elif justification == RIGHT_JUSTIFY:
         cxx -= w
-    _ascent, descent, _leading, h = fonts.java_font_metrics(size)   # :1446, :1451-1452
+    _ascent, descent, _leading, h = fonts.java_font_metrics(size, family)  # :1446, :1451-1452
     if w <= 0 or h <= 0:                                            # :1447
         return plane, cy
     # **The two arms do not read the same atlas, and the width does not follow the arm.**

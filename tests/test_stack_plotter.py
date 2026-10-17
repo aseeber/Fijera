@@ -196,10 +196,18 @@ def test_the_sentence_leads_with_the_mechanism_the_queue_matches_on():
 
     And the sentence is this row's rather than a copy of `profiler`'s: what it adds is the
     `setPosition` one statement above, which is §4.
+
+    **The leading name moved with [#570](https://github.com/aseeber/PyFiji/issues/570)**, and
+    the clause that made this sentence its own is what moved it. `ij.gui.ProfilePlot`'s
+    constructor landed, so the loop at `:57-69` -- the thing this row stopped *inside* -- now
+    runs to its end on both specimens, and the wall is `:77`'s `plot.getSize()` one statement
+    past it. The `setPosition` clause stays because it is still true and is still what a
+    reader of this row needs: the image has been moved before anything raises. So §4's
+    finding survives its own mechanism being paid, which is the strongest form it has had.
     """
     sentence = stack_plotter.NOT_TRANSCRIBED_SENTENCE
-    assert sentence.startswith("ij.gui.ProfilePlot,")
-    assert "StackPlotter.run:65" in sentence
+    assert sentence.startswith("ij.gui.Plot,")
+    assert "StackPlotter.run:77" in sentence
     assert "imp.setPosition" in sentence
 
 
@@ -225,14 +233,25 @@ def test_this_mechanism_already_had_two_classes_so_the_row_costs_the_vocabulary_
     import command_survey  # noqa: E402
 
     names = [name for name, _pattern in command_survey.MECHANISM_NAMES]
-    assert "ij.gui.ProfilePlot" in names
+    # ~~**Two over two since #509.**~~ **ONE over one since
+    # [#570](https://github.com/aseeber/PyFiji/issues/570), and the name is `ij.gui.Plot`**
+    # -- `ij.gui.ProfilePlot` is not in the vocabulary at all any more. It retired with its
+    # class **half built**: the constructor and both area arms landed, the three line arms
+    # did not, and both of its labels stopped waiting on it anyway -- one by running and this
+    # one by re-pointing one statement further down. The derivation is what makes that
+    # readable here: the expression that shrank from five to two now answers under a
+    # different key rather than being edited to fit.
+    assert "ij.gui.ProfilePlot" not in names, (
+        "#570 retired it by building the class; this row re-filed onto ij.gui.Plot")
+    assert "ij.gui.Plot" in names
     live = {label: detail for label, (outcome, detail) in executer.COMMANDS.items()
             if outcome is executer.NeedsMechanism
-            and "ij.gui.ProfilePlot" in str(detail)}
+            and "ij.gui.Plot, which" in str(detail)}
     assert LABEL in live
-    # `Plot Profile` (#325) and this one. `Analyze ▸ Gels`' three were here from #290 until
-    # #509, and they left because they were never behind this class.
-    assert set(live) == {LABEL, "Plot Profile"}
+    # This row and `Plot Z-axis Profile`, which has named `ij.gui.Plot` since #508 and whose
+    # own sentence got strictly smaller on the same commit: `:105`'s constructor and `:131`'s
+    # getDrawingFrame both run now, and what is left is `setStyle` and a dotted line.
+    assert set(live) == {LABEL, "Plot Z-axis Profile"}
     assert len(set(live.values())) == 2, "two labels, two sentences — not a shared one"
 
 
