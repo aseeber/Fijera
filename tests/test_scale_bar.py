@@ -158,8 +158,13 @@ def test_no_glyph_on_this_face_is_ink_less_not_even_the_space():
     string. Both halves are checked: the count over the whole table, and the one string
     whose answer the wrong claim would have changed.
     """
-    empties = sum(1 for _key, (_first, boxes) in fonts._load_ink().items()
-                  for box in boxes if box is None)
+    # The row is `(first, horizontal boxes, vertical boxes)` since
+    # [#570](https://github.com/aseeber/PyFiji/issues/570), and **both halves carry the same
+    # `None`s**: the oracle gates on `r.width == 0` and writes `-` into either column
+    # together, so a face with an ink-less glyph would show it in both. Counted over both
+    # rather than over the one this test used to read, because the encoding is the claim.
+    empties = sum(1 for _key, (_first, boxes, vboxes) in fonts._load_ink().items()
+                  for box in list(boxes) + list(vboxes) if box is None)
     assert empties == 0
     first, boxes = fonts.glyph_ink(14, "BOLD", True)
     assert boxes[ord(" ") - first] == (-1, 2)

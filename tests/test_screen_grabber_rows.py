@@ -890,7 +890,15 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # either: it can be wrong three times, and each correction still moves the wall by
     # exactly the statement the previous one was wrong about. Still none of them this row's,
     # for the sixteenth time.
-    assert len(cs.MECHANISM_NAMES) == 26
+    # **25 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, the eleventh entry
+    # and a **one-and-one**: `ij.gui.ProfilePlot` paid in half, one label leaving and one
+    # re-filing onto `ij.gui.Plot`. The little table now reads none, two-of-two, one-of-one,
+    # one-of-one, three-of-five, one-of-one, two-of-two, one-of-four, two-of-four,
+    # two-of-four, one-of-two -- and the new entry is the first where the correction moved
+    # the wall **down the same class's own file** rather than onto somebody else's: what
+    # stops `Plot XY Profile` is `StackPlotter.run:77`, one statement past the loop its old
+    # sentence named. Still none of them this row's, for the seventeenth time.
+    assert len(cs.MECHANISM_NAMES) == 25
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

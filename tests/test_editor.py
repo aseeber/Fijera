@@ -1229,7 +1229,13 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # survivor in this ledger kept by a name that is true of both its labels and says nothing
     # about either. Four free choices against a DCT and a lossy quality parameter: the same
     # package, never the same difficulty.
-    assert len(live) == 48
+    # **48 -> 47 with [#570](https://github.com/aseeber/PyFiji/issues/570)**: one label ran
+    # and one **moved**, which ends the run of four one-and-nones and is only the eleventh
+    # one-and-one this ledger has. `ij.gui.ProfilePlot` gated `Plot Profile` and
+    # `Plot XY Profile`; the first runs, the second re-points at `ij.gui.Plot` because the
+    # constructor it stopped at now returns, and the name retires with **half its class
+    # still absent** — the three line arms of `ProfilePlot`, which no row waits on.
+    assert len(live) == 47
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1391,7 +1397,13 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # here the same four labels retire that entry and make a third one bigger (7 → 9). So a
     # re-filing can be transitive, and a vocabulary count cannot see a label's second move
     # any more than it could see its first.
-    assert len(declared) == 26
+    #
+    # **26 -> 25 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, and it is the
+    # first retirement in this ledger whose entry left **without being paid in full**. Every
+    # one above went out because the mechanism arrived; `ij.gui.ProfilePlot` went out because
+    # both of its labels stopped needing the half of it that arrived. A re-filing can be
+    # transitive (above) and a retirement can be partial (here), and the count sees neither.
+    assert len(declared) == 25
 
 
 # ===========================================================================
@@ -1552,7 +1564,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # reads *one ij1 class and one thing that is not ij1 at all*. The pin still counts files;
     # what decides the count here is not an ADR but the fact that ij1's writer is five
     # one-line calls into somebody else's encoder.
-    assert port_barrier.MODULES == 283
+    #
+    # **283 -> 284 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, the same route
+    # an **eighth** time and the first where the arriving file is a *drawing* class rather
+    # than a window or a writer. `ij1/plot.py` is `ij.gui.Plot` — one ij1 class, one PyFiji
+    # file, which is the shape none of the seven entries above has: those are all *one class,
+    # two files* (an ADR forbidding the second half to the first) or *one class and something
+    # that is not ij1*. The count is the same +1 either way, which is the pin being blind to
+    # the thing that distinguishes eight landings from each other.
+    assert port_barrier.MODULES == 284
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1719,7 +1739,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # this pin rises because a measurement has a boundary — #563's two were the same category
     # — and it is the direction the pin keeps answering backwards: the commit that paid an
     # encoder reads here as four more refusals.
-    assert port_barrier.REFUSING_DEFS == 306
+    # **306 -> 309 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, three defs in
+    # and none out, **on the commit that paid the mechanism two of them belong to** — which
+    # is the third consecutive landing where this pin rises for a boundary rather than for a
+    # wall, and the first where the boundary is drawn by the *same class* that stopped being
+    # a wall. `profiler.get_plot` stopped raising; `profile_plot.ProfilePlot.__init__` and
+    # `.get_plot_size` started, naming `ij.gui.Line.getPixels` and `GUI.getMaxWindowBounds`,
+    # and `plot.py` arrives with eight more named absences inside methods that otherwise run.
+    # So a class that lands with its unbuilt arms **named** costs more `raise` sites than the
+    # single door it replaced, and the pin answers a payment as an increase a third time.
+    assert port_barrier.REFUSING_DEFS == 309
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1850,7 +1879,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # what the trio measures: `REFUSING_DEFS` counts *places that raise*, this pin counts
     # *defs that are nothing but a raise*, and a module that routes ten sentences through
     # one helper is invisible to the first and worth exactly one to the second.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 83
+    # **83 -> 85 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, two of the three
+    # `REFUSING_DEFS` gains — `profile_plot.get_plot_size`, whose whole body is
+    # `_refuse("plot_size")`, and `plot_window.PlotWindow._refuse_buttons`, whose whole body
+    # is the window's one sentence. The third, `ProfilePlot.__init__`, raises from inside a
+    # constructor that otherwise runs, which is the asymmetry this pair of pins exists to
+    # show: the wider one counts every raise and this one counts only the `def`s that are
+    # an address and nothing else.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 85
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2075,7 +2111,14 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # the first time in three landings, 501 -> 504 over 161 -> 164 -- and **+3 where the
     # modules say +9**, because two of the three new files name their absences only in a
     # refusal dict and this sweep reads the marker block in the prose.
-    assert silent_arms.ROW_EXPOSURE == 193
+    # **193 -> 194 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, one row and a
+    # *fourth* consecutive rise of one — and the first of the four where the module whose
+    # marker block keeps the row is **not** the module the landing built. `Plot Profile` left
+    # `MECHANISM_GAPS` because `ij1/plot.py` landed, and the file that keeps it exposed is
+    # `ij1/profiler.py`, whose `doOptions` half still names four absences. So the sweep's
+    # corpus did not have to move for the pin to: a row joins this blind spot the moment its
+    # *own* module stops refusing, wherever the work that freed it was done.
+    assert silent_arms.ROW_EXPOSURE == 194
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

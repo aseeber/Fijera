@@ -71,17 +71,35 @@ involved. Both specimens' preconditions carry `roi=32,32,16,16` — a rectangle 
 (`img.w=696; img.h=405; front=Plot of s; nwin=2>3`). There is no measured arm of this row that
 does not construct a `ProfilePlot`.
 
-The consequence is the one worth writing down: **the arm PyFiji can run is the arm nothing
-measured.** `getPlot:33-37`'s *Line or rectangular selection required* needs a selection that
-is neither a line nor a rectangle, and no committed cell has one — the two specimens are
-rectangles and `command-effects.tsv` has one precondition per row. So `:32-37` is transcription
-carrying a citation, not a reproduction carrying a digest, and this paragraph is the label on it.
+~~The consequence is the one worth writing down: **the arm PyFiji can run is the arm nothing
+measured.**~~ That was true while `:38` refused, and #570 turned it inside out: the arm the
+*reference* measured is now the arm that runs, graded on both specimens' `img.px`, and the
+arm nothing measured — `getPlot:33-37`'s *Line or rectangular selection required*, which
+needs a selection that is neither a line nor a rectangle — is still carried by a citation
+rather than a digest, because `command-effects.tsv` has one precondition per row and both of
+them are rectangles. `tests/test_profiler.py` walks all eleven ROI types against that guard,
+which is the oracle the cell cannot be.
 
-WHAT IS NOT TRANSCRIBED BELOW EACH REFUSAL, AND THE TWO MEASURED WRITES PYFIJI THEREFORE MISSES
-===============================================================================================
-`run:24-28` — `plot.setPlotMaker(this)`, `plot.show()`, and the `"Label"` property write that
-records whether a rectangle was averaged vertically or horizontally. Unreachable: `get_plot`
-returns `None` or raises, so nothing here can hold a `Plot`.
+**AND THE CELL IS DOWNSTREAM OF A STATIC ANOTHER ROW LEFT BEHIND.** `command-effects.tsv:137`
+is `Edit ▸ Options ▸ Plots...`, two hundred and twenty rows above this one in the same
+file and the same JVM, and `doOptions:86` sets `PlotWindow.noTicks` from false to **true** on
+every macro-driven click. `Plot.getDefaultFlags:709` reads that static, so the plot
+`command-effects.tsv:357` recorded has **no ticks on its axes** — and a port that drew the
+shipped default reproduces the size, the type, the calibration, the title and the properties
+of that cell and misses every pixel of it. Measured under `jjs`:
+`docs/wayfinder/plot-rows.md` §3 has the four digests.
+
+WHAT IS NOT TRANSCRIBED BELOW THE REMAINING REFUSAL, AND THE TWO MEASURED WRITES PYFIJI MISSES
+==============================================================================================
+~~`run:24-28` — `plot.setPlotMaker(this)`, `plot.show()`, and the `"Label"` property write
+that records whether a rectangle was averaged vertically or horizontally. Unreachable:
+`get_plot` returns `None` or raises, so nothing here can hold a `Plot`.~~
+[#570](https://github.com/aseeber/PyFiji/issues/570) built `ij.gui.ProfilePlot` and
+`ij.gui.Plot`, so all four statements run and the `"Label"` property is the second of the two
+`command-effects.tsv:357` counts in `img.prop=2:…`. The paragraph is struck through rather
+than deleted because `tools/silent_arms.py` reads this block for absences that outlived their
+subject, and that is exactly what this one did — it named `setPlotMaker()` while the module
+below it had started calling `set_plot_maker()`, which is the stale shape that tool exists for.
 
 `doOptions:69-110` — the checkbox group's two arrays, `addHelp`, `showDialog`, and the
 statements that read the dialog back. `docs/wayfinder/static-writers.tsv` row 13 and
@@ -118,26 +136,25 @@ live-plot arm wrong when it lands.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import plot_window, prefs, profile_plot, roi as roi_module
+from pyfiji.ij1 import plot, plot_window, prefs, profile_plot, roi as roi_module
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.shortfall import NotTranscribed
 
-#: `Plot.MIN_FRAMEWIDTH` / `MIN_FRAMEHEIGHT`, `Plot.java:146,148` — and **the only two members
-#: of `ij.gui.Plot` this file needs**, which is why they are here rather than in a `plot.py`
-#: holding two constants out of 4440 lines. `generic_dialog.DARK_GRAY` is the precedent for
-#: hosting a foreign constant at the site that reads it, with the citation attached.
+#: `Plot.MIN_FRAMEWIDTH` / `MIN_FRAMEHEIGHT`, `Plot.java:146,148`. ~~and **the only two
+#: members of `ij.gui.Plot` this file needs**, which is why they are here rather than in a
+#: `plot.py` holding two constants out of 4440 lines~~ —
+#: [#570](https://github.com/aseeber/PyFiji/issues/570) built `ij1/plot.py`, so they are
+#: declared there and this is the re-export `plot_defaults_dialog` reads. The argument that
+#: put them here was explicitly about a module that did not exist; it stops applying the
+#: moment one does, and a second declaration would be two spellings of one constant.
 #:
 #: `Profiler.java:78-79` is their only use outside `Plot.java` in the whole 1.54p tree, and
 #: `Plot.getMinimumSize` (`:518-519`) is the other: it adds four margins to them, which is what
 #: makes them the *frame* rather than the window and reconciles 160x90 here with the
 #: reference's 696x405 plot.
-#:
-#: They are below this row's refusal (`:71`) and are declared anyway, for the reason
-#: `profile_plot.MIN_WIDTH` gives: a later reader finding them absent would have to guess
-#: whether that was a reading or an oversight.
-MIN_FRAMEWIDTH = 160
-MIN_FRAMEHEIGHT = 90
+MIN_FRAMEWIDTH = plot.MIN_FRAMEWIDTH
+MIN_FRAMEHEIGHT = plot.MIN_FRAMEHEIGHT
 
 #: The mechanism each of the two arguments waits on, keyed by the argument `Executer` sends —
 #: `options.NOT_TRANSCRIBED`'s shape, and `MENU_GAPS` below is derived from it so the class
@@ -157,10 +174,15 @@ MIN_FRAMEHEIGHT = 90
 #: without spelling the pattern. #324 put the same fact the same way — `FFT`'s statistics
 #: engine is named in `ij1/fft.py`'s header and not in a refusal.
 NOT_TRANSCRIBED = {
-    "plot": "ij.gui.ProfilePlot, for the profile Plot Profile constructs at "
-            "Profiler.java:38 and then asks for a Plot — and both specimens' preconditions "
-            "carry a rectangular selection, so there is no measured arm of this row that "
-            "misses the constructor",
+    # ~~`"plot"`~~ — *"ij.gui.ProfilePlot, for the profile Plot Profile constructs at
+    # Profiler.java:38 and then asks for a Plot"* — was the one live key here until
+    # [#570](https://github.com/aseeber/PyFiji/issues/570) built `ij1/profile_plot.py`'s
+    # class and `ij1/plot.py`. The sentence was right about the row's one measured arm, and
+    # that is why the row could be graded at all the day it landed: both specimens carry a
+    # rectangle, so the committed cell measures `getColumnAverageProfile` and a default line
+    # plot and nothing else. `MENU_GAPS` below is **derived** from this dict, so emptying it
+    # is what moves the label out of `NeedsMechanism`; the dict is kept rather than deleted
+    # because a reader of `MENU_GAPS` needs to find the derivation, not an absence.
     # ~~`"set"`~~ was an entry here until
     # [#502](https://github.com/aseeber/PyFiji/issues/502). Its history is the clearest of
     # the four that ticket re-read: #325 filed the row on the 2x2 checkbox grid, #378 built
@@ -268,19 +290,26 @@ class Profiler:
             # accessor), so the preference decides this alone here where ij1 has two terms.
             self.plot_vertically = (prefs.vertical_profile
                                     or IJ.alt_key_down())          # :19
-        plot = self.get_plot()                                     # :20
+        plot_object = self.get_plot()                              # :20
         self.first_time = False                                    # :21
-        if plot is None:                                           # :22
+        if plot_object is None:                                    # :22
             return                                                 # :23
-        # `:24-28` — not transcribed, and the module docstring says what it does. The raise
-        # is a guard rather than a transcription: `get_plot` answers `None` or refuses, so
-        # this line is unreachable today, and it is what fails if `ij.gui.ProfilePlot` lands
-        # and somebody returns a `Plot` from it without bringing `:24-28` along. Silent
-        # success is the failure mode worth spending a line on — `Plot Profile` would then
-        # show nothing and report nothing.
-        raise AssertionError(
-            "Profiler.run reached :24 with a plot: get_plot has gained a return value and "
-            "Profiler.java:24-28 (setPlotMaker, show, the Label property) is not transcribed")
+        # ~~The `AssertionError` that used to stand here~~ — *"get_plot has gained a return
+        # value and Profiler.java:24-28 is not transcribed"* — was a guard against exactly
+        # this landing and #570 is the ticket that trips it. `:24-28` is four statements and
+        # the last of them is the one a reader is most likely to drop.
+        plot_object.set_plot_maker(self)                           # :24
+        plot_object.show()                                         # :25
+        roi = self.imp.roi                                         # :26
+        if roi is not None and roi.type == roi_module.RECTANGLE:    # :27-28
+            # **The second of the two properties `command-effects.tsv:357` counts.**
+            # `img.prop=2:…` is `thePlot` (which `Plot.setImagePlus:1603` hangs on the
+            # image) and this one, and it is written only for a *rectangle* — a line
+            # profile's plot carries one property, not two. The string is the flag's name
+            # and not its value: `plotVertically` picks between two words ij1 spells here
+            # and nowhere else.
+            plot_object.get_image_plus().set_property(
+                "Label", "vertical" if self.plot_vertically else "horizontal")
 
     def get_plot(self):
         """getPlot, Profiler.java:31-40 — `PlotMaker`'s method, and the row's whole guard.
@@ -306,7 +335,8 @@ class Profiler:
                 IJ.error("Plot Profile",
                          "Line or rectangular selection required")  # :35
             return None                                            # :36
-        _refuse("plot")                                             # :38-39
+        pp = profile_plot.ProfilePlot(self.imp, self.plot_vertically)   # :38
+        return pp.get_plot()                                       # :39
 
     def get_source_image(self):
         """getSourceImage, Profiler.java:42-44 — `PlotMaker`'s other method, `return imp`.
@@ -424,8 +454,21 @@ LABELS = {
     "Plots...": "set",                  # IJ_Props.txt, Edit > Options
 }
 
-#: The one row a click runs.
-MENU_ROWS = {"Plots...": LABELS["Plots..."]}
+#: The rows a click runs — **both of them since
+#: [#570](https://github.com/aseeber/PyFiji/issues/570)**, which built the plotter the other
+#: one waited on. `MENU_GAPS` below is derived from the difference, so it is now empty and
+#: the comprehension is what says so rather than a deleted line.
+MENU_ROWS = {label: arg for label, arg in LABELS.items()}
+
+#: `tests/test_command_registry.py`'s rule for a class with more than one label: the built
+#: set is **declared** and never defaulted, so a third label arriving here reads as unbuilt
+#: until somebody says otherwise. This module became a multi-label module with #570 — it had
+#: two labels and one of them refused at the registry, so the walk that finds these modules
+#: never saw it. Every label is in the set, which is the same shape four of the other five
+#: multi-label modules have and is not an inert entry: the complement is the set
+#: `test_every_label_outside_built_labels_refuses_by_name` clicks and demands a refusal from,
+#: and here it is empty on purpose.
+BUILT_LABELS = frozenset(MENU_ROWS)
 MENU_COMMAND = Profiler
 
 #: The other row, and its mechanism. Derived from `NOT_TRANSCRIBED` through `LABELS` rather

@@ -635,7 +635,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # these three up is a window and not a path* — has now survived the removal of every
     # dialog-widget mechanism this vocabulary ever had, which is as strong as a negative
     # claim about a path gets.
-    assert len(cs.MECHANISM_NAMES) == 26
+    # **26 -> 25 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, a **ninth**
+    # consecutive landing with these three rows static, and this retirement is the one that
+    # could not have moved them for a new reason: `ij.gui.ProfilePlot` was never a widget or
+    # a dialog at all. The six entries above trace the vocabulary losing every dialog
+    # mechanism it had while these three stayed; this one shows the claim holds against a
+    # retirement from the other side of the table — a *drawing* class, retired while half of
+    # it is still absent. What holds `Curve Fitting...`, `Synchronize Windows` and
+    # `ROI Manager... ` up is a `PlugInFrame`, and nine landings have now failed to move it.
+    assert len(cs.MECHANISM_NAMES) == 25
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

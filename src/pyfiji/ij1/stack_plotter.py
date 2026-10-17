@@ -124,13 +124,25 @@ OUTPUT_TITLE = "Profile Plots"
 #: correction was that a count of labels on a mechanism is read off
 #: `command_survey --pane mechanism`, never off a comment.
 #:
-#: The clause about the constructor is what makes the sentence this row's rather than a
+#: ~~The clause about the constructor is what makes the sentence this row's rather than a
 #: copy: `Profiler` asks for one profile of one plane, and this row asks for `length` of
-#: them in a loop whose first iteration is already past a `setPosition`.
+#: them in a loop whose first iteration is already past a `setPosition`.~~
+#:
+#: **[#570](https://github.com/aseeber/PyFiji/issues/570) built the constructor and the
+#: sentence moved past the loop**, which is the shape a paid mechanism leaves behind: the
+#: clause that made this row's refusal *its own* was about the loop, and the loop now runs
+#: to its end on both specimens. What stops the row is the statement after it, and it is a
+#: different class. The `setPosition` clause is kept because it is still true and is still
+#: the thing a reader of this row needs to know — the image has been moved before anything
+#: raises — but it is now the second clause rather than the first.
 NOT_TRANSCRIBED_SENTENCE = (
-    "ij.gui.ProfilePlot, which StackPlotter.run:65 constructs once per plot inside the "
-    "loop at :57 — and the first construction is one statement below :58-63's "
-    "imp.setPosition, so the row has already moved the user's image when it stops")
+    "ij.gui.Plot, which StackPlotter.run:77 asks getSize() of so that it can open "
+    "the output stack the length plots are drawn into (:78-85). getSize:457-468 is "
+    "the plot's own size including its margins, which is not get_drawing_frame's "
+    "rectangle, and PyFiji has no transcription of it. The per-position profile this "
+    "row builds at :65 landed with #570, so the loop at :57-69 now runs whole and the "
+    "row has still moved the user's image with imp.setPosition at :58-63 before "
+    "anything raises")
 
 
 def _refuse():

@@ -9,6 +9,7 @@ rows	76
 aa.refused	0
 decompose.tested	30400
 decompose.failed	0
+decomposeV.failed	0
 stringWidth.failed	0
 prefs.loaded	false
 ij.instance	false

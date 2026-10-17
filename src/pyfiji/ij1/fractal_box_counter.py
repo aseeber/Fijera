@@ -192,11 +192,13 @@ NO_FOREGROUND_MESSAGE = "No non-backround pixels found."
 #: vocabulary for a row that refuses at the door and this one does not — see the module
 #: docstring's second section, and `ij1/z_projector.py` for the same shape three arms wide.
 PLOT_ABSENT = (
-    "ij.gui.Plot, which FractalBoxCounter.plot:216-220 constructs from the fitted line, gives "
-    "limits, a points overlay and a 'D=' label, and then shows — 4,440 lines of Java whose "
-    "only members in this tree are the two frame minima ij1/profiler.py:103-116 hosts. "
-    "plot_curve above has already computed every number those four statements would draw, so "
-    "what is missing is the drawing and not the arithmetic")
+    "ij.gui.Plot.addLabel, which FractalBoxCounter.plot:219 puts the 'D=' caption on at "
+    "fractional frame coordinates, and the CIRCLE markers :218 overlays the fitted line "
+    "with. ~~4,440 lines of Java whose only members in this tree are the two frame minima "
+    "ij1/profiler.py:103-116 hosts~~: #570 built the class and a default line plot, so "
+    ":216's constructor and :217's setLimits both run and the refusal is two statements "
+    "lower than it was. plot_curve above has already computed every number those four "
+    "statements would draw, so what is missing is still the drawing and not the arithmetic")
 
 #: `:198` — `"D="+IJ.d2s(D,4)`, the label's prefix and its decimal places.
 LABEL_PREFIX = "D="
@@ -705,7 +707,9 @@ class FractalBoxCounter:
 
         `fit_line` and `plot_curve` above are `:190-198` and `:199-215`, split out so that the
         arithmetic below a refusal can be graded. What is left in this method is the four
-        statements that need `ij.gui.Plot`:
+        statements below, of which the first two run as of
+        [#570](https://github.com/aseeber/PyFiji/issues/570) and the last three need
+        `ij.gui.Plot.addLabel` and the marker shapes `drawShape` draws:
 
             Plot plot = new Plot("Plot", "log (box size)", "log (count)", px, py);   # :216
             plot.setLimits(xmin,xmax,ymin,ymax);                                     # :217
@@ -846,9 +850,9 @@ def _java_parse_int(token: str) -> int:
 #: `_multi_label_modules` is what enforces it.
 #:
 #: **And no `MENU_GAPS`**, which is the decision this file is about: the row runs, both of its
-#: measured cells are reproduced, and the arm that needs `ij.gui.Plot` raises from inside
-#: `plot` with the citation `PLOT_ABSENT` carries. A `MENU_GAPS` entry would refuse the click
-#: at the door and make `command-effects.tsv:367`'s two cells unreachable.
+#: measured cells are reproduced, and the arm that needs `ij.gui.Plot.addLabel` raises from
+#: inside `plot` with the citation `PLOT_ABSENT` carries. A `MENU_GAPS` entry would refuse the
+#: click at the door and make `command-effects.tsv:367`'s two cells unreachable.
 MENU_ROWS = {
     "Fractal Box Count...": "",                        # IJ_Props.txt:359 tools02
 }

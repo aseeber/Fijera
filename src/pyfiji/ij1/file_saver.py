@@ -44,8 +44,15 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
   checks its own table against, rather than the record of a gap. What a `Roi` PyFiji
   cannot serialise still gets a refusal, raised from `roi_encoder` and naming the ij1
   method whose payload `roi_decoder` discarded.
-* **`ij.gui.Plot`** — `fi.plot` (`:110-116`). Nothing in PyFiji builds a plot, so the
-  branch is a field that is always None; there is nothing to refuse.
+* **`ij.gui.Plot`** — `fi.plot` (`:110-116`). ~~Nothing in PyFiji builds a plot, so the
+  branch is a field that is always None; there is nothing to refuse.~~
+  [#570](https://github.com/aseeber/PyFiji/issues/570) builds one, and the conclusion
+  survives the premise: the field is set by `setupPlotSave` out of
+  `imp.getProperty(Plot.PROPERTY_KEY)` **serialised through `Plot.toByteArray`**
+  (`Plot.java:341-352`), which is `ObjectOutputStream` over the plot's properties rather
+  than anything this port draws. So the branch is still always None here and there is still
+  nothing to refuse — for a different reason, and the reason is the half of `ij.gui.Plot`
+  that is about serialisation rather than about pixels.
 * **`ij.process.FHT`** — `setupFFTSave` (`:137-150`), reached only when the image has an
   `FHT` property *and* the path contains `"FFT of "`. Both conditions are unreachable
   without an FFT.

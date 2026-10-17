@@ -132,12 +132,14 @@ FLOAT_MAX = 3.4028234663852886e38
 #: vocabulary for a row that refuses at the door and this one does not — see the module
 #: docstring's second section, and `ij1/fractal_box_counter.py:190-193` for the ruling.
 PLOT_ABSENT = (
-    "ij.gui.Plot, which LineGraphAnalyzer.java:164 constructs from a unique window name and "
-    "the two axis labels and then spends five statements on -- addPoints once per curve at "
-    ":177, setLimitsToFit at :179 and show at :180. 4,440 lines, and ij1/profiler.py's "
-    "MIN_FRAMEWIDTH pair is the whole of the class this tree has. plot_data above has "
-    "already computed all three of the constructor's arguments and every array :177 would be "
-    "handed, so what is missing is the drawing and not the tracing")
+    "ij.gui.Plot.setLimitsToFit, which LineGraphAnalyzer.java:179 calls to size the axes "
+    "around however many curves :177 added. ~~4,440 lines, and ij1/profiler.py's "
+    "MIN_FRAMEWIDTH pair is the whole of the class this tree has~~: #570 built the class, "
+    "so :164's three-argument constructor, :177's addPoints and :180's show all run, and "
+    "this one method -- setLimitsToFit:1530-1539, the allObjects arm of getMinAndMax plus "
+    "an enlargeRange -- is the only member this row reaches that is not there. That makes "
+    "it the cheapest refusal left in this tree and the first thing to re-read when this row "
+    "is next driven, because nothing below it has been measured since")
 
 
 def _refuse():
@@ -689,8 +691,9 @@ class LineGraphAnalyzer:
 #:
 #: **And no `MENU_GAPS`**, which is the decision this file is about and the module docstring's
 #: second section is the argument: the row runs, the tracer is reachable from a click and
-#: graded cell by cell, and the arm that needs `ij.gui.Plot` raises from inside `analyze` with
-#: the citation `PLOT_ABSENT` carries. `ij1/fractal_box_counter.py:848-851` is the ruling.
+#: graded cell by cell, and the arm that needs `ij.gui.Plot.setLimitsToFit` raises from inside
+#: `analyze` with the citation `PLOT_ABSENT` carries. `ij1/fractal_box_counter.py:848-851` is
+#: the ruling.
 MENU_ROWS = {
     "Analyze Line Graph": "",                          # IJ_Props.txt:360 tools03
 }

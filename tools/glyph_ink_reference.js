@@ -55,6 +55,24 @@
 // strings per (size, style, antialiasing) and counts the disagreements. It is 0 of 9600 on
 // the pinned target, and `--compare` refuses the asset if it is ever not.
 //
+// THE VERTICAL HALF IS THE SAME MEASUREMENT AND WAS THROWN AWAY UNTIL #570
+// ========================================================================
+// `getStringBounds` returns a `Rectangle` and this table kept two of its four numbers,
+// because `getStringWidth` — the only caller #378 had — reads `getX()+getWidth()` and
+// nothing else. `ij.gui.Plot` reads the other two at both of its text sites:
+// `drawAxesTicksGridNumbers:2622-2623` places every y-axis number at
+// `-rect.y-rect.height/2` off the bounds of the literal `"0169"`, and `stringToPixels:2873`
+// sizes and crops the box each axis label is rendered into out of `rect.height` and the
+// whole of `bigBounds`. A port with the horizontal half alone can measure a plot's text and
+// cannot place it.
+//
+// The vertical union needs no advance — glyphs do not move in y — so the decomposition is
+// `top(s) = min over inked glyphs of top(c)` and `bottom(s) = max of bottom(c)`, and it is
+// graded by the same 400 strings per row rather than assumed. The origin is
+// `getPixelBounds(null, 0f, -descent)`'s (`ImageProcessor.java:1614`), so these numbers are
+// relative to a baseline shifted up by the font's descent, which is what every reader of
+// them is also written against.
+//
 // ANTIALIASING IS A KEY OF THIS TABLE AND OF NO OTHER FONT TABLE HERE
 // ==================================================================
 // The glyph vector is built from `fmGraphics.getFontRenderContext()` (`:1615`), and
@@ -139,7 +157,7 @@ var aaRefused = 0;
 // those are the ones the max in `getStringWidth` exists for.
 var ALPHABET = "0123456789.-+Ee \u00b5mcnkpixelinchtsWAVoau";
 
-var decomposed = 0, decomposeBad = 0, widthBad = 0;
+var decomposed = 0, decomposeBad = 0, decomposeVBad = 0, widthBad = 0;
 
 for (var si = 0; si < SIZES.length; si++) {
     var size = SIZES[si];
@@ -153,20 +171,25 @@ for (var si = 0; si < SIZES.length; si++) {
             var fm = ip.getFontMetrics();
 
             var adv = [], inkTokens = [], inkL = [], inkR = [], empty = [];
+            var inkvTokens = [], inkT = [], inkB = [];
             for (var c = FIRST_CHAR; c <= LAST_CHAR; c++) {
                 var ch = String.fromCharCode(c);
                 var r = ip.getStringBounds(ch);
                 adv.push(fm.charWidth(c));
                 if (r.width === 0) {
                     inkTokens.push("-");
+                    inkvTokens.push("-");
                     empty.push(true); inkL.push(0); inkR.push(0);
+                    inkT.push(0); inkB.push(0);
                 } else {
                     inkTokens.push(r.x + ":" + (r.x + r.width));
+                    inkvTokens.push(r.y + ":" + (r.y + r.height));
                     empty.push(false); inkL.push(r.x); inkR.push(r.x + r.width);
+                    inkT.push(r.y); inkB.push(r.y + r.height);
                 }
             }
             rows.push([styleName, size, "" + wantAA, FIRST_CHAR,
-                       inkTokens.join(",")].join("\t"));
+                       inkTokens.join(","), inkvTokens.join(",")].join("\t"));
 
             // ---- the decomposition claim, checked where the table is produced ----
             var rng = new Random(9781 + si * 131 + ti * 17 + ai);
@@ -175,7 +198,7 @@ for (var si = 0; si < SIZES.length; si++) {
                 var s = "";
                 for (var j = 0; j < n; j++)
                     s += ALPHABET.charAt(rng.nextInt(ALPHABET.length()));
-                var pos = 0, right = null, left = null;
+                var pos = 0, right = null, left = null, top = null, bottom = null;
                 for (var j2 = 0; j2 < s.length(); j2++) {
                     var idx = s.charCodeAt(j2) - FIRST_CHAR;
                     if (idx >= 0 && idx < adv.length) {
@@ -183,14 +206,18 @@ for (var si = 0; si < SIZES.length; si++) {
                             var rr = pos + inkR[idx], ll = pos + inkL[idx];
                             if (right === null || rr > right) right = rr;
                             if (left === null || ll < left) left = ll;
+                            if (top === null || inkT[idx] < top) top = inkT[idx];
+                            if (bottom === null || inkB[idx] > bottom) bottom = inkB[idx];
                         }
                         pos += adv[idx];
                     }
                 }
                 if (right === null) { right = 0; left = 0; }
+                if (top === null) { top = 0; bottom = 0; }
                 var real = ip.getStringBounds(s);
                 decomposed++;
                 if (real.x !== left || (real.x + real.width) !== right) decomposeBad++;
+                if (real.y !== top || (real.y + real.height) !== bottom) decomposeVBad++;
                 // and the whole of `getStringWidth`, which is what a caller actually asks
                 var advSum = fm.getStringBounds(s, null).getWidth();
                 var predW = Math.max(advSum, right);
@@ -220,6 +247,17 @@ w0.write("# a space's box is (-1,2) at BOLD 14 antialiased, so the branch is the
 w0.write("# and not this table's. Measured here over 400 random\n");
 w0.write("# strings per row -- " + decomposeBad + " disagreements out of " + decomposed + ".\n");
 w0.write("#\n");
+w0.write("# THE VERTICAL HALF (`inkv`) IS THE SAME RECTANGLE'S OTHER TWO NUMBERS, kept from\n");
+w0.write("# #570 onward because ij.gui.Plot reads them: drawAxesTicksGridNumbers:2622-2623\n");
+w0.write("# places y-axis numbers at -rect.y-rect.height/2 of the literal \"0169\", and\n");
+w0.write("# stringToPixels:2873 sizes and crops each axis label's box out of rect.height and\n");
+w0.write("# the whole of the bounds. Glyphs do not move in y, so the union needs no advance;\n");
+w0.write("# graded by the same strings -- " + decomposeVBad + " disagreements out of "
+         + decomposed + ".\n");
+w0.write("# The origin is getPixelBounds(null, 0f, -descent)'s (ImageProcessor.java:1614), so\n");
+w0.write("# a top of -13 at PLAIN 14 means 13 px above a baseline already shifted up by the\n");
+w0.write("# descent.\n");
+w0.write("#\n");
 w0.write("# ANTIALIASING IS A KEY. The glyph vector is built from the FontRenderContext that\n");
 w0.write("# setupFontMetrics put the antialiasing hint into (ImageProcessor.java:1411), so\n");
 w0.write("# every one of these numbers moves with the flag. The advance does not, which is\n");
@@ -227,10 +265,11 @@ w0.write("# why font_advances.txt has no such column.\n");
 w0.write("#\n");
 w0.write("# One row per (style, size, antialiased). `ink` is one token per code point from\n");
 w0.write("# firstChar upward, contiguous: `left:right` in pixels relative to the pen, or `-`\n");
-w0.write("# for a glyph that rasterizes to nothing. Family is SansSerif; `SanSerif` (ij1's\n");
+w0.write("# for a glyph that rasterizes to nothing; `inkv` is `top:bottom` for the same code\n");
+w0.write("# points, with the same `-`. Family is SansSerif; `SanSerif` (ij1's\n");
 w0.write("# own typo at ScaleBar.java:296 and :418) resolves to Dialog and measures the same\n");
 w0.write("# -- 0 differing cells over 144 combinations, docs/wayfinder/scale-bar-rows.md s2.\n");
-w0.write("style\tsize\taa\tfirstChar\tink\n");
+w0.write("style\tsize\taa\tfirstChar\tink\tinkv\n");
 for (var wi = 0; wi < rows.length; wi++) {
     w0.write(rows[wi] + "\n");
     w0.flush();
@@ -249,6 +288,7 @@ envRow("rows", rows.length);
 envRow("aa.refused", aaRefused);
 envRow("decompose.tested", decomposed);
 envRow("decompose.failed", decomposeBad);
+envRow("decomposeV.failed", decomposeVBad);
 envRow("stringWidth.failed", widthBad);
 envRow("prefs.loaded", PREF_KEYS_BEFORE > 0);
 envRow("ij.instance", IJ.getInstance() !== null);
@@ -263,7 +303,8 @@ for (var ei = 0; ei < env.length; ei++) {
 we.close();
 
 step("wrote " + rows.length + " rows to " + OUT);
-step("decompose: " + decomposeBad + "/" + decomposed + " failed; getStringWidth: "
+step("decompose: " + decomposeBad + "/" + decomposed + " failed (vertical "
+     + decomposeVBad + "); getStringWidth: "
      + widthBad + "/" + decomposed + " failed; aa refused " + aaRefused);
 
 System.exit(0);

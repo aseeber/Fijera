@@ -146,15 +146,21 @@ Y_AXIS_LABEL = "Mean"
 #: absence in the module header for the same reason, and the header has this one.
 NOT_TRANSCRIBED = {
     "plot": (
-        "ij.gui.Plot, which ZAxisProfiler.java:105 constructs from the finished profile and "
-        "then spends thirty-six statements on -- setStyle, setColor, setLimits, drawLine, "
-        "setLineWidth and the drawing frame :131 reads a width off. 4,440 lines, and "
-        "ij1/profiler.py's MIN_FRAMEWIDTH pair is the whole of the class this tree has"),
+        "ij.gui.Plot, which ZAxisProfiler.java:107 asks setStyle of and then spends "
+        "thirty-four more statements on -- setColor at :109, the blue drawLine at :137 "
+        "that marks the current stack position, and setLineWidth at :140. ~~4,440 lines, "
+        "and ij1/profiler.py's MIN_FRAMEWIDTH pair is the whole of the class this tree "
+        "has~~: #570 built the class and the default line plot it draws, so what is left "
+        "here is Plot.setStyle:1409-1414 and the DOTTED_LINE PlotObject drawLine:1109-1115 "
+        "adds, neither of which a default plot has. The constructor at :105 and the "
+        "getDrawingFrame at :131 both run now"),
     "line": (
-        "ij.gui.ProfilePlot, which getLineStatistics builds at ZAxisProfiler.java:265 to "
-        "turn a line selection into the one-row FloatProcessor its statistics are taken "
-        "from. The same constructor Analyze > Plot Profile waits on, on the arm this row "
-        "takes when the selection is a line rather than an area"),
+        "ij.gui.Line.getPixels, which ProfilePlot.getStraightLineProfile:187 reads to turn "
+        "the line selection getLineStatistics builds at ZAxisProfiler.java:265 into the "
+        "one-row FloatProcessor its statistics are taken from. ~~The same constructor "
+        "Analyze > Plot Profile stopped at~~: #570 built ij.gui.ProfilePlot's constructor "
+        "and its two area arms, and this is the arm below it that a LINE roi takes \u2014 "
+        "named in profile_plot.NOT_TRANSCRIBED['line'] and raised from there"),
 }
 
 

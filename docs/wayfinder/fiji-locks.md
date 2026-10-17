@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 77 |
+| neither | nothing shared | 78 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1350,3 +1350,19 @@ so the usual witness — `prefs.keysBefore`/`keysAfter` — has nothing to witne
 table says so in words rather than in a number (`ij.classes.loaded: none`). A census whose
 every row is a judgement about ij1 needs one row that is not, if only to show where its
 instrument's own floor is.
+
+**77 → 78 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, and
+`tools/plot_reference.js` is the **first instrument in this census to drive a plugin's row
+end to end through `IJ.run`** and still take neither lock. #563's `surface_plot_axis_reference.js`
+enters a plugin at `:84` precisely *because* `run`'s first statement is
+`WindowManager.getCurrentImage` and its fourth is a modal dialog; this one calls
+`IJ.run(imp, "Plot Profile", "")` with `Interpreter.batchMode` set, which is the arm
+`Plot.show:1641` tests for — so the window is never constructed, `WindowManager` is reached
+and answers out of the batch table, and `prefs.keysBefore`/`keysAfter` are `0` and `0`.
+
+That is a **fifth** reason to land here and it is the one that most looks like it should not:
+the script reaches `WindowManager` by name, which `docs/agents/measuring.md` §3's mechanical
+test greps for. The test is a *sufficient* condition for needing the lock and not a necessary
+one, and batch mode is the documented arm that makes the difference — `Interpreter.batchMode`
+is ij1's own switch for exactly this, and the env table records it rather than leaving a
+reader to infer it from a silence.

@@ -55,6 +55,7 @@ the desktop for its size — so the guard is named rather than reproduced and
 from __future__ import annotations
 
 from pyfiji.ij1 import prefs
+from pyfiji.ij1.shortfall import NotTranscribed as _NotTranscribed
 
 #: `PlotWindow.WIDTH` / `HEIGHT` / `FONT_SIZE`, `PlotWindow.java:24-26`. Also the defaults
 #: the three `Prefs.getInt` calls pass, which is why they are `prefs.PLOT_*`' defaults too —
@@ -255,3 +256,76 @@ def reset() -> None:
     no_grid_lines = False
     interpolate = True
     _plot_width = _plot_height = _default_font_size = _font_size = None
+
+
+# ---------------------------------------------------------------------------
+# The window, as far as showing one goes (#570)
+# ---------------------------------------------------------------------------
+#: `PlotWindow.draw:224-290`'s bottom panel, as the five labels it adds in order. A census
+#: and not a widget: `ij1/` builds no widgets, and what the port owes the reader is which
+#: five are missing from the frame it does open. `Live` is added only when the plot has a
+#: `PlotMaker` (`:249-253`) — `Analyze ▸ Plot Profile` sets one at `Profiler.run:24`, so a
+#: profile plot's row is all five and a plot made by a macro is four.
+BUTTON_LABELS = (" List ", "Data >>", "More " + "»", "Live", "")
+
+NOT_TRANSCRIBED = {
+    "window": (
+        "ij.gui.PlotWindow's own frame -- draw:224-290's five-widget bottom panel, the two "
+        "popup menus behind Data >> and More " + "»"
+        " (:294-360), the background plotting thread run:640-690 and the clipboard owner. "
+        "929 lines of ImageWindow subclass, of which a click on any of the three profile "
+        "rows needs only the frame: the plot has already drawn itself and the panel adds no "
+        "pixel to it"),
+}
+
+
+class PlotWindow:
+    """`PlotWindow(Plot)`, `PlotWindow.java:148-153` — the fields, not the frame.
+
+    **There is no `HistogramWindow` exemption on this path.** `ImageWindow.java:146` sends a
+    window built with no ImageJ instance to the batch table only when it `instanceof
+    HistogramWindow`, so a `PlotWindow` shows on every click, and this port's analogue is
+    that `open_window` goes through `image_plus.show_listener` rather than through a
+    `show_listener` of its own.
+
+    What that costs is named rather than hidden: the frame PyFiji opens is an ordinary
+    `ImageWindow`'s, so `img.win`'s **height** is short by the bottom panel's
+    — `command-effects.tsv:357` records `722x493` for an image 696x405, where an
+    `ImageWindow` round this image is 44 px shorter. The *pixels* are unaffected, which is
+    why the committed cell reproduces and the window key does not; `BUTTON_LABELS` above is
+    the census of what is missing and `NOT_TRANSCRIBED["window"]` is the sentence.
+    """
+
+    def __init__(self, plot):
+        self.plot = plot                                      # :151
+        self.imp = plot.get_image_plus()                      # :149
+        #: `:146`'s `PlotCanvas`, which `setPlot` hands the plot to so that a drag can
+        #: re-range it. Held as the plot itself here, because nothing in `ij1/` asks a
+        #: canvas anything a plot cannot answer and `ui/` owns the real one.
+        self.canvas = plot
+
+    def button_labels(self):
+        """`draw:228-253` — the five, or the four a plot with no `PlotMaker` gets."""
+        labels = [BUTTON_LABELS[0], BUTTON_LABELS[1], BUTTON_LABELS[2]]
+        if self.plot.plot_maker is not None:                  # :249-253
+            labels.append(BUTTON_LABELS[3])
+        return tuple(labels)
+
+    def _refuse_buttons(self):
+        """Every one of them, by the one name they share."""
+        raise _NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['window']} yet")
+
+
+def open_window(plot):
+    """`new PlotWindow(plot)` — `Plot.show:1660`, and the frame comes from `ImagePlus.show`.
+
+    ij1 reaches the screen through `ImageWindow`'s constructor (`:152`'s `show()`); this
+    port reaches it through `image_plus.show_listener`, which is the one door `ij1/` has and
+    which `ImagePlus.show` is already written against. So a plot window is an image window
+    with five named absences on it rather than a second seam `ui/` would have to install —
+    and `tools/command_survey.py` installs that listener already, which is what lets this
+    row be driven at all.
+    """
+    window = PlotWindow(plot)                                 # :148-153
+    window.imp.show()                                         # ImageWindow.java:152
+    return window

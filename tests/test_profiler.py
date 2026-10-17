@@ -44,7 +44,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (executer, fonts, generic_dialog, macro,     # noqa: E402
-                        plot_window, prefs, profile_plot, profiler,
+                        plot, plot_window, prefs, profile_plot, profiler,
                         roi as roi_module)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
@@ -146,9 +146,15 @@ def test_this_class_owns_both_rows_and_neither_answers_notbuilt():
     # built, and `showDialog` under macro options returns at `:1509-1512` before `pack()` --
     # so `do_options` runs to `:109` on the arm `command-effects.tsv:137` measured. The
     # split is #141's and unchanged; which side a row is on is what moved.
-    assert profiler.MENU_ROWS == {"Plots...": "set"}
+    # ~~one row on each side~~. [#570](https://github.com/aseeber/PyFiji/issues/570) put
+    # **both** on the running side by building `ij.gui.ProfilePlot`'s class and
+    # `ij.gui.Plot`, so `MENU_GAPS` is now the empty derivation rather than a deleted
+    # entry — which is the shape worth keeping, because an empty comprehension still says
+    # where the sentences would come from.
+    assert profiler.MENU_ROWS == {"Plot Profile": "plot", "Plots...": "set"}
     assert profiler.MENU_COMMAND is profiler.Profiler
-    assert set(profiler.MENU_GAPS) == {"Plot Profile"}
+    assert profiler.MENU_GAPS == {}
+    assert profiler.NOT_TRANSCRIBED == {}
 
 
 def test_both_paths_are_still_on_fijis_menu_bar():
@@ -162,9 +168,7 @@ def test_both_paths_are_still_on_fijis_menu_bar():
     assert paths == set(OWNED_PATHS)
 
 
-@pytest.mark.parametrize("label,mechanism", [
-    ("Plot Profile", "ij.gui.ProfilePlot"),
-])
+@pytest.mark.parametrize("label,mechanism", [])
 def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
     """`command_survey.mechanism_named` on the sentence the row's door raises.
 
@@ -184,6 +188,13 @@ def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
     front of a click and not in front of the cell. One pair left, which is the parametrise
     doing its job: the surviving case is the one whose mechanism is still between its row
     and its cell.
+
+    **And [#570](https://github.com/aseeber/PyFiji/issues/570) removed that one**, by
+    building the plotter. The parametrise is now empty and the function is kept rather than
+    deleted for the reason `MENU_GAPS`' comprehension is: this is the assertion a *new*
+    refusal in this class would have to satisfy, and a deleted test asserts nothing about
+    the next one. `test_this_class_owns_both_rows_and_neither_answers_notbuilt` above is
+    what fails if a sentence comes back without a pair being added here.
     """
     assert cs.mechanism_named(profiler.MENU_GAPS[label]) == mechanism
 
@@ -227,7 +238,22 @@ def test_neither_mechanism_is_new_vocabulary():
     # two classes rather than one. Still a whole set rather than a count, for the reason the
     # paragraph above it records — an arrival names itself here — and now for the opposite
     # reason too: a departure does as well.
-    assert set(by_mechanism["ij.gui.ProfilePlot"]) == {"Plot Profile", "Plot XY Profile"}
+    #
+    # **And then the fourth direction: the mechanism was PAID and BOTH of the two left.**
+    # [#570](https://github.com/aseeber/PyFiji/issues/570) built `ij.gui.ProfilePlot`'s
+    # constructor and both of its area arms, so `Plot Profile` runs — and `Plot XY Profile`
+    # did **not** stay behind the name either, because `StackPlotter.run:65` constructs the
+    # plotter inside a loop that now runs to its end and the wall is `:77`'s `plot.getSize()`
+    # one statement past it. That row re-filed onto `ij.gui.Plot` and the entry retired.
+    #
+    # **Which makes this the first retirement in the vocabulary with a row still refusing on
+    # the retired class.** The three line arms of `ProfilePlot` are absent and
+    # `ij1/z_axis_profiler.py`'s `line` key still cites them; what no row does any more is
+    # *wait* on them, and the queue's unit is rows that wait. So the whole set is asserted
+    # as **absent** rather than as a smaller set, which is the only way this assertion can
+    # say the difference between a name paid and a name emptied.
+    assert "ij.gui.ProfilePlot" not in by_mechanism
+    assert "Plot XY Profile" in set(by_mechanism["ij.gui.Plot"])
     # **Three since [#301](https://github.com/aseeber/PyFiji/issues/301)**, and the third
     # is the largest class in this queue: `Analyze ▸ Analyze Particles...` reaches
     # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and
@@ -533,18 +559,29 @@ def test_both_measured_cells_carry_a_rectangle_and_so_reach_the_constructor():
 @pytest.mark.parametrize("roi_type", [roi_module.RECTANGLE, roi_module.LINE,
                                       roi_module.POLYLINE, roi_module.FREELINE,
                                       roi_module.ANGLE])
-def test_every_admitted_selection_reaches_the_refusal(roi_type):
-    """The five types `:33` admits that PyFiji can make, each refusing by name.
+def test_every_admitted_selection_reaches_the_constructor(roi_type):
+    """The five types `:33` admits that PyFiji can make, each reaching `:38`.
 
     `ANGLE` is in the list because `Roi.isLine()` is a **range** (`Roi.java:2311-2313`) and
     `ANGLE` is inside it — which is not obvious from the menu and is exactly the kind of thing
     a transcription that wrote the three line types out as a set would get wrong.
+
+    ~~each refusing by name~~: [#570](https://github.com/aseeber/PyFiji/issues/570) built the
+    constructor, and what the five types now split on is **which profile arm** `:71-81`
+    takes. A rectangle is the only one this port can walk — the four line types all end in
+    `ij.gui.Line.getPixels`, which `profile_plot.NOT_TRANSCRIBED["line"]` names — so the
+    assertion is that the guard admits all five and that the refusal below it has moved one
+    class down. That is a strictly better test than the old one: it would have passed on a
+    port whose guard admitted nothing at all, because every path raised the same sentence.
     """
     subject = profiler.Profiler()
     subject.imp = _image_with(roi_module.Roi(0, 0, 8, 8, type=roi_type))
-    with pytest.raises(NotTranscribed, match=r"ij\.gui\.ProfilePlot") as raised:
+    if roi_type == roi_module.RECTANGLE:
+        assert subject.get_plot() is not None
+        return
+    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Line\.getPixels") as raised:
         subject.get_plot()
-    assert "Profiler.java:38" in str(raised.value)
+    assert "getStraightLineProfile:184-200" in str(raised.value)
 
 
 @pytest.mark.parametrize("roi_type", [roi_module.OVAL, roi_module.POLYGON,
@@ -595,11 +632,22 @@ def test_a_click_with_no_selection_errors_and_returns(staged):
     assert IJ.logs == ["<<error>> Plot Profile: Line or rectangular selection required"]
 
 
-def test_the_click_on_the_measured_state_refuses_at_the_constructor(staged):
-    """The arm the reference took: the precondition's own rectangle, straight to `:38`."""
+def test_the_click_on_the_measured_state_runs_to_a_plot(staged):
+    """The arm the reference took: the precondition's own rectangle, straight to `:38`.
+
+    ~~refuses at the constructor~~ since
+    [#570](https://github.com/aseeber/PyFiji/issues/570). The digest is
+    `tests/test_plot.py`'s; what this asserts is the *row*, end to end through `Executer`
+    with the specimen staged by `command_survey.precondition` — a third image titled
+    `Plot of s`, carrying the two properties `img.prop=2:…` counts.
+    """
     assert WindowManager.current_image.roi.bounds_rect() == (32, 32, 16, 16)
-    with pytest.raises(NotTranscribed, match=r"ij\.gui\.ProfilePlot"):
-        executer.run("Plot Profile")
+    executer.run("Plot Profile")
+    plot_imp = WindowManager.current_image
+    assert plot_imp.title == "Plot of s"
+    assert (plot_imp.width, plot_imp.height) == (696, 405)
+    assert plot_imp.get_property("Label") == "horizontal"
+    assert plot_imp.get_property(plot.PROPERTY_KEY) is not None
 
 
 def test_plot_vertically_comes_from_the_preference_and_the_alt_key_is_dead_here(staged):
@@ -842,16 +890,24 @@ def test_is_line_is_a_range_that_includes_angle_and_excludes_point():
 # ---------------------------------------------------------------------------
 
 def _image_with(roi):
-    """The smallest thing `getPlot` reads: an object with a `roi`.
+    """An 8-bit image carrying one selection, which is all `getPlot` reads before `:38`.
 
-    `Profiler.getPlot` touches `imp.getRoi()` and nothing else before it refuses, and
-    `ProfilePlot`'s constructor — the part that would want pixels — is the mechanism. A real
-    `ImagePlus` would be staging a specimen for a method that never looks at one;
-    `test_a_click_with_no_selection_errors_and_returns` is where a real one is used, through
-    `executer`, and that is the assertion that the two agree.
+    ~~The smallest thing `getPlot` reads: an object with a `roi`.~~ The stub was right while
+    `:38` refused — *"a real `ImagePlus` would be staging a specimen for a method that never
+    looks at one"* — and [#570](https://github.com/aseeber/PyFiji/issues/570) made `:38`
+    construct a `ProfilePlot`, which reads the calibration, the processor and sixty-four
+    pixels. The stub is replaced rather than widened: a fake with a `calibration` and a
+    `processor` on it would be a second `ImagePlus` whose divergences nothing tests.
+
+    The pixels are an arithmetic ramp so that a rectangle's profile is a straight line and
+    a reader can see what the row would plot without running it.
     """
-    class Imp:
-        def __init__(self):
-            self.roi = roi
+    import numpy as np
+    from pyfiji.ij1 import image_plus
 
-    return Imp()
+    x = np.arange(8)[None, :]
+    y = np.arange(8)[:, None]
+    imp = image_plus.ImagePlus("s.tif", ((x * 4 + y * 7) % 256).astype(np.uint8),
+                               image_plus.GRAY8)
+    imp.roi = roi
+    return imp
