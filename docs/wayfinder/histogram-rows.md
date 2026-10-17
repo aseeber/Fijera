@@ -1,19 +1,26 @@
 # The row waits on one class twice, and the first time it is not a window
 
-[#369](https://github.com/aseeber/PyFiji/issues/369), `Analyze ▸ Histogram`,
-`ij.plugin.Histogram`. The code is `src/pyfiji/ij1/histogram.py`; the evidence is
-`docs/wayfinder/histogram-reference.tsv` (4,093 cells over 363 cases, built by
+[#369](https://github.com/aseeber/PyFiji/issues/369) and
+[#569](https://github.com/aseeber/PyFiji/issues/569), `Analyze ▸ Histogram`,
+`ij.plugin.Histogram`. The code is `src/pyfiji/ij1/histogram.py`,
+`ij1/histogram_plot.py`, `ij1/histogram_window.py` and `ui/histogram_window.py`; the
+evidence is `docs/wayfinder/histogram-reference.tsv` (4,093 cells over 363 cases, built by
 `tools/histogram_reference.js` under `jjs` with no Fiji running and diffed by
 `tools/histogram_survey.py --compare`) and `docs/wayfinder/command-effects.tsv:356`, which a
-**running** Fiji recorded months before this ticket; the assertions are
+**running** Fiji recorded months before either ticket; the assertions are
 `tests/test_histogram.py`.
 
-The row is a **`NeedsMechanism`** row on `ij.gui.HistogramWindow`, the name
-[#301](https://github.com/aseeber/PyFiji/issues/301) created for `Analyze ▸ Distribution...`
-and whose entry in `command_survey.MECHANISM_NAMES` predicted this row in as many words:
-*"`Analyze > Histogram` (#369) is the second row on the same name and is not #301's to
-build."* Read the number of labels on that sentence off `command_survey --pane mechanism`
-and never off a comment here.
+~~*"The row is a **`NeedsMechanism`** row on `ij.gui.HistogramWindow`"*~~ — **the row runs
+as of #569**, which built `ij.gui.HistogramPlot`, the one `HistogramWindow` constructor it
+uses, and the Qt window under it, over #563's measured glyph atlas. `ij.gui.HistogramWindow`
+is still a live mechanism name: `Analyze ▸ Distribution...` takes a *different* constructor
+and §10 is what that costs. Read the number of labels on that sentence off
+`command_survey --pane mechanism` and never off a comment here.
+
+The name was [#301](https://github.com/aseeber/PyFiji/issues/301)'s, created for
+`Analyze ▸ Distribution...`, and its entry in `command_survey.MECHANISM_NAMES` predicted
+this row in as many words: *"`Analyze > Histogram` (#369) is the second row on the same name
+and is not #301's to build."*
 
 ---
 
@@ -267,45 +274,107 @@ function that already carried both of those citations.
 
 ## 9. What the reference could not drive, and what `--compare` costs
 
-**Nothing above `run:70` is gated.** The three-way door at `:34`, the no-dialog rules at
-`:39-46`, the whole of `showDialog`, the whole of `setupDialog`'s macro arm and the range
-arithmetic at `:50-69` are transcribed and graded. Of 4,093 cells, **3,118 are compared,
-3,118 agree, 0 disagree**, and 975 are gated for six reasons:
+**Nothing is gated for being unbuilt any more.** Of 4,093 cells, **3,422 are compared,
+3,422 agree, 0 disagree**, and 671 are gated for six reasons — where #369 left 1,013:
 
 | cells | reason | kind |
 | --: | --- | --- |
 | 576 | `ImagePlus.getDefault16bitRange` has no writer here (`ij1/prefs.py:2053`) | a state gate |
-| 297 | `ij.gui.HistogramPlot` and `ip.drawString` | **the refusal** |
 | 54 | `IJ.alt_key_down` is a constant `False` (`ij1/ij.py:1264-1277`) | a state gate |
-| 45 | the heading is inside `HistogramWindow` | **the refusal** |
+| 33 | a function calibration in a statistics call (`image_statistics.NOT_TRANSCRIBED["calibration"]`) | **a case gate** |
+| 5 | the same refusal, one statement earlier | **a case gate** |
 | 2 | `IJ.hideProcessStackDialog` has no reader here | a state gate |
 | 1 | `histogramHasTheBranch` is a source reading, not a drive | asserted in the tests |
 
-The two refusal gates are 342 cells — **18 of the 363 cases**, `plot` and `table` at nine
-specimens each. The other three are narrower than a group and are keyed on the state string
-the oracle stamped, so a case that stops being gated stops silently rather than being quietly
-compared: `door` is compared on four of its five states and `range` on a fifth of its cases
-rather than not at all.
+**The escrow paid out and nothing had to be re-measured.** `GATED` held two whole groups —
+`plot`, the 300x246 canvas with its six rasterised captions, and `table`, the column heading
+inside `HistogramWindow` — 342 cells and 18 of the 363 cases, measured at #369 and withheld
+for two hundred tickets. #569 built the classes, wrote the two drivers, and **304 of the 342
+came back equal on the first comparison**. That is the argument for a gated case over a
+dropped one, at nineteen times the size `tests/test_surface_plotter.py` made it at.
 
-The window itself is never constructed, and `docs/wayfinder/fiji-locks.md` §3's entry for this
-instrument is why: `ImageWindow.java:146` has a branch naming `HistogramWindow` by class,
-which under `jjs` with no ImageJ instance would probably have kept the frame off the screen —
-and *probably* is not a lock an unattended instrument may spend. Everything above the
-constructor is driven for real, `plot.draw` included, so the picture the row produces is
-measured and the frame that holds it is not.
+The 38 that did not pay are one specimen of nine, `cal8`, on an absence that is not this
+row's: a *function* calibration makes `ImagePlus.getStatistics` refuse before
+`HistogramPlot.draw:70` is reached. It is keyed `group.specimen`, a **fourth** gate level in
+this file and the narrowest shape that can say *"eight specimens agree and the ninth asks for
+something else"*.
+
+`GATED` is kept and emptied rather than deleted, because `compare` prints both censuses and a
+gate that is not printed is a gate nobody re-examines —
+[#571](https://github.com/aseeber/PyFiji/issues/571)'s rule, from the other side of the same
+trade.
+
+### The window is still never constructed by the oracle, and the port takes ij1's own exemption
+
+`docs/wayfinder/fiji-locks.md` §3's entry for this instrument is why: `ImageWindow.java:146`
+has a branch naming `HistogramWindow` by class, which under `jjs` with no ImageJ instance
+would *probably* have kept the frame off the screen — and probably is not a lock an
+unattended instrument may spend.
+
+**PyFiji takes that branch rather than reading it.** `histogram_window.open_window` treats
+`show_listener is None` as `IJ.getInstance()==null`, because `ij1/` reaches the screen only
+through an installed listener and a tree with none installed is a tree with no instance.
+Every other `open_window` in this port raises a `RuntimeError` there; this one may not,
+because ij1 wrote the exemption for this class by name. The consequence is ij1's: a histogram
+drawn with no window to put it in is still drawn, is still
+`WindowManager.setTempCurrentImage`, and still answers `getResultsTable`.
+
+That is also why `_drive_table` can answer a question the oracle could not. `:766-770`
+derives `xValuesSet` and `yValuesSet` from `binSize` because reaching the window would have
+meant building a frame; the port drives `HistogramPlot.show()` and reads the properties back
+off the plot. The two agreeing is the derivation confirmed from the other side.
+
+---
+
+## 10. What #569 found, and the two that are about instruments rather than about ij1
+
+**The `Y_max:` field is obeyed on one arm of `run:71` and silently dropped on the other.**
+`HistogramPlot.draw(ImagePlus,int,double,double,int)` declares `yMax` at `:52` and `:53-70`
+never mentions it. The only thing that reaches `this.yMax` is `:94`'s
+`this.yMax = stats.histYMax`, and `Histogram.run:76` is the one statement in the tree that
+writes that field — inside the `stackHistogram || customHistogram` arm. So typing a y-axis
+maximum on a 16-bit image with *Use pixel value range* ticked changes nothing and logs
+nothing, and the same number on an 8-bit image clamps the bars. Which arm a click takes is
+decided by `customHistogram`, a predicate about the pixel *range*.
+
+**A reference cell a script computes is not a cell the oracle answered.** `capMode` is the
+`Mode: 2 (21)*` caption, and its `*` says the modal count is not unique. The oracle's own
+`modeCount` helper compared a Java `long[]` element against an `int` with `===` under
+Nashorn and found *unique* on all nine specimens — while the `pixels` digest two cells over,
+drawn by ij1's own `drawText`, carried the star. **The reference disagreed with itself**, and
+the port that reproduced the pixels failed the caption. The helper is fixed, `--measure` was
+re-run, and exactly nine cells moved: all `capMode`, all gaining a `*`, nothing else in 4,093.
+The control is that `--measure` was run **unchanged first** and `git diff --numstat` came
+back empty, which is what makes the second run a correction rather than a replacement
+(#571's rule).
+
+**The committed cell needed a precondition nobody had read as one.** Reproducing
+`command-effects.tsv:356`'s `bef32944` took the selection, the threshold **and one edited
+pixel**: `command_effects.js:2224-2227` changes `(0,1)` from 18 to 19 so that `Undo` has
+something to restore. `Histogram.run:74` wraps the current slice in
+`new ImagePlus("Temp", …)`, which has no selection, so specimen a's histogram is taken over
+the whole 64x64 plane and one pixel moves two bins, the mean, the standard deviation and six
+captions. Specimen b is the control: its histogram *is* taken over the 16x16 selection, the
+same edit is outside it, and `d8a6fb31` comes back either way. A port that reproduced one
+cell and not the other would look like an arithmetic defect and would be a missing
+precondition — and an ij1 probe under `jjs` is what told the two apart, answering `f485194b`
+for the unedited plane and `bef32944` for the edited one.
+
+**Two silent defects fell out of the layers underneath.**
+`ImagePlus.getStatistics(mOptions, nBins, histMin, histMax)` accepted all three arguments and
+**discarded** the last three, answering a 256-bin default-range histogram with no warning; its
+own docstring said *"they are both zero at every site"*, which was true of the tree and false
+of the next row to land. And `StackStatistics.doCalculations` refused every depth but 32-bit
+under the reasoning *"nothing in PyFiji can reach this door"* — `Histogram.run:75` reaches it
+on every 8-bit click, because `xMax` is `255.0` and `:22`'s first arm wants `256.0`. Lifting
+it was one line of what the pixel box is read through: `image_processor.pixel_values` is all
+four `getPixelValue` overrides, so the scan is depth-independent.
 
 ### What is still owed
 
-The row turns green the day `ij.gui.HistogramWindow` lands. Three of the four things it needs
-are already here: `ij1/image_statistics.py` and `ij1/stack_statistics.py` compute what the
-window is handed, `ij1/plot_window.py` is the peer widget, and `ij1/histogram.py` holds the
-one static the window's own file never reads. The fourth is `ip.drawString`, which is
-`java.awt.Graphics2D's own rasterisation` and is somebody else's queue position
-([#335](https://github.com/aseeber/PyFiji/issues/335)).
-
-The `table` group's five cells per specimen are a *derivation* rather than a drive, and the
-oracle says so at its own site: `binSize` is measured off a real `HistogramPlot`, and the
-ternary at `HistogramWindow:508` is reproduced in JavaScript because reaching it means
-constructing the window. The `command-effects.tsv:356` reading in §2 is the independent
-confirmation that the derivation is right, and it is the only one available without the
-`fiji-session` lock.
+`Analyze ▸ Distribution...`, which takes `HistogramWindow`'s `:103` constructor rather than
+`:57-71`'s, and therefore wants the window's **own copy** of the drawing
+(`:252-434`, about 250 lines) plus `getImagePlus()`. The five live controls — `List`, `Copy`,
+`Log`, `Live`, `RGB` — are built and not wired, each refusing by its own name. The four
+single-channel RGB histogram modes are the *RGB* button's and nothing else reaches them.
+`cal8`'s calibration arm is `image_statistics`'s and is older than this row.

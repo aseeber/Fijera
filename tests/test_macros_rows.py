@@ -1266,7 +1266,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the statement exists. A reader who finds the three calls missing learns that what they
     # suppress is the recording of a field left at its default, which is a fact about the
     # macro a click writes and not about the dialog.
-    assert (recorder_hits, total) == (71, 278)
+    # **(71, 278) -> (71, 281) with
+    # [#569](https://github.com/aseeber/PyFiji/issues/569)**, and it is the **first entry
+    # in this ledger whose numerator does not move while the denominator does** — the exact
+    # inverse of the entry above, which was the first whose denominator held. Three modules
+    # arrived (`ij1/histogram_plot.py`, `ij1/histogram_window.py`, `ui/histogram_window.py`)
+    # and **none of them names the recorder**, which is a fact about the classes rather
+    # than about the port: `HistogramPlot.java` and `HistogramWindow.java` contain
+    # `Recorder` once between them, in the `Live` button's own import list, and nothing on
+    # the row's path records anything. A histogram is a picture of an image, and ij1
+    # records the *command*, not the picture.
+    #
+    # Read with the entry above, the pair now bounds the ratio from both sides on
+    # consecutive landings: a 1,244-line class finished in place moved the numerator and
+    # not the denominator, and three new files moved the denominator and not the numerator.
+    assert (recorder_hits, total) == (71, 281)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1417,7 +1431,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # sentence of its own until the row's refusal moved out of `MENU_GAPS` and the loop's gap
     # needed naming separately. A numerator can rise because a wall moved and the thing
     # behind it finally had to be written down.
-    assert interpreter_hits == 44
+    # **44 -> 45 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, from
+    # `ij1/histogram_window.py`, and it is a **fifth** kind of mention: the interpreter is
+    # named inside a *quoted line of ij1*. `ImageWindow.java:146` is
+    # `Interpreter.isBatchMode() || (IJ.getInstance()==null && this instanceof
+    # HistogramWindow)` -- a branch naming that one class -- and `open_window`'s docstring
+    # quotes it because the port **takes** that branch, reading an unset `show_listener`
+    # as `IJ.getInstance()==null`. So this module names the interpreter not because it
+    # refuses at one and not because it drives one, but because ij1's own batch test is
+    # the statement it transcribes. `Interpreter.addBatchModeImage` beside it is the one
+    # half that *is* absent, and it is named as `ij1/macro.py`'s.
+    #
+    # Which is why this pin and `ROW_EXPOSURE` disagree about the same file: that sweep
+    # reads a marker block and finds nothing here, and this one reads the word.
+    assert interpreter_hits == 45
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1692,7 +1719,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # So the predictor is not *window vs. row*; it is whether the statements past the paid
     # refusal **execute a macro** or merely **spell one**. Three window landings and now one
     # scan landing all move the recorder half alone, and they have nothing in common but that.
-    assert (before, before_interp) == (61, 39)
+    # **(61, 39) -> (61, 40) with [#569](https://github.com/aseeber/PyFiji/issues/569)**,
+    # and it is the **first time the interpreter half has moved without the recorder half**
+    # — the mirror of the entry above, four landings later. The predictor that entry
+    # settled on (*does the tail execute a macro or merely spell one?*) does not explain
+    # it, because this row's tail does neither: `ij1/histogram_window.py` names
+    # `ij.macro.Interpreter` inside a **quoted line of ij1** (`ImageWindow.java:146`),
+    # which the port takes rather than refuses.
+    #
+    # So the honest statement of what this pair counts is one step weaker than the entry
+    # above makes it: it is *modules that spell a word*, and a module can spell
+    # `Interpreter` because the branch it transcribes mentions one. Four landings have now
+    # moved the recorder half alone and one has moved the interpreter half alone, and the
+    # asymmetry is the whole of what the inequality below is asserting.
+    assert (before, before_interp) == (61, 40)
     assert recorder_hits > interpreter_hits
 
 

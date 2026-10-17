@@ -9,19 +9,33 @@ recorded table, cell by cell. The two are separate because the first needs a jar
 disk and the second needs none, so a session with no Fiji can still read the answer.
 **Neither lock**: no Fiji is launched, no window is shown and nothing touches the pointer.
 
-WHAT IS GATED, AND WHY IT IS NOT MOST OF THE TABLE
-==================================================
-Two whole groups, and they are the refusal: `plot` is `HistogramPlot.draw`, whose product is
-a 300x246 RGB canvas with six rasterised captions, and `table` is the column heading inside
-`ij.gui.HistogramWindow`. Between them they are 18 of 363 cases. Three narrower gates are
-state-dependent rather than structural -- a modifier key PyFiji never presses, a static
-nothing here can write, and a preference this row's own copy of `IJ.setupDialog` does not
-read anyway -- and each is keyed on the state string the oracle stamped, so a case that
-stops being gated stops silently rather than being quietly compared.
+~~WHAT IS GATED, AND WHY IT IS NOT MOST OF THE TABLE~~ -- THE ESCROW PAID OUT
+=============================================================================
+`GATED` held two whole groups from [#369](https://github.com/aseeber/PyFiji/issues/369)
+until [#569](https://github.com/aseeber/PyFiji/issues/569): `plot` was `HistogramPlot.draw`,
+whose product is a 300x246 RGB canvas with six rasterised captions, and `table` was the
+column heading inside `ij.gui.HistogramWindow`. Between them they were 342 cells, **and
+nothing had to be re-measured to pay them** -- the classes landed, the drivers below were
+written, and 304 of the 342 came back equal on the first comparison. That is the argument
+for a gated case over a dropped one, and it is `tools/surface_plotter_survey.py`'s
+three-case escrow a second time at nineteen times the size.
 
-The point of counting them is `docs/wayfinder/histogram-rows.md`'s last section: a refusal
-whose gate is two groups wide is a different report from one whose gate is the whole table,
-and neither is legible without the number.
+The dict is **kept and emptied** rather than deleted, because `compare` prints both
+censuses and a gate that is not printed is a gate nobody re-examines -- #571's rule, from
+the other side of the same trade.
+
+WHAT IS GATED NOW
+=================
+One case, `plot.cal8` and `table.cal8`, on `image_statistics.NOT_TRANSCRIBED["calibration"]`
+-- a *function* calibration makes `ImagePlus.getStatistics` refuse before this class is
+reached, and that absence is older and wider than this row. It is keyed by
+`group.specimen`, a **fourth** gate level in this file, and it is the narrowest shape that
+can say *"eight specimens agree and the ninth asks for something else"*.
+
+Three state-dependent gates survive from #369 -- a modifier key PyFiji never presses, a
+static nothing here can write, and a preference this row's own copy of `IJ.setupDialog`
+does not read anyway -- and each is keyed on the state string the oracle stamped, so a case
+that stops being gated stops silently rather than being quietly compared.
 """
 from __future__ import annotations
 
@@ -44,11 +58,20 @@ ORACLE = REPO / "tools" / "histogram_reference.js"
 MISSING = "<absent>"
 
 #: Whole groups PyFiji cannot answer. Both are the refusal, on either side of `run:80`.
-GATED: dict[str, str] = {
-    "plot": ("ij.gui.HistogramPlot has no module in src/pyfiji/ij1, and drawText:286-290 is "
-             "ip.setFont and ip.drawString, which the processor layer has no path for"),
-    "table": ("the heading is HistogramWindow.getResultsTable:508 and reaching it means "
-              "constructing the window, which is the mechanism this row waits on"),
+GATED: dict[str, str] = {}
+
+#: Whole cases, keyed `group.specimen` -- the fourth gate level, added by
+#: [#569](https://github.com/aseeber/PyFiji/issues/569) because one specimen of nine asks
+#: for an absence that is not this row's. Narrower than a group and wider than a field,
+#: which is exactly the shape of *"eight agree and the ninth wants a cTable"*.
+GATED_CASES: dict[str, str] = {
+    "plot.cal8": ("a function calibration in a statistics call -- "
+                  "image_statistics.NOT_TRANSCRIBED['calibration'], which refuses in "
+                  "ImagePlus.getStatistics before HistogramPlot.draw:70 is reached, and "
+                  "is older and wider than this row"),
+    "table.cal8": ("the same refusal one statement earlier: HistogramWindow."
+                   "getResultsTable reads stats.binSize off a plot that could not be "
+                   "drawn"),
 }
 
 #: Single cells, keyed `group.field`.
@@ -463,12 +486,143 @@ def _drive_range(row: dict[str, str]) -> dict:
     }
 
 
+def _plot_for(row: dict[str, str]):
+    """One `HistogramPlot`, drawn the way `:657-668` drives it, with the row's specimen."""
+    on_path()
+    from pyfiji.ij1 import histogram_plot
+
+    _reset_ambient()
+    imp = _image(row["specimen"])
+    plot = histogram_plot.HistogramPlot()
+    plot.draw(imp, 256, 0.0, 0.0, 0)                        # the oracle's :666
+    return imp, plot
+
+
+def _mode_count(plot) -> str:
+    """`drawText:322-331`'s ` (count)` suffix, mirrored from the oracle's `modeCount`.
+
+    Recomputed here rather than read off the drawn caption, for the same reason the oracle
+    recomputes it: the caption is pixels by then. The `*` is the finding #569 corrected in
+    the oracle -- `modeCount` compared a boxed `long` against an `int` with `===` and found
+    *unique* on all nine specimens, where ij1's own `drawText` had drawn a star.
+    """
+    hist = plot.histogram
+    suffix = " (" + str(int(plot.stats.max_count)) + ")"
+    mcount = 0
+    for i in range(len(hist)):
+        if int(hist[i]) == int(plot.stats.max_count):
+            mcount += 1
+        if mcount > 1:
+            break
+    if mcount > 1:
+        suffix += "*"
+    if len(suffix) > 12:
+        suffix = ""
+    return suffix
+
+
 def _drive_plot(row: dict[str, str]) -> dict:
-    return {}
+    """`HistogramPlot.draw(imp, 256, 0.0, 0.0, 0)` and the thirty-three cells it decides.
+
+    Every digest is big-endian, because the oracle's `digestInts`/`digestLongs` go through
+    a `ByteBuffer` and Java's is — the defect #563 found in its own survey helper, avoided
+    here by spelling the dtype rather than the byte order.
+    """
+    on_path()
+    import hashlib
+
+    import numpy as np
+
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    try:
+        _imp, plot = _plot_for(row)
+    except NotTranscribed:
+        return {}
+    st = plot.stats
+
+    def di(arr):
+        return hashlib.sha256(np.asarray(arr, dtype=">u4").tobytes()).hexdigest()[:8]
+
+    def dl(arr):
+        return hashlib.sha256(np.asarray(arr, dtype=">i8").tobytes()).hexdigest()[:8]
+
+    captions = {
+        "capN": "N: %d" % (st.long_pixel_count if st.long_pixel_count > 0
+                           else st.pixel_count),
+        "capMin": "Min: " + plot._d2s(st.min),
+        "capMean": "Mean: " + plot._d2s(st.mean),
+        "capMax": "Max: " + plot._d2s(st.max),
+        "capStdDev": "StdDev: " + plot._d2s(st.std_dev),
+        "capMode": "Mode: " + plot._d2s(st.dmode) + _mode_count(plot),
+    }
+    answers = {
+        "title": _sq(plot.title),
+        "width": plot.width,
+        "height": plot.height,
+        "nBins": st.n_bins,
+        "binSize": _d2s(st.bin_size),
+        "histMin": _d2s(st.hist_min),
+        "histMax": _d2s(st.hist_max),
+        "pixelCount": st.pixel_count,
+        "mode": st.mode,
+        "maxCount": st.max_count,
+        "dmode": _d2s(st.dmode),
+        "mean": _d2s(st.mean),
+        "stdDev": _d2s(st.std_dev),
+        "min": _d2s(st.min),
+        "max": _d2s(st.max),
+        "newMaxCount": plot.new_max_count,
+        "showBins": plot.show_bins,
+        "digits": plot.digits,
+        "decimalPlaces": plot.decimal_places,
+        # `java.awt.Rectangle.toString`, which the oracle writes through `jstr`. A
+        # `Plane` has no `Rectangle`, so the four integers are formatted here — the cell
+        # is the frame's geometry and the class name is the oracle's spelling of it.
+        "frame": "java.awt.Rectangle[x=%d,y=%d,width=%d,height=%d]" % plot.frame,
+        "col1": plot.col1,
+        "col2": plot.col2,
+        "row1": plot.row1,
+        "row4": plot.row4,
+        "histogram": dl(plot.histogram),
+        "pixels": di(plot.processor().pixels),
+        # The oracle's `quantise`: scaled by 2^10 and floored before the digest, so a
+        # fractional bin cannot hide inside an integer cast.
+        "xValues": di(np.floor(plot.get_x_values() * 1024).astype(np.int64)),
+    }
+    for key, text in captions.items():
+        answers[key] = _sq(text)
+    return answers
 
 
 def _drive_table(row: dict[str, str]) -> dict:
-    return {}
+    """`HistogramWindow.getResultsTable():502-524`, and the two properties it decides.
+
+    `xValuesSet`/`yValuesSet` are driven through `HistogramPlot.show()` rather than
+    derived from the heading, which is what the oracle does *not* do: `:766-770` computes
+    all three off `binSize` because reaching the window would have meant building a frame.
+    So this driver answers one question the oracle answered by derivation, and the two
+    agreeing is the derivation being confirmed from the other side.
+    """
+    on_path()
+    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1.window_manager import WindowManager
+
+    try:
+        imp, plot = _plot_for(row)
+    except NotTranscribed:
+        return {}
+    WindowManager.add_image(imp)
+    heading = "value" if plot.stats.bin_size == 1.0 else "bin start"              # :508
+    window = plot.show()                                                          # :371
+    return {
+        "binSize": _d2s(plot.stats.bin_size),
+        "vheading": _sq(heading),
+        "valueColumnExists":
+            window.get_results_table().get_column_index("value") >= 0,
+        "xValuesSet": plot.get_property("XValues") is not None,                   # :378
+        "yValuesSet": plot.get_property("YValues") is not None,                   # :379
+    }
 
 
 # --------------------------------------------------------------------- the diff
@@ -482,6 +636,9 @@ def gate_for(row: dict[str, str]) -> str | None:
     group = row["group"]
     if group in GATED:
         return GATED[group]
+    case_key_ = f"{group}.{row['specimen']}"
+    if case_key_ in GATED_CASES:
+        return GATED_CASES[case_key_]
     field_key = f"{group}.{row['field']}"
     if field_key in GATED_FIELDS:
         return GATED_FIELDS[field_key]

@@ -430,7 +430,13 @@ def test_a_throw_on_the_gui_thread_wakes_the_worker_rather_than_parking_it(app):
     """
     win = MainWindow()
 
-    def boom(imp, show=True):
+    # `**kwargs` and not the two parameters `open_image` had when this was written:
+    # [#569](https://github.com/aseeber/PyFiji/issues/569) added a `factory`, because
+    # `HistogramPlot.show:371` picks its own `ImageWindow` subclass. A double that spells
+    # the signature breaks on the signature rather than on the behaviour it is standing in
+    # for, which is the failure `tests/test_contrast_enhancer.py`'s `plus_one` took on the
+    # same commit.
+    def boom(imp, show=True, **kwargs):
         raise RuntimeError("no window for you")
     win.open_image = boom
     imp = stack16()

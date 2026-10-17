@@ -3782,7 +3782,7 @@ plot	g8	64	64	17	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMin	[
 plot	g8	64	64	17	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 99.438]	-
 plot	g8	64	64	17	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 199]	-
 plot	g8	64	64	17	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 57.706]	-
-plot	g8	64	64	17	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)]	-
+plot	g8	64	64	17	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)*]	-
 plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of g16]	-
 plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -3815,7 +3815,7 @@ plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMin
 plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 62501.272]	-
 plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 64999]	-
 plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 1441.280]	-
-plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 60003 (25)]	-
+plot	g16	96	64	16	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 60003 (25)*]	-
 plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of g8one]	-
 plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -3848,7 +3848,7 @@ plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMin
 plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 99.438]	-
 plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 199]	-
 plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 57.706]	-
-plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)]	-
+plot	g8one	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)*]	-
 plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of g16one]	-
 plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -3881,7 +3881,7 @@ plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capM
 plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 62501.272]	-
 plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 64999]	-
 plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 1441.280]	-
-plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 60003 (25)]	-
+plot	g16one	96	64	1	16	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 60003 (25)*]	-
 plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of hsb]	-
 plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -3914,7 +3914,7 @@ plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMin	[
 plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 99.438]	-
 plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 199]	-
 plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 57.706]	-
-plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)]	-
+plot	hsb	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)*]	-
 plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of nothue]	-
 plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -3947,7 +3947,7 @@ plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMi
 plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 99.438]	-
 plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 199]	-
 plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 57.706]	-
-plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)]	-
+plot	nothue	64	64	3	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 2 (21)*]	-
 plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of f32]	-
 plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -3980,7 +3980,7 @@ plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMin	
 plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 128.875]	-
 plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 256.750]	-
 plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 73.937]	-
-plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 1.500 (4)]	-
+plot	f32	32	32	1	32	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 1.500 (4)*]	-
 plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of rgb]	-
 plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -4013,7 +4013,7 @@ plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMin	
 plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 99.106]	-
 plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 190]	-
 plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 33.594]	-
-plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 73 (16)]	-
+plot	rgb	32	32	1	24	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 73 (16)*]	-
 plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	title	[Histogram of cal8]	-
 plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	width	300	-
 plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	height	246	-
@@ -4046,7 +4046,7 @@ plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMin	
 plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMean	[Mean: 198.875]	-
 plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMax	[Max: 398]	-
 plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capStdDev	[StdDev: 115.413]	-
-plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 4 (21)]	-
+plot	cal8	64	64	1	8	HistogramPlot.draw:52	bins=256|min=0|max=0|ymax=0	OK	capMode	[Mode: 4 (21)*]	-
 table	g8	64	64	17	8	HistogramWindow:508	-	OK	binSize	1.0	HistogramWindow.java:508 names the column, HistogramPlot.java:374 asks for "value", and :380 is catch (Exception e) {} -- so a bin width other than 1 costs the plot both macro properties and logs nothing
 table	g8	64	64	17	8	HistogramWindow:508	-	OK	vheading	[value]	-
 table	g8	64	64	17	8	HistogramWindow:508	-	OK	valueColumnExists	true	-

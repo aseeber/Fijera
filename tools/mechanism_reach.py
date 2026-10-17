@@ -886,7 +886,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `ij1/convolver.py` became transcriptions and all four still read `refuses` to
 #: `port_barrier`'s census, because what they reach is the `OpenDialog`/`SaveDialog` seam.
 #: A barrier that does not move cannot prune a row.
-DIGEST = "4503c72626383b54aff4652cac43e535a380d9b4776e60f3c6d24167b3e2b8e2"
+DIGEST = "e8d64d7ede0d6e262a2cca373d471308bcab0681fcc3230f759b6037c2b0fe66"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

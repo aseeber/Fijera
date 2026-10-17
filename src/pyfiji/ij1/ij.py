@@ -404,8 +404,16 @@ def get_directory(title):
 FLOAT_MAX = 3.4028234663852886e38
 
 
-def d2s(n, decimal_places=2):
+def d2s(n, decimal_places=2, max_digits=None):
     """IJ.d2s — ij1's number formatting, via `DecimalFormat`.
+
+    **Three overloads, and the third one renames the second argument.**
+    `IJ.java:992` is `d2s(double)`, `:1000` is `d2s(double,int)` — `decimalPlaces` — and
+    `:1038` is `d2s(double,int,int)`, whose second parameter is `significantDigits` and
+    whose body ends in a call back to `d2s(double,int)`. They are one function here
+    because a call site spells them apart by its arity and `HistogramPlot.d2s:344-348`
+    writes both in four lines; `max_digits is None` is which. See `_d2s_significant`
+    below for the third, which is the whole of it.
 
     **ij1 rounds two different ways and `decimalPlaces` is which.** Ten formats are
     built at `IJ.java:113-123` and then **one** of them is adjusted:
@@ -488,6 +496,8 @@ def d2s(n, decimal_places=2):
     now, and the reason it is a residue rather than a fix is that implementing
     Java's rule would move every `d2s` caller in the tree.
     """
+    if max_digits is not None:                               # :1038
+        return _d2s_significant(n, decimal_places, max_digits)
     if math.isnan(n) or math.isinf(n):                       # :1001
         # `return ""+n` — `Double.toString`, which is `NaN`/`Infinity`/`-Infinity`.
         return "NaN" if math.isnan(n) else ("Infinity" if n > 0 else "-Infinity")
@@ -510,6 +520,62 @@ def d2s(n, decimal_places=2):
         return str(decimal.Decimal(n).quantize(decimal.Decimal(1),
                                                rounding=decimal.ROUND_HALF_UP))
     return f"{n:.{decimal_places}f}"
+
+
+def _d2s_significant(x, significant_digits: int, max_digits: int) -> str:
+    """`IJ.d2s(double, int, int)`, `IJ.java:1038-1050` — nine lines and a magic constant.
+
+        double log10 = Math.log10(Math.abs(x));
+        double roundErrorAtMax = 0.223*Math.pow(10, -maxDigits);
+        int magnitude = (int)Math.ceil(log10+roundErrorAtMax);
+        int decimals = x==0 ? 0 : maxDigits - magnitude;
+        if (decimals<0 || magnitude<significantDigits+1-maxDigits)
+            return IJ.d2s(x, -significantDigits);
+        else {
+            if (decimals>significantDigits)
+                decimals = Math.max(significantDigits, decimals-maxDigits+significantDigits);
+            return IJ.d2s(x, decimals);
+        }
+
+    **`0.223` is a nudge and not a rounding rule**: it pushes a value that would print as
+    `10.000` at `maxDigits` into the magnitude its printed form will have, so the digit
+    count is taken off what the reader sees rather than off what the double is.
+
+    **Three casts decide the exponential arm and two of them are infinities.** `x==0`
+    makes `log10` `-inf`, so `Math.ceil` is `-inf` and Java's `(int)` **saturates** to
+    `Integer.MIN_VALUE` rather than wrapping — which is below `significantDigits+1-
+    maxDigits` for every call site in the tree, so **zero prints exponentially**:
+    `d2s(0.0, 3, 8)` is `"0.000E0"` and not `"0"`. `HistogramPlot.d2s:345` is what keeps
+    that out of a caption, because an integral value goes to `IJ.d2s(d,0)` first.
+    `math.ceil` here returns a Python `int` for a finite argument and raises for an
+    infinite one, so the saturation is spelled rather than inherited.
+    """
+    round_error_at_max = 0.223 * math.pow(10, -max_digits)   # :1040
+    if math.isnan(x):
+        # `Math.log10(NaN)` is NaN, `Math.ceil(NaN)` is NaN and `(int)NaN` is **0** —
+        # the one saturation Java does not take to a limit. The else arm then runs and
+        # `IJ.d2s(NaN, 3)` answers `"NaN"` at `:1001`.
+        magnitude = 0
+    elif x == 0:
+        magnitude = _INT_MIN                                 # (int)Math.ceil(-Infinity)
+    elif math.isinf(x):
+        magnitude = _INT_MAX                                 # (int)Math.ceil(+Infinity)
+    else:
+        magnitude = int(math.ceil(math.log10(abs(x)) + round_error_at_max))   # :1041
+    decimals = 0 if x == 0 else max_digits - magnitude       # :1042
+    if decimals < 0 or magnitude < significant_digits + 1 - max_digits:
+        return d2s(x, -significant_digits)                   # :1045
+    if decimals > significant_digits:                        # :1047
+        decimals = max(significant_digits,
+                       decimals - max_digits + significant_digits)
+    return d2s(x, decimals)                                  # :1049
+
+
+#: `Integer.MIN_VALUE` and `Integer.MAX_VALUE`, which is what Java's `(int)` cast of
+#: `-Infinity` and `+Infinity` saturate to. Spelled here because `_d2s_significant` is the
+#: only reader and the saturation is the whole reason `d2s(0.0, 3, 8)` is exponential.
+_INT_MIN = -2147483648
+_INT_MAX = 2147483647
 
 
 def current_memory():

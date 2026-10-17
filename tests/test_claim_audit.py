@@ -1405,7 +1405,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # label. Nine other entries are still described as *"`IJ.getDirectory`'s shape"*;
         # those sentences are about the shape and stay, which is this file's standing rule
         # that a departure does not retire the vocabulary it was the first example of.
-        "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
+        # ~~`"Image" + "Plus"`~~ **left with
+        # [#569](https://github.com/aseeber/PyFiji/issues/569)**, with
+        # `"Float" + "Processor"` and `"Stack" + "Statistics"` below — **three names on one
+        # sentence being rewritten, and three arriving on the same one, so this set turns
+        # over by three and does not move.** That is a first: every earlier commit here
+        # moved the count.
+        #
+        # All three were `ij.plugin.Distribution`'s ruling, which used to list what the
+        # absent window's constructor is handed — *"the FloatProcessor, the ImagePlus over
+        # it and the binned StackStatistics"*. #569 built the class, so the sentence is
+        # about something else now (the window's own duplicate of the drawing) and names
+        # none of the three. The derivation reads `MECHANISM_GAPS` values and nothing else,
+        # which is why one edit to one string moves three entries at once — and why the
+        # three it gained are `Histo` + `gram`, `ij.gui.` + `Histogram` + `Window` and
+        # `HistogramPlot` + `.show`, every one of them a name that sentence now spells and
+        # the tree now transcribes.
+        "Generic" + "Dialog", "Image" + "Math",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
         # **`Comm` + `ands` LEFT with
         # [#535](https://github.com/aseeber/PyFiji/issues/535)**, with `Chan` + `nels` below,
@@ -1610,7 +1626,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # corners of `docs/wayfinder/stack-statistics-reference.tsv`'s `limit` group disprove.
         # Not droppable either -- a reader who hits the refusal needs to know there is a path
         # that does not.
-        "Stack" + "Statistics",
+        #
+        # ~~`"Stack" + "Statistics"`~~ **left with
+        # [#569](https://github.com/aseeber/PyFiji/issues/569)** — and the paragraph above
+        # is why it is worth a line rather than a deletion: **the sentence it describes is
+        # unchanged.** `image_statistics.NOT_TRANSCRIBED["limit"]` still names the class
+        # for exactly the reason given, and it is still in the tree. What went is a
+        # different sentence in a different module: `ij.plugin.Distribution`'s ruling,
+        # which also named the class and is the only one of the two this derivation can
+        # see, because the loop reads `MECHANISM_GAPS` **values** and that table holds
+        # rows' rulings and not modules' prose. So a name can leave this set while every
+        # argument this file records for its presence is still true, and the entry below
+        # is the one that was doing the work.
         # **`ImageStatistics.getStatistics` LEFT THIS SET with
         # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the first departure
         # this set has recorded.** #358 admitted it as the *fourth* shape -- a method named in
@@ -1822,7 +1849,29 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # re-aimed that sentence at the chooser its Buttons open and the entry did not
         # move, because the last-dot token is the same method either way. A re-aimed
         # refusal keeps its residue entry and a paid one loses it.
-        "Distri" + "bution", "Float" + "Processor", "ij.gui." + "Image" + "Window",
+        # ~~`"Float" + "Processor"`~~ **left with
+        # [#569](https://github.com/aseeber/PyFiji/issues/569)**, the third of the three
+        # that one rewritten sentence took. `"Distri" + "bution"` **stays**, on the same
+        # sentence, because the new one names the class as the row's own plugin — which is
+        # the distinction this set keeps making and the clearest instance of it yet: one
+        # edit, one string, three names out and the fourth untouched.
+        "Distri" + "bution", "ij.gui." + "Image" + "Window",
+        # **#569's three**, all from `ij.plugin.Distribution`'s rewritten ruling and all
+        # three names the tree transcribes as of the same commit. They are three different
+        # shapes of what the ruling owes:
+        #
+        #   * `Histo` + `gram` is a **row label and a class name at once** — the sentence
+        #     says `Analyze > Histogram` takes a different constructor, and the bare word
+        #     is `ij.plugin.Histogram`. A set keyed on the class cannot tell which was
+        #     meant, which is #171's hole exactly.
+        #   * `ij.gui.` + `Histogram` + `Window` is the **mechanism's own name**, now a
+        #     class PyFiji has — so the entry says *the row waits on part of a class that
+        #     exists*, which is the state this derivation was built to surface and the
+        #     first time it has.
+        #   * `HistogramPlot` + `.show` is `IJ.getDirectory`'s shape, the class/arm gap:
+        #     the sentence names the method to say which door the row does **not** take.
+        "Histo" + "gram", "ij.gui." + "Histogram" + "Window",
+        "Histogram" + "Plot" + ".show",
         # #329's two -- see the docstring. Neither comes from a sentence that ticket wrote
         # about a thing it is short of: one is another module's ruling joining because the
         # class became transcribed, and one is lifted out of ij1's window title rather than

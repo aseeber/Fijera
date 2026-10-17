@@ -1219,7 +1219,11 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `ImagePlus.convertIndexToPosition`. A queue entry's age is evidence about the
     # queue, not about the work, because `claim_audit` exempts a claim whose row is in
     # `MECHANISM_GAPS`.
-    assert len(live) == 50
+    # **50 -> 49 with [#569](https://github.com/aseeber/PyFiji/issues/569)**: one label,
+    # `Analyze > Histogram`, and `ij.gui.HistogramWindow` keeps `Distribution...` — so
+    # the vocabulary is flat at 26 for a third consecutive landing and this count falls
+    # for a third consecutive landing by one.
+    assert len(live) == 49
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1524,7 +1528,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # before it even though no row of it is a window row. Read with the two entries above
     # (three rows / 56 defs, one row / 85 defs, and now two rows / two files), the pin counts
     # **files** and nothing else, and what decides the file count is the ADR.
-    assert port_barrier.MODULES == 278
+    # **278 -> 281 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, the same
+    # route a **sixth** time and its first `+3`: two ij1 classes and one window, which is
+    # `ij1/histogram_plot.py`, `ij1/histogram_window.py` and `ui/histogram_window.py`. The
+    # rule the five entries above derived holds exactly — one file per ij1 class plus one
+    # more for the Qt half of the one that is a window, ADR 0009 deciding the split — and
+    # the control it has now that it did not have at #561 is a commit where **only one of
+    # the two classes is a window**: `HistogramPlot` is an `ImagePlus` subclass and costs
+    # one file, `HistogramWindow` is a frame and costs two.
+    assert port_barrier.MODULES == 281
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1800,7 +1812,20 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **arrives** in both while a row is paid, because the class kept ten absences a checkbox
     # each. So the idiom does not track whether a row runs — it tracks whether the module has
     # anything left to say no to, and those are different questions in a 1,244-line class.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 81
+    # **81 -> 83 with [#569](https://github.com/aseeber/PyFiji/issues/569), against
+    # `REFUSING_DEFS` FLAT at 302** — the same idiom twice on one commit
+    # (`histogram_plot._refuse` and `histogram_window._refuse`), and the first time the
+    # wide pin has not moved at all while this one did. Ten named absences arrived with
+    # those two modules and the wide pin counted **none** of them, because every one is
+    # reached through `_refuse(key)`, a *call*; `Histogram.run` lost the one bare `raise`
+    # it had, and the arithmetic lands back on 302.
+    #
+    # #564's entry above is the same blindness with the pair moving in opposite
+    # directions; this is it with the pair moving in only one. Read together, the two say
+    # what the trio measures: `REFUSING_DEFS` counts *places that raise*, this pin counts
+    # *defs that are nothing but a raise*, and a module that routes ten sentences through
+    # one helper is invisible to the first and worth exactly one to the second.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 83
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2019,7 +2044,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # a draft docstring replaced the marker heading with a prose one while leaving both
     # absences in the code, the file left the corpus (501 -> 500 over 161 -> 160), and
     # this pin read 191 on a landing that made a row run. `check_sweep` caught it.
-    assert silent_arms.ROW_EXPOSURE == 192
+    # **192 -> 193 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, one row and
+    # a *third* consecutive rise of one for the same plain reason: `Histogram` left
+    # `MECHANISM_GAPS` and `ij1/histogram.py` kept its marker block. The corpus moves for
+    # the first time in three landings, 501 -> 504 over 161 -> 164 -- and **+3 where the
+    # modules say +9**, because two of the three new files name their absences only in a
+    # refusal dict and this sweep reads the marker block in the prose.
+    assert silent_arms.ROW_EXPOSURE == 193
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
