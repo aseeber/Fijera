@@ -492,8 +492,18 @@ def test_where_all_eighteen_went():
     # re-filing had pointed, and this one was built where the *reference* pointed, after six
     # archives ij1 wrote turned a name nobody could price into four header records. Read now,
     # the eighteen settle as **thirteen, one, three and one**.
+    # **`PNG...` crossed it at [#572](https://github.com/aseeber/PyFiji/issues/572)**, by a
+    # build of the same kind as `ZIP...`'s and against a reference the ticket had to *make*.
+    # The two are now a pair and the pair is the reading: both were held by a JDK class
+    # `FileSaver` hands the whole write to, both were paid by a stand-in under `ij1/`, and
+    # `ZIP...`'s reference existed — six archives Fiji's own JVM had already written — where
+    # this one's did not, because none of those six is a palette image, none is big enough to
+    # cut an IDAT and none carries transparency. So a 115-case matrix had to be designed
+    # before a single line was written. Read now, the eighteen settle as
+    # **fourteen, one, two and one**, and `encoders` is down to `Gif...` and `Jpeg...` —
+    # the two whose encoder is not `zlib` with four choices around it.
     already_declared = {"Install... "}
-    assert len(runs) == 13 and len(encoders) == 3
+    assert len(runs) == 14 and len(encoders) == 2
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:

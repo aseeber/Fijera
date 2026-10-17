@@ -49,7 +49,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (executer, hotkeys, menus, prefs,           # noqa: E402
-                        text_window, window_organizer, z_projector)
+                        text_window, window_organizer, writer, z_projector)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
@@ -611,6 +611,15 @@ def test_a_delegating_row_is_built_and_raises_its_targets_ruling(starred):
     second landed from another class's ticket, which is the delegation claim demonstrated
     rather than asserted: a row whose whole behaviour is another row's tracks that row without
     an edit here.
+
+    **`*PNG...` crossed the same way at [#572](https://github.com/aseeber/PyFiji/issues/572)**,
+    which is the third class and the second time the `else` arm's own invitation has been
+    taken up by a ticket that never opened this file. The shape is now worth more than the
+    count: three starred rows, three different classes, and all three crossings were made by
+    the *target's* ticket. A delegating row has no state of its own to go stale, so the only
+    thing that can be wrong here is this tuple — which is why it is spelled out rather than
+    derived from `executer.REFUSALS`' complement, where a target that stopped being either
+    would pass silently.
     """
     factory, arg = executer.COMMANDS[starred]
     assert factory is hotkeys.Hotkeys and arg == DELEGATED[starred]
@@ -626,12 +635,15 @@ def test_a_delegating_row_is_built_and_raises_its_targets_ruling(starred):
         assert str(mine.value) == str(theirs.value)
     else:
         assert target[0] in (z_projector.ZProjector,
-                             window_organizer.WindowOrganizer), (
-            "the built targets; if a third lands, extend this tuple")
+                             window_organizer.WindowOrganizer,
+                             writer.Writer), (
+            "the built targets; if a fourth lands, extend this tuple")
         # Driven rather than asserted from the class: a built target has to answer the click,
         # and `*Tile`'s does so through `WindowManager.getIDList()` returning None — which is
         # `IJ.noImage`, not a `NotTranscribed`. `*Z Project...` needs an image and refuses
-        # without one, so only the arm that can run with nothing open is driven here.
+        # without one, and so does `*PNG...` — `ij.plugin.filter.Writer` is a `PlugInFilter`
+        # and a filter with no image never reaches its argument — so only the arm that can run
+        # with nothing open is driven here.
         if target[0] is window_organizer.WindowOrganizer:
             IJ.logs.clear()
             hotkeys.Hotkeys().run(arg)

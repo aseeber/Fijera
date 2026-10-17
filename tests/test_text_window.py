@@ -1441,7 +1441,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `NewImage.createRGBImage` can raise three calls down. A census of reachability
     # grades methods, not rows: the row runs on both ADR 0014 specimens and its own
     # constructor is a refusal in this column.
-    assert census["refuses"] == 845, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **845 -> 849 with [#572](https://github.com/aseeber/PyFiji/issues/572), and all four are
+    # bystanders.** `arrived` and `left` are both EMPTY — neither of that landing's two new
+    # modules defines an ij1 class, so 23 Python `def`s landed and this population did not gain
+    # one — and `flipped` is four: `MaximumFinder._sorted_max_points`,
+    # `NextImageOpener.get_next`, `TiffEncoder.<init>` and
+    # `TiffEncoder._make_description_string`, every one of them complete and every one of them
+    # `built` -> `refuses` because `png_image_writer.write` is the **first member of the
+    # `by-name` pool for `write` that can raise**. #555 found three such flips carried by a hub
+    # class and warned they *"could as easily have been thirty"*; this is the same mechanism
+    # carried by a **method name**, which is the commonest one there is in a tree that writes
+    # files. Read off this column alone, a commit that made a row run made `TiffEncoder` —
+    # byte-exact against Fiji since #89 — refusing.
+    assert census["refuses"] == 849, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1451,7 +1464,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "803 at #538, 802 at #548, 801 at #545, "
                                       "802 at #546, 803 at #547, 805 at #556 "
                                       "and 810 at #555, 818 at #561, 827 at #562 "
-                                      "and 834 at #564, 845 at #569")
+                                      "and 834 at #564, 845 at #569 "
+                                      "and 849 at #572")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1712,7 +1726,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # under them are not. So this column reads the window as transcribed and the picture
     # as refusing, which is the exact inverse of what the row's own refusal said for two
     # hundred tickets.
-    assert census["built"] == 801, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **801 -> 797 with [#572](https://github.com/aseeber/PyFiji/issues/572), and this column
+    # has never fallen on a landing before.** Nothing was deleted and nothing was
+    # un-transcribed: the four are the same four the column above gained, read from this side.
+    # So the landing's whole arithmetic here is `-4 / +4`, with `arrived` and `left` empty — a
+    # commit that added two modules, 23 `def`s and a byte-exact encoder is, to this census,
+    # four complete methods becoming incomplete somewhere else.
+    assert census["built"] == 797, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1720,7 +1741,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
                                     "769 at #546, #547, 770 at #556, 774 at #553 "
                                     "and 780 at #555, 786 at #561, 791 at #562 "
-                                    "and 795 at #564, 801 at #569")
+                                    "and 795 at #564, 801 at #569 "
+                                    "and 797 again at #572")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)

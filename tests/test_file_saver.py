@@ -648,9 +648,18 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
     # entry went out of `_OTHER_FORMATS` and the set equality below is what said so
     # before anybody edited this line. Three needles over two sentences now, and the
     # collision above is the whole of what separates them.
-    needles = {"save_as_gif": "GifWriter", "save_as_jpeg": "flatten",
-               "save_as_png": "flatten"}
-    assert needles["save_as_png"] == needles["save_as_jpeg"]
+    # **And `save_as_png`'s needle left with its method at
+    # [#572](https://github.com/aseeber/PyFiji/issues/572)**, the same route `save_as_zip`
+    # took at #546 and the second time this list has been corrected by the set equality below
+    # rather than by anybody reading it. Two needles over two sentences now — and the
+    # **collision #517 measured is gone with it**, because the two arms that shared the
+    # `flatten` sentence were `png` and `jpeg` and only one of them is left. That pairing was
+    # the finding of the entry above; what the pair turned out to be measuring is the
+    # *statement a refusal stops at*, which is a property of the row and not of the format, so
+    # it survived exactly as long as both rows stopped in the same place.
+    needles = {"save_as_gif": "GifWriter", "save_as_jpeg": "flatten"}
+    assert "save_as_png" not in needles, (
+        "paid at #572; the sentence it shared with save_as_jpeg went with it")
     assert set(needles) | {"serialize"} == set(file_saver._OTHER_FORMATS), (
         "_OTHER_FORMATS moved and this list did not")
     for method, needle in needles.items():

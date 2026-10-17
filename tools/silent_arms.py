@@ -1875,6 +1875,18 @@ POPULATION_FLOOR = 412
 #: +3 by this sweep. What it reads is the **marker block in the prose**, and only
 #: `histogram_plot`'s docstring has one -- the other two files join the file count through
 #: their refusal dicts and contribute to the absence count only what their prose names.
+#:
+#: **FLAT at 193 across [#572](https://github.com/aseeber/PyFiji/issues/572)**, which made
+#: `File > Save As > PNG...` run, while the corpus moves **504 -> 511 absences over 164 -> 166
+#: files**. The hold is the plain reading and not a near miss: `PNG...` is backed by
+#: `ij.plugin.filter.Writer`, whose module declares none of its own, and both new files
+#: -- `ij1/png_writer.py` and `ij1/png_image_writer.py` -- sit a **level below** the module
+#: that backs the row. So a landing can add seven absences and two files to this sweep's
+#: corpus and expose no row at all, because what the pin counts is *rows whose backing module
+#: still spells the marker*, and neither new module backs a row. Read against the entry above
+#: it, the pair bounds the relationship in both directions on consecutive landings: #569 rose
+#: without the corpus moving by what its dicts said, and this one leaves the pin alone while
+#: the corpus moves by exactly what its two new prose blocks name.
 ROW_EXPOSURE = 193
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin

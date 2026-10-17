@@ -1223,7 +1223,13 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `Analyze > Histogram`, and `ij.gui.HistogramWindow` keeps `Distribution...` — so
     # the vocabulary is flat at 26 for a third consecutive landing and this count falls
     # for a third consecutive landing by one.
-    assert len(live) == 49
+    # **49 -> 48 with [#572](https://github.com/aseeber/PyFiji/issues/572)**: one label,
+    # `File > Save As > PNG...`, and `an ImageIO encoder` keeps `Jpeg...` — a **fourth**
+    # consecutive one-and-none, the vocabulary flat at 26 for a fourth landing, and the first
+    # survivor in this ledger kept by a name that is true of both its labels and says nothing
+    # about either. Four free choices against a DCT and a lossy quality parameter: the same
+    # package, never the same difficulty.
+    assert len(live) == 48
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1536,7 +1542,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # the control it has now that it did not have at #561 is a commit where **only one of
     # the two classes is a window**: `HistogramPlot` is an `ImagePlus` subclass and costs
     # one file, `HistogramWindow` is a frame and costs two.
-    assert port_barrier.MODULES == 281
+    #
+    # **281 -> 283 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, the same route
+    # a **seventh** time and the first where **neither file is a window and only one of them
+    # is ij1's**. `ij1/png_writer.py` is `ij.plugin.PNG_Writer`; `ij1/png_image_writer.py` is
+    # `com.sun.imageio.plugins.png`, a JDK stand-in, which `zip_output_stream` established has
+    # no ij1 class and no row behind it. So the six entries above all read *one ij1 class, two
+    # PyFiji files, because an ADR forbids the second half to the first file*, and this one
+    # reads *one ij1 class and one thing that is not ij1 at all*. The pin still counts files;
+    # what decides the count here is not an ADR but the fact that ij1's writer is five
+    # one-line calls into somebody else's encoder.
+    assert port_barrier.MODULES == 283
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1694,7 +1710,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # that got *less* refusing, and the three instruments that count three different things —
     # defs here, sentences in `claim_audit`'s residue, labels in
     # `command_survey.MECHANISM_NAMES` — disagree on a single commit for the first time.
-    assert port_barrier.REFUSING_DEFS == 302
+    # **302 -> 306 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, four defs in
+    # and none out, and every one of the four is the **edge of a measured table** rather than
+    # a wall in front of a mechanism: `png_image_writer.encode` on a BufferedImage type outside
+    # the five `PNG_Writer` constructs, `._palette_chunks` on a palette that is not 256 entries
+    # or a transparent index out of band, `._filtered` on a bit depth that is not 8 or 16, and
+    # `png_writer._palette` on a LUT a file gave the image. Second consecutive landing where
+    # this pin rises because a measurement has a boundary — #563's two were the same category
+    # — and it is the direction the pin keeps answering backwards: the commit that paid an
+    # encoder reads here as four more refusals.
+    assert port_barrier.REFUSING_DEFS == 306
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

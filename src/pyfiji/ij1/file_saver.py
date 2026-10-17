@@ -97,8 +97,8 @@ import os
 import numpy as np
 
 from pyfiji.ij1 import (analyzer, bmp_writer, composite_image, file_info as fi_mod,
-                        fits_writer, image_writer, lut as lut_mod, pnm_writer, prefs,
-                        roi_encoder, text_encoder, tiff_encoder, zip_output_stream)
+                        fits_writer, image_writer, lut as lut_mod, png_writer, pnm_writer,
+                        prefs, roi_encoder, text_encoder, tiff_encoder, zip_output_stream)
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
@@ -583,12 +583,27 @@ class FileSaver:
         return True                                                 # :432
 
     def save_as_png(self, path=None) -> bool:
-        """FileSaver.saveAsPng, the dialog arm at `:437-443`, path arm at `:446-450`."""
+        """FileSaver.saveAsPng, the dialog arm at `:437-443`, path arm at `:446-450`.
+
+        **Built by [#572](https://github.com/aseeber/PyFiji/issues/572)**, and the path arm
+        is `save_as_bmp`'s three statements with the same unconditional `true`: nobody reads
+        what `IJ.runPlugIn` returns, so a `PNG_Writer` that swallowed its own `IOException`
+        would be reported to the caller as a success. That is ij1's, and it is why
+        `png_writer.run` does not catch.
+
+        The encoder is `ij1/png_image_writer.py`, a stand-in for
+        `com.sun.imageio.plugins.png` and the second of its kind after
+        `zip_output_stream` — the first arm of this class whose bytes are a **JDK's** and not
+        ij1's. `FileInfo.IMAGEIO` at `:448` is the file type it records, and it is shared
+        with `saveAsJpeg`, which still refuses.
+        """
         if path is None:                                           # :438
             path = self.get_path("PNG", ".png")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_png")
+        png_writer.run(self.imp, path)                             # :447
+        self._update_imp(self.fi, fi_mod.IMAGEIO)                  # :448
+        return True                                                # :449
 
     def save_as_fits(self, path=None) -> bool:
         """FileSaver.saveAsFits, the dialog arm at `:454-461`, path arm at `:464-469`.
@@ -1185,6 +1200,15 @@ class FileSaver:
 #: `ImageIO.getImageWritersByFormatName("jpeg")` plus an `ImageWriteParam`, so one JDK
 #: encoder subsystem serves both and the two names below are one name. That is the question
 #: #517 was raised to settle arriving at last, one ticket later than it looked.
+#:
+#: **And `PNG...` left at [#572](https://github.com/aseeber/PyFiji/issues/572), which found
+#: that the subsystem was never the difficulty** — two entries now, three counting
+#: `serialize`. One JDK encoder subsystem does serve both rows, and the sentence that said so
+#: was right and shallow: PNG's writer has four free choices and all four were measurable in
+#: one `jjs` round over 115 designed cases, where JPEG's is a DCT and a quantisation table
+#: and `:62-76` additionally spends a **quality** on its `ImageWriteParam` — a lossy
+#: parameter PNG has no counterpart for. So the pair shared a package and never shared a
+#: difficulty, and `save_as_png` above is the method that replaced this entry.
 _OTHER_FORMATS = {
     "save_as_gif": ("saveAsGif", ":359-363", "ij.plugin.GifWriter"),
     "save_as_jpeg": ("saveAsJpeg", ":388-393",
@@ -1192,10 +1216,6 @@ _OTHER_FORMATS = {
                      "JpegWriter.java:62-76 through getImageWritersByFormatName(\"jpeg\") "
                      "and an ImageWriteParam carrying the quality -- one statement past "
                      "the :59 flatten #526 built"),
-    "save_as_png": ("saveAsPng", ":446-450",
-                    "an ImageIO encoder, which PNG_Writer.writeImage reaches at "
-                    "PNG_Writer.java:60 as ImageIO.write(imp.flatten().getBufferedImage(), "
-                    "\"png\", file) -- one statement past the flatten #526 built"),
     "serialize": ("serialize", ":233-261",
                   "nothing new — but it sets saveName, so the description gains a "
                   "name= line the two path arms never write"),

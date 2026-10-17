@@ -2960,8 +2960,87 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: the same table and the same reason. So every method that reaches text reads `refuses`
 #: before and after, and a census of reachability cannot grade a method whose *neighbour*
 #: already refused.
-MODULES = 281               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 302         # defs with a reachable-in-body `raise NotTranscribed`
+#: **`REFUSING_DEFS` 302 -> 306 and `MODULES` 281 -> 283 with
+#: [#572](https://github.com/aseeber/PyFiji/issues/572)**, `WHOLE_BODY_REFUSALS` **flat at 83**
+#: across four arriving raisers — and the barrier census moves on a landing that contributes
+#: **nothing to its population**. The enumeration is four defs in and none out:
+#:
+#:     refusing defs   out: none
+#:                     in : png_image_writer.encode, png_image_writer._palette_chunks,
+#:                          png_image_writer._filtered, png_writer._palette
+#:     whole body      out: none
+#:                     in : none
+#:
+#: Twelve more `def`s landed that a *reachability* walk calls refusing and this pin does not
+#: see, because their raise is one call down: `png_image_writer.write`, and the eight arms
+#: and helpers of `png_writer`. That is the gap between the two readings stated as a ratio
+#: for once — four lexical raises carrying twelve reachable ones — and it is why the census
+#: below and these three numbers disagree about what the landing did.
+#:
+#: Every one of the new raises is a **table edge** and not a wall in front of a mechanism:
+#: a BufferedImage type outside the five `PNG_Writer` constructs, a palette that is not 256
+#: entries, a bit depth that is not 8 or 16. That is the same category #563's two arrivals
+#: were, and it is the third landing in four where this pin rises because a measurement has
+#: an edge rather than because the port has a gap.
+#:
+#: **`WHOLE_BODY_REFUSALS` holding at 83 is this pin's complement of #569's hold, taken one
+#: commit later and from the other side.** There the wide pin held flat at 302 while this one
+#: rose, because ten absences arrived through `_refuse(key)` — a call. Here the wide pin rises
+#: by four while this one holds, because none of the four is an address: `encode` is twenty
+#: statements with a guard at the top, `_palette_chunks` and `_filtered` each compute before
+#: their raise, and `_palette` validates a shape and returns it. A whole new encoder, and not
+#: one `def` in it is a refusal wearing a method's name.
+#:
+#: **`MODULES` +2 is #547's route a seventh time and the first where neither file is an ij1
+#: class.** `ij1/png_writer.py` is `ij.plugin.PNG_Writer` and `ij1/png_image_writer.py` is
+#: `com.sun.imageio.plugins.png` — a **JDK stand-in**, which `zip_output_stream` established
+#: has no row and no ij1 class behind it. So the six entries above all read *one ij1 class,
+#: two PyFiji files, because an ADR forbids the second half to the first file*, and this one
+#: reads *one ij1 class and one thing that is not ij1 at all*. The pin still counts files;
+#: what decides the count here is not an ADR but the fact that ij1's writer is five one-line
+#: calls into somebody else's encoder.
+#:
+#: **THE BARRIER CENSUS MOVED FOUR AND NONE OF THE FOUR IS THIS TICKET'S**, derived the usual
+#: way, a `Graph` over a checkout of `origin/main`'s `src/pyfiji` against one over the
+#: worktree: `built` 801 -> 797 and `refuses` 845 -> 849, with **`arrived` EMPTY, `left`
+#: EMPTY, and `flipped` four**:
+#:
+#:     MaximumFinder._sorted_max_points        built -> refuses
+#:     NextImageOpener.get_next                built -> refuses
+#:     TiffEncoder.<init>                      built -> refuses
+#:     TiffEncoder._make_description_string    built -> refuses
+#:
+#: **`arrived` is empty because neither new module defines an ij1 class.** `png_writer.py` is
+#: module-level functions the way `bmp_writer.py` and `pnm_writer.py` are, and
+#: `png_image_writer.BufferedImage` is a JDK type that `claim_audit.transcribed_classes` has
+#: no entry for. So 23 Python `def`s landed and this census's population did not move by one.
+#:
+#: **And the four flips are the by-name pool, which is #555's warning reaching its limit.**
+#: That entry found three unrelated classes flipping because a refusing `def` went into
+#: `ij.IJ`, inside `mechanism_reach`'s 288-member SCC, and wrote *"three here; it could as
+#: easily have been thirty"*. Here the carrier is not a hub class but a **method name**:
+#: `out.write(...)` on a file handle resolves in the `by-name` bucket, the pool for `write`
+#: already held seven `def`s (`avi_writer`, `ij.IJ`, `image_writer`, `roi_encoder`,
+#: `text_encoder`, `tiff_encoder`, `zip_output_stream`), and `png_image_writer.write` is the
+#: **first member of that pool that can raise**. Every function in the package that writes to
+#: a file by that name now unions in a refusal it cannot reach.
+#:
+#: The cost is named rather than designed around, and it is real: `TiffEncoder` is byte-exact
+#: against Fiji since #89 and reads `refuses` here for a call into `open()`. The alternative
+#: was to rename `write` — `ImageIO.write` and `PNGImageWriter.write` are both that word — and
+#: shaping a transcription's names to an instrument's resolver is the wrong direction. What
+#: the flip says is what `report`'s own footer already says twice: this is **not a verdict on
+#: any row**, and at the `by-name` bucket it is not reliably a verdict on a method either.
+#:
+#: **Read with the two entries above it, this is also the first `built` FALL this column has
+#: recorded.** #563's landing left the census byte-identical, #571's left it byte-identical a
+#: second time, #569's added seventeen methods and took none away — and here nothing was
+#: deleted and nothing was un-transcribed, yet `built` drops by four. The landing's whole
+#: arithmetic in this column is `-4 / +4`: a commit that added two modules, 23 `def`s and a
+#: byte-exact encoder is, to a census of reachability, four complete methods becoming
+#: incomplete somewhere else.
+MODULES = 283               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 306         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

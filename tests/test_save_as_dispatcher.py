@@ -333,8 +333,16 @@ def test_the_two_writers_whose_rows_never_reach_them_stopped_naming_themselves()
 
     * ij1's branches exist and test what they are said to test;
     * the committed cells really do carry an overlay;
-    * and the port's two refusals now name the same thing as each other, where before they
-      named their own writers.
+    * and the port's refusal names the subsystem rather than the writer class, where before
+      it named `ij.plugin.JpegWriter`.
+
+    **The third part used to be a comparison of two refusals and is now a reading of one**
+    ([#572](https://github.com/aseeber/PyFiji/issues/572)): `PNG...` runs, so `png` has left
+    `PATH_ARMS` and there is no second sentence to hold `jpeg`'s against. The first two parts
+    are untouched and are the ones that carry #517's finding — *both* writers still branch on
+    the overlay and both measured cells still carry one, which is exactly as true of the row
+    that landed as of the row that did not. What is gone is only the symmetry, and the
+    symmetry was never the evidence.
     """
     png = java("plugin/PNG_Writer.java")
     jpeg = java("plugin/JpegWriter.java")
@@ -348,15 +356,18 @@ def test_the_two_writers_whose_rows_never_reach_them_stopped_naming_themselves()
         for side in ("pre_a", "pre_b"):
             assert " ovl=1:" in ROWS[label][side], (label, side)
 
-    # And the port: two arms, one name, read off the module.
-    names = {arg: writer.PATH_ARMS[arg][0] for arg in ("png", "jpeg")}
-    assert names["png"] == names["jpeg"], (
-        "the two arms stop at the same statement, so they carry one name")
-    assert cs.mechanism_named(writer.NOT_TRANSCRIBED["png"]) == names["png"]
-    assert cs.mechanism_named(writer.NOT_TRANSCRIBED["jpeg"]) == names["png"]
+    # And the port: one arm left, naming the subsystem and not the class.
+    assert "png" not in writer.PATH_ARMS, "PNG... runs since #572"
+    assert writer.BUILT_ARMS["png"] == "pyfiji.ij1.png_writer"
+    name = writer.PATH_ARMS["jpeg"][0]
+    assert name == "an ImageIO encoder"
+    assert "JpegWriter" not in name, (
+        "the refusal names the subsystem the arm reaches, not the class the row goes through "
+        "— #517's whole correction, and the half of it #572 did not touch")
+    assert cs.mechanism_named(writer.NOT_TRANSCRIBED["jpeg"]) == name
     # The name is one the vocabulary already had, which is what makes this a re-filing rather
     # than a declaration — and it is the property that keeps the queue's arithmetic honest.
-    assert names["png"] in {name for name, _ in cs.MECHANISM_NAMES}
+    assert name in {n for n, _ in cs.MECHANISM_NAMES}
 
 
 @needs_tree
@@ -379,7 +390,14 @@ def test_the_gif_row_takes_the_arm_that_is_ij1s_own_code_and_not_the_jdks():
             "a one-slice specimen would take the ImageIO arm and this reading would be wrong")
 
     assert cs.mechanism_named(writer.NOT_TRANSCRIBED["gif"]) == writer.PATH_ARMS["gif"][0]
-    assert writer.PATH_ARMS["gif"][0] != writer.PATH_ARMS["png"][0]
+    # The contrast used to be with `png`, which has run since
+    # [#572](https://github.com/aseeber/PyFiji/issues/572); it is with `jpeg` now, and it is
+    # the same claim about the same two kinds of thing. `Gif...` keeps a **class** name
+    # because the code it waits on is ij1's own, and `Jpeg...` keeps a **subsystem** name
+    # because the code it waits on is the JDK's. That is still the only distinction this
+    # table draws, and the row that left took neither side of it with it.
+    assert writer.PATH_ARMS["gif"][0] != writer.PATH_ARMS["jpeg"][0]
+    assert writer.PATH_ARMS["gif"][0].startswith("ij.plugin.")
 
 
 # ----------------------------------------------------------- 6. what the ZIP cell can grade
