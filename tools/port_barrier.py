@@ -3051,8 +3051,39 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: single door it replaced. #563 recorded the same asymmetry from the other side — a
 #: landing that retired two keys read as two *more* refusals — and this is that shape with
 #: the pair moving the same way instead of opposite ways.
-MODULES = 284               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 309         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **[#578](https://github.com/aseeber/PyFiji/issues/578) is the largest arrival `MODULES`
+#: has recorded -- eleven -- and `REFUSING_DEFS` rises by THREE.** Those two numbers
+#: together are the entry.
+#:
+#: Eleven modules: `macro_constants`, `java_stream_tokenizer`, `tokenizer`, `symbol`,
+#: `program`, `variable`, `macro_exception`, `interpreter`, `functions`, `java_math` and
+#: `multi_line_label`. Among them they leave **384 of `ij.macro.Functions`' four hundred
+#: built-ins unbuilt**, and the refusal count moves by three.
+#:
+#: The reason is `functions._refuse(identifier, kind)`, a **call**: five dispatchers end in
+#: it and each covers a whole id band, so four hundred named absences cost one `raise` site.
+#: #564 recorded this blindness from the other side -- ten absences arriving through
+#: `_refuse(key)` while the pin stood still -- and the entry above it (#570) recorded the
+#: opposite shape, a class landing with its unbuilt arms named one `raise` apiece and
+#: costing *more* sites than the door it replaced.
+#:
+#: **So the two shapes are now both on the record and they are a choice rather than a
+#: property of the work.** A port that names each absence where it is reached pays one
+#: `raise` per absence; a port that routes a whole band through one helper pays one for the
+#: band. `REFUSING_DEFS` measures the spelling, not the debt, and the only thing that makes
+#: it a ratchet is that the spelling is stable between landings.
+#:
+#: The three that did arrive are `functions._refuse`, `functions.get_pixel` (whose
+#: interpolating and one-argument arms are named in place) and `image_math.apply_macro`
+#: (the signed-16-bit arm). A fourth, `generic_dialog.multi_line_label_size`, arrives and is
+#: cancelled by `generic_dialog.layout` losing its `MultiLineLabel` refusal -- so a net +3
+#: over a +4/-1, which is the first time this pin has had a deletion in it at all.
+#:
+#: `WHOLE_BODY_REFUSALS` is **flat at 85**, and that is the sharpest version of the same
+#: point: not one of the eleven modules contains a `def` that is nothing but an address.
+MODULES = 295               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 312         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

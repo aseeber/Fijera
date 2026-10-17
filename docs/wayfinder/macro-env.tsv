@@ -1,0 +1,12 @@
+key	value
+ij.version	1.54p
+java.version	1.8.0_322
+headless	true
+prefs.before	0
+prefs.after	1
+cases.tok	29
+cases.expr	132
+cases.str	22
+cases.pgm	8
+rows	1555
+rows.threw	0

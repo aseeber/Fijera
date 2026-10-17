@@ -417,31 +417,79 @@ def test_a_macro_writes_one_of_the_two_statics_and_reads_neither():
 def test_a_click_loads_the_statics_and_then_cannot_get_past_the_message():
     """`:150-151` fires, `:168-171` cannot, and `:155` is the wall between them.
 
-    `addMessage` with a newline builds an `ij.gui.MultiLineLabel` (`GenericDialog.java:794-795`)
-    — a `Canvas` whose height is its own line count — and `generic_dialog.layout` refuses by
-    name. This dialog's message carries one newline, so **every windowed click on either row
-    stops there**, before the listener is consulted and therefore before anything can be
-    read back out of the dialog.
+    ~~`addMessage` with a newline builds an `ij.gui.MultiLineLabel`
+    (`GenericDialog.java:794-795`) — a `Canvas` whose height is its own line count — and
+    `generic_dialog.layout` refuses by name. This dialog's message carries one newline, so
+    **every windowed click on either row stops there**.~~
+    **[#578](https://github.com/aseeber/PyFiji/issues/578) built the class and this dialog
+    now lays out.** `:155`'s two lines are 276 px wide against the 355 the `Slices:` row
+    gives, so it fits, and what the windowed arm stops at is `show_listener` being unset —
+    the ordinary no-toolkit state and not an absence of ij1's.
 
-    So the store at `:168-171` is unreachable today and the load at `:150-151` is not, because
-    it happens four statements earlier. Both halves asserted, which is what makes this a
-    reading of the wall rather than a note about it.
+    **That makes this the only one of the three `MultiLineLabel` dialogs that got through**,
+    and the reason is structural rather than lucky. `z_projector.LUT_MESSAGE` and
+    `lut_applier.RGB_STACK_QUESTION` are in dialogs holding **nothing but the message**, so
+    both their columns are 0 px wide and a `REMAINDER`-spanning cell overflows whatever it
+    measures; both now stop at `GridBagLayout`'s column-growth pass, which was the second
+    absence named beside `MultiLineLabel` all along. This dialog has a 40-column text field
+    under its message, and that is the whole difference.
 
-    **The row is still built**, and `ij.plugin.ZProjector` is the standing precedent:
-    `Z Project...`'s windowed arm refuses on the same class for the same reason
-    (`z_projector.LUT_MESSAGE`, two newlines) and `z_projector.MENU_ROWS` declares no gap.
-    `ij.plugin.LutApplier` is the second. This class is the third, and the mechanism gains a
-    customer rather than the queue gaining a name.
+    So the store at `:168-171` is reachable now and the load at `:150-151` always was, four
+    statements earlier. Both halves are still asserted, because the *order* is the reading
+    and it has not changed.
+
+    **The row was built throughout**, and never declared a gap — the mechanism had a
+    customer rather than the queue a name, which is what let three classes' windowed arms
+    move on a commit that was about the macro language.
     """
     substack_maker.reset_statics()
     substack_maker._static_delete = True
     stack_of(9)
     sm = substack_maker.SubstackMaker()
-    with pytest.raises(NotTranscribed) as excinfo:
-        sm.show_dialog()
-    assert "MultiLineLabel" in str(excinfo.value)
+    # Every advance here is a `textAdvance` cell of `docs/wayfinder/awt-peer-metrics.tsv`,
+    # measured by `tools/awt_dialog_peers.js` on the same unshown `Frame` as the peer
+    # sweep. A closed table, so a string nobody measured is a `KeyError` and not a guess —
+    # which matters more here than usual: whether this dialog fits is decided by the two
+    # message lines against the field row, and a stand-in measurer linear in length answers
+    # the question wrong.
+    advances = {
+        "Enter a range (e.g. 2-14), a range with increment": 264,
+        "(e.g. 1-100-2) or a list (e.g. 7,9,25,27)": 202,
+        "Slices:": 37,
+        "Delete slices from original stack": 176,
+        "Do not create substack": 126,
+        "0": 7, "  OK  ": 36, "Cancel": 40,
+    }
+
+    def measure(text, font=None):
+        if text not in advances:
+            raise KeyError(f"no measured advance for {text!r}")
+        return advances[text]
+
+    previous = generic_dialog.measurer
+    generic_dialog.measurer = lambda: measure
+    try:
+        with pytest.raises(RuntimeError) as excinfo:
+            sm.show_dialog()
+    finally:
+        generic_dialog.measurer = previous
+    assert "show_listener is unset" in str(excinfo.value), (
+        "the geometry is past; what is left is that nothing can draw it")
+    assert not isinstance(excinfo.value, NotTranscribed), (
+        "an unset listener is a toolkit-free test's own state, not an absence of ij1's")
     assert sm.delete is True, ":150 ran before the dialog was built"
-    assert generic_dialog.show_listener is None, "the refusal is before the listener"
+    assert generic_dialog.show_listener is None, "and the listener is still unset"
+
+    # The message's own size, which is what moved: two lines by `FONT_METRICS_HEIGHTS[12]`
+    # plus the two 6 px margins, and 264 + 12 wide — narrower than the 355 px the `Slices:`
+    # label and its 40-column field give the two columns it spans.
+    from pyfiji.ij1 import multi_line_label
+
+    label = multi_line_label.MultiLineLabel(
+        "Enter a range (e.g. 2-14), a range with increment\n"
+        "(e.g. 1-100-2) or a list (e.g. 7,9,25,27)")
+    label.measure(generic_dialog.FONT_METRICS_HEIGHTS[12], measure)
+    assert label.get_preferred_size() == (264 + 12, 2 * 16 + 12)
 
 
 # ===========================================================================

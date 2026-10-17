@@ -6,7 +6,12 @@
 // Java2D: it is the *native Win32 peer's* preferred size, which is the thing
 // GenericDialog's GridBagLayout is fed and the thing PyFiji has to reproduce.
 //
-//   jjs.exe tools/awt_dialog_peers.js
+//   jjs.exe -cp C:/Utility/Fiji.app/jars/ij-1.54p.jar tools/awt_dialog_peers.js
+//
+// **The `-cp` arrived with [#578](https://github.com/aseeber/PyFiji/issues/578)** and only
+// the last section needs it: every kind above is `java.awt`'s and `ij.gui.MultiLineLabel`
+// is not. Run without it and the file is written whole up to that point and then throws,
+// which is the failure mode the per-row `flush()` below was written for.
 //
 // Why more than one specimen per kind: #36 measured the ZProjection dialog as
 // shown, which gives exactly ONE TextField (columns=4) and ONE Choice (6 items).
@@ -112,6 +117,14 @@ for (var px = 10; px <= 16; px++) {
             m.charWidth("0".charCodeAt(0)));
         g.remove(tf2);
     }
+    // `FontMetrics.getHeight()` at each swept size, which is **not** the peer row height
+    // beside it: `MultiLineLabel.getPreferredSize` is `num_lines * fm.getHeight() + 12`
+    // and owes nothing to a peer. Swept rather than taken from the `font` row above for
+    // `PEER_ROW_HEIGHTS`' reason — one point cannot tell a rule from a coincidence, and
+    // `peer_row_height` refuses outside its swept range for exactly that
+    // ([#578](https://github.com/aseeber/PyFiji/issues/578)).
+    row("sweep:FontMetrics", "px=" + px, "", m.getHeight(), "", m.getAscent(),
+        m.getDescent());
     var ch2 = choiceOf(METHODS);
     g.add(ch2); ch2.setFont(fnt);
     var p3 = ch2.getPreferredSize();
@@ -125,7 +138,44 @@ for (var px = 10; px <= 16; px++) {
 var labels = ["Start slice:", "Stop slice:", "Projection type", "",
               "A", "AA", "AAAA", "iiii", "WWWW",
               "Number of images:", "Starting image:", "Increment:",
-              "File name contains:", "Enter pattern:", "Scale images:"];
+              "File name contains:", "Enter pattern:", "Scale images:",
+              // ImageMath's Expression Evaluator (#578): the field label and the two
+              // lines of the MultiLineLabel below it, so the dialog can be laid out in a
+              // toolkit-free test. The two long ones are what decide whether the message
+              // overflows the field row -- see generic_dialog.multi_line_label_size.
+              "Code:",
+              "v=pixel value, x,y&z=pixel coordinates, w=image width,",
+              "h=image height, a=angle, d=distance from center",
+              "Preview",
+              // maximum_finder.THRESHOLD_WARNING's three lines (#578): the one
+              // IJ.showMessageWithCancel message a built row reaches, needed so the
+              // message-box dialog can be laid out in a toolkit-free test now that
+              // MultiLineLabel is no longer a refusal.
+              '"Above Lower Threshold" option cannot be used',
+              "when finding minima (image with light background",
+              "or image with dark background and inverting LUT).",
+              // XYCoordinates.java:49-55's seven-line addMessage (#578). Its row keeps a
+              // gap and the gap changed name when MultiLineLabel landed, so the test that
+              // asserts the new one needs the real advances rather than a stand-in.
+              "This plugin writes to a text file the XY coordinates and",
+              "pixel value of all non-background pixels. Backround",
+              "defaults to be the value of the pixel in the upper",
+              "left corner of the image.",
+              " ",
+              "If there is a selection, this dialog is skipped and the",
+              "coordinates and values of pixels in the selection are saved.",
+              // and the three widget labels in the same dialog, which are what decide how
+              // wide the columns the message has to fit into are.
+              "Background value:", "Invert y coordinates off (0 at top of image)",
+              "Suppress Log output",
+              // SubstackMaker.java:155-158's dialog (#578), the third that holds a
+              // MultiLineLabel and the only one of the three whose message sits beside
+              // other rows -- so whether it overflows is a question about advances and
+              // not, as it is for the two message-only dialogs, about zero-width columns.
+              "Enter a range (e.g. 2-14), a range with increment",
+              "(e.g. 1-100-2) or a list (e.g. 7,9,25,27)",
+              "Slices:", "Delete slices from original stack",
+              "Do not create substack"];
 for (var i = 0; i < labels.length; i++)
     measure("Label", JSON.stringify(labels[i]), new Label(labels[i]), labels[i]);
 
@@ -472,6 +522,55 @@ plainPanelRow("new Panel() + Button(\"Input...\") + TextField(45)",
               [new Button("Input..."), new TextField("", 45)], font);
 plainPanelRow("new Panel() + Button(\"Browse...\") + TextField(45)",
               [new Button("Browse..."), new TextField("", 45)], font);
+
+// -- ij.gui.MultiLineLabel, the one `addMessage` component that is not a peer ----------
+//
+// **The only section here that needs `-cp`**, and the reason the command line at the top
+// of this file grew one ([#578](https://github.com/aseeber/PyFiji/issues/578)):
+// `MultiLineLabel` is ij1's own class and not `java.awt`'s.
+//
+// It is also the only kind in this file whose preferred size is **not** the native peer's.
+// `MultiLineLabel.java:74-78` computes it:
+//
+//     new Dimension(Math.max(min_width, max_width + 2*margin_width),
+//                   num_lines * line_height + 2*margin_height)
+//
+// with both margins 6, `max_width` the widest `fm.stringWidth(line)` and `line_height`
+// `fm.getHeight()`. So the measurement a port needs is **two FontMetrics numbers and a
+// `StringTokenizer`**, not a peer sweep — and the rows below drive the real class anyway,
+// so the arithmetic is graded rather than re-derived.
+//
+// `measure()` runs from `addNotify()` (`:67-70`), so the component has to be added to a
+// realised container before it answers anything: a bare `new MultiLineLabel(s)` reports
+// 12x12, which is `max(0, 0+12)` by `0*0+12` with the font still null. That 12x12 is the
+// trap this section exists to keep a port out of.
+//
+// **`StringTokenizer` skips empty tokens**, which is the other half: `"a\nb\n"` is *two*
+// lines and not three, and `"a\n\nb"` is two as well. The `trailing` and `blank` rows are
+// those two.
+var MultiLineLabel = Java.type("ij.gui.MultiLineLabel");
+
+function multiLineRow(detail, text) {
+    var comp = new MultiLineLabel(text);
+    f.add(comp);
+    comp.setFont(font);
+    var p = comp.getPreferredSize();
+    var m = comp.getMinimumSize();
+    row("MultiLineLabel", detail, p.width, p.height, m.width, m.height, "");
+    f.remove(comp);
+}
+
+// `ImageMath.getMacro:416`'s message, the live caller and the one with a trailing newline.
+multiLineRow("ImageMath Expression Evaluator help (2 lines, trailing \\n)",
+             "v=pixel value, x,y&z=pixel coordinates, w=image width,\n"
+             + "h=image height, a=angle, d=distance from center\n");
+multiLineRow("two lines, no trailing newline", "first line\nsecond line");
+multiLineRow("two lines, second much wider",
+             "a\nthe second line is considerably wider than the first");
+multiLineRow("three lines", "one\ntwo\nthree");
+multiLineRow("trailing newline only (one token)", "only one line\n");
+multiLineRow("blank line between (StringTokenizer drops it)", "above\n\nbelow");
+multiLineRow("leading newline", "\nafter a leading newline");
 
 w.close();
 f.dispose();

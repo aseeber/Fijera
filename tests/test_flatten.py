@@ -566,7 +566,14 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # built. `ProfilePlot`'s three line arms are still absent and no row waits on them, so a
     # queue keyed by rows retires a name whose work is not finished — which is the opposite
     # failure from the four above and the one this ledger had not recorded.
-    assert len(live) == 47, (
+    # **47 -> 46 with [#578](https://github.com/aseeber/PyFiji/issues/578)**, one of
+    # **nine** — the largest denominator in this ledger — and the entry survives with
+    # eight. Read against the entry above, the two are a pair: #570 retired a name whose
+    # class is half built, and this keeps a name whose class is now **whole enough that
+    # none of the eight wants more of it**. Each of the eight wants a different member of
+    # `ij.macro.Functions`, so the entry is one name standing in front of nine unrelated
+    # built-ins and the queue cannot say so.
+    assert len(live) == 46, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -574,7 +581,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "57 after #554's three of three; 56 after #555's one of one; "
         "54 after #561's two of four, 52 after #562's two of four, 51 after #563's one of "
         "three, 50 after #571's one of two, 49 after #569's one of two, "
-        "48 after #572's one of two, and 47 after #570's one-and-one")
+        "48 after #572's one of two, 47 after #570's one-and-one, "
+        "and 46 after #578's one of nine")
     assert len(cs.MECHANISM_NAMES) == 25, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "

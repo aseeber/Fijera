@@ -642,9 +642,12 @@ def test_the_population_is_four_times_the_tickets_figure():
     # file over a new table. The `accumulators` zero has a fourth cause to add to the three
     # above — this tool's `compare` tallies into four plain `int`s (`compared`, `agree`,
     # `differ`, `gated`) and not into a dict at all, so there is no keyed counter to see.
-    assert len(found) == 142
-    assert len({s.tool for s in found}) == 76
-    assert len(jk.groups(found)) == 117
+    # 142 -> 143 with [#578](https://github.com/aseeber/PyFiji/issues/578), the
+    # **sixth** reference to grow a `--measure` flag: `macro_survey.read_env` over
+    # `macro-env.tsv`, keyed on `key`. See `join_keys.POPULATION` for the entry.
+    assert len(found) == 143
+    assert len({s.tool for s in found}) == 77
+    assert len(jk.groups(found)) == 118
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1224,7 +1227,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "142 sites in 76 file(s), 117 groups" in out
+    assert "143 sites in 77 file(s), 118 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

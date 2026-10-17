@@ -970,9 +970,25 @@ POPULATION = {
     # the fourth flag and this is the fifth, with 137 tickets between them. A pin that can
     # still say what the next landing costs after a year of landings is one that has stopped
     # being about surprise, which is the reading #358's entry opened.
-    "sites": 142,
-    "groups": 117,
-    "files": 76,
+    #
+    # **#578 is a SIXTH reference growing a `--measure` flag and the prediction holds a
+    # fifth consecutive time**: `macro_survey.read_env` keys `macro-env.tsv` on `key`, a
+    # new group in a file that had no join over a table nothing else reads, so the trio
+    # goes +1 and `measured`/`tables` go +1 with it. `accumulators` is **flat for a sixth
+    # time**, which is `#429`'s reason rather than `#410`'s: `compare` keeps four plain
+    # counters and a `GATED` dict that is empty, so there is no per-group tally and no
+    # per-reason one.
+    #
+    # The one thing this entry adds is what the env table is *for* here, because it is
+    # the first in the population whose gate is about **the desktop** rather than about
+    # the measurement. Every other `read_env` checks `rows.threw` and `prefs.loaded`;
+    # this one additionally refuses unless `headless` is `true`, because
+    # `ij.macro.Interpreter`'s error path ends in a modal dialog. So a join that exists to
+    # let a measurement refuse itself is here also what stops a reference run putting a
+    # window on somebody's screen.
+    "sites": 143,
+    "groups": 118,
+    "files": 77,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -1097,8 +1113,16 @@ POPULATION = {
     # it by key, which is the distinction the entry above sharpened from the other side and
     # this is the first entry where the two tables of **one survey** land on opposite sides
     # of it.
-    "measured": 112,
-    "tables": 111,
+    # **#578 moves them by one, over `macro-env.tsv`** — and its sibling
+    # `macro-reference.tsv` is **not** counted, for #494's reason exactly: `read_env`
+    # builds `{row["key"]: row["value"]}` and `measure` fetches `headless`,
+    # `rows.threw`, `prefs.before` and `prefs.after` out of it, so it is a join;
+    # `reference_cases` builds `{(group, case): {field: value}}` and every reader walks
+    # the whole dict rather than reaching into it, which the walk reads as a grouping.
+    # Two tables, one survey, opposite sides of the line — the second time that has
+    # happened and the first where the grouping is two levels deep.
+    "measured": 113,
+    "tables": 112,
     "colliding": 1,
 }
 
@@ -1120,6 +1144,16 @@ KEYED = (
     # oracle names no class on #89's list of preference-loading initialisers.
     Keyed('flatten_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:flatten-env.tsv'),
+    # [#578](https://github.com/aseeber/PyFiji/issues/578)'s, and the **first `read_env`
+    # whose gate is about the desktop rather than about the measurement**. The usual two
+    # cells are here — `rows.threw` and the `prefs` pair, read as *exactly one key
+    # arrived* because `ImageMath.applyMacro:257` writes one — and the third is
+    # `headless`, because `ij.macro.Interpreter.error:1410-1429` shows a modal
+    # `GenericDialog` before it throws. `tools/macro_reference.js` sets
+    # `java.awt.headless` before the first AWT class loads and this table is where it says
+    # whether the JVM agreed.
+    Keyed('macro_survey', 'read_env', ('key',),
+          'read_tsv(ENV)', '', 'asset:macro-env.tsv'),
     Keyed('cause_bounds', 'report', ('cause',), 'rows', '', 'asset:cause-bounds.tsv'),
     Keyed('cell_reproducibility', 'read', ('label',), "csv.DictReader(handle, delimiter='\\t')",
           '', 'asset:command-effects.a.tsv'),
