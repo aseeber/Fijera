@@ -227,10 +227,21 @@ def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_u
     # name any longer, because `File > Save` runs. The live rows that carry the name this
     # sentence now matches are `PNG...` and `Jpeg...`, two submenus over, and they are read
     # out of the queue rather than spelled.
+    #
+    # **And at [#572](https://github.com/aseeber/PyFiji/issues/572) there is one carrier,
+    # not two** — `PNG...` runs. The `>= 2` was the *plural* of the clause this sentence
+    # leads with, `the one two of them do`, and the clause is now `the one one of them does`:
+    # `stack_writer.NOT_TRANSCRIBED_SENTENCE` is re-written in the same commit, because a
+    # dead sentence that says *two* while one row carries the name is the exact defect this
+    # test exists to catch, one quantifier instead of one class. What stays `>= 1` rather
+    # than `== 1` is the half that was never about the count: a dead sentence matching a name
+    # **no live row carries at all** would be the #289 shape, and that is what the floor
+    # forbids.
     assert "Save" not in executer.MECHANISM_GAPS
     carriers = {label for label, sentence in cs.live_refusals().items()
                 if cs.mechanism_named(sentence) == matched[0]}
-    assert len(carriers) >= 2 and "Save" not in carriers
+    assert len(carriers) >= 1 and "Save" not in carriers
+    assert carriers == {"Jpeg..."}
 
 
 def test_only_the_refusing_module_declares_no_running_row():
@@ -360,9 +371,22 @@ def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
     # byte on all six specimens. What was missing was four header records. So the line
     # #494 drew is still a property of the output and was one format too generous:
     # *compressed* and *not reproducible* turn out to be different sets.
+    #
+    # **And [#572](https://github.com/aseeber/PyFiji/issues/572) moved it again, by the same
+    # route and one format further: nine and two.** `PNG...` was the second of #494's four
+    # said to stop at a *compression codec*, and the codec turned out to be reproducible once
+    # somebody measured what the JDK does around the deflate rather than inside it — level,
+    # chunk size, row filter and a palette permutation, four free choices and 115 cases.
+    # So the wall has now moved twice for the **same reason in opposite directions from
+    # #494's reading**: *compressed* was too generous for ZIP because the compression was
+    # never the problem, and too generous for PNG because the compression was `zlib` all
+    # along. What is left behind it is `Gif...`, which is ij1's own LZW, and `Jpeg...`,
+    # which is lossy — and a lossy codec is the only one of the four that #494's word was
+    # ever exactly right about.
     assert set(writer.MENU_ROWS) == {"Tiff...", "Raw Data...", "LUT...", "Text Image...",
-                                     "BMP...", "PGM...", "FITS...", "ZIP..."}
-    assert len(writer.MENU_GAPS) == 3 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
+                                     "BMP...", "PGM...", "FITS...", "ZIP...", "PNG..."}
+    assert len(writer.MENU_GAPS) == 2 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
+    assert set(writer.MENU_GAPS) == {"Gif...", "Jpeg..."}
 
 
 # ------------------------------- 5. nothing else in 1.54p reaches either class, and what follows

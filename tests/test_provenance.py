@@ -236,10 +236,30 @@ def test_ij1_is_transcription_apart_from_the_cited_negatives():
     and `:323-326` hands it a `TiffEncoder`, so there is no ij1 arithmetic here at all;
     `saveAsZip`'s own statements are in `ij1/file_saver.py` where the rule puts them.
 
-    **Two of the four now share one shape and the other two share nothing**, which is what
-    the list is for: `awt_image` and `zip_output_stream` are both another implementation's
-    output, one read and one written, while `shortfall` has no target and
-    `system_properties` has a runtime. A fifth wants an argument in the diff.
+    **`png_image_writer.py` is the fifth and
+    [#572](https://github.com/aseeber/PyFiji/issues/572) is the argument the paragraph below
+    asked for — and it is the first that does not bring a new shape.** It is
+    `zip_output_stream.py`'s exactly: another implementation's *output*, written rather than
+    read, with no ij1 arithmetic in it at all, because `PNG_Writer.java`'s five
+    `ImageIO.write(…, "png", …)` calls hand the whole problem to
+    `com.sun.imageio.plugins.png` and `PNG_Writer`'s own statements live in
+    `ij1/png_writer.py` where the one-module rule puts them.
+
+    **What is new is the evidence, and it is the strongest kind this list has.** `awt_image`
+    and `zip_output_stream` are both graded against files the JDK produced, and
+    `zip_output_stream`'s grading had to carve out four bytes of DOS timestamp that the image
+    does not decide. Here nothing is carved out: 115 cases over seven `BufferedImage` shapes,
+    each written twice seconds apart, **byte for byte on every one** — which is what makes
+    the *target outside ij1* shape a reproducible claim rather than an approximate one. A
+    stand-in for another runtime is gradeable exactly when that runtime's output is a function
+    of its input alone, and this list now holds one of each.
+
+    **Three of the five share one shape and the other two share nothing**, which is what the
+    list is for: `awt_image`, `zip_output_stream` and `png_image_writer` are another
+    implementation's output — one read and two written — while `shortfall` has no target and
+    `system_properties` has a runtime. A **sixth** wants an argument in the diff, and a sixth
+    of the third shape wants less of one than the fifth did, because the shape is now a
+    category with a grading rule rather than a pair.
 
     Asserted as a closed list because the one-module-per-ij1-source-file rule in
     `ij1/__init__.py` is what makes a citation resolve to exactly one module, and each
@@ -247,7 +267,7 @@ def test_ij1_is_transcription_apart_from_the_cited_negatives():
     """
     negatives = [_rel(p) for p in _modules() if _rel(p).startswith("ij1/")
                  and declaration(p) != ["TRANSCRIPTION"]]
-    assert negatives == ["ij1/awt_image.py", "ij1/shortfall.py",
+    assert negatives == ["ij1/awt_image.py", "ij1/png_image_writer.py", "ij1/shortfall.py",
                          "ij1/system_properties.py", "ij1/zip_output_stream.py"]
     for name in negatives:
         assert declaration(SRC / name) == ["NOT A TRANSCRIPTION"]

@@ -9586,7 +9586,16 @@ BACKLOG_GROUPS = 33
 #: 1,110-line pair of classes and cost about 1,500 lines of Python — the first of the
 #: three where the estimate in `docs/wayfinder/drawstring-rows.md` was **high**, because
 #: only one of `HistogramWindow`'s seven constructors is on the row's path.
-BACKLOG_ROWS = 89
+#: **89 -> 88 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, one row on a
+#: mechanism that did **not** retire, a *fourth* consecutive fall of one, and the clearest
+#: case this table has of why its number and the queue's are not one number. `an ImageIO
+#: encoder` gated `PNG...` and `Jpeg...`; the first runs and the second is untouched, so the
+#: vocabulary holds at 26 while the mechanism queue and this pin each fall by the one label
+#: that left. `BACKLOG_GROUPS` holds at 33 and `TICKETS` at 30/14/16 for the reason #564's
+#: paragraph gives one submenu over: `File > Save As @ specimen-dependent` keeps `Gif...` and
+#: `Jpeg...`, and `ij.plugin.filter.Writer` is still a class key because it still backs more
+#: than one backlog row.
+BACKLOG_ROWS = 88
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

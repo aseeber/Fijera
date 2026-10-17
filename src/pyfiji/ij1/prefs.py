@@ -1085,6 +1085,56 @@ def black_background() -> bool:
 pad_edges: bool = False
 
 
+#: `Prefs.transparentIndex` (`Prefs.java:214`) — **not a preference either**, in
+#: `disable_undo`'s and `pad_edges`' sense, and the first of that family to select an *arm*
+#: rather than a value.
+#:
+#: `static int transparentIndex = -1`, with no `public`, no initialiser line in `loadOptions`
+#: and no bit in either options word, exactly like `pad_edges` above. `grep -rn
+#: transparentIndex ij/` over 1.54p returns **twenty-two lines in four files**, two of them
+#: comments, and not one of them touches `IJ_Prefs.txt`: the declaration and its two
+#: accessors (`:708-716`),
+#: `Options.java:146-147` writing it from *Edit ▸ Options ▸ Input/Output*'s number field,
+#: and then `GifWriter` and `PNG_Writer` reading it. So it is one dialog's field consumed by
+#: two writers, and it dies with the JVM.
+#:
+#: **It selects an arm of `File ▸ Save As ▸ PNG...` that nothing in this port can reach yet**,
+#: which is why the accessors land with the writer rather than with a row:
+#: `PNG_Writer.java:57` takes `writeImageWithTransparency` whenever this is in `0..255` and
+#: the image is 8-bit, and the default sends every click past it. `Edit ▸ Options ▸
+#: Input/Output` is `ij.plugin.Options`' `io` argument and is not built, so `-1` is what
+#: every row reads and `set_transparent_index` has no caller outside the tests that grade the
+#: arm. Said plainly because a getter with one hard-coded answer would have been the easier
+#: thing to write and would have been a silence.
+#:
+#: `GifWriter.java:14` is the sharp difference from `pad_edges` and is **not** transcribed
+#: here: that class reads this field into a `static` of its own at class-initialisation time,
+#: so a `Gif...` in the same JVM answers with whatever the value was when the class first
+#: loaded and a later `Options...` does not reach it. `ij1/writer.py` keeps `gif` refusing on
+#: `ij.plugin.GifWriter`, so there is no second reader here to disagree with.
+_transparent_index: int = -1
+
+
+def set_transparent_index(index: int) -> None:
+    """`Prefs.setTransparentIndex`, `Prefs.java:707-711`.
+
+    Two statements, and the guard is ij1's: `if (index<-1 || index>255) index = -1;` — so an
+    out-of-band value **disables transparency** rather than clamping to the nearest legal
+    index. 256 and -2 both mean *off*, and the dialog that writes this
+    (`Options.java:146-147`) has no validation of its own, so a user typing 300 gets the
+    feature turned off and no message.
+    """
+    global _transparent_index
+    if index < -1 or index > 255:                                   # Prefs.java:709
+        index = -1
+    _transparent_index = int(index)                                 # :710
+
+
+def get_transparent_index() -> int:
+    """`Prefs.getTransparentIndex`, `Prefs.java:713-716` — the field, or `-1` for disabled."""
+    return _transparent_index
+
+
 #: `Prefs.autoRunExamples`'s in-memory override, set by `ImageJ.itemStateChanged`
 #: (`ImageJ.java:347`). `None` means *nobody has toggled it*, so `bit()`'s answer stands.
 #: A separate slot rather than editing the loaded word, because `options2` is a **read** of
@@ -1162,7 +1212,7 @@ def reset() -> None:
     _file.clear()
     _read.clear()
     global _loaded_path, _imagej_dir, _props_loaded, _properties_path, _images_url
-    global _auto_run_examples, _black_background, pad_edges
+    global _auto_run_examples, _black_background, pad_edges, _transparent_index
     _loaded_path = None
     _imagej_dir = None
     # The checkbox's in-memory override, for the same reason as everything else here: a
@@ -1178,6 +1228,12 @@ def reset() -> None:
     # declared value *is* its only value on a fresh JVM. See its declaration for the five
     # sites and for why `Process ▸ Binary ▸ Options...` can change it and never save it.
     pad_edges = False
+    # `Prefs.transparentIndex` back to its declared `-1`, and here the hygiene is sharper
+    # than `pad_edges`': this field selects a whole *arm* of `PNG_Writer.writeImage` rather
+    # than a pixel at an edge, so a test that set it and did not clear it would make the next
+    # test's `PNG...` write a palette PNG with a `tRNS` chunk in it and nothing in that test
+    # would name the cause.
+    _transparent_index = -1
     # **`IJ_Props.txt` goes too, and for the same reason the capture does**: which of
     # its two rungs answers depends on `--ijpath`, so a props table left behind by a
     # test that pointed at an install would be the *install's* menu rows in a test that

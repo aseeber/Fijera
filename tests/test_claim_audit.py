@@ -391,9 +391,12 @@ def test_a_live_mechanism_is_never_a_finding_however_transcribed_it_is():
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and for the opposite reason to
     # the first: `File > Save` was the live refusal naming `FileSaver.save`, and that method
     # is now **built**, so the row left `MECHANISM_GAPS` entirely. The class half of the
-    # argument is unchanged and is asserted where it still bites — `PNG...`'s sentence names
+    # argument is unchanged and is asserted where it still bites — a surviving sentence names
     # a `FileSaver` method and `FileSaver` is a module this port has — read off the live table
-    # rather than spelled, because which label carries it is exactly what keeps moving.
+    # rather than spelled, because which label carries it is exactly what keeps moving. It was
+    # `PNG...`'s until [#572](https://github.com/aseeber/PyFiji/issues/572) and is `Jpeg...`'s
+    # now, which is the third carrier in four tickets and the reason the `next()` below is a
+    # search and not a key.
     from pyfiji.ij1 import executer as ex
     assert "Save" not in ex.MECHANISM_GAPS, (
         "File > Save runs; the exemption needs a row that still refuses")
@@ -411,10 +414,14 @@ def test_a_live_mechanism_is_never_a_finding_however_transcribed_it_is():
     # *whole-body* refusal, and across all 85 live mechanisms there is now **no**
     # `Class.method` name whose class this port has and whose method is one — derived here
     # rather than asserted of `FileSaver`, so the day one comes back this line says so by
-    # going red in the direction that matters. `FileSaver.saveAsPng` is not it: the method
-    # exists and its dialog arm runs, and only its path arm raises.
+    # going red in the direction that matters. `FileSaver.saveAsPng` was not it even while
+    # the row refused — the method existed and its dialog arm ran, and only its path arm
+    # raised — and since [#572](https://github.com/aseeber/PyFiji/issues/572) both arms run,
+    # so the specimen is kept as a *control* rather than as a case: it answers `True` for a
+    # second reason now, and a line that answered `True` for one reason and then for another
+    # without moving is the kind of pin that needs saying out loud.
     assert ca.transcribes("FileSaver", "saveAsPng"), (
-        "a method with a running arm is transcribed even where a row waits inside it")
+        "transcribed while one arm refused, and transcribed now that neither does")
     pairs = [name for name in live
              if (m := _CLASS_METHOD.match(name))
              and ca.transcribes(m.group(1).split(".")[-1], None)
@@ -2258,8 +2265,16 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # departure described above, and this time the resolution is a build rather than
             # a correction: `ij1/zip_output_stream.py` is the *through*, the method is
             # transcribed, and the sentence that named it is gone.
+            #
+            # **Three became two with [#572](https://github.com/aseeber/PyFiji/issues/572)**,
+            # and `saveAs` + `Png` leaves by the **same route as `saveAsZip`** — a JDK
+            # stand-in landing under a method this port already had whole. So that route has
+            # now been taken twice and the pair bounds it: there the *through* was a
+            # container around an encoder already present, here it was the encoder itself,
+            # and in both cases what the residue had recorded was a ruling naming a class
+            # PyFiji has. Two of this family are left and they are the two whose sentences
+            # name something the port genuinely lacks — ij1's own LZW and a lossy codec.
             "FileSaver." + "saveAsGif", "FileSaver." + "saveAsJpeg",
-            "FileSaver." + "saveAsPng",
             # **#339's one, and it arrived by a route this set has not had: a sentence that
             # was *deleted* and a `def` that was *added*, on one commit.**
             # `Plugin` + `Installer.install` has been named in a refusal since #43 —

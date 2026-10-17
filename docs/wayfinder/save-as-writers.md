@@ -14,7 +14,7 @@ to be mostly already here.
 | label | what the cell was taken on | what it waits on now |
 |---|---|---|
 | `Save` | `IJ.saveAs`'s first arm, into the TIFF encoder | **runs** |
-| `PNG...` | `PNG_Writer.java:59-60`, the overlay branch | `an ImageIO encoder` (#526) |
+| `PNG...` | `PNG_Writer.java:59-60`, the overlay branch | **runs** (#572) |
 | `Jpeg...` | `JpegWriter.java:49` and `:59`, the same test | `an ImageIO encoder` (#526) |
 | `Gif...` | `GifWriter.java:80-89`, the animated arm | `ij.plugin.GifWriter` |
 | `ZIP...` | `FileSaver.java:295-337`, no branch at all | **runs** (#546) |
@@ -388,3 +388,254 @@ library here produces them, and here is the offset where the nearest candidate d
 
 **No Fiji was launched, no window was opened and no desktop lock was taken.** `jjs` ran once,
 in `tools/fiji_locks.py`'s *neither* tier, through `tools/writer_survey.py --measure`.
+
+---
+
+## 7. [#572](https://github.com/aseeber/PyFiji/issues/572): the JDK's PNG writer, measured
+
+§6.4 ends with three refusals confirmed rather than refuted, and with a sentence each could
+say that it could not say before: *the bytes are the image's, no library here produces them,
+and here is the offset where the nearest candidate diverges*. For `PNG...` that offset was
+**36** and the cause was named as *a different IDAT chunking*. This section is what happened
+when the question was put to the JDK's own encoder instead of to Pillow, and the short
+version is that the named cause was **one of four** and the smallest of them.
+
+`PNG...` runs. `command-effects.tsv:79` reproduces whole on the first drive, on both
+specimens, digest included:
+
+```
+a   o.tif  1350:00803d13      a 64x64x17 8-bit stack, flattened
+b   o.tif   733:8b1c84d0      a 96x64x16 16-bit stack, flattened
+```
+
+### 7.1 The source could not be read, so the rule was measured
+
+[`measuring.md`](../agents/measuring.md) §2 is unambiguous: when what you need is a **rule**
+rather than a value, *"measurement can only confirm a guess, and fitting a grammar to six
+samples is how you get it subtly wrong"* — and it gives the `curl` that fetches ij1's source
+at the pinned tag. That door does not open here. `com.sun.imageio.plugins.png` is not in ij1's
+tree, the bundled Java is a JRE with no `src.zip`, and this session reaches no network. The
+rule was not readable at any price.
+
+What *was* available is the encoder, and `tools/png_reference.js` drives it: **115 cases**
+over seven `BufferedImage` shapes, four content patterns and five sizes, each written twice
+2.1 s apart, with no `-cp` and no ij1 class resolved anywhere in the run. 4,740 scanlines and
+739,235 bytes of PNG. `tools/png_survey.py --compare` rebuilds every case through
+`ij1/png_image_writer.py` and compares length, MD5 and — on the 98 small enough to commit —
+the full hex. **115 of 115 agree byte for byte.**
+
+Six specimens would not have done, and the matrix says which questions they could not have
+asked: none of §6.1's six is a palette image, so none of them filters a row; none is larger
+than 24 bytes of pixels, so none cuts an IDAT; and none carries transparency, so none
+exercises the permutation below. That group graded the *encoder* on three colour types out of
+five and on one row-filter decision out of two.
+
+### 7.2 Four free choices, and the format decides none of them
+
+| choice | the JDK's answer | how it was found |
+|---|---|---|
+| deflate level | **9** (`78da`), where `ZipOutputStream` uses the default 6 (`789c`) | the zlib header of all 115 |
+| IDAT chunking | a flat cap of **32,768 bytes**, remainder last | three cases big enough to pass it |
+| row filter | **0 on every row of every colour type except palette** | 3,300 rows, not one filtered |
+| a transparent palette entry | **moved to index 0, with every pixel remapped to follow** | 16 `palt` cases at four indices |
+
+The third is the one worth the page. Every PNG encoder's documentation says to filter
+adaptively and that palette images are the one case where you should not; the JDK does exactly
+the opposite, and it is not a close call. 3,300 scanlines of grey, 16-bit grey, truecolour and
+truecolour-with-alpha — including pure-random images where `Sub` or `Paeth` would compress far
+better — come out filter 0 to the last row. 1,440 palette scanlines come out filtered, and
+filter 0 is chosen **zero** times among them:
+
+```
+Sub 36    Up 710    Average 634    Paeth 60    None 0
+```
+
+So the discriminator is the colour type and nothing else. It is not the bit depth: an 8-bit
+grey image and an 8-bit palette image are both one byte per pixel and get opposite treatment.
+A port that filtered everywhere, or nowhere, would be right on one half of the matrix.
+
+### 7.3 The badness is computed on the difference before it is truncated
+
+The palette arm picks one of five filters per row, and the textbook heuristic — the sum of
+`abs` of each *filtered byte* read as a signed byte, which is what libpng and every
+description of PNG filtering use — reproduces **2 of the first 18 rows measured**. It is not
+nearly right: it is wrong on sixteen rows out of eighteen, and it picks `None` four times
+where the JDK never picks `None` at all.
+
+What reproduces all 18, and then all 1,440 palette rows of the committed matrix, is the sum of
+`abs` of the difference **before** it is wrapped into a byte:
+
+```
+badness(SUB)  = sum over i of abs(cur[i] - left[i])      # -255..255, not (x & 255)
+badness(NONE) = sum over i of cur[i]                     # the row itself, unsigned
+```
+
+That single difference explains the whole shape of §7.2's histogram. On random data `None`
+scores about 128 per byte and `Average` about 64, because `(left+up)/2` concentrates near the
+middle of the range — so `Average` wins almost every row, `None` wins none, and the files come
+out visibly worse filtered than an encoder trying to compress them would manage. **The rule
+was not guessable from the outputs**: a heuristic fitted to which filter won would have got
+the easy rows right and been silently wrong on the rest, which is precisely the failure
+`measuring.md` §2 warns about — reached from the other direction, because here there was no
+source to read and the fitting had to be disciplined by a matrix instead.
+
+### 7.4 A transparent palette entry rewrites the image
+
+`tRNS` for a palette image is one byte per entry up to the last non-opaque one, so an
+`IndexColorModel` whose transparent index is 200 could have needed a 201-byte chunk. The JDK
+instead **lifts that entry to index 0**, shifts `0..t-1` up by one, and rewrites every pixel
+index to match — so `tRNS` is always the single byte `00` and the colours a decoder recovers
+are unchanged.
+
+This is the one finding here that a specification actively argues against: a writer is not
+expected to renumber the image it was handed. It was found because `PNG_Writer`'s
+`writeImageWithTransparency` arm (`PNG_Writer.java:80-99`) builds exactly such a model, and it
+is graded at four transparent indices — 0, where the permutation is the identity, 3, 200, and
+255, where it moves all 256 entries.
+
+With one non-opaque entry a stable partition and a rotation of `0..t` are the same
+permutation, so the measurement does not say which the JDK computes. `png_image_writer`
+refuses a palette with more than one non-opaque entry by name rather than picking.
+
+One refusal of this ticket's own was a guess and was replaced by a measurement in the same
+session. `png_image_writer`'s short-palette refusal said *the JDK writes a 1-, 2- or 4-bit
+IHDR below 256 entries*; driven under `jjs`, the depth follows the `IndexColorModel`'s **own
+pixel size** and not its entry count — a 2-entry model declared at 1 bit writes depth 1 and
+the same model declared at 8 bits writes depth 8. So a short palette is not by itself a short
+bit depth, and the refusal now says what was measured. It is worth recording because the
+guess was the plausible one and because a refusal is the one kind of sentence nothing in this
+repo grades: `claim_audit` reads which *class* it names, not whether its explanation is true.
+
+### 7.5 `Gif...` and `Jpeg...`, re-read — and neither got cheaper
+
+The ticket asked. The answer is no for both, and for different reasons.
+
+* **`Gif...`** takes `GifWriter`'s animated arm on both committed specimens (§3), which is
+  `AnimatedGifEncoder2` — 1,900 lines ij1 wrote itself — with
+  `ImageConverter.convertRGBtoIndexedColor(256)`'s median cut in front of it. Nothing learned
+  here is about ij1's LZW or about a median cut. `javax.imageio` is on the arm this row does
+  not take, so the landing does not touch it at all.
+* **`Jpeg...`** stays on `an ImageIO encoder`, and the collision that name records has turned
+  out to be the shallower of the two claims it was making. #526 put `png` and `jpeg` on one
+  name because both stop in `javax.imageio` — true about the package, and weak about the
+  work. PNG's encoder had the four free choices above and every one was measurable in one
+  `jjs` round. JPEG's is a DCT, a quantisation table and a Huffman coder, and
+  `JpegWriter.java:62-76` additionally spends `FileSaver.getJpegQuality()` on an
+  `ImageWriteParam` — a **lossy** parameter, which is a fifth free choice of a kind PNG has
+  none of. So **two rows shared a package and never shared a difficulty**, and the vocabulary
+  could not say so while the name was all either row had.
+
+`MECHANISM_NAMES` therefore keeps `an ImageIO encoder` with one label where it had two, which
+is why the queue falls by a label and the vocabulary does not move.
+
+### 7.6 What moved
+
+Every figure here is read off the tool that derives it, against `origin/main` at `df0b3fc`
+([#569](https://github.com/aseeber/PyFiji/issues/569)) — which is the base this branch was
+rebased onto, three landings after the one it was first written against. The *deltas* below
+are therefore not the ones the first draft of this section carried, and that is the point of
+re-deriving rather than copying: #571 and #569 each moved four of these pins between the
+measurement and the merge.
+
+* Queue **49 → 48**, vocabulary flat at **26** — `an ImageIO encoder` keeps `Jpeg...`. A
+  fourth consecutive one-and-none landing.
+* `writer.PATH_ARMS` **3 → 2** and `BUILT_ARMS` **7 → 8**, with `NOT_TRANSCRIBED` and
+  `MENU_GAPS` derived from the first and so losing their `PNG...` sentence without anybody
+  deleting one. `file_saver._OTHER_FORMATS` **4 → 3**.
+* `BACKLOG_ROWS` **89 → 88**, with `BACKLOG_GROUPS` **33** and `TICKETS` **30/14/16** all
+  flat: `File > Save As @ specimen-dependent` keeps `Gif...` and `Jpeg...`, and
+  `ij.plugin.filter.Writer` is still a class key because it still backs more than one row.
+* `port_barrier` `MODULES` **281 → 283**, `REFUSING_DEFS` **302 → 306**,
+  `WHOLE_BODY_REFUSALS` flat at **83**. Every one of the four new raises is a *table edge* —
+  a BufferedImage type outside the measured five, a palette that is not 256 entries, a bit
+  depth that is not 8 or 16 — and not a wall in front of a mechanism.
+* **The barrier census moved four and none of the four is this ticket's.** `built`
+  **801 → 797**, `refuses` **845 → 849**, with `arrived` and `left` both **empty**: neither
+  new module defines an ij1 class, so 23 Python `def`s landed and that census's population did
+  not move by one. The four are `MaximumFinder._sorted_max_points`,
+  `NextImageOpener.get_next`, `TiffEncoder.<init>` and `TiffEncoder._make_description_string`,
+  all `built → refuses`, all complete, and all because `png_image_writer.write` is the first
+  member of the `by-name` pool for `write` that can raise. #555 warned that three such flips
+  *"could as easily have been thirty"*; this is the same mechanism carried by a **method name**
+  rather than by a hub class, and the ledger beside `port_barrier.MODULES` is where the cost
+  is argued rather than designed around.
+* `silent_arms`' corpus **504 → 511** over **164 → 166** files, with `ROW_EXPOSURE`
+  **flat at 193** — two modules join that corpus and expose no row, which is §6.5's reading
+  for `zip_output_stream` arriving a second time and now for a module that *is* ij1's:
+  `PNG...` is backed by `ij.plugin.filter.Writer`, so the row's module is `ij1/writer.py` and
+  `png_writer.py` is a level below it.
+* **One stale figure fell out of the landing and it had been wrong since #546.**
+  `stack_writer.NOT_TRANSCRIBED_SENTENCE` — the sentence `StackWriter`'s write loop raises on
+  a machine where the output folder exists — said *"six formats write and four refuse"*. `ZIP`
+  has written since #546 and `PNG` since this ticket, so the count was wrong three tickets
+  before anything here touched it, and it is re-counted as **eight and two**.
+
+  The reason it survived is the finding. `claim_audit` exempts a claim whose row is in
+  `MECHANISM_GAPS`; `silent_arms` reads refusal *sentences* in docstrings; the disjointness
+  test reads `live_refusals()`. This string is carried by **no label at all** —
+  `stack_writer.MENU_GAPS` has been empty since #500 — so every one of those instruments
+  looks straight past it, and the only thing that has ever caught a figure in it is a ticket
+  that happened to open the file. **A refusal with no row is outside every oracle this repo
+  has**, which is `CONTEXT.md`'s twenty-ninth caution one level further in than it has been
+  stated before. `tests/test_save_as_rows.py` now ties the sentence's plurality to the live
+  queue, which catches the *next* one; the count of built arms is still a hand count and the
+  module says so.
+* `claim_audit`'s residue **44 → 43**, losing `FileSaver.` + `saveAsPng` **by the same route
+  `saveAsZip` left at #546**: a JDK stand-in landing under a method this port already had
+  whole. That route has now been taken twice and the pair bounds it — there the *through* was
+  a container around an encoder already present, here it was the encoder itself. The two
+  members of that family that are left are the two whose sentences name something the port
+  genuinely lacks. The triage ceiling holds at **64**.
+* `mechanism-reach.tsv` **byte-identical** after `--write`, which is the *first* hold since
+  #569 ended a six-commit run of them. `an ImageIO encoder` keeps a label, so the entry does
+  not retire; and none of its six readings moves, because the two new modules are a level
+  below `ij1/writer.py` and so change nothing about what `name` greps for.
+* `claim_audit`'s triage ceiling flat at **64**; `test_hotkeys`' delegated-target tuple gains
+  its third class; the `MENU_ROWS` wall moves again, **nine and two**.
+* `check_sweep`'s population unchanged at **60** — `tools/png_survey.py` spells its gate
+  `--compare`, like the reference graders it is a sibling of — so `CLAUDE.md`'s running total
+  needed no correction a **twenty-eighth** consecutive time.
+
+**No Fiji was launched, no window was opened and no desktop lock was taken.** `jjs` ran twice,
+in `tools/fiji_locks.py`'s *neither* tier, through `tools/png_survey.py --measure`.
+
+### 7.7 A rebase is where a landing's pins go stale, and only the tools can say by how much
+
+This branch was measured against `267936a` (#563) and merged against `df0b3fc` (#569), with
+#571 and #569 landing in between. Of the eleven pins §7.6 names, **six had a different value
+on the merge base than on the measurement base** — the queue, `BACKLOG_ROWS`, `MODULES`,
+`WHOLE_BODY_REFUSALS`, both halves of the barrier census, the `Recorder` ratio and the
+`silent_arms` corpus — and **not one of the deltas changed**: still one label, still one
+backlog row, still `+2` modules, still `-4 / +4` in the census. So the arithmetic a landing
+*does* is stable under a rebase and the arithmetic it *reports* is not, which is the whole
+case for re-running every derivation after a rebase rather than re-adding the numbers by
+hand. The one figure that is genuinely a different reading is
+`mechanism-reach.tsv`'s streak: *sixth consecutive* was true on the old base and false on the
+new one, because #569 broke the run in between — a sentence about a **history** cannot be
+rebased at all, only re-read.
+
+The reverse case is `WHOLE_BODY_REFUSALS`, which read *flat at 81* and now reads *flat at 83*:
+the claim was never about the value. A pin whose ledger entry is about a **hold** survives a
+rebase with its reading intact and its number wrong, which is the quietest way a figure in
+this repo goes stale, because nothing about the sentence looks like it has a number in it.
+
+### 7.8 Seven assertions this landing moves in files it never opened
+
+The branch was cut off by a usage limit with its `pytest` still running, so its own report
+names fifteen modules *"run individually and green"* and the full suite had never returned.
+Seven assertions were red, and **not one of them is in a file this landing touches**:
+
+| assertion | moved | and the reading is |
+|---|---|---|
+| `test_clipboard`'s `held` | **9/7 → 10/8**, gap flat at 2 | the arrival is a **new name** — `('an ImageIO encoder', 'PNG_Writer', 'writeImage')` — held by a label that never reaches the built site. An entry retires on its *labels*; this set is keyed on its *defs*; the two populations need not intersect. |
+| `file_saver`'s needles | 3 → 2 | the `png`/`jpeg` collision §6 measured at #517 **dies with the row**. A shared sentence is a fact about where two refusals *stop*, so paying either dissolves it. |
+| `test_gel_analyzer`'s unanswerable rows | **108 → 109** | `files=` by `ZIP...`'s route a second time. The pair now *bounds* #546's reading rather than illustrating it: ZIP's by-hand grading had to recover the DOS clock, and PNG's carves out nothing, because the bytes are a function of the image alone. |
+| `test_plugin_filter_runner`'s `is_filter` union | **99 → 100** | an eighth consecutive arrival of one shape with an eighth cause, and the first whose cause is a refusal that was **true** the whole way: a package in no ij1 tree, behind a JRE with no `src.zip`, on a machine with no network. |
+| `test_provenance`'s cited negatives | 4 → **5** | `png_image_writer.py` is `zip_output_stream.py`'s shape exactly and so is the first to bring none of its own — which turns *a target outside ij1* from a pair into a category with a grading rule: a stand-in is gradeable exactly when the other runtime's output is a function of its input alone. |
+| `test_save_dialog`'s eighteen | 13/1/3/1 → **14/1/2/1** | `ZIP...`'s kind of build with the reference **made** rather than found, because none of #546's six specimens is a palette, big enough to cut an IDAT, or transparent. |
+| `test_xy_coordinates`'s `runs` and `MENU_GAPS` | 11 → **12**; 3/2 → **2/2** | the many-to-one is gone and the mapping is **injective** for the first time in four readings. It took three landings and three different deaths: #546 removed a row with a name to itself, #517 had created the collision by measuring where two arms *stop*, and here one of the pair was paid. |
+
+The general form is about the loop rather than about PNG: **a cut-off iteration's report is
+written from what it had run so far**, and the gap between *green individually* and *green* is
+exactly the set of pins a landing moves in files it never opened. A resumed branch's first job
+is the full suite.

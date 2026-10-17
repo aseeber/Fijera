@@ -352,6 +352,13 @@ def test_the_label_moved_and_the_other_three_renamed_rather_than_running():
     classes, and they do not all move to the same one: `Calibration Bar...` stops inside
     the built method at its text labels, and the two writer rows stop one statement past it
     at an encoder neither #517 nor this ticket has built.
+
+    **Two of the four run now** ([#572](https://github.com/aseeber/PyFiji/issues/572)):
+    `PNG...` is out of this table and into `writer.BUILT_ARMS`, so the assertion that used to
+    read its sentence reads its absence. The three-way split #526 found is unchanged for the
+    two that are left, and the one that moved did not change category on the way out — it was
+    `an ImageIO encoder` right up to the commit that paid it, which is what makes the
+    surviving `Jpeg...` a label on a correct name rather than a leftover.
     """
     assert "Flatten" not in overlay_commands.MENU_GAPS
     assert overlay_commands.MENU_ROWS["Flatten"] == "flatten"
@@ -360,7 +367,7 @@ def test_the_label_moved_and_the_other_three_renamed_rather_than_running():
 
     live = cs.live_refusals()
     assert cs.mechanism_named(live["Calibration Bar..."]) == "Java2D's antialiased coverage"
-    assert cs.mechanism_named(live["PNG..."]) == "an ImageIO encoder"
+    assert "PNG..." not in live, "PNG... runs since #572"
     assert cs.mechanism_named(live["Jpeg..."]) == "an ImageIO encoder"
     assert "Flatten" not in live
 
@@ -533,14 +540,28 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # of the drawing. The two entries above are about a *price* being misread; this one is
     # about a refusal getting strictly smaller **without moving**, which is a third thing
     # a queue keyed by name cannot express.
-    assert len(live) == 49, (
+    #
+    # **49 -> 48 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, a **fourth**
+    # consecutive one-and-none and the vocabulary flat at 26 for a fourth commit running.
+    # `File > Save As > PNG...` ran and `an ImageIO encoder` keeps `Jpeg...` — and this is the
+    # fourth distinct reason in four landings for a survivor staying, which is the entry worth
+    # reading. #563's two wanted *different work* under one true name; #571's wanted the same
+    # work on a different table; #569's refusal got strictly *smaller* without moving; and this
+    # one's name was true of both labels and said nothing about either, because PNG's encoder
+    # was four free choices measurable in one `jjs` round and JPEG's is a DCT, a quantisation
+    # table and a **lossy** quality parameter. So `an ImageIO encoder` is the first entry in
+    # `MECHANISM_NAMES` to be shown **unequal to itself** by one of its labels being paid, and
+    # the collision #526 declared -- on the bet that a shared statement means a shared
+    # difficulty -- is settled against the bet while the name stays correct of both.
+    assert len(live) == 48, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
         "61 after #556's two of two; 60 after #553's one of four; "
         "57 after #554's three of three; 56 after #555's one of one; "
         "54 after #561's two of four, 52 after #562's two of four, 51 after #563's one of "
-        "three, and 50 after #571's one of two")
+        "three, 50 after #571's one of two, 49 after #569's one of two, "
+        "and 48 after #572's one of two")
     assert len(cs.MECHANISM_NAMES) == 26, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
@@ -564,7 +585,13 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     for sentence in live.values():
         name = cs.mechanism_named(sentence)
         by_name[name] = by_name.get(name, 0) + 1
-    assert by_name["an ImageIO encoder"] == 2
+    # **Two until [#572](https://github.com/aseeber/PyFiji/issues/572), one since** — and
+    # this line is the one that carried #526's bet. Two labels on one name was the claim that
+    # a shared *statement* meant a shared *mechanism*; the landing paid one of them and
+    # measured the other to be a different order of work, so the count falls to one without
+    # the name being touched. A bet settled by one side of it running is a shape the ledger
+    # above has no entry for, which is why this is a sentence and not a bump.
+    assert by_name["an ImageIO encoder"] == 1
     assert by_name["Java2D's antialiased coverage"] == 1
     assert sum(by_name.values()) == len(live)
 

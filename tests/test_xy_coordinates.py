@@ -742,7 +742,16 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # destination moves and the spread does not. The `BUILT_ARMS` reading is what makes
     # that automatic: this line has now tracked that table through two landings without
     # anybody typing a label into it.
-    assert len(runs) == 11
+    # **Twelve since [#572](https://github.com/aseeber/PyFiji/issues/572)**, which built
+    # `PNG...` -- `ij.plugin.filter.Writer`'s again, so the first destination moves and the
+    # spread does not, a **third** consecutive landing on which that is the whole sentence.
+    # Three is what makes the reading worth stating positively rather than noting: the four
+    # modules below have been four since #450, every label that has entered this set since
+    # has come from one of them, and the `BUILT_ARMS` reading has carried all three without a
+    # label being typed in. A set difference written to stop a sixteenth `File ▸ Save As` row
+    # from satisfying the test by accident has instead been quietly tracking the one table
+    # that was ever going to move.
+    assert len(runs) == 12
     for label in runs:
         entry = executer.COMMANDS[label]
         assert cs.is_built(entry[0], label), label
@@ -762,7 +771,21 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # itself. The many-to-one survives it intact -- `png` and `jpeg` still stop at one
     # statement -- so the ratio has gone ten-and-nine, four-and-three, three-and-two
     # with the same single collision under it the whole way.
-    assert len(writer.MENU_GAPS) == 3 and len(encoders) == 2
+    # **Two and two since [#572](https://github.com/aseeber/PyFiji/issues/572), and THE
+    # COLLISION IS GONE**: `PNG...` was one of the two arms that stopped at the same
+    # statement, so the row count falls by one and the name count does not. The ratio has
+    # gone ten-and-nine, four-and-three, three-and-two, **two-and-two** -- and this is the
+    # first of the four readings in which the mapping from rows to names is *injective*,
+    # which is the same arrival #494's injectivity pin records from the other side.
+    #
+    # The many-to-one took three landings to die and each of the three was a different kind
+    # of death: #546 took out a row with a name to itself and left it intact, #517 had
+    # created it by measuring where the two arms *stop* rather than what they *call*, and
+    # here one of the colliding pair was paid outright. So a collision in this table is a
+    # statement about where two refusals stop, and paying either of them dissolves it --
+    # which is why the surviving two names, `ij.plugin.GifWriter` and `an ImageIO encoder`,
+    # name two different *classes* again rather than one shared statement.
+    assert len(writer.MENU_GAPS) == 2 and len(encoders) == 2
     assert None not in encoders
     # And the three that moved to names the table already had — **two of which moved again
     # with [#507](https://github.com/aseeber/PyFiji/issues/507)**, which drove both and found

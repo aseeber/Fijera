@@ -776,7 +776,24 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # statement survives and gains a caveat worth more than it: this census tracks
     # `executer`'s tables faithfully, and `executer`'s tables are only as true as the
     # refusals in them.
-    assert len(filters) == 99
+    #
+    # **99 -> 100 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, `PNG...`, an
+    # **eighth** consecutive entry of that shape and the eighth distinct cause — and this one
+    # is the cause the six-reading sentence above was written *for*, arriving at last. The row
+    # was held out by `an ImageIO encoder`, a refusal that was **true** the whole time and that
+    # named a package in no ij1 tree, behind a JRE with no `src.zip`, on a machine with no
+    # network. What moved it is a few hundred lines of **JDK** stand-in, written against a
+    # measured 115-case matrix because the source could not be read at any price.
+    #
+    # So the eight causes are a widget (#525), a measurement (#545), six archives a JVM wrote
+    # (#546), two small doors (#556), a method of the dialog class (#553), another (#562), a
+    # refusal that had been false for a hundred and ninety tickets (#571) and an encoder that
+    # is not ij1's code at all (this) — and **not one of the eight touched a filter**.
+    # `ij.plugin.filter.Writer` is a `PlugInFilter` whose `run` never looks at a pixel, and it
+    # crossed this line because a class two levels below it in another language's runtime was
+    # reproduced byte for byte. Eight readings, one sentence, and the caveat #571 added still
+    # the only thing that has ever needed changing in it.
+    assert len(filters) == 100
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545

@@ -2045,7 +2045,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # class that now exists*. Every earlier entry here could at least see a re-filing as a
     # change of name; a refusal that gets strictly smaller without moving is invisible to
     # both columns.
-    assert sum(counts) == len(live) == 49, (
+    #
+    # **49 -> 48 with [#572](https://github.com/aseeber/PyFiji/issues/572)**, the sixteenth
+    # arrangement, a **fourth consecutive one-and-none**, and the vocabulary flat at 26 for a
+    # fourth landing running: `an ImageIO encoder` gated `PNG...` and `Jpeg...`, the first
+    # runs and the second is untouched.
+    #
+    # **And this is the first entry here where a surviving label shows its own name to be
+    # unequal to itself.** #569's survivor, one entry up, kept the name while what it waits on
+    # got strictly smaller. This one keeps the name while what it waits on is shown to be a
+    # different *order* of work: PNG's encoder was four free choices, every one of them
+    # measurable in a single `jjs` round -- a deflate level, an IDAT cap, a per-row filter rule
+    # and a palette renumbering -- where JPEG's is a DCT, a quantisation table and a **lossy**
+    # quality on an `ImageWriteParam`. #526 filed the two together on the bet that a shared
+    # statement means a shared difficulty; paying one of them settles that bet against it while
+    # leaving the name correct of both. So the three ways a name can mislead are now all on
+    # this ledger and all invisible to the count: different *work* under one name (#563),
+    # a refusal shrinking under one name (#569), and different *orders* under one name (here).
+    assert sum(counts) == len(live) == 48, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
