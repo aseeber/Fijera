@@ -886,7 +886,15 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `ij1/convolver.py` became transcriptions and all four still read `refuses` to
 #: `port_barrier`'s census, because what they reach is the `OpenDialog`/`SaveDialog` seam.
 #: A barrier that does not move cannot prune a row.
-DIGEST = "e8d64d7ede0d6e262a2cca373d471308bcab0681fcc3230f759b6037c2b0fe66"
+#:
+#: **[#570](https://github.com/aseeber/PyFiji/issues/570) moves it by a deletion and by
+#: nothing else.** `ij.gui.ProfilePlot` left the vocabulary, so the asset goes 26 mechanisms
+#: to 25 and `git diff --numstat` is `0 6` — six rows out, no row edited. That is the first
+#: time this digest has moved on a commit that changed **no surviving entry's reading**:
+#: #569's moved every entry's `sealed` by one, #563's held byte-identical five times running.
+#: A name retiring and a name's reading changing are two different edits to this table and
+#: only one of them is evidence about the port.
+DIGEST = "27cea3622f3f70ca61148adce400a814054dca824b34111297a030178aaaceca"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1242,10 +1250,17 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # bug. `ij.gui.ImageCanvas.mousePressed` was the available substitute and is deliberately
     # not used: it is reached by every row that can put a selection on an image, so it would
     # price six lines at the whole canvas.
-    "ij.gui.ProfilePlot": frozenset({
-        ("ij.gui.ProfilePlot", "<init>"),                     # ProfilePlot.java:37,46
-        ("ij.gui.ProfilePlot", "getProfile"),                 # ProfilePlot.java:149
-    }),
+    # ~~`ij.gui.ProfilePlot`~~ was here until
+    # [#570](https://github.com/aseeber/PyFiji/issues/570) built it. Its sites were
+    #
+    #     ("ij.gui.ProfilePlot", "<init>"),      ("ij.gui.ProfilePlot", "getProfile"),
+    #
+    # and **they were the two members #509 had already shown no Gels row arrives at** — the
+    # entry outlived the rows it was sited for by sixty tickets, carrying `Plot Profile` and
+    # `Plot XY Profile` instead. What makes its departure worth a note here rather than only
+    # in `command_survey`: the two sites were exactly right for the two rows that inherited
+    # it, which is luck rather than derivation. A site set is chosen for the rows a name has
+    # *when it is declared*, and nothing re-checks it when the rows change.
     # ~~`a floating paste selection`~~ (`Edit ▸ Paste` and `Benchmark`, #304) was here until
     # [#527](https://github.com/aseeber/PyFiji/issues/527), whose three sites were
     #

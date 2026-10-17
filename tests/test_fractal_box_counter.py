@@ -463,6 +463,14 @@ def test_the_row_stops_at_ij_gui_plot_and_the_sentence_names_the_four_statements
     The raise is **inside a row that runs** and not a `MENU_GAPS` entry, so it names no
     mechanism in `command_survey.MECHANISM_NAMES` and is not supposed to — see
     `test_the_row_registers_a_command_and_declares_no_mechanism_gap`.
+
+    **The sentence moved down two statements with
+    [#570](https://github.com/aseeber/PyFiji/issues/570)**, which built `ij.gui.Plot`'s
+    default line plot: `:216`'s constructor and `:217`'s `setLimits` both run now, and what
+    is left is `:218`'s `PlotWindow.CIRCLE` markers and `:219`'s `addLabel`. The name goes
+    with it — `ij.gui.Plot.addLabel` rather than the bare class — because
+    `tools/claim_audit.py` resolves a claim at the granularity it is made at, and a sentence
+    naming a class this port now transcribes reads as a debt already paid.
     """
     f, _imp, plane = fs._primed("border", fs.DEFAULT_SIZES, True)
     assert f.find_margins(plane)
@@ -472,8 +480,8 @@ def test_the_row_stops_at_ij_gui_plot_and_the_sentence_names_the_four_statements
         f.plot()
     message = str(excinfo.value)
     assert message == f"PyFiji has no {fbc.PLOT_ABSENT} yet"
-    assert "ij.gui.Plot" in message
-    assert "FractalBoxCounter.plot:216-220" in message
+    assert "ij.gui.Plot.addLabel" in message
+    assert "FractalBoxCounter.plot:219" in message
 
 
 def test_a_box_size_of_zero_never_advances_and_is_asserted_without_being_run():

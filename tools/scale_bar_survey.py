@@ -213,7 +213,12 @@ def measure_ink() -> int:
               file=sys.stderr)
         return 1
     env = read_ink_env()
-    for key in ("decompose.failed", "stringWidth.failed", "aa.refused"):
+    # `decomposeV.failed` joined the gate with
+    # [#570](https://github.com/aseeber/PyFiji/issues/570), which kept the other two numbers
+    # of the same `Rectangle` because `ij.gui.Plot` places text off them. It is listed here
+    # rather than only written into the env table for the reason the sentence above gives:
+    # the oracle writes the asset whatever its own claim measured, so the gate is the driver's.
+    for key in ("decompose.failed", "decomposeV.failed", "stringWidth.failed", "aa.refused"):
         if env.get(key) != "0":
             print(f"{key} is {env.get(key)}, so the per-character table cannot rebuild a "
                   f"string and src/pyfiji/ij1/glyph_ink.txt is not usable", file=sys.stderr)

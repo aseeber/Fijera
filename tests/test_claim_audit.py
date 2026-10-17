@@ -1526,7 +1526,31 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # where the gap was: there was no gap, and the residue's own un-liftability is what
         # made the claim look examined. A name this tool cannot lift is a name nothing
         # automatic will ever re-check.
-        "ij.gui." + "Profile" + "Plot",
+        # ~~`"ij.gui." + "Profile" + "Plot"`~~ **LEFT with
+        # [#570](https://github.com/aseeber/PyFiji/issues/570), and `"ij.gui." + "Plot"`
+        # arrived on the same commit — a straight swap, and this set's first.** Every
+        # departure above is a sentence being deleted, retired or rewritten; every arrival is
+        # a class the tree started transcribing. Here one ticket did both, to two classes in
+        # one package, in opposite directions.
+        #
+        # The departing name went because **no prose ruling spells it any more**: the two
+        # refusals that did were re-pointed at `ij.gui.Plot.getSize` and
+        # `ij.gui.Line.getPixels`, and the entry retired from `MECHANISM_NAMES` with it.
+        # The arriving name went in because `ij1/plot.py` transcribes `Plot.java` and three
+        # rulings still name the bare class — `ij.io.FileOpener`'s `:164-167`,
+        # `ij.io.FileSaver`'s `:110-116` and `CurveFitter`'s own plot window. **All three
+        # want the serialisation half of that class, not the drawing half**: `new Plot(imp,
+        # InputStream)` and `Plot.toByteArray` are an `ObjectInputStream` and an
+        # `ObjectOutputStream` over a `PlotProperties` and a `Vector<PlotObject>`.
+        #
+        # So the entry above's rule — *a module that transcribes a class's static state puts
+        # every refusal naming that class into this set* — generalises one step and gets
+        # sharper: **a module that transcribes any part of a class does.** The residue is a
+        # census of names a sentence cannot be granular about, and a class with two unrelated
+        # halves is the case where that costs most. Two of the three rulings were stale in
+        # their *reasons* when this landed (*"nothing in PyFiji builds a plot"*) and neither
+        # was wrong in its verdict; both are corrected in place.
+        "ij.gui." + "Plot",
         # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
         # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can
         # be a literal at all.

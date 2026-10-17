@@ -453,15 +453,17 @@ def _load_ink():
             for line in fh:
                 if line.startswith("#") or line.startswith("style\t"):
                     continue
-                style, size, aa, first, payload = line.rstrip("\n").split("\t")
-                boxes = []
-                for token in payload.split(","):
-                    if token == "-":
-                        boxes.append(None)
-                    else:
-                        lo, hi = token.split(":")
-                        boxes.append((int(lo), int(hi)))
-                table[(style, int(size), aa == "true")] = (int(first), tuple(boxes))
+                style, size, aa, first, payload, vpayload = line.rstrip("\n").split("\t")
+                boxes, vboxes = [], []
+                for token, out in ((payload, boxes), (vpayload, vboxes)):
+                    for piece in token.split(","):
+                        if piece == "-":
+                            out.append(None)
+                        else:
+                            lo, hi = piece.split(":")
+                            out.append((int(lo), int(hi)))
+                table[(style, int(size), aa == "true")] = (
+                    int(first), tuple(boxes), tuple(vboxes))
         _INK = table
     return _INK
 
@@ -490,8 +492,36 @@ def glyph_ink(size, style="PLAIN", antialiased=True):
     `SansSerif` resolve to Arial, and the sibling reference's `typo` group measures the
     consequence through `getStringWidth` itself — **0 differing cells over 144
     combinations**. A family key would have been three spellings of one column.
+
+    The asset gained a sixth column with
+    [#570](https://github.com/aseeber/PyFiji/issues/570) and this function's answer did not
+    change shape: the vertical pair is `glyph_ink_v`'s, because every caller of this one
+    wants a width and a caller handed four numbers where it asked for two unpacks the wrong
+    ones silently.
     """
-    return _load_ink().get((style, int(size), bool(antialiased)))
+    row = _load_ink().get((style, int(size), bool(antialiased)))
+    return None if row is None else (row[0], row[1])
+
+
+def glyph_ink_v(size, style="PLAIN", antialiased=True):
+    """`(first_code_point, per-code-point (top, bottom) ink box or None)`, or `None`.
+
+    The other two numbers of the `Rectangle` `glyph_ink` takes the first two of, measured by
+    the same pass of `tools/glyph_ink_reference.js` and thrown away until
+    [#570](https://github.com/aseeber/PyFiji/issues/570) needed them.
+    [#378](https://github.com/aseeber/PyFiji/issues/378) kept the horizontal half because
+    `getStringWidth` was the only reader it had; `ij.gui.Plot` is a reader of the other half
+    at both of its text sites, and a plot measured without it can size its text and not place
+    it.
+
+    **The origin is the glyph vector's, not the image's**: `ImageProcessor.java:1614` asks
+    `getPixelBounds(null, 0f, -fontMetrics.getDescent())`, so `top` is counted from a
+    baseline already moved up by the descent and is negative for everything that rises above
+    it. A digit at PLAIN 14 antialiased is `(-13, -3)`: ten rows of ink ending three rows
+    above that shifted origin.
+    """
+    row = _load_ink().get((style, int(size), bool(antialiased)))
+    return None if row is None else (row[0], row[2])
 
 
 def string_pixel_bounds(text, size, style="PLAIN", antialiased=True):
@@ -541,6 +571,66 @@ def string_pixel_bounds(text, size, style="PLAIN", antialiased=True):
             right = hi if right is None or hi > right else right
         pen += table[j]
     return (0, 0) if right is None else (left, right)
+
+
+def string_pixel_rect(text, size, style="PLAIN", antialiased=True, family="SansSerif"):
+    """The whole of `ImageProcessor.getStringBounds` — `(x, y, width, height)`, or `None`.
+
+    **`family` moves only `y`, and by an identity rather than a second table.**
+    `ImageProcessor.java:1614` is `gv.getPixelBounds(null, 0f, -fontMetrics.getDescent())`,
+    so the family enters this rectangle at exactly one place: the translation. The asset is
+    measured on a `SansSerif` processor, whose composite descent at 14 px is 4 where Arial's
+    own is 3 (`metrics_em` — the composite takes Symbol's 450/2048 and the physical face its
+    own 434), and `ij.gui.Plot` asks `FontUtil.getFont("Arial", …)` at `Plot.java:189` where
+    every other row in this port asks for `SansSerif`. The glyphs are the same glyphs —
+    ADR 0003, and `docs/wayfinder/plot-reference.tsv`'s `family` group re-measures it here
+    through `getStringBounds` itself — so the box is the same box one pixel lower.
+    Graded rather than argued: that group drives ij1's own `getStringBounds` under both
+    spellings and the port reproduces both.
+
+    `string_pixel_bounds` with the vertical union beside it, which needs no pen: glyphs
+    advance in x and not in y, so the box's top is the minimum of the inked glyphs' tops and
+    its bottom is the maximum of their bottoms, with the same glyphs taking part in both.
+    Graded where it is produced — `tools/glyph_ink_reference.js`'s `decomposeV` counter, 0
+    disagreements over 30,400 strings, refused by `scale_bar_survey.py --measure-ink`.
+
+    `Rectangle(x, y, width, height)` and not the four edges, because every caller is reading
+    ij1's own `Rectangle` through ij1's own field names: `Plot.java:2623` wants `rect.y` and
+    `rect.height`, `:2874-2876` want `rect.width` and `rect.height`, and `:2902-2903` copy
+    the whole box and shift its `y`.
+
+    Returns `(0, 0, 0, 0)` for a string with no ink at all, matching
+    `string_pixel_bounds`' `(0, 0)`, and `None` on an unmeasured row or an outside code
+    point for its reason.
+    """
+    ink = glyph_ink(size, style, antialiased)
+    inkv = glyph_ink_v(size, style, antialiased)
+    adv = advances(size, style)
+    if ink is None or inkv is None or adv is None:
+        return None
+    first, boxes = ink
+    _vfirst, vboxes = inkv
+    adv_first, table = adv
+    pen = 0
+    left = right = top = bottom = None
+    for ch in text:
+        i = ord(ch) - first
+        j = ord(ch) - adv_first
+        if not (0 <= i < len(boxes) and 0 <= j < len(table)):
+            return None
+        box = boxes[i]
+        if box is not None:
+            lo, hi = pen + box[0], pen + box[1]
+            left = lo if left is None or lo < left else left
+            right = hi if right is None or hi > right else right
+            vlo, vhi = vboxes[i]
+            top = vlo if top is None or vlo < top else top
+            bottom = vhi if bottom is None or vhi > bottom else bottom
+        pen += table[j]
+    if right is None:
+        return 0, 0, 0, 0
+    shift = java_font_metrics(size)[1] - java_font_metrics(size, family)[1]
+    return left, top + shift, right - left, bottom - top
 
 
 # --------------------------------------------------------------------------

@@ -1454,7 +1454,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # carried by a **method name**, which is the commonest one there is in a tree that writes
     # files. Read off this column alone, a commit that made a row run made `TiffEncoder` —
     # byte-exact against Fiji since #89 — refusing.
-    assert census["refuses"] == 849, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **849 -> 883 with [#570](https://github.com/aseeber/PyFiji/issues/570)**: **sixty-one
+    # methods arrived, none left and none flipped** -- the largest arrival this column has
+    # recorded, and 34 of the 61 read `refuses`. Measured against a copy of `origin/main`
+    # materialised outside the repo, not inferred from the delta.
+    #
+    # **Read beside #572's entry one paragraph up, the pair is the column's own argument.**
+    # That landing added 23 `def`s, gained *nothing* in this population, and flipped four
+    # complete bystanders -- `TiffEncoder` among them -- because `png_image_writer.write`
+    # made `write` a `by-name` pool member that can raise. This one adds three whole ij1
+    # classes, gains 61, and flips nobody, because `Plot`, `ProfilePlot` and `PlotWindow` are
+    # names no other module in the tree defines a method under. So what moves this column is
+    # not how much a landing builds: it is whether the **names** it builds under are already
+    # in somebody else's pool. A commit can pay a mechanism and make four unrelated classes
+    # read refusing; a commit can land 4,440 lines of Java and touch nothing it did not add.
+    assert census["refuses"] == 883, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1465,7 +1479,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "802 at #546, 803 at #547, 805 at #556 "
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
-                                      "and 849 at #572")
+                                      "849 at #572 and 883 at #570")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1733,7 +1747,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # So the landing's whole arithmetic here is `-4 / +4`, with `arrived` and `left` empty — a
     # commit that added two modules, 23 `def`s and a byte-exact encoder is, to this census,
     # four complete methods becoming incomplete somewhere else.
-    assert census["built"] == 797, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **797 -> 824 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, twenty-seven
+    # of the sixty-one arrivals and **the largest rise this column has had**. The split is
+    # 27 here against 34 in the column above, and the line it falls on is a *table edge*
+    # rather than a seam or an option: every method that can reach one of `plot`'s eight
+    # named absences or `profile_plot`'s three reads `refuses`, including `Plot.draw` and
+    # `Plot.get_processor` -- the two statements a click goes through -- because
+    # `draw_axes_ticks_grid_numbers` can raise on a logarithmic axis the row never has.
+    #
+    # So the row `Analyze > Plot Profile` runs on two committed digests and its own entry
+    # point is in the refusing column, which is #564's `ParticleAnalyzer.<init>` and #569's
+    # `HistogramPlot.__init__` a third time. Three landings running, the class the ticket
+    # built reads refusing at the door the ticket proved; the census grades methods and the
+    # digest grades the row, and only one of the two is a verdict about the click.
+    assert census["built"] == 824, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1741,8 +1769,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "760 at #537, 767 at #538, 768 at #548, 769 at #545 "
                                     "769 at #546, #547, 770 at #556, 774 at #553 "
                                     "and 780 at #555, 786 at #561, 791 at #562 "
-                                    "and 795 at #564, 801 at #569 "
-                                    "and 797 again at #572")
+                                    "and 795 at #564, 801 at #569, "
+                                    "797 again at #572 and 824 at #570")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -1965,7 +1993,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # moves none because no barrier did -- four whole-body refusals became transcriptions
     # and all four still read `refuses` to `port_barrier`, since what they reach is a modal
     # seam. A retirement by itself rewrites nothing.
-    assert len(by) == 26, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **26 -> 25 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, one retired by
+    # landing with ONE of its two labels running and the other re-filed -- and it reads
+    # `0 6` again: six rows out and **no surviving row rewritten**, the fifth such landing
+    # and the second in a row. The two consecutive zeroes have the same cause stated two
+    # ways: #562's four transcriptions all still reached a modal seam, and this one's
+    # sixty-one new methods are all under names no other module defines, so no barrier
+    # anywhere else moved. A retirement by itself rewrites nothing; **a landing that is
+    # entirely new surface rewrites nothing either**, and a 4,440-line class is the
+    # strongest case of the second this list is going to get.
+    assert len(by) == 25, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -1999,7 +2036,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "the first to rewrite eighteen surviving rows and the only one "
                            "so far to move `sealed` and nothing else, and 26 at "
                            "#562 (one retired by landing, TWO of its four labels "
-                           "running), which rewrote nothing at all")
+                           "running), which rewrote nothing at all, and 25 at #570 "
+                           "(one retired by landing, ONE of its two labels running and one "
+                           "re-filed), which rewrote nothing either and is the first in "
+                           "this list to retire a name whose CLASS is still half absent")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

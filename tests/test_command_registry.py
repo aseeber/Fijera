@@ -2062,7 +2062,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # leaving the name correct of both. So the three ways a name can mislead are now all on
     # this ledger and all invisible to the count: different *work* under one name (#563),
     # a refusal shrinking under one name (#569), and different *orders* under one name (here).
-    assert sum(counts) == len(live) == 48, (
+    #
+    # **48 -> 47 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, the seventeenth
+    # arrangement, a **one-and-one** -- the first since #563 and the eleventh overall -- and
+    # the vocabulary falls 26 -> 25 for the first time in five landings. `ij.gui.ProfilePlot`
+    # gated `Plot Profile` and `Plot XY Profile`; the first runs, the second **moved to**
+    # `ij.gui.Plot`, and the name retired with the class only half built.
+    #
+    # **That is a fourth way a name can mislead, and it is the inverse of the three above.**
+    # Those are all a surviving label whose name stays correct while what it waits on changes
+    # shape. This is a *departing* name whose remaining work is real: `ProfilePlot`'s three
+    # line arms are still absent, and the entry left anyway, because the queue's unit is
+    # **rows that wait** and both of this one's rows stopped waiting on it -- one by running
+    # and one by re-pointing one statement further down. A half-built class frees whichever
+    # rows happened to need the built half, and nothing in a ranking by rows can say that the
+    # other half is still owed. `profile_plot.NOT_TRANSCRIBED["line"]` is where it is owed
+    # from, cited once, by `ij1/z_axis_profiler.py`'s `line` key -- a refusal with no row,
+    # which #572's entry in `stack_writer` named as the one shape no oracle here watches.
+    assert sum(counts) == len(live) == 47, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2505,7 +2522,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # is already here from other rows -- so a class can leave this set while
                        # keeping a row in the queue, which is the distinction the
                        # docstring says a count could not show.
-                       "Profiler.java",
+                       # ~~`Profiler.java`~~ **left with
+                       # [#570](https://github.com/aseeber/PyFiji/issues/570)**, by the #352
+                       # reason once more — both of its citing rows ran, which is the first
+                       # time a file has left this set with *two* rows rather than one. And
+                       # `StackPlotter.java` does **not** arrive in its place, which is the
+                       # test of the rule: `Plot XY Profile`'s re-pointed sentence spells
+                       # `StackPlotter.run:77` relative to a class it identifies by method,
+                       # exactly as #526's `CalibrationBar.java` did not arrive for the same
+                       # reason. What the re-pointing *did* move is the leading name, from
+                       # `ij.gui.ProfilePlot` to `ij.gui.Plot`, and this set cannot see that
+                       # at all.
                        # ~~`RoiDefaultsDialog.java`~~ **left with
                        # [#539](https://github.com/aseeber/PyFiji/issues/539)**, by this set's
                        # first reason again — its one citing row runs — and it is the file

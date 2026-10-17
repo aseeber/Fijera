@@ -52,9 +52,16 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
   `opener.rgb48_channels` instead, which is where `FileOpener.java:118-131` is transcribed.
   The arm is declared and raises rather than falling through to `:158`'s
   `NullPointerException`, which is what ij1 does with an unhandled type.
-* `:164-167`, the serialised `ij.gui.Plot` property. `file_info.plot` exists and nothing in
-  PyFiji builds a plot; `ij.gui.Plot` is a declared mechanism of its own
-  (`command_survey.MECHANISM_NAMES`).
+* `:164-167`, the serialised `ij.gui.Plot` property. ~~`file_info.plot` exists and nothing
+  in PyFiji builds a plot; `ij.gui.Plot` is a declared mechanism of its own
+  (`command_survey.MECHANISM_NAMES`).~~ Both halves moved with
+  [#570](https://github.com/aseeber/PyFiji/issues/570): `ij1/plot.py` draws a default line
+  plot and the entry is still in `MECHANISM_NAMES` for two other rows. What `:164-167`
+  wants is neither — it is `new Plot(imp, InputStream)`, an `ObjectInputStream` over a
+  serialised `PlotProperties` and a `Vector<PlotObject>` (`Plot.java:271-296`), which is
+  Java object serialisation and not a drawing. So the arm's refusal is **unchanged in
+  substance and wrong in its reason until now**, which is the shape #573 called the one
+  nothing grades: this raise carries no row, so no oracle here reads it.
 * `:430-431`, `checkForCalibrationConflict`. A `GenericDialog` over the *global*
   calibration, which `image_properties.GLOBAL_CALIBRATION_ABSENT` is the declaration of —
   and `:203`'s `setShowConflictMessage` is already named there.

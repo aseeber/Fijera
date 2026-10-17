@@ -636,9 +636,15 @@ def test_the_population_is_four_times_the_tickets_figure():
     # the first and third count — **joins** — against what the second counts.
     # `accumulators` holds a fourth consecutive time, and this is the first of the four whose
     # cause is simply that the landing wrote no tally at all.
-    assert len(found) == 141
-    assert len({s.tool for s in found}) == 75
-    assert len(jk.groups(found)) == 116
+    # **#570 moves the trio by one and `accumulators` by nothing a FIFTH time running**, and
+    # it is the shape `POPULATION`'s own entry for it predicted before it was written: a
+    # reference growing a `--measure` flag, so `plot_survey.read_env` is a new group in a new
+    # file over a new table. The `accumulators` zero has a fourth cause to add to the three
+    # above — this tool's `compare` tallies into four plain `int`s (`compared`, `agree`,
+    # `differ`, `gated`) and not into a dict at all, so there is no keyed counter to see.
+    assert len(found) == 142
+    assert len({s.tool for s in found}) == 76
+    assert len(jk.groups(found)) == 117
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1218,7 +1224,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "141 sites in 75 file(s), 116 groups" in out
+    assert "142 sites in 76 file(s), 117 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

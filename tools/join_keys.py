@@ -961,9 +961,18 @@ POPULATION = {
     # Every entry before this moved `files` with `sites` and `groups`, because every new join
     # had happened to arrive in a new file. This one separates the readings: the trio counts
     # **joins**, and a tool can gain one without gaining a module or a table.
-    "sites": 141,
-    "groups": 116,
-    "files": 75,
+    #
+    # **#570 is a FIFTH reference growing a `--measure` flag, and it moves exactly what
+    # #358's entry predicted a flag would**: `plot_survey.read_env` keys `plot-env.tsv` on
+    # `key`, a new group in a file that had no join over a table nothing else reads, so the
+    # trio goes +1 and `measured`/`tables` go +1 with it. That is the fourth consecutive
+    # time the prediction has held and the first time it has held across a *gap* -- #433 was
+    # the fourth flag and this is the fifth, with 137 tickets between them. A pin that can
+    # still say what the next landing costs after a year of landings is one that has stopped
+    # being about surprise, which is the reading #358's entry opened.
+    "sites": 142,
+    "groups": 117,
+    "files": 76,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -1088,8 +1097,8 @@ POPULATION = {
     # it by key, which is the distinction the entry above sharpened from the other side and
     # this is the first entry where the two tables of **one survey** land on opposite sides
     # of it.
-    "measured": 111,
-    "tables": 110,
+    "measured": 112,
+    "tables": 111,
     "colliding": 1,
 }
 
@@ -1333,6 +1342,14 @@ KEYED = (
     # row's and `glyph-ink-env.tsv` belongs to a **run-time asset**
     # (`src/pyfiji/ij1/glyph_ink.txt`) that outlives the row, and its `decompose.failed` cell
     # is what says the shipped per-character table can still rebuild a string.
+    # [#570](https://github.com/aseeber/PyFiji/issues/570)'s, and it is the first `read_env`
+    # in this table whose env witness is about a **flag on a third class**:
+    # `plot-env.tsv`'s `defaultFontSize` is what says the 112 reference plots were drawn at
+    # the size `command-effects.tsv:357` draws at, and `guiScale` is ADR 0001's pin read back
+    # off the JVM the measurement ran in. `prefs.loaded` is the usual #89 witness and
+    # `rows.threw` the usual committability one.
+    Keyed('plot_survey', 'read_env', ('key',), 'read_tsv(ENV)', '',
+          'asset:plot-env.tsv'),
     Keyed('scale_bar_survey', 'read_env', ('key',), 'read_tsv(ENV)', '',
           'asset:scale-bar-env.tsv'),
     Keyed('scale_bar_survey', 'read_ink_env', ('key',), 'read_tsv(INK_ENV)', '',

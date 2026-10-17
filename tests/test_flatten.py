@@ -553,7 +553,20 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # `MECHANISM_NAMES` to be shown **unequal to itself** by one of its labels being paid, and
     # the collision #526 declared -- on the bet that a shared statement means a shared
     # difficulty -- is settled against the bet while the name stays correct of both.
-    assert len(live) == 48, (
+    #
+    # **48 -> 47 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, and it breaks
+    # the run of four: a **one-and-one**, with the vocabulary falling 26 -> 25 for the first
+    # time in five landings. `ij.gui.ProfilePlot` gated `Plot Profile` and `Plot XY Profile`;
+    # one ran and the other **moved**, to `ij.gui.Plot`, because the constructor it used to
+    # stop at now returns and `StackPlotter.run:77` is one statement further down.
+    #
+    # **So the fifth distinct reason in five landings is that there was no survivor at all.**
+    # The four entries above are each a survivor staying for a different reason; here the
+    # name emptied, and the thing worth reading is that it emptied while the class is half
+    # built. `ProfilePlot`'s three line arms are still absent and no row waits on them, so a
+    # queue keyed by rows retires a name whose work is not finished — which is the opposite
+    # failure from the four above and the one this ledger had not recorded.
+    assert len(live) == 47, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -561,8 +574,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "57 after #554's three of three; 56 after #555's one of one; "
         "54 after #561's two of four, 52 after #562's two of four, 51 after #563's one of "
         "three, 50 after #571's one of two, 49 after #569's one of two, "
-        "and 48 after #572's one of two")
-    assert len(cs.MECHANISM_NAMES) == 26, (
+        "48 after #572's one of two, and 47 after #570's one-and-one")
+    assert len(cs.MECHANISM_NAMES) == 25, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -580,7 +593,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 26 after #562 (one retired, none declared, TWO of its four labels freed and "
         "the other two re-filed a SECOND time, onto ij.macro.Interpreter -- so the "
         "survivor-larger-than-the-retired shape has now happened twice running and on the "
-        "same two labels)")
+        "same two labels), and 25 after #570 (one retired, none declared, ONE of its two "
+        "labels freed and the other re-filed onto ij.gui.Plot -- which is #561's and "
+        "#562's shape a third time, and the first on which the retired entry's CLASS is "
+        "still half absent)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

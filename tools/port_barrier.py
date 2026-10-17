@@ -3039,9 +3039,21 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: arithmetic in this column is `-4 / +4`: a commit that added two modules, 23 `def`s and a
 #: byte-exact encoder is, to a census of reachability, four complete methods becoming
 #: incomplete somewhere else.
-MODULES = 283               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 306         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **[#570](https://github.com/aseeber/PyFiji/issues/570) moves all three together, and the
+#: direction of the middle one is the thing to read.** One module arrives (`ij1/plot.py`),
+#: and `REFUSING_DEFS` rises by **three** while `WHOLE_BODY_REFUSALS` rises by **two** — on a
+#: commit whose headline is that a refusal was *paid*. `profiler.get_plot` stopped raising
+#: and `profile_plot` gained `get_plot_size` plus two `_refuse` sites inside the constructor
+#: and `get_plot`, and `plot.py` itself raises from eight named absences inside methods that
+#: otherwise run. So the port's refusal count is not a measure of how much is unbuilt: a
+#: class that lands with its unbuilt arms **named** costs more `raise` sites than the
+#: single door it replaced. #563 recorded the same asymmetry from the other side — a
+#: landing that retired two keys read as two *more* refusals — and this is that shape with
+#: the pair moving the same way instead of opposite ways.
+MODULES = 284               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 309         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -101,12 +101,6 @@ ij.gui.Plot	method	422	0	422
 ij.gui.Plot	guarded	421	1	422
 ij.gui.Plot	partial	397	25	422
 ij.gui.Plot	sealed	328	94	422
-ij.gui.ProfilePlot	name	16	406	422
-ij.gui.ProfilePlot	class	422	0	422
-ij.gui.ProfilePlot	method	422	0	422
-ij.gui.ProfilePlot	guarded	421	1	422
-ij.gui.ProfilePlot	partial	397	25	422
-ij.gui.ProfilePlot	sealed	328	94	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422

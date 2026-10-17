@@ -894,7 +894,24 @@ MECHANISM_NAMES = (
     # there is a mechanism the ranking would have been blind to. The sentences say both gaps
     # and this table declares the one a walk can find; `Label Peaks` names the canvas in prose
     # and matches on the profile, because the canvas cannot exist until `Plot Lanes` draws.
-    ("ij.gui.ProfilePlot", r"ij\.gui\.ProfilePlot"),
+    # **Retired by [#570](https://github.com/aseeber/PyFiji/issues/570)**, which built it:
+    #
+    #     ("ij.gui.ProfilePlot", r"ij\.gui\.ProfilePlot")
+    #
+    # **and it is the first entry to retire with a row still refusing.** The other nine went
+    # out empty: every label they carried either ran or moved on the same commit *because the
+    # name was paid in full*. This one was paid in half — `ProfilePlot`'s constructor and its
+    # two area arms are built and its three line arms are not — and both of its labels left
+    # anyway, for two different reasons. `Analyze ▸ Plot Profile` runs. `Image ▸ Stacks ▸
+    # Tools  ▸ Plot XY Profile` **moved to `ij.gui.Plot`**, because the loop it used to stop
+    # inside now runs to its end and what stops it is `Plot.getSize` one statement past it.
+    #
+    # So the queue's unit says *this mechanism is no longer what any row waits on*, which is
+    # true, and says nothing about the half of the class that is still absent — that is
+    # `profile_plot.NOT_TRANSCRIBED["line"]`'s job, and `ij1/z_axis_profiler.py`'s `line` key
+    # is its one live citation. **A name can be paid enough to retire without being paid**,
+    # and nothing in this table could have said so: it ranks by rows and a half-built class
+    # frees whichever rows happened to need the built half.
     # ~~`a floating paste selection`~~ IS RETIRED BY
     # [#527](https://github.com/aseeber/PyFiji/issues/527), AND IT IS THE **FIRST** ENTRY
     # THIS TABLE HAS LOST WHILE THE MECHANISM IT NAMES IS STILL ABSENT:

@@ -1291,7 +1291,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # denominator — `png_image_writer.py` is not ij1's code at all and could not name an ij1
     # class if it wanted to, which is the second time this census has counted a file of that
     # kind (`zip_output_stream.py` was the first) and the first time two arrived at once.
-    assert (recorder_hits, total) == (71, 283)
+    #
+    # **(71, 283) -> (71, 284) with [#570](https://github.com/aseeber/PyFiji/issues/570)**, a
+    # **third** consecutive landing on which the numerator holds and the denominator moves,
+    # and the cause is the third of three. #569's was a class finished in place; #572's was
+    # two JDK stand-ins that could not name an ij1 class if they wanted to; this one is
+    # `ij1/plot.py`, which is ij1's own code and **could** name the recorder and does not,
+    # because `Plot.java` does not either. `grep -n Recorder` over it returns nothing: a plot
+    # is built by a plugin that records, and the drawing class below it has no macro surface.
+    # So the three causes are *a finished class*, *a foreign class* and *a class ij1 wrote
+    # with no recorder in it*, and only the last of the three is evidence about ij1 rather
+    # than about this port's shape.
+    assert (recorder_hits, total) == (71, 284)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

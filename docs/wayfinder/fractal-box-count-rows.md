@@ -36,7 +36,15 @@ them.
 (`ij1/profiler.py:103-116`, which says why there is no `plot.py`). So the transcription raises
 `NotTranscribed` at `:216` and everything above it is built.
 
-That would ordinarily make the row a `MENU_GAPS` entry — *this row waits on `ij.gui.Plot`* —
+> **CORRECTION ([#570](https://github.com/aseeber/PyFiji/issues/570)).** `ij1/plot.py` exists
+> and draws a default line plot, so `:216`'s constructor and `:217`'s `setLimits` both run
+> now. The refusal moved down two statements, to `:218`'s `PlotWindow.CIRCLE` markers and
+> `:219`'s `ij.gui.Plot.addLabel`, and `PLOT_ABSENT` names them. The paragraph below is
+> unchanged in its reasoning and its *"waits on"* is re-pointed with it: what the row waits
+> on is a member, not the class.
+
+That would ordinarily make the row a `MENU_GAPS` entry — *this row waits on
+`ij.gui.Plot.addLabel`* —
 and it is not one. The reason is in the measured cell, and it is the whole of this ticket's
 decision:
 
