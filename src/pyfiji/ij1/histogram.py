@@ -1,9 +1,10 @@
 """TRANSCRIPTION — ij/plugin/Histogram.java, `Analyze ▸ Histogram`.
 
-185 lines, four methods, six statics — and **the row waits on `ij.gui.HistogramWindow`
+185 lines, four methods, six statics — and **the row touches `ij.gui.HistogramWindow`
 twice, and the first time is not a window.** For
-[#369](https://github.com/aseeber/PyFiji/issues/369); findings in
-`docs/wayfinder/histogram-rows.md`.
+[#369](https://github.com/aseeber/PyFiji/issues/369) and
+[#569](https://github.com/aseeber/PyFiji/issues/569), which built that class and made the
+row run; findings in `docs/wayfinder/histogram-rows.md`.
 
     run(arg)                    the three-way door, the range, and two calls it cannot make :31-81
     showDialog(imp)             the static seed, eleven widgets, the static write-back      :83-151
@@ -19,8 +20,16 @@ item with keycode `0` and puts `VK_H` in `shortcuts` separately on macOS, and pa
 `KeyEvent.VK_H` straight to `addPlugInItem` everywhere else. The label is the same both ways
 and so is the class, which is why the registry below carries one entry and not two.
 
-THE FIELD THE ROW WAITS ON IS NOT A WINDOW, AND THE WINDOW NEVER READS IT
+~~THE FIELD THE ROW WAITS ON IS NOT A WINDOW, AND THE WINDOW NEVER READS IT~~
 =========================================================================
+**The row runs as of [#569](https://github.com/aseeber/PyFiji/issues/569)** and is waiting
+for nothing, because that ticket built `ij.gui.HistogramPlot` and `ij.gui.HistogramWindow`; the static below moved to
+`ij1/histogram_window.py:44`, its declaration site. The section is kept because the
+argument for parking it here was *"the class PyFiji has ruled absent"* — a sentence whose
+whole content was the absence, and which therefore had to retire with it rather than be
+defended. Everything it says about ij1's own coupling is still true and is now checkable
+from two modules instead of one.
+
 `showDialog:85` is
 
     nBins = HistogramWindow.nBins;
@@ -32,14 +41,16 @@ two of them touch `nBins`, both here. `HistogramWindow.java:44` declares
 `public static int nBins = 256` and its own 727 lines never read it: every other `nBins` in
 that file is `stats.nBins`, a field of the statistics object it is handed.
 
-So the row's remembered bin count is parked on the class PyFiji has ruled absent, by a class
-that could have kept it itself. `_window_n_bins` below is that field, and it lives in this
-module rather than in an `ij1/histogram_window.py` for a reason that is a measurement and
-not a convenience: **ij1's own coupling is exactly one plugin class to one static**, so
-hosting it here reproduces the tree's reader set and writer set to the line.
-`ij1/image_statistics.py:127` set the precedent from the other side — it records `histYMax`
-as a field *"for `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither of
-which PyFiji has"* — and this is the same move with the field in the module that uses it.
+So the row's remembered bin count is parked on a class that could have kept it itself.
+~~*"`_window_n_bins` below is that field, and it lives in this module rather than in an
+`ij1/histogram_window.py` for a reason that is a measurement and not a convenience"*~~ —
+`histogram_window.n_bins` is that field now, and the reason the old placement gave was the
+absence of the module rather than a property of the coupling. **ij1's own coupling is still
+exactly one plugin class to one static**, and `window_n_bins()` plus `showDialog:143` are
+still its only reader and its only writer here; what changed is that both now name the
+class the declaration is on. `ij1/image_statistics.py:139-144` was cited as the precedent
+from the other side and has moved the same way on the same ticket: `histYMax` is a field
+there now, for the same reason.
 
 **And the whole of it is inside `if (!IJ.isMacro())`.** `:84` guards the read and `:141`
 guards the write, and `IJ.run` sets `macroRunning` for the duration (`IJ.java:324-327`), so
@@ -48,20 +59,27 @@ Measured both ways: `histogram-reference.tsv`'s `seed` group walks `mr=0` and `m
 same eight option strings, and `windowNBins` is `64` on one and `256` on the other for
 `bins=64 use`.
 
-WHERE THE ROW STOPS, AND IT IS THE LAST TWO STATEMENTS
-======================================================
+~~WHERE THE ROW STOPS~~ — AND `run:71` IS WHERE *Y_max* IS HONOURED OR DROPPED
+==============================================================================
 `run:70` is `new HistogramPlot()`, `:79` is `plot.draw(imp, nBins, xMin, xMax, iyMax)` and
-`:80` is `plot.show()`. `HistogramPlot.show()` (`HistogramPlot.java:369-381`) is an override
-that shows nothing of its own: it is `new HistogramWindow(this, WindowManager.getImage(
-srcImageID))` and then a `try` that reads the window's own `ResultsTable` back out. So the
-row's last statement is that constructor, and everything from `:70` down is the picture it
-will hold.
+`:80` is `plot.show()`. All three run as of
+[#569](https://github.com/aseeber/PyFiji/issues/569), and the whole method is transcribed
+and graded against `docs/wayfinder/histogram-reference.tsv`'s 363 measured cases — the two
+groups that were gated, `plot` and `table`, are the ones this ticket paid.
 
-**Everything above `:70` is transcribed and runs.** The three-way door at `:34`, the
-no-dialog rules at `:39-46`, the whole of `showDialog`, the whole of `setupDialog`'s macro
-arm and the range arithmetic at `:50-69` are below, graded against
-`docs/wayfinder/histogram-reference.tsv`. That is 363 measured cases, of which 18 are the
-two gated groups.
+**The fork at `:71` decides more than which statistics class runs.** `stackHistogram ||
+customHistogram` sends a click to `:75-77`, which sets `stats.histYMax = iyMax` before
+drawing; the `else` at `:79` passes `iyMax` to a parameter
+`HistogramPlot.draw(ImagePlus,int,double,double,int)` **declares and never reads**. So the
+dialog's *Y_max:* field is obeyed on one arm and silently dropped on the other, and which
+arm a click takes is decided by `customHistogram` — a predicate about the pixel *range*.
+`ij1/histogram_plot.py`'s docstring carries the reading; it is noted here because this is
+the call site that writes the number down twice and gets one of them back.
+
+**`:74` is the other statement worth reading twice**: `new ImagePlus("Temp",
+imp.getProcessor())` wraps the current slice in an image with no selection, so a
+single-slice custom histogram of a *stack* measures the whole plane even when a selection
+is set. `command-effects.tsv:356`'s 8-bit specimen is exactly that case.
 
 A BIN WIDTH THAT IS NOT 1 COSTS THE PLOT BOTH ITS MACRO PROPERTIES, SILENTLY
 ============================================================================
@@ -128,19 +146,25 @@ mode under any options string without `slice` in it.
 
 NOT TRANSCRIBED
 ===============
-Five sites, and `MENU_GAPS` names the first:
+Four sites, and **none of them names a mechanism**, because the row runs:
 
-    plot      :70, :79, :80   ij.gui.HistogramWindow          the row's refusal
-    modal     :170            ij.gui.YesNoCancelDialog        the stack question, above :70
+    modal     :170            ij.gui.YesNoCancelDialog        the stack question
     record    :175-180        ij.plugin.frame.Recorder        two recordOption calls
     alt       :35             IJ.setKeyUp                     clears a modifier, then repaints
     range16   :51             ImagePlus.getDefault16bitRange  a static nothing here can set
 
-`modal` is above the refusal on any stack of more than one slice, which is why this row is
-*two* refusals deep on the two specimens ADR 0014 pins and one deep on a single-slice image.
-It is named where it is rather than in `MENU_GAPS` because `ij1/ij.py:547` already refuses
-there for `IJ.setupDialog` and a second entry on the same door would be the same gap counted
-twice.
+`plot` is gone: it named `ij.gui.HistogramWindow` and
+[#569](https://github.com/aseeber/PyFiji/issues/569) built it.
+
+**`modal` is still above everything else on a stack of more than one slice**, and that is
+the one thing about this row a reader must not lose. `setupDialog:170` asks *Include all N
+images?* through a modal box PyFiji has no path to, so a **hand** click on either of ADR
+0014's specimens stops there, one statement before the histogram. A click that arrives with
+a macro options string takes `:164` instead and never sees the box, which is the arm
+`command-effects.tsv:356` drove and the arm `classify_row` grades. Its sentence is here
+rather than in a `MENU_GAPS` entry because `ij1/ij.py:547` already refuses at the same
+widget for the shared helper, and a second entry on the same door would be the same gap
+counted twice.
 
 `alt` is the smallest of the five and the only one that is a *write*: `:35` is
 `IJ.setKeyUp(KeyEvent.VK_ALT)`, which sets `altDown=false` and calls `updateStatus()`
@@ -163,10 +187,14 @@ from __future__ import annotations
 
 import math
 
+from pyfiji.ij1 import histogram_plot
+from pyfiji.ij1 import histogram_window
+from pyfiji.ij1 import image_statistics
 from pyfiji.ij1 import macro
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, d2s
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.image_processor import get_n_channels
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -179,12 +207,6 @@ _static_x_max = 0.0                                               # :18
 _static_y_max = "Auto"                                            # :19
 _static_stack_histogram = False                                   # :20
 _image_id = 0                                                     # :21
-
-#: `HistogramWindow.java:44` — `public static int nBins = 256`, and it is here rather than in
-#: a module of its own because `Histogram.java:85` and `:143` are its only reader and its
-#: only writer in the 1.54p tree. See the module docstring; this placement is a transcription
-#: of ij1's coupling and not a shortcut around the absent class.
-_window_n_bins = 256                                              # HistogramWindow.java:44
 
 #: `Histogram.java:22-26` — the per-click fields, as the defaults a fresh instance carries.
 #: `nBins` is 256 and is the value the `else` arm of `run` never changes, which is what makes
@@ -200,19 +222,25 @@ def reset() -> None:
     oracle's `resetStatics` does, which is that `:143` writes through.
     """
     global _static_use_image_min_and_max, _static_x_min, _static_x_max
-    global _static_y_max, _static_stack_histogram, _image_id, _window_n_bins
+    global _static_y_max, _static_stack_histogram, _image_id
     _static_use_image_min_and_max = True
     _static_x_min = 0.0
     _static_x_max = 0.0
     _static_y_max = "Auto"
     _static_stack_histogram = False
     _image_id = 0
-    _window_n_bins = 256
+    histogram_window.reset()
 
 
 def window_n_bins() -> int:
-    """`HistogramWindow.nBins`, read. See the module docstring for where it lives and why."""
-    return _window_n_bins
+    """`HistogramWindow.nBins`, read — and it is now a read of
+    `ij1/histogram_window.n_bins`, which is where `HistogramWindow.java:44` declares it.
+
+    The field lived here from [#369](https://github.com/aseeber/PyFiji/issues/369) until
+    [#569](https://github.com/aseeber/PyFiji/issues/569) built the class; the module
+    docstring's section on it is kept, struck, because the argument it makes is exactly
+    the one the move answers."""
+    return histogram_window.n_bins
 
 
 def default_16bit_range() -> int:
@@ -415,9 +443,30 @@ class Histogram:
                                   self.x_min, self.x_max, iy_max)  # :69
         self.pending = (self.n_bins, self.use_image_min_and_max, self.x_min,
                         self.x_max, self.y_max, self.stack_histogram, iy_max, custom)
-        # The raise is here rather than behind a `_refuse` helper; `ij1/scale_dialog.py`
-        # carries the reason, which `tools/mechanism_reach.py` supplied by going red.
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['plot']} yet")     # :70-80
+        plot = histogram_plot.HistogramPlot()                     # :70
+        if self.stack_histogram or custom:                        # :71
+            imp2 = imp                                            # :72
+            if custom and not self.stack_histogram and imp.stack_size() > 1:    # :73
+                # `new ImagePlus("Temp", imp.getProcessor())` — **the current slice, with
+                # no selection**. `ImagePlus.setProcessor` resets the roi of an image whose
+                # own `roi` is null (`:758-761`), so a histogram taken this way measures the
+                # whole plane however small the selection was, and `StackStatistics` below
+                # is handed a one-slice stack. Both specimens of
+                # `command-effects.tsv:356` carry `roi=32,32,16,16` and the 8-bit one takes
+                # this branch, so the committed digest is a histogram of all 4,096 pixels.
+                imp2 = ImagePlus("Temp", imp.processor().pixels[None, :, :],
+                                 imp.image_type, calibration=imp.calibration)   # :74
+            stats = image_statistics.stack_statistics(imp2, self.n_bins,        # :75
+                                                      self.x_min, self.x_max)
+            stats.hist_y_max = iy_max                             # :76
+            plot.draw_stats(imp, stats)                           # :77
+        else:
+            # `:79` passes `iyMax` and `draw(ImagePlus,int,double,double,int)` never reads
+            # it — see `histogram_plot`'s module docstring. The argument is spelled here
+            # because the call site is ij1's and the drop is the callee's.
+            plot.draw(imp, self.n_bins, self.x_min, self.x_max, iy_max)         # :79
+        plot.show()                                               # :80
+        return plot
 
     def show_dialog(self, imp) -> bool:
         """Histogram.showDialog, Histogram.java:83-151 — the seed, the widgets, the write-back.
@@ -442,9 +491,9 @@ class Histogram:
         needed*, ij1's own comment — when either is not.
         """
         global _static_use_image_min_and_max, _static_x_min, _static_x_max
-        global _static_y_max, _static_stack_histogram, _image_id, _window_n_bins
+        global _static_y_max, _static_stack_histogram, _image_id
         if not IJ.is_macro():                                     # :84
-            self.n_bins = _window_n_bins                          # :85
+            self.n_bins = histogram_window.n_bins                 # :85
             self.use_image_min_and_max = _static_use_image_min_and_max          # :86
             self.x_min = _static_x_min                            # :87
             self.x_max = _static_x_max                            # :87
@@ -504,7 +553,7 @@ class Histogram:
         self.stack_histogram = gd.get_next_boolean() if stack_size > 1 else False   # :140
         if not IJ.is_macro():                                     # :141
             if 2 <= self.n_bins <= 1000:                          # :142
-                _window_n_bins = self.n_bins                      # :143
+                histogram_window.n_bins = self.n_bins             # :143
             _static_use_image_min_and_max = self.use_image_min_and_max          # :144
             _static_x_min = self.x_min                            # :145
             _static_x_max = self.x_max                            # :145
@@ -546,28 +595,18 @@ class Histogram:
 # Refusals
 # ---------------------------------------------------------------------------
 
-#: Five sites, one row. The `plot` sentence is the only one `executer.MECHANISM_GAPS` sees,
-#: and it is one sentence for `tests/test_command_registry.py`'s disjointness rule — the
-#: readings about the field, the heading and the drifted copy are in this module's docstring,
-#: never inside the refusal.
+#: Four sites, one row, and **no `MENU_GAPS`**: the row runs, so none of these may name a
+#: mechanism. The readings about the field, the heading and the drifted copy are in this
+#: module's docstring, never inside a refusal.
 NOT_TRANSCRIBED: dict[str, str] = {
-    "plot": (
-        "ij.gui.HistogramWindow (Histogram.java:85, :143, and run:80 through "
-        "HistogramPlot.show:371), which this row waits on twice and only once as a window. "
-        ":85 is nBins = HistogramWindow.nBins and :143 writes it back, and those two lines "
-        "are the only reader and the only writer of that public static in the 1.54p tree -- "
-        "HistogramWindow.java:44 declares it and its own 727 lines never read it. run:70 "
-        "then builds the 300x246 RGB canvas it will hold and run:79 draws six SansSerif 12 "
-        "captions into it through ip.drawString, which the processor layer has no path for. "
-        "Everything above :70 is here"),
     "modal": (
         "a modal message box for ij.gui.YesNoCancelDialog (Histogram.java:170), the Include "
         "all N images? question this class asks instead of calling IJ.setupDialog. "
         "ij1/ij.py:547 already refuses at the same widget for the shared helper and names it "
-        "the same way, which is deliberate: a row that got past run:70 would stop at this "
-        "box whichever of the two methods reached it. :172-180's three arms -- "
-        "cancelPressed, yesPressed and the fall-through -- are the whole of what a click "
-        "decides here"),
+        "the same way, which is deliberate: a hand click on a stack stops at this box "
+        "whichever of the two methods reached it, and a driven one takes :164's macro arm "
+        "and never sees it. :172-180's three arms -- cancelPressed, yesPressed and the "
+        "fall-through -- are the whole of what a click decides here"),
     "record": (
         "ij.plugin.frame.Recorder (Histogram.java:175-180), the two recordOption calls that "
         "write stack or slice into the macro a user is recording. ij1/recorder.py:199 "
@@ -590,10 +629,22 @@ NOT_TRANSCRIBED: dict[str, str] = {
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**: `_register_module` reads that as a module which
-#: registers a refusal and no command. The class above is transcribed to the statement below
-#: the last one that runs, and on a stack of more than one slice it does not get that far —
-#: `setupDialog:170` is above `:70` and is a second refusal on the same click.
-MENU_GAPS = {
-    "Histogram": NOT_TRANSCRIBED["plot"],             # Menus.java:221 / :224
+#: The one row, and it **runs** as of
+#: [#569](https://github.com/aseeber/PyFiji/issues/569).
+#:
+#: ~~*"No `MENU_ROWS` and no `MENU_COMMAND`: `_register_module` reads that as a module
+#: which registers a refusal and no command"*~~ — it registers a command now, and
+#: `MENU_GAPS` is gone. The struck sentence is kept because it is the shape every module in
+#: this port takes on the way here.
+#:
+#: **Not an `IJ_Props.txt` row.** `Menus.java:220-224` is a hard-coded `addPlugInItem` with
+#: the platform fork the module docstring opens on, so the argument is the empty string by
+#: the call and not by a parse.
+#:
+#: **No `BUILT_LABELS`** — `executer.is_built`'s `built is None` fallthrough, for a module
+#: that registers one label.
+MENU_ROWS = {
+    "Histogram": "",                                  # Menus.java:221 / :224
 }
+
+MENU_COMMAND = Histogram

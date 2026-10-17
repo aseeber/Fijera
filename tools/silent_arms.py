@@ -1864,7 +1864,18 @@ POPULATION_FLOOR = 412
 #: red. So the honest statement of what this number counts is: *rows on modules that still
 #: spell the marker*, and the cheapest way to make it fall has nothing to do with paying an
 #: absence.
-ROW_EXPOSURE = 192
+#:
+#: **192 -> 193 with [#569](https://github.com/aseeber/PyFiji/issues/569)**, a third
+#: consecutive rise of one by the same plain implication: `Histogram` left
+#: `MECHANISM_GAPS` and `ij1/histogram.py` kept its marker block, so the row joined the
+#: exposed set. The corpus moves for the first time in three landings -- **501 -> 504
+#: absences over 161 -> 164 files** -- and the arithmetic is worth the line, because it is
+#: not what the modules say: `ij1/histogram.py` lost one key, `ij1/histogram_plot.py`
+#: arrived with four and `ij1/histogram_window.py` with six, which is +9 by the dicts and
+#: +3 by this sweep. What it reads is the **marker block in the prose**, and only
+#: `histogram_plot`'s docstring has one -- the other two files join the file count through
+#: their refusal dicts and contribute to the absence count only what their prose names.
+ROW_EXPOSURE = 193
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

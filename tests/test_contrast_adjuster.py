@@ -902,16 +902,25 @@ def test_the_sixteen_bit_range_histogram_arm_is_taken_and_stops_in_its_owners_re
     **The first draft of `ij1/contrast_adjuster.py` refused that by name and was wrong
     twice.** It said `ij.process.StackStatistics` is absent; `claim_audit --check` answered
     that `image_statistics.stack_statistics` is three whole methods #358 built. So the call
-    is made — and it stops one method further down, in
-    `StackStatistics.doCalculations`'s 16-bit arm, which `image_statistics.py` **already**
-    declares and whose sentence names this exact shape: *a custom bin count*. That is #290's
-    rule arriving twice in one ticket: the refusal belongs where the absence is, and the
-    absence is one call below where the first reading put it.
+    is made — and it stopped one method further down, in
+    `StackStatistics.doCalculations`'s 16-bit arm, which `image_statistics.py` declared and
+    whose sentence named this exact shape: *a custom bin count*. That is #290's rule
+    arriving twice in one ticket: the refusal belongs where the absence is, and the absence
+    is one call below where the first reading put it.
 
-    So this row reaches a `NotTranscribed` under one preference setting, the sentence is not
-    this module's, and `claim_audit` sees one claim rather than two. Asserted in both
-    directions, because a second copy of that sentence appearing here is exactly what the
-    first draft would have shipped.
+    ~~*"So this row reaches a `NotTranscribed` under one preference setting"*~~ — **it
+    computes, as of [#569](https://github.com/aseeber/PyFiji/issues/569)**, which lifted
+    that refusal for every depth because `Histogram.run:75` reaches it on every 8-bit click.
+    This row is a **beneficiary and not the ticket**: nothing in `ij1/contrast_adjuster.py`
+    moved, and the arm it describes went from a raise to a histogram without this file's
+    subject changing at all.
+
+    The assertion is kept rather than deleted, and the reason is #290's rule from the other
+    end: the three conditions are still a conjunction, the call is still made with the
+    *preference's* range rather than the data's, and what proves it is now a bin width
+    nobody would choose — `(4096-0+1)/256`, where `binSize` over the data's own range would
+    be `16.0` exactly. A test that only asserted "no longer raises" would pass against a
+    silently defaulted 0..4095.
     """
     import numpy as np
 
@@ -927,11 +936,21 @@ def test_the_sixteen_bit_range_histogram_arm_is_taken_and_stops_in_its_owners_re
 
     from pyfiji.ui.contrast_adjuster import ContrastAdjusterWindow
 
-    with pytest.raises(NotTranscribed) as raised:
-        ContrastAdjusterWindow("")
-    message = str(raised.value)
-    assert "doCalculations" in message
-    assert message not in contrast_adjuster.NOT_TRANSCRIBED.values()
+    window = ContrastAdjusterWindow("")
+    stats = window.plot.stats if hasattr(window.plot, "stats") else None
+    assert window.plot.histogram is not None
+    assert sum(window.plot.histogram) == arr.size, "every pixel is in a bin"
+    # **The range is the preference's, not the data's**, and `binSize` is how it shows:
+    # `StackStatistics(imp2, 256, 0, 2**12)` takes `doCalculations`, whose `:149` is
+    # `(histMax-histMin+1)/nBins` for every depth but 32-bit. Over 0..4096 that is
+    # 16.00390625; over the data's own 0..4095 it would be 16.0 exactly.
+    if stats is not None:
+        assert stats.n_bins == 256
+        assert (stats.hist_min, stats.hist_max) == (0.0, 4096.0)
+        assert stats.bin_size == (4096.0 - 0.0 + 1) / 256
+    # And the sentence that used to be raised here is **gone from `image_statistics`**,
+    # which is asserted so that a future re-introduction of the refusal is a red test in
+    # the file that describes the arm rather than a silent change of behaviour.
     assert "doCalculations" not in pathlib.Path(
         contrast_adjuster.__file__).read_text(encoding="utf-8").split(
             "NOT_TRANSCRIBED = {", 1)[1]

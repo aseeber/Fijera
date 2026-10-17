@@ -47,11 +47,32 @@ binned to `nBins`, and `:116`'s `stats.histYMax = maxCount`. `:119-127` then rea
 window's own `ResultsTable` back out to hang `XValues` and `YValues` on the plot for the
 macro language. No other statement consumes any of them.
 
-`ij1/image_statistics.py:119` had already declared the field: *"`histYMax`, …  Fields for
+`ij1/image_statistics.py` had already declared the field: *"`histYMax`, …  Fields for
 `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither of which PyFiji
 has."* So the absence was written down one class over before any row asked for it, and this
-row is what turns it into a queue entry. `Analyze ▸ Histogram` ([#369](https://github.com/aseeber/PyFiji/issues/369))
-is the second row on the same name and is not this ticket's to build.
+row is what turned it into a queue entry. **`histYMax` is a field as of
+[#569](https://github.com/aseeber/PyFiji/issues/569)**, and so is most of the class — which
+narrows this row's refusal rather than removing it, and the narrowing is the finding below.
+
+WHAT #569 LEFT, AND IT IS THE *OTHER* COPY OF THE DRAWING
+==========================================================
+`Analyze ▸ Histogram` runs. It reaches `ij.gui.HistogramWindow` through the **one**
+constructor of seven that draws nothing: `HistogramPlot.show:371` hands over a plot that
+has already drawn itself, and the window copies eleven fields out of it (`:60-69`). This
+row takes `:103`'s constructor instead, which builds **its own** white canvas with
+`NewImage.createRGBImage` and then calls `showHistogram(imp, stats)` — and
+`showHistogram` runs the window's own `drawHistogram:252-284`, `drawPlot`, `drawLogPlot`,
+`drawAlignedColorBar` and `drawText`, a second copy of `HistogramPlot.java:113-342` that
+differs from it in three statements.
+
+So the mechanism name is unchanged and the sentence under it is not: what this row waits
+on is no longer *the window* but the window's **duplicate of the drawing**, plus
+`getImagePlus()` at `:122`. That is about 250 lines against the 1,110 the whole pair
+costed, and the three statements it differs by (`:271`'s `IJ.shiftKeyDown()` disjunct,
+`:282`'s `fixedRange` argument, and the `digits` the window computes for itself) are the
+whole reason it cannot be the same code. Named in
+`histogram_window.NOT_TRANSCRIBED["show_histogram"]`, which is where a reader who grepped
+for the class now arrives.
 
 **Everything above `:117` is transcribed and runs**, which is the unusual half. The
 statistics, the binning and the column lookup are all here and all graded: `stats` below
@@ -104,13 +125,16 @@ _range = "0-0"                                                    # :22
 #: disjointness rule — the reading about the statements that feed it is in this module's
 #: docstring, never inside the refusal.
 NOT_TRANSCRIBED_SENTENCE = (
-    "ij.gui.HistogramWindow (Distribution.java:117), the plot window this row exists to "
-    "open. It is an ij.gui.ImageWindow subclass that draws its own 300x246 RGB canvas, and "
-    "everything Distribution computes below :107 is one of its three constructor arguments "
-    "-- the FloatProcessor, the ImagePlus over it and the binned StackStatistics, including "
-    "the histYMax field ij1/image_statistics.py:119 already records as this class's. "
-    ":119-127 then reads the window's own table back out for the macro language. Nothing "
-    "else in this file consumes any of it")
+    "ij.gui.HistogramWindow's showHistogram and its own copy of the drawing "
+    "(HistogramWindow.java:103-191 and :252-434), which is the constructor "
+    "Distribution.java:117 takes. #569 built the class and the one constructor "
+    "Analyze > Histogram uses -- :57-71, which draws nothing because HistogramPlot.show:371 "
+    "hands over a plot that has already drawn itself -- and this row takes the other door: "
+    ":103 makes its own white canvas with NewImage.createRGBImage and then redraws the "
+    "whole picture through drawHistogram:252-284, a second copy of "
+    "HistogramPlot.java:113-342 that differs from it in three statements. "
+    "Everything Distribution computes below :107 is one of that constructor's three "
+    "arguments, and :122's getImagePlus is how the macro properties get back out")
 
 
 def parse_range(text: str) -> tuple[float, float, str]:

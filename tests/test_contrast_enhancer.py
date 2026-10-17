@@ -264,8 +264,13 @@ def test_a_float_histograms_bin_width_has_no_plus_one(monkeypatch):
     """
     real = image_statistics._float_statistics
 
-    def plus_one(plane, m_options, cal, rect, mask):
-        st = real(plane, m_options, cal, rect, mask)
+    # `*args`/`**kwargs` rather than the five names the first draft spelled:
+    # [#569](https://github.com/aseeber/PyFiji/issues/569) added `hist_size`, `hist_min`
+    # and `hist_max` to this function because `HistogramPlot.draw:69` passes a range, and a
+    # mutation stub that names its parameters breaks on the signature rather than on the
+    # mutation. The plant is one line and should survive the function growing arguments.
+    def plus_one(*args, **kwargs):
+        st = real(*args, **kwargs)
         st.bin_size = (st.hist_max - st.hist_min + 1) / st.n_bins
         return st
 

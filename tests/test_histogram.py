@@ -13,13 +13,26 @@ Fiji running, built by `tools/histogram_reference.js` and diffed by
 repository that says what the row *does*, and §2 below is the one finding the two tables
 agree on from opposite sides.
 
-THE ONE DECISION THIS FILE IS ABOUT
-===================================
-`Histogram` is a **`NeedsMechanism`** row on `ij.gui.HistogramWindow`, and the statement it
-stops at is `run:70`'s `new HistogramPlot()`. Everything above it runs. The row waits on that
-class **twice** and the first time is not a window: `showDialog:85` reads its
+THE ONE DECISION THIS FILE WAS ABOUT, AND HOW IT ENDED
+======================================================
+~~*"`Histogram` is a **`NeedsMechanism`** row on `ij.gui.HistogramWindow`, and the statement
+it stops at is `run:70`'s `new HistogramPlot()`."*~~
+
+**The row runs** as of [#569](https://github.com/aseeber/PyFiji/issues/569), which built
+`ij.gui.HistogramPlot`, `ij.gui.HistogramWindow` and the Qt window under it over #563's
+measured glyph atlas. The struck sentence is kept because it is the reason this file was
+shaped the way it was: two whole groups of the reference, 342 cells, sat in
+`histogram_survey.GATED` with their answers already measured, and **nothing had to be
+re-measured to pay them**.
+
+What is still true of the struck paragraph is the coupling: the row touches that class
+**twice** and the first time is not a window — `showDialog:85` reads its
 `public static int nBins` and `:143` writes it back, and those two lines are the only reader
-and the only writer of that field in the 1.54p tree.
+and the only writer of that field in the 1.54p tree. The field moved to
+`ij1/histogram_window.py` with the class.
+
+§1 is the committed cell: `command-effects.tsv:356`'s `img.px` on both specimens, out of
+this port's arithmetic.
 
 WHAT IS NOT TESTED HERE
 =======================
@@ -43,8 +56,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
 import histogram_survey as sv  # noqa: E402
+import surface_plotter_survey as sp  # noqa: E402
 
-from pyfiji.ij1 import executer, histogram, macro, shortfall  # noqa: E402
+from pyfiji.ij1 import (executer, histogram, histogram_plot,  # noqa: E402
+                        histogram_window, image_plus, macro, shortfall)
 from pyfiji.ij1 import ij as ij_module  # noqa: E402
 from pyfiji.ij1.ij import IJ  # noqa: E402
 
@@ -63,6 +78,13 @@ EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 #: `Analyze` menu's own items are added by `Menus.addPlugInItem`, which `ij1/scale_dialog.py`
 #: explains and `ij1/menus.py:3155` transcribes.
 LABEL = "Histogram"
+
+#: `tools/command_effects.js:482-497` — the one options string every row of
+#: `command-effects.tsv` was driven with. It names no key this dialog reads, so
+#: `getNextNumber` answers each widget's own text and `getNextBoolean` answers **false**
+#: for every checkbox (`GenericDialog.java:1340-1354`). That is what makes a driven click
+#: arrive at `run:69` with `useImageMinAndMax` off and the display range in `xMin`/`xMax`.
+HARNESS_OPTIONS = "path=F:/PyFiji/build/cef/w/o.tif"
 
 #: `command_survey.MECHANISM_NAMES`' entry this row's sentence resolves to.
 #: [#301](https://github.com/aseeber/PyFiji/issues/301) named it for
@@ -88,19 +110,43 @@ def env():
 
 @pytest.fixture(autouse=True)
 def _clean():
-    """Every static this row writes, put back — the module's six, and the two ambient ones.
+    """Every static this row writes, put back — the module's six, and the ambient ones.
 
     `histogram.reset` is the module's own door and is what the survey uses. `macro` options
     and `IJ.macroRunning` are borrowed by a drive and belong to whoever set them.
+
+    **The image list is in here because #569's tests add to it**, and
+    [#571](https://github.com/aseeber/PyFiji/issues/571) is the ticket that paid for
+    learning why: a suite that leaks a current image turns four cases of
+    `tests/test_plugin_filter_runner.py` red in a combined run and green alone, because a
+    runner that should stop at `setup` reaches `run`. `HistogramPlot.show` registers
+    through `WindowManager.set_temp_current_image`, and the specimens `_drive_table` shows
+    go into `images`, so both are restored.
     """
     from pyfiji.ij1 import window_manager
 
     running = IJ.macro_running()
+    listener = image_plus.show_listener
+    window_listener = histogram_window.show_listener
+    # **Set to None for the duration, and that is an assertion rather than a tidy-up.**
+    # `histogram_window.open_window` reads an unset listener as ij1's
+    # `IJ.getInstance()==null` and takes `ImageWindow.java:146`'s exemption, which is the
+    # arm every test in this file drives. Another suite that builds a `MainWindow` --
+    # `tests/test_command_registry.py` does, through `command_survey.pyfiji_tree` --
+    # installs a real one process-wide, and without this line these tests would pass alone
+    # and take the Qt path in a combined run.
+    histogram_window.show_listener = None
+    kept = list(window_manager.WindowManager.images)
     yield
     histogram.reset()
     macro.set_options(None)
     IJ.set_macro_running(running)
+    image_plus.show_listener = listener
+    histogram_window.show_listener = window_listener
     window_manager.WindowManager.set_temp_current_image(None)
+    for imp in list(window_manager.WindowManager.images):
+        if imp not in kept:
+            window_manager.WindowManager.remove_image(imp)
 
 
 def seed(specimen, options, running=False):
@@ -149,8 +195,131 @@ def effects_row():
     raise AssertionError(f"{LABEL} is not in command-effects.tsv")
 
 
+def specimen(name):
+    """ADR 0014's specimen, with the three preconditions `command-effects.tsv` was taken
+    under that this row can read: the selection, the threshold and **the edit**.
+
+    `command_effects.js:2224-2227` sets `thr=51-199` with `NO_LUT_UPDATE` and then changes
+    **one pixel** — `ip.set(0, 1, was+1)` — so that `Undo` has something to restore. That
+    single pixel is the whole of the difference between `f485194b` and the committed
+    `bef32944`: specimen a's histogram is taken over the whole 64x64 plane (see
+    `Histogram.run:74`), so an edit anywhere in it moves two bins, the mean and the
+    standard deviation, and six captions with them. **Specimen b is the control** — its
+    edit is at the same coordinate, its histogram is taken over the 16x16 *selection*, and
+    `d8a6fb31` comes back with or without it.
+
+    Built from `surface_plotter_survey.specimen_pixels`, which is
+    `command_effects.js:1922-1955` written out a second time in numpy — the arithmetic
+    recipe that makes a cell taken on a running Fiji reproducible here from nothing.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    planes = sp.specimen_pixels(name).copy()
+    n, h, w = planes.shape
+    image_type = image_plus.GRAY8 if name == "a" else image_plus.GRAY16
+    was = int(planes[0, 1, 0])                                # :2224
+    planes[0, 1, 0] = (was + 1) % (256 if name == "a" else 65536)         # :2225
+    imp = image_plus.ImagePlus("s.tif", planes.reshape(1, n, 1, h, w), image_type)
+    imp.roi = roi_module.Roi(32, 32, 16, 16)                  # :2218
+    if name == "b":
+        imp.set_display_range(60000, 65535)                   # buildSpecimenB:1952
+    return imp
+
+
 # ===========================================================================
-# 1. The table itself
+# 1. The committed cell, out of this port's arithmetic
+# ===========================================================================
+
+@pytest.mark.parametrize("name,column,digest,properties", [
+    ("a", "after_a", "bef32944", 2),
+    ("b", "after_b", "d8a6fb31", 0),
+])
+def test_the_running_fijis_own_digest_comes_back_out_of_this_port(
+        name, column, digest, properties):
+    """**The headline.** `command-effects.tsv:356` recorded `img.px` for this row on a
+    running Fiji months before any of these classes existed; this port computes it.
+
+    Nothing about that reading can be fitted to: it was taken on a machine driving a real
+    menu, and both specimens are arithmetic recipes this file rebuilds. The digest is
+    `stackDigest` (`command_effects.js:1212-1218`) for a one-slice image — SHA-256 over
+    the pixel bytes, first four as hex, and **big-endian**, because the oracle's `bytesOf`
+    goes through a `ByteBuffer` and Java's is.
+
+    **`img.prop` is the second observable and it is the bin width's**, asserted here as a
+    count because that is what the cell carries: two properties on the 8-bit specimen and
+    none on the 16-bit one, which is `HistogramWindow.getResultsTable:508` naming the
+    column `bin start` and `HistogramPlot.show:380` swallowing the throw.
+
+    The options string is the one every row of that table was driven with. It names no key
+    this dialog reads, so every numeric field answers its own widget's text and every
+    checkbox answers false — which is what sends the 8-bit specimen down `run:75`'s
+    `StackStatistics` arm and the 16-bit one down `run:79`'s.
+    """
+    import hashlib
+
+    import numpy as np
+    from pyfiji.ij1 import window_manager
+
+    imp = specimen(name)
+    window_manager.WindowManager.add_image(imp)
+    window_manager.WindowManager.set_current_image(imp)
+    executer.run_with_options(LABEL, HARNESS_OPTIONS)
+    plot = window_manager.WindowManager.temp_current_image
+    driven = {k.strip(): v.strip() for k, v in
+              (p.split("=", 1) for p in effects_row()[column].split(";") if "=" in p)}
+    mine = hashlib.sha256(
+        np.asarray(plot.processor().pixels, dtype=">u4").tobytes()).hexdigest()[:8]
+    assert driven["img.px"] == mine == digest
+    assert (plot.width, plot.height) == (int(driven["img.w"]), int(driven["img.h"]))
+    assert plot.bit_depth() == 24 and driven["img.bd"] == "24"
+    assert plot.title == driven["img.title"] == "Histogram of s"
+    held = [k for k in ("XValues", "YValues") if plot.get_property(k) is not None]
+    assert len(held) == properties == int(driven["img.prop"].split(":")[0])
+
+
+def test_the_one_pixel_edit_is_what_separates_the_two_specimens():
+    """The control for `specimen`'s third precondition, in both directions.
+
+    Dropping the edit changes specimen a's digest and leaves specimen b's alone, because
+    `Histogram.run:74` drops the selection on the 8-bit arm and `ImagePlus.getStatistics`
+    honours it on the 16-bit one. A port that reproduced one cell and not the other would
+    look like an arithmetic defect; it would be a missing precondition.
+    """
+    import hashlib
+
+    import numpy as np
+    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import window_manager
+
+    digests = {}
+    for name in ("a", "b"):
+        # **The temp current image is cleared between the two**, and the reason is this
+        # row's own tail: `histogram_window.open_window` takes `ImageWindow.java:146`'s
+        # exemption and leaves the plot as `WindowManager.setTempCurrentImage`, so a
+        # second drive in the same process would read `IJ.getImage()` as the *previous
+        # histogram*. That is ij1's batch-mode behaviour and not a leak — but a loop that
+        # drives two specimens has to undo it, and a loop that did not would measure a
+        # histogram of a histogram.
+        window_manager.WindowManager.set_temp_current_image(None)
+        planes = sp.specimen_pixels(name)
+        n, h, w = planes.shape
+        image_type = image_plus.GRAY8 if name == "a" else image_plus.GRAY16
+        imp = image_plus.ImagePlus("s.tif", planes.reshape(1, n, 1, h, w), image_type)
+        imp.roi = roi_module.Roi(32, 32, 16, 16)
+        if name == "b":
+            imp.set_display_range(60000, 65535)
+        window_manager.WindowManager.add_image(imp)
+        window_manager.WindowManager.set_current_image(imp)
+        executer.run_with_options(LABEL, HARNESS_OPTIONS)
+        plot = window_manager.WindowManager.temp_current_image
+        digests[name] = hashlib.sha256(
+            np.asarray(plot.processor().pixels, dtype=">u4").tobytes()).hexdigest()[:8]
+    assert digests["a"] == "f485194b" != "bef32944"
+    assert digests["b"] == "d8a6fb31"
+
+
+# ===========================================================================
+# 1a. The table itself
 # ===========================================================================
 
 def test_the_reference_was_taken_from_ij1_and_not_from_this_desktop(env):
@@ -196,22 +365,31 @@ def test_the_tables_own_size_is_what_this_file_says(reference, env):
 
 
 def test_every_cell_the_port_can_answer_agrees(reference):
-    """`--compare` is 0, and **the gate is six reasons of three different widths**.
+    """`--compare` is 0, and **the escrow paid out**.
 
-    975 of 4,093 cells are gated. Two reasons are the refusal — the whole of `plot` and the
-    whole of `table`, 342 cells and 18 of the 363 cases. Three are narrower than a group and
-    are keyed on the state string the oracle stamped, so `door` is compared on four of its
-    five states rather than not at all. The sixth is a single field.
+    671 of 4,093 cells are gated, where #369 left 1,013. `GATED` is an **empty dict** —
+    kept rather than deleted, because `compare` prints both censuses and a gate that is not
+    printed is a gate nobody re-examines. What took its place is one `group.specimen` case,
+    a fourth gate level, holding the nine-specimen grid's one calibrated member against an
+    absence that is not this row's.
+
+    The 342 cells the two groups held came back **304 compared and 38 gated**, and the 304
+    agreed on the first comparison — which is the argument for a gated case over a dropped
+    one, at nineteen times the size `tests/test_surface_plotter.py` made it at.
     """
     assert sv.compare() == 0
-    assert set(sv.GATED) == {"plot", "table"}
+    assert sv.GATED == {}
+    assert set(sv.GATED_CASES) == {"plot.cal8", "table.cal8"}
     assert set(sv.GATED_FIELDS) == {"setuparm.histogramHasTheBranch"}
     assert set(sv.GATED_STATES) == {"door", "range", "setuparm"}
-    refusal = sum(1 for r in reference if r["group"] in ("plot", "table"))
-    assert refusal == 342
-    refusal_cases = len({sv.case_key(r) for r in reference
-                         if r["group"] in ("plot", "table")})
-    assert refusal_cases == 18
+    paid = sum(1 for r in reference if r["group"] in ("plot", "table"))
+    assert paid == 342
+    still_gated = sum(1 for r in reference
+                      if r["group"] in ("plot", "table") and sv.gate_for(r) is not None)
+    assert still_gated == 38
+    paid_cases = len({sv.case_key(r) for r in reference
+                      if r["group"] in ("plot", "table")})
+    assert paid_cases == 18
 
 
 def test_a_gate_that_stopped_gating_would_be_caught_rather_than_compared(reference):
@@ -222,7 +400,8 @@ def test_a_gate_that_stopped_gating_would_be_caught_rather_than_compared(referen
     each is refused, then plants a case none of them names and asserts it is not. Without the
     second half, a `gate_for` that returned a reason unconditionally would pass.
     """
-    plot = next(r for r in reference if r["group"] == "plot")
+    plot = next(r for r in reference if r["group"] == "plot"
+                and r["specimen"] == "cal8")
     alt = next(r for r in reference if r["group"] == "door" and "alt=1" in r["state"])
     dr = next(r for r in reference if r["group"] == "range" and "dr=0" not in r["state"])
     hide = next(r for r in reference if r["group"] == "setuparm" and "hide=1" in r["state"])
@@ -235,7 +414,12 @@ def test_a_gate_that_stopped_gating_would_be_caught_rather_than_compared(referen
     setup_ok = next(r for r in reference if r["group"] == "setuparm"
                     and r["state"].startswith("opt="))
     seed_ok = next(r for r in reference if r["group"] == "seed")
-    for row in (door_ok, range_ok, setup_ok, seed_ok):
+    # And the group that *stopped* being gated: a `plot` cell on any specimen but `cal8`
+    # is compared now, which is the half of this control #569 added. Without it,
+    # re-introducing `GATED["plot"]` would pass every assertion above.
+    plot_ok = next(r for r in reference if r["group"] == "plot"
+                   and r["specimen"] == "g8")
+    for row in (door_ok, range_ok, setup_ok, seed_ok, plot_ok):
         assert sv.gate_for(row) is None
 
 
@@ -246,12 +430,20 @@ def test_a_gate_that_stopped_gating_would_be_caught_rather_than_compared(referen
 def test_the_row_is_a_mechanism_gap_and_menus_adds_it(reference):
     import command_survey as cs
 
-    assert histogram.MENU_GAPS == {LABEL: histogram.NOT_TRANSCRIBED["plot"]}
-    assert not hasattr(histogram, "MENU_ROWS")
-    assert not hasattr(histogram, "MENU_COMMAND")
-    assert executer.MECHANISM_GAPS[LABEL] == histogram.NOT_TRANSCRIBED["plot"]
-    assert executer.COMMANDS[LABEL][0] is executer.NeedsMechanism
-    assert cs.mechanism_named(histogram.NOT_TRANSCRIBED["plot"]) == MECHANISM
+    # **The row runs**, asserted in both directions: a module that kept `MENU_GAPS` while
+    # also registering `MENU_COMMAND` would have the registry answer one thing and the
+    # survey another, which is the failure `executer.register_menu_rows` cannot see.
+    assert not hasattr(histogram, "MENU_GAPS")
+    assert histogram.MENU_ROWS == {LABEL: ""}
+    assert histogram.MENU_COMMAND is histogram.Histogram
+    assert LABEL not in executer.MECHANISM_GAPS
+    assert executer.COMMANDS[LABEL][0] is histogram.Histogram
+    # The mechanism this row used to wait on is **still a live name** — `Distribution...`
+    # sits on it — so the right assertion is that this row is no longer one of them.
+    assert MECHANISM in dict(cs.MECHANISM_NAMES)
+    assert "Distribution..." in executer.MECHANISM_GAPS
+    assert cs.mechanism_named(
+        executer.MECHANISM_GAPS["Distribution..."]) == MECHANISM
     # **One registry entry for a row ij1 adds two ways.** `Menus.java:220-224` is the one
     # platform fork in `addPlugInItems`: macOS gets keycode 0 plus a hand-written `shortcuts`
     # entry, everywhere else gets `KeyEvent.VK_H` on the item. The label and the class are
@@ -263,23 +455,36 @@ def test_the_row_is_a_mechanism_gap_and_menus_adds_it(reference):
             'false)') in source
 
 
-def test_a_click_refuses_before_the_class_is_built():
-    """`register_menu_rows` answers off `MECHANISM_GAPS`, so nothing constructs the class."""
+def test_a_driven_click_draws_the_plot_and_shows_it():
+    """The row's own door, through `executer.COMMANDS`, on a single-slice image.
+
+    `register_menu_rows` answers off `MENU_ROWS` now, so the class is constructed and
+    `run` reaches `:80`. The window arrives through `ImageWindow.java:146`'s own
+    exemption — see `histogram_window.open_window` — so this shows nothing.
+    """
+    from pyfiji.ij1 import window_manager
+
+    imp = sv._image("g8one")
+    IJ.set_macro_running(False)
+    macro.set_options(None)
+    window_manager.WindowManager.add_image(imp)
+    window_manager.WindowManager.set_temp_current_image(imp)
     command, _arg = executer.COMMANDS[LABEL]
-    with pytest.raises(shortfall.NotTranscribed) as exc:
-        command().run(executer.MECHANISM_GAPS[LABEL])
-    assert MECHANISM in str(exc.value)
-    assert "HistogramPlot.show:371" in str(exc.value)
+    plot = command().run("")
+    assert plot.title == "Histogram of g8one"
+    assert (plot.width, plot.height, plot.bit_depth()) == (300, 246, 24)
+    assert window_manager.WindowManager.temp_current_image is plot
 
 
 def test_the_sentences_name_one_mechanism_each_or_none():
     """`tests/test_command_registry.py` holds the patterns disjoint over every live refusal;
     this is the same question asked of this row's five sentences one at a time.
 
-    Only `plot` is a row. `modal` is a **site**, and it names the same mechanism
-    `ij1/ij.py:547` names for the identical widget one method over — deliberately, because a
-    row that got past `run:70` would stop at that box whichever of the two `setupDialog`s
-    reached it, and a second `MENU_GAPS` entry for it would be one door counted twice.
+    **None of the four is a row**, because the row runs — a sentence inside a running row
+    may not name a queue position. `modal` names the same mechanism `ij1/ij.py:547` names
+    for the identical widget one method over, which is a *site* rather than a label:
+    a hand click on a stack stops at that box whichever of the two `setupDialog`s reached
+    it, and a `MENU_GAPS` entry for it would be one door counted twice.
 
     The other three name **nothing this table declares**, and that is the right answer
     rather than an omission. `record`'s two `recordOption` calls reach a class
@@ -294,7 +499,7 @@ def test_the_sentences_name_one_mechanism_each_or_none():
     for key, sentence in histogram.NOT_TRANSCRIBED.items():
         resolved[key] = [name for name, pattern in cs.MECHANISM_NAMES
                          if re.search(pattern, sentence)]
-    assert resolved["plot"] == [MECHANISM]
+    assert "plot" not in histogram.NOT_TRANSCRIBED
     assert resolved["modal"] == ["a modal message box"]
     assert resolved["record"] == []
     assert resolved["alt"] == []
@@ -306,14 +511,19 @@ def test_the_sentences_name_one_mechanism_each_or_none():
 
 
 def test_the_field_the_row_waits_on_has_exactly_two_touchers_in_the_tree():
-    """**The reading that puts `_window_n_bins` in this module and not in one of its own.**
+    """**The reading that kept `nBins` beside the plugin until the class existed.**
 
     `HistogramWindow.java:44` declares `public static int nBins = 256`; every other `nBins`
     in that file's 727 lines is `stats.nBins`, a field of the statistics object the window is
     handed. The only two statements in the tree that touch the static are in `Histogram.java`.
-    So hosting the field beside the plugin reproduces ij1's reader set and writer set exactly,
-    which is a transcription of the coupling rather than a shortcut around the absent class.
+    So the coupling is one plugin class to one static. #569 moved the field to
+    `ij1/histogram_window.py`, its declaration site, and the coupling did not move:
+    `histogram.window_n_bins()` and `showDialog:143` are still its only reader and its only
+    writer here.
     """
+    assert histogram_window.n_bins == 256
+    assert histogram.window_n_bins() == histogram_window.n_bins
+    assert not hasattr(histogram, "_window_n_bins")
     assert "public static int nBins = 256;" in java(HW_JAVA, 44, 44)
     own = [line for line in HW_JAVA.read_text(encoding="utf-8").splitlines()[44:]
            if "nBins" in line]
@@ -727,20 +937,23 @@ def test_reset_puts_all_seven_statics_back(reference):
     assert (plugin.x_min, plugin.x_max, plugin.stack_histogram) == (0.0, 0.0, False)
 
 
-def test_the_run_stops_at_the_plot_with_everything_above_it_computed():
-    """`run:70` is the statement, and `pending` is what the row had decided by the time it
-    got there — so the refusal is a boundary rather than an early return.
+def test_the_run_reaches_the_plot_with_everything_above_it_computed():
+    """`pending` is what the row had decided by the time it reached `run:70`.
+
+    It was the boundary the refusal sat on and it is kept, because the eight values it
+    carries are the whole of the arithmetic between the dialog and the picture — and the
+    `custom` flag is what decides whether the *Y_max:* field is obeyed at all
+    (`ij1/histogram_plot.py`'s docstring).
     """
     from pyfiji.ij1 import window_manager
 
     imp = sv._image("g8one")
     IJ.set_macro_running(False)
     macro.set_options(None)
+    window_manager.WindowManager.add_image(imp)
     window_manager.WindowManager.set_temp_current_image(imp)
     plugin = histogram.Histogram()
-    with pytest.raises(shortfall.NotTranscribed) as exc:
-        plugin.run("")
-    assert MECHANISM in str(exc.value)
+    plugin.run("")
     n_bins, use_mm, x_min, x_max, y_max, stack, iy_max, custom = plugin.pending
     assert (n_bins, use_mm, x_min, x_max, y_max, stack) == (256, True, 0.0, 0.0, "Auto", False)
     assert (iy_max, custom) == (0, False)
@@ -766,3 +979,126 @@ def test_a_multi_slice_click_stops_above_the_plot_and_never_reaches_pending():
     assert "YesNoCancelDialog" in str(exc.value)
     assert MECHANISM not in str(exc.value)
     assert plugin.pending is None
+
+
+# ===========================================================================
+# 10. The Qt half — the button row, and what decides it
+# ===========================================================================
+# Widgets are constructed and never shown, so this displays nothing. The `app` fixture is
+# `tests/conftest.py`'s and is what `tests/test_stack_window.py` uses for the same reason:
+# `ui/histogram_window.HistogramWindow` is the second `ImageWindow` subclass in the port
+# and the first one a *command* builds through a seam of its own.
+
+@pytest.mark.parametrize("specimen,labels,gap", [
+    ("g8one", ["List", "Copy", "Log", "Live"], 5),
+    ("rgb", ["List", "Copy", "Log", "Live", "RGB"], 1),
+])
+def test_the_button_row_is_decided_by_the_source_image(app, specimen, labels, gap):
+    """`setup:194-217` — `imp.isRGB()` on the image the histogram was taken **of**.
+
+    Two things come off that one read: the `RGB` button exists (`:213`) and the
+    `FlowLayout` hgap is 1 instead of 5 (`:196`). So a histogram of an RGB image has a
+    five-button row packed tighter than a grey one's four, and the derivation is in
+    `ij1/histogram_window.py` where a test can reach it without Qt.
+
+    Asserted through the **widget** as well as through the derivation, because the two
+    being the same list is the only thing that says `_add_buttons` reads the one it was
+    given.
+    """
+    from pyfiji.ui.histogram_window import HistogramWindow as QtHistogramWindow
+
+    imp = sv._image(specimen)
+    plot = histogram_plot.HistogramPlot()
+    plot.draw(imp, 256, 0.0, 0.0, 0)
+    assert histogram_window.button_labels(histogram.is_rgb(imp), False) == labels
+    assert histogram_window.button_gap(histogram.is_rgb(imp)) == gap
+    window = QtHistogramWindow(None, plot, imp)
+    try:
+        assert [b.text() for b in window.buttons] == labels
+        assert window.window.gap == gap
+        # The canvas is the plot, so the window is the picture plus `ImageLayout`'s gaps
+        # and the one panel. 300x246 is the committed cell's `img.w`/`img.h`.
+        assert (plot.width, plot.height) == (300, 246)
+        assert window.width() > plot.width and window.height() > plot.height
+        # `getResultsTable` through the Qt object, which is what `HistogramPlot.show:373`
+        # asks — the forward is one line and it is the only reason that method is here.
+        assert window.get_results_table().size() == 256
+    finally:
+        window.deleteLater()
+
+
+def test_a_stack_histogram_loses_two_buttons_and_the_derivation_says_which(app):
+    """`:208` and `:213` are both `!stackHistogram`, so a stack histogram has three.
+
+    Driven through the derivation rather than through a widget, because reaching this
+    state needs `Stack histogram` ticked and a driven click leaves every checkbox false
+    (`GenericDialog.java:1340-1354`). The *reason* is worth asserting anyway: there is
+    nothing to follow live when the picture is of every slice, and no channel to switch
+    to when the statistics are already pooled.
+    """
+    assert histogram_window.button_labels(False, True) == ["List", "Copy", "Log"]
+    assert histogram_window.button_labels(True, True) == ["List", "Copy", "Log"]
+    # And the gap does **not** read the stack flag, which is the asymmetry: an RGB stack
+    # histogram is three buttons at a 1-pixel gap.
+    assert histogram_window.button_gap(True) == 1
+
+
+def test_the_list_button_runs_and_the_other_four_raise_by_their_own_names(app):
+    """`actionPerformed:436-466`, and the one that runs is the one `claim_audit` found.
+
+    The first draft refused `List` by naming `ij.text.TextWindow`; that class is
+    transcribed and `ResultsTable.show` is [#493](https://github.com/aseeber/PyFiji/issues/493)'s,
+    so `claim_audit --check` reported the sentence as contradicted by the tree. `showList`
+    is two statements and they both existed.
+
+    The other four raise, each with its own sentence — asserted one at a time rather than
+    as a set, because four labels answering one message is exactly what a panel-level
+    refusal would look like and is what this is not.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    imp = sv._image("rgb")
+    plot = histogram_plot.HistogramPlot()
+    plot.draw(imp, 256, 0.0, 0.0, 0)
+    window = histogram_window.HistogramWindow(plot, imp)
+
+    shown = []
+    built = []
+    saved = text_window.show_listener
+
+    def listener(title, headings, lines, width, height):
+        shown.append((title, headings, lines))
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
+        window.action_performed("List")
+    finally:
+        text_window.show_listener = saved
+        for win in built:
+            win.close()
+    assert len(shown) == 1
+    title, headings, lines = shown[0]
+    # `showList:528` is `rt.show(getTitle())`, and `ImageWindow.getTitle()` is the
+    # **image's** title — so the table's window is named after the histogram and not
+    # after the source image.
+    assert title == "Histogram of rgb"
+    # `ResultsTable.show:1117` opens the window with **empty** headings and no lines and
+    # fills the panel at `:1120`, which is ij1's order and is why this reads the table
+    # rather than the constructor's arguments.
+    assert (headings, lines) == ("", [])
+    assert window.get_results_table().get_column_headings() == "value	count"
+    assert window.get_results_table().size() == 256
+
+    seen = set()
+    for label in ("Copy", "Log", "Live", "RGB"):
+        with pytest.raises(shortfall.NotTranscribed) as exc:
+            window.action_performed(label)
+        seen.add(str(exc.value))
+    assert len(seen) == 4, "four buttons, four sentences"
+    assert "list" not in histogram_window.NOT_TRANSCRIBED
+    assert set(histogram_window.NOT_TRANSCRIBED) == {
+        "show_histogram", "copy", "log", "live", "rgb"}

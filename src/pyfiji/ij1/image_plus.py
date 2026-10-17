@@ -2222,33 +2222,49 @@ class ImagePlus:
         `z_axis_profiler._roi_rect` is the other caller of — so there is no state to put
         back and the two restoring statements have nothing to restore.
 
-        **Three arms are named rather than built**, each because its input is absent and
-        none of them reachable from the one caller:
+        ~~*"Three arms are named rather than built"*~~ — **two are built as of
+        [#569](https://github.com/aseeber/PyFiji/issues/569)**, which is the ticket that
+        found a caller: `HistogramPlot.draw:69` passes all three arguments and a 16-bit
+        click passes a *range*, so the sentence *"they are both zero at every site"* was
+        true of the tree and false of the next row to land.
 
-        * `:1139-1140`'s `convertToShort` for a bin count that is not 256 on an 8-bit or
-          RGB image. `n_bins` is 256 at every site in this tree.
+        * `:1139-1140`'s `convertToShort(false)` for a bin count that is not 256 on an
+          8-bit or RGB image — built. **`false` is the whole of it**: the conversion is
+          unscaled, so an 8-bit pixel keeps its value and only the *container* widens,
+          which is what lets `ShortStatistics` read a bin count `ByteStatistics` and
+          `ColorStatistics` hard-code at 256 and never ask for.
+        * `:1153-1156`'s calibrated histogram range for `GRAY16` — built, as
+          `cal.get_raw_value` on both ends, which is the identity on an uncalibrated
+          image and is why it was invisible until a calibrated 16-bit row asked.
         * `:1146-1150`'s one-point `PointRoi` arm, *"needed to be consistent with
-          ImageProcessor.getStatistics()"*. `ij1/roi.py` has the `POINT` type constant and
-          no `PointRoi` class, so `roi.size()` has nothing to answer.
-        * `:1153-1156`'s calibrated histogram range for `GRAY16`, which is behind
-          `histMin`/`histMax` not both being zero — and they are both zero at every site.
+          ImageProcessor.getStatistics()"*, is still named: `ij1/roi.py` has the `POINT`
+          type constant and no `PointRoi` class, so `roi.size()` has nothing to answer.
 
         `roi2.isArea()` is the gate on the rectangle (`:1144-1145`): a **line** selection
         leaves the processor's roi as the whole plane, which is why a line measurement's
         statistics are the image's and its length is the number `saveResults` writes.
         """
-        from pyfiji.ij1 import image_statistics, plugin_filter_runner
+        from pyfiji.ij1 import image_processor, image_statistics, plugin_filter_runner
         from pyfiji.ij1.measurements import (AREA, MEAN, MIN_MAX, MODE, RECT, STD_DEV)
 
         if m_options is None:                                 # :1093
             m_options = AREA + MEAN + STD_DEV + MODE + MIN_MAX + RECT
+        plane = self.processor()                              # :1137
+        bit_depth = self.bit_depth()                          # :1138
+        if n_bins != 256 and bit_depth in (8, 24):            # :1139-1140
+            plane = image_processor.convert_to_short(plane, False)
         roi2 = self.roi                                       # :1141
         rect = None                                           # :1142-1143, resetRoi
         if roi2 is not None and roi2.is_area():               # :1144-1145
             rect = roi2.bounds_rect()
         mask = plugin_filter_runner.mask_of(self)             # the other half of setRoi
+        cal = self.calibration                                # :1152
+        if self.image_type == GRAY16 and not (                # :1153-1156
+                hist_min == 0.0 and hist_max == 0.0):
+            hist_min = cal.get_raw_value(hist_min)
+            hist_max = cal.get_raw_value(hist_max)
         return image_statistics.get_statistics(               # :1158
-            self.processor(), m_options, self.calibration, rect, mask)
+            plane, m_options, cal, rect, mask, n_bins, hist_min, hist_max)
 
     def get_raw_statistics(self):
         """`getRawStatistics()`, `:1111-1117` — **the same five statements as
