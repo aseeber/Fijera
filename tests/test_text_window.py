@@ -1527,7 +1527,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # four, `ImagePlus`' nine, `FileSaver`'s two and `PlugInFilterRunner._write_back` all
     # cross on that one edge. #578's entry above measured the same mechanism at forty-two;
     # this one shows it does not need a language runtime to fire, only a **common verb**.
-    assert census["refuses"] == 1051, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1051 -> 1052 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one method
+    # arriving, **none leaving and none flipping** — the smallest diff this census has had,
+    # and the entry two up predicts it exactly: the one name the landing defines under is
+    # `Plot.get_size`, which no other module defines a method called.
+    #
+    # **The arrival reads `refuses`, and it is the method that PAID the mechanism.**
+    # `Plot.get_size` is four statements with no branch and `Image > Stacks > Tools  >
+    # Plot XY Profile` runs because of it; `port_barrier --method Plot.get_size` reports
+    # **294 refusals behind it**, because `get_blank_processor` calls
+    # `image_processor.color_value` and `color_value` is in the `by-name` pool. Not one of
+    # the 294 is reachable from a plot. So the two entries above — a common verb flipping
+    # twenty-six bystanders, and a language runtime flipping forty-three — have a third
+    # case here that needs no bystanders at all: the paying method files itself on the
+    # unfinished side, in a column whose whole subject is where transcription ends.
+    assert census["refuses"] == 1052, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1538,8 +1552,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "802 at #546, 803 at #547, 805 at #556 "
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
-                                      "849 at #572, 883 at #570, 1016 at #578, 1018 at #580 "
-                                      "and 1051 at #581")
+                                      "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
+                                      "1051 at #581 and 1052 at #579")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.

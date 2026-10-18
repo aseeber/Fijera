@@ -61,18 +61,29 @@ ORACLE = REPO / "tools" / "stack_plotter_reference.js"
 
 MISSING = "<absent>"
 
-#: Keyed by **group**, and the value is the ij1 statement that stops the port. Two entries,
-#: because the refusal is one statement and both groups are wholly below it — see the
-#: module docstring on why this is not `grid_survey`'s per-field table.
+#: Keyed by **group**, and the value is the ij1 statement that stops the port. ~~Two
+#: entries~~ **— empty since [#579](https://github.com/aseeber/PyFiji/issues/579)**, which
+#: built the row. The two that were here were
+#:
+#:     "run":     "StackPlotter.java:65, new ProfilePlot(imp) -- the refusal, and :71-91
+#:                 is everything after it"
+#:     "ylimits": "StackPlotter.java:65, new ProfilePlot(imp) -- getMin/getMax are the
+#:                 mechanism's own numbers"
+#:
+#: and the shape they had is what made them leave together: the gate was keyed on a
+#: **group** rather than on a field because one statement stopped both groups entirely, so
+#: the ticket that paid that statement emptied the table in one move. `grid_survey`'s
+#: per-field gate would have had twelve entries to retire one at a time and no way to say
+#: that they were one absence.
+#:
+#: The mapping is **kept** rather than deleted, which is `profiler.MENU_GAPS`' shape one
+#: tool over: `compare` still prints *"0 gated"*, and a later arm of this row that cannot be
+#: driven lands here rather than in a comment. `check_clauses` reads the empty-gate path
+#: through `test_every_ungated_cell_of_the_reference_agrees`.
 #:
 #: `compare` prints the reason and the count rather than the absence: a gate that is not
 #: printed is a gate nobody re-examines.
-GATED: dict[str, str] = {
-    "run": "StackPlotter.java:65, new ProfilePlot(imp) -- the refusal, and :71-91 is "
-           "everything after it",
-    "ylimits": "StackPlotter.java:65, new ProfilePlot(imp) -- getMin/getMax are the "
-               "mechanism's own numbers",
-}
+GATED: dict[str, str] = {}
 
 #: `[w, h, nC, nZ, nT, depth, fill, roi, entry]`, mirrored from
 #: `tools/stack_plotter_reference.js`. `roi` is `None` or `(x, y, w, h)`; `entry` is the
@@ -247,6 +258,10 @@ def _drive(row: dict[str, str]) -> dict:
         return _drive_guard(row)
     if group == "walk":
         return _drive_walk(row)
+    if group == "ylimits":
+        return _drive_ylimits(row)
+    if group == "run":
+        return _drive_run(row)
     raise SystemExit(f"unknown group {group!r} in {REFERENCE.name}")
 
 
@@ -420,6 +435,130 @@ def _drive_walk(row: dict[str, str]) -> dict:
         answers[f"pos.{i}"] = f"{c},{z},{t}"
         answers[f"slice.{i}"] = imp.current_slice
     return answers
+
+
+def _drive_ylimits(row: dict[str, str]) -> dict:
+    """`:56-68`'s accumulator, restated beside the answer the data alone would give.
+
+    The oracle's own block, statement for statement — and it does **not** call `run`, for
+    the same reason `_drive_walk` does not: `run` reports one triple of numbers and this
+    group wants `length` of them, each one named for the frame it came from. Driving `run`
+    and then asking `ProfilePlot`'s statics would answer `0.0, 0.0`, because `:90` puts
+    them back.
+
+    `zeroAnchored` is the cell the group exists for: `ymin != dataMin || ymax != dataMax`
+    is true on all eight specimens, which is `:55-56`'s seed-at-zero showing up as a
+    property of every plot this row has ever drawn.
+    """
+    on_path()
+    _reset()
+    from pyfiji.ij1 import profile_plot, stack_plotter
+
+    imp = _image(row["specimen"])
+    plugin = stack_plotter.StackPlotter()
+    dim, length, plot_frames = plugin.plot_extent(imp)
+    ymin = ymax = 0.0                                                # :55-56
+    data_min = data_max = None
+    answers: dict = {"outcome": "OK"}
+    for i in range(length):
+        if dim == 3:
+            imp.set_position(*imp.position_from_index(i + 1))        # :58
+        if dim > 3:                                                  # :59
+            if plot_frames:
+                imp.set_position(plugin.channel, plugin.slice, i + 1)   # :61
+            else:
+                imp.set_position(plugin.channel, i + 1, plugin.frame)   # :63
+        pp = profile_plot.ProfilePlot(imp)                           # :65
+        lo, hi = pp.get_min(), pp.get_max()
+        if lo < ymin:                                                # :67
+            ymin = lo
+        if hi > ymax:                                                # :68
+            ymax = hi
+        data_min = lo if data_min is None or lo < data_min else data_min
+        data_max = hi if data_max is None or hi > data_max else data_max
+        answers[f"pp.min.{i}"] = lo
+        answers[f"pp.max.{i}"] = hi
+    answers["ymin"] = ymin
+    answers["ymax"] = ymax
+    answers["dataMin"] = data_min
+    answers["dataMax"] = data_max
+    answers["zeroAnchored"] = str(ymin != data_min or ymax != data_max).lower()
+    return answers
+
+
+def _plot_digest(plane) -> str:
+    """`stack_plotter_reference.js:276-293` — **MD5 over four bytes per pixel**, and it is
+    not the digest `command-effects.tsv` takes of the same image.
+
+    The oracle walks `ip.get(x, y)` and feeds the value big-endian in four bytes whatever
+    the processor's depth is, then takes the first four bytes of the MD5. `command_effects.
+    js:685-694` hashes a `[B` array's **own** bytes with SHA-256. So an 8-bit plot has two
+    committed digests that cannot be compared with each other, and `tests/test_stack_
+    plotter.py` §9 reproduces both rather than deriving one from the other.
+
+    Spelled here rather than borrowed, because the two instruments disagree on the hash,
+    the stride and the byte order, and a helper shared between them would be wrong in one.
+    """
+    import hashlib
+
+    import numpy as np
+
+    values = np.ascontiguousarray(plane).astype(">u4")
+    return hashlib.md5(values.tobytes()).hexdigest()[:8]
+
+
+def _drive_run(row: dict[str, str]) -> dict:
+    """`run("")` end to end under batch mode — the whole row, including `output.show()`.
+
+    **`macro.batch_mode` is what keeps this headless**, and it is the same statement the
+    oracle made: `Interpreter.setBatchMode(true)` sends `ImagePlus.show()` down
+    `ImagePlus.java:496-503` into the batch table, and `image_plus.show:5083-5085` is that
+    arm here. Without it `show_listener` is unset and the row raises a `RuntimeError` that
+    has nothing to do with this port's fidelity.
+
+    `windows.open` stands in for `WindowManager.getWindowCount()` the way `_drive_guard`'s
+    does: batch mode adds no image to the list, so both answer `0` and a drive that grew a
+    window on either side would read as the divergence it is.
+    """
+    on_path()
+    _reset()
+    from pyfiji.ij1 import image_stack, macro, profile_plot, stack_plotter
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    imp = _image(row["specimen"])
+    WindowManager.set_temp_current_image(imp)
+    plugin = stack_plotter.StackPlotter()
+    macro.batch_mode = True
+    try:
+        plugin.run("")                                               # :21-91
+        out = WindowManager.current_image
+        c, z, t = imp.position
+        answers: dict = {"outcome": "OK",
+                         "out.title": out.title,
+                         "out.w": out.width,
+                         "out.h": out.height,
+                         "out.bitDepth": out.bit_depth(),
+                         "out.stackSize": out.stack_size(),
+                         "out.currentSlice": out.current_slice,
+                         "imp.position": f"{c},{z},{t}",
+                         "imp.currentSlice": imp.current_slice,
+                         "profilePlot.fixedMin": profile_plot.get_fixed_min(),
+                         "profilePlot.fixedMax": profile_plot.get_fixed_max(),
+                         "error.message": IJ.get_error_message(),
+                         "macro.abort": str(macro.aborted()).lower(),
+                         "windows.open": len(WindowManager.images),
+                         "channel": plugin.channel,
+                         "slice": plugin.slice,
+                         "frame": plugin.frame,
+                         "frames": plugin.frames}
+        stack = image_stack.stack_of(out)
+        for j in range(1, stack.size() + 1):
+            answers[f"out.px.{j - 1}"] = _plot_digest(stack.get_pixels(j))
+        return answers
+    finally:
+        macro.batch_mode = False
+        WindowManager.set_temp_current_image(None)
 
 
 # --------------------------------------------------------------------- the diff

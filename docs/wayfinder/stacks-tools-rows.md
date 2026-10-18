@@ -249,9 +249,15 @@ is not. Derived from `executer.COMMANDS` rather than listed:
 | --- | --- | --- | --- |
 | `Insert...` | `ij.plugin.StackInserter` | invariant | `NeedsMechanism`, *a modal message box* |
 | `Montage to Stack...` | `ij.plugin.StackMaker` | invariant | runs |
-| `Plot XY Profile` | `ij.plugin.StackPlotter` | specimen-dependent | `NeedsMechanism`, `ij.gui.ProfilePlot` |
+| `Plot XY Profile` | `ij.plugin.StackPlotter` | specimen-dependent | ~~`NeedsMechanism`, `ij.gui.ProfilePlot`~~ **runs** ([#579](https://github.com/aseeber/PyFiji/issues/579)) |
 
-So the submenu is **answered whole**, and its three rows reach two distinct mechanisms.
+So the submenu is **answered whole**, and its three rows ~~reach two distinct mechanisms~~
+reach one: `Plot XY Profile` runs as of
+[#579](https://github.com/aseeber/PyFiji/issues/579), which built `Plot.getSize` —
+`Plot.java:457-461`, five lines — and the submenu's one remaining mechanism is
+`Insert...`'s modal message box. That also empties
+`Image > Stacks > Tools  @ specimen-dependent` from the backlog, which is `BACKLOG_GROUPS`
+30 → 29 in `tests/test_menus.py`: this submenu's other unbuilt rows are at the other tier.
 
 §1's reading holds across the third row and gains the cell it was missing. That section argues
 that `IJ.error` is speakable here and `IJ.showMessage` is not, because *error records, logs and

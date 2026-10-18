@@ -84,15 +84,31 @@ NOT TRANSCRIBED, and each for its own reason
   that are already on screen. A field written by two arms and read by none would be state
   that cannot go wrong, which is the kind this map does not add.
 * **The unfrozen-plot guard** (`:42-45`), `IJ.error("Tile", "Unfrozen plot windows cannot
-  be tiled.")`. Its test is `win instanceof PlotWindow`, and PyFiji has no `ij.gui.PlotWindow`
-  — no window it can hand `tile_windows` can satisfy it. Unreachable rather than skipped,
-  which is why it is a comment: `ij.gui.ProfilePlot` is already the mechanism ~~three~~ **two**
-  rows wait on and this is the window class behind it.
+  be tiled.")`. Its test is `win instanceof PlotWindow`. ~~and PyFiji has no
+  `ij.gui.PlotWindow` — no window it can hand `tile_windows` can satisfy it. Unreachable
+  rather than skipped, which is why it is a comment: `ij.gui.ProfilePlot` is already the
+  mechanism ~~three~~ two rows wait on and this is the window class behind it.
   [#509](https://github.com/aseeber/PyFiji/issues/509) took `Analyze ▸ Gels`' three off that
   name without paying it — they return at `GelAnalyzer.java:124-127` above every arm that
   constructs a plotter — and added none, so the count fell by three and rose by nothing. The
   two left are `Plot Profile` and `Plot XY Profile`; the argument here does not depend on how
-  many there are, only that the name is live and this is the window class behind it.
+  many there are, only that the name is live and this is the window class behind it.~~
+
+  **Both halves of that reason have expired and the conclusion has not**, which is #581's
+  shape in a file no plot ticket has opened. `ij.gui.ProfilePlot` left `MECHANISM_NAMES` at
+  [#570](https://github.com/aseeber/PyFiji/issues/570) and `Plot XY Profile` ran at
+  [#579](https://github.com/aseeber/PyFiji/issues/579), so neither of the two rows named
+  above waits on anything; and `ij1/plot_window.PlotWindow` has existed since #570, so *PyFiji
+  has no such class* is false.
+
+  The guard is still unreachable, for a reason that is about **this** method rather than
+  about the plot classes: `get_window:131` answers `imp.win`, and `imp.win` is whatever
+  `image_plus.show_listener` returned — a `ui/` window under #295's protocol.
+  `plot_window.open_window:319-331` builds an `ij1.plot_window.PlotWindow`, calls
+  `window.imp.show()` and **returns** it; nothing assigns it to `imp.win` and nothing
+  registers it with `WindowManager`. So no object this loop can see is of that class, and
+  the guard is dead on the window seam rather than on the plot vocabulary. The day `ui/`
+  grows a plot window is the day this comment has to become a branch.
 * **`win.getImagePlus()`** (`:117`, `:160`), whose only use at both sites is the
   `setIJMenuBar` above. Not adding it keeps the window protocol at twelve methods.
 """
@@ -300,7 +316,9 @@ def tile_windows(w_list):
         if win is None:                                       # :40-41
             continue
         # `:42-45`'s unfrozen-plot refusal is the module docstring's second named absence:
-        # its test is `win instanceof PlotWindow` and PyFiji has no such class.
+        # its test is `win instanceof PlotWindow` and ~~PyFiji has no such class~~ no object
+        # `get_window` can answer is one — `imp.win` holds a `ui/` window and
+        # `plot_window.open_window` never writes there. See the docstring (#579).
         _wx, _wy, d_width, d_height = win.bounds()            # :46, getSize()
         total_width += d_width                                # :59, w
         total_height += d_height + tbh                        # :60, h = d.height+titlebarHeight

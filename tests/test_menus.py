@@ -6332,7 +6332,26 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   #
                                   # `destination_check.py` reads 45 → 44 still somebody's
                                   # to build.
-                                  - len(stack_plotter.MENU_GAPS)
+                                  #
+                                  # **`- len(stack_plotter.MENU_ROWS)` as of
+                                  # [#579](https://github.com/aseeber/PyFiji/issues/579)**,
+                                  # and the `len()` is **the same number** for `grid`'s
+                                  # reason — a module declares its label in `MENU_GAPS` or
+                                  # in `MENU_ROWS` and never both — so this subtraction is
+                                  # untouched and the matching `+ len(stack_plotter.
+                                  # MENU_ROWS)` appears in the `runs` sum below.
+                                  #
+                                  # The paragraph above has it backwards in one place now
+                                  # and that is the entry: it reasoned that this row cost
+                                  # the vocabulary nothing *because the mechanism was not
+                                  # new*, and **this landing costs the vocabulary nothing
+                                  # for the opposite reason** — `ij.gui.Plot` stays, with
+                                  # `Plot Z-axis Profile` still behind it. A `MENU_GAPS`
+                                  # term can arrive on credit and leave without a refund,
+                                  # and neither direction tells you anything about how much
+                                  # of the class was built: what paid this row is
+                                  # `Plot.getSize`, five lines of `Plot.java`.
+                                  - len(stack_plotter.MENU_ROWS)
                                   # **`- len(stack_labeler.MENU_GAPS)` as of
                                   # [#445](https://github.com/aseeber/PyFiji/issues/445)**,
                                   # one row off `NotBuilt` and **none** onto `runs` — the
@@ -6808,6 +6827,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # — so this `+1` and the `-1` in `MECHANISM_NAMES` are the
                                # same row counted in two tables.
                                + len(grid.MENU_ROWS)
+                               # **`+ len(stack_plotter.MENU_ROWS)` as of
+                               # [#579](https://github.com/aseeber/PyFiji/issues/579)**, the
+                               # seventh `MENU_GAPS` term in the subtraction above to become
+                               # a `MENU_ROWS` one — and the **first whose mechanism did not
+                               # retire on the same commit**, which is what separates it
+                               # from `grid`'s entry directly above.
+                               #
+                               # `ij.gui.Plot` keeps its `MECHANISM_NAMES` entry because
+                               # `Plot Z-axis Profile` is still behind it, so this `+1` has
+                               # no matching `-1` in that table and the vocabulary is flat
+                               # at 23. #548's pair *"the same row counted in two tables"*
+                               # is therefore the special case rather than the shape: a row
+                               # leaves the queue when **its own** wall is built, and
+                               # whether the name leaves with it is a fact about the other
+                               # labels under it.
+                               + len(stack_plotter.MENU_ROWS)
                                # tenth**, on the shortest tuple this arithmetic has: #358's
                                # one row runs, `contrast_enhancer.BUILT_LABELS` is the whole
                                # of its `MENU_ROWS`, it declares no `MENU_GAPS` and
@@ -8393,7 +8428,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: rows carry*), this is that bound at its minimum: one tier across the whole submenu means
 #: the submenu and the group are the same object, and the pin could not have moved by more
 #: than one however many rows had landed together.
-BACKLOG_GROUPS = 30
+#:
+#: **30 -> 29 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one row and one
+#: key: `Image > Stacks > Tools  @ specimen-dependent` held `Plot XY Profile` and nothing
+#: else. That is the #581 entry's plain reading paid out in the other direction one landing
+#: later — *whether a row is the last under its key is a fact about the other rows in its
+#: submenu*, and `Image > Stacks > Tools ` has three answered rows and no other unbuilt one
+#: at this tier. The submenu itself survives, because `docs/wayfinder/stacks-tools-rows.md`'s
+#: remaining rows sit at a different tier.
+BACKLOG_GROUPS = 29
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9689,7 +9732,22 @@ BACKLOG_GROUPS = 30
 #: in both halves: `File > Import` still has a backlog row and so does `AVI_Reader`, so
 #: neither the submenu key nor the class key dies. First landing in four where none of the
 #: four group-and-ticket pins moves at all.
-BACKLOG_ROWS = 84
+#:
+#: **84 -> 83 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one row, and all
+#: four group-and-ticket pins move: `BACKLOG_GROUPS` 30 -> 29
+#: (`Image > Stacks > Tools  @ specimen-dependent` empties), `TICKETS` 27 -> 26 and
+#: `TICKETS_BY_CLASS` 12 -> 11 (`ij.plugin.StackPlotter` finishes) with
+#: `TICKETS_BY_SUBMENU` flat.
+#:
+#: Which is the entry directly above answered in one landing. That one said a landing empties
+#: a group only when it happens to take the last row under a key, *and that this is a fact
+#: about the other rows rather than about the landing*. Here one row empties **both** kinds
+#: of key at once — the submenu-and-tier one and the class one — and the only reason is that
+#: `ij.plugin.StackPlotter` backs exactly one row and that row was the last unbuilt
+#: `specimen-dependent` one in `Image > Stacks > Tools `. A one-row class is where the two
+#: keys coincide, so the maximum this pin's neighbours can move on a one-row landing is
+#: exactly what happened here, and the two landings bracket the range.
+BACKLOG_ROWS = 83
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11046,8 +11104,19 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: a column of the reference*. Six entries above record it firing on one-row classes that
 #: looked like submenu keys; this records it **not** firing on a one-row class that looked
 #: like a class key, because what the class backs is a window swap rather than a pixel.
-TICKETS = 27
-TICKETS_BY_CLASS = 12
+#: **27 -> 26 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, and the class half
+#: resumes: 12 -> **11**, `TICKETS_BY_SUBMENU` flat at 15. One landing of the submenu half
+#: between eight of the class half, which is #562's finding reading in the **positive** again
+#: one ticket after the entry above read it in the negative.
+#:
+#: The two make the clause legible as a pair. `ij.plugin.HyperStackConverter`'s cell was
+#: `invariant`, so `measuring` was silent and the row keyed by submenu;
+#: `ij.plugin.StackPlotter`'s cell is `specimen-dependent` — `command-effects.tsv:203` is a
+#: whole 696x405 image digest on both specimens — so `measuring` fires, the one-row class
+#: takes a class key, and the key dies with its row. Same shape of class, same count of rows,
+#: opposite halves, and the only term that differs is a column of the reference.
+TICKETS = 26
+TICKETS_BY_CLASS = 11
 TICKETS_BY_SUBMENU = 15
 
 
@@ -11827,7 +11896,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # clause fired and the difference was invisible* — the ten above — and *the clause never
     # fired at all*, which is what an invariant one-row class is. A reader counting no-ops
     # would have put all eleven in one bucket.
-    assert len(span_only) == 25
+    # **25 -> 24 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one key for one
+    # row, and the clause buys nothing a **twelfth** time — back in the first bucket the
+    # eleventh entry above separated out. `ij.plugin.StackPlotter` is `measuring`, because
+    # `command-effects.tsv:203` is a whole-image digest on both specimens, so the chosen rule
+    # keys it by class and `span_only` keys it by submenu: the clause **fired**, and the
+    # difference is invisible anyway because `Image > Stacks > Tools  @ specimen-dependent`
+    # held this row and no other.
+    #
+    # Twelve no-ops and one payoff, and the two consecutive landings are the distinction the
+    # eleventh entry drew: #580's clause never fired; this one's fired and had nothing to
+    # separate. Both look identical in the number, which is the whole reason that entry is
+    # written down rather than counted.
+    assert len(span_only) == 24
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -12625,7 +12706,23 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # divergence and one of agreement is a better argument for the chosen rule than six of
     # divergence would be, because it says the gap is produced by the clause rather than by
     # the arithmetic.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (30, 32)
+    # **(30, 32) -> (29, 32) with [#579](https://github.com/aseeber/PyFiji/issues/579)**:
+    # one row leaves, the group count falls by one and the pair count holds — the second
+    # consecutive landing where the rival and the chosen rule agree on everything, and for
+    # the **opposite** reason to the entry above.
+    #
+    # There `ij.plugin.HyperStackConverter` was invariant, so the chosen rule's `measuring`
+    # clause never fired and the class was never a class key. Here `ij.plugin.StackPlotter`
+    # **is** `measuring` — `command-effects.tsv:203` is a whole-image digest — so it *was* a
+    # class key under the chosen rule, and the two schemes still move together because the
+    # class backs exactly one row and that row was the last one under its `(submenu, tier)`
+    # pair. A one-row class is where every keying scheme collapses onto the same partition.
+    #
+    # So the two consecutive agreements are not one phenomenon: one is a class the chosen
+    # rule never promoted, the other is a class it promoted and that had nothing to promote.
+    # The gap between the schemes needs a class with **more than one row**, which is what the
+    # six divergences above all are.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (29, 32)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -12963,7 +13060,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # to die together. The four above were agreements despite a split; this is agreement
     # because there is no split, which is what every rule here does with an invariant
     # one-row class.
-                 else (r["submenu"], r["tier"])) == (29, 4)
+    #
+    # **(29, 4) -> (28, 4) with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one
+    # key and no pair for one row, and the rival agrees a **sixth** consecutive time — back
+    # by the route the third, fourth and fifth took rather than the entry above's.
+    # `ij.plugin.StackPlotter` is not in `spanning` (one row, one submenu), so this rival
+    # keys it by submenu and loses `Image > Stacks > Tools  @ specimen-dependent`, while the
+    # chosen rule keys it by class — `measuring` fires on a specimen-dependent cell — and
+    # loses `(class, StackPlotter)`. Two different keys, one count each, and the submenu key
+    # also empties, so the two agree for #570's reason and not for #580's.
+                 else (r["submenu"], r["tier"])) == (28, 4)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

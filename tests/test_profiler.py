@@ -252,8 +252,20 @@ def test_neither_mechanism_is_new_vocabulary():
     # *wait* on them, and the queue's unit is rows that wait. So the whole set is asserted
     # as **absent** rather than as a smaller set, which is the only way this assertion can
     # say the difference between a name paid and a name emptied.
+    #
+    # **And then the fifth direction, which is the one that says what a mechanism name
+    # cannot record.** [#579](https://github.com/aseeber/PyFiji/issues/579) built
+    # `Plot.getSize` — `Plot.java:457-461`, **five lines** — and `Plot XY Profile` ran. The
+    # name it had been filed under for three tickets was a 4,440-line class, and nothing in
+    # this table, in `MECHANISM_NAMES` or in `mechanism_reach.SITES` can say *how much* of a
+    # class a row wants. So the set under `ij.gui.Plot` shrinks to one, the entry survives
+    # — which no retirement in this vocabulary has done on a landing that built 1,565 lines
+    # of its class — and `Plot Z-axis Profile` is the label that keeps it, because
+    # `ZAxisProfiler.java:108`'s one `setStyle` call selects `drawShape` and `fillShape`
+    # where this row's one `getSize` call selected four statements.
     assert "ij.gui.ProfilePlot" not in by_mechanism
-    assert "Plot XY Profile" in set(by_mechanism["ij.gui.Plot"])
+    assert "Plot XY Profile" not in cs.live_refusals()
+    assert set(by_mechanism["ij.gui.Plot"]) == {"Plot Z-axis Profile"}
     # **Three since [#301](https://github.com/aseeber/PyFiji/issues/301)**, and the third
     # is the largest class in this queue: `Analyze ▸ Analyze Particles...` reaches
     # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and

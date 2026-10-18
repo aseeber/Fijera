@@ -812,7 +812,31 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     assert "ResultsTable." + "setDefaultHeadings" not in text
     assert "ResultsTable." + "saveAs" not in text
     assert "ImageStatistics." + "getCentroid" not in text
-    assert "   8   ij.gui.Plot" in text
+    # **And `ij.gui.Plot` goes 8 -> 14 with
+    # [#579](https://github.com/aseeber/PyFiji/issues/579), which is the first time a line in
+    # this report has moved without the vocabulary moving at all.** Every entry above is a
+    # name arriving or leaving; this one is the *same* name re-seeded inside the *same*
+    # class — `SITES` swaps `("ij.gui.Plot", "<init>")` for `("ij.gui.Plot", "setStyle")`,
+    # because #570 built the constructor and the one label left behind the name stops at
+    # `ZAxisProfiler.java:108`'s `setStyle`.
+    #
+    # The path changes shape as well as length, and that is the reading. At eight hops it
+    # went through `FileSaver.setupFFTSave` into `Opener.openImage` into a `Plot`
+    # **constructor** — a near-ish path through the row's own chain. At fourteen it leaves
+    # `Writer` through a calibration function, enters the macro interpreter and arrives at
+    # `Functions.doPlot:244 > Plot.setStyle:2251`, which is the tautology this report's own
+    # header names. A constructor is reachable from anything that makes one; a method with
+    # three call sites in the whole tree is not, so the honest citation for the same class
+    # got six hops longer **because the seed got more precise**.
+    #
+    # Which makes it the far end again, tied with the two the entry below records at
+    # thirteen. Those two moved the leader by a *subtraction*; this moves it by a
+    # re-seeding, and the three together say the leader is a property of neither the port
+    # nor the walk but of how finely each name is sited.
+    assert "  14   ij.gui.Plot" in text, "re-seeded on setStyle at #579"
+    assert "   8   ij.gui.Plot" not in text, "the constructor seed is gone"
+    assert "Plot." + "setStyle" in text
+    assert "Functions.doPlot" in text
     # **And [#553](https://github.com/aseeber/PyFiji/issues/553) took one of the two
     # fourteen-hop lines out** by building `addPanel`, leaving the other at fourteen. So the
     # far end has now survived a subtraction that removed a line **at the far end itself**,
@@ -837,9 +861,14 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # what makes the move a reading about the **vocabulary's shape** rather than about
     # anything the port built: thirteen hops is simply the longest path left once a name is
     # taken out of the table.
-    assert "  13   an unmeasured Java2D advance" in text, "the far end, now thirteen"
+    assert "  13   an unmeasured Java2D advance" in text, "#562's leader, still thirteen"
     assert "  13   ij.gui.RoiProperties" in text, "and it is a tie, as fourteen was"
-    assert "  14   " not in text, "nothing is fourteen hops away any more"
+    # ~~`assert "  14   " not in text`~~ — **#579 put a fourteen back**, and the two it put
+    # it back for are above: a re-seeding rather than an arrival, and a path through the
+    # interpreter rather than through the row's own chain. The two thirteens are untouched,
+    # so this is the first time the far end has moved with every line below it standing
+    # still.
+    assert "  14   ij.gui.Plot" in text, "the far end again, and by a re-seeding"
     assert "GenericDialog." + "addTextAreas" not in text, "retired at #562"
     assert "GenericDialog." + "addPanel" not in text, "retired at #553"
     assert "GenericDialog.addCheckboxGroup" not in text

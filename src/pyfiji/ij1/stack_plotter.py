@@ -2,15 +2,39 @@
 Profile`.
 
 Ninety-three lines of ij1, one method, four `private int`s and no static of its own — and
-the row has **three exits, two of which PyFiji reaches and answers in full**. The third
-stops at `:65`'s `new ProfilePlot(imp)`, eleven statements in, one statement below a call
-that has already moved the user's image.
+the row has **three exits, all three of which PyFiji reaches and answers in full** as of
+[#579](https://github.com/aseeber/PyFiji/issues/579). ~~The third stops at `:65`'s `new
+ProfilePlot(imp)`.~~
 
-For [#389](https://github.com/aseeber/PyFiji/issues/389); findings in
+For [#389](https://github.com/aseeber/PyFiji/issues/389) and #579; findings in
 `docs/wayfinder/stack-plotter-rows.md`.
 
-    run(arg)                  two guards, a dispatch, a walk, and the refusal    :21-91
+    run(arg)                  two guards, a dispatch, a walk, and the plots      :21-91
     plot_extent(imp)          not ij1's — `:29-50` named so it can be graded      :29-50
+
+THE ROW'S PRICE WAS FIVE LINES AND THREE TICKETS HAD NAMED A CLASS
+==================================================================
+This row's refusal sentence named `ij.gui.ProfilePlot` from #290, `ij.gui.Plot` from #570,
+and what it actually wanted was `Plot.getSize` — **`Plot.java:457-461`, five lines of which
+four are statements**, plus `getProcessor`, which #570 had already built. Everything else
+`:71-91` asks for was in the tree: `ImageStack`, `ImagePlus(String, ImageStack)`,
+`ImagePlus.show`, `setSlice`, `setPosition` and `ProfilePlot`'s two statics.
+
+That is the finding, and it is a class rather than an incident. A `MECHANISM_NAMES` entry
+records **which** class a row waits on and has no way to record **how much** of it, so a
+queued row's price is unknown until the ticket that pays it — and the error is not
+symmetric. #578 found a sentence naming the whole of `ij.macro.Interpreter` where the row
+wanted about half; this one found a sentence naming the whole of a 4,440-line class where
+the row wanted five lines. Both over-state, because a reader pricing a refusal reaches for
+the class's own size, which is the only number the sentence gives them.
+
+[#579](https://github.com/aseeber/PyFiji/issues/579)'s own body priced this label at
+*"`Plot.getSize` (`:457-468`), the plot's size including margins"* and priced
+`Plot Z-axis Profile` as *"probably the cheapest landing row"*. The first is right about
+the method and wrong about the span by seven lines of somebody else's javadoc; the second
+is the ordering read backwards, because `ZAxisProfiler.java:108`'s one-statement
+`setStyle(0, "black, gray, 1, connected")` selects `plot.NOT_TRANSCRIBED["shapes"]` — about
+230 statements of marker drawing — where this row's one statement selects four.
 
 THE TWO EXITS PYFIJI BUILDS ARE THE ONLY TWO THIS ROW HAS THAT ARE NOT A PLOT
 ============================================================================
@@ -56,36 +80,56 @@ THE ROW WALKS THE USER'S IMAGE AND PUTS IT BACK ONLY IF IT FINISHES
 ==================================================================
 `:57-69` calls `imp.setPosition(...)` once per plot and `:87-88` puts the entry position
 back — *below* `output.show()`, with no `try`/`finally` anywhere in the method. Every exit
-between them leaves the image on the last position the loop set. PyFiji's exit is `:65` on
-the **first** iteration, so a click here leaves the image at `i=0`'s position: slice 1 for a
-plain stack, frame 1 for a hyperstack.
+between them leaves the image on the last position the loop set. ~~PyFiji's exit is `:65` on
+the **first** iteration, so a click here leaves the image at `i=0`'s position.~~
 
-That is a divergence from a running Fiji and it is not a bug in the port — it is what
-transcribing to the refusal means, and `docs/wayfinder/circular-roi-maker-rows.md` §2 is the
-precedent for stating it as a measurement. The reference's `walk` group is the whole
-sequence ij1 produces, graded against PyFiji's `set_position` for every index this row uses;
-the `run` group's `imp.position` is where the two part.
+**That divergence closed by the row finishing**, which is the only way a port can close one
+without taking a decision: nothing about `:87-88` changed, the method still has no `finally`
+in it, and ij1's restore still runs below `output.show()`. What moved is that PyFiji now
+gets there. The window of exits that leak a position is unchanged and is still the honest
+reading of this method — `docs/wayfinder/circular-roi-maker-rows.md` §2 is the precedent for
+stating that as a measurement — and `docs/wayfinder/stack-plotter-rows.md` §4 now records a
+divergence that *was*, which is the first one this port has retired that way.
 
 WHAT IS MEASURED AND WHAT COULD NOT BE
 ======================================
 `docs/wayfinder/stack-plotter-reference.tsv` is ij1 driven under `jjs` with no Fiji running,
 including the whole row: `Interpreter.setBatchMode(true)` sends `ImagePlus.show()` down
 `ImagePlus.java:496-503` into the batch image table, so `output.show()` builds no window and
-the plots can be read back as pixels. Seven groups, and the two below `:65` — `run` and
-`ylimits` — are gated in `--compare` because they are the mechanism.
+the plots can be read back as pixels. Seven groups, and ~~the two below `:65` — `run` and
+`ylimits` — are gated in `--compare`~~ **nothing is gated**: `GATED` is empty and all 671
+cells are compared, including `st8`'s seventeen per-slice plot digests.
+
+**The reference was recorded three tickets before anything here could answer it**, which is
+what makes this a prediction rather than a fit. #389 measured `run` and `ylimits` because
+the drive that produced the graded groups produced them anyway; no line of this module or of
+`ij1/plot.py` was written against those 350 cells, and they came out right on the first
+comparison.
 
 What no instrument here reaches is the *window*: the 1576,153,722,487 geometry
 `docs/wayfinder/command-effects.tsv:203` recorded for this row came off a running Fiji and
-stays that row's. The image inside it is here.
+stays that row's. The image inside it is here, and `PlotWindow.noTicks` is why the two
+disagree on pixels — see `tests/test_stack_plotter.py` §9.
 
 NOT TRANSCRIBED
 ===============
 
-`:54` onward — `new ProfilePlot(imp)`, `getPlot()`, `Plot.getSize()`,
-`Plot.getProcessor()`, the output `ImageStack` and `output.show()`. One mechanism,
-`ij.gui.ProfilePlot`, declared in `command_survey.MECHANISM_NAMES` since
-[#290](https://github.com/aseeber/PyFiji/issues/290) and named by `gel_analyzer` and
-`profiler` before this row.
+Nothing in `run`, and the two things `:24` lets past it are **not the same kind of gap**.
+
+`ProfilePlot`'s three **line** arms are absent (`profile_plot.NOT_TRANSCRIBED["line"]`), so
+a *line*, *polyline* or *freehand* selection passes `ProfilePlot.java:56`'s test, reaches
+`:72-79`'s dispatch and raises by name — inside a row that otherwise completes. That is this
+port's gap and both committed specimens avoid it by carrying a rectangle.
+
+A *point* or a *polygon* is a different story and it is **ij1's**: `:56` turns it away with
+an `IJ.error` and a bare `return`, leaving `profile` null, so `getPlot:118-119` answers
+`null` and `StackPlotter:78`'s `plot.getSize()` throws a `NullPointerException` in ij1
+itself. PyFiji raises an `AttributeError` at the same statement. The message says *line or
+rectangular* and `:24` tests *not null*; nothing between them narrows it, which §1 of the
+rows doc has recorded since #389.
+
+`ij.gui.Plot`'s legends, markers, log axes and bar charts are named in
+`plot.NOT_TRANSCRIBED` and none of them is on this row's path.
 
 `:66`'s `if (pPlot[i] == null) return;` is **not** transcribed and is named here rather than
 left silent: `new` cannot return null in Java, so the test is dead on every path, and the
@@ -94,8 +138,9 @@ is below it. Python has no expression that could reproduce a branch nothing can 
 """
 from __future__ import annotations
 
+from pyfiji.ij1 import image_stack, profile_plot
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.profile_plot import ProfilePlot
 
 #: `StackPlotter.run`'s title on both error arms, `:25` and `:31`. Spelled once because the
 #: two arms spell it identically and a second copy is how they drift — and because it is
@@ -108,51 +153,13 @@ ERROR_TITLE = "Stack Plotter"
 NO_SELECTION = "Line or rectangular selection required"
 NOT_A_STACK = "This plugin requires a stack"
 
-#: `:84`, the output image's title — declared although it is below the refusal, for
+#: `:84`, the output image's title — ~~declared although it is below the refusal, for
 #: `profile_plot.MIN_WIDTH`'s reason: a later reader finding it absent would have to guess
-#: whether that was a reading or an oversight. `docs/wayfinder/command-effects.tsv:203`
-#: measured it on a running Fiji as the front window's title after this row completes.
+#: whether that was a reading or an oversight.~~ read by `run` now.
+#: `docs/wayfinder/command-effects.tsv:203` measured it on a running Fiji as the front
+#: window's title after this row completes, and `tests/test_stack_plotter.py` §9 asserts
+#: the constant against that cell rather than against itself.
 OUTPUT_TITLE = "Profile Plots"
-
-#: The mechanism this row waits on. `ij.gui.ProfilePlot` leads the sentence because that is
-#: what `command_survey.MECHANISM_NAMES` matches on, and this is the **third** class to name
-#: it — `gel_analyzer` (#290) and `profiler` (#325) are the first two, so this row costs the
-#: mechanism vocabulary nothing.
-#:
-#: The label and sentence counts are `tests/test_stack_plotter.py`'s to state and not this
-#: comment's: #431 got that pair wrong by treating the smaller as the larger, and #447's
-#: correction was that a count of labels on a mechanism is read off
-#: `command_survey --pane mechanism`, never off a comment.
-#:
-#: ~~The clause about the constructor is what makes the sentence this row's rather than a
-#: copy: `Profiler` asks for one profile of one plane, and this row asks for `length` of
-#: them in a loop whose first iteration is already past a `setPosition`.~~
-#:
-#: **[#570](https://github.com/aseeber/PyFiji/issues/570) built the constructor and the
-#: sentence moved past the loop**, which is the shape a paid mechanism leaves behind: the
-#: clause that made this row's refusal *its own* was about the loop, and the loop now runs
-#: to its end on both specimens. What stops the row is the statement after it, and it is a
-#: different class. The `setPosition` clause is kept because it is still true and is still
-#: the thing a reader of this row needs to know — the image has been moved before anything
-#: raises — but it is now the second clause rather than the first.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.gui.Plot, which StackPlotter.run:77 asks getSize() of so that it can open "
-    "the output stack the length plots are drawn into (:78-85). getSize:457-468 is "
-    "the plot's own size including its margins, which is not get_drawing_frame's "
-    "rectangle, and PyFiji has no transcription of it. The per-position profile this "
-    "row builds at :65 landed with #570, so the loop at :57-69 now runs whole and the "
-    "row has still moved the user's image with imp.setPosition at :58-63 before "
-    "anything raises")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `profiler._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value to
-    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 
 class StackPlotter:
@@ -240,7 +247,7 @@ class StackPlotter:
         return dim, length, plot_frames
 
     def run(self, arg):
-        """run, StackPlotter.java:21-91 — three exits, and the third is the mechanism.
+        """run, StackPlotter.java:21-91 — three exits, and **the third one finishes**.
 
             ImagePlus imp = IJ.getImage();                                   // :22
             if (imp.getRoi() == null) {                                      // :24
@@ -264,19 +271,30 @@ class StackPlotter:
         point, a polygon or a freehand selection all pass here and are `ProfilePlot`'s
         problem two dozen statements later. Nothing in this method narrows it.
 
-        **The loop's first statement is a write to the user's image and the second is the
-        refusal.** `:58-63` and then `:65`, in that order, which is why a PyFiji click on
-        this row leaves the image at `i=0`'s position rather than where it found it: ij1's
-        restore is `:87-88`, below `output.show()`, and there is no `finally` in the method
-        to reach it from here. The module docstring has the account and
-        `docs/wayfinder/stack-plotter-rows.md` §4 has the measurement.
+        ~~**The loop's first statement is a write to the user's image and the second is the
+        refusal.**~~ The order is unchanged and the consequence is gone: `:58-63` still runs
+        before `:65`, and now `:87-88` runs too, so the image is put back. The divergence
+        [#389](https://github.com/aseeber/PyFiji/issues/389) measured was a property of
+        **where the port stopped**, not of ij1, and it ends by the row finishing rather than
+        by anything in this method changing. `docs/wayfinder/stack-plotter-rows.md` §4 is
+        rewritten as the history of a divergence that closed, which is the only kind this
+        port can close without a decision.
 
-        `ymin` and `ymax` are **not** transcribed, and their absence is the one thing in this
-        method that a later reader could mistake for an oversight: `:55-56` declare them
-        `0` and `:67-68` move them only by `<` and `>`, so the y-axis of every plot this row
-        draws contains zero whether the data does or not. They are `ProfilePlot`'s numbers —
-        the accumulator reads `pPlot[i].getMin()` — so they arrive with the mechanism, and
-        the reference's `ylimits` group is the measurement waiting for it.
+        ~~`ymin` and `ymax` are **not** transcribed.~~ They are, and they are the one place
+        this method has an opinion of its own: `:55-56` declare them `0` and `:67-68` move
+        them only by `<` and `>`, so the y-axis of every plot this row draws contains zero
+        whether the data does or not. `st16` is the extreme — 60766.5 to 61306.5 of data on
+        an axis from 0 to 61306.5, the whole signal in the top 0.9% of the plot — and the
+        reference's `ylimits` group is 156 cells of exactly that, now compared rather than
+        gated.
+
+        **`:71-74` and `:90` borrow another row's statics and put them back**, which is the
+        only save-and-restore pair in the method and the only one that survives every exit
+        below it: `ProfilePlot.fixedMin`/`fixedMax` belong to `Edit ▸ Options ▸ Plots...`,
+        this row overwrites them so that all `length` plots share one y-axis, and `:90`
+        restores whatever the user had set. The reference reads both back as `0.0` on all
+        eight specimens, which is what says the restore happens rather than that the pair
+        was never written.
 
         `arg` is ij1's `PlugIn` parameter and this class never reads it; the command table
         sends the empty string (`IJ_Props.txt:178`, `tools_08`).
@@ -295,8 +313,9 @@ class StackPlotter:
         if dim < 3:                                                  # :30
             IJ.error(ERROR_TITLE, NOT_A_STACK)                       # :31
             return                                                   # :32
-        # `:54-56` are `new ProfilePlot[length]` and the two accumulators, and all three are
-        # the mechanism's — see the docstring on `ymin`.
+        p_plot = [None] * length                                     # :54
+        ymin = 0.0                                                   # :55
+        ymax = 0.0                                                   # :56
         for i in range(length):                                      # :57
             if dim == 3:
                 imp.set_position(*imp.position_from_index(i + 1))    # :58
@@ -305,26 +324,63 @@ class StackPlotter:
                     imp.set_position(self.channel, self.slice, i + 1)   # :61
                 else:
                     imp.set_position(self.channel, i + 1, self.frame)  # :63
-            _refuse()                                                # :65
+            p_plot[i] = ProfilePlot(imp)                             # :65
+            # `:66`'s `if (pPlot[i] == null) return;` is dead — see the module docstring.
+            if p_plot[i].get_min() < ymin:                           # :67
+                ymin = p_plot[i].get_min()
+            if p_plot[i].get_max() > ymax:                           # :68
+                ymax = p_plot[i].get_max()
+        pp_min = profile_plot.get_fixed_min()                        # :71
+        pp_max = profile_plot.get_fixed_max()                        # :72
+        profile_plot.set_min_and_max(ymin, ymax)                     # :74
+        # `:77-78` — **one plot built, measured and thrown away.** `getSize` is
+        # `getBlankProcessor` and not `draw` (`Plot.java:457-461`), so this costs a canvas
+        # and no drawing, and the plot `:81` puts in slice 1 is a *different* object built
+        # from the same `ProfilePlot`. A port that reused this one would agree on every
+        # pixel and would have drawn the first plot twice.
+        plot = p_plot[0].get_plot()                                  # :77
+        width, height = plot.get_size()                              # :78
+        stack = image_stack.Stack(width, height, None)               # :79
+        for i in range(length):                                      # :80
+            plot = p_plot[i].get_plot()                              # :81
+            # `addSlice(ImageProcessor)` is `addSlice(null, ip)` (`ImageStack.java:98-100`),
+            # so **every slice of this stack is unlabelled** — which
+            # `command-effects.tsv:203` records as `img.labels`, the digest of `"|null"`
+            # repeated once per slice, and `tests/test_stack_plotter.py` §9 reproduces.
+            stack.add_slice_processor(plot.get_processor(), None)    # :82
+        output = image_stack.image_of(OUTPUT_TITLE, stack)           # :84
+        output.show()                                                # :85
+        output.set_slice(self.slice)                                 # :86
+        if dim == 3:                                                 # :87
+            imp.set_position(*imp.position_from_index(self.slice))
+        if dim > 3:                                                  # :88
+            imp.set_position(self.channel, self.slice, self.frame)
+        profile_plot.set_min_and_max(pp_min, pp_max)                 # :90
 
 
 # ---------------------------------------------------------------------------
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which is `executer._register_module`'s
-#: invariant that no module declares a label in both — and #141's rule for why the split
-#: matters: a label in `MENU_ROWS` with a reachable `NotTranscribed` is a row whose measured
-#: arm runs, and this row has no arm that completes. `gel_analyzer` and `profiler` are the
-#: precedents, and both name this same mechanism.
+#: ~~**No `MENU_ROWS` and no `MENU_COMMAND`**~~ — one of each since
+#: [#579](https://github.com/aseeber/PyFiji/issues/579), and **no `MENU_GAPS` at all**,
+#: which is `executer._register_module`'s invariant that no module declares a label in both
+#: read from the side where the dictionary empties. #141's rule is what moved: *a label in
+#: `MENU_ROWS` with a reachable `NotTranscribed` is a row whose measured arm runs*, and this
+#: row now has no reachable `NotTranscribed` at all — `profile_plot._refuse("line")` is one
+#: `ProfilePlot` constructor away and is reached only by a selection `:24` lets through and
+#: `:71-78` turns away, which neither committed specimen carries.
 #:
-#: `register_menu_rows` answers off `MECHANISM_GAPS` with `NeedsMechanism`
-#: (`executer.py:1631`) before it reaches the `NotBuilt` branch at `:1629`.
+#: There is **no `BUILT_LABELS`** because there is one label: that set is
+#: `tests/test_command_registry.py`'s rule for a *multi-label* module, and a single-label
+#: module declares the row and nothing else (`circular_roi_maker`'s shape).
 #:
 #: The label has **no trailing space** and its submenu has two: the path is
 #: `Image > Stacks > Tools  > Plot XY Profile`, where `Tools ` is the props key's own
 #: spelling. `docs/wayfinder/command-inventory.tsv:368` is where both are read off.
-MENU_GAPS = {
+MENU_ROWS = {
     # IJ_Props.txt:178, tools_08
-    "Plot XY Profile": NOT_TRANSCRIBED_SENTENCE,
+    "Plot XY Profile": "",
 }
+
+MENU_COMMAND = StackPlotter

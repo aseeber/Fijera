@@ -2122,7 +2122,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # grades it. A row with two absences in front of it contributes the nearer one to every
     # instrument here: this count, `command_survey.MECHANISM_NAMES`, and
     # `docs/wayfinder/mechanism-reach.tsv`, whose own entry says the same thing from inside.
-    assert sum(counts) == len(live) == 44, (
+    #
+    # **44 -> 43 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, the twentieth
+    # arrangement, and the FIRST IN FOUR LANDINGS THAT IS NOT A ONE-AND-ONE: the vocabulary
+    # is **flat at 23**, because `ij.gui.Plot` had two labels and keeps one.
+    #
+    # **It is the SIXTH way read from the other end, and the pair is what makes it a rule
+    # rather than an incident.** #581's entry is a name that under-reported because a
+    # *second class* stood behind it. This one under-reported with no second class at all:
+    # `Plot XY Profile` waited on `ij.gui.Plot` for three tickets and what it wanted was
+    # `getSize` -- `Plot.java:457-461`, **five lines, four statements** -- plus
+    # `getProcessor`, which #570 had already built. Nothing was hidden behind the name; the
+    # name simply has no field for *how much*.
+    #
+    # So a refusal's name is checkable and its **price** is not, and the two failure modes
+    # are opposite in size: #578 found a sentence naming the whole of `ij.macro.Interpreter`
+    # where the row wanted about half of 11,587 lines, and this one found a sentence naming
+    # the whole of 4,440 lines where the row wanted five. Both over-state, for the same
+    # reason -- a reader pricing a queued row reaches for the class's own size, because that
+    # is the only number the sentence gives them. #579's own body made the error twice: it
+    # priced this label at `getSize` *and a span seven lines too wide*, and it priced
+    # `Plot Z-axis Profile` as the cheaper landing when that row's one `setStyle` call
+    # selects `drawShape` and `fillShape`.
+    assert sum(counts) == len(live) == 43, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

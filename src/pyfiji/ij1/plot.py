@@ -1445,6 +1445,48 @@ class Plot:
         self.draw()
         return self.ip
 
+    def get_size(self):
+        """`:457-461` — the plot's own size **including** its margins.
+
+        **The method is five lines and not twelve.** `stack_plotter`'s refusal sentence said
+        `getSize:457-468` from [#570](https://github.com/aseeber/PyFiji/issues/570) until
+        this ticket, and so does [#579](https://github.com/aseeber/PyFiji/issues/579)'s own
+        body; `:462-470` is **`setFrameSize`'s javadoc**, which the range ran over. It stood
+        because the citation is outside every oracle this tree has: `range_citations`'
+        `METHOD` clause wants a *dotted* name immediately beside the span, and `getSize:` is
+        bare, so this citation is one of the 7,932 that *"carry no claim any clause can
+        read"*. A range with no anchor class beside it is unreadable to the one instrument
+        built for ranges — which is the same shape as `claim_audit`'s blind spot for the
+        *explanation* half of a sentence it resolves by class name.
+
+            public Dimension getSize() {
+                if (ip == null)
+                    getBlankProcessor();
+                return new Dimension(ip.getWidth(), ip.getHeight());
+            }
+
+        **Four statements, and the one that matters is the one it does not make**: this is
+        `getBlankProcessor` and not `draw`, so the size is available before any range
+        arithmetic has run and before a single object has been drawn. `makeMarginValues`
+        reads the number font's size and nothing else (`:2020-2040`), and `pp.width`/
+        `pp.height` come off `preferredPlotWidth` plus the four margins, so a plot can
+        report 696x405 while its `allPlotObjects` are still unexamined.
+
+        That is what `StackPlotter.run:77-79` is built on: it asks one `ProfilePlot` for a
+        `Plot`, takes the size, **throws the plot away**, and opens an `ImageStack` of that
+        size before it draws anything into it. A port that answered this by drawing would
+        agree on every number and would have drawn the first plot twice.
+
+        It is **not** `get_drawing_frame`, which is the data box inside the margins and is
+        96 px narrower and 65 px shorter on the same plot (`:1749-1753` and its docstring).
+        `stack_plotter.NOT_TRANSCRIBED_SENTENCE` said exactly that for three tickets while
+        the method was absent, and `tests/test_stack_plotter.py` §8 keeps the two apart now
+        that both run.
+        """
+        if self.ip is None:                                   # :458-459
+            self.get_blank_processor()
+        return (self.ip.width, self.ip.height)                # :460
+
     def get_drawing_frame(self):
         """`:1749-1753` — **and it is not `self.frame`.**
 

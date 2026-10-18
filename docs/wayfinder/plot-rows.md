@@ -184,19 +184,39 @@ four for a macro's, because `:249-253` gates `Live` on the plot having a `PlotMa
 | label | before | after |
 | --- | --- | --- |
 | `Analyze ▸ Plot Profile` | `ij.gui.ProfilePlot` | **runs** |
-| `Image ▸ Stacks ▸ Tools  ▸ Plot XY Profile` | `ij.gui.ProfilePlot` | still refuses, **on `ij.gui.Plot`** |
+| `Image ▸ Stacks ▸ Tools  ▸ Plot XY Profile` | `ij.gui.ProfilePlot` | ~~still refuses, **on `ij.gui.Plot`**~~ **runs** (#579) |
 | `Image ▸ Stacks ▸ Plot Z-axis Profile` | `ij.gui.Plot` | still refuses, on `ij.gui.Plot` |
 
 `Plot XY Profile`'s refusal used to be *"the constructor inside the loop at `:57`"* — the
 clause that made the sentence this row's own rather than a copy of `Plot Profile`'s. That
-loop now runs to its end on both specimens, and what stops the row is `StackPlotter.run:77`'s
-`plot.getSize()`, one statement past it. The `setPosition` clause survives because it is still
-true and still the thing a reader needs: the row has moved the user's image before anything
-raises.
+loop now runs to its end on both specimens, and what stopped the row was
+`StackPlotter.run:77`'s `plot.getSize()`, one statement past it.
+~~The `setPosition` clause survives because it is still true and still the thing a reader
+needs: the row has moved the user's image before anything raises.~~
+[#579](https://github.com/aseeber/PyFiji/issues/579) built `getSize` — `Plot.java:457-461`,
+**five lines** — and the row runs, so the `setPosition` divergence closed by the row reaching
+`:87`. `docs/wayfinder/stack-plotter-rows.md` §2 and §10 are the account, and the figure
+worth carrying back here is that this class's remaining debt to that row was four statements.
 
 `Plot Z-axis Profile` keeps its name and gets a smaller refusal: `:105`'s constructor and
-`:131`'s `getDrawingFrame` both run, and what is left is `Plot.setStyle` and the
-`DOTTED_LINE` object `drawLine:1109-1115` adds for the blue position marker.
+`:131`'s `getDrawingFrame` both run, and what is left is ~~`Plot.setStyle` and the
+`DOTTED_LINE` object `drawLine:1109-1115` adds for the blue position marker~~ —
+
+**two corrections, both made at #579 and neither visible to any instrument here.**
+`drawLine:1109-1111` adds a `PlotObject.LINE` with a step of 0; `drawDottedLine:1122-1124`
+is the `DOTTED_LINE` door and `ZAxisProfiler` never calls it. And the line is invisible on
+every click anyway — `:135-136` sets its x to `NaN` so the `PlotObject` count stays put, and
+`:3207` breaks on the NaN — so its one effect is that `setColor(Color.blue)` at `:137` makes
+`isColored()` true and the canvas 24-bit, which is `command-effects.tsv:189`'s `img.bd=24`.
+
+What is actually left is **`setStyle`'s fourth word**. `:108` is
+`plot.setStyle(0, "black, gray, 1, connected")` whenever the stack is 60 slices or shorter
+(`:106-107`, and both committed specimens are — 17 and 16), `setPlotObjectStyle:1419-1437`
+hands `connected` to `toShape`, and the constructor's curve becomes `CONNECTED_CIRCLES`.
+That makes `hasFilledMarker` (`:4348`) and `hasMarker` (`:4341`) true, so
+`drawPlotObject:3047` and `:3064` reach `fillShape:3394` and `drawShape:3301` — §6's
+`NOT_TRANSCRIBED["shapes"]`, about 230 statements. So of the two rows this section lists,
+the one #579's body called *"probably the cheapest landing row"* is the expensive one.
 
 ### `ij.gui.ProfilePlot` retires, and it is the first entry to leave with a row still refusing
 
