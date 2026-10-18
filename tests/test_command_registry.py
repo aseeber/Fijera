@@ -2086,7 +2086,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # unrelated built-ins. The queue ranks by labels and cannot see that, which is the same
     # blindness the entry above names for `ij.gui.ProfilePlot` -- a count of rows says
     # nothing about whether the rows want the same thing.
-    assert sum(counts) == len(live) == 46, (
+    #
+    # **46 -> 45 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, the eighteenth
+    # arrangement, a **one-and-one**: the vocabulary falls 25 -> 24 because
+    # `ij.gui.ImageWindow's replacing constructor` had exactly one label and it runs.
+    #
+    # It is the **shortest-lived entry this vocabulary has had** -- #501 put it in and #580
+    # took it out -- and read against the four ways a name can mislead recorded above, it is
+    # a fifth and the only cheerful one. Those four are all a name saying less than it should
+    # about what is left. This is a name that was **exactly right**: one row, one arm, one
+    # arm's worth of work, and the entry existed only because #317 had priced that row at
+    # `ij.gui.ImageWindow.close` and been wrong by twenty-four statements. A vocabulary entry
+    # whose whole life is one ticket is what #148's rule looks like when it fires correctly:
+    # the row was invisible under a name that was not quite its own, it got one, and then it
+    # ran.
+    assert sum(counts) == len(live) == 45, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2478,7 +2492,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # in `MECHANISM_GAPS` — which is the one condition every member of
                        # this set satisfies by construction.
                        "IJ.java", "OverlayCommands.java",
-                       "RoiProperties.java", "Commands.java", "ImageWindow.java",
+                       "RoiProperties.java", "Commands.java",
+                       # ~~`ImageWindow.java`~~ and ~~`HyperStackConverter.java`~~ **both
+                       # left with [#580](https://github.com/aseeber/PyFiji/issues/580)**,
+                       # out of **one** deleted sentence — the second pair to leave together
+                       # after #528's, and the first pair where one of the two is the
+                       # refusing class's own file and the other is the mechanism's.
+                       #
+                       # `hyper_stack_converter.WINDOW_REPLACEMENT_ABSENT` cited
+                       # `HyperStackConverter.java:229` for where the row enters and
+                       # `ImageWindow.java:107-131` for what it enters, and the row runs, so
+                       # the sentence is gone and both citations with it. That is #527's
+                       # shape — a file going because its label joined `MENU_ROWS` — with
+                       # the one difference this set has not had: the departing pair spans
+                       # the two **ends** of a single refusal, so the citation set loses the
+                       # caller and the callee at once where every earlier departure lost
+                       # one or the other.
                        "FileSaver.java", "ImageJ.java",
                        # ~~`RankFilters.java`~~ **left with
                        # [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is
@@ -2733,7 +2762,9 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `HyperStackReducer.java` leaves this set. Nothing in the queue
                        # cites a fully-transcribed span any more, which is the property that
                        # sentence had implicitly claimed was impossible.
-                       "HyperStackConverter.java",
+                       #
+                       # ~~`HyperStackConverter.java`~~ left with #580 — see the pair entry
+                       # above, where both of that sentence's citations are recorded.
                        # **Forty-one as of
                        # [#329](https://github.com/aseeber/PyFiji/issues/329)**, whose
                        # three rows add **three** — every one of them the refusing class's

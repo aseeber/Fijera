@@ -226,6 +226,20 @@ class StackWindow(ImageWindow):
     c_selector = z_selector = t_selector = None            # :13
     animation_selector = None                              # :17
 
+    #: `ImageWindow.java:114`'s `this instanceof StackWindow`, as the class attribute
+    #: `ui/image_window.ImageWindow` declares it. **The band is why**: `addScrollbars`
+    #: runs after `super(imp, ic)` returns, so a replacing `ImageWindow` that had packed
+    #: and shown at `:115-118` would have sized the frame without the selectors and shown
+    #: it before they existed. ij1 lays this class out at `StackWindow.java:33` and shows
+    #: it at `:39`, four and ten statements later; here `_place()` and `refresh()` at the
+    #: tail of `__init__` are that pack, and `ui/main_window.open_image`'s `display` is
+    #: that show.
+    #:
+    #: `PlotWindow`, the other class `:114` excludes, has no Qt counterpart — ADR 0014's
+    #: `Plot Profile` row builds `ij.gui.Plot` and shows its output through
+    #: `ImagePlus.show` like any image (#570) — so this is the only override there is.
+    LAYS_OUT_WHEN_REPLACING = False                        # :114
+
     def __init__(self, app, imp):
         super().__init__(app, imp)                         # :28
         self.add_scrollbars(imp)                           # :29

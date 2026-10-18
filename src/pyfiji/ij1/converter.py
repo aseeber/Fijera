@@ -330,8 +330,15 @@ class Converter:
         Each of the four also carries `if (win!=null) new ImageWindow(imp, imp.getCanvas())`
         — *replace StackWindow with ImageWindow*, ij1's own comment — which is the window
         replacement `ImagePlus.set_stack`'s docstring already names as absent at
-        `ImagePlus.java:867-878`. So even with a producer, those branches would owe a window
-        constructor `ij1/` has no toolkit to call.
+        `ImagePlus.java:867-878`. ~~*"So even with a producer, those branches would owe a
+        window constructor `ij1/` has no toolkit to call."*~~ —
+        [#580](https://github.com/aseeber/PyFiji/issues/580) built that constructor
+        (`ui/image_window.ImageWindow.replace_previous_window`) and these four lines are
+        **the one arm of it that stayed named**: they are ij1's only callers passing an
+        `ImageCanvas`, which is what selects `ImageWindow.java:110-111`'s *inherit the
+        outgoing window's canvas* branch over `:109`'s re-fit. So the debt is now one
+        statement rather than a constructor, it is owed by these four lines and by nothing
+        else in ij1, and it is still unreachable here for want of a producer.
 
         `boolean wasVirtual = stack.isVirtual()` at `:57` and its `:93` reader are here for
         completeness: `Stack.is_virtual()` is ij1's own base-class `false` and PyFiji has no

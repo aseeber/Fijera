@@ -237,12 +237,23 @@ row is not the property.**
 
 ## 10. Loose ends
 
-* `Image ▸ Hyperstacks ▸ Stack to Hyperstack...` is the one label left, and what it waits on
-  is twenty-five statements of `ImageWindow.java:107-131` of which the close is one: a second
-  window built over a live `ImagePlus`, inheriting the canvas or re-fitting it, taking the
-  outgoing window's location, packing and showing *before* registering, and saving and
-  restoring `changes` around the close so the window being destroyed cannot prompt. Both of
-  this port's window classes construct over an image that has none.
+* ~~`Image ▸ Hyperstacks ▸ Stack to Hyperstack...` is the one label left~~ — **it ran at
+  [#580](https://github.com/aseeber/PyFiji/issues/580)**, one ticket later, and the entry it
+  was re-filed onto retired with it as the shortest-lived member `MECHANISM_NAMES` has had.
+  What it waited on was twenty-five statements of `ImageWindow.java:107-131` of which the
+  close is one: a second window built over a live `ImagePlus`, inheriting the canvas or
+  re-fitting it, taking the outgoing window's location, packing and showing *before*
+  registering, and saving and restoring `changes` around the close so the window being
+  destroyed cannot prompt.
+
+  **Twenty-five was two too many as a price on this port, and that is the correction worth
+  keeping.** `:110-111` — the arm that inherits the canvas — is selected by a caller passing
+  an `ImageCanvas`, and ij1's only four are `ij.plugin.Converter`'s (`:62`, `:65`, `:68`,
+  `:71`), named absent since #353. Neither of this row's call sites is one of them, so the
+  arm has no door here and is named rather than built: twenty-three paid, two named. A
+  refusal's statement *count* is no better a price than #571 found its statement *number* to
+  be, and this entry is where the count was written down. `docs/wayfinder/hyperstack-rows.md`
+  §10 is the landing.
 * `ui/image_window.ImageWindow.closeEvent` takes ij1's `if (ij!=null)` arm where ij1 running
   headless takes the `else`, and the reason is the other reading of the same test: PyFiji has
   a `File ▸ Close` row that runs, so routing the title-bar X through it is what keeps one

@@ -1252,7 +1252,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `ij.macro.Interpreter` keeps its other eight. That is the first time in this ledger
     # that a label has left the single largest entry in the queue without the entry even
     # changing rank: the name was ranked second with nine and is ranked second with eight.
-    assert len(live) == 46
+    # **46 -> 45 with [#580](https://github.com/aseeber/PyFiji/issues/580)**: one label ran
+    # and one name retired, a **one-and-one** — and the entry that went is the shortest-lived
+    # this ledger has recorded. `ij.gui.ImageWindow's replacing constructor` arrived at #501
+    # with one label and left at #580 with the same one, so its whole life is the gap between
+    # a sibling mechanism landing and the row it did not free being noticed. Every other
+    # one-and-one above retired a name that had gated two or more labels at some point; this
+    # one never gated anything but the row it was coined for.
+    assert len(live) == 45
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1420,7 +1427,16 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # one above went out because the mechanism arrived; `ij.gui.ProfilePlot` went out because
     # both of its labels stopped needing the half of it that arrived. A re-filing can be
     # transitive (above) and a retirement can be partial (here), and the count sees neither.
-    assert len(declared) == 25
+    #
+    # **25 -> 24 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, and this
+    # retirement is the entry above's **opposite**: `ij.gui.ImageWindow's replacing
+    # constructor` went out because it was paid in full — `ImageWindow.java:107-131` is
+    # transcribed, bar two statements this port has no caller for. What is new is the
+    # *duration*: the entry arrived at #501, gated exactly one label, and left at #580.
+    # A vocabulary count cannot see how long a name stood any more than it can see a
+    # label's second move or a retirement's partiality, and the three readings together are
+    # the whole of what this number is blind to.
+    assert len(declared) == 24
 
 
 # ===========================================================================
@@ -1788,7 +1804,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **where they are reached**. Route a band through one helper and four hundred absences
     # cost one. **`REFUSING_DEFS` measures the spelling and not the debt**, and the only
     # thing that makes it a ratchet is that the spelling is stable between landings.
-    assert port_barrier.REFUSING_DEFS == 312
+    # **312 -> 311 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, and the net
+    # of one hides a cancellation worth the line: two raises left (the row, and the replacing
+    # arm inside `convert_hs_to_stack`) and one arrived
+    # (`HyperStackConverter.reorder_virtual_stack`). So a landing that paid a mechanism and
+    # transcribed eighty lines of a class shows here as a **single site**, and
+    # `WHOLE_BODY_REFUSALS` holds at 85 exactly because the refusal that left and the one
+    # that arrived are both whole-body.
+    assert port_barrier.REFUSING_DEFS == 311
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2158,7 +2181,15 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # `ij1/profiler.py`, whose `doOptions` half still names four absences. So the sweep's
     # corpus did not have to move for the pin to: a row joins this blind spot the moment its
     # *own* module stops refusing, wherever the work that freed it was done.
-    assert silent_arms.ROW_EXPOSURE == 194
+    # **194 -> 195 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, one row and a
+    # *fifth* consecutive rise of one. `ij1/hyper_stack_converter.py` stopped declaring
+    # `MENU_GAPS` at all, so **both** of its rows are exposed and the pin rises by one only
+    # because `Hyperstack to Stack` has been in this set since #317. The corpus is **flat**
+    # at 542 over 174 by cancellation — two entries built, two named in their place, two
+    # sentences re-pointed off an expired reason — which is the sharpest reading this pair
+    # has had: a landing that built two absences, named two more and corrected two sentences
+    # that had been wrong since #317 moved the corpus by exactly zero.
+    assert silent_arms.ROW_EXPOSURE == 195
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

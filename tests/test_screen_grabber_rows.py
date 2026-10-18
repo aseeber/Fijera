@@ -898,7 +898,14 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # the wall **down the same class's own file** rather than onto somebody else's: what
     # stops `Plot XY Profile` is `StackPlotter.run:77`, one statement past the loop its old
     # sentence named. Still none of them this row's, for the seventeenth time.
-    assert len(cs.MECHANISM_NAMES) == 25
+    # **24 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, the twelfth entry and
+    # a **one-and-one** with the smallest possible denominator: `ij.gui.ImageWindow's
+    # replacing constructor` had exactly one label from the day it was coined (#501) to the
+    # day it was paid. The little table gains a `one-of-one` that is unlike the three already
+    # in it -- those were names that had gated more labels earlier and were down to their
+    # last; this one never gated anything else. Still none of them this row's, for the
+    # eighteenth time.
+    assert len(cs.MECHANISM_NAMES) == 24
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

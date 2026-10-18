@@ -32,6 +32,16 @@ from pyfiji.ui.fonts import ij_font
 
 
 class ImageWindow(QWidget):
+    #: `ImageWindow.java:114` — *"layout now unless components will be added later"*.
+    #: ij1 writes it as a type test inside the base class,
+    #: `!(this instanceof StackWindow || this instanceof PlotWindow)`, and this port
+    #: writes it as a class attribute for `window_manager.is_frame`'s stated reason: a
+    #: class attribute is read without importing the subclass, where `isinstance` here
+    #: would make `ui/image_window` import `ui/stack_window`, which imports this one.
+    #: Only the **replacing** arm reads it — the fresh-window arm lays out in `__init__`
+    #: and in `StackWindow.__init__` respectively, whichever class was built.
+    LAYS_OUT_WHEN_REPLACING = True
+
     def __init__(self, app, imp):
         super().__init__()
         self.app = app
@@ -317,6 +327,104 @@ class ImageWindow(QWidget):
         self.set_bounds(x, y, w, h)                       # :728
         self.canvas.state.fit_to_window()                 # :729
         self.pack()                                       # :730
+
+    # -- ImageWindow's replacing constructor, ImageWindow.java:107-131 (#580) ---
+    def replace_previous_window(self, previous, open_as_hyperstack, show=None):
+        """`ImageWindow.java:107-131` — the arm a second window built over an image that
+        already has one takes, and the one thing about it that is **not** a line of that
+        file is that it is a method rather than the tail of a constructor.
+
+        `ui/main_window.open_image` is this port's body of `ImageWindow(ImagePlus,
+        ImageCanvas)` — its own comment has said so since #38 — so the two reads `:84` and
+        `:92` make *before* the registration at `:104-105` are made there, and this is
+        everything below it. Called with the window already registered, exactly as ij1
+        reaches `:107` with `WindowManager.addWindow(this)` and `imp.setWindow(this)`
+        already done.
+
+        **`:108-111` is a fork this port can only take one side of.** `newCanvas` is
+        `ic==null` at `:87`, and no caller in this tree passes a canvas: ij1's four
+        `new ImageWindow(imp, imp.getCanvas())` lines are `ij.plugin.Converter`'s
+        (`:62`, `:65`, `:68`, `:71`), named absent in `ij1/converter.py` since #353. So
+        `newCanvas` is **true for every window this port can build**, `:109`'s
+        `setLocationAndSize(false)` is what `__init__` has already done through
+        `image_window.initial_mag` and `_place`, and `:111`'s `ic.update(previousWindow
+        .getCanvas())` — the arm that inherits the outgoing window's magnification and
+        source rectangle — has no door. Twenty-five statements with no caller for one of
+        them is twenty-three paid and two named; `tests/test_hyperstack_rows.py` asserts
+        the absence from the Converter end so that the day a canvas is passed, the arm is
+        missing loudly.
+
+        Four behaviours, in ij1's order:
+
+        * **The location is the outgoing window's** (`:112-113`), so the replacement
+          lands where the user put the thing it replaces rather than wherever
+          `setLocationAndSize` would have put a new window.
+        * **Pack and show before registering the close** (`:114-119`), and only for a
+          class that has nothing left to add. `LAYS_OUT_WHEN_REPLACING` is `:114`'s type
+          test; `StackWindow` sets it false and lays out in its own constructor
+          (`StackWindow.java:33,39`), which is why the band is not laid out twice.
+          `:116-117`'s `imp.setDeactivated()` is `waitTillActivated`'s half of the macro
+          protocol and has no counterpart — `ImagePlus.show` names the same absence.
+        * **The title is rewritten** when the canvas has a magnification (`:120-121`),
+          which is `ImagePlus.setTitle`'s route to the new window's own title bar: the
+          title string does not change, the window showing it does.
+        * **`changes` is saved and restored around the close** (`:122-126`), so the
+          window being destroyed provably cannot prompt. `ImageWindow.close` reaches
+          `image_window.prompts_before_closing` on the way out, and an image a filter has
+          modified would otherwise put a *"Save changes?"* dialog on screen in the middle
+          of a conversion. **The lock is the other half of the same guard and it is not
+          decoration**: `close()` ends in `imp.flush()`, which returns on its first line
+          for a locked image (`ImagePlus.java:2488`) — so without `:122`'s
+          `lockSilently()` the flush would null `imp.win`, which now points at *this*
+          window, and the image would come out of its own replacement with no window at
+          all. `ImagePlus.hide`'s docstring is the same pair read from the other side.
+
+        **What `previous.close()` costs this port that it does not cost ij1**, and it is
+        the one divergence here worth stating. ij1's `:451` is
+        `WindowManager.removeWindow(this)`, which removes **the outgoing window** from an
+        `imageList` that already holds the incoming one, so the image never leaves the
+        list; `WindowManager` here keys on images (its own docstring says so), so
+        `remove_image` takes the image out and `:131`'s `setCurrentWindow` puts it back —
+        at the **end** of the list rather than at its old index. An image that was not
+        already last therefore moves in `WindowManager.get_image_titles()`. It is
+        invisible on this row's committed cell, where `s.tif` is last on both specimens,
+        and `tests/test_hyperstack_rows.py` asserts it rather than leaving it to be
+        rediscovered.
+
+        `:129`'s `if (this.imp!=null)` is transcribed rather than reduced: `close()` nulls
+        the *outgoing* window's `imp` and not this one's, so the guard is true here for
+        every input this port can construct — but it is the guard ij1 put in front of the
+        one statement that reads the field after a close, and a reader who found it gone
+        would have to re-derive why.
+
+        Returns whether it showed the window, so `open_image` does not show it twice.
+        """
+        from pyfiji.ij1.window_manager import WindowManager
+
+        # `:108-109` — `newCanvas` is always true here; see the docstring. The fit is
+        # `__init__`'s, so what is left of `setLocationAndSize(false)` is the location,
+        # which the next statement overwrites anyway.
+        self.set_location(*previous.bounds()[:2])              # :112-113
+        shown = False
+        if self.LAYS_OUT_WHEN_REPLACING:                       # :114
+            self.pack()                                        # :115
+            if show is not None:
+                show(self)                                     # :118
+                shown = True
+        imp = self.imp
+        if self.canvas.state.magnification != 0.0:             # :120
+            imp.set_title(imp.title)                           # :121
+        unlocked = imp.lock_silently()                         # :122
+        changes = imp.changes                                  # :123
+        imp.changes = False                                    # :124
+        previous.close()                                       # :125
+        imp.changes = changes                                  # :126
+        if unlocked:                                           # :127
+            imp.unlock()                                       # :128
+        if self.imp is not None:                               # :129
+            self.imp.open_as_hyperstack = open_as_hyperstack   # :130
+        WindowManager.set_current_image(self.imp)              # :131
+        return shown
 
     # -- ij.gui.ImageWindow.close, ImageWindow.java:415-466 (#501) ----------
     def close(self):

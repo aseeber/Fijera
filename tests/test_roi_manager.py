@@ -210,7 +210,14 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # trace this vocabulary losing every way a *window* can be missing while these two
     # memberships held; this one takes a drawing class out, and takes it out **half built**.
     # Nine landings, nine arrangements, one unmoved claim.
-    assert len(names) == 25
+    # **24 since [#580](https://github.com/aseeber/PyFiji/issues/580)** retired
+    # `ij.gui.ImageWindow's replacing constructor` -- a **tenth** consecutive landing, and
+    # the tenth is a *window* after all, which makes it the closest this ledger has come to
+    # the thing these two memberships wait on. `ij.plugin.frame.RoiManager` and
+    # `ij.plugin.frame.SyncWindows` both stop at a `PlugInFrame` constructor; what landed
+    # here is an `ImageWindow` constructor, two unrelated `Frame` subclasses apart, and it
+    # moved them by nothing. Ten landings, ten arrangements, one unmoved claim.
+    assert len(names) == 24
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

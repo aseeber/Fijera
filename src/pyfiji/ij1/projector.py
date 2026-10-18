@@ -118,19 +118,36 @@ RUN_THREE_ABSENT = ("the three-argument IJ.run(ImagePlus, String, String) (IJ.ja
 #: `doHyperstackProjections:220` — `HyperStackConverter.toHyperStack(buildImp, c, z, t,
 #: "xyztc", "composite")`.
 #:
-#: `hyper_stack_converter` names this method as one it does not hold and says why: *"It ends
-#: at the same `CompositeImage` wrap the row does and it reads `imp.getLuts()` — an
-#: `ImagePlus` accessor no file of this tree holds."* Nothing has changed that, and this is
-#: the first caller in the tree to reach for it.
+#: ~~*"`hyper_stack_converter` names this method as one it does not hold and says why: 'It
+#: ends at the same `CompositeImage` wrap the row does and it reads `imp.getLuts()` — an
+#: `ImagePlus` accessor no file of this tree holds.' Nothing has changed that, and this is
+#: the first caller in the tree to reach for it."*~~ — **two of those three sentences were
+#: wrong, and [#580](https://github.com/aseeber/PyFiji/issues/580) is where both fell out.**
+#:
+#: `ImagePlus.get_luts` arrived with that ticket, so the accessor is here. And *the first
+#: caller in the tree* was **the first caller in the tree**: `Projector.java:220` is also
+#: ij1's **only** caller outside `Recorder.recordCall`'s script, which is the opposite of
+#: what `hyper_stack_converter`'s bullet claimed when this note quoted it (*"nothing in ij1
+#: calls it either"*). A refusal that cites another module's explanation inherits that
+#: explanation's defects, and nothing here grades an explanation — `claim_audit` reads which
+#: class a sentence names.
+#:
+#: What is absent now is the method's own **body**: `:56-97`, the order-string lookup at
+#: `:65-73`, the two `IllegalArgumentException` guards, and the assembly of parts #580 built
+#: — `setDimensions`, `shuffle`, the `CompositeImage` wrap, `getLuts`/`setLuts`, the overlay
+#: and the flag. This row is the only reader of it in the tree, which is why the method waits
+#: on this row rather than the other way round.
 #:
 #: **Guarded by `:219`'s `imp.getNChannels()>1`**, so a single-channel hyperstack projects
 #: end to end and a two-channel one stops here. The reference drives both.
 TO_HYPERSTACK_ABSENT = ("ij.plugin.HyperStackConverter.toHyperStack, which "
                         "Projector.doHyperstackProjections:220 calls to relabel the "
-                        "concatenated per-channel projections as a composite hyperstack -- "
-                        "hyper_stack_converter leaves that public static out because it "
-                        "reads ImagePlus.getLuts (HyperStackConverter.java:87), an accessor "
-                        "no file of this tree holds")
+                        "concatenated per-channel projections as a composite hyperstack. "
+                        "hyper_stack_converter leaves that public static out because this "
+                        "row is its only reader in the tree: #580 built every part of its "
+                        "body -- setDimensions, shuffle, the CompositeImage wrap and "
+                        "ImagePlus.getLuts (HyperStackConverter.java:87) -- so what is "
+                        "missing is the twenty-five statements of :56-97 that assemble them")
 
 #: `showProgress:836-839` and the four `IJ.showProgress`/`IJ.showStatus` calls that reach it
 #: — **a divergence and not an absence**, which is why it is a sentence here rather than a

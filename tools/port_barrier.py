@@ -3082,8 +3082,44 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:
 #: `WHOLE_BODY_REFUSALS` is **flat at 85**, and that is the sharpest version of the same
 #: point: not one of the eleven modules contains a `def` that is nothing but an address.
+#:
+#: **[#580](https://github.com/aseeber/PyFiji/issues/580) moves `REFUSING_DEFS` by -1 and
+#: nothing else**: 312 -> 311 with `MODULES` flat at 295 and `WHOLE_BODY_REFUSALS` flat at
+#: 85. Two raises go (`HyperStackConverter.convert_stack_to_hs`, which was the row, and the
+#: replacing arm inside `convert_hs_to_stack`) and one arrives
+#: (`HyperStackConverter.reorder_virtual_stack`), so a landing that paid a mechanism and
+#: built eighty lines of a class shows here as a single site.
+#:
+#: `WHOLE_BODY_REFUSALS` holding is the arithmetic rather than a coincidence: the refusal
+#: that left was a whole-body one and the refusal that arrived is a whole-body one, so the
+#: pair cancels exactly. Read against #570's entry three paragraphs up — *a class that lands
+#: with its unbuilt arms named costs more raise sites than the single door it replaced* —
+#: this is the same shape at its smallest: one arm of the class landed unbuilt and named,
+#: and it cost precisely the one site the door it replaced had cost.
+#:
+#: **THE BARRIER CENSUS IS 849/1016/4 -> 850/1018/4, THREE ARRIVED, NONE LEFT, NONE
+#: FLIPPED** — derived the usual way against a checkout of `origin/main` materialised
+#: outside the repo. The three are `HyperStackConverter.shuffle`,
+#: `HyperStackConverter.reorder_virtual_stack` and `ImagePlus.get_luts`, and no flip at all
+#: is what #577's entry predicts: the names this landing defines under are not in anybody
+#: else's `by-name` pool.
+#:
+#: **And the method that actually paid the mechanism is not in this census at all.**
+#: `ImageWindow.replace_previous_window` is `ImageWindow.java:107-131`, it is the whole of
+#: what `Stack to Hyperstack...` was waiting on, and it appears in neither the before nor
+#: the after population — because `claim_audit.transcribed_classes()["ij.gui.ImageWindow"]`
+#: is **`None`**. That class has two implementations in this port (#295's protocol:
+#: `ij1/image_window.py` and `ui/image_window.py`) and `transcribed_classes` credits one ij1
+#: class to at most one module, so it credits this one to neither.
+#:
+#: That is worth more than the three arrivals. The census's population is *what
+#: `claim_audit` credits*, so a mechanism built in `ui/` is invisible here by construction,
+#: and a reader taking `850` as a measure of how much of ij1 is finished is reading a number
+#: that cannot see the window classes at all. It is the same blindness `REFUSING_DEFS`
+#: already records for `_refuse(key)` — the pin measures a spelling — one layer out: this
+#: one measures a *crediting*.
 MODULES = 295               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 312         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 311         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

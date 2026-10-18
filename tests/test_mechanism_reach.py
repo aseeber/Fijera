@@ -1000,14 +1000,23 @@ def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree,
     [#482](https://github.com/aseeber/PyFiji/issues/482) retired the name**, then
     `ij.io.ImageWriter` until [#494](https://github.com/aseeber/PyFiji/issues/494) built it,
     then `ij.gui.ImageWindow.close` until
-    [#501](https://github.com/aseeber/PyFiji/issues/501) built *that*.
-    `ij.gui.ImageWindow's replacing constructor` replaces it and meets the same three
-    conditions: a row stops at it, its `SITES` node is inside its own class rather than a
-    substitute, and the sealed walk still rules it out for most of the 424 — which is all this
-    plant needs. It is deliberately **not** `SEALED_KEEPS`' mechanism, so that this clause can
-    fire alone.
+    [#501](https://github.com/aseeber/PyFiji/issues/501) built *that*, then
+    `ij.gui.ImageWindow's replacing constructor` until
+    [#580](https://github.com/aseeber/PyFiji/issues/580) built that in turn.
+    `TiffDecoder.getTiffInfo` is the fifth and meets the same three conditions: a row stops
+    at it (`File ▸ Import ▸ TIFF Virtual Stack...`), its `SITES` node is inside its own class
+    rather than a substitute, and the sealed walk still rules it out for most of the 424 —
+    which is all this plant needs. It is deliberately **not** `SEALED_KEEPS`' mechanism, so
+    that this clause can fire alone.
+
+    **Four replacements in five tickets is this line's own finding**, and it is the inverse
+    of `SEALED_KEEPS`' note two paragraphs down: that pin needs a host with a property
+    (*a witness long enough to have a middle*) and lost four hosts to that requirement; this
+    one needs only a mechanism that exists, and has lost four hosts to the mechanisms being
+    **paid**. A plant keyed on a name the queue still holds is a plant that expires every
+    time the queue works.
     """
-    mechanism = "ij.gui.ImageWindow" + "'s replacing constructor"
+    mechanism = "TiffDecoder." + "getTiffInfo"
     ruled_out = next(r["label"] for r in mr.rows()
                      if r["klass"] in tree.paths
                      and tree.witness(r["klass"], r["arg"], mechanism,
