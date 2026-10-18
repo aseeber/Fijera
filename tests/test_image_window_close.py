@@ -509,16 +509,23 @@ def test_close_all_empties_the_list_without_asking(staged):
 # 4. The queue, after
 # ===========================================================================
 
-def test_the_mechanism_is_gone_from_the_vocabulary_and_one_label_moved_to_a_new_name():
-    """`command_survey.MECHANISM_NAMES` and the live refusal tables, in both directions."""
+def test_the_mechanism_is_gone_from_the_vocabulary_and_so_is_the_one_it_was_refiled_under():
+    """`command_survey.MECHANISM_NAMES` and the live refusal tables, in both directions.
+
+    ~~*"one label moved to a new name"*~~ — it did, and
+    [#580](https://github.com/aseeber/PyFiji/issues/580) built that name too, so this test
+    now asserts **two** retirements. The pair is worth keeping together: #501 paid
+    `ij.gui.ImageWindow.close` and freed three of its four labels, the fourth became an
+    entry of its own, and that entry lived one ticket. It is the shortest-lived member
+    `MECHANISM_NAMES` has had, and this file is where the first half of its life is
+    recorded.
+    """
     declared = {name for name, _pattern in cs.MECHANISM_NAMES}
     assert "ij.gui.ImageWindow.close" not in declared
-    assert "ij.gui.ImageWindow's replacing constructor" in declared
+    assert "ij.gui.ImageWindow's replacing constructor" not in declared
     refusals = cs.live_refusals()
-    for label in LANDED:
+    for label in list(LANDED) + [REFILED]:
         assert label not in refusals
-    assert cs.mechanism_named(refusals[REFILED]) == \
-        "ij.gui.ImageWindow's replacing constructor"
 
 
 def test_the_three_rows_are_registered_and_declared_built():
@@ -532,19 +539,28 @@ def test_the_three_rows_are_registered_and_declared_built():
     assert "Close All" not in commands.MENU_GAPS
 
 
-def test_the_sentence_that_still_refuses_names_the_constructor_and_not_the_close():
-    said = cs.live_refusals()[REFILED]
-    assert "replacing constructor" in said
-    assert "ImageWindow.java:107-131" in said
-    assert "ImageWindow.close" not in said, \
-        "naming a built method would be a wait on something that exists"
+def test_the_sentence_that_once_refused_is_deleted_and_not_merely_unused():
+    """~~*"names the constructor and not the close"*~~ — there is no sentence left to name
+    anything, and the assertion that replaces it is the stricter one.
 
-
-def test_the_class_door_and_the_row_door_still_say_the_same_words():
-    """`hyper_stack_converter`'s one constant answers both, which is the invariant #317 set
-    and this ticket's re-filing had to preserve."""
+    `hyper_stack_converter.WINDOW_REPLACEMENT_ABSENT` was the one constant serving both this
+    row's door and `convertHSToStack`'s arm — the invariant #317 set and #501's re-filing
+    preserved — and #580 **deleted** it rather than leaving it struck through. A refusal
+    constant is read by `executer` and by three sweeps, and a kept-but-unused one stays in
+    `claim_audit`'s residue naming a mechanism nothing waits on, which is
+    `ij1/image_info.py`'s rule stated from the other side.
+    """
     from pyfiji.ij1 import hyper_stack_converter as hsc
 
-    assert executer.MECHANISM_GAPS[REFILED] == hsc.WINDOW_REPLACEMENT_ABSENT
-    with pytest.raises(NotTranscribed, match=r"replacing constructor"):
-        hsc.HyperStackConverter().convert_stack_to_hs(None)
+    assert REFILED not in executer.MECHANISM_GAPS
+    assert not hasattr(hsc, "WINDOW_REPLACEMENT_ABSENT")
+    assert not hasattr(hsc, "MENU_GAPS")
+    assert hsc.MENU_ROWS[REFILED] == "stacktohs"
+    # And the statement it stood in front of is the one that pays it: `:107-131` is a
+    # method on both window classes now, and `ij1/` reaches it through the constructor
+    # seam rather than through `show()`.
+    from pyfiji.ui.image_window import ImageWindow
+
+    assert callable(ImageWindow.replace_previous_window)
+    assert "ImageWindow.java:107-131" in (
+        ImageWindow.replace_previous_window.__doc__ or "")

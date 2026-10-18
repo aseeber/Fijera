@@ -1328,20 +1328,30 @@ MECHANISM_NAMES = (
     # code reaches, and a row's own plugin class is not one.** `NeedsMechanism`'s rule against
     # naming the class the reader can see is here has a second reading in it, one level down.
     #
-    # `ij.gui.ImageWindow`'s **replacing constructor** is the other half of the same class and
-    # deliberately not the same entry: `close()` takes a window off the screen and `:107-131`
-    # builds a second one over a live `ImagePlus` and then closes the first, inheriting the
-    # canvas (`:111`) or re-fitting it (`:109`), the location (`:112-113`), and saving and
-    # restoring `changes` around the close (`:122-126`) so the window it destroys cannot
-    # prompt. Both PyFiji window classes construct over an image that has none.
+    # ~~`ij.gui.ImageWindow's replacing constructor`~~ was the other half of the same class
+    # and deliberately not the same entry, from #501 until
+    # [#580](https://github.com/aseeber/PyFiji/issues/580) built it:
+    # `close()` takes a window off the screen and `:107-131` builds a second one over a live
+    # `ImagePlus` and then closes the first, inheriting the canvas (`:111`) or re-fitting it
+    # (`:109`), the location (`:112-113`), and saving and restoring `changes` around the close
+    # (`:122-126`) so the window it destroys cannot prompt.
+    # `ui/image_window.ImageWindow.replace_previous_window` is that arm.
     #
-    # It is named for the constructor and not for `ij.gui.StackWindow`, which is the class
+    # **It is the shortest-lived entry this table has had** — one label, and the two tickets
+    # either side of it are the mechanism landing and the row it did not free being noticed.
+    # That is worth keeping, because the pair is the clearest case of this table's own rule
+    # (#148): #317 priced the row at `ij.gui.ImageWindow.close` and was wrong by twenty-four
+    # statements, #501 built the close and freed three of the four labels under it, and the
+    # fourth became an entry of its own *because* a name that is not quite a row's own hides
+    # it. The entry existed to make one row visible for one ticket, and then the row ran.
+    #
+    # It was named for the constructor and not for `ij.gui.StackWindow`, which is the class
     # `HyperStackConverter.java:229` writes: `new StackWindow(imp2)` is two lines of
-    # `StackWindow.java` and `ui/stack_window.py` is those two lines. What the row waits on is
-    # inside the superclass constructor it delegates to, and pricing `StackWindow` at this row
-    # would name a file that is finished.
-    ("ij.gui.ImageWindow's replacing constructor",
-     r"ImageWindow'?s? replacing constructor|ImageWindow\.java:107-131"),
+    # `StackWindow.java` and `ui/stack_window.py` is those two lines. What the row waited on
+    # was inside the superclass constructor it delegates to, and pricing `StackWindow` at
+    # that row would have named a file that was finished — a reading the landing confirmed,
+    # since `ui/stack_window.py` gained exactly one class attribute for it (`:114`'s type
+    # test) and nothing else.
     # ~~`ij.io.FileOpener`~~ was here from #305 until
     # [#510](https://github.com/aseeber/PyFiji/issues/510) built it, and it is the **fourth**
     # entry retired for being paid in full — after `ij.io.SaveDialog`, `IJ.getDirectory's
