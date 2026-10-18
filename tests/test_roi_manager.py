@@ -222,7 +222,14 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # transport could not have moved a `PlugInFrame` row under any reading, which is what
     # makes it the cleanest of the eleven: the other ten each had *some* surface by which a
     # reader could have expected a window row to care.
-    assert len(names) == 23
+    # **22 since [#587](https://github.com/aseeber/PyFiji/issues/587)** retired
+    # `ij.gui.Plot` -- a **twelfth**, and the twelfth is the second drawing class to go and
+    # the first to go **whole**. #570 took `ij.gui.ProfilePlot` out half built; this one
+    # takes `ij.gui.Plot` out with every label it ever held running. Nothing about a plot's
+    # markers could move a `PlugInFrame` row either, so the claim survives a departure of
+    # each kind the ledger above distinguishes: a widget, a window, a transport, a class
+    # paid in half and a class paid in full.
+    assert len(names) == 22
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

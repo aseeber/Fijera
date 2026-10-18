@@ -1324,7 +1324,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # rows want the same, and the two cases pay out in opposite directions: the first
     # landing frees one row where a reader expected two, the second frees two where the
     # ticket budgeted for one.
-    assert len(live) == 41
+    #
+    # **41 -> 40 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, which paid the
+    # second of those two labels and retired the entry. And the estimate in the paragraph
+    # directly above was itself wrong by an order of magnitude: `drawShape` and `fillShape`
+    # are ~230 statements *together*, and a `CONNECTED_CIRCLES` marker of size 5 reaches
+    # four `drawLine` calls and a 3x3 block of `drawDot` — about **fifteen**. So the
+    # paragraph is right that a queue cannot show size, and is its own best example: it
+    # reached for the two methods' line count because that was the only number available.
+    assert len(live) == 40
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1509,7 +1517,18 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # one mechanism name and `test_the_patterns_are_disjoint_over_every_live_refusal`
     # enforces it. So a count of declared names is a count of **first** absences, and the
     # rule that keeps it readable is the rule that makes it a lower bound.
-    assert len(declared) == 23
+    #
+    # **23 -> 22 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, a **fifth**
+    # reading: `ij.gui.Plot` was paid in full, *was* the whole debt its labels named, and
+    # the entry still told a reader nothing about what paying it cost. Its three labels
+    # left at #570, #579 and #587 for 1,565 lines, **four** statements and about
+    # **fifteen** — three prices two orders of magnitude apart under one unchanged name.
+    #
+    # So the four readings above are each about what a *count* cannot see, and this one is
+    # about what an **entry** cannot: a `MECHANISM_NAMES` row records which class a label
+    # waits on and has no field for how much of it, so a price formed from one is the
+    # class's own size and is an upper bound with no relation to the answer.
+    assert len(declared) == 22
 
 
 # ===========================================================================

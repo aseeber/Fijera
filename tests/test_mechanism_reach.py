@@ -833,10 +833,20 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # thirteen. Those two moved the leader by a *subtraction*; this moves it by a
     # re-seeding, and the three together say the leader is a property of neither the port
     # nor the walk but of how finely each name is sited.
-    assert "  14   ij.gui.Plot" in text, "re-seeded on setStyle at #579"
-    assert "   8   ij.gui.Plot" not in text, "the constructor seed is gone"
-    assert "Plot." + "setStyle" in text
-    assert "Functions.doPlot" in text
+    # **And [#587](https://github.com/aseeber/PyFiji/issues/587) took the line out
+    # altogether**, one ticket after the re-seeding put it at fourteen: `Plot.setStyle` is
+    # built, `Plot Z-axis Profile` runs, and `ij.gui.Plot` leaves the vocabulary. So the
+    # six-hop improvement the paragraph above measures lasted exactly one landing.
+    #
+    # Which is the sharpest statement this report has about what it is reporting. A seed
+    # made more precise buys a longer, more honest citation; a mechanism about to be paid
+    # takes the whole line away. The two are not in tension — a stale seed on a **paid**
+    # method would have gone on reporting eight hops to an absence that is not there — but
+    # the ordering is worth writing down: precision is cheapest to add to an entry nobody
+    # is about to pay, and worth least there.
+    assert "ij.gui.Plot" not in text, "the whole entry retired at #587"
+    assert "Plot." + "setStyle" not in text
+    assert "Functions.doPlot" not in text
     # **And [#553](https://github.com/aseeber/PyFiji/issues/553) took one of the two
     # fourteen-hop lines out** by building `addPanel`, leaving the other at fourteen. So the
     # far end has now survived a subtraction that removed a line **at the far end itself**,
@@ -868,7 +878,13 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # interpreter rather than through the row's own chain. The two thirteens are untouched,
     # so this is the first time the far end has moved with every line below it standing
     # still.
-    assert "  14   ij.gui.Plot" in text, "the far end again, and by a re-seeding"
+    #
+    # **And [#587](https://github.com/aseeber/PyFiji/issues/587) takes it away again**, so
+    # the far end is back at thirteen and the two entries tied there are the same two #562
+    # left — untouched through a fourteen arriving and a fourteen leaving. The leader is a
+    # property of the vocabulary's shape, which is what the paragraph two up claimed and
+    # could not show while the only evidence was a subtraction at a tie.
+    assert "  14   " not in text, "#587 retired the one fourteen-hop entry"
     assert "GenericDialog." + "addTextAreas" not in text, "retired at #562"
     assert "GenericDialog." + "addPanel" not in text, "retired at #553"
     assert "GenericDialog.addCheckboxGroup" not in text

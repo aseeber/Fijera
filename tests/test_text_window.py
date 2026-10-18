@@ -1555,7 +1555,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # Read beside the #578 entry above, which flipped forty-three on the same class, the
     # pair is the argument's own control: the macro *language* flipped 43 because its verbs
     # were ordinary, and the macro *library* flipped 2 because `get_array` is not.
-    assert census["refuses"] == 1082, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1082 -> 1086 with [#587](https://github.com/aseeber/PyFiji/issues/587)**: eight
+    # methods arrive, **none leaves and none flips**, and four of the eight read `refuses`.
+    # Measured in a `git worktree add --detach` of `origin/main`, so the deltas are a
+    # difference of two runs and not of two readings.
+    #
+    # **The two that paid the mechanism are among the four**, which is the entry above
+    # happening twice on one class. `Plot.set_style` and `Plot.set_plot_object_style` are
+    # what `Image > Stacks > Plot Z-axis Profile` waited on for three tickets; both end in
+    # `update_image`, which reaches `draw_plot_object`, which still raises for the seven
+    # marker shapes this port does not draw. So a method is filed `refuses` for being able
+    # to reach *any* refusal, and a class that lands one arm of a dispatch and names the
+    # rest files its own payment on the unfinished side every time. Two consecutive
+    # landings on `ij.gui.Plot` have now done it, which makes it the shape of a partially
+    # transcribed class rather than an accident of one method.
+    assert census["refuses"] == 1086, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1567,7 +1581,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
                                       "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
-                                      "1051 at #581, 1052 at #579 and 1082 at #586")
+                                      "1051 at #581, 1052 at #579, 1082 at #586 and 1086 at #587")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1905,7 +1919,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # decomposition: arrivals zero, blast radius two, and the net is negative on a commit
     # that made two rows run. Any reading of this column as *how much of ij1 is finished*
     # has to survive that, and it does not.
-    assert census["built"] == 857, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **857 -> 861 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, four of
+    # eight arrivals, with the other four in `refuses` and nothing flipping either way. The
+    # split is along a line worth naming: `set_color`, `set_line_width`, `draw_line` and
+    # `_plottable` only *write fields or read them*, where `set_style`,
+    # `set_plot_object_style`, `draw_shape` and `fill_shape` can all reach
+    # `plot._refuse("shapes")` — three of them directly and `set_style` through
+    # `update_image`. So on this landing the two columns partition the same class into *the
+    # setters* and *the drawing*, which is the cleanest statement either column has made of
+    # what it is counting.
+    assert census["built"] == 861, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1914,8 +1937,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "769 at #546, #547, 770 at #556, 774 at #553 "
                                     "and 780 at #555, 786 at #561, 791 at #562 "
                                     "and 795 at #564, 801 at #569, "
-                                    "797 again at #572, 824 at #570, 849 at #578, 850 at #580 "
-                                    "859 at #581 and 857 at #586")
+                                    "797 again at #572, 824 at #570, 849 at #578, 850 at #580, "
+                                    "859 at #581, 857 at #586 and 861 at #587")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2157,7 +2180,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # was sealing nothing it was not already sealing through the class's other members, and
     # could not unseal anything by leaving. Three zeroes, three causes, and the third is a
     # property of the *seed* rather than of the landing.
-    assert len(by) == 23, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **24 -> 23 with [#581](https://github.com/aseeber/PyFiji/issues/581)** and
+    # **23 -> 22 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, each one
+    # retired by landing with its one remaining label running, and the second reads `0 6`
+    # again, straight after #579's `1 1`.
+    #
+    # What makes this one worth a line is that its six deleted rows were written by the
+    # landing *before* it. #579 re-seeded `ij.gui.Plot` from `<init>` to `setStyle` because
+    # the constructor's justification had expired, moved `name` 12/410 to 13/409, and the
+    # whole of that improvement lasted one ticket. The asymmetry is the point and is not an
+    # argument against re-seeding: a stale seed on a **paid** method reports a reach for an
+    # absence that is not there, which is wrong however long it sits; a precise seed on a
+    # mechanism about to land is right until it stops being needed.
+    #
+    # And it is the first departure in this list that the tree can see what paid.
+    # `transcribes("ij.gui.Plot", "setStyle")` is true on the commit that deletes the seed,
+    # where #570's was a class nothing else named, #580's a constructor and #581's a class
+    # this port never transcribed at all -- three silences, three causes, and then one that
+    # is not silent.
+    assert len(by) == 22, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "

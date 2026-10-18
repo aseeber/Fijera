@@ -2006,6 +2006,22 @@ POPULATION_FLOOR = 412
 #: landing to need that. #581 walked into the block one, #579 into the inline one, and
 #: this entry's first draft spelled the inline one again in the clause above -- because
 #: the only natural noun for the thing this corpus counts is the thing it is called.)
+#:
+#: **[#587](https://github.com/aseeber/PyFiji/issues/587) ends the run at four, FLAT in
+#: both halves — 199 over a corpus of 546 across 175 files — and it ends it by
+#: cancellation rather than by being a different kind of landing.**
+#: `Image ▸ Stacks ▸ Plot Z-axis Profile` runs, so `ij1/z_axis_profiler.py` leaves
+#: `MECHANISM_GAPS` and would have been the fifth consecutive +1; what stops it is that the
+#: module's `NOT_TRANSCRIBED` went from two keys to **one** on the same commit, and the key
+#: that left took its block with it. One module arrives in the exposed set and one named
+#: absence leaves the corpus from the same file.
+#:
+#: The denominator cancels the same way one file over: `ij1/plot.py` gains a key
+#: (`ImageProcessor.drawOval`, the arm a marker wider than one pixel needs) and loses none,
+#: and `z_axis_profiler` loses one and gains none. So a landing that built one mechanism,
+#: named a new absence inside the class it built, and retired a queue entry moves this pair
+#: by exactly zero -- which is the entry two up read in the one direction it had not been:
+#: *the corpus does whatever the prose does*, and what the prose did here was swap.
 ROW_EXPOSURE = 199
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin

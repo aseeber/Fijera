@@ -83,12 +83,6 @@ ij.gui.HistogramWindow	method	2	420	422
 ij.gui.HistogramWindow	guarded	2	420	422
 ij.gui.HistogramWindow	partial	2	420	422
 ij.gui.HistogramWindow	sealed	2	420	422
-ij.gui.Plot	name	13	409	422
-ij.gui.Plot	class	422	0	422
-ij.gui.Plot	method	422	0	422
-ij.gui.Plot	guarded	421	1	422
-ij.gui.Plot	partial	397	25	422
-ij.gui.Plot	sealed	345	77	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422

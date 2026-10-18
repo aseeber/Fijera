@@ -972,7 +972,33 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: a constructor cannot unseal anything by leaving"*; the `<init>` here goes by being
 #: **superseded** rather than by leaving, and the one-row diff is what that distinction
 #: looks like from the digest's side.
-DIGEST = "4997d967a847714726e058ea71d6337549daacf3b05e2e64c425bff32ae42175"
+#:
+#: **[#587](https://github.com/aseeber/PyFiji/issues/587) is `0 6` again, straight after
+#: #579's `1 1`, and it is the first one where the six deleted rows were written by the
+#: landing immediately before it.** `ij.gui.Plot` leaves: 23 mechanisms to 22, no surviving
+#: entry rewritten, and the node that goes is the one #579 had just re-seeded.
+#:
+#: (No running total of `0 6`s. The three entries above each call themselves *the third
+#: consecutive* from their own vantage and they cannot all be right; nothing here derives
+#: the series, so this one says what it is and which landing it followed.)
+#:
+#: So the entry two paragraphs up gets its answer inside one ticket. #579 moved the seed
+#: from `<init>` to `setStyle` because the justification had expired, and the move was
+#: right — `name` went 12/410 to 13/409, one extra row correctly ruled out, and the witness
+#: report's citation of this class got six hops longer because the seed got more precise.
+#: The whole of that improvement lasted one landing. **That is not an argument against
+#: re-seeding**, and it is worth being explicit: a stale seed on a *paid* method reports a
+#: reach for an absence that is not there, which is a wrong reading however long it sits,
+#: where a precise seed on a mechanism about to land is a correct reading that stops being
+#: needed. The two failure modes are not symmetric and only one of them is a defect.
+#:
+#: And the departure is clean in a way the three before it were not: `setStyle` is a method
+#: `ij1/plot.py` now **defines**, so `claim_audit.transcribed_classes()["ij.gui.Plot"]` is
+#: `ij1/plot.py` and `transcribes("ij.gui.Plot", "setStyle")` is true on the commit that
+#: deletes the seed. #570's, #580's and #581's departures were each silent for a different
+#: reason — a class nothing else named, a constructor, a class never transcribed at all —
+#: and this is the first where the tree can see what paid it.
+DIGEST = "6bd750bbfd73c15e90ba1ca0f2c5d9b463c56125a2cba1095573648512518c4f"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1690,9 +1716,21 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # everywhere: seeding on them would report a mechanism reached by nearly every row that
     # touches a plot, which is `IJ.selectWindow`'s and `ResultsTable.addValue`'s warning
     # two entries up. `setStyle` has **three** call sites in the whole 1.54p tree.
-    "ij.gui.Plot": frozenset({
-        ("ij.gui.Plot", "setStyle"),                          # ZAxisProfiler.java:108
-    }),
+    #
+    # ~~`ij.gui.Plot`~~ LEFT WITH [#587](https://github.com/aseeber/PyFiji/issues/587),
+    # WHICH BUILT `setStyle` AND THE SHAPE IT SELECTS. Its site was
+    #
+    #     ("ij.gui.Plot", "setStyle"),                          # ZAxisProfiler.java:108
+    #
+    # and the entry lived **one ticket** under that seed, which is the shortest life any
+    # site set here has had. The reading it was re-seeded on was right and that is the
+    # finding worth keeping: the `<init>` seed it replaced was reachable from anything that
+    # makes a plot, and the method seed was reachable from three call sites — so the one
+    # landing this table saw under the precise seed is the one where the honest citation
+    # got **six hops longer** (#579 measured `File > Save As > Tiff...` at 8 hops rising to
+    # 14) and then the whole entry left. A seed made more precise buys a better reading for
+    # exactly as long as the mechanism survives, and precision is cheapest to add on an
+    # entry nobody is about to pay.
     # ~~`ImageStatistics.getCentroid`~~ (`Image > Overlay > Measure Overlay`, #508) was here
     # until [#518](https://github.com/aseeber/PyFiji/issues/518) **built it**. Its sites were
     #

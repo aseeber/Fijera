@@ -1,11 +1,19 @@
-"""`Image ▸ Stacks ▸ Plot Z-axis Profile` — [#409](https://github.com/aseeber/PyFiji/issues/409).
+"""`Image ▸ Stacks ▸ Plot Z-axis Profile` — [#409](https://github.com/aseeber/PyFiji/issues/409),
+landed by [#587](https://github.com/aseeber/PyFiji/issues/587).
 
-The row is answered by a **named refusal**, and the whole of this file is the case that the
-name is the right one and that the transcription under it is graded rather than asserted.
+~~The row is answered by a **named refusal**, and the whole of this file is the case that the
+name is the right one and that the transcription under it is graded rather than asserted.~~
+**The row runs**, and what this file is now is the case that it runs *correctly*: 384 cells
+of ij1 measuring itself, and `command-effects.tsv:189`'s two `img.px` digests off a running
+Fiji, reproduced.
 
-    docs/wayfinder/z-axis-profile-reference.tsv    348 cells, ij1 measuring itself under jjs
+    docs/wayfinder/z-axis-profile-reference.tsv    384 cells, ij1 measuring itself under jjs
     docs/wayfinder/z-axis-profile-env.tsv          what the run was, and that it stayed clean
     docs/wayfinder/z-axis-profile-rows.md          the findings
+
+**Twenty-six of those cells were gated when they were measured and ungated on this landing**,
+and all twenty-six agreed on the first comparison. The one still-reachable refusal is a
+*line* selection, which `:231` routes to `getLineStatistics` and `ij.gui.Line.getPixels`.
 
 `tools/z_axis_profiler_survey.py` is imported rather than re-implemented, so the suite and
 the `--compare` arm cannot drift — `tests/test_fractal_box_counter.py`'s arrangement and its
@@ -14,6 +22,8 @@ reason.
 from __future__ import annotations
 
 import csv
+import hashlib
+import math
 import pathlib
 import re
 import sys
@@ -48,9 +58,9 @@ ENV = dict(
 
 
 # --------------------------------------------------------------------- the row
-def test_the_row_answers_a_click_and_the_mechanism_is_the_plot_again():
-    """~~The ticket's finding, as the click makes it.~~ The ticket's finding **undone by
-    paying it**, which is a different and better-evidenced statement.
+def test_the_row_is_a_built_row_and_both_declarations_say_so():
+    """~~The ticket's finding, as the click makes it.~~ ~~The ticket's finding **undone by
+    paying it**~~ — **the row runs**, and the declaration is what says so to `executer`.
 
     `tests/test_zproject.py` picked this row as its `NotBuilt` specimen *because* of
     `ij.gui.Plot` — 4,440 lines, and the furthest-away class of the five rows left in this
@@ -59,31 +69,38 @@ def test_the_row_answers_a_click_and_the_mechanism_is_the_plot_again():
     `if (rt.getColumnHeading(LAST_HEADING)==null) reset()` and whose `reset` is
     `rt.setDefaultHeadings()`.
 
-    [#508](https://github.com/aseeber/PyFiji/issues/508) built that and the loop runs, so
-    the click lands on `:105` — the constructor #409 set out to find. **The detour was
-    right about the order and wrong about nothing**, and what it bought is 78 reference
-    cells that used to be gated and now agree, which is in the test below.
+    [#508](https://github.com/aseeber/PyFiji/issues/508) built that and the loop ran, so the
+    click landed on `:105` — the constructor #409 set out to find. #570 built the
+    constructor, #579 found `Plot XY Profile` wanted four more statements, and
+    [#587](https://github.com/aseeber/PyFiji/issues/587) found this row wanted the fourth
+    word of `setStyle`'s string.
 
-    Both doors say it, and they say the same sentence because `MENU_GAPS` is derived from
-    `NOT_TRANSCRIBED` rather than typed again.
+    **`MENU_GAPS` is gone rather than empty**, which is `stack_plotter.py`'s arrangement
+    from one landing earlier: a single-label module whose one label runs has nothing to
+    derive a gap table from. `executer._register_module` reads it with a `getattr` default,
+    so the absence is the declaration.
     """
-    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Plot"):
-        executer.Executer(LABEL).run()
-    assert zap.MENU_GAPS[LABEL] is zap.NOT_TRANSCRIBED["plot"]
-    assert not hasattr(zap, "MENU_ROWS"), "a row that raises on slice 1 does not run"
-    assert not hasattr(zap, "MENU_COMMAND")
+    assert zap.MENU_ROWS == {LABEL: ""}
+    assert zap.MENU_COMMAND is zap.ZAxisProfiler
+    assert not hasattr(zap, "MENU_GAPS"), "the one label runs; there is no gap to derive"
+    outcome, _detail = executer.COMMANDS[LABEL]
+    assert outcome is not executer.NeedsMechanism
 
 
-def test_the_class_door_refuses_where_the_row_door_does_and_with_the_profile_finished():
+def test_the_class_door_runs_where_the_row_door_does_and_with_the_profile_finished():
     """`getPlot()` on a real stack, driven the way `run:41-47` drives it.
 
-    ~~The refusal arrives with the *first* slice's statistics already computed~~ — it
-    arrives with **every** slice's mean computed, as of
-    [#508](https://github.com/aseeber/PyFiji/issues/508), which is the whole shape of this
-    absence now and the reason the next test can say how wide it is. Asserted as the array
-    rather than only as the raise: a port that refused one statement earlier would still
-    satisfy the `pytest.raises` and would have no profile to show for it.
+    ~~The refusal arrives with the *first* slice's statistics already computed~~ ~~it
+    arrives with **every** slice's mean computed~~ — **there is no refusal**: `get_plot`
+    returns a `Plot` whose y values are the array below and whose shape is
+    `CONNECTED_CIRCLES`, because `:106`'s `x.length<=60` is true for a seven-slice stack.
+
+    The profile is still asserted as the array rather than only through the plot: the two
+    `get_y_values` reads go through `PlotObject.y_values`, and a port that built the plot
+    off the wrong array would agree with itself.
     """
+    from pyfiji.ij1 import plot as plot_module
+
     zs._reset()
     imp = zs.image("z8", "raw", "none")
     instance = zap.ZAxisProfiler()
@@ -93,8 +110,95 @@ def test_the_class_door_refuses_where_the_row_door_does_and_with_the_profile_fin
     values = instance.get_z_axis_profile(imp, lo, hi)
     assert len(values) == imp.stack_size()
     assert values[0] == 16.5 and values[-1] == 58.5
-    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Plot"):
-        instance.get_plot()
+    plot = instance.get_plot()
+    assert list(plot.get_y_values()) == values
+    curve = plot.all_plot_objects[0]
+    assert curve.shape == plot_module.CONNECTED_CIRCLES
+    assert curve.color == zap.BLACK and curve.color2 == (128, 128, 128)
+    assert curve.line_width == 1.0
+    # `:138`'s blue line, which is the second and last object and is never drawn.
+    line = plot.all_plot_objects[-1]
+    assert line.type == plot_module.PlotObject.LINE_OBJ
+    assert line.color == zap.BLUE and np.isnan(line.x)
+    assert instance.first_time is False                            # :141
+
+
+def test_the_long_stack_arm_is_reached_computed_and_then_thrown_away():
+    """`:129-134`, the arm a stack of more than sixty slices takes — and `:135` undoes it.
+
+    No committed cell and no reference case reaches this: both ADR 0014 specimens are 17 and
+    16 slices and the oracle's eight synth specimens top out at twelve, so `:106`'s
+    `x.length<=60` is true everywhere either side has measured. It is **built** anyway —
+    everything it needs exists, `plot.get_drawing_frame()` included — because
+    [#580](https://github.com/aseeber/PyFiji/issues/580) is the ticket that paid for a
+    refusal whose reason was *nothing in this tree reaches it*, which is a fact about the
+    tree and not about the code.
+
+    What is asserted is the shape rather than the number, because the number would be this
+    port's own arithmetic read back: **on a click the arm runs and its answer does not
+    survive**, and on the second `getPlot()` of the same object — the `PlotMaker` path, where
+    `PlotWindow`'s live thread asks again — it does. Two calls, one object, and `firstTime`
+    is the only term that differs.
+    """
+    from pyfiji.ij1 import image_plus, plot as plot_module
+
+    zs._reset()
+    n, h, w = 61, 4, 5
+    planes = np.fromfunction(lambda s, y, x: (s * 7 + x * 3 + y) % 256,
+                             (n, h, w), dtype=int).astype(np.uint8)
+    imp = image_plus.ImagePlus("long.tif", planes.reshape(1, n, 1, h, w),
+                               image_plus.GRAY8)
+    instance = zap.ZAxisProfiler()
+    instance.imp = imp
+    instance.is_plot_maker = True
+    first = instance.get_plot()
+    # `:106` is false, so the curve keeps the constructor's `LINE` and no marker is drawn.
+    assert first.all_plot_objects[0].shape == plot_module.LINE
+    assert math.isnan(first.all_plot_objects[-1].x)              # :135-136
+    assert instance.first_time is False                          # :141
+    # The second call is the only caller that sees `firstTime` false, and it is the one the
+    # three statements exist for: the x is finite now, and it is **not** `pos - 1 - origin`,
+    # because `pos == 1` sends it through `:130-131`'s shift.
+    second = instance.get_plot()
+    line = second.all_plot_objects[-1]
+    assert not math.isnan(line.x)
+    assert line.x > (imp.current_slice - 1 - (-1.0)) * 1.0       # :128 before the shift
+    assert line.x - 1.0 == pytest.approx(
+        min(0.4, 61 * 0.7 / second.get_drawing_frame()[2]))      # :131
+
+
+def test_the_invisible_line_is_the_whole_of_what_makes_the_canvas_24_bit():
+    """`:135-138` — the one statement that decides this row's pixel type, both ways.
+
+    `Plot.is_colored:1898-1912` walks every object for a triple whose channels are not all
+    equal. On this plot there is exactly one: the blue of a line whose x is `NaN`, so
+    `draw_plot_object:3206` returns before drawing it. Take the colour away and the same
+    data draws on a `ByteProcessor`, which is what `Analyze ▸ Plot Profile` does
+    (`command-effects.tsv:357`, `img.bd=8`) out of the same class.
+
+    Driven rather than argued: the control sets the line's colour to black — the value every
+    other object on the plot carries — and the canvas changes type under it.
+    """
+    from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8
+
+    zs._reset()
+    imp = zs.image("z8", "raw", "none")
+    instance = zap.ZAxisProfiler()
+    instance.imp = imp
+    instance.is_plot_maker = True
+    plot = instance.get_plot()
+    assert plot.is_colored() is True
+    assert plot.get_processor().image_type == COLOR_RGB
+    zs._reset()
+    instance = zap.ZAxisProfiler()
+    instance.imp = zs.image("z8", "raw", "none")
+    instance.is_plot_maker = True
+    control = instance.get_plot()
+    control.all_plot_objects[-1].color = zap.BLACK
+    control.plot_drawn = False
+    control.ip = None
+    assert control.is_colored() is False
+    assert control.get_processor().image_type == GRAY8
 
 
 def test_the_guard_above_the_profile_is_the_stack_size_and_nothing_else():
@@ -119,7 +223,8 @@ def test_the_guard_above_the_profile_is_the_stack_size_and_nothing_else():
 
 # --------------------------------------------------------------------- the reference
 def test_every_cell_the_reference_carries_is_answered_or_gated_and_none_disagrees():
-    """`--compare`, run as a test: 348 cells, and the figures are read off the run.
+    """`--compare`, run as a test: ~~348~~ **384** cells, and the figures are read off the
+    run.
 
     The three counts below are the ticket's whole claim about coverage, and they are
     asserted in both directions — a pin that only rises is not a pin.
@@ -137,27 +242,32 @@ def test_every_cell_the_reference_carries_is_answered_or_gated_and_none_disagree
         got = answers.get(row["field"], zs.MISSING)
         assert zs.agrees(zs.unescape(row["value"]), got), (row, got)
         agreed += 1
-    assert len(REFERENCE) == 348
-    assert compared == agreed == 314
-    # ~~**Three absences on one row, in the order a click meets them.**~~ Still three, and
-    # the third is a different one: the line selection reaches `ij.gui.ProfilePlot` at
-    # `:265`, the density calibration reaches `image_statistics`' cTable guard at `:251`,
-    # and everything else now runs the loop whole and reaches `ij.gui.Plot` at `:105`.
-    # One case each for the first two, twenty-six for the third.
+    assert len(REFERENCE) == 384
+    assert compared == agreed == 376
+    # ~~**Three absences on one row, in the order a click meets them.**~~ ~~Still three~~ —
+    # **two**, as of [#587](https://github.com/aseeber/PyFiji/issues/587): a line selection
+    # reaches `ij.gui.ProfilePlot`'s line arms at `:265` and the density calibration reaches
+    # `image_statistics`' cTable guard at `:251`. One case each.
     #
     # **[#508](https://github.com/aseeber/PyFiji/issues/508) moved 78 cells from gated to
     # agreeing and left 34 gated**, which is the sharpest statement of what building
     # `ResultsTable.setDefaultHeadings` bought: the `profile` group's three `y` fields are
     # the measured means of every slice, bit for bit against ij1's `float[]`, over 26 cases
     # of calibration, selection and macro option. The fourth field of the group,
-    # `firstTime.after`, is still gated — `getPlot:141` writes it thirty-six statements
-    # below the constructor the row now stops at — so this is also the first time the gate
-    # has had to be read **per field** rather than per group (`z_axis_profiler_survey.
-    # is_gated`).
-    assert gated == {"ij.gui.Plot": 26,
-                     "ij.gui.ProfilePlot": 4,
+    # `firstTime.after`, was still gated — `getPlot:141` writes it thirty-six statements
+    # below the constructor the row then stopped at — so that was also the first time the
+    # gate had to be read **per field** rather than per group
+    # (`z_axis_profiler_survey.is_gated`).
+    #
+    # **#587 moves those 26 and adds 36 of its own**, and the 26 are the point: they were
+    # recorded by #409's drive, three tickets before anything here could answer them, and
+    # every one came out right on the first comparison. A single boolean per case — but a
+    # boolean that is true only if `get_plot` reached its last statement, which is the
+    # cheapest possible assertion that a method finished and the only one that was already
+    # in the table.
+    assert gated == {"ij.gui.ProfilePlot": 4,
                      "ij.measure.Calibration's cTable": 4}
-    assert sum(gated.values()) == 34
+    assert sum(gated.values()) == 8
 
 
 def test_the_run_that_made_the_reference_measured_ij1_and_not_this_machine():
@@ -485,39 +595,50 @@ def test_the_mechanism_sentence_names_exactly_one_declared_name():
     `ResultsTable.setDefaultHeadings` by building it and declared this one in its place —
     so the assertion below is the one that would catch a sentence that moved and a tuple
     that did not.
+
+    **And as of [#587](https://github.com/aseeber/PyFiji/issues/587) this row has no
+    sentence at all.** The test is kept and inverted: the thing it protected against was a
+    sentence matching two entries or none, and the only sentence this module still raises is
+    `line`'s, which a click reaches through `:231`'s `roi.isLine()`. That one must match
+    **zero** entries, because it is raised from a row the queue counts as *running* — a
+    sentence that matched one would put a built row back in the mechanism queue.
     """
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
     import command_survey as cs
 
-    sentence = zap.MENU_GAPS[LABEL]
+    sentence = zap.NOT_TRANSCRIBED["line"]
     matched = [name for name, pattern in cs.MECHANISM_NAMES
                if re.search(pattern, sentence)]
-    assert matched == ["ij.gui.Plot"]
+    assert matched == []
     assert "displayed ResultsTable" not in sentence
     assert "system ResultsTable" not in sentence
+    assert "ij.gui.Plot" not in [name for name, _p in cs.MECHANISM_NAMES]
 
 
-def test_the_absence_below_the_row_is_named_and_is_not_in_the_gap_table():
-    """`ij.gui.Plot` and `ij.gui.ProfilePlot`, ~~declared and deliberately not declared~~ —
-    the first is the gap table's entry now and the second is still only declared.
+def test_the_absence_below_the_row_is_named_and_there_is_no_gap_table():
+    """~~`ij.gui.Plot` and `ij.gui.ProfilePlot`, declared and deliberately not declared~~ —
+    **one key, and it is the one a click reaches only through a line selection.**
 
     A live refusal sentence must match exactly one pattern, so a row door naming two
     mechanisms is red whichever one is picked (#324 and #325 both put the second absence in
-    the module header for this reason). The keys are here so a reader finding a bare exit at
-    `:105` or `:265` does not have to guess whether the absence had been read.
+    the module header for this reason). The key is here so a reader finding a bare exit at
+    `:265` does not have to guess whether the absence had been read.
 
     **Three keys became two with [#508](https://github.com/aseeber/PyFiji/issues/508)**,
-    which built `profile`'s subject outright. The module did not gain a key for the row it
-    still cannot finish — it *reused* one it had been carrying for four tickets, which is
-    what a correctly-read second absence looks like when the first is paid.
+    which built `profile`'s subject outright; two became one with
+    [#587](https://github.com/aseeber/PyFiji/issues/587), which built `plot`'s. The whole
+    arc took four tickets and the dictionary never grew: each one paid a key and the key
+    under it was already written.
     """
-    assert set(zap.NOT_TRANSCRIBED) == {"plot", "line"}
-    assert set(zap.MENU_GAPS.values()) == {zap.NOT_TRANSCRIBED["plot"]}
-    assert "ij.gui.Plot," in zap.NOT_TRANSCRIBED["plot"]
-    assert "ij.gui.ProfilePlot" in zap.NOT_TRANSCRIBED["line"]
-    # `profiler.py` holds the two members of `ij.gui.Plot` this port has; nothing here
-    # declares a third, and `Y_AXIS_LABEL` is a constructor argument rather than a field.
+    assert set(zap.NOT_TRANSCRIBED) == {"line"}
+    assert not hasattr(zap, "MENU_GAPS")
+    assert "ij.gui.Line.getPixels" in zap.NOT_TRANSCRIBED["line"]
+    # `ij1/plot.py` holds the class now; this module declares the two `java.awt.Color`
+    # constants `:109`/`:137` name and the style string `:108` passes, and `Y_AXIS_LABEL`
+    # is a constructor argument rather than a field.
     assert zap.Y_AXIS_LABEL == "Mean"
+    assert zap.CONNECTED_STYLE == "black, gray, 1, connected"
+    assert (zap.BLACK, zap.BLUE) == ((0, 0, 0), (0, 0, 255))
     assert not hasattr(zap, "MIN_FRAMEWIDTH")
 
 
@@ -535,3 +656,169 @@ def test_the_statics_are_the_ones_the_oracle_read_off_the_class():
     zs._reset()
     assert zap.choice == zap.CHOICES[0]
     assert analyzer.get_measurements() == 19
+
+
+# =========================================================================
+# The committed cell, out of this port's arithmetic
+# =========================================================================
+
+#: `tools/command_effects.js:482-497` — the one options string every row of
+#: `command-effects.tsv` was driven with. This row reads none of it.
+HARNESS_OPTIONS = zs.HARNESS_OPTIONS
+
+EFFECTS = (pathlib.Path(__file__).resolve().parent.parent
+           / "docs" / "wayfinder" / "command-effects.tsv")
+
+
+def effects_terms(column):
+    """`command-effects.tsv:189`'s observation column, as a dict."""
+    with EFFECTS.open(encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            if row["label"] == LABEL:
+                return {k.strip(): v.strip() for k, v in
+                        (p.split("=", 1) for p in row[column].split(";") if "=" in p)}
+    raise AssertionError(f"{LABEL} is not in command-effects.tsv")
+
+
+def sha_digest(plane):
+    """`command_effects.js:685-694`'s `bytesOf` for an `[I` array — **big-endian**.
+
+    `int[]` goes through `ByteBuffer.asIntBuffer()`, which is Java's order and not this
+    machine's, and all four bytes of every pixel are hashed. That is what makes the alpha
+    byte of the canvas a term of this digest: `getBlankProcessor:2001` fills the array with
+    the literal `0xffffff` and every pixel drawn over it carries `0xff` in the top byte.
+
+    **Not** `z_axis_profiler_survey.digest`, which is the reference's MD5 over the same
+    bytes. One plot, two committed digests, and no arithmetic relates them — so each is
+    reproduced from the pixels rather than derived from the other.
+    """
+    return hashlib.sha256(
+        np.asarray(plane.pixels, dtype=">u4").tobytes()).hexdigest()[:8]
+
+
+@pytest.fixture
+def _shown():
+    """`image_plus.show_listener`, installed — and this row needs one.
+
+    `Plot.show:1660` reaches `plot_window.open_window` on every path a test drives, because
+    `ImageWindow.java:146`'s batch exemption names `HistogramWindow` and nothing else. So
+    `ImagePlus.show` raises by name without a listener; `tests/test_plot.py`'s `_clean` is
+    the same arrangement and its docstring has the finding.
+    """
+    from pyfiji.ij1 import image_plus, plot_window, profile_plot
+    from pyfiji.ij1.window_manager import WindowManager
+
+    previous = image_plus.show_listener
+    seen = []
+
+    def show(imp):
+        seen.append(imp)
+        WindowManager.add_image(imp)                          # ImageWindow.java:103
+        WindowManager.set_current_image(imp)
+        return object()
+
+    image_plus.show_listener = show
+    yield seen
+    image_plus.show_listener = previous
+    plot_window.reset()
+    profile_plot.reset()
+    WindowManager.set_temp_current_image(None)
+    for imp in list(WindowManager.images):
+        WindowManager.remove_image(imp)
+    WindowManager.set_current_image(None)
+
+
+@pytest.mark.parametrize("name,column,committed", [
+    ("a", "after_a", "09358e6e"),
+    ("b", "after_b", "108fdcd0"),
+])
+def test_the_running_fijis_own_digest_comes_back_out_of_this_port(name, column, committed,
+                                                                  _shown):
+    """**The headline.** `command-effects.tsv:189` recorded this row on a running Fiji long
+    before `ij.gui.Plot` existed here; this port computes it, both specimens, every term the
+    cell carries.
+
+    `plot_window.no_ticks = True` is a **precondition of the cell** and not a setting this
+    test chose. `Edit ▸ Options ▸ Plots...` is `command-effects.tsv:137`, fifty-two rows
+    above this one in the same JVM, and `Profiler.java:86`'s `getNextBoolean` discards its
+    checkbox's default under macro options ([#144](
+    https://github.com/aseeber/PyFiji/issues/144)) — so every macro-driven click in that
+    file after `:137` draws a plot with no tick marks. The next test is the control, and it
+    reads both digests off ij1 rather than off this port.
+
+    `img.prop=1:…` is **one** property where `Analyze ▸ Plot Profile`'s `:357` records two:
+    `Plot.set_image_plus` writes `thePlot` on both, and `Profiler.run:28`'s `"Label"` is the
+    other row's and not this one's.
+    """
+    from pyfiji.ij1 import plot as plot_module
+    from pyfiji.ij1 import plot_window
+    from pyfiji.ij1.window_manager import WindowManager
+
+    zs._reset()
+    plot_window.reset()
+    plot_window.no_ticks = True                               # Profiler.java:86, via :137
+    plot_window.interpolate = False                           # Profiler.java:96, same row
+    imp = zs.cell_specimen(name)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    executer.run_with_options(LABEL, HARNESS_OPTIONS)
+    out = _shown[-1]
+    driven = effects_terms(column)
+    assert driven["img.px"] == sha_digest(out.processor()) == committed
+    assert (out.width, out.height) == (int(driven["img.w"]),
+                                       int(driven["img.h"])) == (696, 405)
+    assert out.bit_depth() == int(driven["img.bd"]) == 24
+    assert out.title == driven["img.title"] == "s.tif-32-32"
+    assert out.get_property(plot_module.PROPERTY_KEY) is not None
+    assert int(driven["img.prop"].split(":")[0]) == 1
+    # `img.cal` is seven fields; the first two are `adjust_calibration`'s inverse scales and
+    # are the whole range arithmetic read back without looking at a pixel.
+    cal_terms = driven["img.cal"].split(",")
+    assert repr(float(out.calibration.pixel_width)) == cal_terms[0]
+    assert repr(float(out.calibration.pixel_height)) == cal_terms[1]
+    # `img.roi=none; img.ovl=none; img.thr=none; img.fi=none` — the plot carries none of the
+    # source's four, because `get_image_plus:1578` builds a new `ImagePlus` over the canvas.
+    assert out.roi is None and driven["img.roi"] == "none"
+    assert out.overlay is None and driven["img.ovl"] == "none"
+    assert out.original_file_info() is None and driven["img.fi"] == "none"
+    titles = [i.title for i in WindowManager.images]
+    assert titles == ["s.tif", "s.tif-32-32"]
+    assert driven["front"] == "s.tif-32-32"
+
+
+@pytest.mark.parametrize("name", ["a", "b"])
+def test_the_leaked_static_is_what_separates_the_cell_from_the_shipped_default(name,
+                                                                               _shown):
+    """The control for the test above, on both specimens and in both directions.
+
+    With `PlotWindow.noTicks` at its **declared** value the same specimen produces a
+    different plot — and **neither digest here is this port's**. Both come out of the
+    reference's `cell` group, four cases of ADR 0014's two specimens driven through
+    `ZAxisProfiler.run` under `Interpreter.batchMode` with the static at each of its two
+    values. So the committed cell has a running Fiji at one end and ij1 under `jjs` at the
+    other, and this port sits between them, which is the arrangement
+    `tests/test_stack_plotter.py` §9 reached for `Plot XY Profile`.
+
+    The two sides use different hashes over the same pixels — SHA-256 in
+    `command_effects.js` and MD5 in `z_axis_profiler_reference.js` — so the committed cell
+    is joined to the reference through this port's canvas and not through a shared digest.
+    """
+    from pyfiji.ij1 import plot_window
+    from pyfiji.ij1.window_manager import WindowManager
+
+    ref = {(r["specimen"], r["options"]): r["value"] for r in REFERENCE
+           if r["group"] == "cell" and r["field"] == "pixels"}
+    committed_md5 = ref[(name, "noTicks1")]
+    shipped_md5 = ref[(name, "noTicks0")]
+    assert committed_md5 != shipped_md5
+    zs._reset()
+    plot_window.reset()
+    plot_window.no_ticks = False
+    imp = zs.cell_specimen(name)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    executer.run_with_options(LABEL, HARNESS_OPTIONS)
+    out = _shown[-1]
+    assert zs.digest(out.processor().pixels) == shipped_md5
+    column = "after_a" if name == "a" else "after_b"
+    assert sha_digest(out.processor()) != effects_terms(column)["img.px"]

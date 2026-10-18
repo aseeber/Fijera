@@ -5873,7 +5873,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # answer this port must never give, and it is why the term
                                   # is `MENU_GAPS` where `montage_maker`'s above is
                                   # `MENU_ROWS`.
-                                  - len(z_axis_profiler.MENU_GAPS)
+                                  #
+                                  # **`- len(z_axis_profiler.MENU_ROWS)` as of
+                                  # [#587](https://github.com/aseeber/PyFiji/issues/587)**,
+                                  # which made the row run: the module now declares
+                                  # `MENU_ROWS` and no `MENU_GAPS` at all, so this term is
+                                  # the same `1` arrived at from the other side. Worth the
+                                  # edit rather than a `getattr` with a default, because
+                                  # the paragraph above is the record of **why** it was
+                                  # `MENU_GAPS` and that reason has been discharged rather
+                                  # than worked around: `classify_row` answers *runs* now
+                                  # and the row does run.
+                                  - len(z_axis_profiler.MENU_ROWS)
                                   # **`- len(slicer.MENU_ROWS)` as of
                                   # [#386](https://github.com/aseeber/PyFiji/issues/386)**,
                                   # one row off `NotBuilt` and onto `runs` — and the **largest
@@ -7898,6 +7909,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # is why renaming that dict is a two-site edit and the
                                # second site reads as unrelated.
                                + len(histogram.MENU_ROWS)
+                               # **`+ len(z_axis_profiler.MENU_ROWS)` as of
+                               # [#587](https://github.com/aseeber/PyFiji/issues/587)**, one
+                               # row — `Image > Stacks > Plot Z-axis Profile` — and it is
+                               # the **second** term on this list whose row is read out of
+                               # the same dict on both sides of the expression, after
+                               # `histogram`'s two terms up.
+                               #
+                               # The difference between the two is worth the line.
+                               # `histogram`'s pairing happened because `MENU_GAPS` became
+                               # `MENU_ROWS` on one commit, so a reader following the rename
+                               # finds both sites. Here the module's `MENU_GAPS` was
+                               # **deleted** rather than renamed (`stack_plotter.py`'s
+                               # arrangement: one label, and it runs), so the subtraction
+                               # four screens up had to be re-pointed at a dict that did not
+                               # exist on its own terms. A deletion is the harder of the two
+                               # to follow and this expression is where it shows.
+                               + len(z_axis_profiler.MENU_ROWS)
                                # **[#564](https://github.com/aseeber/PyFiji/issues/564) adds
                                # no term here and that is the finding this expression's
                                # grouped terms exist to produce.** `Analyze Particles...`
@@ -9766,7 +9794,21 @@ BACKLOG_GROUPS = 29
 #: anything else in the backlog. So a landing can take two rows and move no group-and-ticket
 #: pin by two, because the thing those pins key on is where a row *sits* and the thing that
 #: freed these two is what they *stop at*.
-BACKLOG_ROWS = 81
+#:
+#: **81 -> 80 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, one row, and the
+#: *ticket* pins move while `BACKLOG_GROUPS` **holds** at 29: `TICKETS` 26 -> 25 off the
+#: class half (`ij.plugin.ZAxisProfiler` backs one row and finishes) with
+#: `TICKETS_BY_SUBMENU` flat, and `Image > Stacks @ specimen-dependent` survives because
+#: `Measure Stack...` is still unbuilt under it.
+#:
+#: Which is the pair of entries above measured against each other once more, and the
+#: reading that survives both is the narrow one: a one-row class always kills a class key,
+#: and whether it also kills a submenu key is a fact about the *other* rows in that
+#: submenu and tier. #579's one-row class killed both because its submenu had nothing else
+#: left; this one kills one because `Image > Stacks` still has a row behind
+#: `IJ.setAutoThreshold`. Same shape of landing, two different answers, and neither of them
+#: is a property of the landing.
+BACKLOG_ROWS = 80
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11145,8 +11187,22 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: whole 696x405 image digest on both specimens — so `measuring` fires, the one-row class
 #: takes a class key, and the key dies with its row. Same shape of class, same count of rows,
 #: opposite halves, and the only term that differs is a column of the reference.
-TICKETS = 26
-TICKETS_BY_CLASS = 11
+#:
+#: **26 -> 25 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, class half again:
+#: 11 -> **10**, `TICKETS_BY_SUBMENU` flat at 15. `ij.plugin.ZAxisProfiler` backs one row,
+#: `command-effects.tsv:189` is a whole 696x405 image digest on both specimens so `measuring`
+#: fires, and the key dies with the row — which is the entry directly above, same clause,
+#: same shape of class, one ticket later.
+#:
+#: What the repetition is worth is the *control* the group count supplies beside it.
+#: `BACKLOG_GROUPS` moved with #579's identical landing and **holds** at 29 here, because
+#: `Image > Stacks @ specimen-dependent` still carries `Measure Stack...`. So on two
+#: consecutive one-row, specimen-dependent, single-class landings the ticket pins move
+#: identically and the group pin does not — which separates the two families cleanly: the
+#: ticket keys are a property of the **class**, and the group key is a property of the
+#: other rows in the submenu.
+TICKETS = 25
+TICKETS_BY_CLASS = 10
 TICKETS_BY_SUBMENU = 15
 
 
@@ -11692,7 +11748,37 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # entry above this one is about a class the `measures` clause lifted; this is the control
     # — a backlog row leaving without either clause having anything to say about it — and it
     # is what the thirteen *unmoved* readings of 46 were, stated once instead of counted.
-    assert TICKETS - len(span_only) == 2, "computed, because writing it down went stale twice"
+    #
+    # **2 -> 1 with [#587](https://github.com/aseeber/PyFiji/issues/587), which is the
+    # horizon three entries up written down and then reached.** `span_only` holds at **24**
+    # and `TICKETS` falls 26 -> 25: `ij.plugin.ZAxisProfiler` is a one-row measuring class
+    # keyed by class under the chosen rule and by submenu under the rival, and its submenu
+    # key `Image > Stacks @ specimen-dependent` survives it because `Measure Stack...` is
+    # still there. #571's shape exactly, on the same submenu key, sixteen tickets later.
+    #
+    # **And at one key the subtraction is finally visible as the wrong instrument.** The
+    # two rules do not differ by *one ticket*; they differ by **nine keys**, derived rather
+    # than described:
+    #
+    #     only the chosen rule raises   ('class', 'ij.plugin.CalibrationBar')
+    #                                   ('class', 'ij.plugin.Orthogonal_Views')
+    #                                   ('class', 'ij.plugin.ScreenGrabber')
+    #                                   ('class', 'ij.plugin.filter.AVI_Writer')
+    #                                   ('class', 'ij.plugin.filter.Writer')
+    #     only the rival raises         ('submenu', 'Analyze > Tools', 'specimen-dependent')
+    #                                   ('submenu', 'File > Save As', 'specimen-dependent')
+    #                                   ('submenu', 'Image > Stacks', 'specimen-dependent')
+    #                                   ('submenu', 'Plugins > Utilities', 'specimen-dependent')
+    #
+    # Five against four, netting one. So the `measures` clause is lifting five classes out
+    # of four submenu buckets on this commit and the figure asserted here says *one*, which
+    # is what a difference of **cardinalities** can say about a difference of **sets**. The
+    # entry three up predicted the number would stop discriminating and read that as the
+    # clause running out of evidence; the symmetric difference says the opposite — the
+    # clause is doing as much work as it ever did, and the subtraction stopped being able
+    # to report it. The next landing to take one of those five will read `1 -> 0` and mean
+    # nothing by it.
+    assert TICKETS - len(span_only) == 1, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -12047,7 +12133,21 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # of the drawing that are left. So the three kinds of survivor this ledger has counted
     # — a ticket somebody can take, a row nobody can, and now a row whose ticket got
     # cheaper without moving — are three, and the count alone still cannot tell them apart.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 2
+    #
+    # **2 -> 1 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, and the key that
+    # loses its plurality is `('submenu', 'Image > Stacks', 'specimen-dependent')`:
+    # `ij.plugin.ZAxisProfiler` leaves it and `ij.plugin.Stack_Statistics` remains, behind
+    # `IJ.setAutoThreshold`. So this is **#448's shape** — the single remaining owner is a
+    # `NeedsMechanism` row that cannot be discharged by building it — and it is the third
+    # such pair against three whose survivor was takeable.
+    #
+    # **One multi-class key is left and it is the one with no blocked class in it at all**:
+    # `('submenu', 'File > Save As', 'specimen-dependent')`, holding
+    # `ij.plugin.filter.AVI_Writer` and `ij.plugin.filter.Writer`. Derived, not recalled —
+    # the `owed` comprehension three lines up is restricted to the specimen-dependent tier,
+    # so the six multi-class keys a reader would find across the whole backlog are not this
+    # count's population and only two of them ever were.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 1
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under

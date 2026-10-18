@@ -310,20 +310,28 @@ def test_the_mechanism_this_row_named_for_three_tickets_was_five_lines_of_java()
                     "return new Dimension(ip.getWidth(), ip.getHeight());"]
 
 
-def test_the_vocabulary_keeps_the_name_because_the_other_label_still_waits_on_it():
-    """`ij.gui.Plot` stays in `MECHANISM_NAMES` and loses one of its two labels.
+def test_the_vocabulary_kept_the_name_for_one_ticket_and_then_lost_it():
+    """~~`ij.gui.Plot` stays in `MECHANISM_NAMES` and loses one of its two labels.~~
 
-    ~~Five labels over five sentences~~, ~~two over two~~, **one over one** — and the
-    derivation is what makes that readable: nothing here names the labels that left, so the
-    set shrinks by re-deriving rather than by being edited down to fit. #431 got exactly
-    this pair wrong by treating the smaller as the larger, and #447's correction was that a
-    count of labels on a mechanism is read off `command_survey --pane mechanism`.
+    ~~Five labels over five sentences~~, ~~two over two~~, ~~**one over one**~~ — **none, as
+    of [#587](https://github.com/aseeber/PyFiji/issues/587)**, and the derivation is what
+    makes that readable: nothing here names the labels that left, so the set shrinks by
+    re-deriving rather than by being edited down to fit. #431 got exactly this pair wrong by
+    treating the smaller as the larger, and #447's correction was that a count of labels on
+    a mechanism is read off `command_survey --pane mechanism`.
 
-    **The entry survives a landing that built 1,565 lines of its class**, which is the
-    opposite of what the eleven retirements in that table look like. `Plot Z-axis Profile`
-    is still behind it, and what *it* waits on is `setStyle`'s `"connected"` word turning
-    the curve into `CONNECTED_CIRCLES` — which selects `plot.NOT_TRANSCRIBED["shapes"]`,
-    about 230 statements of marker drawing that no default plot has.
+    ~~**The entry survives a landing that built 1,565 lines of its class**~~ — it survived
+    that one and not the next. `Plot Z-axis Profile` waited on `setStyle`'s `"connected"`
+    word turning the curve into `CONNECTED_CIRCLES`, which this file's own paragraph priced
+    at *"about 230 statements of marker drawing"*; what the row reaches is the
+    `CIRCLE`/`CONNECTED_CIRCLES` arms of `draw_shape` and `fill_shape`, **about fifteen**.
+    The other seven shapes are still named.
+
+    So the pattern survives the entry and must: `Curve Fitting...` is a live refusal that
+    mentions `ij.gui.Plot` in passing and is filed on `a non-image top-level window`, which
+    is why the entry was tightened to `ij\\.gui\\.Plot, which` in the first place. With the
+    entry gone, a bare class name in that sentence has nothing to collide with — and the
+    assertion below is that no live sentence uses the old entry's phrase at all.
     """
     sys.path.insert(0, str(ROOT / "tools"))
     import command_survey  # noqa: E402
@@ -331,12 +339,16 @@ def test_the_vocabulary_keeps_the_name_because_the_other_label_still_waits_on_it
     names = [name for name, _pattern in command_survey.MECHANISM_NAMES]
     assert "ij.gui.ProfilePlot" not in names, (
         "#570 retired it by building the class")
-    assert "ij.gui.Plot" in names
+    assert "ij.gui.Plot" not in names, (
+        "#587 retired it by building setStyle and the shape it selects")
     live = {label: detail for label, (outcome, detail) in executer.COMMANDS.items()
             if outcome is executer.NeedsMechanism
             and "ij.gui.Plot, which" in str(detail)}
-    assert LABEL not in live
-    assert set(live) == {"Plot Z-axis Profile"}
+    assert live == {}
+    # And the sentence that still names the class is somebody else's row.
+    mentions = {label for label, (outcome, detail) in executer.COMMANDS.items()
+                if outcome is executer.NeedsMechanism and "ij.gui.Plot" in str(detail)}
+    assert mentions == {"Curve Fitting..."}
 
 
 # ===========================================================================

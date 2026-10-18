@@ -6,10 +6,15 @@ lines. The ticket was taken because `tests/test_zproject.py` had picked this row
 `:105` — put it further from arriving than any other row in the submenu. Reading the class found
 two absences above the plot and the nearer one is three methods up.
 
-Everything below is measured. `docs/wayfinder/z-axis-profile-reference.tsv` is 348 cells taken
-by driving ij1 under `jjs` with no Fiji running; `tools/z_axis_profiler_survey.py --compare`
-diffs PyFiji against them cell by cell; `tests/test_z_axis_profiler.py` runs the same diff plus
-five mutants and the width of the gate.
+Everything below is measured. `docs/wayfinder/z-axis-profile-reference.tsv` is ~~348~~ **384**
+cells taken by driving ij1 under `jjs` with no Fiji running;
+`tools/z_axis_profiler_survey.py --compare` diffs PyFiji against them cell by cell;
+`tests/test_z_axis_profiler.py` runs the same diff plus five mutants and the width of the gate.
+
+**THE ROW RUNS AS OF [#587](https://github.com/aseeber/PyFiji/issues/587)**, and §12 below is
+that landing. The three absences §8 lists are down to one, the 26 cells this file's §2 called
+*"what paying it would buy"* are ungated and agree, and the table has a fourth group — `cell`,
+ADR 0014's two specimens driven through the whole click under `Interpreter.batchMode`.
 
 ## 1. The row stops on a `ResultsTable` it discards, not on the plot
 
@@ -177,12 +182,12 @@ conjunct is implied by the fork above it.
 Transcribed anyway, because ij1 writes it; the mutant is the measurement that it changes no
 cell, and `ImagePlus.java:1296-1297` is the reason it cannot.
 
-## 8. What this row waits on, and there are three
+## 8. What this row waits on, and there are ~~three~~ **one**
 
     :251   ij.measure.Calibration's cTable    a density calibration only    image_statistics
-    :252   ResultsTable.setDefaultHeadings    every click                   THE ROW'S
-    :265   ij.gui.ProfilePlot                 a line selection only         #290's name
-    :105   ij.gui.Plot                        below all three               4,440 lines
+    :252   ~~ResultsTable.setDefaultHeadings~~  built by #508
+    :265   ij.gui.Line.getPixels              a line selection only         profile_plot's
+    :105   ~~ij.gui.Plot~~                      built by #570, #579 and #587
 
 `MENU_GAPS` carries only the second. `tests/test_command_registry.py`'s
 `test_the_patterns_are_disjoint_over_every_live_refusal` requires *exactly one* entry of
@@ -210,6 +215,11 @@ arrangement for the same reason: a mechanism nothing declares is one the ranking
 a name with no live refusal is dead vocabulary `test_no_declared_mechanism_is_dead_vocabulary`
 would reject.
 
+**#508 then declared `ij.gui.Plot` and #587 retired it**, so the name spent three tickets in
+that tuple and the whole of its life there had this row as a member. The rule above is what
+ended it: with the row running, nothing declares the name, and an entry nothing declares is the
+dead vocabulary this paragraph was written to avoid creating.
+
 ## 9. Two statements that would have put a window on this desktop
 
 `run:51` is `plot.show()`, and `ij.gui.PlotWindow` is an `ImageWindow` subclass — a real
@@ -228,6 +238,13 @@ between a measured arm and a hung oracle.
 
 `docs/wayfinder/fiji-locks.md` §3's `neither` count moves 50 → 51, a twenty-second consecutive
 one.
+
+**[#587](https://github.com/aseeber/PyFiji/issues/587) added the `cell` group and `run` *is*
+driven now — and the file stays in `neither`.** `Interpreter.batchMode = true` sends
+`Plot.show:1641` to `setTempCurrentImage` instead of `new PlotWindow`, so the third statement
+constructs nothing. The reading above is unchanged about `PlotWindow` having no macro arm of
+its own; what it did not say is that `Plot.show` has a **batch** arm one line higher, which is
+a different door and the one `tools/plot_reference.js` had already walked through.
 
 ## 10. `prefs.loaded` decides an option word here
 
@@ -252,7 +269,7 @@ cell and the first where the thing at stake is a *word of flags*.
     .venv/Scripts/python.exe -m pytest tests/test_z_axis_profiler.py tests/test_zproject.py
     .venv/Scripts/python.exe .claude/ralph/destination_check.py 409
 
-`--compare` is
+`--compare` ~~is~~ **was, at #409**
 
     348 reference cells over 28 cases: 236 compared, 236 agree, 0 disagree, 112 gated
         gated on ResultsTable.setDefaultHeadings: 104 cell(s)
@@ -261,3 +278,88 @@ cell and the first where the thing at stake is a *word of flags*.
         plot        224 cells, 0 disagree
         profile     112 cells, 0 disagree, 112 gated
         statics      12 cells, 0 disagree
+
+and **is**, at #587
+
+    384 reference cells over 32 cases: 376 compared, 376 agree, 0 disagree, 8 gated
+        gated on ij.gui.ProfilePlot: 4 cell(s)
+        gated on ij.measure.Calibration's cTable: 4 cell(s)
+        cell         36 cells, 0 disagree
+        plot        224 cells, 0 disagree
+        profile     112 cells, 0 disagree, 8 gated
+        statics      12 cells, 0 disagree
+
+## 12. #587: the row runs, and what the last word of a style string cost
+
+`ZAxisProfiler.java:108` is `plot.setStyle(0, "black, gray, 1, connected")`, guarded by
+`:106-107`'s `x.length<=60`. Both committed specimens are inside it — 17 slices and 16 — so
+every click this port can receive takes that arm.
+
+**What the four words do, one at a time.** `setPlotObjectStyle:1419-1437` splits on commas
+and reads them positionally: `black` is `Colors.decode(items[0], plotObject.color)`, `gray`
+is `Colors.decode(items[1], null)`, `1` is `Float.parseFloat(items[2])`, and `connected`
+goes to `toShape:790-823`, whose chain tests `"connected"` *above* `"circle"` so that the
+answer is `CONNECTED_CIRCLES` and not `CIRCLE`. The second item is the one easiest to lose:
+`PlotObject.hasFilledMarker:4348` has `color2 != null` as a **term**, so dropping `gray`
+would draw the same seventeen markers hollow with a black line through them.
+
+`nItems` at `:1421` is computed, decremented inside the `hidden` test, and then never read.
+A reader who assumes it guards the three accesses below would be wrong about what a one-item
+string does: `items[1]` on `"red"` throws out of a public method, and `"red,"` does not,
+because `split` keeps the empty field. The colour pair is mandatory; the width and the shape
+are optional.
+
+**`CONNECTED_CIRCLES` is the one shape that is a marker *and* a curve**, so
+`drawPlotObject:3047-3074` makes three passes over the same points where a line plot makes
+one — fill in `color2`, polyline in `color2` (`:3059-3060` falls back to **black**, not to
+`color`), outlines in `color`. The order is what keeps a filled marker from covering its own
+connecting line.
+
+What those passes actually reach is small. `getMarkerSize:4354-4361` answers **5** for any
+line width of 1 or less, `sc(5) < 5.01` selects `drawShape`'s `default:` label — ij1's own
+*"5x5 oval approximated by 5x5 square without corners"*, four `drawLine` calls — and
+`fillShape`'s `r = sc(size/2)-1` is **1**, so `rsquare` is 4 and every offset in the box
+passes: a 3x3 block of `drawDot`. About fifteen statements out of the ~230 #579 priced the
+row at. `docs/wayfinder/plot-rows.md` §7 has the three-way comparison.
+
+`fillShape`'s pixel-at-a-time loop is not naivety. ij1's own comment says *"ip.fill,
+ip.fillOval etc. can't be used here: they do not care about the clip rectangle"* — so this
+is the only fill in `ImageProcessor` that respects `setClipRect`, which is why
+`image_processor.draw_dot` grew a `clip` argument on this landing and why `drawDot`'s own
+two arms (`:1374`) matter: the rectangle decides which of two rasterisers draws the circle
+as well as where it is cut.
+
+### What the landing measured
+
+`command-effects.tsv:189`'s `img.px` is reproduced on both specimens — `09358e6e` and
+`108fdcd0` — along with the size, the bit depth, the title, both calibration scales and the
+one property. That digest came off a running Fiji long before any of these classes existed
+here. Beside it, the reference's new `cell` group is ij1 under `jjs` driving
+`new ZAxisProfiler().run("")` under `Interpreter.batchMode` at both values of
+`PlotWindow.noTicks`, so the shipped-default control is ij1's answer rather than this port's
+opinion of its own output. The two instruments hash the same pixels differently — SHA-256
+over the raw `int[]` in `command_effects.js:685-694`, MD5 over the same bytes in
+`z_axis_profiler_reference.js` — so neither is derived from the other.
+
+**`IJ.run` is not the door, and that is the one place this `cell` group parts company with
+`tools/plot_reference.js`'s.** `IJ.run` goes through `Menus.getCommands()`, which loads this
+machine's whole `IJ_Prefs.txt` — 196 keys, measured, the team's *Set Measurements* word among
+them. §10 is the reason that matters on this row. The drive is the plugin's own `run("")`
+and `prefs.keysAfter` stays 0.
+
+**The 26 cells that ungated were a prediction.** `firstTime.after` was recorded for 26 cases
+by #409's drive, gated on `ij.gui.Plot` ever since, and every one of them agreed on the
+first comparison after the landing. It is one boolean per case, but a boolean that is true
+only if `getPlot` reached `:141` — the cheapest possible assertion that a method finished,
+and the only one that was already in the table.
+
+### What is still absent
+
+`getLineStatistics:262-269` for a *line*, *polyline* or *freehand* selection, which `:231`'s
+`roi.isLine()` routes to and which reaches `ProfilePlot`'s line arms through
+`ij.gui.Line.getPixels`. So `ij1/z_axis_profiler.py` has a `MENU_ROWS` entry with a reachable
+`NotTranscribed` under it, which is #141's rule exactly. The density calibration's cTable
+guard at `:251` is the other, and it is `image_statistics`'.
+
+`ij.gui.Plot`'s other seven marker shapes, its bar charts, filled curves, error bars and
+`drawOval` arm are named in `plot.NOT_TRANSCRIBED` and raise by number.

@@ -48,6 +48,15 @@ span by seven lines of `setFrameSize`'s javadoc — and it priced `Plot Z-axis P
 constructor's curve into `CONNECTED_CIRCLES` and so selects `drawShape` and `fillShape` —
 about 230 statements this port has none of — where this row's single `getSize()` selects four.
 
+**And that correction was itself a bad price**, which
+[#587](https://github.com/aseeber/PyFiji/issues/587) measured by landing the row:
+`drawShape` and `fillShape` are ~230 statements *in total*, and a `CONNECTED_CIRCLES` marker
+of size 5 reaches `drawShape`'s `default:` label (four `drawLine` calls) and `fillShape`'s
+`CIRCLE: case CONNECTED_CIRCLES:` label (a 3x3 block of `drawDot`) — about **fifteen**. So
+the paragraph above is right that #579 had the ordering backwards and wrong by an order of
+magnitude about the gap, which makes three consecutive readings of one class's price that
+are each off in a different direction. The name is checkable; the price is not.
+
 ---
 
 ## 1. Three exits, and two of them are finished
@@ -429,11 +438,20 @@ counts this module as exposed on the same commit that made its row run.
 | [#570](https://github.com/aseeber/PyFiji/issues/570) | `ij.gui.Plot` | the constructor landed, the loop ran whole, the wall moved to `:77` |
 | [#579](https://github.com/aseeber/PyFiji/issues/579) | — | `Plot.getSize` built; the row runs |
 
+| [#587](https://github.com/aseeber/PyFiji/issues/587) | — | `Plot.setStyle` and the circle arms built; `Plot Z-axis Profile` runs and the entry retires |
+
 `ij.gui.Plot` **keeps** its `MECHANISM_NAMES` entry, which no landing that built 1,565 lines
 of a class in this vocabulary has managed: `Plot Z-axis Profile` is still behind it. So the
 queue goes 44 labels to 43 with the vocabulary flat at 23, and
 `mechanism_reach.SITES["ij.gui.Plot"]` re-seeds from `<init>` to `setStyle` — the table's last
 `<init>`, superseded rather than retired.
+
+**It kept it for one ticket.** #587 built `setStyle` and the shape it selects, the last label
+left, and the entry retired — so the precise seed this paragraph argues for bought a better
+reading for exactly one landing. That is not an argument against re-seeding and the asymmetry
+is worth stating: a stale seed on a *paid* method reports a reach for an absence that is not
+there, which is wrong however long it sits; a precise seed on a mechanism about to land is
+right until it stops being needed.
 
 **That re-seeding is a finding about `mechanism_reach` and not about this row.** Its `SITES`
 comment justified the `<init>` seed with *"PyFiji has two constants of it and nothing else, so
