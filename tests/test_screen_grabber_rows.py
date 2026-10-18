@@ -905,7 +905,14 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # in it -- those were names that had gated more labels earlier and were down to their
     # last; this one never gated anything else. Still none of them this row's, for the
     # eighteenth time.
-    assert len(cs.MECHANISM_NAMES) == 24
+    # **23 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, the thirteenth entry and a **second consecutive**
+    # one-and-one with the smallest possible denominator -- `TiffDecoder.getTiffInfo` had
+    # exactly one label from #510 to #581. Two one-of-ones in a row is what the little table
+    # has never had, and the pair differ in which direction the name was wrong: #580's
+    # entry was coined for one row and was exactly right about it; this one was coined for
+    # one row and named roughly a fifth of what that row needed. Still none of them this
+    # row's, for the nineteenth time.
+    assert len(cs.MECHANISM_NAMES) == 23
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

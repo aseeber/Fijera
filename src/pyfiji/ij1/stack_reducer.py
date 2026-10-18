@@ -120,11 +120,19 @@ WHAT PYFIJI CANNOT REACH HERE
 =============================
 
 `run:24-29` is the `stack instanceof VirtualStack` arm and `((VirtualStack)stack).reduce(factor)`
-under it, and PyFiji has no `VirtualStack`: `image_stack.Stack.is_virtual` is ij1's own
-base-class `false` (`image_stack.py:695-708`), which ADR 0007 §5 records as the absence of a
-virtual `PlaneSource`. So the arm is unreachable, and with it `:62`, `:66-69`, `:82` and
-`:101` — the same unreachability `converter.py:333-335` and `duplicator.py:132-134` already
-state for their own `setTitle`.
+under it. The arm is unreachable here and **the reason changed at [#581](https://github.com/aseeber/PyFiji/issues/581)**,
+which is worth stating because the conclusion did not. It used to be *"PyFiji has no
+`VirtualStack`"*; `ij1/virtual_stack.py` is that class now. What keeps the arm unreachable
+is one level down: `run:24` asks `imp.getStack()`, and `image_stack.stack_of` builds a
+**resident** `Stack` view over the plane source, whose `is_virtual` is ij1's own base-class
+`false` (`image_stack.py:695-708`). The port's *"is this image virtual?"* lives on
+`imp.planes` instead, and nothing in this class asks it there.
+
+`VirtualStack.reduce` is also genuinely still absent, and that is a second and independent
+reason: `reduce:343-356` permutes `names[]` and `labels[]`, which is the **names half** of
+that class and the half `ij1/virtual_stack.py` refuses by name. So the arm is unreachable,
+and with it `:62`, `:66-69`, `:82` and `:101` — the same unreachability
+`converter.py:333-335` and `duplicator.py:132-134` already state for their own `setTitle`.
 
 **The four guarded statements are written and the block that calls a class is not**, and the
 line between the two is whether the name exists. `if virtual:` is a live predicate over a
@@ -225,10 +233,12 @@ class StackReducer:
         #             return;
         #     }
         #
-        # `Stack.is_virtual()` is ij1's own base-class `false` (`image_stack.py:695-708`) and
-        # PyFiji has no `VirtualStack` at all (ADR 0007 §5), so `reduce` is a method no class
-        # here has — writing the call would put an `AttributeError` in a branch nothing can
-        # take, which reads as a defect rather than as an unreachable transcription. The four
+        # `Stack.is_virtual()` is ij1's own base-class `false` (`image_stack.py:695-708`) —
+        # `stack_of` materialises, so this class never meets a virtual one — and `reduce` is
+        # the **names half** of `ij.VirtualStack`, which `ij1/virtual_stack.py` refuses by
+        # name as of #581. So it is still a method no class here has, and writing the call
+        # would put an `AttributeError` in a branch nothing can take, which reads as a defect
+        # rather than as an unreachable transcription. The four
         # `if virtual:` arms below *are* written, because there the name exists and only the
         # answer is constant.
         #

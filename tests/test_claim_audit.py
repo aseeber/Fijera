@@ -1443,7 +1443,10 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # is exactly the claim this tool cannot lift out of a sentence, and there are
         # **nine** such members behind the eight labels left on that name.
         "Inter" + "preter", "ij.macro." + "Interpreter", "ij.macro." + "Functions",
-        "Over" + "lay", "Opt" + "ions", "File" + "Info",
+        "Over" + "lay", "Opt" + "ions",
+        # ~~`"File" + "Info"`~~ **left with
+        # [#581](https://github.com/aseeber/PyFiji/issues/581)**, with
+        # `FileInfoVirtualStack.init` and `ij.io.FileOpener` below -- see the block there.
         # **`Comm` + `ands` LEFT with
         # [#535](https://github.com/aseeber/PyFiji/issues/535)**, with `Chan` + `nels` below,
         # and the pair is the first time two entries have left this set on one commit for the
@@ -1781,7 +1784,30 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         #     save`'s entry above is the closest precedent and it is the weaker one — there
         #     the method was built by the landing and the name was incidental; here the
         #     sentence's whole job is to point past a class the same commit finished.
-        "FileInfoVirtualStack." + "init", "ij.io." + "FileOpener",
+        #
+        # **~~`FileInfoVirtualStack.init`~~, ~~`ij.io.FileOpener`~~ and ~~`File` + `Info`~~
+        # ALL LEFT WITH [#581](https://github.com/aseeber/PyFiji/issues/581)**, on the
+        # deletion of `file_info_virtual_stack.NOT_TRANSCRIBED_SENTENCE` -- **three names
+        # out, nothing in**, because the row runs and the module has no `MENU_GAPS` left.
+        #
+        # Read against #580's four-out-nothing-in one commit earlier, the pair is the same
+        # departure twice and the difference between them is which shape the names were.
+        # #580's four were **all** the sixth (*a name a ruling gives as the thing PyFiji
+        # already has*). These three are **three different shapes in one sentence**:
+        # `FileInfoVirtualStack.init` is the refusing class's own method, `ij.io.FileOpener`
+        # is the sixth, and `File` + `Info` is the *subject* of the absent method -- the
+        # thing `getTiffInfo` returns, which the sentence had to name to say what was owed.
+        #
+        # **And the third one is a shape this set has never had leave before: a name whose
+        # subject was neither built nor retired.** `ij1/file_info.py` has existed since #43
+        # and still does; the name left because the one sentence that mentioned it stopped
+        # being written. So a residue entry can go without anything in the port changing
+        # about the thing it names, which is the clearest statement available of what this
+        # set actually measures -- **how the port's rulings are phrased**, not what the port
+        # has. Three departure causes were complete at #580 (a sentence that stopped being
+        # written, one that could no longer be written truthfully, one whose subject was
+        # built); this is the first of the first kind where the name is a class the tree
+        # transcribes and goes on transcribing.
         # #388's two -- see the docstring. The second is named by the commit that built it.
         # ~~`Stack` + `Editor.convertStackToImages`~~ **left with
         # [#501](https://github.com/aseeber/PyFiji/issues/501)**, which is this set's **fourth**

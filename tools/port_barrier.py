@@ -3118,9 +3118,50 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: that cannot see the window classes at all. It is the same blindness `REFUSING_DEFS`
 #: already records for `_refuse(key)` — the pin measures a spelling — one layer out: this
 #: one measures a *crediting*.
-MODULES = 295               # .py files under src/pyfiji that parse
+#: **[#581](https://github.com/aseeber/PyFiji/issues/581) holds `REFUSING_DEFS` at 311
+#: over a four-way cancellation and moves `WHOLE_BODY_REFUSALS` 85 -> 84, and the pair is
+#: the cleanest demonstration this pin has of what it measures.** `MODULES` 295 -> 296
+#: (`ij1/virtual_stack.py`).
+#:
+#: Two refusals left and two arrived, and the four are two *different* pairs:
+#:
+#:     -  file_info_virtual_stack._refuse            whole-body   the row's door, paid
+#:     -  HyperStackConverter.reorder_virtual_stack  whole-body   built on the same commit
+#:     +  VirtualStack.get_processor                 whole-body   the names half, named
+#:     +  FileInfoVirtualStack.init                  branch       the Bio-Formats arm
+#:
+#: So `REFUSING_DEFS` is flat across a landing that **paid two refusals and built three
+#: files**, and `WHOLE_BODY_REFUSALS` falls by one only because the arriving branch refusal
+#: is not whole-body. Neither number says anything about how much was built; what they say
+#: is that the spelling held. #578's entry four paragraphs up made that point with 384
+#: absences behind one `raise`; this one makes it with two payments and two namings
+#: cancelling to zero.
+#:
+#: **THE BARRIER CENSUS IS 850/1018/4 -> 859/1051/1: THIRTY-NINE ARRIVED, NONE LEFT, AND
+#: TWENTY-NINE FLIPPED — twenty-six of them bystanders in files this landing never
+#: opened.** Derived the usual way, against `origin/main` materialised outside the tree.
+#:
+#: The twenty-six are #577's entry fired at its loudest. `VirtualStack.get_processor` is a
+#: whole-body refusal defined under the name `get_processor`, which is already in the
+#: `by-name` pool — `image_stack.Stack.get_processor` has been there since #88 and was
+#: `built` — so every method that reaches *any* `getProcessor` now reaches a refusal.
+#: `ZProjector`'s four, `ImagePlus`' nine, `FileSaver`'s two, `PlugInFilterRunner._write_back`
+#: and the rest are all that one edge. **A refusal named under a verb somebody else already
+#: defines costs this column far more than the method it describes**, and the only reason
+#: it is not twenty-six wrong answers is that the walk's own rule is *reachability*, not
+#: blame.
+#:
+#: **And `unresolved` 4 -> 1 is the third answer being shown to be unstable.** Its own
+#: report says it is *"no refusal found, and the walk met a dispatch it cannot follow"* —
+#: so it is strictly weaker than `refuses`, and any new refusal under a name already in the
+#: pool converts it. `StackLabeler.get_string`, `StackLabeler.setup` and
+#: `ZAxisProfiler.z_axis_profile_shape` all flipped `unresolved -> refuses` on the same
+#: edge, their unfollowable dispatch unchanged. `TextPanel.get_text_window` is what is
+#: left, and a reader treating that count as *"how much of the graph this walk cannot
+#: see"* is reading a number that only reports the part nothing has refused under yet.
+MODULES = 296               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 311         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 84    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

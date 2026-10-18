@@ -725,6 +725,231 @@ def read_header(tf, page) -> TiffHeader:
 
 
 # --------------------------------------------------------------------------
+# The decoder's *transport* — one FileInfo per IFD
+# --------------------------------------------------------------------------
+def _compression_of(page) -> int:
+    """`case COMPRESSION` and `case PREDICTOR`, TiffDecoder.java:501-532 — together.
+
+    The predictor arm is folded in here because it only ever *upgrades* what the
+    compression arm decided (`LZW` -> `LZW_WITH_DIFFERENCING`, `ZIP` ->
+    `ZIP_WITH_DIFFERENCING`) and tifffile has no tag order to walk. Predictor 3 — the
+    floating-point one — is `IJ.log("TiffDecoder: unsupported predictor value of 3")` in
+    ij1 and nothing else, so it leaves the compression alone here too.
+
+    **ij1 does not raise on an unknown compression at the 500 px thumbnail exemption**
+    (`:510`'s `!(value==7&&fi.width<500)`), and nothing here does either: the refusal for
+    a compression this port cannot read belongs to `refuse_compression`, which
+    `read_tiff_planes` calls per page, and to `ij1/image_reader.py`'s six named arms. A
+    transport that refused would refuse *earlier* than ij1, which is the error
+    `file_info_virtual_stack`'s docstring warns a reader of this seam against.
+    """
+    from pyfiji.ij1 import file_info as fi_module
+
+    value = int(page.compression)
+    if value == TIFF_LZW:                                             # :502-506
+        out = fi_module.LZW
+    elif value == TIFF_PACKBITS:                                      # :506-507
+        out = fi_module.PACK_BITS
+    elif value in (TIFF_DEFLATE, TIFF_DEFLATE_ADOBE):                 # :508-509
+        out = fi_module.ZIP
+    elif value in (0, TIFF_NONE) or (value == TIFF_JPEG and
+                                     int(page.imagewidth) < 500):     # :510
+        out = fi_module.COMPRESSION_NONE
+    else:
+        out = fi_module.COMPRESSION_UNKNOWN                           # :513
+    predictor = page.tags.get(317)                                    # :525-532
+    if predictor is not None and int(predictor.value) == 2:
+        if out == fi_module.LZW:
+            out = fi_module.LZW_WITH_DIFFERENCING
+        elif out == fi_module.ZIP:
+            out = fi_module.ZIP_WITH_DIFFERENCING
+    return out
+
+
+def _n_images(header, compression: int) -> int:
+    """`saveImageDescription`'s `images=` arm, TiffDecoder.java:206-215.
+
+        int index1 = id.indexOf("images=");
+        if (index1>0 && createdByImageJ && id.charAt(7)!='\\n') {
+            ...
+            if (n>1 && fi.compression==FileInfo.COMPRESSION_NONE) fi.nImages = n;
+        }
+
+    **This is the whole reason an ij1-written stack comes back as one `FileInfo` and not
+    N**, and the branch `FileInfoVirtualStack.open:101-112`'s clone loop exists to undo:
+    `getTiffInfo:833-834` stops walking the IFD chain as soon as a `FileInfo` says
+    `nImages>1`, so the array is length 1 over a file with N pages.
+
+    Four conjuncts and each excludes a real file. `index1>0` is strict, so a description
+    that *starts* `images=` does not count; `createdByImageJ` is the `ImageJ` prefix;
+    `charAt(7)!='\\n'` rejects a header whose version field is empty, which is what a
+    hand-built `ImageJ=\\n` string is; and `compression==COMPRESSION_NONE` is why a
+    deflated ij1 stack is walked page by page like a foreign one.
+    """
+    from pyfiji.ij1 import file_info as fi_module
+
+    text = header.description
+    if text is None or len(text) < 7:                                 # :206
+        return 1
+    index1 = text.find("images=")                                     # :208
+    if index1 <= 0 or not header.created_by_imagej or text[7] == "\n":  # :209
+        return 1
+    index2 = text.find("\n", index1)                                  # :210
+    if index2 <= 0:                                                   # :211
+        return 1
+    n = int(_parse_double(text[index1 + 7:index2], 0.0))              # :212-213
+    if n > 1 and compression == fi_module.COMPRESSION_NONE:           # :214
+        return n                                                      # :215
+    return 1
+
+
+def _parse_double(text, default_value=float("nan")) -> float:
+    """`Tools.parseDouble(String[, double])`, Tools.java:186-205.
+
+    A function rather than a bare `float()` because ij1's answer to a string that is not a
+    number is **the default and not an exception**, and `images=` is written by anything
+    that can produce a TIFF description.
+
+    **This is the second spelling of `ij.util.Tools.parseDouble` in the package**, and
+    saying so is the point: `convolver._parse_double` is the first, module-private, and
+    identical down to the underscore rule — Python's `float()` accepts `1_0` and Java does
+    not, so both refuse it explicitly rather than letting it become reachable quietly.
+    They are not shared because `ij.util.Tools` has no module here and neither caller is a
+    reason to invent one; **a third caller is**, and whoever writes it should land
+    `ij1/tools.py` and re-point both rather than adding a third copy.
+    """
+    if text is None:                                                  # :187-188
+        return default_value
+    try:
+        if "_" in text:
+            raise ValueError(text)
+        return float(text)                                            # :190
+    except ValueError:                                                # :191
+        return default_value                                          # :192
+
+
+def get_tiff_info(directory, name):
+    """TiffDecoder.getTiffInfo, TiffDecoder.java:813-860 — **the array**, over tifffile's
+    walk.
+
+    ADR 0012 gave the IFD walk to tifffile and `read_header` above is that half. What this
+    adds is the thing `ij.io.FileOpener` indexes: **one `FileInfo` per IFD**, carrying the
+    offset, the file type and the geometry. The 881 lines of tag parsing are still not
+    reproduced and this does not reopen that decision — the addendum at
+    `docs/adr/0012-reader-packages.md:425-440` is the ruling, and
+    `ij1/file_info.py:290-294` names the decoder fields deliberately left out.
+
+    THREE RETURNS, AND TWO OF THEM ARE `null`
+    =========================================
+        ifdOffset = OpenImageFileHeader();                            // :818
+        if (ifdOffset<0L) { in.close(); return null; }                // :819-822
+        ...
+        if (list.size()==0) { in.close(); return null; }              // :834-837
+
+    `OpenImageFileHeader` returns -1 for a byte order that is neither `II` nor `MM`
+    (`:130-146`), which is **not** an `IOException` — so a file that is not a TIFF comes
+    back as `null` and `FileInfoVirtualStack.init:89-92` answers it with *"This does not
+    appear to be a TIFF stack"*, while a file that cannot be *read* throws and goes to the
+    Bio-Formats fallback instead. tifffile collapses both into exceptions, so the mapping is
+    spelt out: a `TiffFileError` or a `ValueError` out of the header parse is the `null`,
+    and an `OSError` is ij1's `IOException`.
+
+    **ij1 reads the magic number and never tests it** — `:143` is
+    `int magicNumber = getShort(); // 42` and the local is dead — so a file whose first two
+    bytes are `II` and whose third and fourth are anything at all gets as far as the IFD
+    walk, where it fails on an offset instead. tifffile *does* test it. The two therefore
+    disagree about **which** of ij1's two exits a malformed file takes, and never about
+    whether it opens: both answer `null` here, by different routes, and the message the row
+    shows is the same.
+
+    THE FIRST IFD IS NOT LIKE THE OTHERS, AND IT IS ij1's OWN GUARD THAT SAYS SO
+    ============================================================================
+    `case IMAGE_DESCRIPTION` is wrapped in `if (ifdCount==1)` (`:555-560`), so **only the
+    first `FileInfo` carries a description** — and with it `nImages`, the calibration a
+    header line sets, and the private-tag metadata `getTiffInfo:847-848` hangs on
+    `info[0]`. Everything else is per-IFD and is read off each page: the type, the
+    geometry, the byte order, the compression and the palette. A port that gave every
+    `FileInfo` the first page's description would make `FileOpener.decodeDescriptionString`
+    rename every slice and reset `nImages` on each one.
+
+    `fi.gapBetweenImages` is **never written by this class** — grep the 881 lines for it —
+    so a TIFF's gap is 0 and `FileInfoVirtualStack.open:109`'s `fi.getGap()` adds nothing.
+    That is worth stating because the gap is one of the five fields #556 priced, and
+    measuring it would have been measuring a zero.
+
+    `fi.offset` is an `int` in ij1 and this writes `long_offset` instead. `getOffset()`
+    reads the long field first and falls back to `offset & 0xffffffff` (`FileInfo.java`,
+    `file_info.FileInfo.get_offset`), so the two agree for every offset below 2 GB and this
+    one is *right* above it where ij1's wraps — which is the whole reason that pair of
+    fields exists.
+
+    ONE DIVERGENCE, NAMED: A PALETTE DOES NOT PROMOTE THE TYPE HERE
+    ===============================================================
+    `getColorMap:181-182` ends `if (sum!=0 && fi.fileType==GRAY8) fi.fileType = COLOR8;`,
+    and `_file_type` above has no such arm because it reads three tags and the colour map is
+    a fourth. So a palette TIFF gets `GRAY8` here where ij1 gets `COLOR8`.
+
+    It is invisible to everything that reads the result, and that is the reason it is
+    written down rather than fixed on this ticket: `file_opener._image_type` puts `GRAY8`,
+    `COLOR8` and `BITMAP` in one group, `create_color_model` keys on `fi.lutSize` and not on
+    the type, and `FileOpener._image` tags every `ByteProcessor` `GRAY8` whatever palette it
+    carries (`ImagePlus.setProcessor2:793-794`). The divergence is also **older than this
+    function** — `_open_tiff` copies `header.file_type` onto its `FileInfo` the same way —
+    so fixing it here would leave the two readers disagreeing, which is worse than one
+    stated gap. Whoever makes `fi.fileType` observable owns both.
+    """
+    import tifffile
+
+    from pyfiji.ij1.ij import add_separator
+
+    directory = add_separator(directory) if directory else ""         # :79-85
+    try:
+        handle = tifffile.TiffFile(directory + name)
+    except (tifffile.TiffFileError, ValueError):                      # :819-822
+        return None
+    info = []
+    with handle as tf:
+        pages = list(tf.pages)
+        if not pages:                                                 # :834-837
+            return None
+        for ifd_count, page in enumerate(pages, start=1):             # :824-831
+            header = read_header(tf, page)
+            fi = FileInfo(directory=directory, file_name=name,        # :595-598
+                          file_format=FORMAT_TIFF)
+            fi.file_type = header.file_type                           # :425-467
+            fi.samples_per_pixel = header.samples_per_pixel           # :454
+            fi.white_is_zero = header.white_is_zero                   # :421-424
+            fi.intel_byte_order = tf.byteorder == "<"                 # :385
+            fi.compression = _compression_of(page)                    # :501-532
+            fi.width = int(page.imagewidth)                           # :383-384
+            fi.height = int(page.imagelength)                         # :387-388
+            fi.long_offset = int(page.dataoffsets[0])                 # :390-404
+            fi.pixel_width = header.pixel_width                       # :471-478
+            fi.pixel_height = header.pixel_height
+            fi.unit = header.unit                                     # :479-480
+            if header.colormap is not None:                           # :534-537
+                fi.palette = header.colormap
+                fi.lut_size = len(header.colormap)
+            if ifd_count == 1:                                        # :555-560
+                fi.description = header.description                   # :207
+                fi.n_images = _n_images(header, fi.compression)       # :206-215
+                fi.slice_labels = header.slice_labels                 # :587-600
+                fi.display_ranges = header.display_ranges
+                fi.channel_luts = header.channel_luts
+                fi.info = header.info
+                fi.roi = header.roi
+                fi.overlay = header.overlay
+            info.append(fi)
+            if fi.n_images > 1:                                       # :833-834
+                break
+    fi = info[0]                                                      # :849
+    if fi.file_type == TYPE_GRAY16_UNSIGNED and fi.description is None:   # :850
+        # "ignore troublesome non-ImageJ 16-bit LUTs" — ij1's own comment.
+        fi.lut_size = 0                                               # :851
+    return info                                                       # :860
+
+
+# --------------------------------------------------------------------------
 # Reading the pages
 # --------------------------------------------------------------------------
 def read_tiff_planes(source, silent_mode=False):

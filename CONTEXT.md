@@ -485,6 +485,12 @@ transcribed and `c×z×t ≠ stackSize` cannot arise — which is why there is n
 `ArrayPlanes` returns a **view** into one in-memory array; `FilePlanes` reads on demand.
 The seam is ij1's own — `VirtualStack extends ImageStack` — and it is reachable from the
 UI, since `Import Image Sequence` offers "Use virtual stack" (`FolderOpener.java:603`).
+**A third subclass landed at [#581](https://github.com/aseeber/PyFiji/issues/581)**:
+`virtual_stack.VirtualStack` *is* `ij.VirtualStack`, and it exists beside `FilePlanes`
+rather than instead of it because a folder is one path per plane and a multi-IFD TIFF is
+one path at many offsets. **`imp.planes.is_virtual()` is this port's
+`imp.getStack().isVirtual()`** — `image_stack.stack_of` materialises, so asking the `Stack`
+would answer ij1's base-class `false` for an image whose planes are on disk.
 
 **Broadcast display range** — for a non-composite image, setting the display range
 writes **every** channel's `Lut`. Not a simplification: ij1 stores one range on one

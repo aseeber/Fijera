@@ -217,7 +217,12 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # `ij.plugin.frame.SyncWindows` both stop at a `PlugInFrame` constructor; what landed
     # here is an `ImageWindow` constructor, two unrelated `Frame` subclasses apart, and it
     # moved them by nothing. Ten landings, ten arrangements, one unmoved claim.
-    assert len(names) == 24
+    # **23 since [#581](https://github.com/aseeber/PyFiji/issues/581)** retired `TiffDecoder.getTiffInfo` -- an **eleventh**, and
+    # the first departure that is not a user-interface thing of any kind. A file-format
+    # transport could not have moved a `PlugInFrame` row under any reading, which is what
+    # makes it the cleanest of the eleven: the other ten each had *some* surface by which a
+    # reader could have expected a window row to care.
+    assert len(names) == 23
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

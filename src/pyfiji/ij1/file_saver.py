@@ -248,12 +248,13 @@ class FileSaver:
         if fi.n_images == 1:                                       # :182-185
             IJ.error("FileSaver", "This is not a stack")
             return False
-        if imp.planes.__class__.__name__ == "FilePlanes":          # :186-188
+        if imp.planes.is_virtual():                                # :186-188
             raise NotTranscribed(
                 "FileSaver.saveAsTiffStack on a virtual stack (FileSaver.java:186-207): "
                 "ij1 sets fi.virtualStack, refuses to save in place (:193-196) and fills "
                 "the slice labels from a separate loop that stops at the first null "
-                "(:199-206). PyFiji's image_plus.FilePlanes is the nearest thing and "
+                "(:199-206). PyFiji's two lazy plane sources -- image_plus.FilePlanes "
+                "and ij1/virtual_stack.py -- are the nearest thing and "
                 "ij1/image_writer.py refuses the four write*VirtualStack arms; building "
                 "either half without the save-in-place refusal could overwrite the file "
                 "being read")
@@ -499,7 +500,7 @@ class FileSaver:
                                 for n in range(1, fi.n_images + 1))
         if imp.composite:                                          # :316
             self.save_display_ranges_and_luts(imp, fi)
-        if fi.n_images > 1 and imp.planes.__class__.__name__ == "FilePlanes":
+        if fi.n_images > 1 and imp.planes.is_virtual():
             raise NotTranscribed(                                  # :317-318
                 "FileSaver.saveAsZip of a virtual stack (FileSaver.java:317-318) sets "
                 "fi.virtualStack, which sends TiffEncoder down the arm "
@@ -768,19 +769,24 @@ class FileSaver:
         caller's `false` is the whole signal. `docs/wayfinder/plain-writers-reference.tsv`'s
         `rawst_g8_le` is that cell: no file at all, and one line in the log.
 
-        The virtual-stack block at `:535-539` is transcribed and is **statically false** here
-        for ij1's own reason rather than a stand-in: `ImageStack.isVirtual` returns false on
-        the base class (`ImageStack.java:381-383`) and PyFiji has no `VirtualStack` subclass,
-        which `ij1/image_stack.py:695` already records. If one ever arrives,
-        `image_writer.write` refuses `fi.virtual_stack` by name and this line is what would
-        hand it one.
+        The virtual-stack block at `:535-539` is transcribed and **reachable as of**
+        [#581](https://github.com/aseeber/PyFiji/issues/581), which built `ij1/virtual_stack.py`. It used to be statically
+        false and the reason given was *"PyFiji has no `VirtualStack` subclass"*; what makes
+        it live now is that the predicate moved — the question is asked of
+        `imp.planes.is_virtual()` rather than of `image_stack.stack_of(imp)`, because
+        `stack_of` builds a *resident* `Stack` view and would answer ij1's base-class
+        `false` for an image whose planes are on disk.
+
+        So a `File ▸ Save As ▸ Raw Data...` on a TIFF virtual stack now reaches
+        `image_writer.write`'s `fi.virtual_stack` refusal, which is the named absence this
+        line was always described as the door to.
         """
         if self.fi.n_images == 1:                                  # :529
             IJ.log("This is not a stack")                          # :530
             return False
-        virtual = self.imp.stack_size() > 1 and stack_of(self.imp).is_virtual()   # :535
+        virtual = self.imp.stack_size() > 1 and self.imp.planes.is_virtual()     # :535
         if virtual:                                                # :536-539
-            self.fi.virtual_stack = stack_of(self.imp)
+            self.fi.virtual_stack = self.imp.planes
             if self.imp.get_property("AnalyzeFormat") is not None:  # :538
                 self.fi.file_name = "FlipTheseImages"
         return self._write_raw(path, stack=True)                   # :541-571

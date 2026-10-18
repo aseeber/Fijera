@@ -1518,7 +1518,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # ij1 class credited to at most one module, and this one has two implementations (#295's
     # protocol) and is credited to neither. So a reader taking this number for *how much of
     # ij1 is finished* is reading a figure that cannot see the window classes at all.
-    assert census["refuses"] == 1018, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1018 -> 1051 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, +33 on a landing that added **39** methods --
+    # and twenty-six of the 33 are bystanders in files it never opened. One whole-body
+    # refusal, `VirtualStack.get_processor`, is defined under the name `get_processor`,
+    # which has been in the `by-name` pool since #88 through `image_stack.Stack`; so every
+    # method that reaches *any* `getProcessor` now reaches a refusal, and `ZProjector`'s
+    # four, `ImagePlus`' nine, `FileSaver`'s two and `PlugInFilterRunner._write_back` all
+    # cross on that one edge. #578's entry above measured the same mechanism at forty-two;
+    # this one shows it does not need a language runtime to fire, only a **common verb**.
+    assert census["refuses"] == 1051, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1529,7 +1538,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "802 at #546, 803 at #547, 805 at #556 "
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
-                                      "849 at #572, 883 at #570, 1016 at #578 and 1018 at #580")
+                                      "849 at #572, 883 at #570, 1016 at #578, 1018 at #580 "
+                                      "and 1051 at #581")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1556,8 +1566,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the two directions of that widening are both visible on one commit — forty-two
     # methods lost a verdict they had earned, and one gained a definite answer where it
     # had none, and neither is evidence about `LutLoader`.
-    assert census["unresolved"] == 4, (
-        "4 from #375 to #529, 5 at #528 — the first move — and 4 again at #578")
+    # **4 -> 1 with [#581](https://github.com/aseeber/PyFiji/issues/581), the largest move this column has had and the one that
+    # settles what it means.** `StackLabeler.get_string`, `StackLabeler.setup` and
+    # `ZAxisProfiler.z_axis_profile_shape` all went `unresolved -> refuses`, and **none of
+    # their unfollowable dispatches changed**. The column's own report says it is *"no
+    # refusal found, and the walk met a dispatch it cannot follow"* -- so it is strictly
+    # weaker than `refuses`, and any new refusal under a name already in the pool converts
+    # it. Three did, on the same `get_processor` edge the `refuses` entry above names.
+    #
+    # So this figure is not *"how much of the graph this walk cannot see"*. It is *"the part
+    # nothing has refused under yet"*, and it shrinks as the port names more absences rather
+    # than as the walk gets sharper. `TextPanel.get_text_window` is what is left, and the
+    # paragraphs above explaining why it is here remain the explanation of the **category**
+    # rather than of the number.
+    assert census["unresolved"] == 1, (
+        "4 from #375 to #529, 5 at #528 — the first move — 4 again at #578, "
+        "and 1 at #581")
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair
@@ -1833,7 +1857,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # landing built a quarter of what it did* -- holds at the other extreme too: here a
     # landing that made a row run and transcribed eighty lines of ij1 moves this column by
     # one, and the method that paid the mechanism is not in the population at all.
-    assert census["built"] == 850, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **850 -> 859 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, nine of thirty-nine arrivals, and the split is the
+    # pair's clearest reading yet of what *these* two columns measure. The landing added two
+    # whole ij1 classes; nine of their methods reach no raise and read `built`, and the rest
+    # read `refuses` because `FileInfoVirtualStack.get_processor` goes through `FileOpener`,
+    # which can. **No method left this column for a reason of its own** -- the twenty-six
+    # flips the `refuses` entry names are all bystanders -- so `built` moved by exactly what
+    # arrived and `refuses` moved by what arrived *plus* one edge's blast radius.
+    assert census["built"] == 859, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1842,7 +1873,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "769 at #546, #547, 770 at #556, 774 at #553 "
                                     "and 780 at #555, 786 at #561, 791 at #562 "
                                     "and 795 at #564, 801 at #569, "
-                                    "797 again at #572, 824 at #570, 849 at #578 and 850 at #580")
+                                    "797 again at #572, 824 at #570, 849 at #578, 850 at #580 "
+                                    "and 859 at #581")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2084,7 +2116,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # was sealing nothing it was not already sealing through the class's other members, and
     # could not unseal anything by leaving. Three zeroes, three causes, and the third is a
     # property of the *seed* rather than of the landing.
-    assert len(by) == 24, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 23, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "

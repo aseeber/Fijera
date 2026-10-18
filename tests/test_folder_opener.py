@@ -310,7 +310,12 @@ def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
     macro.set_options(d + " use")                     # `use` alone ticks virtual
     with pytest.raises(NotTranscribed) as e:
         fo.FolderOpener().run("")
-    assert "Use virtual stack" in str(e.value) and "FilePlanes" in str(e.value)
+    # Named at the **method** as of #581: `ij1/virtual_stack.py` has that class's flat
+    # half, and a refusal still naming the bare class would read as a paid debt.
+    assert "Use virtual stack" in str(e.value)
+    assert "VirtualStack.getProcessor" in str(e.value)
+    assert "one path per plane" in str(e.value), (
+        "and it says which half of that method a folder wants")
 
     macro.set_options(d + " open")
     with pytest.raises(NotTranscribed) as e:
@@ -434,12 +439,19 @@ def test_the_command_is_registered_against_folder_opener(app):
     # fourth constructor — so ij1's twelve now split **eight and four** and the loop below is
     # two labels. The paragraph's count is read off this population for that reason: the split
     # has moved twice since it was written and the sentence has never had to be retyped.
-    from pyfiji.ij1 import raw, text_file_reader                       # noqa: F401
+    from pyfiji.ij1 import (file_info_virtual_stack, raw,              # noqa: F401
+                            text_file_reader)
 
     assert executer.COMMANDS["Raw..."] == (raw.Raw, "")
     assert executer.COMMANDS["Text File... "] == (
         text_file_reader.TextFileReader, "")
-    for label in ("TIFF Virtual Stack...", "AVI..."):
+    # **And `TIFF Virtual Stack...` joined them with
+    # [#581](https://github.com/aseeber/PyFiji/issues/581)**, which built
+    # `TiffDecoder.getTiffInfo` and `ij.VirtualStack` together — so the split is now **nine
+    # and three** and the loop below is one label. Third move, same sentence.
+    assert executer.COMMANDS["TIFF Virtual Stack..."] == (
+        file_info_virtual_stack.FileInfoVirtualStack, "")
+    for label in ("AVI...",):
         assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
         assert label in executer.MECHANISM_GAPS, label
     # **Not one row of `File ▸ Import` is `NotBuilt` any more**, which is the whole of what

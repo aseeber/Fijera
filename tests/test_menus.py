@@ -3237,22 +3237,32 @@ UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
 #: buy, and the first where the term that moved carries a **trailing space** in its label —
 #: so the spelling a reader would most likely retype wrong is the one the arithmetic never
 #: had to spell at all.
+#:
+#: **And a fourth time, at [#581](https://github.com/aseeber/PyFiji/issues/581)** —
+#: `file_info_virtual_stack` moved `TIFF Virtual Stack...` from `MENU_GAPS` to `MENU_ROWS`,
+#: four tickets after the prediction that named *that very module* and was half wrong about
+#: it. #510 built `ij.io.FileOpener` and the row re-filed one call upwards instead of
+#: running; #581 paid that call and the `ij.VirtualStack` behind it, and the total is
+#: unmoved for the fourth time. The prediction was right about the module and wrong about
+#: the ticket, which is the most a sentence of this kind can be.
 IMPORT_ROWS_331 = (len(text_reader.MENU_ROWS)
                    + len(xy_reader.MENU_ROWS)
                    + len(list_virtual_stack.MENU_ROWS)
                    + len(text_file_reader.MENU_ROWS)
                    + len(raw.MENU_ROWS)
-                   + len(file_info_virtual_stack.MENU_GAPS)
+                   + len(file_info_virtual_stack.MENU_ROWS)
                    + len(avi_reader.MENU_GAPS))
 
-#: The five of those seven that run — three at #331, `Raw...` at #510 and `Text File... ` at
-#: [#528](https://github.com/aseeber/PyFiji/issues/528) — spelled as the same `len()`s so that
-#: a label moving out of a gap changes this and not `IMPORT_ROWS_331`.
+#: The six of those seven that run — three at #331, `Raw...` at #510, `Text File... ` at
+#: [#528](https://github.com/aseeber/PyFiji/issues/528) and `TIFF Virtual Stack...` at
+#: [#581](https://github.com/aseeber/PyFiji/issues/581) — spelled as the same `len()`s so
+#: that a label moving out of a gap changes this and not `IMPORT_ROWS_331`.
 IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
                        + len(xy_reader.MENU_ROWS)
                        + len(list_virtual_stack.MENU_ROWS)
                        + len(text_file_reader.MENU_ROWS)
-                       + len(raw.MENU_ROWS))
+                       + len(raw.MENU_ROWS)
+                       + len(file_info_virtual_stack.MENU_ROWS))
 
 #: `Image ▸ Color`'s six remaining rows, [#335](https://github.com/aseeber/PyFiji/issues/335)
 #: — the **third** submenu term in this arithmetic after #321's and #331's, and the third
@@ -9665,7 +9675,21 @@ BACKLOG_GROUPS = 30
 #: itself is down to three rows of which this was the last unbuilt. So what empties a group
 #: is a *key* running out, and a class finishing is the commonest way that happens rather
 #: than the only one.
-BACKLOG_ROWS = 85
+#:
+#: **85 -> 84 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, one row, and
+#: `BACKLOG_GROUPS` **holds** at 30 — which ends the three-landing run of group-emptying
+#: and is the entry. `File > Import @ invariant` loses `TIFF Virtual Stack...` and keeps
+#: `AVI...`, so the key survives on one row.
+#:
+#: The three entries above agreed that what empties a group is a key running out, and the
+#: obvious corollary — *so a landing empties a group when it takes the last row* — is right
+#: and useless for predicting anything, because whether a row is the last one under its key
+#: is a fact about the **other** rows in its submenu and tier. This submenu has two unbuilt
+#: invariant rows and the landing took one. `TICKETS` holds at 27/12/15 for the same reason
+#: in both halves: `File > Import` still has a backlog row and so does `AVI_Reader`, so
+#: neither the submenu key nor the class key dies. First landing in four where none of the
+#: four group-and-ticket pins moves at all.
+BACKLOG_ROWS = 84
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

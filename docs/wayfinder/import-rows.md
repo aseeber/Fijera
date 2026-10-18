@@ -190,6 +190,23 @@ checkbox — `folder_opener`'s two are, and this one is on the row's own path.
 > row's mechanism is `TiffDecoder.getTiffInfo`, and `ij.VirtualStack` — which the paragraph
 > above is about — is the **second** absence behind it rather than the first.
 
+> **[#581](https://github.com/aseeber/PyFiji/issues/581) paid both and the row runs**, so
+> what is left of the three paragraphs above is one reading worth keeping and one correction.
+>
+> The correction is to *"ADR 0007's `image_plus.FilePlanes` exists … and
+> `new ImagePlus(fi.fileName, this)` is what it is for"*. It is not: `FilePlanes` is keyed on
+> **one path per plane**, and a multi-IFD TIFF is one path at many offsets. The stack half is
+> a new `PlaneSource` — `ij1/virtual_stack.py`, which *is* `ij.VirtualStack` — and the
+> sentence above had read a seam's existence as a seam's fit. `tools/command_survey.py`
+> caught that in prose at #539 and nothing graded it for four tickets.
+>
+> The reading is #556's price and it held. Forty statements for the decoder transport, and
+> *"this one would free no row"* — true, measured in advance, and the reason this ticket paid
+> both halves in one commit instead of landing the cheap one and moving a refusal forty lines
+> down. A queue entry that names the nearer of two absences is a queue entry that
+> under-reports its own cost, which is now written into
+> `tests/test_command_registry.py`'s ledger as the sixth way a mechanism name can mislead.
+
 ## 5. 1,634 lines, and the first absence is one line inside a default argument
 
 `AVI_Reader` is the largest class this ticket touched and none of it is what stops the row.
@@ -357,12 +374,19 @@ the first). Both times the row that found it was a class whose whole job is its 
   about is `TIFF Virtual Stack...`: that row needs the `FileInfo[]` **instead of** the class
   and not *as well as* it, because it stops above `FileOpener` rather than at it. That array
   is still owed and is now the row's declared mechanism.
-* **`ij.VirtualStack` is the absence behind the absence**, on three rows and one static.
-  `FileInfoVirtualStack.open:120`, `ImportDialog.openImage:198` and `:212` and
-  `Raw.openAllVirtual:62` all end in a stack whose `getProcessor` pulls one slice off disk
-  per ask, and `import_dialog.VIRTUAL_SENTENCE` is the one sentence all four raise. ADR
-  0007's `image_plus.FilePlanes` is the seam and nothing routes to it yet; #510 built the
-  walk up to each of the four and no further.
+* ~~**`ij.VirtualStack` is the absence behind the absence**, on three rows and one
+  static.~~ **Half-paid by [#581](https://github.com/aseeber/PyFiji/issues/581)**, and the
+  half is the finding. `ij1/virtual_stack.py` is that class's **flat** half —
+  `nSlices`, `bitDepth`, `indexes`, `translate`, `isVirtual`, `setIndexes` and the eleven
+  one-line methods over them — which is everything
+  `ij.plugin.FileInfoVirtualStack` inherits and nothing it overrides. The three sites above
+  that are *not* `FileInfoVirtualStack.open:120` all want the **names** half,
+  `getProcessor:149-232`'s second arm, because `ImportDialog.openImage:198`/`:212` and
+  `Raw.openAllVirtual:62` all arrive with a **directory of files**. So one class, two
+  unrelated halves, and the four sites split three-to-one across them — which is why all
+  three surviving refusals were re-pointed from the bare class name to the method:
+  `tools/claim_audit.py` resolves a claim at the granularity it is made at, and a bare class
+  name the tree now transcribes reads as a debt already paid.
 * **`ij.plugin.AVI_Reader` needs a specimen before it needs a transcriber**, and §5 is the
   argument. A ticket for it should commission an AVI reference the way ADR 0012 commissioned
   `tiff_reference.js`, and should expect the two-frame stack trace in the existing cell to
