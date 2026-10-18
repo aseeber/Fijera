@@ -946,7 +946,33 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: table is seeded off those sentences, and a row with two absences in front of it
 #: contributes the nearer one. So this asset's vocabulary is a view of *first* absences and
 #: the count of mechanisms is a lower bound on the count of things missing.
-DIGEST = "21aba55944a05675fe0a12df0878f6ee9cdead056b6c351df74db6f0b6bfa4ac"
+#:
+#: **[#579](https://github.com/aseeber/PyFiji/issues/579) ends the `0 6` run with `1 1` —
+#: one row rewritten, no row added or removed, and the vocabulary FLAT at 23.** That is a
+#: shape this digest has never recorded: the four landings before it each moved the table by
+#: deleting entries or by moving `sealed` across every entry at once, and this one moves a
+#: single cell of a single surviving entry.
+#:
+#: `ij.gui.Plot` keeps its node and its **seed moves** — `<init>` out, `setStyle` in — so
+#: `name` goes 12/410 to 13/409 and the other five readings do not move at all. One extra
+#: row is ruled out by the loose reading and nothing is ruled out by any of the strict ones,
+#: which is what a re-seeding inside a class whose other members are reachable from
+#: everywhere looks like.
+#:
+#: **Why it had to be re-seeded is the finding, and it is about this file.** The `SITES`
+#: comment justified the `<init>` seed with *"PyFiji has two constants of it and nothing
+#: else, so the class is the absence"*, and
+#: [#570](https://github.com/aseeber/PyFiji/issues/570) built 1,565 lines of the class —
+#: including that constructor. The justification expired two tickets before the node moved,
+#: and nothing could say so: `tools/claim_audit.py` resolves *sentences*, and a `SITES`
+#: value is a tuple. So this table can hold a seed on a method the port has **built**, and
+#: the only thing that notices is a ticket that opens the file.
+#:
+#: It also retires this table's last `<init>`. #580's entry said *"a mechanism whose seed is
+#: a constructor cannot unseal anything by leaving"*; the `<init>` here goes by being
+#: **superseded** rather than by leaving, and the one-row diff is what that distinction
+#: looks like from the digest's side.
+DIGEST = "4997d967a847714726e058ea71d6337549daacf3b05e2e64c425bff32ae42175"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1640,11 +1666,32 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # paid one paid both in the same file.
     #
     # The two entries below replace it, and they are what its three labels left for. Both
-    # are named for a **method** for this entry's own reason — `ij.gui.Plot` is the one
+    # are named for a **method** for this entry's own reason — ~~`ij.gui.Plot` is the one
     # exception, because PyFiji has two constants of it and nothing else, so the class *is*
-    # the absence.
+    # the absence.~~
+    #
+    # **That justification expired with [#570](https://github.com/aseeber/PyFiji/issues/570)
+    # and the node did not move for two tickets**, which is this asset's own version of a
+    # stale claim: #570 built 1,565 lines of `ij.gui.Plot`, including the constructor this
+    # node was seeded on, and retired a *different* entry (`ij.gui.ProfilePlot`) in the same
+    # commit — so nothing re-read this one. `tools/claim_audit.py` cannot see it, because a
+    # `SITES` value is a tuple and not a sentence.
+    #
+    # The seed moves to `setStyle` with [#579](https://github.com/aseeber/PyFiji/issues/579),
+    # and that is where the entry's one surviving label actually stops:
+    # `ZAxisProfiler.java:108` is `plot.setStyle(0, "black, gray, 1, connected")`, and
+    # `<init>` at `:105` runs. A constructor seed also could not unseal anything by leaving
+    # — #580's entry made that point from the other side when `ij.gui.ImageWindow`'s
+    # `<init>` went out — so this is the table's last `<init>` and it goes by being
+    # **superseded** rather than by being retired.
+    #
+    # One method and deliberately not three. `setColor`, `setLineWidth` and `drawLine` are
+    # all below `:108` on the arm a click takes, and all three are names ij1 calls from
+    # everywhere: seeding on them would report a mechanism reached by nearly every row that
+    # touches a plot, which is `IJ.selectWindow`'s and `ResultsTable.addValue`'s warning
+    # two entries up. `setStyle` has **three** call sites in the whole 1.54p tree.
     "ij.gui.Plot": frozenset({
-        ("ij.gui.Plot", "<init>"),                            # ZAxisProfiler.java:105
+        ("ij.gui.Plot", "setStyle"),                          # ZAxisProfiler.java:108
     }),
     # ~~`ImageStatistics.getCentroid`~~ (`Image > Overlay > Measure Overlay`, #508) was here
     # until [#518](https://github.com/aseeber/PyFiji/issues/518) **built it**. Its sites were

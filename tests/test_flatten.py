@@ -581,7 +581,20 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # queue ranks them the same way. `ij.gui.ImageWindow's replacing constructor` was
     # coined at #501 because that ticket paid the sibling arm and left one label behind,
     # and it is gone one ticket later.
-    assert len(live) == 44, (
+    # **45 -> 44 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, a second
+    # consecutive one-and-one on a one-label entry.
+    # **44 -> 43 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one label out
+    # and **no name retired** -- the vocabulary is flat at 23 below, which ends a run of
+    # three consecutive one-and-ones. `ij.gui.Plot` had two labels, `Plot XY Profile` runs,
+    # and `Plot Z-axis Profile` keeps the entry.
+    #
+    # Read against the entry above, the two say what the denominator does *not* measure.
+    # That one is about an entry's label count -- nine built-ins against one row, ranked the
+    # same. This one is about the **work behind one entry's two labels**: `Plot.getSize` is
+    # five lines of `Plot.java` and `setStyle`'s `"connected"` word selects `drawShape` and
+    # `fillShape`. Same name, same queue position, and nothing in either number separates
+    # them.
+    assert len(live) == 43, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -591,7 +604,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "three, 50 after #571's one of two, 49 after #569's one of two, "
         "48 after #572's one of two, 47 after #570's one-and-one, "
         "46 after #578's one of nine, 45 after #580's one-and-one, "
-        "and 44 after #581's one-and-one")
+        "44 after #581's one-and-one, "
+        "and 43 after #579's one of two with the name kept")
     assert len(cs.MECHANISM_NAMES) == 23, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "

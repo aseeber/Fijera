@@ -146,14 +146,25 @@ Y_AXIS_LABEL = "Mean"
 #: absence in the module header for the same reason, and the header has this one.
 NOT_TRANSCRIBED = {
     "plot": (
-        "ij.gui.Plot, which ZAxisProfiler.java:107 asks setStyle of and then spends "
-        "thirty-four more statements on -- setColor at :109, the blue drawLine at :137 "
-        "that marks the current stack position, and setLineWidth at :140. ~~4,440 lines, "
-        "and ij1/profiler.py's MIN_FRAMEWIDTH pair is the whole of the class this tree "
-        "has~~: #570 built the class and the default line plot it draws, so what is left "
-        "here is Plot.setStyle:1409-1414 and the DOTTED_LINE PlotObject drawLine:1109-1115 "
-        "adds, neither of which a default plot has. The constructor at :105 and the "
-        "getDrawingFrame at :131 both run now"),
+        "ij.gui.Plot, which ZAxisProfiler.java:108 asks setStyle of with the style string "
+        "\"black, gray, 1, connected\" whenever the stack is 60 slices or shorter "
+        "(:106-107, and both committed specimens are -- 17 slices and 16). "
+        "~~4,440 lines, and ij1/profiler.py's MIN_FRAMEWIDTH pair is the whole of the "
+        "class this tree has~~: #570 built the class and the default line plot it draws, "
+        "and what is left is the fourth word of that string. setPlotObjectStyle:1419-1437 "
+        "hands it to toShape, which turns the constructor's curve from LINE into "
+        "CONNECTED_CIRCLES -- and CONNECTED_CIRCLES is what makes hasFilledMarker (:4348) "
+        "and hasMarker (:4341) true, so drawPlotObject:3047 and :3064 reach fillShape:3394 "
+        "and drawShape:3301, which is the pair plot.NOT_TRANSCRIBED['shapes'] names and "
+        "about 230 statements this port has none of. "
+        "~~the DOTTED_LINE PlotObject drawLine:1109-1115 adds~~: "
+        "drawLine:1109-1111 adds a PlotObject.LINE with a step of 0 and drawDottedLine"
+        ":1122-1124 is the DOTTED_LINE door, which this row never calls. That "
+        "line is invisible on every click anyway -- :135-136 sets its x to NaN so that the "
+        "PlotObject count does not change, and :3207 breaks on the NaN -- so its one "
+        "effect is that setColor(Color.blue) at :137 makes isColored() true and the canvas "
+        "24-bit, which is command-effects.tsv:189's img.bd=24. The constructor at :105 and "
+        "the getDrawingFrame at :131 both run now"),
     "line": (
         "ij.gui.Line.getPixels, which ProfilePlot.getStraightLineProfile:187 reads to turn "
         "the line selection getLineStatistics builds at ZAxisProfiler.java:265 into the "
@@ -266,6 +277,8 @@ class ZAxisProfiler:
         this port has no class for. Both are named, and the statements between them are
         `x_axis` and `plot_title` above, which are reachable on their own.
         """
+        from pyfiji.ij1.plot import Plot
+
         imp = self.imp
         min_threshold, max_threshold = _thresholds(imp)      # :58-59
         hyperstack = imp.is_hyperstack()                     # :61
@@ -276,10 +289,21 @@ class ZAxisProfiler:
         if y is None:                                        # :66-67
             return None
         # `:68-103`, both callable on their own and both graded — see their docstrings.
-        self.x_axis(imp, len(y))
-        plot_title(imp)
-        # `:105-141` — the constructor and the thirty-six statements over it, including the
-        # blue position line whose x reads `plot.getDrawingFrame().width` at `:131`.
+        x, x_axis_label, _cal_factor, _origin = self.x_axis(imp, len(y))
+        title = plot_title(imp)
+        # `:105` — **the constructor runs** as of
+        # [#570](https://github.com/aseeber/PyFiji/issues/570), so this row is past it and
+        # the plot it would show exists. A reader of `_refuse` below is owed the reason it
+        # is built and then dropped: the next three statements are `:106`'s comparison,
+        # `:107`'s guard and `:108`'s `setStyle`, and the third is the wall.
+        Plot(title, x_axis_label, Y_AXIS_LABEL, x, y)        # :105
+        # `:106-141` — `useConnectedCircles = x.length<=60` and everything it decides.
+        # One raiser for the whole tail, because the row has one mechanism; which
+        # *statement* it stops at is the term `:106` computes, and `NOT_TRANSCRIBED["plot"]`
+        # is written for the arm a click takes. Both of `command-effects.tsv:189`'s
+        # specimens are `true` there — 17 slices and 16 — so the wall is `:108`'s
+        # `setStyle`, and a stack of more than 60 slices would instead reach `:137-138`'s
+        # blue `drawLine` with a different `xx` (`:129`'s guard is the same term).
         _refuse("plot")
         return None
 

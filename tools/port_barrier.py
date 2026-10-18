@@ -3159,9 +3159,37 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: edge, their unfollowable dispatch unchanged. `TextPanel.get_text_window` is what is
 #: left, and a reader treating that count as *"how much of the graph this walk cannot
 #: see"* is reading a number that only reports the part nothing has refused under yet.
+#: **[#579](https://github.com/aseeber/PyFiji/issues/579) is the smallest move these three
+#: pins have recorded and the one that most clearly separates them from the work.**
+#: `MODULES` flat at 296 — no file arrived — `REFUSING_DEFS` 311 -> 310 and
+#: `WHOLE_BODY_REFUSALS` 84 -> 83, both off the **same single deletion**:
+#: `stack_plotter._refuse`, a whole-body refusal that was the row's door and is now paid.
+#:
+#: One deleted `raise` is the whole of what this landing cost these pins, and it made
+#: `Image > Stacks > Tools  > Plot XY Profile` run end to end on both committed specimens
+#: — 671 reference cells, 194 of them per-slice plot digests. Read against #578's entry,
+#: which moved `REFUSING_DEFS` by **+3** while naming 384 absences, the two bracket what
+#: these numbers are: a count of `raise` sites is a count of *spellings*, and the work
+#: behind a spelling ranges from four hundred named built-ins to five lines of Java.
+#:
+#: **THE BARRIER CENSUS IS 859/1051/1 -> 859/1052/1: ONE ARRIVED, NONE LEFT, NONE
+#: FLIPPED** — derived the usual way, against `origin/main` materialised in a detached
+#: worktree outside the tracked tree. It is the smallest diff this census has had, and
+#: #577's entry predicts it exactly: the one name this landing defines under is
+#: `Plot.get_size`, which no other module defines a method called, so nobody's `by-name`
+#: pool grows and nothing flips.
+#:
+#: **And the arrival is `refuses`, which is the entry worth keeping.** `Plot.get_size` is
+#: the method that *paid* the mechanism — four statements, no branch, and the row runs
+#: because of it — and this walk reports **294 refusals behind it**, because
+#: `get_blank_processor` reaches `image_processor.color_value` and `color_value` is a name
+#: in the `by-name` pool. Not one of the 294 is reachable from a plot. So the column that
+#: measures *where transcription ends* files the paying method on the unfinished side, and
+#: a reader taking `1052` as a count of unfinished methods is reading a number that counts
+#: this one.
 MODULES = 296               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 311         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 84    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 310         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
