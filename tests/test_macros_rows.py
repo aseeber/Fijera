@@ -1321,7 +1321,22 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # And nine of the eleven do not name it, which is the three causes above arriving in
     # one commit: `ij/macro/`'s classes are a language, `java_stream_tokenizer` and
     # `java_math` are not ij1's code, and `macro_constants` is a table of names.
-    assert (recorder_hits, total) == (73, 295)
+    # **(73, 295) -> (74, 295) with [#580](https://github.com/aseeber/PyFiji/issues/580)**,
+    # the denominator **flat** -- no module arrived -- and one module gaining the word
+    # without the landing touching the recorder at all. `ij1/projector.py` names it, and the
+    # cause is a **seventh**: the sentence says which caller of an absent method is *not* a
+    # recorded script. Its refusal cites `HyperStackConverter.toHyperStack`, and #580
+    # measured that `Projector.java:220` is ij1's only caller of it outside the line
+    # `Recorder.recordCall` writes -- correcting a #317 docstring that had said *nothing in
+    # ij1 calls it either* and that this module had been quoting approvingly.
+    #
+    # So the word arrives here as **the thing a correction had to exclude**, which is the
+    # inverse of the fifth cause (*this is absent*) and of the sixth (*the caller a named
+    # absence had to cite*): there the recorder is the missing thing or the missing thing's
+    # one caller, and here it is the caller a claim about callers has to set aside. Seven
+    # causes now, and the ledger's standing reading holds -- this count moves with how the
+    # port's prose is written and not with how much of ij1 the recorder touches.
+    assert (recorder_hits, total) == (74, 295)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1798,7 +1813,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # that builds `ij.macro` itself moves the interpreter half eight at a stroke, and the
     # inequality survives only because 63 is still more than 48. The next one of these
     # would end it.
-    assert (before, before_interp) == (63, 48)
+    # **(63, 48) -> (64, 48) with [#580](https://github.com/aseeber/PyFiji/issues/580)**,
+    # the recorder half alone a **fifth** time, and the entry above's warning does not come
+    # due: the gap widens back from 15 to 16. What moved it is `ij1/projector.py` naming the
+    # recorder in a *correction* -- to say which caller of an absent method is not a
+    # recorded script -- which is the seventh cause this file records and the first where
+    # the word arrives because a claim about **callers** had to exclude one.
+    assert (before, before_interp) == (64, 48)
     assert recorder_hits > interpreter_hits
 
 

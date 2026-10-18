@@ -573,7 +573,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # none of the eight wants more of it**. Each of the eight wants a different member of
     # `ij.macro.Functions`, so the entry is one name standing in front of nine unrelated
     # built-ins and the queue cannot say so.
-    assert len(live) == 46, (
+    # **46 -> 45 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, a
+    # **one-and-one**, and the entry that retires had **one** label for its whole life --
+    # the smallest denominator in this ledger, against #578's nine directly above it.
+    # Read as a pair the two bracket what this number can mean: a name can stand in front
+    # of nine unrelated built-ins and a name can be coined for exactly one row, and the
+    # queue ranks them the same way. `ij.gui.ImageWindow's replacing constructor` was
+    # coined at #501 because that ticket paid the sibling arm and left one label behind,
+    # and it is gone one ticket later.
+    assert len(live) == 45, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -582,8 +590,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "54 after #561's two of four, 52 after #562's two of four, 51 after #563's one of "
         "three, 50 after #571's one of two, 49 after #569's one of two, "
         "48 after #572's one of two, 47 after #570's one-and-one, "
-        "and 46 after #578's one of nine")
-    assert len(cs.MECHANISM_NAMES) == 25, (
+        "46 after #578's one of nine, and 45 after #580's one-and-one")
+    assert len(cs.MECHANISM_NAMES) == 24, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -604,7 +612,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "same two labels), and 25 after #570 (one retired, none declared, ONE of its two "
         "labels freed and the other re-filed onto ij.gui.Plot -- which is #561's and "
         "#562's shape a third time, and the first on which the retired entry's CLASS is "
-        "still half absent)")
+        "still half absent), and 24 after #580 (one retired, none declared, its ONE label "
+        "freed -- the shortest-lived entry this vocabulary has had, coined at #501 for "
+        "the one label that ticket did not free and gone at the next)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

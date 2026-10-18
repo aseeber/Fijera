@@ -912,7 +912,21 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: table measures is the *depth* of a refusal in the call graph and not the size of the
 #: work that removed it — the same lesson `port_barrier`'s `REFUSING_DEFS` entry records
 #: on the same commit from the opposite side, where four hundred absences cost one site.
-DIGEST = "92df11ba21a09d108875b8e57da92dd4bcb32e9c6cda1b7f84caefe075303f2a"
+#:
+#: **[#580](https://github.com/aseeber/PyFiji/issues/580) moves it by a deletion and by
+#: nothing else, exactly as #570 did**: `ij.gui.ImageWindow's replacing constructor` leaves
+#: the vocabulary, the asset goes 25 mechanisms to 24, and `git diff --numstat` is `0 6` —
+#: six rows out, no row edited.
+#:
+#: That is the second time this digest has moved on a commit that changed **no surviving
+#: entry's reading**, and the two instances together say what the shape means. #570's entry
+#: called it *a name retiring and a name's reading changing are two different edits to this
+#: table*; this one adds the condition under which the first happens alone. The departing
+#: entry was seeded on `("ij.gui.ImageWindow", "<init>")` — the only `<init>` seed this
+#: table ever had — and an `<init>` seed is reachable from almost everything, so it sealed
+#: nothing it was not already sealing through the class's other members. A mechanism whose
+#: seed is a constructor cannot unseal anything by leaving.
+DIGEST = "01d89b78be065b52a86d24b4a2b2c2fb888240cdfcb58450ab0bb274f1e92fcd"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1531,17 +1545,21 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # split into: one row needs a different **method of the same class**, and one needs a
     # different **method of the row's own class**.
     #
-    # `Image ▸ Hyperstacks ▸ Stack to Hyperstack...`. **The constructor, and it is the one
-    # entry in this table seeded on `<init>` for a class PyFiji has two implementations of.**
-    # `ImageWindow`'s replacing arm (`:107-131`) is reached only by constructing over an image
-    # that already has a window, so there is no method name to seed: `HyperStackConverter.java
-    # :229` writes `new StackWindow(imp2)` and the arm is inside the superclass constructor it
-    # delegates to. Seeding `ij.gui.StackWindow`'s constructor instead would make every
-    # `new StackWindow` in ij1 read as reaching this, which is a great many rows that open an
-    # ordinary stack window and reach nothing of the sort.
-    "ij.gui.ImageWindow's replacing constructor": frozenset({
-        ("ij.gui.ImageWindow", "<init>"),                     # ImageWindow.java:68
-    }),
+    # ~~`ij.gui.ImageWindow's replacing constructor`~~, `Image ▸ Hyperstacks ▸ Stack to
+    # Hyperstack...`, was here for one ticket — from #501 until
+    # [#580](https://github.com/aseeber/PyFiji/issues/580) built it — and it was **the one
+    # entry this table ever seeded on `<init>`**. That is the reading worth keeping:
+    # `ImageWindow`'s replacing arm (`:107-131`) is reached only by constructing over an
+    # image that already has a window, so there was no method name to seed —
+    # `HyperStackConverter.java:229` writes `new StackWindow(imp2)` and the arm is inside the
+    # superclass constructor it delegates to. Seeding `ij.gui.StackWindow`'s constructor
+    # instead would have made every `new StackWindow` in ij1 read as reaching it, which is a
+    # great many rows that open an ordinary stack window and reach nothing of the sort.
+    #
+    # Its departure is the shortest life any entry here has had, and the pair with the
+    # `ij.gui.ImageWindow.close` note above is the whole of why: one class, two arms, two
+    # entries, two tickets. Nothing replaces it, because what the row waited on is now a
+    # method on both of this port's window classes.
     # ~~`ij.io.FileOpener`~~, #305's, retired by
     # [#510](https://github.com/aseeber/PyFiji/issues/510) when the class landed. It was the
     # one entry seeded on **both** a constructor and a method, and the reading behind that is

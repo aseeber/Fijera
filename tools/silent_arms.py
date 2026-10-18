@@ -1896,7 +1896,29 @@ POPULATION_FLOOR = 412
 #: pin rising BECAUSE a row started running*) arriving through the **gaps table** rather than
 #: through the corpus: there, a new module carried new prose; here, an old module kept its
 #: prose and lost its refusal. Both are the number working.
-ROW_EXPOSURE = 194
+#:
+#: **194 -> 195 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, and it is the
+#: entry directly above a **second** time and at its limit: `ij1/hyper_stack_converter.py`
+#: stopped declaring `MENU_GAPS` at all, so **both** of its rows are exposed now where one
+#: was — and the pin rises by one rather than by two, because `Hyperstack to Stack` has been
+#: in this set since #317.
+#:
+#: **The corpus is FLAT, 542 absences over 174 files on both sides**, and it got there by
+#: cancellation rather than by standing still. Two of this module's entries were
+#: **built** (`convertStackToHS`, `shuffle`); two arrived in their place —
+#: `shuffleVirtual`/`reorderVirtualStack` split out of the bullet that used to carry them
+#: beside `shuffle`, and the two new blocks inside `convert_stack_to_hs` naming the Image5D
+#: branch and the `Recorder` arm, which were a line of a refusal docstring before and are
+#: reachable-arm sentences now — and two left again when the `toHyperStack` bullet and
+#: `projector.TO_HYPERSTACK_ABSENT` were both re-pointed off a reason that had expired.
+#:
+#: The flat number is the one to distrust here, and saying so is the entry. A landing that
+#: built two absences, named two more and corrected two sentences that had been wrong since
+#: #317 moved this count by **zero**. What it counts is *how many absences the prose names*,
+#: which is neither how much is unbuilt nor how much was corrected — the same lesson
+#: `port_barrier`'s `REFUSING_DEFS` entry records for #578 (*the pin measures the spelling*),
+#: one layer up in the prose rather than in the `raise` sites.
+ROW_EXPOSURE = 195
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

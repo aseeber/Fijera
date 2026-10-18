@@ -1604,7 +1604,22 @@ class MainWindow(QWidget):
         step. It is what the Qt tests use — they assert against real widgets and must
         put no window on anyone's screen, and `processEvents` while a window is being
         shown raises `RPC_E_CANTCALLOUT_ININPUTSYNCCALL` on Windows.
+
+        **This method is `ImageWindow(ImagePlus, ImageCanvas)`' body**, which the comment
+        below has said since #38 and which [#580](https://github.com/aseeber/PyFiji/issues/580)
+        made load-bearing: the two reads ij1 makes *before* it registers —
+        `imp.getOpenAsHyperStack()` at `:84` and `imp.getWindow()` at `:92` — have to
+        happen here, because `:104-105`'s registration is the three statements below the
+        constructor call and `:107`'s whole question is what the field held before them.
+        A capture inside the Qt constructor would read the same two values today and
+        would stop being the constructor's read the day `imp.win` is set any earlier.
         """
+        # `:84` and `:92`, both read before anything is registered. `previous` is ij1's
+        # `previousWindow` local and is what picks between the two arms at `:107`; a
+        # window arriving over a live one is the **replacing** constructor and is
+        # `ImageWindow.replace_previous_window` below.
+        open_as_hyperstack = imp.open_as_hyperstack           # :84
+        previous = imp.get_window()                           # :92
         # **The class is the stack test**, as ij1's `ImagePlus.show()` does it:
         #     if (stack.size()>1 && win!=null && !(win instanceof StackWindow))
         #         win = new StackWindow(this);            // ImagePlus.java:316,511
@@ -1630,9 +1645,17 @@ class MainWindow(QWidget):
         # The image's own two seams — repaint and the stack sliders — marshalled the
         # same way `IJ`'s are, because a command raises both from its worker thread.
         self.marshal.install_image(imp)
-        WindowManager.set_current_image(imp)
-        menus.update_menus()
-        if show:
+        WindowManager.set_current_image(imp)               # :104, `addWindow(this)`
+        menus.update_menus()                               # :52, inside setCurrentWindow
+        if previous is not None:                           # :107
+            # `:108-131`. The window class owns it because `:114` picks an arm by class;
+            # `display` is passed rather than imported there so that `conftest`'s
+            # substitution of this module's own name still reaches `:118`.
+            shown = w.replace_previous_window(
+                previous, open_as_hyperstack, display if show else None)
+        else:
+            shown = False
+        if show and not shown:                             # :152, the `else` arm's show
             display(w)
         return w
 

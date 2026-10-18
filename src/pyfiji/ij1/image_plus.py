@@ -76,6 +76,43 @@ _listeners: list = []
 #: command's own thread.
 show_listener = None
 
+
+def new_window(imp):
+    """`new StackWindow(imp)` / `new ImageWindow(imp)` **as a statement of its own**, which
+    is not `show()` and cannot be spelled as one.
+
+    ij1 writes both, a dozen lines apart, and they are different doors:
+    `ImagePlus.show:493` returns at once for an image that already has a window, where the
+    constructor's whole `:107-131` arm exists *because* it does. So a caller that means
+    `new StackWindow(imp2)` and writes `imp2.show()` gets a silent no-op on exactly the
+    input the statement was written for. `ij.plugin.HyperStackConverter` has both spellings
+    four statements apart (`:226-229`) and the batch-mode arm is the one that is `show()`.
+
+    This port has no class name to write here — `ui/main_window.open_image` picks between
+    `ImageWindow` and `StackWindow` by stack size, which is where ij1's `ImagePlus.show`
+    picks too (`:509-515`) and where #38 put the choice — so the seam is the one `show()`
+    already uses and what this adds is *not consulting `isVisible()` first*. For every
+    caller in this tree the two spellings agree on the class anyway: `new StackWindow` is
+    reached only for an image whose stack is longer than one.
+
+    **`imp.win` is not assigned here**, where `show()` assigns it at `:509-515`, and the
+    difference is `ImageWindow.java:105`: `imp.setWindow(this)` is a statement of the
+    *constructor*, which `ui/main_window.open_image` is the body of, and it runs **before**
+    `:125`'s `previousWindow.close()`. An assignment on this line would run after it, and
+    would therefore put the window back on an image whose `flush()` had just nulled it —
+    turning `:122`'s lock from the thing that makes the replacement survivable into
+    decoration. `tests/test_hyperstack_rows.py` drives exactly that control.
+
+    Returns whatever the listener returned.
+    """
+    if show_listener is None:
+        raise RuntimeError(
+            "new StackWindow(imp) has no way to open a window: "
+            "image_plus.show_listener is unset. Install ui/main_window "
+            "(the application does) or call open_image directly (a test does).")
+    return show_listener(imp)
+
+
 #: `ImagePlus.java:89`'s `private static ImagePlus clipboard` — **the internal clipboard,
 #: and it is one image for the whole application** ([#304](https://github.com/aseeber/PyFiji/issues/304)).
 #:
@@ -2429,6 +2466,49 @@ class ImagePlus:
         """The current channel's LUT, and so its display range."""
         return self.luts[self.position[0] - 1]
 
+    def get_luts(self):
+        """ImagePlus.getLuts, `:410-420`, **with `CompositeImage.getLuts` (`:575-587`) as a
+        branch** — ADR 0007 makes composite a mode, so an override is an `if`.
+
+            // ImagePlus:410            // CompositeImage:575
+            ImageProcessor ip2 = ...    int channels = getNChannels();
+            LUT lut = ip2.getLut();     LUT[] luts = new LUT[channels];
+            LUT[] luts = new LUT[1];    for (i…) luts[i] = (LUT)lut[i<len?i:0].clone();
+            luts[0] = lut;
+
+        **The two arms answer different *lengths*, and that is the whole of what the one
+        caller reads.** `HyperStackConverter.convertStackToHS:213-214` asks for them and
+        then throws the answer away whenever `luts.length < nChannels` — so for a plain
+        image, whose answer is always exactly one, the array is discarded for every
+        channel count the branch above it allows (`:212` needs `nChannels>1`), and for a
+        composite it is never discarded, because `:575-587` pads from `lut[0]` and cannot
+        return a short array. A reader who took `:216-217`'s `setLuts` for the normal case
+        has it backwards: **the palettes survive a conversion only when the source was
+        already a composite**, and a plain stack cut into channels gets `setupLuts`' fresh
+        ones.
+
+        The plain arm's one entry is `getProcessor().getLut()`, which is
+        `new LUT(getColorModel(), getMin(), getMax())` (`ImageProcessor.java:1204-1210`) —
+        `get_color_model`'s palette, which is the **unthresholded** one, beside the display
+        range. Not `self.lut`: that is `luts[c]`, the per-channel store, and the two differ
+        on exactly the images `color_model`'s docstring separates.
+
+        Both arms **clone**, as ij1's composite arm does explicitly and its plain arm does
+        by constructing a new `LUT`; a caller that mutated what came back would otherwise
+        be writing into the image's own palette store.
+        """
+        from pyfiji.ij1.composite_image import setup_luts
+
+        if self.composite:                                   # CompositeImage:575
+            channels = self.n_channels                       # :576
+            if not self.luts:                                # :577-578
+                setup_luts(self, channels)
+            stored = self.luts
+            return [stored[i if i < len(stored) else 0].copy()     # :580-585
+                    for i in range(channels)]
+        lo, hi = self.display_range()                        # ImageProcessor:1206
+        return [Lut(self.get_color_model().palette.copy(), lo, hi)]
+
     @property
     def color_model(self):
         """`getProcessor().getColorModel()` — the palette the canvas draws through.
@@ -4593,9 +4673,15 @@ class ImagePlus:
         *replacement* at `:867-878`. The first asks the window how many scrollbars it has
         and takes this same branch when a stack crosses the one-slice boundary in either
         direction; the second swaps a plain window for a `StackWindow` when a single image
-        becomes a stack, which is a constructor `ij1/` has no toolkit to call. Neither is
-        reachable from a row that keeps the slice count on both sides of one — a bin with
-        a z-factor equal to the stack's depth is the shortest route to the first.
+        becomes a stack. ~~*"which is a constructor `ij1/` has no toolkit to call"*~~ — it
+        has one as of [#580](https://github.com/aseeber/PyFiji/issues/580): `new_window`
+        above is `new StackWindow(imp)` and `ui/image_window.ImageWindow
+        .replace_previous_window` is the arm it would take. So what keeps `:867-878` out is
+        no longer a missing seam but a missing **oracle**: neither arm is reachable from a
+        row that keeps the slice count on both sides of one, so nothing in
+        `command-effects.tsv` grades it, and an unreachable arm built to no measurement is
+        the shape `ij1/file_opener.py`'s rule turns away. A bin with a z-factor equal to the
+        stack's depth is the shortest route to the first.
         """
         if not isinstance(planes, PlaneSource):
             planes = ArrayPlanes(planes)

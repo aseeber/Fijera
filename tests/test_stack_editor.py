@@ -225,13 +225,21 @@ def test_the_mechanism_this_class_shared_with_three_other_rows_is_gone():
     So the assertion inverts: **no live refusal names that method**, and the one label left is
     filed under the constructor. Kept in this file rather than deleted, because a set that
     emptied is the evidence that the grouping was about the method and not about the class.
+
+    **And the fourth label ran at [#580](https://github.com/aseeber/PyFiji/issues/580)**, so
+    the assertion inverts a second time: the constructor is built too, and *no* live refusal
+    names either member. That is the cleanest possible end for a set written over a method —
+    both halves of one class paid, one ticket apart, with the grouping's own distinction (a
+    set of labels over one **method** rather than over one call shape) having been load-
+    bearing for exactly one ticket in between.
     """
     method = "ij.gui.ImageWindow.close"
     waiting = {label for label, gap in executer.MECHANISM_GAPS.items() if method in gap}
     assert waiting == set()
-    for label in ("Close", "Close All", TO_IMAGES):
+    for label in ("Close", "Close All", TO_IMAGES, "Stack to Hyperstack..."):
         assert label not in executer.MECHANISM_GAPS
-    assert "replacing constructor" in executer.MECHANISM_GAPS["Stack to Hyperstack..."]
+    assert not [gap for gap in executer.MECHANISM_GAPS.values()
+                if "replacing constructor" in gap]
 
 
 def test_the_row_that_used_to_refuse_runs_at_both_doors():

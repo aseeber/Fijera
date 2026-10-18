@@ -643,7 +643,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # retirement from the other side of the table — a *drawing* class, retired while half of
     # it is still absent. What holds `Curve Fitting...`, `Synchronize Windows` and
     # `ROI Manager... ` up is a `PlugInFrame`, and nine landings have now failed to move it.
-    assert len(cs.MECHANISM_NAMES) == 25
+    # **25 -> 24 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, a **tenth**
+    # consecutive landing with these three rows static, and the retirement is the first that
+    # is a *window class*: `ij.gui.ImageWindow's replacing constructor`. So the claim has now
+    # survived the vocabulary losing every dialog widget it ever had, a drawing class, and a
+    # constructor of the very superclass `ij.plugin.frame.PlugInFrame` sits beside. That last
+    # is the nearest miss this assertion will get — `ImageWindow` and `PlugInFrame` are two
+    # unrelated `Frame` subclasses — and building one of them moved these three by nothing,
+    # which is what *a window and not a path* has meant for ten landings.
+    assert len(cs.MECHANISM_NAMES) == 24
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

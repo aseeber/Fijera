@@ -12,11 +12,13 @@ The modules are `src/pyfiji/ij1/hyper_stack_converter.py` and
 > class the other row's four waiting callers had been naming since #335 turned out not to be
 > in front of any of them.
 
-| row | argument | verdict | what it waits on |
+| row | argument | verdict at #317 | verdict today |
 | --- | --- | --- | --- |
-| `Hyperstack to Stack` | `hstostack` | **runs** | nothing on the measured arm |
-| `Stack to Hyperstack...` | `stacktohs` | `NeedsMechanism` | `ij.gui.ImageWindow.close` |
-| `Reduce Dimensionality...` | `(none)` | `NeedsMechanism` | `GridBagLayout's column-growth pass` |
+| `Hyperstack to Stack` | `hstostack` | **runs** | **runs**, and its hidden arm is built (§10) |
+| `Stack to Hyperstack...` | `stacktohs` | `NeedsMechanism`, `ij.gui.ImageWindow.close` | **runs** ([#580](https://github.com/aseeber/PyFiji/issues/580)) |
+| `Reduce Dimensionality...` | `(none)` | `NeedsMechanism`, `GridBagLayout's column-growth pass` | **runs** ([#502](https://github.com/aseeber/PyFiji/issues/502)) |
+
+**All three run.** §10 is #580's and is where the two converter rows stop being two answers.
 
 ---
 
@@ -273,27 +275,188 @@ and is the same answer reached statically.
 
 ## 9. What is not done
 
-* **`ij.gui.ImageWindow.close`**, now four rows deep, and `Stack to Hyperstack...` is the one
-  that would also need `ImageWindow`'s replacing constructor above it. A window that can leave
-  the screen is the whole of it; `docs/wayfinder/port-divergences.md` records what
-  `ImagePlus.close` does instead.
-* **`GridBagLayout`'s column-growth pass**, now three rows deep, and `Reduce Dimensionality...`
-  is the cheapest of the three to turn green: no widget and no engine is missing behind it,
-  only the pass. `generic_dialog.arrange_grid`'s docstring says what closing it wants — a
-  measured dialog geometry, which no committed reference has.
+> Written at #317 and corrected in place at #580; a struck bullet is one a subsequent ticket
+> paid, kept because the ticket's own estimate of what the submenu owed is part of its record.
+
+* ~~**`ij.gui.ImageWindow.close`**, now four rows deep~~ — built at
+  [#501](https://github.com/aseeber/PyFiji/issues/501), and this row was the one of the four
+  it did not free. See §10.
+* ~~**`GridBagLayout`'s column-growth pass**, now three rows deep~~ — no row is filed under it
+  at all since [#502](https://github.com/aseeber/PyFiji/issues/502), which measured that
+  `GenericDialog.showDialog` returns before `pack()` under macro options. The pass is still
+  absent and `generic_dialog.arrange_grid` still refuses; what changed is that no measured
+  click reaches it. #580's `Convert to HyperStack` dialog is the control on the other side:
+  it lays out under the real measurer, which is what a *click* uses.
 * **`IJ.run(ImagePlus, String, String)`**, which `ChannelSplitter.split:89`,
   `HyperStackReducer.run:67` and `ij1/batch_measure.py` all name, and whose parts are all here:
   `window_manager.set_temp_current_image` plus `executer.run`.
 * **`ImagePlus.setImage(ImagePlus)`** (`:704-733`), for `filters3d.filter_hyperstack` and for
-  `HyperStackReducer.run`'s windowless-and-not-keeping arm. It needs
-  `CompositeImage.getLuts()`.
-* **`HyperStackConverter.toHyperStack` (`:33-97`), `shuffle` (`:251-294`) and
-  `reorderVirtualStack` (`:107-160`)**, which only the refused row and the untranscribed
-  public static reach. `toHyperStack` reads `imp.getLuts()` too; the virtual pair needs
-  `VirtualStack.setIndexes`, which PyFiji's two virtual stacks do not have.
+  `HyperStackReducer.run`'s windowless-and-not-keeping arm. ~~It needs
+  `CompositeImage.getLuts()`.~~ — `ImagePlus.get_luts` landed with #580 and carries both
+  arms, so what `setImage` still wants is its own eleven statements.
+* ~~**`HyperStackConverter.toHyperStack` (`:33-97`), `shuffle` (`:251-294`)**~~ — `shuffle`
+  landed at #580, and the clause this bullet used to carry about `toHyperStack` —
+  ~~*"`toHyperStack` reads `imp.getLuts()` too"*~~ — is paid with it. **And the other half
+  of what #317 said about that method was false when it was written**: `nothing in ij1 calls
+  it either` is contradicted by `Projector.java:220`, which `ij1/projector.py` has named as
+  its own refusal since #376 while quoting this file's reason for leaving the method out.
+  See §10 and `projector.TO_HYPERSTACK_ABSENT`. **`reorderVirtualStack` (`:107-160`)** is
+  still absent and needs `VirtualStack.setIndexes`, which PyFiji's two virtual stacks do not
+  have — and `:207`'s own condition makes it unreachable, because nothing in this tree
+  builds a virtual stack.
 * **`src/pyfiji/ij1/__init__.py`'s prose census.** Re-run of `import-rows.md` §8's one-liner:
   **148 modules, 86 unnamed**. #316 read 142 and 80, #301's four modules and this ticket's two
   are the six between — so both figures are exactly where the arithmetic puts them, and both
   of this ticket's modules went unnamed as the last fifteen landings' did.
   [#351](https://github.com/aseeber/PyFiji/issues/351) ruled that adding a line per ticket
   hides the lapse, so the number is the only thing that moves.
+
+---
+
+## 10. #580: one statement, and both rows stop needing an answer
+
+[#580](https://github.com/aseeber/PyFiji/issues/580) built `ImageWindow.java:107-131` and
+`HyperStackConverter.convertStackToHS` whole. `Stack to Hyperstack...` runs on both committed
+cells; the vocabulary entry `ij.gui.ImageWindow's replacing constructor` retires with one
+label to its whole life.
+
+### The committed cell is one key, and the other twenty are the assertion
+
+`command-effects.tsv:209`'s `obs` is `undo=1>0` on both specimens and nothing else, which §1
+read correctly three tickets before anything could be done about it. What that makes the test
+is a claim about **absence of movement**: the undo slot empties, and the pixels, the labels,
+the selection, the overlay, the threshold, the dimensions, the slice, the position, the
+title, the display range, the calibration, the LUT, the properties, the image count and the
+image order all stay where the reference left them.
+
+Three of the unmoved terms are the replacing constructor's own behaviours rather than
+incidental state, and they are why the cell is a sharper oracle than its one moved key looks:
+
+* `img.chg=1` is `:123-126`. `changes` is cleared before `previousWindow.close()` and put
+  back after, so the window being destroyed provably cannot raise a *"Save changes?"* dialog
+  — and the image keeps the flag a filter gave it.
+* `img.lock=0` is `:127-128` releasing what `:122` took.
+* `titles=second|s.tif` is the list the close takes the image out of and `:131` puts it
+  back into.
+
+### Twenty-five statements is twenty-three paid and two named
+
+`:110-111` is the arm that **inherits** the outgoing window's canvas instead of fitting a new
+one, selected by `newCanvas` being false at `:87`. That needs a caller passing an
+`ImageCanvas`, and ij1 has exactly four — `Converter.java:62`, `:65`, `:68` and `:71`, all
+named absent in `ij1/converter.py` since #353. Neither of this class's two call sites is one
+of them, so the arm has no door in this port and is named rather than built.
+
+**A refusal's statement *count* is no better a price than #571 found its statement *number*
+to be.** That ticket found `drawstring-rows.md` pricing a row off where it stops; this is the
+same error one axis over, and #501's own entry made it: *"`:107-131` is twenty-five
+statements of which the close is one"* was the right reading of the Java and two statements
+too wide as a price on this port.
+
+### The row that already ran had a refusal three statements below its guard
+
+`convertHSToStack:311` is the same `new StackWindow(imp2)`, and for a non-composite
+hyperstack that is on screen it is the *replacing* constructor exactly as `:229` is. So
+`Hyperstack to Stack` ran from #317 with a `NotTranscribed` on an arm its own cell cannot
+reach — `:210` is `-` on both specimens because `:297-298` turns a plain z-stack away — and
+nothing in this repo could have said so. That is `ij1/channel_splitter.py`'s rule quoted in
+§1, read from the side where it costs something: **a row whose cell measures a guard is a row
+whose body is ungraded.**
+
+### `new StackWindow(imp2)` is not `imp2.show()`
+
+The two spellings are four statements apart in ij1 (`:226-229`) and they are different doors.
+`ImagePlus.show:493` returns at once for an image that already has a window — which is the
+input the replacing constructor exists for — so a port that reached for the nearest-looking
+method would ship a silent no-op on exactly the case the statement was written for.
+`image_plus.new_window` is the constructor seam and `ui/main_window.open_image`, which has
+called itself this constructor's body since #38, is where `:84` and `:92` are read.
+
+### Two readings the transcription produced that reading the Java does not give
+
+* **`:213-217`'s LUT carry is dead for every plain stack.** `ImagePlus.getLuts` answers with
+  exactly one LUT for a non-composite image (`:410-420`), `:212` requires `nChannels>1`, and
+  `:214` discards an array shorter than `nChannels`. So the palettes survive a conversion
+  **only when the source was already a composite**, whose override pads from `lut[0]` and
+  cannot return a short array (`CompositeImage.java:575-587`). The code reads like a carry
+  with a guard; it is a guard that always fires.
+* **`static-writers.tsv:24` records the conditional write and not the unconditional one.**
+  `:193` writes `splitRGB` inside `if (rgb)`, which neither committed specimen can draw;
+  `:187` writes `ordering` on every click, and the table has no row for it. Both readers are
+  inside `convertStackToHS`, so both reader sets are closed under any row set and the
+  recorded verdict — *no later reader* — is right about the write it recorded and would have
+  been right about the one it did not. It is the **harmless** half of
+  [#577](https://github.com/aseeber/PyFiji/issues/577)'s finding and is asserted as its
+  control.
+
+### A docstring was wrong about ij1's call graph and a later module cited it
+
+§9's `toHyperStack` bullet said two things at #317 and both were false by #580: that the
+method reads a LUT accessor *no file of this tree holds* (`ImagePlus.get_luts` landed with
+this row), and that **nothing in ij1 calls it**. `Projector.java:220` calls the five-argument
+overload, and `ij1/projector.py` has carried `TO_HYPERSTACK_ABSENT` since
+[#376](https://github.com/aseeber/PyFiji/issues/376) — *quoting this file's reason
+approvingly*, inside its own refusal message.
+
+Nothing in this repo could have caught either half. `claim_audit` reads **which class a
+sentence names** and has no opinion on whether its explanation is true;
+[#572](https://github.com/aseeber/PyFiji/issues/572) wrote that down for refusal *messages*
+and this is the same blind spot reached through a **docstring a second module quoted**. The
+general form is worth more than the incident: a refusal that borrows another module's reason
+inherits that reason's defects, and the borrowing is invisible to every instrument here
+because both sentences name the same class correctly.
+
+### One divergence, named rather than left to be found
+
+ij1's `:451` is `WindowManager.removeWindow(this)` and removes the **outgoing window** from
+an `imageList` that already holds the incoming one, so the image never leaves the list.
+`WindowManager` here keys on *images*, so `remove_image` takes the image out and `:131` puts
+it back — at the **end**. An image that was not already last therefore moves in
+`WindowManager.get_image_titles()`. Invisible on this row's cell, where `s.tif` is last on
+both specimens; asserted in `tests/test_hyperstack_rows.py` with a third image so that it is
+recorded rather than rediscovered.
+
+### The other seven construction sites, and two sentences they made stale
+
+`grep -rn "new StackWindow(\|new ImageWindow("` over the pinned tree gives **eight** outside
+`StackWindow.java`. Two are this class's; two are `ImagePlus.show`'s own choice, which is not
+a replacement at all (`:493` guarantees the field is null); and the remaining four plus
+`GelAnalyzer.java:485` are replacements this port still does not make.
+
+Two of their refusal sentences went stale on this landing and are re-pointed:
+
+* `ij1/image_plus.set_stack` called `:867-878` *"a constructor `ij1/` has no toolkit to
+  call"*. It has one — `image_plus.new_window` — so what keeps that arm out is a missing
+  **oracle**, not a missing mechanism: neither of its two branches is reachable from a row
+  that keeps the slice count on both sides of one, so nothing in `command-effects.tsv`
+  grades it.
+* `ij1/converter.py` said the four `new ImageWindow(imp, imp.getCanvas())` lines *"would owe
+  a window constructor `ij1/` has no toolkit to call"*. They owe **one statement of it**,
+  `:110-111`, and they are ij1's only callers of it beside `GelAnalyzer.java:485`.
+
+And `ImagePlus.setDimensions`' own `new StackWindow(this)` (`:1275-1289`) becomes live for
+the first time, because `:206` is the first statement in this port to call that method on an
+image that **has a window**. It is false on both committed specimens — `isDisplayedHyperStack()`
+needs `openAsHyperStack`, which a plain z-stack has unset — and it is not unreachable in
+general: on an already-displayed hyperstack ij1 builds two windows where this port builds
+one. Named in `convert_stack_to_hs` with the derivation rather than left for the next reader.
+
+### The numbers
+
+Mechanism queue 46 -> 45 and the vocabulary 25 -> 24, a **one-and-one**. `BACKLOG_ROWS`
+86 -> 85 with `BACKLOG_GROUPS` 31 -> 30 — a third consecutive landing emptying a group, where
+the eight before #570 could not move that pin at all. `TICKETS` 28 -> 27 off the **submenu**
+half (16 -> 15) with `TICKETS_BY_CLASS` flat at 12, which **ends a seven-landing class-half
+streak**: this row's cell is `invariant`, so `ij.plugin.HyperStackConverter` was never
+`measuring` and `ticket_rule`'s class clause never fired for it. `span_only` 26 -> 25 with
+the gap flat at 2, the eleventh no-op and the first where the clause did not fire at all
+rather than firing invisibly. `REFUSING_DEFS` 312 -> 311 with `MODULES` and
+`WHOLE_BODY_REFUSALS` flat; the barrier census 849/1016/4 -> 850/1018/4 with three arrived,
+none left and **none flipped** — and the method that paid the mechanism is in neither census,
+because `claim_audit.transcribed_classes()["ij.gui.ImageWindow"]` is `None`.
+`mechanism-reach.tsv` reads `0 6`, six rows out and no surviving entry's reading changed, for
+the second time this digest has moved that way. `claim_audit`'s residue loses **four names on
+one deleted sentence**, its largest single-sentence departure. `silent_arms.ROW_EXPOSURE`
+194 -> 195 with the corpus **flat** at 542 over 174 files, by cancellation: two absences built, two named in their place, two sentences re-pointed.
+
+No Fiji was launched, no `jjs` round was run, and no reference was taken.

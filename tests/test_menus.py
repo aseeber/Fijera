@@ -3491,40 +3491,43 @@ ADJUST_ROWS_316_RUN = (len(line_width_adjuster.MENU_ROWS)
 #: `Image ▸ Hyperstacks`' three remaining rows,
 #: [#317](https://github.com/aseeber/PyFiji/issues/317) — the **eighth** submenu term, and the
 #: first of the eight built from **two** files rather than one per row: two of the three rows
-#: are `ij.plugin.HyperStackConverter` at two arguments, and the module declares one in
-#: `MENU_ROWS` and one in `MENU_GAPS`. `ij1/stack_editor.py` is the standing precedent for a
-#: class on both sides of its own module and this is the second instance.
+#: are `ij.plugin.HyperStackConverter` at two arguments. It was also the first term in which
+#: one module declared a label in `MENU_ROWS` and another in `MENU_GAPS`; both of those tables
+#: are now `MENU_ROWS`, and the `getattr` defaults below are what let the term stay the same
+#: arithmetic across the change rather than being re-derived.
 #:
-#: **1 of 3 runs, and the split is an argument about oracles rather than about code.** Both
-#: converter rows end at the same statement — `new StackWindow(imp2)` over an image that
-#: already has a window, `ImageWindow.java:107-131`'s replacing constructor — and they land on
-#: opposite sides because their cells can see different things.
+#: **3 of 3 run as of [#580](https://github.com/aseeber/PyFiji/issues/580)**, and the way the
+#: split moved is worth more than the count. Both converter rows end at the same statement —
+#: `new StackWindow(imp2)` over an image that already has a window,
+#: `ImageWindow.java:107-131`'s replacing constructor — and for 263 tickets they sat on
+#: opposite sides of this term because their cells could see different things.
 #: `Hyperstack to Stack`'s cell is `-` on both specimens (`command-effects.tsv:210`), so the
-#: guard at `HyperStackConverter.java:297-298` **is** the measured click and the replacement is
-#: a divergence its oracle cannot see; `Stack to Hyperstack...`'s cell moves exactly
+#: guard at `HyperStackConverter.java:297-298` **is** the measured click and the replacement
+#: was a divergence its oracle could not see; `Stack to Hyperstack...`'s cell moves exactly
 #: `undo=1>0` (`:209`), and the two `Undo.reset()` calls that produce it are both inside the
-#: replacement. That is `ij1/channel_splitter.py`'s rule, applied to one class's two rows.
-#: `docs/wayfinder/hyperstack-rows.md` §1.
+#: replacement. That was `ij1/channel_splitter.py`'s rule applied to one class's two rows, and
+#: what settled it is that **one statement freed both** — the row whose oracle could see the
+#: gap and the row whose oracle could not. `docs/wayfinder/hyperstack-rows.md` §1.
 #:
-#: **No name to the mechanism vocabulary, and both gaps join queues that already existed**:
-#: `ij.gui.ImageWindow.close` goes from three rows to four and
-#: `GridBagLayout's column-growth pass` from two to three.
+#: **No name to the mechanism vocabulary, and then one, and then none again**:
+#: `ij.gui.ImageWindow.close` went from three rows to four at #317; #501 built it and left
+#: this one row behind under `ij.gui.ImageWindow's replacing constructor`; #580 built that and
+#: the entry retired with a single label to its name.
 #:
-#: **The reducer's label left `MENU_GAPS` for `MENU_ROWS` with
-#: [#502](https://github.com/aseeber/PyFiji/issues/502)** and its term reads both tables for
-#: the reason the `_RUN` line below gives, inverted: the *total* must not notice a label
-#: changing bucket, and only the split below may. `Reduce Dimensionality...` was filed on the
-#: layout pass while `command-effects.tsv:211` is `run:31-34` — three statements ending in
-#: `IJ.error`, above the dialog on both specimens.
+#: **Both gaps left `MENU_GAPS` for `MENU_ROWS`**, the reducer's at
+#: [#502](https://github.com/aseeber/PyFiji/issues/502) and the converter's at #580, and this
+#: term reads both tables for the reason the `_RUN` line below gives, inverted: the *total*
+#: must not notice a label changing bucket, and only the split below may. That is now the
+#: eighth submenu term to have watched its whole gap table empty.
 HYPERSTACK_ROWS_317 = (len(hyper_stack_converter.MENU_ROWS)
-                       + len(hyper_stack_converter.MENU_GAPS)
+                       + len(getattr(hyper_stack_converter, "MENU_GAPS", {}))
                        + len(getattr(hyper_stack_reducer, "MENU_ROWS", {}))
                        + len(getattr(hyper_stack_reducer, "MENU_GAPS", {})))
 
-#: ~~The one of those three that runs~~ — **two** of the three since #502, spelled as the
-#: same `len()`s so that a label moving into or out of a gap changes this and not
-#: `HYPERSTACK_ROWS_317` — `ADJUST_ROWS_316_RUN`'s arrangement, and the first time that
-#: arrangement has had to record a row moving *out* of a gap.
+#: ~~The one of those three that runs~~ — **all three** since #580, spelled as the same
+#: `len()`s so that a label moving into or out of a gap changes this and not
+#: `HYPERSTACK_ROWS_317` — `ADJUST_ROWS_316_RUN`'s arrangement, which has now recorded a row
+#: moving *out* of a gap twice and into one never.
 HYPERSTACK_ROWS_317_RUN = (len(hyper_stack_converter.MENU_ROWS)
                            + len(getattr(hyper_stack_reducer, "MENU_ROWS", {})))
 
@@ -8365,7 +8368,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: at #563 and `Plot Profile` was the last row under the key. A group falls when the key
 #: runs out of rows, which is the only thing this pin says and the thing eight consecutive
 #: one-row landings could not make it say.
-BACKLOG_GROUPS = 31
+#:
+#: **32 -> 31 with [#578](https://github.com/aseeber/PyFiji/issues/578)** and
+#: **31 -> 30 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, which makes
+#: **three consecutive landings each emptying one key** after eight that could not move this
+#: pin at all. `Process @ specimen-dependent` went to `Macro...`; `Image > Hyperstacks @
+#: invariant` goes to `Stack to Hyperstack...`.
+#:
+#: What the third adds is the only thing about this submenu worth recording here: it is the
+#: **whole submenu**. `Image ▸ Hyperstacks` draws three rows, all invariant, so one key held
+#: every backlog row it ever had — and the key empties on the landing that builds the last
+#: of them. Read against #554's positive statement (*a landing moves this pin by however many
+#: `(submenu, tier)` pairs it exhausts, bounded above by the number of distinct tiers its
+#: rows carry*), this is that bound at its minimum: one tier across the whole submenu means
+#: the submenu and the group are the same object, and the pin could not have moved by more
+#: than one however many rows had landed together.
+BACKLOG_GROUPS = 30
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9633,7 +9651,21 @@ BACKLOG_GROUPS = 31
 #: both times the dying key was the *last* row of a class whose other rows had all been
 #: built years of tickets earlier. So the shape that empties a group is a class finishing,
 #: not a class arriving — which is why eight one-row landings in a row could not do it.
-BACKLOG_ROWS = 86
+#:
+#: **86 -> 85 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, one row, and
+#: `BACKLOG_GROUPS` falls with it, 31 -> 30: `Image > Hyperstacks @ invariant` empties.
+#: **Three consecutive landings have now emptied a group**, where eight in a row before #570
+#: could not move that pin at all.
+#:
+#: And the third is the one that qualifies the rule the two above it agreed on. Those two
+#: said the shape that empties a group is *a class finishing*, and they meant a class whose
+#: other rows had been built tickets earlier — `ij.plugin.Profiler`'s last row and
+#: `ij.plugin.filter.ImageMath`'s last of nineteen. Here the class finishes too, but its two
+#: rows ran **263 tickets apart** off one statement, and the key dies because the submenu
+#: itself is down to three rows of which this was the last unbuilt. So what empties a group
+#: is a *key* running out, and a class finishing is the commonest way that happens rather
+#: than the only one.
+BACKLOG_ROWS = 85
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10972,9 +11004,27 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: submenu key dying invisibly alongside. Here the class clause fires because the class
 #: really does span the backlog: nineteen rows in one submenu under one class, the largest
 #: single-class group the backlog ever held, emptied by its last row.
-TICKETS = 28
+#:
+#: **28 -> 27 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, and it **ends the
+#: streak**: this one is off the **submenu** half, 16 -> **15**, with `TICKETS_BY_CLASS` flat
+#: at 12 for the first time in eight landings. Derived
+#: (`Counter(k[0] for k in tickets(backlog))`) rather than subtracted.
+#:
+#: Seven consecutive class-half falls were each explained by the same clause —
+#: `ticket_rule` keys by class when the class is `spanning` **or** `measuring`, and
+#: `measuring` is *every class with a specimen-dependent backlog row*. That clause is silent
+#: here for the plainest possible reason: `Stack to Hyperstack...`'s cell is **invariant**.
+#: It moves one key of the whole snapshot, `undo=1>0`, with no digest in it — so
+#: `ij.plugin.HyperStackConverter` was never `measuring`, its two rows never spanned two
+#: submenus, and the row was a submenu-keyed ticket from the day it was measured.
+#:
+#: So #562's finding reads cleanly in the negative for the first time: *the deciding term is
+#: a column of the reference*. Six entries above record it firing on one-row classes that
+#: looked like submenu keys; this records it **not** firing on a one-row class that looked
+#: like a class key, because what the class backs is a window swap rather than a pixel.
+TICKETS = 27
 TICKETS_BY_CLASS = 12
-TICKETS_BY_SUBMENU = 16
+TICKETS_BY_SUBMENU = 15
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -11506,6 +11556,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # something exactly twice since #526 (#563 and #562's own entry), and both times by the
     # shrinking route; a third consecutive landing that shrinks it without the clause buying
     # anything is evidence the clause is cheap, not that it is wrong.
+    #
+    # **The gap holds at 2 across [#578](https://github.com/aseeber/PyFiji/issues/578) and
+    # [#580](https://github.com/aseeber/PyFiji/issues/580)**, `span_only` 27 -> 26 -> **25**,
+    # so the horizon written down two entries up has not been reached. #578's is the familiar
+    # shape — a measuring class keyed by class under the chosen rule, by submenu under the
+    # other, and the submenu key dying too.
+    #
+    # #580's is the one this subtraction has never recorded: the class is **not measuring and
+    # not spanning**, so *both* rules key its row by submenu, both lose the same key
+    # (`Image > Hyperstacks @ invariant`), and the gap cannot move whatever happens. Every
+    # entry above this one is about a class the `measures` clause lifted; this is the control
+    # — a backlog row leaving without either clause having anything to say about it — and it
+    # is what the thirteen *unmoved* readings of 46 were, stated once instead of counted.
     assert TICKETS - len(span_only) == 2, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
@@ -11727,7 +11790,20 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # `Process ▸ Math` has nineteen rows and not one of them is left in the backlog, so the
     # submenu key dies with the class key for the second landing running. A clause whose
     # payoff needs a survivor cannot pay on a landing that finishes a submenu.
-    assert len(span_only) == 26
+    # **26 -> 25 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, one key for one
+    # row, and the clause buys nothing an **eleventh** time — by a route none of the ten
+    # above took. Those ten were all cases where the chosen rule keyed the class and this one
+    # keyed its submenu, and the separation was lost because the submenu key emptied too.
+    # Here `ij.plugin.HyperStackConverter` is in neither `spanning` nor `measuring`, so
+    # **both rules key the row by submenu** and there was never a separation to lose:
+    # `Image > Hyperstacks @ invariant` is the one key, it is the key both rules hold, and it
+    # empties.
+    #
+    # Eleven no-ops and one payoff. The useful distinction the eleventh adds is between *the
+    # clause fired and the difference was invisible* — the ten above — and *the clause never
+    # fired at all*, which is what an invariant one-row class is. A reader counting no-ops
+    # would have put all eleven in one bucket.
+    assert len(span_only) == 25
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -12508,7 +12584,24 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # tier. So the rival is not uniformly blind: it is blind to a class *becoming* a ticket
     # and sighted about a class *finishing*, and five landings were needed to separate the
     # two because only a class with rows at more than one tier can tell them apart.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (31, 32)
+    # **(31, 32) -> (30, 32) with [#580](https://github.com/aseeber/PyFiji/issues/580)**:
+    # one row leaves, the group count falls by one and the pair count holds — and this time
+    # the rival and the chosen rule agree on *everything*. `ij.plugin.HyperStackConverter`
+    # is invariant, so it was never a class key under the chosen rule either (see `TICKETS`);
+    # its one backlog row sat in `Image > Hyperstacks @ invariant` under both schemes, and
+    # that key empties under both. The pair count holds because the class contributed no
+    # pair to begin with: both its rows are in one group, so there was never a second key to
+    # couple it to.
+    #
+    # That is the entry this ledger has not had, and it is the control for the five above.
+    # Those five each recorded the rival being blind to something — a class becoming a
+    # ticket four different ways, then a class finishing. Here there is nothing to be blind
+    # to: a one-row, one-group, invariant class is the case where the two rules are the same
+    # rule, and the score moving in lockstep is what that looks like. Five landings of
+    # divergence and one of agreement is a better argument for the chosen rule than six of
+    # divergence would be, because it says the gap is produced by the clause rather than by
+    # the arithmetic.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (30, 32)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -12837,7 +12930,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # *the submenu key also empties*. That is the first repeat this ledger has, and it is
     # what the ninth and tenth `span_only` entries say from the other side — a class
     # finishing its last submenu row makes every rule here agree, whatever it keys on.
-                 else (r["submenu"], r["tier"])) == (30, 4)
+    #
+    # **(30, 4) -> (29, 4) with [#580](https://github.com/aseeber/PyFiji/issues/580)**, one
+    # key and no pair for one row, and the rival agrees a **fifth** consecutive time — by
+    # the one route that is not a coincidence. `ij.plugin.HyperStackConverter` is in neither
+    # `spanning` nor `measuring`, so this rival and the chosen rule key its row by the
+    # **same** key (`Image > Hyperstacks @ invariant`) rather than by two keys that happen
+    # to die together. The four above were agreements despite a split; this is agreement
+    # because there is no split, which is what every rule here does with an invariant
+    # one-row class.
+                 else (r["submenu"], r["tier"])) == (29, 4)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

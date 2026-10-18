@@ -89,12 +89,6 @@ ij.gui.HistogramWindow	method	2	420	422
 ij.gui.HistogramWindow	guarded	2	420	422
 ij.gui.HistogramWindow	partial	2	420	422
 ij.gui.HistogramWindow	sealed	2	420	422
-ij.gui.ImageWindow's replacing constructor	name	106	316	422
-ij.gui.ImageWindow's replacing constructor	class	422	0	422
-ij.gui.ImageWindow's replacing constructor	method	422	0	422
-ij.gui.ImageWindow's replacing constructor	guarded	421	1	422
-ij.gui.ImageWindow's replacing constructor	partial	397	25	422
-ij.gui.ImageWindow's replacing constructor	sealed	350	72	422
 ij.gui.Plot	name	12	410	422
 ij.gui.Plot	class	422	0	422
 ij.gui.Plot	method	422	0	422

@@ -1504,7 +1504,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # What the pair of entries now says together is sharper than either: this census is
     # informative about a landing exactly until the landing's names are ordinary, and a
     # **language** is the case where they always are.
-    assert census["refuses"] == 1016, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1016 -> 1018 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, two
+    # methods and **no flip at all**, which is this census's own argument read in the quiet
+    # direction. The three arrivals are `HyperStackConverter.shuffle`,
+    # `HyperStackConverter.reorder_virtual_stack` and `ImagePlus.get_luts`; one of the three
+    # resolves `built`, so the column moves by two. Nothing flipped because the names this
+    # landing defines under are nobody else's pool -- the complement of the entry above,
+    # where a language's ordinary verbs flipped 43 bystanders.
+    #
+    # **And the method that paid that ticket's mechanism is in neither population.**
+    # `ui/image_window.ImageWindow.replace_previous_window` is `ImageWindow.java:107-131`
+    # whole, and `claim_audit.transcribed_classes()["ij.gui.ImageWindow"]` is `None` -- one
+    # ij1 class credited to at most one module, and this one has two implementations (#295's
+    # protocol) and is credited to neither. So a reader taking this number for *how much of
+    # ij1 is finished* is reading a figure that cannot see the window classes at all.
+    assert census["refuses"] == 1018, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1515,7 +1529,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "802 at #546, 803 at #547, 805 at #556 "
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
-                                      "849 at #572, 883 at #570 and 1016 at #578")
+                                      "849 at #572, 883 at #570, 1016 at #578 and 1018 at #580")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1810,7 +1824,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # by-name reason the `refuses` entry above measures, so the net is +25 on a commit that
     # added 157 whole methods. A reader who took this figure alone would conclude the
     # landing built a quarter of what it did.
-    assert census["built"] == 849, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **849 -> 850 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, one method,
+    # and it is the smallest step this column records on a commit that pays a mechanism.
+    # `ImagePlus.get_luts` is the one of the landing's three arrivals that reads `built`;
+    # `HyperStackConverter.shuffle` and `reorder_virtual_stack` read `refuses`, the first
+    # because `imp.set_dimensions` can raise and the second because it *is* a raise. So the
+    # entry directly above -- *a reader who took this figure alone would conclude the
+    # landing built a quarter of what it did* -- holds at the other extreme too: here a
+    # landing that made a row run and transcribed eighty lines of ij1 moves this column by
+    # one, and the method that paid the mechanism is not in the population at all.
+    assert census["built"] == 850, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1819,7 +1842,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "769 at #546, #547, 770 at #556, 774 at #553 "
                                     "and 780 at #555, 786 at #561, 791 at #562 "
                                     "and 795 at #564, 801 at #569, "
-                                    "797 again at #572 and 824 at #570")
+                                    "797 again at #572, 824 at #570, 849 at #578 and 850 at #580")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2051,7 +2074,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # anywhere else moved. A retirement by itself rewrites nothing; **a landing that is
     # entirely new surface rewrites nothing either**, and a 4,440-line class is the
     # strongest case of the second this list is going to get.
-    assert len(by) == 25, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **25 -> 24 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, one retired by
+    # landing with its **one** label running -- and it reads `0 6` a *third* consecutive
+    # time: six rows out, no surviving row rewritten. What makes the third worth a line is
+    # that its cause is neither of the two above. #562's transcriptions still reached a
+    # modal seam and #570's new surface was under names nobody shared; here the departing
+    # entry's seed was `("ij.gui.ImageWindow", "<init>")`, the only **constructor** seed
+    # this table ever had, and a constructor is reachable from almost everything -- so it
+    # was sealing nothing it was not already sealing through the class's other members, and
+    # could not unseal anything by leaving. Three zeroes, three causes, and the third is a
+    # property of the *seed* rather than of the landing.
+    assert len(by) == 24, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2088,7 +2121,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "running), which rewrote nothing at all, and 25 at #570 "
                            "(one retired by landing, ONE of its two labels running and one "
                            "re-filed), which rewrote nothing either and is the first in "
-                           "this list to retire a name whose CLASS is still half absent")
+                           "this list to retire a name whose CLASS is still half absent, and 24 at #580 "
+                           "(one retired by landing, its ONE label running), the shortest-lived "
+                           "entry this table has held and the only one seeded on a constructor")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

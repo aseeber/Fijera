@@ -1813,7 +1813,27 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # finished is precisely what makes the sentence informative. Three names from one
         # sentence is this set's largest single-sentence arrival since #430's two, and the
         # first where every one of them is the sixth shape.
-        "Stack" + "Window", "Un" + "do", "Undo." + "reset",
+        #
+        # **~~`Stack` + `Window`~~, ~~`Un` + `do`~~, ~~`Undo.` + `reset`~~ and
+        # ~~`ij.gui.` + `Image` + `Window`~~ ALL LEFT WITH
+        # [#580](https://github.com/aseeber/PyFiji/issues/580)**, on the deletion of that one
+        # sentence — **four names out, nothing in, and the largest single-sentence departure
+        # this set has recorded**, against #569's three in and three out on one sentence being
+        # *rewritten*.
+        #
+        # The pair with that landing is the reading. There the sentence was re-aimed and the
+        # set turned over without moving; here the sentence is **deleted**, because the row
+        # runs and `hyper_stack_converter.WINDOW_REPLACEMENT_ABSENT` is gone rather than
+        # struck through. Four names a ruling owed, all four of the sixth shape (*a name a
+        # ruling gives as the thing PyFiji already has*), and every one of them discharged by
+        # the mechanism arriving rather than by anybody editing English.
+        #
+        # So the three departure causes this set has are now complete and distinguishable: a
+        # sentence that stopped being written (#502's five), a sentence that could no longer
+        # be written truthfully (#561's `IJ.getDirectory`), and a sentence whose **subject**
+        # was built (these four). Only the third kind takes every name a ruling carries,
+        # because the ruling itself ceases to exist.
+        # ~~`"Stack" + "Window", "Un" + "do", "Undo." + "reset"`~~ — see above.
         # #335's two, both the fourth shape, and the pair is a **contrast** rather than a
         # repetition: three of that ticket's six rows refuse and only two of the three land
         # here. `Chan` + `nels` is the class's own name reaching the sentence through
@@ -1900,7 +1920,9 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # sentence, because the new one names the class as the row's own plugin — which is
         # the distinction this set keeps making and the clearest instance of it yet: one
         # edit, one string, three names out and the fourth untouched.
-        "Distri" + "bution", "ij.gui." + "Image" + "Window",
+        # `"ij.gui." + "Image" + "Window"` stood here and left with #580 — see the block
+        # above, which is where all four of that departure are recorded together.
+        "Distri" + "bution",
         # **#569's three**, all from `ij.plugin.Distribution`'s rewritten ruling and all
         # three names the tree transcribes as of the same commit. They are three different
         # shapes of what the ruling owes:
