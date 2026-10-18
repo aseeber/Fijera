@@ -344,3 +344,38 @@ hidden, which is `CONTEXT.md`'s rule.
   modules, 92 unnamed** on the commit that landed this ticket, both of this ticket's new files
   among the 92. [#351](https://github.com/aseeber/PyFiji/issues/351) ruled that adding a line
   per ticket hides the lapse rather than fixing it; the number is the only thing that moves.
+
+## 8. `Run...` runs, and the ticket that freed it was about a LUT
+
+[#586](https://github.com/aseeber/PyFiji/issues/586). This row refused on
+`ij.macro.Interpreter` from #70, §3 of this file read its whole path as *built except the
+last statement*, and the statement was `new Interpreter()`. #578 built the interpreter and
+that ticket's own re-read did not come back here — so between that commit and #586 **this
+row's refusal named a class the tree had**, and nothing in the repository could notice.
+`claim_audit` resolves which class a sentence names and never whether it is still missing,
+`command_survey` reads the gap table rather than the sentence, and this row's cell is `-` on
+both specimens, so even a drive would have come back clean.
+
+What #586 added was the two methods between the dialog and the engine —
+`Macro_Runner.runMacroFile:70-158`, whose first fork is the `ij.jar:` prefix, and
+`runMacro:161-177`, whose `catch` is the whole error contract (a `RuntimeException` carrying
+`Macro canceled` returns the string `"[aborted]"` and reports nothing). Its landing row was
+`Image ▸ Color ▸ Invert LUTs`, three submenus away, which stops at the same statement.
+
+**So the price §1 put on this row was right and unusable.** That section said the middling
+class of the three *"costs the whole macro language"*, and it did; what it could not say is
+who would pay, because a mechanism is paid once and every other row behind it is then a
+re-read rather than a build. A queue ranked by labels per mechanism cannot express that, and
+neither can a ticket that budgets for one row.
+
+The dialog argument in §3 is unchanged and is now load-bearing in the other direction. The
+old body refused **before** the chooser, and said so in as many words: showing a chooser and
+then raising *"is a row that has taken something from the user and given nothing back"*.
+That is still the rule. What changed is that there is now something to give back.
+
+Three of the four arms of `run` are still refusals, each by its own name: a `JAR:` prefix
+(`runMacroFromJar`, which wants a plugins folder), a `Tool.ijm` suffix
+(`MacroInstaller.installTool`, a mechanism the queue already declares) and a `.js`/`.bsh`/
+`.py` extension (the script engines, which ADR 0020 is about). So this class stopped being a
+whole-body refusal and became a transcription that refuses on three branches — which is why
+`port_barrier`'s two pins moved in **opposite** directions on the landing.

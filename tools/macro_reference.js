@@ -63,6 +63,10 @@ var WindowManager = Java.type("ij.WindowManager");
 var Roi = Java.type("ij.gui.Roi");
 var Prefs = Java.type("ij.Prefs");
 var Double_ = Java.type("java.lang.Double");
+var IJ = Java.type("ij.IJ");
+var ImageProcessor = Java.type("ij.process.ImageProcessor");
+var IndexColorModel = Java.type("java.awt.image.IndexColorModel");
+var ByteArray = Java.type("byte[]");
 var MessageDigest = Java.type("java.security.MessageDigest");
 var FileOutputStream = Java.type("java.io.FileOutputStream");
 var OutputStreamWriter = Java.type("java.io.OutputStreamWriter");
@@ -674,11 +678,377 @@ function dumpCell() {
 }
 
 // ---------------------------------------------------------------------------------------
+// GROUP `jar` -- the bytes of the macro `Image ▸ Color ▸ Invert LUTs` runs.
+//
+// `SimpleCommands.java:60` is `IJ.runMacroFile("ij.jar:InvertAllLuts", null)` and
+// `Macro_Runner.runMacroFromIJJar:218-220` reads `/macros/InvertAllLuts.txt` off a **class
+// loader resource** -- so the macro is not a file on disk anywhere, it is 68 lines inside
+// `ij-1.54p.jar`. PyFiji cannot read that jar at run time, so it commits a copy; this group
+// is what makes the copy checkable rather than assumed.
+//
+// **Both the raw bytes and the decoded string, because the two disagree and ij1 picks the
+// second.** `:221` is `new InputStreamReader(is)` with no charset, which is the JVM default
+// (`Cp1252` on this box), and line 6 of the macro is a contributor's name with a non-ASCII
+// letter in it. A port that committed the resource as UTF-8 would hold different bytes for
+// the same characters; one that committed the bytes and decoded them as UTF-8 would hold
+// different characters for the same bytes. Only one of the two can be reproduced from the
+// other, and this group records which.
+var JAR_MACROS = ["InvertAllLuts", "ShowAllLuts", "MeasureStack", "Search"];
+
+function dumpJar() {
+    var stream, i;
+    for (i = 0; i < JAR_MACROS.length; i++) {
+        var name = JAR_MACROS[i];
+        // `runMacroFromIJJar:215-216`'s own fallback class, because `IJ.getInstance()` is
+        // null here exactly as it is under a macro-driven headless run.
+        stream = (new ImageStack()).getClass()
+                     .getResourceAsStream("/macros/" + name + ".txt");
+        if (stream === null) {
+            row("jar", name, "outcome", "ERROR no such resource");
+            continue;
+        }
+        var buf = new ByteArray(65536);
+        var out = Java.type("java.io.ByteArrayOutputStream");
+        var sink = new out();
+        var n;
+        while ((n = stream.read(buf)) > 0) { sink.write(buf, 0, n); }
+        stream.close();
+        var bytes = sink.toByteArray();
+        MD.reset();
+        MD.update(bytes);
+        row("jar", name, "bytes", bytes.length);
+        row("jar", name, "sha8", hex8(MD.digest()));
+        // What `:221-226` hands the tokenizer: the same stream through the default charset.
+        var text = new (Java.type("java.lang.String"))(bytes);
+        row("jar", name, "chars", text.length());
+        row("jar", name, "charset", System.getProperty("file.encoding"));
+        MD.reset();
+        MD.update(text.getBytes("UTF-8"));
+        row("jar", name, "utf8sha8", hex8(MD.digest()));
+        row("jar", name, "outcome", "OK");
+    }
+    step(JAR_MACROS.length + " jar resources");
+}
+
+// ---------------------------------------------------------------------------------------
+// GROUP `builtin` -- one arm of one built-in per case, against an image this script owns.
+//
+// The committed cell for `Invert LUTs` is **one LUT digest**, so it grades the eight
+// built-ins the macro calls as a single conjunction: get one of them wrong and the digest
+// is wrong, with nothing to say which. These cases are the decomposition. Each runs against
+// a fresh three-slice 8-bit image, because `setLut` mutates the colour model and a shared
+// one would make every case after the first depend on the order they are listed in.
+var BUILTIN_IMAGE = {w: 8, h: 6, n: 3};
+
+function builtinImage() {
+    var st = new ImageStack(BUILTIN_IMAGE.w, BUILTIN_IMAGE.h);
+    for (var z = 1; z <= BUILTIN_IMAGE.n; z++) {
+        var ip = new ByteProcessor(BUILTIN_IMAGE.w, BUILTIN_IMAGE.h);
+        for (var y = 0; y < BUILTIN_IMAGE.h; y++) {
+            for (var x = 0; x < BUILTIN_IMAGE.w; x++) {
+                ip.putPixel(x, y, (x * 7 + y * 13 + z * 3) % 256);
+            }
+        }
+        st.addSlice("b" + z, ip);
+    }
+    return new ImagePlus("b.tif", st);
+}
+
+// **One run, not `runBody`'s two.** `runBody` is `ImageMath.applyMacro`'s shape -- tokenize
+// and run the whole wrapper, then re-enter at `PCStart` for every pixel -- which runs the
+// body twice. Every `expr` case is idempotent so that costs nothing there; `setlut_invert`
+// is not, and a double inversion is the identity. These cases are run the way
+// `Macro_Runner.runMacro:162-163` runs a macro file, which is also the door the landing row
+// takes.
+// The interpreter is the **caller's**, so a body that unwinds still leaves one to ask what
+// went wrong -- see `dumpBuiltins`' catch.
+function runWith(interp, imp, body) {
+    var temp = WindowManager.getTempCurrentImage();
+    WindowManager.setTempCurrentImage(imp);
+    try {
+        interp.run(body, null);
+        return interp;
+    } finally {
+        WindowManager.setTempCurrentImage(temp);
+    }
+}
+
+// Each case is `[name, body, reads]`, where `reads` names the variables to record. A name
+// ending in `$` is read as a string; everything else as a double's raw bits.
+var BUILTINS = [
+    // --- `requires`, `Functions.java:1181-1184` ---------------------------------------
+    // `IJ.versionLessThan` compares `ImageJ.VERSION` as a **string**, so the test the macro
+    // writes -- `requires("1.53o")` -- is `"1.54p".compareTo("1.53o")<0`. `1.6` losing to
+    // `1.54` is the shape that makes a numeric port wrong, and `req_ten` is that case.
+    ["req_met", "requires(\"1.53o\"); v=1", ["v"]],
+    ["req_equal", "requires(\"1.54p\"); v=2", ["v"]],
+    ["req_ten", "requires(\"1.6\"); v=3", ["v"]],
+    // --- `getDimensions`, `:5107-5120` ------------------------------------------------
+    ["getdims", "getDimensions(w,h,c,s,f); v=w*1e6+h*1e4+c*1e2+s", ["v", "f"]],
+    ["getdims_order", "getDimensions(a1,a2,a3,a4,a5); v=a4", ["v"]],
+    // --- `getLut`, `:1989-2013` -------------------------------------------------------
+    ["getlut_len", "getLut(r,g,b); v=r.length*1e6+g.length*1e3+b.length", ["v"]],
+    ["getlut_ramp", "getLut(r,g,b); v=r[0]*1e6+r[128]*1e3+r[255]", ["v"]],
+    ["getlut_unsigned", "getLut(r,g,b); v=r[200]", ["v"]],
+    ["getlut_grey", "getLut(r,g,b); v=(r[77]==g[77])+(g[77]==b[77])", ["v"]],
+    // --- `setLut`, `:2015-2041` -------------------------------------------------------
+    ["setlut_invert",
+     "getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];}"
+     + " setLut(r,g,b); getLut(p,q,t); v=p[0]*1e3+p[255]", ["v"]],
+    // `(byte)reds[i]` at `:2032` is a Java **double->byte** cast: narrow to int (saturating,
+    // toward zero) then keep the low eight bits. 255.9 is 255, 256 is 0 and -1 is 255.
+    ["setlut_cast",
+     "getLut(r,g,b); r[0]=255.9; r[1]=256; r[2]=-1; r[3]=0.9; r[4]=1e10; r[5]=-1e10;"
+     + " setLut(r,g,b); getLut(p,q,t); v=p[0]*1e10+p[1]*1e8+p[2]*1e5+p[3]*1e3+p[4]",
+     ["v"]],
+    ["setlut_cast5", "getLut(r,g,b); r[5]=-1e10; setLut(r,g,b); getLut(p,q,t); v=p[5]",
+     ["v"]],
+    // `:2021-2022` -- three arrays of one length, checked before the image is touched.
+    ["setlut_short",
+     "getLut(r,g,b); g=newArray(4); setLut(r,g,b); v=1", ["v"]],
+    // `setLut` is what clears the threshold, through `ImageProcessor.setColorModel:196`.
+    // **Measured and gated**: the only way to ask a macro about a threshold is
+    // `setThreshold`/`getThreshold`, two built-ins outside this slice, so the port cannot
+    // drive this case -- see `macro_survey.GATED`. The `lut` group and
+    // `command-effects.tsv:169` both grade the same statement from outside the language.
+    ["setlut_clears_threshold",
+     "setThreshold(10,20); getLut(r,g,b); setLut(r,g,b); getThreshold(lo,hi); v=lo",
+     ["v"]],
+    // --- `is`, `:4862-4906` -----------------------------------------------------------
+    // `arg.contains("invert") && arg.contains("lut")` after `toLowerCase(Locale.US)`, so the
+    // test is two substrings in any order and any case -- not the string the macro spells.
+    ["is_invlut_default", "v=is(\"Inverting LUT\")", ["v"]],
+    ["is_invlut_lower", "v=is(\"inverting lut\")", ["v"]],
+    ["is_invlut_reordered", "v=is(\"lut inverted\")", ["v"]],
+    ["is_invlut_after_setlut",
+     "getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];}"
+     + " setLut(r,g,b); v=is(\"Inverting LUT\")", ["v"]],
+    // The two spellings again on an image whose answer is *true*, which is what separates
+    // the `contains` matching from a string equality: a default LUT answers 0 to every
+    // spelling, so the three cases above agree for a reason that is not the matching.
+    ["is_invlut_lower_after_setlut",
+     "getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];}"
+     + " setLut(r,g,b); v=is(\"inverting lut\")", ["v"]],
+    ["is_invlut_reordered_after_setlut",
+     "getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];}"
+     + " setLut(r,g,b); v=is(\"lut inverted\")", ["v"]],
+    ["is_invalid", "v=is(\"no such thing\")", ["v"]],
+    ["is_composite", "v=is(\"composite\")", ["v"]],
+    ["is_hyperstack", "v=is(\"hyperstack\")", ["v"]],
+    ["is_batch", "v=is(\"batch mode\")", ["v"]],
+    ["is_changes", "v=is(\"changes\")", ["v"]],
+    ["is_locked", "v=is(\"locked\")", ["v"]],
+    ["is_grayscale", "v=is(\"grayscale\")", ["v"]],
+    ["is_binary", "v=is(\"binary\")", ["v"]],
+    ["is_virtual", "v=is(\"virtual stack\")", ["v"]],
+    ["is_area", "v=is(\"area\")", ["v"]],
+    ["is_line", "v=is(\"line\")", ["v"]],
+    ["is_inverty", "v=is(\"inverty\")", ["v"]],
+    ["is_fft", "v=is(\"fft\")", ["v"]],
+    ["is_global", "v=is(\"global\")", ["v"]],
+    ["is_animated", "v=is(\"animated\")", ["v"]],
+    // --- `Stack`, `:5328-5422` --------------------------------------------------------
+    ["stack_size", "v=Stack.size", ["v"]],
+    ["stack_ishyper", "v=Stack.isHyperstack", ["v"]],
+    ["stack_ishyper_s", "v=Stack.isHyperStack", ["v"]],
+    ["stack_setchannel", "Stack.setChannel(1); Stack.getPosition(c,z,t); v=c*100+z*10+t",
+     ["v"]],
+    ["stack_setslice", "Stack.setSlice(2); Stack.getPosition(c,z,t); v=c*100+z*10+t",
+     ["v"]],
+    ["stack_setframe", "Stack.setFrame(1); Stack.getPosition(c,z,t); v=c*100+z*10+t",
+     ["v"]],
+    ["stack_setpos", "Stack.setPosition(1,3,1); Stack.getPosition(c,z,t); v=c*100+z*10+t",
+     ["v"]],
+    ["stack_getdims", "Stack.getDimensions(w,h,c,s,f); v=w*1e6+h*1e4+c*1e2+s", ["v"]],
+    ["stack_unrecognized", "Stack.nosuchthing(); v=1", ["v"]],
+    // --- `Property`, `:8220-8281` -----------------------------------------------------
+    ["prop_missing", "s=Property.get(\"nope\")", ["s$"]],
+    ["prop_roundtrip", "Property.set(\"k\",\"one\"); s=Property.get(\"k\")", ["s$"]],
+    // `:8235` -- an **empty** value is stored as null, which `ImagePlus.setProp:1530-1531`
+    // reads as *remove the key*. So `Property.set(k,"")` is a delete and not a blanking.
+    ["prop_empty_removes",
+     "Property.set(\"k\",\"one\"); Property.set(\"k\",\"\"); s=Property.get(\"k\")",
+     ["s$"]],
+    // `getVariableFunction:324-325` turns `doProperty`'s null into `new Variable(NaN)`, so
+    // a bare `Property.set(...)` statement evaluates to NaN -- and `doStatement:336-337`
+    // drops a `"NaN"` without logging it. That is why a void member reads as an expression.
+    ["prop_set_is_nan", "v=1; Property.set(\"k\",\"one\"); v=2", ["v"]],
+    ["prop_getnumber",
+     "Property.set(\"n\",\"3.5\"); v=Property.getNumber(\"n\")", ["v"]],
+    ["prop_getnumber_missing", "v=Property.getNumber(\"nope\")", ["v"]],
+    ["prop_getvalue", "Property.set(\"n\",\"7\"); v=Property.getValue(\"n\")", ["v"]],
+    ["prop_getinfo", "s=Property.getInfo()", ["s$"]],
+    ["prop_getlist_empty", "s=Property.getList()", ["s$"]],
+    ["prop_getlist_two",
+     "Property.set(\"b\",\"2\"); Property.set(\"a\",\"1\"); s=Property.getList()", ["s$"]],
+    ["prop_slicelabel", "s=Property.getSliceLabel()", ["s$"]],
+    ["prop_slicelabel_n", "s=Property.getSliceLabel(2)", ["s$"]],
+    ["prop_unrecognized", "Property.nosuchthing(); v=1", ["v"]],
+    // --- `updateDisplay`, `:1087-1093` ------------------------------------------------
+    // The guard is `updateNeeded`, a field only `setLut`, `setPixel` and their kin set, so
+    // a bare `updateDisplay()` is a no-op that still has to parse its empty parentheses.
+    ["updatedisplay_alone", "updateDisplay(); v=1", ["v"]],
+    ["updatedisplay_after_setlut",
+     "getLut(r,g,b); setLut(r,g,b); updateDisplay(); v=2", ["v"]],
+    // --- the macro's own two helper functions, which no built-in covers ----------------
+    // `HSV_from_RGB`/`RGB_from_HSV` are ordinary user functions returning arrays, and they
+    // are where the 256-step hue arithmetic lives. Graded apart from the LUT digest so a
+    // disagreement says which half.
+    ["hsv_grey",
+     "a=HSV_from_RGB(128,128,128); v=a[0]*1e6+a[1]*1e3+a[2];"
+     + " function HSV_from_RGB(r,g,b){v2=maxOf(r,maxOf(g,b));c=v2-minOf(r,minOf(g,b));"
+     + "h=0;if(c>0){if(v2==r)h=256/6*(0+g-b)/c;if(v2==g)h=256/6*(2+(b-r)/c);"
+     + "if(v2==b)h=256/6*(4+(r-g)/c);}h=(h+256)%256;s2=0;if(v2>0)s2=c/v2*256;"
+     + "return newArray(h,s2,v2);}", ["v"]],
+    ["hsv_red",
+     "a=HSV_from_RGB(255,0,0); v=a[0]*1e6+a[1]*1e3+a[2];"
+     + " function HSV_from_RGB(r,g,b){v2=maxOf(r,maxOf(g,b));c=v2-minOf(r,minOf(g,b));"
+     + "h=0;if(c>0){if(v2==r)h=256/6*(0+g-b)/c;if(v2==g)h=256/6*(2+(b-r)/c);"
+     + "if(v2==b)h=256/6*(4+(r-g)/c);}h=(h+256)%256;s2=0;if(v2>0)s2=c/v2*256;"
+     + "return newArray(h,s2,v2);}", ["v"]]
+];
+
+function dumpBuiltins() {
+    for (var i = 0; i < BUILTINS.length; i++) {
+        var name = BUILTINS[i][0], body = BUILTINS[i][1], reads = BUILTINS[i][2];
+        row("builtin", name, "src", body);
+        var interpSoFar = new Interpreter();
+        var interp;
+        try {
+            interp = runWith(interpSoFar, builtinImage(), body);
+        } catch (e) {
+            // **An expected outcome and not a failed case.** Five of these bodies ask a
+            // built-in for something it refuses -- a short LUT array, an unrecognised
+            // `Stack` member, a version this build is older than -- and ij1 answers with
+            // `Interpreter.error`, which ends in `throw new RuntimeException(MACRO_CANCELED)`
+            // after a dialog this headless JVM turns into a `HeadlessException`. The
+            // message is the thing the port has to reproduce, so it is recorded as a value
+            // rather than counted as a hole. `--measure`'s `rows.threw` gate reads `THREW `
+            // and `outcome ERROR`, which is why neither word is spelled here.
+            row("builtin", name, "outcome", "REFUSED");
+            // **`getErrorMessage` and not the exception.** `Interpreter.error:1358` writes
+            // `errorMessage` as its first statement and only reaches `showError` -- the
+            // `HeadlessException`'s thrower -- twenty lines later, so the field holds ij1's
+            // own sentence even when the dialog is what unwound the stack. The exception's
+            // own `toString` says only that this JVM has no display, which is a fact about
+            // the instrument and not about the built-in.
+            row("builtin", name, "refusal", String(interpSoFar.getErrorMessage()));
+            continue;
+        }
+        if (interp.wasError()) {
+            row("builtin", name, "outcome", "REFUSED");
+            row("builtin", name, "refusal", String(interp.getErrorMessage()));
+            continue;
+        }
+        for (var j = 0; j < reads.length; j++) {
+            var what = reads[j];
+            if (what.charAt(what.length - 1) === "$") {
+                var key = what.substring(0, what.length - 1);
+                var s = interp.getStringVariable(key);
+                row("builtin", name, key + ".s", s === null ? "<null>" : s);
+            } else {
+                row("builtin", name, what + ".bits",
+                    Double_.doubleToRawLongBits(interp.getVariable(what)));
+            }
+        }
+        row("builtin", name, "outcome", "OK");
+    }
+    step(BUILTINS.length + " built-in cases");
+}
+
+// ---------------------------------------------------------------------------------------
+// GROUP `lut` -- `Image ▸ Color ▸ Invert LUTs` end to end, on both ADR 0014 specimens.
+//
+// `command-effects.tsv:169` records `img.lut=256:f3a25aa9>256:6791bece` and
+// `img.thr=51-199>none` and nothing else, so this group is the committed cell re-taken with
+// the terms the cell could not carry: the value `runMacroFile` returned, whether the
+// `imageProperties` map gained the macro's `CompositeProjection` key, and the state after
+// a **second** click -- which is the one thing a single cell can never say about a toggle.
+//
+// `img.prop` in the cell is not that key: `command_effects.js:1763` reads
+// `imp.getProperties()`, which is ij1's `properties` map, and `Property.set` writes the
+// *other* one (`ImagePlus.java:1525-1534`'s `imageProperties`, reached by
+// `getImageProperties`). So the committed cell is blind to the second half of this macro,
+// and that blindness is the reason this group exists rather than a note about it.
+var LUT_THRESHOLDS = {a: [51, 199], b: [61259, 62009]};
+
+function lutStr(ip) {
+    var cm = ip.getColorModel();
+    if (cm === null) { return "none"; }
+    if (!(cm instanceof IndexColorModel)) { return "direct"; }
+    var n = cm.getMapSize();
+    var r = new ByteArray(n), g = new ByteArray(n), b = new ByteArray(n);
+    cm.getReds(r); cm.getGreens(g); cm.getBlues(b);
+    MD.reset(); MD.update(r); MD.update(g); MD.update(b);
+    return n + ":" + hex8(MD.digest());
+}
+
+function thrStr(ip) {
+    var lo = ip.getMinThreshold();
+    return lo === ImageProcessor.NO_THRESHOLD ? "none" : lo + "-" + ip.getMaxThreshold();
+}
+
+function propList(imp) {
+    var p = imp.getImageProperties();
+    var keys = [], e = p.keys();
+    while (e.hasMoreElements()) { keys.push(String(e.nextElement())); }
+    keys.sort();
+    var s = "";
+    for (var i = 0; i < keys.length; i++) {
+        s += (i ? ";" : "") + keys[i] + "=" + p.getProperty(keys[i]);
+    }
+    return keys.length + (s.length ? ":" + s : "");
+}
+
+function dumpLut() {
+    var names = ["a", "b"];
+    for (var i = 0; i < names.length; i++) {
+        var which = names[i];
+        var imp = specimen(which);
+        var ip = imp.getProcessor();
+        ip.setThreshold(LUT_THRESHOLDS[which][0], LUT_THRESHOLDS[which][1],
+                        ImageProcessor.NO_LUT_UPDATE);
+        row("lut", which, "lut.before", lutStr(ip));
+        row("lut", which, "thr.before", thrStr(ip));
+        row("lut", which, "prop.before", propList(imp));
+        var temp = WindowManager.getTempCurrentImage();
+        WindowManager.setTempCurrentImage(imp);
+        var returned, returned2;
+        try {
+            returned = IJ.runMacroFile("ij.jar:InvertAllLuts", null);
+            row("lut", which, "returned", returned === null ? "<null>" : returned);
+            row("lut", which, "lut.after", lutStr(imp.getProcessor()));
+            row("lut", which, "thr.after", thrStr(imp.getProcessor()));
+            row("lut", which, "prop.after", propList(imp));
+            row("lut", which, "inverted.after",
+                imp.isInvertedLut() ? "true" : "false");
+            // The toggle's second half. Nothing in `command-effects.tsv` can reach it,
+            // because a cell is one click.
+            returned2 = IJ.runMacroFile("ij.jar:InvertAllLuts", null);
+            row("lut", which, "returned2", returned2 === null ? "<null>" : returned2);
+            row("lut", which, "lut.twice", lutStr(imp.getProcessor()));
+            row("lut", which, "prop.twice", propList(imp));
+        } catch (e) {
+            row("lut", which, "outcome", "THREW " + e);
+            WindowManager.setTempCurrentImage(temp);
+            continue;
+        } finally {
+            WindowManager.setTempCurrentImage(temp);
+        }
+        row("lut", which, "outcome", "OK");
+    }
+    step("2 lut specimens");
+}
+
+// ---------------------------------------------------------------------------------------
 dumpTokens();
 dumpExprs();
 dumpStrs();
 dumpPgms();
 dumpCell();
+dumpJar();
+dumpBuiltins();
+dumpLut();
 
 var threw = 0;
 for (var i = 0; i < rows.length; i++) {
@@ -706,6 +1076,8 @@ var env = [
     ["cases.expr", EXPRS.length],
     ["cases.str", STRS.length],
     ["cases.pgm", PGMS.length],
+    ["cases.jar", JAR_MACROS.length],
+    ["cases.builtin", BUILTINS.length],
     ["rows", rows.length],
     ["rows.threw", threw]
 ];

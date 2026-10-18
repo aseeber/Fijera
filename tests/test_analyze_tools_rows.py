@@ -497,7 +497,18 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # the **ninth** consecutive landing. The paragraph above is now one landing closer to
     # being tested: `REFUSING` is one label and a tenth fall here that takes it empties the
     # three loops, so the `BUILT` half is where the clause has to go.
-    assert ranked[MECHANISM] == 12
+    # **12 -> 13 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, which is this
+    # entry's **first rise since #562** and the first ever caused by a label coming *back*:
+    # `Interactive Interpreter...` left for `ij.macro.Interpreter` at #495, when the Editor
+    # was built, and returned when the interpreter was. So a label whose refusal names two
+    # mechanisms sits under whichever is still absent, and these two classes have now taken
+    # turns — which is a motion this line had no case for, because every previous rise was a
+    # row *joining* the backlog.
+    #
+    # `Curve Fitting...` is still alone on this file's claim and is still not what moved,
+    # for the **tenth** consecutive landing — and the paragraph above's warning is one
+    # landing further off rather than nearer, because what arrived is not a `BUILT` member.
+    assert ranked[MECHANISM] == 13
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

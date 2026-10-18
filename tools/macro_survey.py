@@ -17,9 +17,19 @@ none.
 
 Written down because an absent flag is indistinguishable from an oversight, and because the
 population is a *derived* number: `check_sweep` reads it off the tree and it is unmoved by
-this landing, so `CLAUDE.md`'s running total needed no correction.
+either landing, so `CLAUDE.md`'s running total needed no correction. The literal that joins
+that population is the **quoted** one, which is why the paragraph above can name the flag
+four times and stay out.
 
-[#578](https://github.com/aseeber/PyFiji/issues/578). Findings in
+[#586](https://github.com/aseeber/PyFiji/issues/586) added three groups and no flag: `jar`
+(the bytes of each macro `ij.jar` ships that backs a menu row, in two encodings), `builtin`
+(one arm of one built-in per case, which is the decomposition of a cell that grades eight
+built-ins as a single conjunction) and `lut` (`Image ▸ Color ▸ Invert LUTs` end to end on
+both ADR 0014 specimens, **clicked twice**, because the macro is a toggle and a committed
+cell is one click).
+
+[#578](https://github.com/aseeber/PyFiji/issues/578) and
+[#586](https://github.com/aseeber/PyFiji/issues/586). Findings in
 `docs/wayfinder/macro-language.md`.
 """
 from __future__ import annotations
@@ -71,11 +81,28 @@ PGM_READS = {
     "cellloop": ("s", "q"),
 }
 
-#: Cases `--compare` withholds, by `group:case`. **Empty, and kept rather than deleted** --
-#: the reference was built and paid in one ticket, so nothing was ever put in escrow. It is
-#: declared and printed anyway for `histogram_survey.GATED`'s reason (#569): `--compare`
-#: prints both censuses, and a gate that is not printed is a gate nobody re-examines.
+#: Cases `--compare` withholds, by `group:case`. **Filled at run time and not by hand**,
+#: which is new at [#586](https://github.com/aseeber/PyFiji/issues/586): `compare_jar`
+#: measures all four macros `ij.jar` ships and this port commits one, so the other three
+#: gate themselves by the file being absent. A hand list would have had to be edited by
+#: the ticket that lands each of them, and the thing that ends the gate -- a committed
+#: macro -- is the same thing the gate is keyed on.
+#:
+#: Declared and printed for `histogram_survey.GATED`'s reason (#569): `--compare` prints
+#: both censuses, and a gate that is not printed is a gate nobody re-examines.
 GATED: dict[str, str] = {}
+
+#: The one `builtin` case this port cannot drive, and **why it was measured anyway**. The
+#: only way to ask a macro about a threshold is `setThreshold`/`getThreshold`, which are
+#: outside #586's slice -- so the case is in the reference, waiting, and a ticket that
+#: builds either of them deletes this entry and finds it already graded. The statement it
+#: is about is graded twice from outside the language, by the `lut` group's `thr.after` and
+#: by `command-effects.tsv:169`.
+BUILTIN_GATES = {
+    "setlut_clears_threshold":
+        "needs setThreshold and getThreshold, two built-ins outside #586's slice; the "
+        "`lut` group's thr.after grades the same statement from outside the language",
+}
 
 
 def on_path() -> None:
@@ -379,6 +406,226 @@ def compare_cell(cases, report) -> None:
         report(f"cell:{case}:dmax", _js_number(high), fields["dmax"])
 
 
+def compare_jar(cases, report) -> None:
+    """The `jar` group — the bytes of each macro ij1 keeps inside `ij.jar`.
+
+    **Only `InvertAllLuts` is committed**, because this port commits a macro when a row
+    runs it; the other three are measured so that the ticket that lands one has its digest
+    already, and they are reported as gated rather than skipped.
+
+    Two digests per macro and the port reproduces **both**: `sha8` is the resource's own
+    bytes, which `src/pyfiji/ij1/macros/` holds verbatim, and `utf8sha8` is ij1's
+    characters re-encoded — the file is UTF-8 and `Macro_Runner.java:221` decodes it with
+    the platform default, so on this box the two differ and the difference is two
+    characters inside a comment. `macro_runner.MACRO_CHARSET` is where this port's side of
+    that is decided.
+    """
+    import hashlib
+
+    from pyfiji.ij1 import macro_runner
+
+    for (group, case), fields in sorted(cases.items()):
+        if group != "jar" or fields.get("outcome") != "OK":
+            continue
+        path = pathlib.Path(macro_runner.MACROS_DIR) / f"{case}.txt"
+        if not path.exists():
+            GATED[f"jar:{case}"] = (
+                "measured, not committed: this port commits a macro when a row runs it, "
+                "and no row reaches this one yet")
+            continue
+        raw = path.read_bytes()
+        report(f"jar:{case}:bytes", str(len(raw)), fields["bytes"])
+        report(f"jar:{case}:sha8", hashlib.sha256(raw).hexdigest()[:8], fields["sha8"])
+        # ij1's characters: the same bytes through `Cp1252`, which is what
+        # `file.encoding` was when the reference ran. The cell carries the charset so a
+        # re-measure on another box is a disagreement rather than a silent re-fit.
+        ij_chars = raw.decode(fields["charset"].replace("Cp", "cp"))
+        report(f"jar:{case}:chars", str(len(ij_chars)), fields["chars"])
+        report(f"jar:{case}:utf8sha8",
+               hashlib.sha256(ij_chars.encode("utf-8")).hexdigest()[:8],
+               fields["utf8sha8"])
+
+
+def _builtin_image():
+    """`macro_reference.js`'s `builtinImage`, in numpy. Written out twice for `BINDINGS`'
+    reason: a reference is only reproducible if its input is a recipe."""
+    import numpy as np
+
+    from pyfiji.ij1 import image_plus
+
+    w, h, n = 8, 6, 3
+    x = np.arange(w)[None, None, :]
+    y = np.arange(h)[None, :, None]
+    z = np.arange(1, n + 1)[:, None, None]
+    pixels = ((x * 7 + y * 13 + z * 3) % 256).astype("uint8")
+    imp = image_plus.ImagePlus("b.tif", pixels.reshape(1, n, 1, h, w),
+                               image_plus.GRAY8)
+    imp.slice_labels = tuple(f"b{i}" for i in range(1, n + 1))
+    return imp
+
+
+class _no_image_j:
+    """`IJ.getInstance()==null`, which is a **precondition of the reference** rather than
+    an ambient fact.
+
+    `Interpreter.run(String,String):103-104` sets `batchMode` when there is no ImageJ
+    window, and this port's counterpart is `image_plus.show_listener is None`. The oracle
+    ran under `jjs`, where there is no instance at all, so `builtin:is_batch` is 1 — and a
+    `--compare` that happened to run after a test which installed a Qt window would get 0
+    and read it as a defect in `is`.
+
+    So the listener is cleared for the duration and restored after, which is
+    `tests/test_plot.py`'s rule about `PlotWindow.noTicks` applied to a different kind of
+    leak: a reference's environment is part of what it measured, and reproducing it is the
+    comparison rather than a convenience. The failure this prevents was real — the whole
+    suite reported it and a single-file run did not.
+    """
+
+    def __enter__(self):
+        from pyfiji.ij1 import image_plus
+
+        self.saved = image_plus.show_listener
+        image_plus.show_listener = None
+        return self
+
+    def __exit__(self, *exc):
+        from pyfiji.ij1 import image_plus
+
+        image_plus.show_listener = self.saved
+        return False
+
+
+def compare_builtins(cases, report) -> None:
+    """The `builtin` group — one arm of one built-in per case.
+
+    Run as `Macro_Runner.runMacro` runs a macro file and **not** through `run_body`: that
+    harness is `ImageMath.applyMacro`'s, which runs the body twice, and half of these cases
+    are not idempotent. `setlut_invert` inverted twice is the identity.
+
+    A `REFUSED` case is graded on ij1's **message**, which is the thing a port can get
+    wrong while still stopping. The exception type is not compared: ij1's is a
+    `RuntimeException` carrying `Macro canceled` after a dialog, this port's is a
+    `MacroError`, and `ij1/interpreter.py` has the account of why the dialog is absent.
+    """
+    from pyfiji.ij1.interpreter import Interpreter, MacroError
+    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1.window_manager import WindowManager
+
+    for (group, case), fields in sorted(cases.items()):
+        if group != "builtin":
+            continue
+        if case in BUILTIN_GATES:
+            GATED[f"builtin:{case}"] = BUILTIN_GATES[case]
+            continue
+        interp = Interpreter()
+        saved = WindowManager.temp_current_image
+        WindowManager.set_temp_current_image(_builtin_image())
+        try:
+            with _no_image_j():
+                interp.run_with_argument(fields["src"], None)
+            outcome = "REFUSED" if interp.was_error() else "OK"
+            refusal = interp.errorMessage
+        except MacroError as e:
+            # `e.message`, not `str(e)`: `MacroError.__str__` is `Macro.MACRO_CANCELED`,
+            # which is what ij1's `RuntimeException` carries and is the same six words for
+            # every refusal. The sentence ij1 wrote is on the field.
+            outcome, refusal = "REFUSED", e.message
+        except NotTranscribed as e:
+            outcome, refusal = "ABSENT", str(e)
+        finally:
+            WindowManager.set_temp_current_image(saved)
+        report(f"builtin:{case}:outcome", outcome, fields["outcome"])
+        if fields["outcome"] == "REFUSED":
+            report(f"builtin:{case}:refusal", str(refusal), fields.get("refusal", ""))
+            continue
+        if outcome != "OK":
+            continue
+        for field, want in sorted(fields.items()):
+            if field.endswith(".bits"):
+                got = interp.get_variable2(field[:-len(".bits")])
+                report(f"builtin:{case}:{field}",
+                       want if _agree(got, want) else str(bits(got)), want)
+            elif field.endswith(".s"):
+                got_s = interp.get_string_variable(field[:-len(".s")])
+                report(f"builtin:{case}:{field}",
+                       "<null>" if got_s is None else got_s, want)
+
+
+def compare_lut(cases, report) -> None:
+    """The `lut` group — `Image ▸ Color ▸ Invert LUTs` end to end, clicked twice.
+
+    The second click is the half `command-effects.tsv:169` cannot reach, and it is not a
+    repetition: `macros/InvertAllLuts.txt:29-41` reads the property the first click wrote,
+    so the two runs take different arms of the same six-way chain and the toggle only
+    closes if both are right.
+
+    `lut_string` is `command_survey`'s, which is this port's reading of
+    `command_effects.js:1226-1236` — the same derivation the committed cell was taken with,
+    so a disagreement here is about the colour model and not about the digest.
+    """
+    sys.path.insert(0, str(ROOT / "tools"))
+    import command_survey as cs
+    import surface_plotter_survey as sp
+
+    from pyfiji.ij1 import image_plus
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    for (group, case), fields in sorted(cases.items()):
+        if group != "lut" or fields.get("outcome") != "OK":
+            continue
+        pixels = sp.specimen_pixels(case).copy()
+        n, h, w = pixels.shape
+        image_type = image_plus.GRAY8 if case == "a" else image_plus.GRAY16
+        imp = image_plus.ImagePlus("s.tif", pixels.reshape(1, n, 1, h, w), image_type)
+        if case == "b":
+            imp.set_display_range(60000, 65535)
+        lo, hi = fields["thr.before"].split("-")
+        imp.min_threshold, imp.max_threshold = float(lo), float(hi)
+        report(f"lut:{case}:lut.before", cs.lut_string(imp), fields["lut.before"])
+        report(f"lut:{case}:thr.before", _thr(imp), fields["thr.before"])
+        report(f"lut:{case}:prop.before", _props(imp), fields["prop.before"])
+        saved = WindowManager.temp_current_image
+        WindowManager.set_temp_current_image(imp)
+        try:
+            with _no_image_j():
+                returned = IJ.run_macro_file("ij.jar:InvertAllLuts", None)
+            report(f"lut:{case}:returned",
+                   "<null>" if returned is None else str(returned), fields["returned"])
+            report(f"lut:{case}:lut.after", cs.lut_string(imp), fields["lut.after"])
+            report(f"lut:{case}:thr.after", _thr(imp), fields["thr.after"])
+            report(f"lut:{case}:prop.after", _props(imp), fields["prop.after"])
+            report(f"lut:{case}:inverted.after",
+                   "true" if imp.is_inverted_lut() else "false", fields["inverted.after"])
+            with _no_image_j():
+                returned2 = IJ.run_macro_file("ij.jar:InvertAllLuts", None)
+            report(f"lut:{case}:returned2",
+                   "<null>" if returned2 is None else str(returned2), fields["returned2"])
+            report(f"lut:{case}:lut.twice", cs.lut_string(imp), fields["lut.twice"])
+            report(f"lut:{case}:prop.twice", _props(imp), fields["prop.twice"])
+        finally:
+            WindowManager.set_temp_current_image(saved)
+
+
+def _thr(imp) -> str:
+    """`command_effects.js:1753-1757`'s `img.thr`, and `command_survey` spells it the same
+    way. Here rather than borrowed because the reference writes the bounds through
+    Nashorn's number formatting, which drops the point on an integral double."""
+    from pyfiji.ij1.image_plus import NO_THRESHOLD
+
+    if imp.min_threshold == NO_THRESHOLD:
+        return "none"
+    return f"{_js_number(imp.min_threshold)}-{_js_number(imp.max_threshold)}"
+
+
+def _props(imp) -> str:
+    """`macro_reference.js`'s `propList` — ij1's `imageProperties`, which is **not** the map
+    `img.prop` reads. See `functions.Functions.do_property`."""
+    keys = sorted(imp.props)
+    body = ";".join(f"{k}={imp.props[k]}" for k in keys)
+    return f"{len(keys)}:{body}" if body else str(len(keys))
+
+
 def _js_number(value: float) -> str:
     """Nashorn's `String(aDouble)`, which drops the point on an integral value.
 
@@ -410,6 +657,9 @@ def compare() -> int:
     compare_tokens(cases, report)
     compare_values(cases, report)
     compare_cell(cases, report)
+    compare_jar(cases, report)
+    compare_builtins(cases, report)
+    compare_lut(cases, report)
 
     for line in failures:
         print(line)

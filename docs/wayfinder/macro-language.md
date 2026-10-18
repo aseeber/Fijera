@@ -274,4 +274,243 @@ column early and the reference read `tab`. The port answered `tab\there` and the
   `IJ.showMessageWithCancel` and a laid-out window.
 * **The other eight labels on `ij.macro.Interpreter`.** Re-read, each with what it now
   waits on, in the issue's own comment: all eight want built-ins from the
-  `PREDEFINED_FUNCTION` or `STRING_FUNCTION` bands rather than more of the core.
+  `PREDEFINED_FUNCTION` or `STRING_FUNCTION` bands rather than more of the core. (Three of
+  the eight are discharged by the second slice below, and the re-read of a fourth turned out
+  to have been wrong from the day it was written — §19.)
+
+---
+
+# The macro language, second slice: a macro inside the jar
+
+[#586](https://github.com/aseeber/PyFiji/issues/586). `Image ▸ Color ▸ Invert LUTs` is
+one statement — `IJ.runMacroFile("ij.jar:InvertAllLuts", null)` — and what it needed was a
+reader for a class-loader resource, eight built-ins, and three argument shapes the core had
+never parsed. `Plugins ▸ Macros ▸ Run...` came with it, unasked.
+
+Modules added or changed: `ij1/macro_runner.py`, `ij1/functions.py`,
+`ij1/macro_constants.py`, `ij1/ij.py`, `ij1/simple_commands.py`,
+`src/pyfiji/ij1/macros/InvertAllLuts.txt`. Reference: the `jar`, `builtin` and `lut` groups
+of `docs/wayfinder/macro-reference.tsv`.
+
+## 13. `Property.set(...)` as a statement should not work, and the Java is why
+
+Read down the path and it ends in an error. `Interpreter.doStatement:327-339` sends a
+statement that begins with a `VARIABLE_FUNCTION` through the **print** arm — `putTokenBack;
+inPrint = true; getString()` — so it reaches `getStringTerm:1521`. `Property.set` is not in
+`Functions.isStringFunction`'s `PROPERTY` list, so `isString(pc)` is false and the arm taken
+is `putTokenBack(); toString(getStringExpression())`, which descends through `getTerm` into
+`getFactor:1647`:
+
+    case VARIABLE_FUNCTION:
+        v = func.getVariableFunction(pgm.table[tokenAddress].type);
+        if (v==null)
+            error("No return value");
+
+and `doProperty:8231-8237` ends `imp.setProp(key, value); return null;`.
+
+So `macros/InvertAllLuts.txt` should stop at its own line 35 with a *Macro Error* dialog,
+on four of the six arms of its mode switch — including the one both ADR 0014 specimens take.
+It does not, and **the committed cell cannot say so either way**: `command-effects.tsv:169`
+records `img.prop=none` for a click that writes a property, because `ImagePlus` has two
+property maps and `command_effects.js:1763` reads the other one (§15).
+
+What saves it is one statement two methods away. `Functions.getVariableFunction:324-325` is
+
+    if (var==null)
+        var = new Variable(Double.NaN);
+
+so no caller ever sees the null, and `doStatement:337`'s `!s.equals("NaN")` then drops the
+result unlogged. A void member of a `VARIABLE_FUNCTION` is legal **because of a defensive
+line in the dispatcher**, not because the grammar allows it — and the same shape one band
+over is why `Stack.setChannel(1);` is a legal statement: every arm of `doStack` that acts
+returns `Double.NaN`.
+
+Settled by measurement (`macro-reference.tsv`'s `builtin:prop_set_is_nan`) after reading the
+source gave the wrong answer. This is the clearest case this port has had of
+`docs/agents/measuring.md`'s first rule: the source is not the behaviour, and a five-method
+path through a 2,500-line class is exactly where that bites.
+
+## 14. The flag `updateDisplay()` reads is set by its own `case` label
+
+`Functions.updateDisplay:1087-1093` is guarded by `updateNeeded`, and `setLut:2040` clears
+it. So the `updateDisplay()` on the last line of the macro this row runs — the statement
+whose name says it is what makes the change visible — reads as a no-op.
+
+It is not, because only the **third** of the three statements under `case UPDATE_DISPLAY` is
+the method:
+
+    case UPDATE_DISPLAY: interp.getParens(); updateNeeded=true; updateDisplay(); break;
+
+The parentheses are eaten there too, which is why the method parses nothing. What the flag
+is really for is the *other* caller: `Interpreter.finishUp:2067` calls `updateDisplay()` on
+every macro's way out, and the flag is what stops that redrawing a window `setLut` has
+already redrawn.
+
+A reader who followed the method and not the label would state the opposite, and nothing
+about the method says to look. Two built-ins in this slice have behaviour in the `case`
+label rather than the body; the other is `UPDATE_DISPLAY`'s neighbour pattern throughout
+`doFunction`, so it is worth reading the label for every built-in and not only for this one.
+
+## 15. `ImagePlus` has two property maps and the committed cell reads the wrong one
+
+`setProp`/`getProp` write `imageProperties` (`ImagePlus.java:1525-1534`), reached by
+`Property.set`/`Property.get`. `setProperty`/`getProperty` write `properties`. And
+`command_effects.js:1763`'s `img.prop` is `imp.getProperties()`, which is the **second**.
+
+So `command-effects.tsv:169` records `img.prop=none` for a click whose last act before
+`updateDisplay()` is `Property.set("CompositeProjection", "Invert")`. A port that wrote the
+other map would reproduce the cell exactly and be wrong on the next click — and would have
+no way to find out, because a cell is one click and this macro is a **toggle** whose second
+pass reads what the first wrote.
+
+That is why `macro-reference.tsv` has a `lut` group: it drives the row twice on ij1 and
+records `lut.twice` and `prop.twice`, which the committed cell cannot reach. The second
+click restores the grey ramp exactly (`256:f3a25aa9`) and writes `Sum`.
+
+**The general form is worth more than the incident**, and it is #570's `static-writers.tsv`
+finding in a new place: a cell derived from one accessor is blind to every state the class
+keeps behind a *different* accessor of almost the same name, and the rows that write through
+the quiet one are the rows whose cells look smallest.
+
+## 16. ij1 reads its own shipped macro through the wrong charset
+
+`macros/InvertAllLuts.txt` is 2,279 bytes in `ij-1.54p.jar` and is stored as **UTF-8** — its
+one non-ASCII character, in a contributor's name on line 6, is the two bytes `C3 A1`.
+`Macro_Runner.java:221` reads the resource with `new InputStreamReader(is)`, the platform
+default charset, which on the fidelity target is `Cp1252`. So where the author wrote one
+character at `U+00E1`, ij1's tokenizer receives two — `U+00C3` then `U+00A1`.
+
+**Written as code points and not as the characters**, which is not fastidiousness:
+`tests/test_window_census.py::test_no_tracked_file_carries_double_encoded_text` sweeps
+every tracked file for exactly that pair, and the first draft of this section put it in
+and went red. A document describing mojibake is indistinguishable, to a byte sweep, from
+a document that *is* mojibake — which is the `silent_arms` marker trap and
+`claim_audit`'s form trap a third time in one landing, and the third instrument to catch
+this ticket writing an example where it meant a name. §19's last paragraph is the rule.
+
+It does not matter, and the reason it does not matter is the whole of the finding: the
+characters are inside a `//` comment, so `Tokenizer` discards them before the first token.
+`macro-reference.tsv`'s `jar` group records **both** digests for each of the four macros ij1
+ships that back a menu row — `sha8` over the resource's bytes and `utf8sha8` over ij1's
+decoded characters re-encoded — and they differ for `InvertAllLuts` and agree for the other
+three, which are pure ASCII. That pair is what makes the port's own choice checkable:
+PyFiji commits the **bytes** and decodes them as UTF-8 (`macro_runner.MACRO_CHARSET`), so it
+gets the name right where ij1 gets it wrong, and `.gitattributes` keeps git out of the
+bytes the way it does for `IJ_Props.txt`.
+
+## 17. A double narrowed to a palette byte saturates, and two of five values say so
+
+`setLut:2032` is `r[i] = (byte)reds[i]`, and JLS 5.1.3 makes that **two** conversions:
+double to `int`, which rounds toward zero and *saturates* at the `int` ends, and `int` to
+`byte`, which keeps the low eight bits. The five measured values are
+`macro-reference.tsv`'s `builtin:setlut_cast` and `setlut_cast5`:
+
+| macro writes | `(int)` | low byte | palette holds |
+|---|---|---|---|
+| `255.9` | 255 | `0xFF` | 255 |
+| `256` | 256 | `0x00` | 0 |
+| `-1` | -1 | `0xFF` | 255 |
+| `0.9` | 0 | `0x00` | 0 |
+| `1e10` | `0x7FFFFFFF` | `0xFF` | **255** |
+| `-1e10` | `0x80000000` | `0x00` | **0** |
+
+A modulo, a clamp or Python's own `int()` each give the same answer for the last two; Java
+gives opposite ones. Nothing in `macros/InvertAllLuts.txt` produces a value outside 0..255,
+so no committed cell can separate the four rules — which is what the `builtin` group is for.
+
+## 18. `requires("1.6")` fails on 1.54p
+
+`IJ.versionLessThan:1238` is `ImageJ.VERSION.compareTo(version)<0` — a **string**
+comparison. `"1.54p"` loses to `"1.6"` at index two, where `'5' < '6'`, and the `4` is never
+read. The macro this row runs asks for `1.53o` and passes for the same character-by-character
+reason, not because 53 is less than 54.
+
+A port that parsed the version into numbers would get the second case backwards and the
+first one right, which is the order a spot check samples in. `requires` then sets
+`interp.done` and **does not raise**, so the macro stops where it stands with everything it
+has already done left standing — `builtin:req_ten` comes back with `v` unset.
+
+## 19. A refusal was paid by a commit that opened neither module
+
+`Plugins ▸ Macros ▸ Run...` refused on `ij.macro.Interpreter` from #70, and #578 built the
+interpreter. From that commit until this one, **`ij1/macro_runner.py`'s refusal named a
+class the tree had** — a reachable refusal whose reason was false — and no instrument here
+could notice. `claim_audit` resolves *which class* a sentence names and has no opinion on
+whether it is still missing; `command_survey` reads the table rather than the sentence; and
+the row's cell is `-` on both specimens, so even a drive would have said nothing.
+
+This is #580's finding with the sign reversed. There an *unreachable* arm went live when
+something else landed; here a *reachable* refusal was paid, and the only instrument that
+found it was this ticket's own obligation to re-read every label on the name it was
+emptying. **The acceptance criterion is the oracle**, which is an uncomfortable thing to
+have to write down.
+
+It also made **three** of this ticket's own paragraphs into `claim_audit` findings, because
+that sweep reads a **form** and not a tense: a sentence describing a wait in the past
+perfect matches the same predicate as one asserting it in the present. Two were in
+`macro_runner.py` and `simple_commands.py` and are worded around it, as #579's had to be —
+and the third was *this paragraph*, whose first draft spelled the idiom in the course of
+explaining it. That is the `silent_arms` marker trap one level further in than #579 found
+it: there a ledger comment used the sweep's own two words, here a **findings document**
+used the sweep's own grammar while documenting the sweep. The rule is the same and is worth
+stating in the general: a paragraph whose subject is a pattern will reach for the pattern,
+so write the subject by *name* and never by *example*.
+
+## 20. Eight built-ins, three argument shapes, and the shapes were the work
+
+`requires`, `getDimensions`, `getLut`, `setLut`, `updateDisplay`, `is`, `Stack` and
+`Property` — twelve symbols in the macro, of which four were already built. What they needed
+that the core had not got is the **argument grammar**:
+
+* `getVariable` (`:537-551`) — the **out-parameter**. `getDimensions(w,h,c,s,f)` does not
+  take five expressions, it takes five *names*, and a name the macro has never used is
+  pushed on the spot. `a[3]` is legal here too, bounds-checked against the array's logical
+  size.
+* `getArrayVariable` (`:570-578`) — the same thing minus the index arm, because
+  `getLut(r,g,b)` *replaces* each array rather than writing into one.
+* `getArray`/`getNumericArray` (`:597-650`) — the read side, with the logical-size
+  truncation that makes an expandable array answer with its elements rather than its slots.
+
+Five of the eight built-ins use nothing else. `functions.BUILT_IDS` is the declaration of
+which ids this port dispatches, checked against the five `if` chains in both directions by
+`tests/test_macro_language.py` — the chains reach `_refuse` before touching the interpreter,
+which is what makes the two-way test one loop over the whole symbol table.
+
+## 21. The three sentences left are derived from the jar
+
+`Display LUTs`, `Measure Stack...` and `Search...` each name the built-ins their macro wants
+and this port has not. That list is a count of `BUILT_IDS`, so it goes stale on any ticket
+that lands a built-in — and the ticket that lands one has no reason to open
+`ij1/simple_commands.py`. `tests/test_macro_language.py` therefore tokenizes each
+`macros/*.txt` out of `ij-1.54p.jar`, partitions its function symbols against `BUILT_IDS`,
+and asserts each sentence names exactly the difference and nothing extra.
+
+Fifteen, ten and fourteen, against this row's zero. **That is why this row was the landing
+row and nothing in the tree could have said so**: all four share one mechanism name, and a
+queue keyed by label has no field for how much of a mechanism a row wants. #579's entry made
+the same point about one name holding two labels whose bills were four orders of magnitude
+apart; this is the same gap with the bills in the same units and still a factor of infinity,
+because one of them is zero.
+
+## What is declared and not paid
+
+* **`run(command, options)`** — `Functions.doRun:692-707`, the edge from the macro language
+  to `ij1/executer.py` and `ij.Macro`'s options protocol. `Display LUTs` and
+  `Measure Stack...` both want it, and it is the largest single item left in this class.
+* **`Stack`'s other twenty-four members** and **`Property.setList`**, named one by one in
+  `Functions.STACK_MEMBERS_ABSENT` and `PROPERTY_MEMBERS` so a macro reaching one says which.
+* **`CompositeImage.getChannelLut` and `setChannelLut`** — the composite arms of `getLut`
+  (`:1994-1995`) and `setLut` (`:2036-2037`). Both ADR 0014 specimens are plain stacks, so
+  this row takes neither; a composite image reaching `Invert LUTs` raises by name.
+* **`is("caps lock")`**, which reads `Toolkit.getLockingKeyState`, and `is("global")`, which
+  reads a static `ImagePlus` has and this port has not — the second is *answered* `false`
+  rather than refused, because `image_plus.copy_scale` and `slicer.py:370` already read it
+  that way and the reference agrees.
+* **`Interpreter.runBatchMacro` (`:195-205`)** — what `Process ▸ Batch`'s two rows actually
+  want, and a different contract from `run(String,String)` rather than a longer one: it sets
+  `batchMacro`, which makes `finishUp:2065-2066` capture the current image and hand it back
+  as the macro's output.
+* **`Macro_Runner.runMacroFromJar`** (the plugins-folder half) and the four script engines.
+* **`setThreshold`/`getThreshold`**, which is why `builtin:setlut_clears_threshold` is
+  measured and gated: the only way to ask a macro about a threshold is a built-in outside
+  this slice.

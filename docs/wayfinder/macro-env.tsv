@@ -8,5 +8,7 @@ cases.tok	29
 cases.expr	132
 cases.str	22
 cases.pgm	8
-rows	1555
+cases.jar	4
+cases.builtin	61
+rows	1787
 rows.threw	0

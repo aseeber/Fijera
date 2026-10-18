@@ -210,12 +210,25 @@ OUTPUT_FOLDER_TITLE = "Output Folder"
 #: **So this is the one refusal in the submenu that did not move when its wall fell** —
 #: `batch_converter.CONVERSION_ABSENT` is the sibling and names `IJ.saveAs` where this names
 #: the interpreter, and the pair is why they are two sentences and not one.
+#: **Re-pointed at [#586](https://github.com/aseeber/PyFiji/issues/586) from *the macro
+#: engine* to one method of it.** #578 built the engine and #586 built `Macro_Runner.runMacro`
+#: on top of it, so *"ij1/macro.py carries … none of the interpreter itself"* stopped being
+#: true of this tree while staying true of `ij1/macro.py`. What `runMacro:238-253` actually
+#: calls is `Interpreter.runBatchMacro(macro, imp)` (`Interpreter.java:195-205`), which is a
+#: **different entry point** from the three this port has: it sets `batchMacro`, which makes
+#: `finishUp:2065-2066` capture `WindowManager.getCurrentImage()` into `batchMacroImage` and
+#: return it as the macro's output image, and `:2069`'s `!calledMacro || batchMacro` then
+#: clears the temp current image where `runMacro`'s own `calledMacro` would have kept it.
+#: Two statements, and they are the whole of what a batch is: each image goes in as the temp
+#: current image and whatever the macro left current comes back out.
 PROCESSING_ABSENT = (
-    "ij.macro.Interpreter, the macro engine processFolder:188-236 and "
-    "processVirtualStack:150-186 run over each image -- ij1/macro.py is ij.Macro and carries "
-    "the options table and the abort flag, which is the protocol a *caller* of the "
-    "interpreter uses, and none of the interpreter itself. :106's ProgressBar.setBatchMode "
-    "and :117-119's save of the edited macro back to BatchMacro.ijm go with it")
+    "ij.macro.Interpreter.runBatchMacro (Interpreter.java:195-205), which "
+    "BatchProcessor.runMacro:238-253 calls for each image processFolder:188-236 and "
+    "processVirtualStack:150-186 open -- the batchMacro flag, finishUp's batchMacroImage "
+    "capture and the image it returns. Macro_Runner.runMacro and the built-ins under it are "
+    "built; this entry point and its output image are not, and :106's "
+    "ProgressBar.setBatchMode and :117-119's save of the edited macro back to "
+    "BatchMacro.ijm go with it")
 
 
 def _refuse_processing():

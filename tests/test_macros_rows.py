@@ -75,7 +75,11 @@ CLASSES = {
     RECORD: "ij.plugin.frame.Recorder",
 }
 
-#: The two mechanisms the ticket's two refusals name, neither of them new.
+#: The two mechanisms the ticket's two refusals named, neither of them new — and **one of
+#: them has no refusal in this submenu since
+#: [#586](https://github.com/aseeber/PyFiji/issues/586)**, which built it and made `Run...`
+#: run. Kept because §8 of `docs/wayfinder/macros-rows.md` is about that row and because a
+#: name deleted the moment its last row leaves is a name no later reader can check against.
 INTERPRETER = "ij.macro.Interpreter"
 WINDOW = "a non-image top-level window"
 
@@ -137,22 +141,28 @@ def test_the_three_rows_are_registered_at_the_classes_the_inventory_gives_them()
     assert other["label"] != INSTALL
 
 
-def test_one_row_runs_and_two_refuse_by_a_mechanism_the_survey_recognises():
+def test_two_rows_run_and_one_refuses_by_a_mechanism_the_survey_recognises():
     """The ticket's whole answer, asked of the registry rather than of the modules.
 
     `classify_row` is what `destination_check` grades, so this is the assertion that says the
     ticket discharged its rows: one `runs`, two `NeedsMechanism`, none left in a bucket a
     ticket owes.
+
+    **Two run as of [#586](https://github.com/aseeber/PyFiji/issues/586)**, whose landing row
+    was `Image ▸ Color ▸ Invert LUTs` and which freed this one on the way past: both stop at
+    `Macro_Runner.runMacro`, and a row pays for a mechanism once. The paragraph #320 wrote
+    about this submenu — *"the middling one costs the whole macro language"* — was right
+    about the price and could not say who would pay it.
     """
     ours, commands = cs.pyfiji_rows()
     by_path = {r["path"]: r for r in ours}
     buckets = {label: cs.classify_row(by_path["Plugins > Macros > " + label], commands)
                for label in OURS}
-    assert buckets == {INSTALL: "runs", RUN: "NeedsMechanism", RECORD: "NeedsMechanism"}
+    assert buckets == {INSTALL: "runs", RUN: "runs", RECORD: "NeedsMechanism"}
     live = cs.live_refusals()
-    assert cs.mechanism_named(live[RUN]) == INTERPRETER
     assert cs.mechanism_named(live[RECORD]) == WINDOW
     assert INSTALL not in live
+    assert RUN not in live
 
 
 def test_each_refusal_names_exactly_one_of_the_declared_mechanisms():
@@ -160,18 +170,24 @@ def test_each_refusal_names_exactly_one_of_the_declared_mechanisms():
     than as *this substring is absent*.
 
     [#329](https://github.com/aseeber/PyFiji/issues/329)'s rule, and here it costs something
-    to keep on both rows. `Recorder`'s *Run* button reaches a macro interpreter and its
-    *Create* button reaches the Script Editor, either of which would file the row under a
-    mechanism it meets only **after** the window it cannot open; `Macro_Runner`'s own
-    docstring names `IJ.getDirectory` and a file dialog, neither of which stops it.
-    `mechanism_named` takes the first matching pattern, so a second mechanism in either
-    string would move the row rather than describe it.
+    to keep. `Recorder`'s *Run* button reaches a macro interpreter and its *Create* button
+    reaches the Script Editor, either of which would file the row under a mechanism it meets
+    only **after** the window it cannot open. `mechanism_named` takes the first matching
+    pattern, so a second mechanism in the string would move the row rather than describe it.
+
+    **One row rather than two since
+    [#586](https://github.com/aseeber/PyFiji/issues/586)**, and the one that left is the one
+    this paragraph's other half was about: `Macro_Runner`'s sentence named `IJ.getDirectory`
+    and a file dialog, *neither of which stopped it*, and what did stop it stopped being
+    absent. The surviving half is the harder one anyway — `Record...`'s sentence has two
+    mechanisms downstream of the window and names neither.
     """
-    for label, want in ((RUN, INTERPRETER), (RECORD, WINDOW)):
+    for label, want in ((RECORD, WINDOW),):
         sentence = executer.MECHANISM_GAPS[label]
         matched = [name for name, pattern in cs.MECHANISM_NAMES
                    if re.search(pattern, sentence)]
         assert matched == [want], label
+    assert RUN not in executer.MECHANISM_GAPS
 
 
 def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
@@ -312,7 +328,20 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # is the ratio the entry above found coming apart at 3/1 read back at 1/1. The `super(`
     # half still measures *rows whose class is a window PyFiji can already make*, and
     # `ij.plugin.frame.PlugInDialog` has now made all four of its.
-    assert len(on_entry) == 12
+    # **12 -> 13 with [#586](https://github.com/aseeber/PyFiji/issues/586) and `at_super`
+    # unmoved at 3**, which is the first **rise** this entry has had since #356 and the only
+    # one not caused by a row joining the backlog. `Interactive Interpreter...` was already
+    # in the queue, filed under `ij.macro.Interpreter`, and its own sentence had said since
+    # #578 that what the row needed was *"a Qt text area … and not the language"*. That
+    # ticket built the language, so the sentence could be re-read and the label landed back
+    # on the entry #495 had taken it off.
+    #
+    # So the pair's tenth reading is a third kind of motion. The wider number moving alone
+    # had meant *a label arrived citing a constructor call*; here it means **a label already
+    # in the queue changed which of its two mechanisms was the absent one**, and `at_super`
+    # is unmoved because the sentence cites `Editor`'s `create()` and no `super(` at all.
+    # A single total could not tell this from #338's.
+    assert len(on_entry) == 13
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -349,19 +378,27 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     assert len(calls) == len(at_super), "one label, one constructor, for all four"
 
 
-def test_both_refusals_raise_in_place_with_no_helper():
-    """The raise is in the `run` body of each class, and neither module has a `_refuse`.
+def test_the_one_refusal_left_raises_in_place_with_no_helper():
+    """The raise is in the `run` body of the class, and the module has no `_refuse`.
 
     [#301](https://github.com/aseeber/PyFiji/issues/301)'s finding applied:
     `claim_audit.refusing_functions` grades a whole `def`, so a `run` whose body is a *call*
     reads as a transcription and `mechanism_reach`'s `sealed` walk seals on it.
+
+    **One of the two since [#586](https://github.com/aseeber/PyFiji/issues/586)**, and the
+    shape the departing one left in is worth the assertion below: `Macro_Runner.run` is now
+    a transcription that raises on **three branches** — a `JAR:` name, a `Tool.ijm` suffix
+    and a script extension — so it is a `port_barrier` refusal and not a
+    `claim_audit.refusing_functions` one. The predicate this test is about is exactly the
+    one that tells those apart.
     """
-    for module, klass, label in ((macro_runner, macro_runner.Macro_Runner, RUN),
-                                 (recorder, recorder.Recorder, RECORD)):
+    for module, klass, label in ((recorder, recorder.Recorder, RECORD),):
         with pytest.raises(NotTranscribed) as caught:
             klass().run("")
         assert module.NOT_TRANSCRIBED_SENTENCE in str(caught.value), label
         assert not hasattr(module, "_refuse"), label
+    assert not hasattr(macro_runner, "NOT_TRANSCRIBED_SENTENCE")
+    assert not hasattr(macro_runner, "_refuse")
 
 
 def test_the_record_label_answers_two_paths_and_only_one_is_in_the_backlog():
@@ -2278,22 +2315,28 @@ def test_the_instance_static_is_declared_where_the_module_now_says_it_is():
 # 7. What the row costs the pins
 # ===========================================================================
 
-def test_the_submenu_declares_one_row_and_two_gaps_over_three_modules():
+def test_the_submenu_declares_two_rows_and_one_gap_over_three_modules():
     """The shape `tests/test_menus.py`'s `MACROS_ROWS_320` is a sum of, asserted here too.
 
-    `macro_installer` declares a `MENU_ROWS` and no `BUILT_LABELS` — `executer.is_built`
-    reads that declaration only from a module registering more than one label — and the other
-    two declare a `MENU_GAPS` and no `MENU_COMMAND`, which `_register_module` reads as a
-    module registering a refusal and no command.
+    `macro_installer` and `macro_runner` each declare a `MENU_ROWS` and no `BUILT_LABELS` —
+    `executer.is_built` reads that declaration only from a module registering more than one
+    label — and `recorder` declares a `MENU_GAPS` and no `MENU_COMMAND`, which
+    `_register_module` reads as a module registering a refusal and no command.
+
+    **`macro_runner` crossed that line at
+    [#586](https://github.com/aseeber/PyFiji/issues/586)**, so the submenu's three modules
+    now hold two of the three shapes rather than two of two.
     """
-    assert macro_installer.MENU_ROWS == {INSTALL: ""}
-    assert macro_installer.MENU_COMMAND is macro_installer.MacroInstaller
-    assert not hasattr(macro_installer, "BUILT_LABELS")
-    assert not hasattr(macro_installer, "MENU_GAPS")
-    for module in (macro_runner, recorder):
-        assert list(module.MENU_GAPS) == [RUN if module is macro_runner else RECORD]
-        assert not hasattr(module, "MENU_ROWS")
-        assert not hasattr(module, "MENU_COMMAND")
+    for module, label, command in (
+            (macro_installer, INSTALL, macro_installer.MacroInstaller),
+            (macro_runner, RUN, macro_runner.Macro_Runner)):
+        assert module.MENU_ROWS == {label: ""}
+        assert module.MENU_COMMAND is command
+        assert not hasattr(module, "BUILT_LABELS")
+        assert not hasattr(module, "MENU_GAPS")
+    assert list(recorder.MENU_GAPS) == [RECORD]
+    assert not hasattr(recorder, "MENU_ROWS")
+    assert not hasattr(recorder, "MENU_COMMAND")
 
 
 def test_the_three_classes_are_of_three_sizes_and_the_cheapest_row_is_the_largest_file():

@@ -801,11 +801,24 @@ def test_no_label_is_left_under_this_class_and_the_last_one_named_two():
     """
     live = cs.live_refusals()
     still = sorted(label for label, sentence in live.items() if KLASS in sentence)
-    assert still == []
+    # **The group is back to one with [#586](https://github.com/aseeber/PyFiji/issues/586)**,
+    # and the returning label is the one that left it — `Interactive Interpreter...`, whose
+    # sentence named this class until #495 re-pointed it at the interpreter and names it
+    # again now that the interpreter is built. So the empty assertion above held for
+    # eleven tickets and what ended it was not a new row: a sentence that names two
+    # mechanisms sits under whichever is still absent, and this class and that one have now
+    # taken turns.
+    #
+    # Which makes §6's reading sharper rather than wrong. *"A sentence that names a class
+    # is paid by building the class only when the class is where the row stops"* — and
+    # where this row stops is a fact that moved twice without the row moving at all.
+    assert still == ["Interactive Interpreter..."]
     assert "Text..." not in live, "#528 — the writer behind each arm"
-    # The one that left the entry for another name, asserted by where it went.
-    assert cs.mechanism_named(live["Interactive Interpreter..."]) == "ij.macro.Interpreter"
-    assert KLASS not in live["Interactive Interpreter..."]
+    # The one that left the entry for another name and came back, asserted by where it is.
+    assert cs.mechanism_named(live["Interactive Interpreter..."]) \
+        == "a non-image top-level window"
+    assert KLASS in live["Interactive Interpreter..."]
+    assert "ij.macro.Interpreter" not in live["Interactive Interpreter..."]
 
 
 # ===========================================================================
@@ -891,16 +904,25 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # `Threshold...` and so emptied `ij.plugin.frame.PlugInDialog`'s group — the second group
     # of this entry to empty, after this file's own class at #528. Eleven labels in eight
     # tickets and still the largest, 12 to `ij.macro.Interpreter`'s 7.
-    assert ranked[MECHANISM] == 12
+    # **12 -> 13 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, which is this
+    # entry's **first rise since #562** and the first ever caused by a label returning
+    # rather than arriving: `Interactive Interpreter...` came back off `ij.macro.Interpreter`
+    # when that class was built. So the entry has now gained labels three ways — a row
+    # joining the backlog, a sentence re-filing onto it from another entry, and a sentence
+    # re-filing *back* — and the third is the only one that leaves the queue's size alone.
+    assert ranked[MECHANISM] == 13
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 19, (
+    assert 31 - ranked[MECHANISM] == 18, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
-        "#554's three and #555's one")
+        "#554's three, #555's one and #586's returning one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
     # §6, which is where the reading of why it took three landings lives.
-    assert 10 - len(group) == 10, "the class's group, emptied by #528"
+    # **Nine of ten since [#586](https://github.com/aseeber/PyFiji/issues/586)** — the group
+    # un-emptied, by the label §6 is about returning to it. The clause above that says the
+    # fall was nine *of this ticket's doing* is untouched; what moved is the tenth, twice.
+    assert 10 - len(group) == 9, "the class's group, emptied by #528 and re-entered by #586"
     # The one that left the group without leaving the queue at all.
     #
     # **7 -> 9 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, and the two that
@@ -923,7 +945,14 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # different members of a library that does. The paragraph above records the entry
     # *gaining* labels on a landing that shrank the queue; this is the inverse reading,
     # where it loses one and what remains stops being a single thing.
-    assert ranked["ij.macro.Interpreter"] == 8
+    # **8 -> 5 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, which is this
+    # runner-up's largest fall and the first caused by *built-ins* rather than by the
+    # language: two labels run (`Invert LUTs` and `Run...`), one re-files back to the leader
+    # (`Interactive Interpreter...`), and the five that remain are the four the paragraph
+    # above predicted minus the one that paid. The margin goes 12/8 to 13/5, back outside a
+    # factor of two for the first time since #554 — and this time the leader rose and the
+    # runner-up fell on the same commit, which the two entries above each did alone.
+    assert ranked["ij.macro.Interpreter"] == 5
 
 
 def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
@@ -948,6 +977,9 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     assert "Edit..." not in live
     assert "Startup Macros..." in live
     assert "Interactive Interpreter..." in live
+    # And it is back under this class's own name since
+    # [#586](https://github.com/aseeber/PyFiji/issues/586) — §6 has the account.
+    assert KLASS in live["Interactive Interpreter..."]
     # **126 when this ticket landed and 119 since
     # [#494](https://github.com/aseeber/PyFiji/issues/494) and
     # [#499](https://github.com/aseeber/PyFiji/issues/499)**, which freed six `File ▸ Save As`
@@ -1280,7 +1312,19 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # the two of them wanted work four orders of magnitude apart — `Plot.getSize`, five
     # lines, against `setStyle`'s `"connected"` word selecting `drawShape` and `fillShape`.
     # A queue ranked by labels cannot show that and neither can a vocabulary keyed by class.
-    assert len(live) == 43
+    # **43 -> 41 with [#586](https://github.com/aseeber/PyFiji/issues/586)**: **two** labels
+    # ran off one mechanism and no name retired, so the vocabulary is flat at 23 for a
+    # second consecutive landing and this is the queue's first fall of two since #562.
+    #
+    # Which is a **fourth** failure mode of a queue entry and the mirror of the one above.
+    # There one name held two labels whose bills were four orders of magnitude apart; here
+    # one name held two labels whose bills were the *same* — `Invert LUTs` and `Run...` both
+    # stop at `Macro_Runner.runMacro` — and nothing in the queue could say so either. A
+    # ranking by labels cannot tell a name whose rows want different work from one whose
+    # rows want the same, and the two cases pay out in opposite directions: the first
+    # landing frees one row where a reader expected two, the second frees two where the
+    # ticket budgeted for one.
+    assert len(live) == 41
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1859,7 +1903,21 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Four landings, four different numbers, and the only thing common to them is how many
     # `raise` statements somebody typed. The row this one freed is graded by 671 reference
     # cells and the pin saw one of them.
-    assert port_barrier.REFUSING_DEFS == 310
+    # **310 -> 317 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, the largest
+    # rise this pin has had on a landing that made rows run, and the first where it rises
+    # while `WHOLE_BODY_REFUSALS` **falls**. Seven `def`s gained a `raise` and every one of
+    # them is a transcription with a refusal on a branch — `Functions.get_lut` and
+    # `set_lut`'s composite arms, `is_`'s caps-lock arm, `do_stack`'s twenty-four absent
+    # members, `get_array`'s `Table` arm, `do_property`'s `setList` and
+    # `Macro_Runner.run_macro_file`'s three script suffixes — while `Macro_Runner.run`
+    # stopped being a bare `raise` and left the narrow pin.
+    #
+    # So the five entries above are completed: this pair has now moved together up, together
+    # down, one-while-the-other-is-flat in both directions, and now **apart**. What the
+    # fourth says is the same thing the other three do from a new angle — `REFUSING_DEFS`
+    # counts raises and this one counts doors, and a built-in library is all raises and no
+    # doors.
+    assert port_barrier.REFUSING_DEFS == 317
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2022,7 +2080,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # designed for — one door paid, one site gone — and it is also the landing where they
     # say least: the row behind that door is graded by 671 reference cells, and the two
     # numbers between them saw one `def`.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 83
+    # **83 -> 82 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, one door paid
+    # again — `Macro_Runner.run`, whose whole body was the row's one sentence and is now a
+    # four-arm transcription — and the entry worth keeping is what the *other* pin did on
+    # the same commit: it rose by seven. That is the pair's fourth case and the only one in
+    # which they disagree about the direction of a landing, which is what the paragraph
+    # beside `REFUSING_DEFS` is about. A door is paid and a library's worth of branches
+    # arrives; the narrow pin reads a step forward and the wide one reads seven steps back,
+    # and both are true of the same seven hundred lines.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 82
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2288,7 +2354,10 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # it left prose with no subject this sweep can resolve. Two landings, two corrections in
     # untouched files, opposite signs: the corpus measures how the prose is written and
     # nothing else.
-    assert silent_arms.ROW_EXPOSURE == 197
+    # **197 -> 199 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, the
+    # first move of two: that landing freed two rows, and the pin counts rows and not
+    # tickets. The four single-row landings before it could not separate the two.
+    assert silent_arms.ROW_EXPOSURE == 199
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

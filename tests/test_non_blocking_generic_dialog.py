@@ -239,7 +239,18 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     # rows, one is a text area that reports a keystroke and one is `Run...`. A count of
     # labels per mechanism cannot distinguish nine rows waiting on one absent thing from
     # eight waiting on nine different members of a present one.
-    assert counts["ij.macro.Interpreter"] == 8
+    # **8 -> 5 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, which is the
+    # caveat above paid rather than restated: two of the eight ran (`Invert LUTs` and
+    # `Run...`, both stopping at `Macro_Runner.runMacro`) and the text-area one re-filed
+    # onto `a non-image top-level window`, because its own sentence had always said the
+    # obstacle was not the language. So the eight really were not one mechanism, and the
+    # three that left went three different ways on one commit — which is the sharpest
+    # evidence this line can carry that a count of labels per mechanism is not a count of
+    # anything one ticket can pay.
+    #
+    # The two batch rows this test is about are among the five that stay, and their
+    # sentence now names `Interpreter.runBatchMacro` rather than *the macro engine*.
+    assert counts["ij.macro.Interpreter"] == 5
     assert "GenericDialog.addTextAreas" not in counts, "retired by being built at #562"
     assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"
