@@ -2607,7 +2607,29 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # that entry records has nothing to hide behind. Worth saying because it is the
             # *absence* of a known defect rather than a new property: one Java method, one
             # Python `def`, and the join is exact for once.
-            "Stack" + "Plotter.run",
+            #
+            # **~~`Stack` + `Plotter.run`~~ LEFT with
+            # [#579](https://github.com/aseeber/PyFiji/issues/579)**, which built
+            # `Plot.getSize` and deleted the sentence — the ordinary departure, *a residue
+            # entry is a debt a row carries, and a row that runs carries none*, a fourth
+            # time after `GenericDialog.show_dialog`, `ResultsTable` and `Grid.drawGrid`.
+            #
+            # **What it takes with it is the entry above's one piece of good news.** That
+            # note was written to record a join that was *exact for once* — one Java
+            # method, one Python `def`, no overload to hide behind — and the exactness
+            # outlived nothing, because the sentence it was exact about is gone. A residue
+            # entry cannot record a property of the join independently of the ruling that
+            # produced it, which is the same lesson this set's docstring draws from the
+            # other direction: the set measures how the port's rulings are **phrased**.
+            #
+            # The landing nearly replaced it with `Z` + `AxisProfiler`, from a corrected
+            # sentence in `ij1/z_axis_profiler.py` that said *"the DOTTED_LINE door, which
+            # nothing in ZAxisProfiler calls"*. That bare class name was incidental prose
+            # inside a clause about a method ij1 never reaches, not a claim about a missing
+            # class, and it was reworded to *"which this row never calls"* rather than
+            # admitted. Worth recording because it is the cheapest way into this set there
+            # is: a refusal sentence that **denies** something about a class it names joins
+            # exactly as readily as one that owes it.
             # **#445's two, and they are both from one sentence — the first time a single
             # refusal has put two names in here.** `Stack` + `Labeler.dialogItemChanged` is
             # the ordinary half: the sentence's whole argument is about *which statement* of

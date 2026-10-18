@@ -1267,7 +1267,20 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # it, with `ij.VirtualStack` standing behind it in the module docstring where no queue
     # can read it. So this ledger now has both failure modes of a one-label entry on
     # consecutive landings, and the count is identical for each.
-    assert len(live) == 44
+    # **44 -> 43 with [#579](https://github.com/aseeber/PyFiji/issues/579)**: one label ran
+    # and **no name retired**, so the vocabulary is flat at 23 and the run of three
+    # consecutive one-and-ones ends. `ij.gui.Plot` gated `Plot XY Profile` and
+    # `Plot Z-axis Profile`; the first runs and the second is still behind the name, so the
+    # entry survives a landing that built five more lines of a class it had already built
+    # 1,565 of.
+    #
+    # Which is the third failure mode of a queue entry, after the two the entry above
+    # separates. Those are both about how *accurately* a one-label name describes its row.
+    # This one is about **size**: `ij.gui.Plot` was an accurate name for both its labels and
+    # the two of them wanted work four orders of magnitude apart — `Plot.getSize`, five
+    # lines, against `setStyle`'s `"connected"` word selecting `drawShape` and `fillShape`.
+    # A queue ranked by labels cannot show that and neither can a vocabulary keyed by class.
+    assert len(live) == 43
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1835,7 +1848,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # transcribed eighty lines of a class shows here as a **single site**, and
     # `WHOLE_BODY_REFUSALS` holds at 85 exactly because the refusal that left and the one
     # that arrived are both whole-body.
-    assert port_barrier.REFUSING_DEFS == 311
+    # **311 -> 310 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one def and
+    # no cancellation at all: `stack_plotter._refuse`, a whole-body raiser that was the
+    # row's door, deleted. `WHOLE_BODY_REFUSALS` falls with it, 84 -> 83.
+    #
+    # It is the smallest move this pin has had on a landing that made a row run, and the
+    # cleanest statement of what the three entries above are circling. #570 paid a mechanism
+    # and this pin **rose by three**; #578 named 384 absences and it rose by three; #580 paid
+    # one and it fell by one over a four-way cancellation; here it falls by one over nothing.
+    # Four landings, four different numbers, and the only thing common to them is how many
+    # `raise` statements somebody typed. The row this one freed is graded by 671 reference
+    # cells and the pin saw one of them.
+    assert port_barrier.REFUSING_DEFS == 310
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -1986,7 +2010,19 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # helper is invisible to the first and worth exactly one to the second* -- the pair now
     # has both of its degenerate cases on the record: a landing these pins over-count and a
     # landing they under-count to zero.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 84
+    #
+    # **84 -> 83 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, and the two
+    # pins move **together** for the first time in four landings: `stack_plotter._refuse` is
+    # one whole-body raiser, it was the row's door, and deleting it costs each pin exactly
+    # one. No cancellation, no split between whole-body and branch, nothing routed through a
+    # helper.
+    #
+    # So the pair's third case is the trivial one, and it is worth recording precisely
+    # because the two entries above are both degenerate. This is the shape these pins were
+    # designed for — one door paid, one site gone — and it is also the landing where they
+    # say least: the row behind that door is graded by 671 reference cells, and the two
+    # numbers between them saw one `def`.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 83
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2237,7 +2273,22 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # 547 over 174 -> 175 files, and the fifth entry is in `ij1/stack_reducer.py` -- a file
     # this landing changed no behaviour in and opened only to correct a reason that had
     # stopped being true.
-    assert silent_arms.ROW_EXPOSURE == 196
+    # **196 -> 197 with [#579](https://github.com/aseeber/PyFiji/issues/579)**, one row and
+    # a *seventh* consecutive rise of one — a **fourth** in a row where the arriving row is
+    # the row the landing made run, so the rule the entry above states holds through four.
+    # `stack_plotter.MENU_GAPS` is gone and the module still spells the marker, because
+    # `StackPlotter:24` tests the selection for *not null* and `ProfilePlot`'s three line
+    # arms are absent.
+    #
+    # **And the corpus FALLS for the first time, 547 -> 546 over 175 files**, which is the
+    # entry directly above answered in the other direction one landing later. There a
+    # correction in a file the landing changed no behaviour in *added* an entry; here one
+    # **removes** one — `ij1/window_organizer.py` goes 5 -> 4, because its unfrozen-plot
+    # bullet said *"PyFiji has no `ij.gui.PlotWindow`"* (false since #570) and re-pointing
+    # it left prose with no subject this sweep can resolve. Two landings, two corrections in
+    # untouched files, opposite signs: the corpus measures how the prose is written and
+    # nothing else.
+    assert silent_arms.ROW_EXPOSURE == 197
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

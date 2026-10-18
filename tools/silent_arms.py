@@ -1953,7 +1953,43 @@ POPULATION_FLOOR = 412
 #: `test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source` requires and which
 #: a first draft of this paragraph broke — the ledger entry that narrates a corpus growing
 #: is exactly where that is easiest to do.)
-ROW_EXPOSURE = 196
+#:
+#: **196 -> 197 with [#579](https://github.com/aseeber/PyFiji/issues/579), a FOURTH
+#: consecutive landing where the arriving row is the row the landing made run** — and the
+#: first of the four where the **corpus falls**: 547 -> 546 over 175 files, with
+#: `ij1/stack_plotter.py` rewriting its own block rather than growing it and
+#: `ij1/window_organizer.py` going 5 -> 4.
+#:
+#: That one departure is the entry, because it is a file this landing had no reason to open
+#: and the sweep could not have pointed at it. `window_organizer`'s unfrozen-plot bullet
+#: said *"PyFiji has no `ij.gui.PlotWindow`"*, which #570 falsified by building one, and it
+#: said the guard was unreachable, which is still true — for a reason about `get_window:131`
+#: answering `imp.win` rather than about the plot vocabulary. Re-pointing it turned one
+#: block into prose that no longer spells a subject this sweep can resolve, so the count
+#: falls by one on a **correction**. #581's entry recorded the opposite case in the same
+#: breath (*re-pointing a stale reason costs one where deleting the sentence would have
+#: saved one*); between them the two say what the number cannot: a moving corpus is prose
+#: being rewritten, in either direction, and says nothing about how much is absent.
+#:
+#: `stack_plotter.MENU_GAPS` is gone — `Plot XY Profile` moved to `MENU_ROWS` — and the
+#: module goes on naming absences, because `:24` tests the selection for *not null* and
+#: `ProfilePlot`'s three line arms are still missing. So a row that completes for a
+#: rectangle is exposed here on account of a selection it would refuse, which is the
+#: sharpest form this count's own framing has taken: what the module names is **really**
+#: missing, the row **runs**, and the two are compatible because they are about different
+#: inputs.
+#:
+#: (Worded around this sweep's own inline marker, as the paragraph two entries up had to
+#: be. #581's entry recorded that trap for the *block* marker and this one walked into it
+#: with the *inline* one on the very next landing — because the natural way to write
+#: *"the thing the docstring names is real"* is to use the sweep's own two words for it.
+#: Run `pytest tests/test_silent_arms.py` after writing an entry here, not just `--check`.)
+#:
+#: Four in a row settles what #581's entry proposed as the rule. The default outcome of a
+#: successful landing is +1 here, and the mechanism is now visible in both halves: the
+#: numerator rises because the module leaves `MECHANISM_GAPS`, and the denominator (the
+#: corpus) does whatever the prose does, which this time is nothing.
+ROW_EXPOSURE = 197
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -1,6 +1,7 @@
-# The row has three exits, PyFiji answers two of them in full, and the third stops one statement after it has moved the user's image
+# ~~The row has three exits, PyFiji answers two of them in full, and the third stops one statement after it has moved the user's image~~ — it answers all three, and the mechanism it had named for three tickets was five lines of Java
 
-[#389](https://github.com/aseeber/PyFiji/issues/389). `Image ▸ Stacks ▸ Tools  ▸ Plot XY
+[#389](https://github.com/aseeber/PyFiji/issues/389) and
+[#579](https://github.com/aseeber/PyFiji/issues/579). `Image ▸ Stacks ▸ Tools  ▸ Plot XY
 Profile`, `ij.plugin.StackPlotter` — 93 lines, one method, four `private int`s and no static
 of its own.
 
@@ -11,22 +12,41 @@ built by `tools/stack_plotter_reference.js` under `jjs` with no Fiji running and
 `tools/stack_plotter_survey.py --compare`; `docs/wayfinder/stack-plotter-env.tsv` is the
 eleven env cells that say the run measured ij1 and not this desktop.
 `docs/wayfinder/command-effects.tsv:203` is the same row driven by a **running** Fiji on ADR
-0014's two specimens, recorded long before this ticket, and §5 joins to it.
-`tests/test_stack_plotter.py` is 23 tests.
+0014's two specimens, recorded long before this ticket, and §5 and §10 join to it.
+`tests/test_stack_plotter.py` is 28 tests.
 
-The row is a **`NeedsMechanism`** row on `ij.gui.ProfilePlot` — ~~the **fifth** label on that
-mechanism, over **five** sentences, and the **third** class to name it after `gel_analyzer`
-([#290](https://github.com/aseeber/PyFiji/issues/290), three labels) and `profiler`
-([#325](https://github.com/aseeber/PyFiji/issues/325), one)~~ — **the second label, over two
-sentences, and the second class, since
-[#509](https://github.com/aseeber/PyFiji/issues/509)**: `gel_analyzer` contributes none.
-Its three were filed on this name by #290 and reach no `ProfilePlot`, because
-`GelAnalyzer.java:124-127` returns on the no-first-lane guard above every arm that constructs
-one, so they ran the day `IJ.showMessage`'s headless arm was built and left this mechanism
-without it being paid. Both figures are read off `executer.COMMANDS` by
-`tests/test_stack_plotter.py`, never off this sentence — **which is the only reason the
-departure was caught**, since nothing here or in #290's filing would have shown it. It costs
-`MECHANISM_NAMES` nothing: no entry added, no sentence borrowed.
+~~The row is a **`NeedsMechanism`** row on `ij.gui.ProfilePlot`~~ — the row **runs**, and the
+history of the name it ran under is §10.
+
+## The price of a queued row is only known on the ticket that pays it
+
+This row's refusal named three different things in three tickets:
+
+| ticket | the name | its size |
+| --- | --- | --- |
+| [#290](https://github.com/aseeber/PyFiji/issues/290) | `ij.gui.ProfilePlot` | the class, 337 lines |
+| [#570](https://github.com/aseeber/PyFiji/issues/570) | `ij.gui.Plot` | the class, 4,440 lines |
+| [#579](https://github.com/aseeber/PyFiji/issues/579) | `Plot.getSize` | **five lines, four statements** |
+
+The third is what the row actually wanted, plus `Plot.getProcessor`, which #570 had already
+built. Everything else `:71-91` asks for — `ImageStack`, `ImagePlus(String, ImageStack)`,
+`show`, `setSlice`, `setPosition`, `ProfilePlot`'s two statics — was already in the tree.
+
+A `MECHANISM_NAMES` entry records **which** class a row waits on. It has no field for **how
+much**, and nothing in `command_survey`, `mechanism_reach` or `claim_audit` can supply one, so
+the price of every row in the queue is an estimate a reader forms from the class's own size —
+which is the only number the sentence gives them. The two ways that goes wrong are opposite
+and both are now on the record: #578 found a sentence naming the whole of
+`ij.macro.Interpreter` where the row wanted about half of 11,587 lines; this one found a
+sentence naming 4,440 lines where the row wanted five.
+
+**#579's own body made the error twice.** It priced this label at *"`Plot.getSize`
+(`:457-468`), the plot's size including margins"* — right about the method, wrong about the
+span by seven lines of `setFrameSize`'s javadoc — and it priced `Plot Z-axis Profile` as
+*"probably the cheapest landing row"*, which is the ordering backwards:
+`ZAxisProfiler.java:108`'s single `setStyle(0, "black, gray, 1, connected")` turns the
+constructor's curve into `CONNECTED_CIRCLES` and so selects `drawShape` and `fillShape` —
+about 230 statements this port has none of — where this row's single `getSize()` selects four.
 
 ---
 
@@ -75,7 +95,7 @@ because a narrowing that is missing cannot be measured by its absence.
 
 ---
 
-## 2. The refusal is the second statement of the loop and the first one wrote to the image
+## 2. ~~The refusal is the second statement of the loop and the first one wrote to the image~~ — the divergence closed by the row finishing
 
 ```java
 for (int i=0; i<length; i++) {
@@ -91,35 +111,39 @@ for (int i=0; i<length; i++) {
 
 `:58-63` then `:65`, in that order. ij1 restores the entry position at `:87-88` — **below**
 `output.show()`, with no `try` and no `finally` anywhere in the method — so *every* exit
-between `:58` and `:87` leaves the image on the last position the loop set. PyFiji's exit is
-`:65` on the **first** iteration.
+between `:58` and `:87` leaves the image on the last position the loop set. ~~PyFiji's exit is
+`:65` on the **first** iteration.~~
 
-Measured, on four specimens:
+What #389 measured, and what #579 measures on the same four specimens:
 
-| specimen | entry `(c,z,t)` | ij1 leaves | PyFiji leaves |
-| --- | --- | --- | --- |
-| `st8` (1×17×1) | `1,1,1` | `1,1,1` | `1,1,1` |
-| `mid` (1×6×1) | `1,4,1` | `1,4,1` | `1,1,1` |
-| `cz` (3×4×1) | `2,3,1` | `2,3,1` | `2,1,1` |
-| `deep` (1×9×2) | `1,7,2` | `1,7,2` | `1,7,1` |
+| specimen | entry `(c,z,t)` | ij1 leaves | PyFiji at #389 | PyFiji at #579 |
+| --- | --- | --- | --- | --- |
+| `st8` (1×17×1) | `1,1,1` | `1,1,1` | `1,1,1` | `1,1,1` |
+| `mid` (1×6×1) | `1,4,1` | `1,4,1` | `1,1,1` | `1,4,1` |
+| `cz` (3×4×1) | `2,3,1` | `2,3,1` | `2,1,1` | `2,3,1` |
+| `deep` (1×9×2) | `1,7,2` | `1,7,2` | `1,7,1` | `1,7,2` |
 
-The ij1 column is the reference's `run`/`imp.position` cell on all eight `run` specimens; the
-PyFiji column is
-`tests/test_stack_plotter.py::test_a_pyfiji_click_leaves_the_image_where_the_first_iteration_put_it`.
-Two tables, one claim.
+The ij1 column is the reference's `run`/`imp.position` cell on all eight `run` specimens — a
+group that was **gated** when the middle column was written down — and the last column is
+`tests/test_stack_plotter.py::test_the_divergence_closed_by_the_row_finishing_and_not_by_a_decision`.
 
-`st8` is the row that makes the shape clear rather than the size: its entry position **is**
-`i=0`'s position, so a click there moves nothing at all. The divergence is a property of
-*where the row stops*, not of the fact that it stops — which is `circular-roi-maker-rows.md`
-§2's finding arriving from the other direction. There, PyFiji's refusal left exactly what a
-completed ij1 row left; here it leaves what a *half-finished* one would.
+**Nothing in this method changed.** `:87-88` is unchanged, the loop still has no unwind, and
+`circular-roi-maker-rows.md` §2's reading still holds: the divergence was a property of
+*where the port stopped*, not of ij1. It closed because the port now reaches `:87`, which is
+the only way this port can retire a divergence without taking a decision — and it is the
+first one it has retired that way.
 
-### Nothing PyFiji could do about it would be a transcription
+`st8` is still the row that makes the shape clear rather than the size: its entry position
+**is** `i=0`'s position, so it was green under the old reading and under this one, and it is
+the control that says the other three moved for a reason.
+
+### Nothing PyFiji could have done about it would have been a transcription
 
 The loop has no unwind to transcribe. A port that saved the position and restored it in a
-`finally` would be building a method ij1 has not got, and would then disagree with ij1 on
-every arm where ij1 itself fails between `:58` and `:87` — which `ProfilePlot`'s own
-`IJ.error` arms can do.
+`finally` would have been building a method ij1 has not got, and would then disagree with ij1
+on every arm where ij1 itself fails between `:58` and `:87` — which `ProfilePlot`'s own
+`IJ.error` arms can do, and which `:24` still lets a line selection reach. That reading is
+why the fix was *waiting*, and waiting is what worked.
 
 ---
 
@@ -294,10 +318,14 @@ that row's. Re-taking it needs the `desktop` lock. What is here is the image ins
 is the join that says the image is the same one.
 
 **`ProfilePlot`'s line arm.** `:24` admits any selection and `ProfilePlot` narrows it; every
-specimen here carries a rectangle, so the line-profile path is measured nowhere. It is the
+specimen here carries a rectangle, so the line-profile path is measured nowhere. ~~It is the
 mechanism's own path and the mechanism's ticket is where it belongs —
 `profile_plot.py`'s header has been saying since #290 that `ProfilePlot.<init>` and
-`getProfile` are `mechanism_reach.SITES`' two nodes for this name.
+`getProfile` are `mechanism_reach.SITES`' two nodes for this name.~~ `ij.gui.ProfilePlot` left
+the vocabulary at #570 with its three line arms unbuilt, so the arm is now
+`profile_plot.NOT_TRANSCRIBED["line"]` and nothing queues behind it: a refusal with no row,
+which is the one shape no oracle here watches (#572's entry in `stack_writer`). It became
+reachable *inside a completed row* with #579.
 
 **`:66`'s `if (pPlot[i] == null) return;`.** Dead on every path — `new` cannot return null in
 Java — so it is **named** in `ij1/stack_plotter.py`'s *NOT TRANSCRIBED* section rather than
@@ -314,7 +342,8 @@ the line it names, so the two cannot drift.
 .venv/Scripts/python.exe tools/stack_plotter_survey.py --compare
 ```
 
-**671 cells over 46 cases: 321 compared, 321 agree, 0 disagree, 350 gated.**
+~~**671 cells over 46 cases: 321 compared, 321 agree, 0 disagree, 350 gated.**~~
+**671 cells over 46 cases: 671 compared, 671 agree, 0 disagree, 0 gated.**
 
 | group | cells | gated | what it is |
 | --- | --- | --- | --- |
@@ -323,13 +352,28 @@ the line it names, so the two cannot drift.
 | `extent` | 80 | – | `run:24-50`, restated and graded |
 | `guard` | 24 | – | the two `IJ.error` exits, driven through `run("")` |
 | `walk` | 91 | – | every `setPosition` the loop makes, index by index |
-| `ylimits` | 156 | **156** | the accumulator and each frame's profile |
-| `run` | 194 | **194** | the whole row under batch mode, output pixels included |
+| `ylimits` | 156 | ~~156~~ – | the accumulator and each frame's profile |
+| `run` | 194 | ~~194~~ – | the whole row under batch mode, output pixels included |
 
-`GATED` is keyed by **group** and holds two entries, not a per-field table like
-`grid_survey`'s. That is the shape the refusal has: `:65` is one statement, everything above it
-is reachable and everything below it is not, and the two groups below it are below it
-*entirely*. Twelve copies of one sentence would say less.
+`GATED` was keyed by **group** and held two entries, not a per-field table like
+`grid_survey`'s. That was the shape the refusal had: `:65` is one statement, everything above
+it is reachable and everything below it is not, and the two groups below it were below it
+*entirely*. **That shape is also why the table emptied in one move** — one statement landed
+and both groups left together, where twelve per-field gates would have been retired one at a
+time with nothing saying they were one absence.
+
+### The 350 were a prediction, not a fit
+
+#389 measured `run` and `ylimits` because the drive that produced the five graded groups
+produced them anyway, and it recorded them *"for whoever pays the mechanism"*. Three tickets
+later nothing in `ij1/stack_plotter.py` or `ij1/plot.py` had been written against them, and
+all 350 came out right on the **first** comparison — 194 of them per-slice MD5s of the plot
+pixels. The habit of recording what you cannot yet check is what turned a landing into a
+test of a prediction.
+
+The mapping is kept rather than deleted, which is `profiler.MENU_GAPS`' shape one tool over:
+`compare` still prints *"0 gated"*, and a later arm of this row that cannot be driven lands
+in the table rather than in a comment.
 
 **No `--check`**, which is `circular_roi_maker_survey`'s and `grid_survey`'s shape: `--measure`
 and `--compare` are the two doors and `tests/test_stack_plotter.py` is the ratchet.
@@ -349,16 +393,58 @@ and this one — and `docs/wayfinder/stacks-tools-rows.md` is the submenu's own 
 headless arm: every arm of `StackInserter.run` that does not insert ends in a notice, and a
 notice is one line on stdout.
 
-What turns this row green is `ij.gui.ProfilePlot`, and paying it reaches **one** other label:
-`Analyze ▸ Plot Profile`. ~~*and `Analyze ▸ Gels`' `Plot Lanes`, `Re-plot Lanes` and `Label
+~~What turns this row green is `ij.gui.ProfilePlot`~~ — `Analyze ▸ Plot Profile` ran at #570
+and this row runs now. ~~*and `Analyze ▸ Gels`' `Plot Lanes`, `Re-plot Lanes` and `Label
 Peaks` … `Label Peaks`' own sentence says it wants the mechanism and then a mouse*~~ — #509
 found that none of the three was ever behind this class. `GelAnalyzer.java:124-127` returns on
 the no-first-lane guard above every arm that constructs a `ProfilePlot`, so all three end in
 the same notice `Insert...` does and the plotter arms sit below a `return` no row of the 422
 gets past. They were filed here by #290 and they left without this mechanism being paid, which
 is the only way a queue entry has ever shrunk from underneath. `tests/test_stack_plotter.py`
-derives the pair that is left rather than naming it, and is where this paragraph's count
+derives the set that is left rather than naming it, and is where this paragraph's count
 should be read off.
 
-Nothing of `ij.plugin.StackPlotter` itself is owed — every statement above `:54` is
-transcribed, and the reference has the rest waiting.
+Nothing of `ij.plugin.StackPlotter` itself is owed — every statement of `run` is transcribed
+and every cell of the reference is compared.
+
+**What is still absent is one input away, and ij1 has a hole beside it.** `:24` admits any
+selection. A *line*, *polyline* or *freehand* one passes `ProfilePlot.java:56` and reaches
+`:72-79`'s dispatch, where `profile_plot.NOT_TRANSCRIBED["line"]` raises by name — inside a
+row that otherwise completes. A *point* or a *polygon* is turned away at `:56` by an
+`IJ.error` and a bare `return`, so `profile` stays null, `getPlot:118-119` answers `null`
+and `StackPlotter:78`'s `plot.getSize()` throws a `NullPointerException` **in ij1**; PyFiji
+raises an `AttributeError` at the same statement.
+
+Both committed specimens carry a rectangle, so no cell measures either. The first is why
+`tests/test_stack_plotter.py`'s `drive()` keeps its `except` clause, and why `silent_arms`
+counts this module as exposed on the same commit that made its row run.
+
+---
+
+## 10. The three names this row refused under, and what each of them cost
+
+| ticket | filed on | why it moved |
+| --- | --- | --- |
+| [#290](https://github.com/aseeber/PyFiji/issues/290) | `ij.gui.ProfilePlot` | the row stopped at `:65`'s constructor, inside the loop |
+| [#570](https://github.com/aseeber/PyFiji/issues/570) | `ij.gui.Plot` | the constructor landed, the loop ran whole, the wall moved to `:77` |
+| [#579](https://github.com/aseeber/PyFiji/issues/579) | — | `Plot.getSize` built; the row runs |
+
+`ij.gui.Plot` **keeps** its `MECHANISM_NAMES` entry, which no landing that built 1,565 lines
+of a class in this vocabulary has managed: `Plot Z-axis Profile` is still behind it. So the
+queue goes 44 labels to 43 with the vocabulary flat at 23, and
+`mechanism_reach.SITES["ij.gui.Plot"]` re-seeds from `<init>` to `setStyle` — the table's last
+`<init>`, superseded rather than retired.
+
+**That re-seeding is a finding about `mechanism_reach` and not about this row.** Its `SITES`
+comment justified the `<init>` seed with *"PyFiji has two constants of it and nothing else, so
+the class is the absence"*, and #570 built the class — including that constructor. The
+justification expired two tickets before anything moved, and nothing could say so:
+`claim_audit` resolves *sentences*, and a `SITES` value is a tuple. The digest moves `1 1`,
+one row rewritten, `name` 12/410 → 13/409.
+
+**And the refusal's own line range was wrong in a way no oracle reads.** It said
+`getSize:457-468`; the method is `:457-461` and `:462-470` is `setFrameSize`'s javadoc.
+`range_citations`' `METHOD` clause wants a *dotted* name immediately beside the span, and
+`getSize:` is bare, so this citation sat for three tickets among the 7,932 that *"carry no
+claim any clause can read"*. A range with no anchor class beside it is invisible to the one
+instrument this tree has for ranges.
