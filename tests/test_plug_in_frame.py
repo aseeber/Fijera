@@ -593,7 +593,15 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # rather than shrinking one. #406's rule is satisfied for the ninth time: the sentence
     # named `ij.plugin.frame.PlugInDialog` and `ui/plug_in_dialog.PlugInDialog` is what the
     # landing used. The entry is now six classes rather than seven.
-    assert per_name[MECHANISM] == 12
+    # **12 -> 13 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, and it is this
+    # ledger's **first rise**. Nine falls, each one a sentence satisfied by a window class
+    # landing; this is a label **returning** — `Interactive Interpreter...` left for
+    # `ij.macro.Interpreter` at #495, when `ij.plugin.frame.Editor` was built, and came back
+    # when the interpreter was. A label whose refusal names two mechanisms sits under
+    # whichever is still absent, so the two classes have taken turns and #406's rule is
+    # untouched: the entry is still six window classes, because what returned is one of
+    # `Editor`'s and that class was never off the list.
+    assert per_name[MECHANISM] == 13
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -655,6 +663,14 @@ WINDOW_CLASSES = (
     # An entry removed rather than written as `0`, because the assertion below derives this
     # dict from the live sentences and a `0` would be a key nothing produces.
     #
+    # **0 -> 1 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, and the entry is
+    # back for the only reason an emptied group can come back: a label **returned** to the
+    # class. `Interactive Interpreter...` left this group at #495 by re-filing onto
+    # `ij.macro.Interpreter`, which was absent and is not any more, so its sentence names
+    # the window again. Two classes taking turns under one label, and the paragraph above
+    # about a removed entry is now the paragraph that explains why this one reads `1`
+    # rather than `0 -> 1 -> 0`: the table says what the live sentences say today.
+    ("ij.plugin.frame." + "Editor", 1),
     # **6 -> 5 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the first fall
     # this group has had since #406 built the class it is named for — and the one member it
     # loses is the one #406 singled out as unlike the rest. `ROI Manager...`'s sentence
@@ -888,8 +904,16 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     assert not ({"JavaScript", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
                  "Text Window...", "Edit..."} & set(still))
     assert "Startup Macros..." in still
-    assert "Interactive Interpreter..." not in still, (
-        "re-filed onto ij.macro.Interpreter, out of this entry rather than inside it")
+    # ~~`assert "Interactive Interpreter..." not in still`~~ — **true from #495 to
+    # [#586](https://github.com/aseeber/PyFiji/issues/586) and false now.** That label's
+    # sentence names *two* mechanisms, this entry's and the language's, so it sits under
+    # whichever is absent; #495 built the window and it left, #586 built the language and
+    # it came back. The assertion is kept with the sign flipped rather than deleted,
+    # because what it pins is still the thing worth pinning — which of the two this label
+    # is filed under, and that it moved for a reason rather than by a tie-break.
+    assert "Interactive Interpreter..." in still, (
+        "back on this entry since #586 built ij.macro.Interpreter -- its sentence names "
+        "ij.plugin.frame.Editor's window and had always said the obstacle was that")
     # 27 -> 28 with #338, a fifth `ij.text.TextWindow` -- and the six `PlugInFrame` labels
     # this test is about are unmoved, which is the claim: an entry that grows by a window
     # class it already holds frees nothing and blocks nothing here.
@@ -935,7 +959,11 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # untouched by the largest fall this entry has had. What that says about the six is the
     # strongest form of the claim yet — the queue's largest entry can lose a fifth of itself
     # on one commit without the built frame's group moving at all.
-    assert len(still) == 12
+    # 12 -> 13 with #586, the entry's first rise — `Interactive Interpreter...` returning
+    # from `ij.macro.Interpreter`, as the assertion below says. None of the six this test is
+    # about moves, and the sibling group does not either: a label coming back to an entry
+    # through a window class that was already on the list adds a row and no class.
+    assert len(still) == 13
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
@@ -1014,7 +1042,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # visible: a table keyed on classes that ever appeared would still carry a sixth row at
     # zero and the sum would be right either way, so the removal is readable only because
     # the right-hand side is derived from the surviving sentences.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 12
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 13
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 3, (
         "the frame this ticket built answered six of the entry until #537, #535 and #547 "
         "built three of their contents -- #406's body said most")

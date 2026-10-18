@@ -918,7 +918,17 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # out of one class are therefore the whole of the shape #554's paragraph described, and
     # they came 3 + 1 rather than 4 — a class-sized group emptying over two landings, which
     # `docs/wayfinder/non-image-windows.md` §1's prediction has no column for either.
-    assert by_mechanism["a non-image top-level window"] == 12
+    # **12 -> 13 with [#586](https://github.com/aseeber/PyFiji/issues/586), THE ENTRY'S
+    # FIRST RISE.** Nine falls are recorded above and every one of them is a window class
+    # landing; this is the only motion in the other direction, and it is not a new label at
+    # all. `Interactive Interpreter...`'s sentence names **two** mechanisms — this entry's
+    # window and the macro engine — so it sits under whichever is still absent: #495 built
+    # `ij.plugin.frame.Editor` and it left this entry, #586 built `ij.macro.Interpreter`
+    # and it came back. The two names have taken turns under one label, which is a thing
+    # every paragraph above assumes cannot happen, because each of them reads a fall as a
+    # *payment*. A rise here is neither a regression nor a new row: it is the queue saying
+    # that the last obstacle in front of a label changed identity.
+    assert by_mechanism["a non-image top-level window"] == 13
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -958,7 +968,16 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # `ij.macro.Interpreter`'s core and moved `Process > Math > Macro...` off it. The
     # runner-up is still that name and the margin widened from three to four, on a landing
     # that touched neither side of this comparison's subject.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 8)
+    # **(12, 8) -> (13, 5) with [#586](https://github.com/aseeber/PyFiji/issues/586), BOTH
+    # SIDES MOVING ON ONE COMMIT AND IN OPPOSITE DIRECTIONS** — the first time either has
+    # happened here, and they are the **same** three labels. `Invert LUTs` and `Run...`
+    # leave the runner-up because they ran; `Interactive Interpreter...` leaves it for first
+    # place because its other mechanism is the one still missing. So a transfer between the
+    # two entries and two payments look identical in this pair of numbers, and the margin
+    # going from four to eight is *mostly* the payment and *partly* the transfer. The
+    # recorded-figure ruling above is what makes that legible: a bound would have read this
+    # as the claim getting safer.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (13, 5)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

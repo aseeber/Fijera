@@ -152,6 +152,15 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     Asserted by the entry's survival rather than by a count, which is what the deleted
     `test_the_surviving_row_waits_on_a_name_the_vocabulary_already_had` was doing from the
     other side.
+
+    **And the count below rose for the first time with
+    [#586](https://github.com/aseeber/PyFiji/issues/586)**, which is the strongest evidence
+    this docstring's own claim could have asked for. The subject here is *the entry stays
+    and this submenu stops contributing to it*; a rise driven by a label from a different
+    submenu entirely — `Interactive Interpreter...`, re-filing back onto this name when
+    `ij.macro.Interpreter` was built — leaves both halves of that claim untouched and moves
+    the number. A count that only ever falls cannot tell a reader which of the two it was
+    measuring.
     """
     names = {name for name, _ in cs.MECHANISM_NAMES}
     assert "a non-image top-level window" in names
@@ -159,13 +168,20 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     assert "Text..." not in live and "Image Sequence... " not in live
     still = [label for label, sentence in live.items()
              if cs.mechanism_named(sentence) == "a non-image top-level window"]
-    assert len(still) == 12, (
-        "the entry keeps its name because twelve other rows still want it; 22 before "
+    # 12 -> **13 with #586**, and it is this count's first rise in six moves. Every earlier
+    # one was a window class landing and taking its labels out; this one is a label coming
+    # **back**, because `Interactive Interpreter...`'s sentence names two mechanisms -- this
+    # entry's window and the macro engine -- and sits under whichever is still absent. #495
+    # built `ij.plugin.frame.Editor` and it left; #586 built `ij.macro.Interpreter` and it
+    # returned. Nothing about this submenu's two rows moved, which is what the test is for.
+    assert len(still) == 13, (
+        "the entry keeps its name because thirteen other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
         "17 before #547, which took `Synchronize Windows`, 16 before #554, which took "
-        "`ij.plugin.frame.ContrastAdjuster`'s three at once, and 13 before #555, which took "
-        "`Threshold...` -- the last `ij.plugin.frame.PlugInDialog` label of all")
+        "`ij.plugin.frame.ContrastAdjuster`'s three at once, 13 before #555, which took "
+        "`Threshold...` -- the last `ij.plugin.frame.PlugInDialog` label of all -- and 12 "
+        "before #586, which gave `Interactive Interpreter...` back")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():
