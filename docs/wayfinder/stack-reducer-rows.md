@@ -184,10 +184,15 @@ if (!hyperstack && (stack instanceof VirtualStack)) {
 }
 ```
 
-and PyFiji has no `VirtualStack` at all — `image_stack.Stack.is_virtual` is ij1's own base-class
-`false` (`image_stack.py:695-708`), which ADR 0007 §5 records as the absence of a virtual
-`PlaneSource`. The block is a comment in the port rather than a statement, because `reduce` is a
-method no class here has and writing the call would put an `AttributeError` in a branch nothing
+and the arm is unreachable — **for a reason that changed at
+[#581](https://github.com/aseeber/PyFiji/issues/581) while the conclusion did not**. It used to
+be *"PyFiji has no `VirtualStack` at all"*; `ij1/virtual_stack.py` is that class now. What keeps
+the arm dead is that `run:24` asks `imp.getStack()`, and `image_stack.stack_of` builds a
+**resident** `Stack` whose `is_virtual` is ij1's own base-class `false`
+(`image_stack.py:695-708`) — the port's *"is this image virtual?"* lives on `imp.planes`. And
+`VirtualStack.reduce` is the **names half** of that class, which `ij1/virtual_stack.py` refuses
+by name, so it is still a method no class here has. The block is a comment in the port rather
+than a statement, because writing the call would put an `AttributeError` in a branch nothing
 can take; the four `if virtual:` arms around it *are* written, because there the name exists and
 only the answer is constant. `tests/test_stack_reducer.py` pins ij1's six lines against the
 pinned source so the absence is checked rather than asserted.

@@ -212,10 +212,10 @@ class ListVirtualStack:
                 return                                         # :41
         raise NotTranscribed(
             "ListVirtualStack:44-49 opens the list's first image and then makes the stack "
-            "out of this object -- setBitDepth and `ImageStack stack = this` are "
-            "ij.VirtualStack's, which PyFiji does not have. ADR 0007's FilePlanes is the "
-            "seam it would route to (image_plus.FilePlanes) and nothing routes to it yet; "
-            "folder_opener.run names the same absence for `Use virtual stack`")
+            "out of this object, whose slices are read by VirtualStack.getProcessor's "
+            "names/path arm -- one path per plane, which ij1/virtual_stack.py refuses by "
+            "name while carrying that class's flat half (setBitDepth included) as of "
+            "#581; folder_opener.run names the same absence for `Use virtual stack`")
 
 
 # ---------------------------------------------------------------------------

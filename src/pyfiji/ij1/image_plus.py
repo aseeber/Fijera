@@ -720,6 +720,23 @@ class PlaneSource:
         """
         raise NotImplementedError
 
+    def is_virtual(self) -> bool:
+        """isVirtual, ImageStack.java:381-383 — `return false`, **and it is the question**.
+
+        ij1 asks `imp.getStack().isVirtual()`; this port asks `imp.planes.is_virtual()`,
+        and the reason is `image_stack.stack_of`, which builds a *resident* `Stack` view
+        over the plane source and therefore answers ij1's base-class `false` for an image
+        whose planes are on disk. ADR 0007 put the laziness seam here, so the predicate
+        belongs here too — `virtual_stack.VirtualStack` and `FilePlanes` are the two
+        overrides, and `file_saver` and `hyper_stack_converter` are the readers.
+
+        Added by [#581](https://github.com/aseeber/PyFiji/issues/581). Before it those
+        readers tested `isinstance(imp.planes, FilePlanes)` and one of them tested
+        `imp.planes.__class__.__name__ == "FilePlanes"` — both of which went silently
+        false the moment a second lazy source existed.
+        """
+        return False
+
 
 class ArrayPlanes(PlaneSource):
     """Planes out of one in-memory array. The default.
@@ -814,6 +831,16 @@ class FilePlanes(PlaneSource):
         h, w = self._shape[3], self._shape[4]
         return FilePlanes(self._paths, (nT, nZ, nC, h, w), self._dtype,
                           self._read)
+
+    def is_virtual(self) -> bool:
+        """`VirtualStack.isVirtual` — true, for the same reason that override is true.
+
+        One path per plane is the *folder* shape, which is what ij1's `VirtualStack` is
+        for; `virtual_stack.VirtualStack` is the other one, keyed on a `FileInfo` per
+        slice so that a multi-IFD TIFF is one path at many offsets. Two lazy sources, one
+        predicate.
+        """
+        return True
 
 
 # ---------------------------------------------------------------------------

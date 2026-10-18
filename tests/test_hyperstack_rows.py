@@ -1235,23 +1235,56 @@ def test_to_hyperstack_has_exactly_one_caller_in_ij1_and_it_is_a_row_of_this_por
     assert hasattr(ImagePlus, "get_luts")
 
 
-def test_the_virtual_arm_of_the_ordering_branch_is_unreachable_and_says_so():
-    """`:207-208`, `reorderVirtualStack`, refusing by `ij.VirtualStack.setIndexes`.
+def test_the_virtual_arm_of_the_ordering_branch_went_live_when_a_lazy_source_arrived(
+        tmp_path):
+    """`:207-208`, `reorderVirtualStack`, **built** by #581 and reachable for the first time.
 
-    Nothing in this tree constructs an `image_plus.FilePlanes`, which is why the condition
-    reads the **plane source** rather than `image_stack.Stack.is_virtual`: that method's
-    answer is ij1's base-class `false`, so asking it would send a lazily-read stack down
-    `shuffle` to materialise every plane it was built not to read.
+    The assertion this replaced said *"no module builds a virtual plane source"* and read
+    `src/pyfiji` for the literal `FilePlanes(`. Both halves were true and the conclusion was
+    about to stop being: `ij1/file_info_virtual_stack.py` builds a
+    `virtual_stack.VirtualStack`, not a `FilePlanes`, so the grep would have gone on
+    answering *"unreachable"* over a tree where the arm ran. **A predicate that names one
+    class cannot say that a *kind* of thing is absent** — which is the same shape as the
+    `isinstance(imp.planes, FilePlanes)` the production condition itself used to be, and is
+    why both are now `PlaneSource.is_virtual()`.
+
+    What is asserted instead is the permutation. `shuffle_virtual` returns ij1's
+    `indexes1`, which is `shuffle`'s own source vector, so the two arms of `:207-210` can be
+    graded against each other: the virtual one reorders a lookup table and the resident one
+    reorders the pixels, and reading the stack back through the table must give what the
+    permuted array gives.
     """
     source = (pathlib.Path(__file__).resolve().parent.parent
               / "src" / "pyfiji").rglob("*.py")
-    builders = [p.name for p in source
-                if "FilePlanes(" in p.read_text(encoding="utf-8")
-                and p.name != "image_plus.py"]
-    assert builders == [], "no module builds a virtual plane source"
-    imp = ImagePlus("s.tif", np.zeros((4, 2, 2), np.uint8))
-    with pytest.raises(NotTranscribed, match=r"VirtualStack\.setIndexes"):
-        hyper_stack_converter.HyperStackConverter().reorder_virtual_stack(imp, 1)
+    builders = sorted(p.name for p in source
+                      if "is_virtual(self)" in p.read_text(encoding="utf-8"))
+    assert builders == ["image_plus.py", "image_stack.py", "virtual_stack.py"], (
+        "the predicate's base and its two overrides, and nothing else answering it")
+
+    # A resident image and a virtual one over the same planes, reordered the same way.
+    vol = (np.arange(12, dtype=np.uint8)[:, None, None] * 16
+           + np.arange(4, dtype=np.uint8).reshape(2, 2))
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
+    path = tmp_path / "v.tif"
+    # Written **first**: `shuffle` permutes `imp.planes.array` in place (`:288-289`), so the
+    # resident image below rewrites `vol` and a TIFF saved after it would already be shuffled.
+    assert FileSaver(ImagePlus("v", vol)).save_as_tiff_stack(str(path))
+
+    resident = ImagePlus("s.tif", vol)
+    resident.set_dimensions(2, 3, 2)
+    hyper_stack_converter.HyperStackConverter().shuffle(resident, 2)        # ZCT
+
+    stack = FileInfoVirtualStack()
+    stack.init(str(tmp_path), path.name)
+    virtual = stack.open()
+    virtual.set_dimensions(2, 3, 2)
+    hyper_stack_converter.HyperStackConverter().reorder_virtual_stack(virtual, 2)
+    assert virtual.planes.indexes is not None, ":112's setIndexes ran"
+    for n in range(1, 13):
+        c, z, t = virtual.position_from_index(n)
+        assert np.array_equal(virtual.plane(c, z, t), resident.plane(c, z, t)), (
+            f"slice {n}: the index table and the permutation disagree")
 
 
 def test_the_product_guard_is_above_the_statement_that_could_raise(app):

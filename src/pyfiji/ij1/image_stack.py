@@ -57,7 +57,10 @@ WHAT IS NOT HERE
 
 No `cTable`, no roi, no `viewers`, no virtual-stack door, no `getVoxels`/`setVoxels` bulk
 pair. (`cm` **was** on that list until #90, which needed it — see `palette` and
-`get_processor` — and **labels until #91**, see below.) *The door* is what is missing on the
+`get_processor` — and **labels until #91**, see below. `VirtualStack` left that list at
+[#581](https://github.com/aseeber/PyFiji/issues/581), and the door did not: `ij1/virtual_stack.py` is that subclass and it is a
+`PlaneSource`, not a `Stack`, so a `Stack` is still always resident and `stack_of` still
+materialises.) *The door* is what is missing on the
 virtual side rather than the predicate: `is_virtual` is here and returns `false`, which is
 `ImageStack`'s own answer; `VirtualStack` is the subclass that overrides it and there is no
 subclass. The bulk pair is worth naming

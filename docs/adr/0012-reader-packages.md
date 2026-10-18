@@ -430,3 +430,19 @@ something that renders more than one channel.
 > of tag parsing, which `opener.read_header` already does through tifffile. The transport is
 > owed; the walk is not. `docs/wayfinder/import-rows.md` §4 is the reading and records that
 > #331's version of this paragraph read the ruling one notch too wide.
+>
+> **[#581](https://github.com/aseeber/PyFiji/issues/581) built it, and this decision held
+> exactly as written.** `opener.get_tiff_info` is the transport and it is **one function in
+> this module** — there is no `ij1/tiff_decoder.py`, deliberately, because
+> `claim_audit.transcribed_classes` credits a class to the module named after it and a file
+> of that name would put `ij.io.TiffDecoder` on the transcribed side of every claim in the
+> tree. One method of 881 lines is not that class.
+>
+> What the build added to the paragraph above is two measurements. **`fi.gapBetweenImages` is
+> never assigned anywhere in `TiffDecoder`**, so one of the five fields #556 priced was
+> already paid by a field initialiser. And **`nImages` is not a projection of the page list**:
+> `saveImageDescription:206-215` reads it off the description and `getTiffInfo:833-834` stops
+> walking when it is above 1, so an ij1-written seventeen-page stack returns **one** record
+> and `FileInfoVirtualStack.open:100-113` rebuilds the other sixteen arithmetically. A
+> transport that honoured ADR 0012 by handing back one `FileInfo` per tifffile page would be
+> both reasonable and wrong, and only on ij1's own files.

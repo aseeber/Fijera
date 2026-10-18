@@ -639,11 +639,20 @@ class ImportDialog:
 #: `file_info_virtual_stack.py` can cite one sentence — and phrased as the stack and not as
 #: `FileInfoVirtualStack`, because `ij1/list_virtual_stack.py:44-49` and
 #: `ij1/folder_opener.py` are already waiting on exactly the same thing from two other rows.
+#:
+#: **It names the method and not the class as of**
+#: [#581](https://github.com/aseeber/PyFiji/issues/581), which built `ij.VirtualStack` —
+#: but only the half `ij.plugin.FileInfoVirtualStack` inherits. What these three arms want
+#: is the other half, `getProcessor`'s `names[]`/`path` arm, because all three arrive with
+#: a **directory of files** rather than one file at many offsets. A sentence left naming
+#: the bare class would read, to `tools/claim_audit.py`, as a debt `ij1/virtual_stack.py`
+#: had just paid; `virtual_stack.GET_PROCESSOR_SENTENCE` is the other end of this one.
 VIRTUAL_SENTENCE = (
-    "ij.VirtualStack, the stack whose getProcessor pulls one slice off disk per ask "
-    "(VirtualStack.java) -- ImportDialog.java:212 and :198 both end in a "
-    "FileInfoVirtualStack over this FileInfo, and ADR 0007's image_plus.FilePlanes is the "
-    "seam here with nothing routed to it")
+    "ij.VirtualStack.getProcessor's names/path arm, the one that pulls one slice off "
+    "disk per ask out of a directory (VirtualStack.java:181-231) -- "
+    "ImportDialog.java:212 and :198 both end in a FileInfoVirtualStack over this "
+    "FileInfo, and ij1/virtual_stack.py has that class's flat half and refuses this "
+    "method by name")
 
 
 def _refuse_virtual():

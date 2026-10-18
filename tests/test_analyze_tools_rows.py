@@ -651,7 +651,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # is the nearest miss this assertion will get — `ImageWindow` and `PlugInFrame` are two
     # unrelated `Frame` subclasses — and building one of them moved these three by nothing,
     # which is what *a window and not a path* has meant for ten landings.
-    assert len(cs.MECHANISM_NAMES) == 24
+    #
+    # **24 -> 23 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, an **eleventh** consecutive landing with these three
+    # rows static, and the departing name is the first that is not a *user-interface* thing
+    # at all: `TiffDecoder.getTiffInfo` is a file-format transport. So the claim has now
+    # survived the vocabulary losing every dialog widget it had, a drawing class, a window
+    # constructor and a decoder — which is the negative case this assertion most wanted,
+    # because nothing about a TIFF header could plausibly have moved a `PlugInFrame` row and
+    # the number moved anyway. *A window and not a path*, eleven landings running.
+    assert len(cs.MECHANISM_NAMES) == 23
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -846,10 +846,11 @@ class FolderOpener:
                 if self.open_as_separate_images else ""
             raise NotTranscribed(
                 f"`Use virtual stack` is ticked{forced}, and FolderOpener answers "
-                "it with a VirtualStack or a FileInfoVirtualStack "
+                "it with a VirtualStack.getProcessor over a directory of names "
                 "(FolderOpener.java:266-280, openAsFileInfoStack at :525-551). "
-                "ADR 0007's `FilePlanes` is the seam it would route to and nothing "
-                "routes to it yet")
+                "ij1/virtual_stack.py has that class's flat half as of #581 and "
+                "refuses that method by name, because a folder is one path per plane "
+                "where a TIFF virtual stack is one path at many offsets")
         if self.open_as_separate_images:                       # :433-444
             raise NotTranscribed(
                 "`Open as separate images` opens one window per slice "

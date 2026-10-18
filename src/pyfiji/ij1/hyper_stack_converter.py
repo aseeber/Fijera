@@ -107,10 +107,16 @@ NOT TRANSCRIBED, each named where it is
   (`set_dimensions`, `shuffle`, `new_composite`, `get_luts`/`set_luts`, the overlay and the
   flag). It stays out because its one caller in this tree is a refusal with a ticket of its
   own; `projector.TO_HYPERSTACK_ABSENT` is where it is owed from.
-* **`shuffleVirtual`/`reorderVirtualStack` (`:107-160`)**, which only `convertStackToHS` and
-  `toHyperStack` reach. It needs `VirtualStack.setIndexes`, which PyFiji's two virtual
-  stacks do not have; `reorder_virtual_stack` is the raise and `:207`'s own condition is
-  what makes it unreachable.
+* ~~**`shuffleVirtual`/`reorderVirtualStack` (`:107-160`)**~~ — **built by
+  [#581](https://github.com/aseeber/PyFiji/issues/581)**, which built
+  `ij1/virtual_stack.py` and with it `VirtualStack.setIndexes`, the one thing this pair
+  wanted. The arm was refused here for four tickets on the grounds that `:207`'s second
+  conjunct could never be true, and that was a fact about the *tree* rather than about the
+  code: the moment anything constructed a lazy plane source the condition went live, and
+  the refusal would have become a raise on a reachable click. So it is built on the same
+  commit, and `shuffle_virtual` is six lines because ij1's `indexes2` is never written —
+  `indexes1[dst] = indexes2[src]` is `shuffle`'s own source vector, spelt twice in ij1 and
+  once here.
 * **`newHyperStack` (`:320-322`)**, `IJ.runMacroFile("ij.jar:HyperStackMaker", "")` — the
   `"new"` argument, which **is not a menu row**: `IJ_Props.txt` sends both hyperstack-maker
   rows straight to `ij.plugin.HyperStackMaker` (`:26`, `:185`, and `ij1/hyper_stack_maker.py`
@@ -125,7 +131,7 @@ from pyfiji.ij1 import (composite_converter, composite_image, duplicator, image_
                         image_stack, lut, macro)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, FilePlanes, java_int_cast
+from pyfiji.ij1.image_plus import COLOR_RGB, java_int_cast
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -375,13 +381,16 @@ class HyperStackConverter:
                      "channels x slices x frames <> stack size")
             return                                             # :204
         imp.set_dimensions(n_channels, n_slices, n_frames)     # :206
-        # `:207`'s second conjunct is `imp.getStack().isVirtual()`, and asking it here would
-        # answer `False` for a lazily-read stack: `image_stack.Stack.is_virtual` is ij1's
-        # **base class** `false` — its own docstring says so — because ADR 0007 puts the
-        # virtual seam on the *plane source* instead. `FilePlanes` is that seam's one lazy
-        # subclass, so it is what the condition reads, and sending a virtual stack down
-        # `shuffle` would materialise every plane it was built not to read.
-        if HyperStackConverter.ordering != CZT and isinstance(imp.planes, FilePlanes):
+        # `:207`'s second conjunct is `imp.getStack().isVirtual()`, and asking it that way
+        # here would answer `False` for a lazily-read stack: `image_stack.stack_of` builds
+        # a resident `Stack` view and `Stack.is_virtual` is ij1's **base class** `false`,
+        # because ADR 0007 puts the virtual seam on the *plane source* instead. So the
+        # condition is `imp.planes.is_virtual()` — `PlaneSource.is_virtual`, which
+        # [#581](https://github.com/aseeber/PyFiji/issues/581) added when a second lazy
+        # source arrived and the `isinstance(..., FilePlanes)` that used to stand here went
+        # silently false for it. Sending a virtual stack down `shuffle` would materialise
+        # every plane it was built not to read, and `:275`'s `imp.planes.array` would raise.
+        if HyperStackConverter.ordering != CZT and imp.planes.is_virtual():
             self.reorder_virtual_stack(imp, HyperStackConverter.ordering)   # :208
         else:
             self.shuffle(imp, HyperStackConverter.ordering)    # :210
@@ -488,28 +497,72 @@ class HyperStackConverter:
             imp.slice_labels = [labels[i] for i in src]
 
     def reorder_virtual_stack(self, imp, order):
-        """reorderVirtualStack, HyperStackConverter.java:107-160 — **NOT transcribed**, and
-        nothing in this tree can reach it.
+        """reorderVirtualStack + shuffleVirtual, HyperStackConverter.java:107-160.
 
-        `:207`'s first conjunct is an ordering other than the default and its second is a
-        virtual stack. `image_plus.FilePlanes` is this port's lazy plane source and **no
-        module constructs one** — `File ▸ Import ▸ TIFF Virtual Stack...` and `FolderOpener`'s
-        *Use virtual stack* checkbox both still refuse
-        ([#581](https://github.com/aseeber/PyFiji/issues/581)) — so this arm is dead by
-        construction rather than by argument.
+            if (!(imp.getStack() instanceof VirtualStack)) return;      // :108-109
+            int[] indexes = shuffleVirtual(imp, order);                 // :110
+            VirtualStack vstack = (VirtualStack)imp.getStack();         // :111
+            vstack.setIndexes(indexes);                                 // :112
 
-        What it wants is `VirtualStack.setIndexes(int[])`, ij1's own answer to reordering a
-        stack whose planes are not in memory: it permutes an index table instead of the
-        pixels, so the two arms of `:207-210` are the same reordering applied to two
-        different things. `ij1/file_info_virtual_stack.py` is where the class that would
-        carry it is named.
+        **`shuffleVirtual` is `shuffle`'s source vector and nothing else.** Its two index
+        arrays are both initialised to the identity (`:143-148`) and `indexes2` is never
+        written, so `indexes1[dstIndex] = indexes2[srcIndex]` is `indexes1[dst] = src` —
+        the same `src` the method above derives from the same switch. ij1 spells the switch
+        twice; here it is spelt once, and `shuffle`'s docstring is where the derivation is
+        argued. Nothing else about the two arms is shared: one permutes **pixels** and this
+        one permutes a **lookup table** the stack reads on every `getProcessor`.
+
+        `:108`'s guard is `imp.planes.is_virtual()` here rather than an `instanceof`,
+        because ADR 0007 puts the seam on the plane source — and it is not redundant with
+        `:207`'s second conjunct even though both are the same question: ij1 asks twice and
+        a caller may reach this method directly.
+
+        Declared and not paid by [#580](https://github.com/aseeber/PyFiji/issues/580),
+        which could not reach it because nothing in this tree built a virtual stack. #581
+        built one, so the arm went live on the commit that would otherwise have sent a
+        `virtual_stack.VirtualStack` down `shuffle` and into an `AttributeError` on
+        `planes.array`.
         """
-        raise NotTranscribed(
-            "ij.VirtualStack.setIndexes, which HyperStackConverter.reorderVirtualStack "
-            "(:107-160) permutes instead of the pixels because a virtual stack has none in "
-            "memory. PyFiji builds no virtual stack at all -- image_plus.FilePlanes is the "
-            "lazy plane source and nothing constructs one -- so this arm of :207 is "
-            "unreachable, and :210's shuffle is what every click takes")
+        if not imp.planes.is_virtual():                            # :108
+            return                                                 # :109
+        indexes = self.shuffle_virtual(imp, order)                 # :110
+        imp.planes.set_indexes(indexes)                            # :111-112
+
+    def shuffle_virtual(self, imp, order):
+        """shuffleVirtual, HyperStackConverter.java:119-160 — the source vector, as a list.
+
+        `shuffle`'s `src` is the same array; see that method for the switch and for why the
+        *destination* index needs no computing. ij1 returns `int[]` and
+        `VirtualStack.translate` indexes it one-based, so the zero-based values go across
+        unchanged.
+
+        **`order==CZT` is not guarded here** where `shuffle:274` guards it, because this
+        method's one caller has already tested it at `:207`. ij1 has the same asymmetry and
+        it is why the identity table is a legal answer rather than a bug.
+        """
+        n_channels, n_slices = imp.n_channels, imp.n_slices        # :121-122
+        n_frames = imp.n_frames                                    # :123
+        first, middle, last = C, Z, T                              # :124
+        n_first, n_middle = n_channels, n_slices                   # :125
+        if order == CTZ:                                           # :127-129
+            first, middle, last = C, T, Z
+            n_first, n_middle = n_channels, n_frames
+        elif order == ZCT:                                         # :130-132
+            first, middle, last = Z, C, T
+            n_first, n_middle = n_slices, n_channels
+        elif order == ZTC:                                         # :133-135
+            first, middle, last = Z, T, C
+            n_first, n_middle = n_slices, n_frames
+        elif order == TCZ:                                         # :136-138
+            first, middle, last = T, C, Z
+            n_first, n_middle = n_frames, n_channels
+        elif order == TZC:                                         # :139-141
+            first, middle, last = T, Z, C
+            n_first, n_middle = n_frames, n_slices
+        index = np.indices((n_frames, n_slices, n_channels)).reshape(3, -1)[::-1]
+        src = (index[first] + index[middle] * n_first              # :154
+               + index[last] * n_first * n_middle)
+        return [int(i) for i in src]                               # :159
 
     def convert_hs_to_stack(self, imp):
         """convertHSToStack, HyperStackConverter.java:296-318 — **the guard is the measured

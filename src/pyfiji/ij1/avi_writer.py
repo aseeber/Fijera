@@ -315,7 +315,7 @@ class AVI_Writer:                                             # noqa: N801 — i
             return None                                       # :99
         file_dir = sd.get_directory()                         # :100
         fi = self.imp.original_file_info                      # :101
-        if (fi is not None and image_stack.stack_of(self.imp).is_virtual()    # :102
+        if (fi is not None and self.imp.planes.is_virtual()                   # :102
                 and file_dir == fi.directory and file_name == fi.file_name):
             IJ.error("AVI Writer", "Virtual stacks cannot be saved in place.")   # :103
             return None                                       # :104

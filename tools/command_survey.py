@@ -1399,12 +1399,28 @@ MECHANISM_NAMES = (
     # **path per plane**, where a multi-IFD TIFF is one path at many offsets. So the stack
     # half is a new `PlaneSource` and not a reuse of that one.
     #
-    # The entry stays named for the decoder because that is where the walk stops (`:82`,
+    # The entry stayed named for the decoder because that is where the walk stops (`:82`,
     # forty lines above `:120`) and a sentence may name one mechanism — but a reader pricing
     # this row off the entry alone will under-estimate it, which is the same blind spot
     # `Toolbar.repaintTool`'s retirement recorded from the other end on the same commit: this
     # table ranks *where* a name is reachable from and has no column for what paying it costs.
-    ("TiffDecoder.getTiffInfo", r"TiffDecoder\.getTiffInfo"),
+    #
+    # ~~`TiffDecoder.getTiffInfo`~~ RETIRED BY
+    # [#581](https://github.com/aseeber/PyFiji/issues/581), **the first entry this table has
+    # lost to a ticket that paid the thing the entry did not name**. The two paragraphs above
+    # are what make that sayable: #539 read the entry and did not pay it, #556 priced the
+    # entry's own half at forty statements and *measured that paying it frees no row*, and
+    # the paragraph above recorded the second absence behind it. #581 paid both in one
+    # commit — `opener.get_tiff_info` and `ij1/virtual_stack.py` — and so the one label left
+    # by a name it had never been filed under.
+    #
+    # **The under-estimate was real and it was in the right direction.** Forty statements
+    # against roughly four hundred lines across three files, and the ratio is not the
+    # finding: the finding is that this table could see *neither* half's size and would have
+    # shown exactly the same single row at either price. A queue keyed on labels ranks what a
+    # name gates and has no column for what paying it costs — which is why the two
+    # paragraphs above exist as prose rather than as a column, and why the next reader of
+    # a one-label entry should read the module's own docstring before pricing it.
     ("ImageJ.quit", r"ImageJ\.quit"),
     ("IJ.selectWindow", r"IJ\.selectWindow"),
     # [#327](https://github.com/aseeber/PyFiji/issues/327)'s two, over three of

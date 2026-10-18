@@ -1918,7 +1918,42 @@ POPULATION_FLOOR = 412
 #: which is neither how much is unbuilt nor how much was corrected — the same lesson
 #: `port_barrier`'s `REFUSING_DEFS` entry records for #578 (*the pin measures the spelling*),
 #: one layer up in the prose rather than in the `raise` sites.
-ROW_EXPOSURE = 195
+#: **195 -> 196 with [#581](https://github.com/aseeber/PyFiji/issues/581), a THIRD
+#: consecutive landing where the arriving row is the row the landing made run.**
+#: `file_info_virtual_stack.MENU_GAPS` is gone — `TIFF Virtual Stack...` moved to
+#: `MENU_ROWS` — and the module still spells the marker, because its docstring names four
+#: absences the row does not reach: the Bio-Formats fallback, `IJ.debugMode`'s three arms,
+#: `sliceNumber`, and the three constructors `ImportDialog` uses.
+#:
+#: Three in a row is enough to call it the rule rather than the shape. **A module that pays
+#: its row's mechanism almost always keeps naming the arms the row does not take**, so the
+#: default outcome of a successful landing is +1 here — and this pin's own framing
+#: (*"falling is progress somebody wrote down; rising is a row that joined the blind
+#: spot"*) reads backwards on exactly those landings. #570's entry called it the inverse of
+#: #563's; #580's called it the entry above arriving a second time; what the third says is
+#: that this is not an inversion at all, it is what the number does when the queue empties.
+#:
+#: **The corpus moves 542 -> 547 absences over 174 -> 175 files**, and only ONE file is
+#: new: `ij1/virtual_stack.py`, naming the half of `ij.VirtualStack` it did not build.
+#: `ij1/file_info_virtual_stack.py`'s own marker block is a rewrite rather than an arrival;
+#: `ij1/hyper_stack_converter.py` loses one (`reorderVirtualStack`, built) and gains one
+#: (the sentence recording why it was built on this commit) and is flat; and the fifth
+#: belongs to `ij1/stack_reducer.py`, a file this landing opened only to **correct** it,
+#: because its *"PyFiji has no VirtualStack"* stopped being true while the arm it describes
+#: stayed dead for a different reason.
+#:
+#: That fifth is the one worth reading. A landing can add an entry to this corpus in a
+#: file it changed **no behaviour in**, because what this sweep counts is *what the prose
+#: names* — and re-pointing a stale reason costs one where deleting the sentence would
+#: have saved one. Five absences for three hundred lines of transcription is the ratio to
+#: keep: a landing that names its leftovers carefully scores higher here than one that
+#: does not.
+#:
+#: (Worded without this sweep's own inline marker, which
+#: `test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source` requires and which
+#: a first draft of this paragraph broke — the ledger entry that narrates a corpus growing
+#: is exactly where that is easiest to do.)
+ROW_EXPOSURE = 196
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
