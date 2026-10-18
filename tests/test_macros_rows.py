@@ -1336,7 +1336,22 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # one caller, and here it is the caller a claim about callers has to set aside. Seven
     # causes now, and the ledger's standing reading holds -- this count moves with how the
     # port's prose is written and not with how much of ij1 the recorder touches.
-    assert (recorder_hits, total) == (74, 295)
+    #
+    # **(74, 295) -> (74, 296) with [#581](https://github.com/aseeber/PyFiji/issues/581)**,
+    # the numerator flat over an arriving module -- `ij1/virtual_stack.py` -- and the cause
+    # is the **first** of the three that stopped being the story at #578: a class ij1 wrote
+    # with no recorder in it. `grep -n Recorder` over `VirtualStack.java` returns nothing,
+    # and the reason is sharper than *"it is a storage class"*: a `VirtualStack` is never
+    # the subject of a menu row, so no click ever lands on it and there is nothing for
+    # `Recorder` to write. `ij1/file_info_virtual_stack.py` is the row's module and does not
+    # name it either, for the same reason it never did -- `FileInfoVirtualStack.java`'s
+    # recording happens in `ij.io.OpenDialog`, one class up.
+    #
+    # Seven causes, and the first of them has now arrived four times. That is the ledger's
+    # own reading confirmed rather than extended: a landing's effect on this ratio is a fact
+    # about *which ij1 files it happened to transcribe*, and a storage class is the commonest
+    # kind of file to leave it flat.
+    assert (recorder_hits, total) == (74, 296)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

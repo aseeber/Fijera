@@ -559,9 +559,12 @@ class StackConverter:
         [#335](https://github.com/aseeber/PyFiji/issues/335) transcribed
         (`ij1/rgb_stack_converter.py`) — so this arm now stops one call in, at that class's
         own composite refusal, and the raise below names the blend rather than the class.
-        `:234-238`'s is `PlotVirtualStack.setBitDepth(24)`, which needs a virtual stack —
-        this module's sibling `image_stack.py` names *"no virtual-stack door"* among what it
-        does not have, and `Stack.is_virtual()` is ij1's own base-class `false`. Neither arm
+        `:234-238`'s is `PlotVirtualStack.setBitDepth(24)`, which needs **that** class and
+        not a virtual stack in general: `ij.gui.PlotVirtualStack` is a `VirtualStack`
+        subclass of its own that generates plots on demand, and nothing in this port has it.
+        `ij1/virtual_stack.py` landing at [#581](https://github.com/aseeber/PyFiji/issues/581) does not change that, and the
+        reading it does change is the sibling's: `image_stack.py`'s *"no virtual-stack
+        door"* is about `Stack`, which is still always resident. Neither arm
         is reachable from either specimen: both are plain non-composite resident stacks.
         """
         from pyfiji.ij1 import image_processor, type_converter

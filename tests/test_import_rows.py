@@ -72,7 +72,11 @@ OWNED = {
     # `create` — with `openFile` and `load` under it. §9 is its cell.
     "Text File... ": (text_file_reader, "runs"),                  # import05
     "Stack From List...": (list_virtual_stack, "runs"),           # import09
-    "TIFF Virtual Stack...": (file_info_virtual_stack, "refuses"),  # import10
+    # **`TIFF Virtual Stack...` ran at
+    # [#581](https://github.com/aseeber/PyFiji/issues/581)**, which built
+    # `TiffDecoder.getTiffInfo` — as `opener.get_tiff_info` — and `ij.VirtualStack` in one
+    # commit, because #556 had measured that the first alone frees no row. §10 is its cell.
+    "TIFF Virtual Stack...": (file_info_virtual_stack, "runs"),   # import10
     "AVI...": (avi_reader, "refuses"),                            # import11
     "XY Coordinates... ": (xy_reader, "runs"),                    # import12
 }
@@ -423,9 +427,17 @@ def test_an_empty_list_is_its_own_message(tmp_path):
 def test_the_stack_half_refuses_by_name_and_the_url_arm_with_it(tmp_path):
     """`:44-49` and `:119-126`, the two arms past the cell.
 
-    Both name what PyFiji does not have rather than what ij1 does: `ij.VirtualStack`, which
-    `folder_opener.run` names for its own `Use virtual stack` arm, and `IJ.openUrlAsString`,
-    which is `lut_loader`'s split one class over.
+    Both name what PyFiji does not have rather than what ij1 does:
+    `VirtualStack.getProcessor`'s names/path arm, which `folder_opener.run` names for its
+    own `Use virtual stack` arm, and `IJ.openUrlAsString`, which is `lut_loader`'s split
+    one class over.
+
+    **The first sentence named the bare class until
+    [#581](https://github.com/aseeber/PyFiji/issues/581)**, which built `ij.VirtualStack` —
+    and built only the flat half `ij.plugin.FileInfoVirtualStack` inherits. What this row
+    wants is the other half, because a *list* of files is one path per plane where a TIFF
+    virtual stack is one path at many offsets. A claim left at class granularity would read
+    as paid; `tools/claim_audit.py` is the instrument that would have said so.
     """
     real = write(tmp_path, "real.txt", "1 2\n3 4\n")
     listing = write(tmp_path, "list.txt", f"{real}\n")
@@ -433,8 +445,9 @@ def test_the_stack_half_refuses_by_name_and_the_url_arm_with_it(tmp_path):
     __import__("threading").current_thread().name = "Run$_pyfiji"
     with pytest.raises(NotTranscribed) as raised:
         list_virtual_stack.ListVirtualStack().run("")
-    assert "VirtualStack" in str(raised.value)
-    assert "FilePlanes" in str(raised.value)
+    assert "VirtualStack.getProcessor" in str(raised.value), (
+        "the method and not the class as of #581, which built the class's flat half")
+    assert "one path per plane" in str(raised.value)
     with pytest.raises(NotTranscribed) as url:
         list_virtual_stack.open_url("http://example.invalid/list.txt")
     assert "openUrlAsString" in str(url.value)
@@ -452,12 +465,14 @@ def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_ow
     made #331's claim checkable: every name its four refusals used was also used by a row
     **outside** this submenu, so none of the four introduced vocabulary.
 
-    **That claim is now false twice and the assertion records both failures rather than being
-    softened.** `AVI...` broke it at #507 (see below), and
-    [#510](https://github.com/aseeber/PyFiji/issues/510) broke it again from the other
-    direction: building `ij.io.FileOpener` ran `Raw...`, which leaves
-    `TIFF Virtual Stack...` alone on a name no other row in the tree uses — and the name
-    itself moved, to the call one *above* the class that was built.
+    **That claim went false twice and then half of it came back.** `AVI...` broke it at
+    #507 (see below), and [#510](https://github.com/aseeber/PyFiji/issues/510) broke it
+    again from the other direction: building `ij.io.FileOpener` ran `Raw...`, which left
+    `TIFF Virtual Stack...` alone on a name no other row in the tree used — and the name
+    itself moved, to the call one *above* the class that was built. Then
+    [#581](https://github.com/aseeber/PyFiji/issues/581) ran that row and
+    `TiffDecoder.getTiffInfo` left `MECHANISM_NAMES` with it, so one refusal is left in
+    this submenu and it is still the one that owns its name outright.
     """
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_m, outcome) in OWNED.items() if outcome == "refuses"}
@@ -469,11 +484,12 @@ def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_ow
         #: `elsewhere` assertion below now subtracts a set of two from a set of two.
         #: #331's no-new-vocabulary claim is unaffected — the name is still not this
         #: submenu's — but the submenu no longer contributes a row to it.
-        #: **`ij.io.FileOpener` until #510, and the move is upwards.** That ticket built the
-        #: class, so `:115-116` would run; what the walk reaches first is `init`'s
-        #: `TiffDecoder.getTiffInfo` at `:78-82`, which this module's own docstring had said
-        #: since #331 inside a refusal naming something forty lines below it.
-        "TIFF Virtual Stack...": "TiffDecoder.getTiffInfo",
+        #: ~~`TIFF Virtual Stack...`: `TiffDecoder.getTiffInfo`~~ — **ran at
+        #: [#581](https://github.com/aseeber/PyFiji/issues/581)**. It was
+        #: `ij.io.FileOpener` until #510, which moved the name *upwards* to the call one
+        #: above the class it had built; #581 paid that call and the `ij.VirtualStack`
+        #: behind it together, and the entry left `MECHANISM_NAMES` as the first one this
+        #: vocabulary has lost to a ticket that paid the half it did **not** name.
         #: **`IJ.getDirectory's unbuilt arms` until
         #: [#500](https://github.com/aseeber/PyFiji/issues/500)**, which built all ten and
         #: drove the row to find out where it stops instead; then `ij.gui.MultiLineLabel`
@@ -493,45 +509,52 @@ def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_ow
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items()
                  if label not in OWNED}
-    assert set(named.values()) - elsewhere == {"AVI_Reader's" + " RIFF demuxer",
-                                               "TiffDecoder." + "getTiffInfo"}, (
-        "one of the three names is shared with rows outside this submenu, which was all that "
-        "is left of #331's claim; the other two are this submenu's own and no other row's — "
-        "#507 is where the first became so and #510 the second")
+    assert set(named.values()) - elsewhere == {"AVI_Reader's" + " RIFF demuxer"}, (
+        "nothing is left of #331's no-new-vocabulary claim in this submenu: the one name "
+        "left is used by no row outside it because it is used by no other row at all — "
+        "#507 is where that became so, #510 made a second such name and #581 retired it")
 
 
-@pytest.mark.parametrize("label", ["TIFF Virtual Stack..."])
-def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
-    """The class door and the row door, which `_refuse` exists to keep identical.
+def test_no_refusing_row_in_this_submenu_has_two_doors_left_to_keep_in_step():
+    """The population of `_refuse`-shaped rows here, derived — and the loop is now **empty**.
 
-    **`Text File... ` was the second and left this list at
-    [#528](https://github.com/aseeber/PyFiji/issues/528)**, because its row runs: there is no
-    `_refuse` and no `NOT_TRANSCRIBED_SENTENCE` left in `ij1/text_file_reader.py` at all. One
-    label is left, which makes this a parametrize over one — kept parametrized rather than
-    inlined so that the next refusing row in this submenu joins a list instead of recreating
-    it, which is the shape #500 left behind when `AVI...` departed.
+    This was a `parametrize` over the labels whose class door and row door are one
+    statement, and the list emptied one label at a time: `Text File... ` left at
+    [#528](https://github.com/aseeber/PyFiji/issues/528) because its row runs, `AVI...` left
+    at [#500](https://github.com/aseeber/PyFiji/issues/500) because its two doors stopped
+    being one — a click raises out of `ij1/generic_dialog.py` nine statements before
+    `avi_reader._refuse` is reached — and `TIFF Virtual Stack...` left at
+    [#581](https://github.com/aseeber/PyFiji/issues/581) because its row runs too.
 
-    **`AVI...` was the fourth and left this list at
-    [#500](https://github.com/aseeber/PyFiji/issues/500)**, because its two doors stopped
-    being one door: a click raises out of `ij1/generic_dialog.py` nine statements before
-    `avi_reader._refuse` is reached, so the class door's text is the *widget's* and not
-    this module's. That is `ij1/compiler.py`'s shape for the same mechanism — a
-    `MultiLineLabel` refusal is raised by the dialog, and the module's constant is the
-    sentence the queue reads — and it is not the drift this test guards against.
-    `test_the_avi_rows_two_doors_are_two_different_statements` grades the pair instead.
-
-    `MENU_GAPS` hands its value to `NeedsMechanism`, which wraps it in *"PyFiji has no … yet"*
-    — so the row's sentence is the module's constant and a second spelling inside the method
-    would be invisible until the two disagreed.
+    **Kept as a derivation rather than deleted**, because the property it guarded is not
+    about those three labels: a module whose `MENU_GAPS` value and whose `_refuse` body
+    spell the mechanism twice is a module where the two drift silently, and the next
+    refusing row added to this submenu should either have one spelling or be exempted on
+    the record. So this asks the registry which rows have both doors and runs the equality
+    on whatever comes back — zero today, because the one row with both doors is exempt by
+    name with its reason, and the loop is the test rather than the list.
     """
-    module, _ = OWNED[label]
-    with pytest.raises(NotTranscribed) as direct:
-        module.MENU_GAPS and getattr(module, "_refuse")()
-    factory, arg = executer.COMMANDS[label]
-    with pytest.raises(NotTranscribed) as row:
-        factory().run(arg)
-    assert str(direct.value) == str(row.value)
-    assert module.NOT_TRANSCRIBED_SENTENCE in str(row.value)
+    #: The one row whose two doors are **meant** to differ, and the ticket that made them:
+    #: a click on `AVI...` raises out of `ij1/generic_dialog.py` nine statements before
+    #: `avi_reader._refuse` is reached, so the class door's text is the widget's.
+    #: `test_the_avi_rows_two_doors_are_two_different_statements` grades that pair instead.
+    exempt = {"AVI...": "#500 — the click stops in the dialog, above the module's raiser"}
+    both = [label for label, (module, outcome) in OWNED.items()
+            if outcome == "refuses" and getattr(module, "MENU_GAPS", None)
+            and hasattr(module, "_refuse")]
+    assert both == ["AVI..."], (
+        "the population is one row and it is the exempt one; a new refusing row here joins "
+        "the loop below rather than this sentence")
+    assert set(exempt) <= set(both), "an exemption for a row that no longer has two doors"
+    for label in [l for l in both if l not in exempt]:   # pragma: no cover - empty today
+        module, _ = OWNED[label]
+        with pytest.raises(NotTranscribed) as direct:
+            module._refuse()
+        factory, arg = executer.COMMANDS[label]
+        with pytest.raises(NotTranscribed) as row:
+            factory().run(arg)
+        assert str(direct.value) == str(row.value)
+        assert module.NOT_TRANSCRIBED_SENTENCE in str(row.value)
 
 
 def test_the_avi_rows_default_argument_is_eager_and_now_answers():
@@ -1040,3 +1063,95 @@ def test_a_row_reaching_the_file_window_with_no_listener_says_so_rather_than_ref
     finally:
         IJ.log_listener = None
     assert any("file_show_listener is unset" in line for line in logged_lines)
+
+
+# ===========================================================================
+# 10. `TIFF Virtual Stack...`'s cell, driven — #581
+# ===========================================================================
+
+def test_the_virtual_stack_rows_cell_is_the_same_digest_the_eager_reader_answers():
+    """`command-effects.tsv:57` against `:9`, before either is driven.
+
+    **The oracle for this row is forty-eight rows above it.** `File ▸ Open...` is handed the
+    same `path=<tmp>/o.tif` and reads it eagerly through `tifffile`; this row reads it
+    through `getTiffInfo`'s offset and `FileOpener`'s own reader. The two record the same
+    `img.px`, so what the digest asserts is not *"the pixels are a ramp"* — which a reader
+    that returned the file's bytes in any order would also satisfy — but that the transport
+    lands on the bytes the page decoder lands on.
+
+    Asserted off the reference rather than off the drive, so that a future re-measure that
+    moved one of the two cells and not the other fails here rather than in §11.
+    """
+    virtual = dict(cs.cell_keys(ROWS["TIFF Virtual Stack..."]["after_a"]))
+    eager = dict(cs.cell_keys(ROWS["Open..."]["after_a"]))
+    assert virtual["img.px"] == eager["img.px"] == "39a3c4c7"
+    assert virtual["img.labels"] == eager["img.labels"]
+    assert virtual["img.n"] == eager["img.n"] == "1"
+    assert ROWS["TIFF Virtual Stack..."]["after_a"] == \
+        ROWS["TIFF Virtual Stack..."]["after_b"], (
+        "the reference's two specimens agree on this row, which is what lets one drive "
+        "grade both")
+
+
+def test_the_virtual_stack_row_reproduces_its_measured_cell_through_the_macro_arm(tmp_path):
+    """`docs/wayfinder/command-effects.tsv:57`, every `img.` key, on the row's own arm.
+
+    The assertion is over the keys the reference wrote rather than a subset chosen here,
+    and `img.win` is the one it cannot answer: no window is built on this path, which is
+    the same exemption `Raw...`'s cell takes in §7.
+
+    **`imp.planes` is the plugin instance itself**, which is ij1's `new ImagePlus(fi.fileName,
+    this)` — so the image that reaches `show()` is backed by the stack and not by an array,
+    and a transcription that had quietly materialised the plane would pass every other key
+    here.
+    """
+    from pyfiji.ij1 import image_plus as image_plus_module
+    from pyfiji.ij1.virtual_stack import VirtualStack
+
+    path = o_tif(tmp_path)
+    assert path.stat().st_size == O_TIF_BYTES
+    shown = []
+    image_plus_module.show_listener = shown.append
+    try:
+        macro.set_options(f"path={path}")
+        __import__("threading").current_thread().name = "Run$_pyfiji"
+        file_info_virtual_stack.FileInfoVirtualStack().run("")
+    finally:
+        image_plus_module.show_listener = None
+    assert len(shown) == 1
+    imp = shown[0]
+    recorded = dict(cs.cell_keys(ROWS["TIFF Virtual Stack..."]["after_a"]))
+    assert isinstance(imp.planes, VirtualStack) and imp.planes.is_virtual()
+    assert imp.title == recorded["img.title"] == "o.tif"
+    assert (imp.width, imp.height) == (int(recorded["img.w"]), int(recorded["img.h"]))
+    assert imp.bit_depth() == int(recorded["img.bd"])
+    assert imp.stack_size() == int(recorded["img.n"])
+    assert (imp.n_channels, imp.n_slices, imp.n_frames) == tuple(
+        int(v) for v in recorded["img.dims"].split(","))
+    assert imp.display_range() == (float(recorded["img.dmin"]), float(recorded["img.dmax"]))
+    assert cs.stack_digest(imp) == recorded["img.px"] == "39a3c4c7"
+    assert cs.labels_digest(imp) == recorded["img.labels"]
+    assert imp.changes is False and recorded["img.chg"] == "0"
+    assert imp.roi is None and recorded["img.roi"] == "none"
+    assert imp.overlay is None and recorded["img.ovl"] == "none"
+    # `img.fi` is `:122`'s `imp2.setFileInfo(fi)` and `fi` is the record `getTiffInfo` built,
+    # **not** clone zero — see `open`'s docstring. The recorded directory is the reference's
+    # `<tmp>` redaction, so the comparison is on the two halves that are not a path.
+    assert recorded["img.fi"].endswith("/o.tif|-")
+    assert cs.fi_string(imp.file_info).endswith("/o.tif|-")
+    # AND THE PLANE REALLY IS READ OFF THE FILE ON DEMAND. Deleting the file afterwards is
+    # what tells a lazy read from one that already happened, and the answer is `:225-235`'s
+    # arm rather than an exception: ij1 logs *"Read error or file not found"* and hands back
+    # a blank processor of the stack's declared depth, so the window stays up over a file
+    # that has gone. An eager reader would still answer the ramp here.
+    assert np.array_equal(imp.plane(), O_TIF_PIXELS)
+    path.unlink()
+    logged = []
+    IJ.log_listener = logged.append
+    try:
+        after = imp.plane()
+    finally:
+        IJ.log_listener = None
+    assert not after.any() and after.shape == O_TIF_PIXELS.shape
+    assert any(line.startswith("Read error or file not found (1): ") for line in logged), (
+        f":227's log line, and what was written was {logged}")

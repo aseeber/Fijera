@@ -926,7 +926,27 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: table ever had — and an `<init>` seed is reachable from almost everything, so it sealed
 #: nothing it was not already sealing through the class's other members. A mechanism whose
 #: seed is a constructor cannot unseal anything by leaving.
-DIGEST = "01d89b78be065b52a86d24b4a2b2c2fb888240cdfcb58450ab0bb274f1e92fcd"
+#: **[#581](https://github.com/aseeber/PyFiji/issues/581) moves it by a deletion and by
+#: nothing else, a THIRD consecutive time and a third distinct reason**: `git diff
+#: --numstat` is `0 6` again, 24 mechanisms to 23, `TiffDecoder.getTiffInfo` out.
+#:
+#: Three in a row with the same `0 6` and three different causes is the entry. #570's seed
+#: was a class nothing else named; #580's was the table's only `<init>`, which could not
+#: unseal by leaving; and this one is a seed on a class **this port never transcribed at
+#: all** — ADR 0012 gave `ij.io.TiffDecoder`'s IFD walk to `tifffile`, so the method that
+#: paid this mechanism is `opener.get_tiff_info` and
+#: `claim_audit.transcribed_classes()["ij.io.TiffDecoder"]` is `None` on both sides of the
+#: commit. The seed was always a *reference* into ij1 rather than a pointer at a file here,
+#: and a seed of that kind cannot unseal anything by leaving either — for a different
+#: reason from #580's, and the pair bracket the two ways a departure can be silent.
+#:
+#: **The row that paid it is `File ▸ Import ▸ TIFF Virtual Stack...` and the class that
+#: actually landed is `ij.VirtualStack`, which has never had an entry here.** That is the
+#: `SITES` comment's point made in the digest: a refusal sentence names one mechanism, this
+#: table is seeded off those sentences, and a row with two absences in front of it
+#: contributes the nearer one. So this asset's vocabulary is a view of *first* absences and
+#: the count of mechanisms is a lower bound on the count of things missing.
+DIGEST = "21aba55944a05675fe0a12df0878f6ee9cdead056b6c351df74db6f0b6bfa4ac"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1569,16 +1589,24 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # row needs the class* rather than one of its methods. That claim was true then and is
     # paid now — `ij1/file_opener.py` is the class.
     #
-    # What replaced it for `File ▸ Import ▸ TIFF Virtual Stack...` is one method **above** it
+    # What replaced it for `File ▸ Import ▸ TIFF Virtual Stack...` was one method **above** it
     # rather than below, because building the lower half showed the walk stopping earlier
     # than the refusal claimed. `getTiffInfo` and not `<init>`: `new TiffDecoder(dir, name)`
     # is two assignments (`TiffDecoder.java:82-85`) and every caller in ij1 constructs one
     # before asking it anything, so a constructor seed would read a dozen rows that merely
     # *name* a TIFF as reaching this. The method is where the IFD walk is, and it is the one
     # `FileInfoVirtualStack.java:82` calls.
-    "TiffDecoder.getTiffInfo": frozenset({
-        ("ij.io.TiffDecoder", "getTiffInfo"),                 # TiffDecoder.java:813
-    }),
+    #
+    # ~~`TiffDecoder.getTiffInfo`~~ retired by
+    # [#581](https://github.com/aseeber/PyFiji/issues/581), which paid it and the
+    # `ij.VirtualStack` behind it in one commit. **Nothing replaces it**, and the reason is
+    # worth one line: the second absence was never seeded here at all, because the row's
+    # refusal sentence named only the first and this table is seeded off those sentences.
+    # So a mechanism that two absences stood behind was represented in this reading by one
+    # of them, and the walk's `sealed` column counted the rows reaching a name that was
+    # half the debt. The rule that produced that is the right one — a sentence may name one
+    # mechanism — and the consequence is that this table reports *where a named absence is
+    # reachable from* and never *whether the name is the whole of what is missing*.
     # `File ▸ Quit`, same ticket. **`quit` and not `run`**, even though `quit`'s whole body is
     # four lines that start a thread and the work is in `ImageJ.run` (`:824-854`): `run` is in
     # `ENTRY_FALLBACK` above, so seeding it would make every class that inherits an entry

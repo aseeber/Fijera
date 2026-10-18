@@ -2100,7 +2100,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # whose whole life is one ticket is what #148's rule looks like when it fires correctly:
     # the row was invisible under a name that was not quite its own, it got one, and then it
     # ran.
-    assert sum(counts) == len(live) == 45, (
+    #
+    # **45 -> 44 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, the nineteenth
+    # arrangement and a **second consecutive one-and-one**: the vocabulary falls 24 -> 23
+    # because `TiffDecoder.getTiffInfo` had exactly one label and `File > Import > TIFF
+    # Virtual Stack...` runs.
+    #
+    # **And it is a SIXTH way a name can mislead, the one the five above leave out.** Those
+    # are all about what a surviving or departing name says about the rows behind it. This
+    # one is about what a name says about the *work in front of it*:
+    # `TiffDecoder.getTiffInfo` was the whole of what this row's refusal named, and it was
+    # roughly a fifth of what the row needed -- `ij.VirtualStack` stood behind it and was
+    # named only in the module's docstring, because `thread_lister.NOT_TRANSCRIBED_SENTENCE`
+    # requires a sentence to name one mechanism and `tests/test_command_registry.py`'s own
+    # disjointness test enforces it.
+    #
+    # So the rule that keeps this queue readable is the rule that made the entry
+    # under-report. #556 measured that gap and wrote the price down
+    # (`file_info_virtual_stack.py`'s docstring: *"a door onto another door"*), which is the
+    # only reason it was visible at all -- and it was visible in **prose**, where nothing
+    # grades it. A row with two absences in front of it contributes the nearer one to every
+    # instrument here: this count, `command_survey.MECHANISM_NAMES`, and
+    # `docs/wayfinder/mechanism-reach.tsv`, whose own entry says the same thing from inside.
+    assert sum(counts) == len(live) == 44, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

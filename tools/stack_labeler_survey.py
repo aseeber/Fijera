@@ -219,9 +219,11 @@ def _image(name: str):
 def _make_virtual(stack):
     """`ImageStack.isVirtual` answering **true**, which nothing in `src/pyfiji` can.
 
-    `image_stack.Stack.is_virtual` is ij1's own base-class `return false`, and that module's
-    docstring names *"no virtual-stack door"* among what is not here — so the arm
-    `setup:39-42` takes for a file-backed stack has no input in this tree at all. This is
+    `image_stack.Stack.is_virtual` is ij1's own base-class `return false`, and `stack_of`
+    builds a resident `Stack` even over a lazy plane source — so the arm `setup:39-42` takes
+    for a file-backed stack has no input *through this class* at all, which is still true
+    after [#581](https://github.com/aseeber/PyFiji/issues/581) built `ij1/virtual_stack.py`
+    as a `PlaneSource`. This is
     `tools/pfr_reference.js`' answer to the same problem — *"the synthetic filter is the test
     double on both sides"* — narrowed to one predicate. The oracle drives a real
     `ij.VirtualStack`; this drives a resident stack that answers that one question the same

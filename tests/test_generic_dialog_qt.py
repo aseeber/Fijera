@@ -865,7 +865,13 @@ def test_the_import_command_runs_end_to_end_through_the_installed_application(
     # so the surviving refusal has to be one of the four that are still unbuilt, and
     # the ticked checkbox is the one that proves the panel's field was read as well.
     msg = str(e.value)
-    assert "Use virtual stack" in msg and "FilePlanes" in msg
+    assert "Use virtual stack" in msg
+    # The sentence names `VirtualStack.getProcessor` and not `FilePlanes` as of
+    # [#581](https://github.com/aseeber/PyFiji/issues/581), which built
+    # `ij1/virtual_stack.py` — the flat half only, where a folder wants the names arm.
+    # Asserted on the method, because the bare class is now transcribed and a claim at
+    # class granularity would read to `claim_audit` as a paid debt.
+    assert "VirtualStack.getProcessor" in msg
     assert "forced on by" not in msg     # the checkbox itself, not the separate-images
     assert folder_opener.HELP_URL not in msg
 

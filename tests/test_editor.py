@@ -1259,7 +1259,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # a sibling mechanism landing and the row it did not free being noticed. Every other
     # one-and-one above retired a name that had gated two or more labels at some point; this
     # one never gated anything but the row it was coined for.
-    assert len(live) == 45
+    # **45 -> 44 with [#581](https://github.com/aseeber/PyFiji/issues/581)**: one label ran and one name retired, a **second
+    # consecutive one-and-one**, and the departing entry is the second in a row that never
+    # gated anything but its own row. What distinguishes it from the one directly above is
+    # not duration but *accuracy*: `ij.gui.ImageWindow's replacing constructor` named the
+    # whole of what its row wanted, and `TiffDecoder.getTiffInfo` named roughly a fifth of
+    # it, with `ij.VirtualStack` standing behind it in the module docstring where no queue
+    # can read it. So this ledger now has both failure modes of a one-label entry on
+    # consecutive landings, and the count is identical for each.
+    assert len(live) == 44
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1436,7 +1444,15 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # A vocabulary count cannot see how long a name stood any more than it can see a
     # label's second move or a retirement's partiality, and the three readings together are
     # the whole of what this number is blind to.
-    assert len(declared) == 24
+    #
+    # **24 -> 23 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, a **fourth** reading and the one the three above
+    # leave out: `TiffDecoder.getTiffInfo` was paid in full *and* was never the whole debt.
+    # The row behind it needed `ij.VirtualStack` as well, which this vocabulary never had an
+    # entry for, because `thread_lister.NOT_TRANSCRIBED_SENTENCE` allows a refusal exactly
+    # one mechanism name and `test_the_patterns_are_disjoint_over_every_live_refusal`
+    # enforces it. So a count of declared names is a count of **first** absences, and the
+    # rule that keeps it readable is the rule that makes it a lower bound.
+    assert len(declared) == 23
 
 
 # ===========================================================================
@@ -1616,7 +1632,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # So the eight entries above are each *one class, one or two files*, and this is eleven
     # files for one **queue entry**. The pin counts files and the queue counts labels, and
     # this landing is the widest those two readings have ever been apart.
-    assert port_barrier.MODULES == 295
+    # **295 -> 296 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, the same route a **tenth** time, and the arriving
+    # file is the first that is a *storage* class: `ij1/virtual_stack.py` is
+    # `ij.VirtualStack`, one ij1 class, one PyFiji file. It is also the first arrival that
+    # is deliberately **partial** -- the names half is refused by name inside it -- which no
+    # entry above has been, and the pin reads the same +1 it reads for a class transcribed
+    # whole. `ij.io.TiffDecoder`, the ticket's *other* mechanism, contributes **zero** to
+    # this count on purpose: it is one function in `ij1/opener.py`, because a
+    # `tiff_decoder.py` would credit that class to this port in every claim in the tree.
+    assert port_barrier.MODULES == 296
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -1949,7 +1973,20 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # constructor that otherwise runs, which is the asymmetry this pair of pins exists to
     # show: the wider one counts every raise and this one counts only the `def`s that are
     # an address and nothing else.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 85
+    # **85 -> 84 with [#581](https://github.com/aseeber/PyFiji/issues/581), against `REFUSING_DEFS` FLAT at 311** -- and the
+    # arithmetic is a **four-way cancellation**, which neither pin has had before. Two
+    # whole-body refusals were paid (`file_info_virtual_stack._refuse`, the row's door, and
+    # `HyperStackConverter.reorder_virtual_stack`, built on the same commit); two arrived,
+    # and only one of the two is whole-body (`VirtualStack.get_processor`) because the other
+    # is a branch (`FileInfoVirtualStack.init`'s Bio-Formats arm). So the wide pin is flat
+    # across a landing that paid two refusals and added three files, and this one falls by
+    # one for a reason that is purely about **where the raise sits in the body**.
+    #
+    # Read against #569's entry above -- *a module that routes ten sentences through one
+    # helper is invisible to the first and worth exactly one to the second* -- the pair now
+    # has both of its degenerate cases on the record: a landing these pins over-count and a
+    # landing they under-count to zero.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 84
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2189,7 +2226,18 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # sentences re-pointed off an expired reason — which is the sharpest reading this pair
     # has had: a landing that built two absences, named two more and corrected two sentences
     # that had been wrong since #317 moved the corpus by exactly zero.
-    assert silent_arms.ROW_EXPOSURE == 195
+    # **195 -> 196 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, one row and a *sixth* consecutive rise of one --
+    # and a **third** in a row where the arriving row is the row the landing made run.
+    # `file_info_virtual_stack.MENU_GAPS` is gone and the module still spells the marker,
+    # because its docstring names four arms the row does not take. Three in a row is enough
+    # to stop calling it an inversion: **a module that pays its row's mechanism almost
+    # always keeps naming the arms the row does not take**, so +1 here is the default
+    # outcome of a successful landing and this pin's framing (*rising is a row that joined
+    # the blind spot*) reads backwards on exactly those commits. The corpus moves 542 ->
+    # 547 over 174 -> 175 files, and the fifth entry is in `ij1/stack_reducer.py` -- a file
+    # this landing changed no behaviour in and opened only to correct a reason that had
+    # stopped being true.
+    assert silent_arms.ROW_EXPOSURE == 196
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
