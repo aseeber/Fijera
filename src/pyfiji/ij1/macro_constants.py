@@ -95,6 +95,16 @@ KEYWORD_IDS = (MACRO, VAR, IF, ELSE, WHILE, DO, FOR, FUNCTION,
 #: name/id pair tuple rather than two parallel tuples because ij1's two lists are only
 #: parallel by maintenance, and `Symbol.getFunctionType:20-21` keys the whole 300..999 band
 #: on `PREDEFINED_FUNCTION` regardless of which id it is.
+#: `:28-44` — the `PREDEFINED_FUNCTION` ids this port names, because a built arm or a
+#: refusal spells them. The rest live only in `PREDEFINED_FUNCTIONS` below, which is what
+#: the symbol table is built from. [#586](https://github.com/aseeber/PyFiji/issues/586)
+#: added the five `macros/InvertAllLuts.txt` calls.
+REQUIRES = 322
+UPDATE_DISPLAY = 324
+GET_LUT = 348
+SET_LUT = 349
+GET_DIMENSIONS = 394
+
 PREDEFINED_FUNCTIONS = (
     ("run", 300), ("invert", 301), ("selectWindow", 302), ("wait", 303), ("beep", 304),
     ("resetMinAndMax", 305), ("resetThreshold", 306), ("print", 307), ("write", 308),
@@ -151,6 +161,8 @@ ENDS_WITH = 1035
 ATAN2 = 1036
 ASIN = 1046
 ACOS = 1047
+IS = 1050
+STACK = 1052
 MATCHES = 1053
 
 #: `:90-98` paired with `:99-107`.

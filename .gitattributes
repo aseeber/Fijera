@@ -21,6 +21,15 @@ docs/wayfinder/ij-fixture/** -text
 # here the bytes are *not ours* and the digest proves we changed nothing.
 src/pyfiji/ij1/IJ_Props.txt -text
 
+# `src/pyfiji/ij1/macros/*.txt` is the same rule one directory over, and the reason it is
+# a third rule rather than a widened second is that these are not *in* `ij.jar` the way
+# `IJ_Props.txt` is — they are read out of it through a **class-loader resource**
+# (`Macro_Runner.java:218-220`), which is the only copy that exists anywhere.
+# `macro-reference.tsv`'s `jar` group records each one's sha256 and
+# `tests/test_macro_language.py` asserts the committed bytes against it, so a CRLF
+# checkout would make a 68-line macro 68 bytes longer and a different digest.
+src/pyfiji/ij1/macros/*.txt -text
+
 # `src/pyfiji/fiji_bridge_rows.tsv` is compared **byte for byte** by
 # `tools/bridge_rows.py --check`, for the same reason as the two rules above and one more
 # of its own: some of its labels end in a **significant space** — `Spirals `, `chess `,

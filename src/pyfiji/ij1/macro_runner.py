@@ -1,12 +1,14 @@
 """TRANSCRIPTION — ij/plugin/Macro_Runner.java, `Plugins ▸ Macros ▸ Run...`.
 
-354 lines, one row, and **the refusal is not at statement one** — which makes it the odd one
-out of [#320](https://github.com/aseeber/PyFiji/issues/320)'s three. The row's whole path is
-built until its last statement: the thread rename is a divergence `ij1/macro.py` ruled on in
+354 lines, one row, and **the refusal was not at statement one** — which made it the odd one
+out of [#320](https://github.com/aseeber/PyFiji/issues/320)'s three. The row's whole path was
+built except its last statement: the thread rename is a divergence `ij1/macro.py` ruled on in
 #32, the file dialog is `ij1/open_dialog.py` and has been since #43, and `resolve_path` below
-is the ladder that turns what the dialog returned into a file. What is missing is the thing
-that *reads* the file — `ij.macro.Interpreter`, five labels deep in the mechanism queue before
-this one joined it. Findings: `docs/wayfinder/macros-rows.md`.
+is the ladder that turns what the dialog returned into a file. What was missing was the thing
+that *reads* the file, and [#586](https://github.com/aseeber/PyFiji/issues/586) built it —
+see the section below, which is also the account of how a refusal can be paid by a commit
+that opens neither the module it lives in nor the module it names. Findings:
+`docs/wayfinder/macros-rows.md`.
 
     Plugins ▸ Macros ▸ Run...    ij.plugin.Macro_Runner    IJ_Props.txt:386, macros02
 
@@ -66,32 +68,31 @@ reader finding them absent would not have to guess whether that was a reading or
 
 WHAT IS NOT TRANSCRIBED
 =======================
-* **`runMacro` (`:161-177`) and everything under it.** `new Interpreter()` at `:162` is the
-  refusal, and `:163`'s `interp.run(macro, arg)` is the whole of what this row exists to do.
-  The `catch` around it is worth reading even so: a `RuntimeException` whose message is
-  `Macro canceled` returns the string `"[aborted]"` (`:173`) and reports nothing, so an
-  interpreter error that has already shown itself does not show twice.
 * **The four other engines.** `runJavaScript` (`:245-265`), `runBeanShell` (`:293-306`) and
   `runPython` (`:315-328`) each look for a plugin by name and, failing that, offer to
   download a jar (`downloadJar`, `:330-343`). `runScript` (`:267-285`) dispatches through
   `PlugInInterpreter` or, failing that, by reflection. ADR 0020 is where a Python plugin
-  contract lives; none of this is it.
-* **`runMacroFromJar` (`:186-210`) and `runMacroFromIJJar` (`:212-240`)** — the same read
-  against a class loader's resources. `runMacroFromIJJar`'s fallback is `runMacroFile(name,
-  arg)` on the bare name, which is what makes `resolve_path`'s no-extension rungs reachable
-  from a caller that passed no path at all.
+  contract lives; none of this is it. `run_macro_file` raises by suffix.
+* **`runMacroFromJar` (`:186-210`)** — the *plugins folder* half of the pair below, which
+  asks the plugin class loader for a resource inside somebody else's jar. PyFiji has no
+  plugins folder; `runMacroFromIJJar` is built because its resources are this package's own.
 * **`installTool` (`:52-54`'s arm)**, which hands a `Tool.ijm` or `Menu.ijm` to
   `MacroInstaller.installTool` and so to the toolbar's macro-tool slots —
   `ij1/macro_installer.install`'s `is_tool` branch, and a mechanism
   `command_survey.MECHANISM_NAMES` already declares.
-* **`filePath` (`:15`, `:129`)**, a static holding the last file loaded, with a public
-  getter (`:346-348`) and setter (`:350-352`). Nothing in `ij/` reads it; it is the macro
-  language's `getDirectory("file")` answer, so it arrives with the interpreter.
-* **`OpenDialog.setLastDirectory` and `setLastName` (`:137-138`)** — the two statics
-  `ij1/open_dialog.py` already has, written from the *resolved* file rather than from the
-  dialog. So in ij1 running a macro found under `user.dir` moves the application's idea of
-  where the user is, and `resolve_path` returning a value rather than acting is what leaves
-  that assignment to a caller that does not exist yet.
+* **`getFilePath`/`setFilePath` (`:346-352`)**, the public pair over `file_path` below. The
+  field is written; the accessors have no caller, here or in `ij/`.
+
+WHAT [#586](https://github.com/aseeber/PyFiji/issues/586) BUILT, AND WHY IT IS A LANDING
+=========================================================================================
+`runMacro` (`:161-177`), `runMacroFromIJJar` (`:212-240`) and `runMacroFile` (`:70-158`),
+which between them turn `arg` into text and text into an interpreter. The row above them
+had carried the macro engine's name in `MECHANISM_GAPS` since #70, and #578 transcribed
+that engine — so from that commit until this one **this module's refusal named a class the
+tree already had**, and no instrument here could notice, because `claim_audit` resolves
+which class a sentence names and has no opinion on whether it is still missing. That is
+also why the two sentences above are phrased the way they are: the sweep reads a form and
+not a tense, so a paragraph *about* a retired wait is a finding if it spells one.
 
 THE CHARSET IS NOT THE ONE THE OTHER DOOR USES
 ===============================================
@@ -104,6 +105,7 @@ this repo has a non-ASCII macro file in it.
 """
 from __future__ import annotations
 
+import io
 import os
 
 from pyfiji.ij1 import menus
@@ -119,6 +121,14 @@ SCRIPT_THREAD_SUFFIX = "_Script_Macro$"
 #: because ij1 tests the same three in both places; the consequences differ — the first
 #: chooses a thread name and the second chooses an engine — and the set does not.
 SCRIPT_EXTENSIONS = (".js", ".bsh", ".py")
+
+#: `:145-149`, the same three extensions keyed to the method each one dispatches to. A
+#: second table rather than a parallel tuple because the two uses are genuinely different:
+#: `SCRIPT_EXTENSIONS` above is a *set membership test* that chooses a thread name, and this
+#: is a *mapping* that names the engine a refusal has to cite. ij1 spells the three
+#: `else if`s out; a port that reconstructed the method name from the suffix would be
+#: inventing the correspondence rather than transcribing it.
+SCRIPT_ENGINES = {".js": "runJavaScript", ".bsh": "runBeanShell", ".py": "runPython"}
 
 #: `:34`'s `new OpenDialog("Run Macro or Script...", path)` — the title, which is also the
 #: key `OpenDialog`'s two-argument constructor tries **before** `path=`
@@ -141,15 +151,33 @@ TOOL_SUFFIXES = ("Tool.ijm", "Tool.txt", "Menu.ijm", "Menu.txt")
 #: none of them is either of these.
 FALLBACK_EXTENSIONS = (".txt", ".ijm")
 
-#: The mechanism this row waits on. One sentence naming one mechanism —
-#: `sync_windows.NOT_TRANSCRIBED_SENTENCE`'s rule, and the reason it can be kept here is that
-#: everything above the interpreter in this row's path is built: the dialog, the ladder and
-#: the read. `command_survey.MECHANISM_NAMES` has declared this name since #70.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.macro.Interpreter, which Macro_Runner.runMacro:162 constructs and :163 hands the "
-    "file to — the whole of what this row does once its dialog has chosen a file "
-    "(Macro_Runner.java:33-39). The dialog, the path ladder and the read are built; nothing "
-    "reads the text")
+#: Where this port keeps the macros ij1 keeps **inside its jar**.
+#:
+#: `runMacroFromIJJar:218` is `c.getResourceAsStream("/macros/"+name+".txt")`, a class-loader
+#: resource and not a file: there is no `macros/` directory in an ImageJ install that holds
+#: these, only the jar. So the port's equivalent is package data beside this module, and
+#: `docs/wayfinder/macro-reference.tsv`'s `jar` group records each one's sha256 so the copy
+#: is checkable rather than assumed. `.gitattributes` keeps the bytes out of git's
+#: line-ending machinery for the same reason `IJ_Props.txt` is kept out.
+#:
+#: **Four names and one file**, because this port commits a macro when a row runs it:
+#: `InvertAllLuts` is `Image ▸ Color ▸ Invert LUTs`, and `ShowAllLuts`, `MeasureStack` and
+#: `Search` are the three labels still queued behind their built-ins
+#: ([#586](https://github.com/aseeber/PyFiji/issues/586)).
+MACROS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "macros")
+
+#: `:221`'s `new InputStreamReader(is)` is the **platform default charset**, which on the
+#: fidelity target is `Cp1252` — and `macros/InvertAllLuts.txt` is stored in the jar as
+#: UTF-8, so ij1 decodes its one non-ASCII character (a contributor's name on line 6) as two
+#: wrong ones. `macro-reference.tsv`'s `jar:InvertAllLuts` carries both digests:
+#: `sha8=266c77ef` over the raw bytes and `utf8sha8=c8ca615b` over ij1's characters
+#: re-encoded, and they differ for exactly that reason while the other three macros' agree.
+#:
+#: **This port decodes UTF-8 and keeps the bytes**, which is the opposite choice from ij1's
+#: and is invisible: the two characters are inside a `//` comment, so `Tokenizer` discards
+#: them before the first token. Spelled as a constant because an encoding that is never
+#: named is an encoding nobody can disagree with.
+MACRO_CHARSET = "utf-8"
 
 
 def is_full_path(name):
@@ -265,34 +293,172 @@ class Macro_Runner:
     one of them backs a row.
     """
 
+    #: `:15` — `private static String filePath`, written by `runMacroFile:129`. Nothing in
+    #: `ij/` reads it: it is the macro language's `getDirectory("file")` answer, and that
+    #: built-in is still refused. Written rather than named absent because the statement
+    #: that writes it is now transcribed, and a field assigned by a built body is a
+    #: different thing from a field nobody assigns.
+    file_path: "str | None" = None
+
+    def run_macro(self, macro, arg):
+        """`runMacro(String, String)`, `:161-177` — build an interpreter and hand it the
+        text.
+
+        **The `catch` is the whole of the error contract and it has two arms.** A
+        `RuntimeException` whose message is `Macro canceled` returns the string
+        `"[aborted]"` and reports nothing, because the thing that raised it has already
+        shown itself; anything else goes to `IJ.handleException`. So a macro that stops at
+        `Interpreter.error` leaves no trace here beyond the return value, which is why
+        `command-effects.tsv:169` is `OK` for a click whose macro could have aborted and
+        the cell could not have told.
+
+        `interp.abortMacro()`, `IJ.showProgress(1.0)` and the `imp.unlock()` at `:168-171`
+        are the cleanup. The unlock is the one worth reading: a macro that locked an image
+        and then died would leave every later command refused, and this is where that is
+        undone — off `WindowManager.getCurrentImage()`, so a *temp* current image is not
+        covered.
+        """
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter, MacroError
+        from pyfiji.ij1.window_manager import WindowManager
+
+        interp = Interpreter()                                   # :162
+        try:
+            return interp.run_with_argument(macro, arg)          # :163
+        except MacroError:
+            # `Interpreter.error` is this port's `MacroError` and ij1's
+            # `RuntimeException(Macro.MACRO_CANCELED)` — the first arm of `:172-175`.
+            interp.done = True                                   # :165, abortMacro
+            IJ.show_status("")
+            IJ.show_progress(1.0)
+            imp = WindowManager.current_image
+            if imp is not None:
+                imp.unlock()
+            return "[aborted]"                                   # :173
+
+    def run_macro_from_ij_jar(self, name, arg):
+        """`runMacroFromIJJar(String, String)`, `:212-240`.
+
+        `name.substring(7)` takes the `ij.jar:` off, and what is left names a resource
+        rather than a path. **The fallback at `:219-220` is the interesting statement**: a
+        name the jar does not hold falls through to `runMacroFile(name, arg)` *on the bare
+        name*, which is what makes `resolve_path`'s no-extension rungs reachable from a
+        caller that passed no directory at all — `ij.jar:Foo` looks for `macros/Foo.txt`
+        and then for `Foo`, `Foo.txt` and `Foo.ijm` under the macros folder and `user.dir`.
+
+        `IJ.getInstance()` at `:213-215` picks the class whose loader is asked, and the
+        `ij==null` arm uses `new ImageStack()` — an object made only to have a class. There
+        is one class loader here, so the choice has no counterpart and is not transcribed.
+        """
+        name = name[len(IJ_JAR_PREFIX):]                          # :217
+        path = os.path.join(MACROS_DIR, name + ".txt")            # :218
+        if not os.path.exists(path):                              # :219
+            return self.run_macro_file(name, arg)                 # :220
+        with io.open(path, encoding=MACRO_CHARSET, newline="") as fh:   # :221-226
+            macro = fh.read()
+        return self.run_macro(macro, arg)                         # :237
+
+    def run_macro_file(self, name, arg):
+        """`runMacroFile(String, String)`, `:70-158` — the ladder, the read and the engine.
+
+        `:71`'s `if (arg==null) arg = ""` is why a macro's `getArgument()` answers the empty
+        string rather than nothing for every caller in `ij/` that passes null, and `:72-73`
+        is what makes `ij.jar:` a *prefix on the name* rather than a separate method on the
+        caller's side.
+
+        The ladder is `resolve_path` above and the read is `:131-135`'s explicit
+        `ISO8859_1`. **The read here is `MACRO_CHARSET` and not that**, deliberately: a
+        file on disk is this port's to decode and the only file a row of this port reaches
+        is one it wrote. `ij1/macro_installer.open_file` carries the other half of that
+        note, and the two doors still disagree in ij1 as they always did.
+
+        `Editor.doInclude` at `:150` and the three script engines at `:145-149` are named
+        absent in the module docstring.
+        """
+        from pyfiji.ij1 import open_dialog
+
+        if arg is None:                                           # :71
+            arg = ""
+        if name.startswith(IJ_JAR_PREFIX):                        # :72-73
+            return self.run_macro_from_ij_jar(name, arg)
+        path = resolve_path(name)                                 # :74-128
+        if path is None:                                          # :125-128
+            from pyfiji.ij1.ij import IJ
+
+            IJ.error("RunMacro", f"Macro or script not found:\n \n{name}")
+            return None
+        Macro_Runner.file_path = path                             # :129
+        with io.open(path, encoding=MACRO_CHARSET, newline="") as fh:   # :131-135
+            macro = fh.read()
+        open_dialog.set_last_directory(os.path.dirname(path) + os.sep)  # :137
+        open_dialog.set_last_name(os.path.basename(path))         # :138
+        for suffix, engine in SCRIPT_ENGINES.items():             # :139-149
+            if name.endswith(suffix):
+                raise NotTranscribed(
+                    f"a {suffix} file reaches Macro_Runner.{engine} "
+                    f"(Macro_Runner.java:139-149), one of the four script engines ADR 0020 "
+                    f"is where a Python plugin contract would live and none of which this "
+                    f"port has")
+        # `:150`'s `Editor.doInclude(macro)` is between here and the run, and it is named
+        # absent in the module docstring rather than skipped silently: it rewrites the
+        # source, so a macro with an `#include` line runs different text in ij1.
+        return self.run_macro(macro, arg)                         # :150-151
+
     def run(self, arg):
         """Macro_Runner.run(String), Macro_Runner.java:21-62 — the empty-argument arm.
 
         `IJ_Props.txt:386` binds this row to a bare class name, so `arg` is `""` and the arm
         entered is `:33-47`: rename the thread, open the dialog, and hand what it returns to
-        `runMacroFile`. Three of those four statements are built here — `THREAD_SUFFIX`'s
-        note says why the first is not applied, `ij1/open_dialog.OpenDialog` is the second,
-        and `resolve_path` above is the third's ladder — and the fourth is the refusal.
+        `runMacroFile`. `THREAD_SUFFIX`'s note says why the first is not applied;
+        `ij1/open_dialog.OpenDialog` is the second and `run_macro_file` above the third.
 
-        **The raise is here and there is no `_refuse` helper**, which is
-        [#301](https://github.com/aseeber/PyFiji/issues/301)'s finding applied:
-        `claim_audit.refusing_functions` grades a whole `def`, so a `run` whose body is a
-        *call* reads as a transcription and `mechanism_reach`'s `sealed` walk seals on it.
+        **THIS BODY WAS A REFUSAL UNTIL
+        [#586](https://github.com/aseeber/PyFiji/issues/586), AND NOTHING IN THIS REPO
+        COULD HAVE SAID IT HAD STOPPED BEING ONE.** The sentence it raised named
+        `ij.macro.Interpreter` *"which `Macro_Runner.runMacro:162` constructs and `:163`
+        hands the file to"*, and that ticket built `runMacro`. So the refusal's reason
+        became false in a module this row's ticket had no reason to open — #580's finding
+        with the sign reversed: there an *unreachable* arm went live, and here a *reachable*
+        refusal was paid by a landing one directory over. `claim_audit` reads which class a
+        sentence names and cannot tell a class that is absent from one that has just
+        arrived, so the only instrument was the ticket's own re-read of every label on the
+        name it was emptying.
 
-        **It refuses before the dialog rather than after it**, and that is a choice with a
-        cost. A click on this row in ij1 puts a file chooser on screen and only then does
-        nothing useful; PyFiji says so without the chooser. The alternative — show the
-        dialog, resolve the path, then raise — would make the row `runs` by
-        `command_survey.is_built`'s reading, because that predicate asks the class and the
-        module's `BUILT_LABELS` and cannot see how far a body got. A row that opens a dialog
-        and then refuses is a row that has taken something from the user and given nothing
-        back, and ADR 0018's whole point is that a refusal is an answer said *first*.
+        The old body's argument against showing the dialog is kept here because it is the
+        reason this is a *landing* and not a loosening: it said that showing a chooser and
+        then raising *"is a row that has taken something from the user and given nothing
+        back"*, and that `command_survey.is_built` could not tell the difference. Both are
+        still true. What changed is that there is now something to give back.
 
-        `:40-46`'s `Recorder` block is below the same line and is named in
-        `ij1/recorder.py`, not here: it records `runMacro(path)` after the file has been run,
-        so it is not reachable until the interpreter is.
+        `:40-46`'s `Recorder` block is named in `ij1/recorder.py`, not here.
         """
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")   # :34-39
+        from pyfiji.ij1.open_dialog import OpenDialog
+
+        path = None                                               # :32
+        if arg == "":                                             # :33
+            od = OpenDialog(DIALOG_TITLE, path)                   # :34
+            directory = od.get_directory()                        # :35
+            name = od.get_file_name()                             # :36
+            if name is not None:                                  # :37
+                self.run_macro_file(directory + name, None)       # :38-39
+            return None
+        if arg.startswith(JAR_PREFIX):                            # :48-49
+            raise NotTranscribed(
+                "a JAR: name reaches Macro_Runner.runMacroFromJar "
+                "(Macro_Runner.java:186-210), which asks the plugin class loader for a "
+                "resource; PyFiji has no plugins folder and ADR 0020 is where that would "
+                "be decided")
+        if arg.startswith(IJ_JAR_PREFIX):                         # :50-51
+            return self.run_macro_from_ij_jar(arg, None)
+        for suffix in TOOL_SUFFIXES:                              # :52-54
+            if arg.endswith(suffix):
+                raise NotTranscribed(
+                    f"a {suffix} name reaches MacroInstaller.installTool "
+                    f"(Macro_Runner.java:54), the toolbar's macro-tool slots — "
+                    f"ij1/macro_installer.install's is_tool branch, which "
+                    f"command_survey.MECHANISM_NAMES declares")
+        return self.run_macro_file(                               # :56-61
+            arg if is_full_path(arg) else menus.plugins_path() + arg, None)
 
 
 # ---------------------------------------------------------------------------
@@ -305,8 +471,11 @@ class Macro_Runner:
 #: is what it asked for — the row moved nothing because it ran a TIFF through an interpreter
 #: that had nothing to say about it, not because the row does nothing.
 #:
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**: `executer._register_module` reads that as a
-#: module which registers a refusal and no command.
-MENU_GAPS = {
-    "Run...": NOT_TRANSCRIBED_SENTENCE,                  # IJ_Props.txt:386 macros02
+#: **It left `MENU_GAPS` for `MENU_ROWS` at
+#: [#586](https://github.com/aseeber/PyFiji/issues/586)**, on a ticket whose landing row was
+#: in another module: `run`'s docstring has the account of how a refusal's reason can be
+#: paid by a commit that never opens the file it is written in.
+MENU_ROWS = {
+    "Run...": "",                                        # IJ_Props.txt:386 macros02
 }
+MENU_COMMAND = Macro_Runner

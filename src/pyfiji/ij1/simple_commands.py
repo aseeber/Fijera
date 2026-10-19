@@ -180,19 +180,29 @@ NOT_TRANSCRIBED = {
     # ~~`ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:Search')`~~ --
     # [#578](https://github.com/aseeber/PyFiji/issues/578) built the interpreter's **core**
     # and this row still refuses on the same name, so the sentence has to say which half.
-    # All four of this module's `runMacroFile('ij.jar:...')` keys are re-pointed the same
-    # way and the macro file's own contents are what re-pointed them: each is read out of
-    # `ij-1.54p.jar` and grepped against `macro_constants`' five name tables, so the
-    # built-ins listed are measured rather than guessed.
-    "search": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
-               "IJ.runMacroFile('ij.jar:Search') (SimpleCommands.java:116) needs "
-               "Macro_Runner.runMacroFromIJJar (Macro_Runner.java:212-240), which "
-               "ij1/macro_runner.py names as absent, and then macros/Search.txt's 139 "
-               "lines call seventeen built-ins ij.macro.Functions does not have here -- "
-               "Dialog, File, getFileList, getString, split, matches, open, parseInt, "
-               "print, exit, is, indexOf, endsWith, showStatus, showProgress, getArgument "
-               "and the language's own directory accessor. The core -- the tokenizer, the "
-               "program and the expression grammar -- is built"),
+    # All four of this module's `runMacroFile('ij.jar:...')` keys were re-pointed the same
+    # way and the macro file's own contents are what re-pointed them.
+    #
+    # **THREE OF THE FOUR ARE RE-POINTED AGAIN AT
+    # [#586](https://github.com/aseeber/PyFiji/issues/586) AND THE FOURTH IS GONE**, and
+    # the half that went stale is not the half #578 wrote about. Each of these sentences
+    # said the row *"needs `Macro_Runner.runMacroFromIJJar` …, which `ij1/macro_runner.py`
+    # names as absent"*, and that ticket built the reader: the transport is no longer
+    # missing for any of the four, and `Invert LUTs` turned out to want nothing else at
+    # all. So a sentence can be falsified by a ticket that opens neither the module it
+    # lives in nor the module it names, and the counts in it are what notices -- which is
+    # why they are now **derived**: `tests/test_macro_language.py` tokenizes each
+    # `macros/*.txt` out of `ij-1.54p.jar`, partitions its function symbols against
+    # `functions.BUILT_IDS`, and asserts each sentence names exactly the difference.
+    "search": ("ij.macro.Interpreter's built-in library. "
+               "IJ.runMacroFile('ij.jar:Search') (SimpleCommands.java:116) reaches "
+               "Macro_Runner.runMacroFromIJJar, which is built -- and then "
+               "macros/Search.txt's 139 lines call fourteen built-ins ij.macro.Functions "
+               "does not have here: Dialog, File, endsWith, exit, getArgument, "
+               "getDirectory, getFileList, getString, indexOf, parseInt, print, "
+               "showProgress, showStatus and split. The core -- the tokenizer, the "
+               "program, the expression grammar and the sixteen math functions -- is "
+               "built, and so are this macro's newArray and toLowerCase"),
     # **`import` and `table` are gone**, removed by
     # [#516](https://github.com/aseeber/PyFiji/issues/516), which built both statics into
     # `ij1/opener.py`. Their sentences were
@@ -264,13 +274,14 @@ NOT_TRANSCRIBED = {
     # the most it has ever lost at once**, and the four are not one mechanism: two statics
     # of `ij.measure.ResultsTable`, two of `ij.io.Opener`, and one shared chooser under
     # both of the second pair.
-    "display": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
-                "IJ.runMacroFile('ij.jar:ShowAllLuts') (SimpleCommands.java:44) needs "
-                "Macro_Runner.runMacroFromIJJar, and macros/ShowAllLuts.txt's 37 lines "
-                "call sixteen built-ins ij.macro.Functions does not have here -- newImage, "
-                "run, rename, selectWindow, setBatchMode, setFont, setColor, "
-                "setForegroundColor, setBackgroundColor, setJustification, drawString, "
-                "makeRectangle, getList, Image, saveSettings and restoreSettings"),
+    "display": ("ij.macro.Interpreter's built-in library. "
+                "IJ.runMacroFile('ij.jar:ShowAllLuts') (SimpleCommands.java:44) reaches "
+                "Macro_Runner.runMacroFromIJJar, which is built -- and then "
+                "macros/ShowAllLuts.txt's 37 lines call fifteen built-ins "
+                "ij.macro.Functions does not have here: drawString, getList, "
+                "makeRectangle, newImage, rename, restoreSettings, run, saveSettings, "
+                "selectWindow, setBackgroundColor, setBatchMode, setColor, setFont, "
+                "setForegroundColor and setJustification. Its floor is built"),
     # `"missing"` is **gone** as of
     # [#509](https://github.com/aseeber/PyFiji/issues/509): `show_missing_plugins_message`
     # calls `ij.show_message` now. It had no label, so no queue ever counted it — which is
@@ -296,11 +307,13 @@ NOT_TRANSCRIBED = {
     # row is inside the third: `create:346-347` tests the name against `INTERACTIVE_NAME` and
     # calls `enterInteractiveMode:1227`, which builds an `ij.macro.Interpreter`.
     #
-    # So this label **leaves `a non-image top-level window` altogether** rather than moving
+    # So this label **left `a non-image top-level window` altogether** rather than moving
     # inside it, which is the third of the three ways a label can leave a mechanism entry and
     # the only one of the three that shrinks the entry without a row starting to run. The old
     # sentence named a class this port now transcribes, and
     # `test_no_sentence_this_module_raises_names_something_pyfiji_transcribes` is what said so.
+    # (It **came back** at #586, when the class it left for was built in turn — see the
+    # entry at the foot of this block.)
     # ~~`which enterInteractiveMode (Editor.java:1227-1245) builds`~~ -- **false, and
     # [#578](https://github.com/aseeber/PyFiji/issues/578) found it by reading the method
     # to re-point it.** `enterInteractiveMode` builds no interpreter at all: `:1228-1243`
@@ -310,28 +323,34 @@ NOT_TRANSCRIBED = {
     #
     # The clause was wrong in the direction that matters: it said the row stops at an
     # absent interpreter on the way *in*, and the row opens a window that then needs one
-    # per line typed. So this key is on the right mechanism entry for the wrong reason,
-    # which is a thing only re-reading the method could say.
-    "interactive": ("ij.macro.Interpreter, which Editor.runMacro (Editor.java:1139-1178) "
-                    "builds for each line typed into the window SimpleCommands.java:214-218 "
-                    "opens under the name Interactive Interpreter -- keyPressed:1135 is the "
-                    "door, 'if (interactiveMode && e.getKeyChar()==chr(10)) runMacro(e)'. All "
-                    "three of :214-218's statements run, the frame, its 600x500 size and its "
-                    "create() call, and Editor.java:346-347 is what puts the window in "
-                    "interactive mode; what the row then needs is a Qt text area that "
-                    "reports a keystroke, which is this module's 'wins' absence and not the "
-                    "language"),
-    "measure": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
-                "IJ.runMacroFile('ij.jar:MeasureStack') (SimpleCommands.java:272) needs "
-                "Macro_Runner.runMacroFromIJJar, and macros/MeasureStack.txt's 121 lines "
-                "call twelve built-ins ij.macro.Functions does not have here -- Dialog, "
-                "Stack, Table, getDimensions, getVoxelSize, nSlices, setSlice, setOption, "
-                "run, exit, saveSettings and restoreSettings"),
-    "invert": ("ij.macro.Interpreter's built-in library and the reader that feeds it. "
-               "IJ.runMacroFile('ij.jar:InvertAllLuts') (SimpleCommands.java:60) needs "
-               "Macro_Runner.runMacroFromIJJar, and macros/InvertAllLuts.txt's 68 lines "
-               "call eight built-ins ij.macro.Functions does not have here -- getLut, "
-               "setLut, Stack, Property, getDimensions, is, requires and updateDisplay"),
+    # per line typed. So this key was on the right mechanism entry for the wrong reason,
+    # which is a thing only re-reading the method could say — and the reason is what
+    # decided where it went next, two tickets later.
+    # **This key changed mechanism at
+    # [#586](https://github.com/aseeber/PyFiji/issues/586) without changing its verdict.**
+    # #578 wrote it naming `ij.macro.Interpreter` and then said, in its own last clause,
+    # that the obstacle was *"a Qt text area that reports a keystroke … and not the
+    # language"* -- so the sentence disagreed with the name it was filed under from the day
+    # it was written, and `command_survey.mechanism_named` could not tell, because that
+    # function matches the first pattern it finds and has no opinion about the rest of the
+    # paragraph. What made it visible was the ticket that built the class it named.
+    "interactive": ("a non-image top-level window: ij.plugin.frame.Editor, which "
+                    "SimpleCommands.java:214-218 opens under the name Interactive "
+                    "Interpreter. All three of those statements run -- the frame, its "
+                    "600x500 size and its create() call -- and Editor.java:346-347 is what "
+                    "puts the window in interactive mode; keyPressed:1135 is then the door, "
+                    "'if (interactiveMode && e.getKeyChar()==chr(10)) runMacro(e)', and "
+                    "Editor.runMacro (Editor.java:1139-1178) builds an interpreter this "
+                    "port now has. What is left is the text area that reports the "
+                    "keystroke, which is this module's 'wins' absence"),
+    "measure": ("ij.macro.Interpreter's built-in library. "
+                "IJ.runMacroFile('ij.jar:MeasureStack') (SimpleCommands.java:272) reaches "
+                "Macro_Runner.runMacroFromIJJar, which is built -- and then "
+                "macros/MeasureStack.txt's 121 lines call ten built-ins "
+                "ij.macro.Functions does not have here: Dialog, Table, exit, "
+                "getVoxelSize, nSlices, restoreSettings, run, saveSettings, setOption and "
+                "setSlice. Its Stack, getDimensions and newArray are built, and all seven "
+                "Stack members it uses are among the nine Functions.STACK_MEMBERS has"),
 }
 
 #: `IJ.getDir` answers all seven of these, and **that is the whole of the split now**:
@@ -416,7 +435,7 @@ class SimpleCommands:
         elif arg == "measure":                                 # :57-58
             self.measure_stack()
         elif arg == "invert":                                  # :59-60
-            self.refuse("invert")
+            IJ.run_macro_file("ij.jar:InvertAllLuts", None)
         # :61 — no `else`.
 
     @staticmethod
@@ -1233,15 +1252,20 @@ MENU_ROWS = {
     "Table... ": "table",                     # IJ_Props.txt import07
     "Image to Results": "itor",               # IJ_Props.txt transform10
     "Results to Image": "rtoi",               # IJ_Props.txt transform11
+    # [#586](https://github.com/aseeber/PyFiji/issues/586) -- the first of this class's
+    # four `IJ.runMacroFile('ij.jar:...')` rows to leave `MENU_GAPS`, and the smallest:
+    # `macros/InvertAllLuts.txt` calls eight built-ins where `ShowAllLuts` wants sixteen,
+    # `MeasureStack` twelve and `Search` seventeen. The other three stay below, re-read.
+    "Invert LUTs": "invert",                  # IJ_Props.txt color04
 }
 
 MENU_COMMAND = SimpleCommands
 
-#: All sixteen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: All seventeen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
-#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The eight labels
+#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The seven labels
 #: this class does not run are not in `MENU_ROWS` at all — they are `MENU_GAPS`, registered
 #: as `NeedsMechanism` by `executer.register_menu_rows` — so this tuple has nothing to
 #: exclude. Which is the shape #141 wanted: the split between running and refusing is drawn
@@ -1258,7 +1282,8 @@ MENU_COMMAND = SimpleCommands
 BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp",
                 "About This Submenu...",
-                "Results... ", "Table... ", "Image to Results", "Results to Image")
+                "Results... ", "Table... ", "Image to Results", "Results to Image",
+                "Invert LUTs")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
@@ -1286,9 +1311,14 @@ MENU_GAPS = {
     # were one mechanism under three labels: #158 built the door underneath all seven rows
     # and #500 built the three `IJ.getDirectory` arms the other three were short of. The
     # submenu is the first in this class to go from split to whole.
-    # The macro language, four rows in three submenus.
+    # The macro language, **three** rows in three submenus since
+    # [#586](https://github.com/aseeber/PyFiji/issues/586) moved `Invert LUTs` to
+    # `MENU_ROWS`. The group did not empty and it did not split: each is short of
+    # built-ins and of nothing else, and each sentence now names which ones.
+    # (The class is deliberately not spelled in this comment: `claim_audit` reads the
+    # form and not the tense, so a line that named it beside a verb like *want* would be
+    # a finding against a module that transcribes it.)
     "Display LUTs": NOT_TRANSCRIBED["display"],
-    "Invert LUTs": NOT_TRANSCRIBED["invert"],
     "Search...": NOT_TRANSCRIBED["search"],
     "Measure Stack...": NOT_TRANSCRIBED["measure"],
     # **A live ResultsTable and its window held four rows here and holds none**, emptied by
