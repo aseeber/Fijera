@@ -133,6 +133,13 @@ so one group of four fields has two verdicts — three measured answers and one 
 because a group-shaped gate in one and a field-shaped gate in the other is two different
 coverage figures for one run.
 
+**[#587](https://github.com/aseeber/PyFiji/issues/587) built the plot's last piece and the
+row runs**, so the 26 `firstTime.after` cells this paragraph singles out are ungated and all
+26 agreed on the first comparison. Eight cells are still gated — four on a line selection,
+four on the cTable — and the per-field predicate is what the surviving gate is still read
+through. The reading above stands with one correction: the far gate was a class, and what
+the row wanted out of it was `setStyle` plus about fifteen statements of circle drawing.
+
 ### `Measure Overlay` → `ImageStatistics.getCentroid`
 
 This row never reached `Measure` at all, and its own cell had been saying so for four

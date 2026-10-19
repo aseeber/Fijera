@@ -263,9 +263,20 @@ def test_neither_mechanism_is_new_vocabulary():
     # of its class — and `Plot Z-axis Profile` is the label that keeps it, because
     # `ZAxisProfiler.java:108`'s one `setStyle` call selects `drawShape` and `fillShape`
     # where this row's one `getSize` call selected four statements.
+    #
+    # **And the fifth direction read once more, which closes it.**
+    # [#587](https://github.com/aseeber/PyFiji/issues/587) built `Plot.setStyle` and the two
+    # circle arms behind it, `Plot Z-axis Profile` runs, and `ij.gui.Plot` leaves this table
+    # entirely. The price was about **fifteen** statements — `drawShape`'s `default:` label
+    # is four `drawLine` calls and `fillShape`'s circle label is a 3x3 block of `drawDot` —
+    # against the ~230 the paragraph above reached for, which is the size of both methods
+    # together. So the same entry's three labels were paid at 1,565 lines, four statements
+    # and fifteen, and the paragraph above made the pricing error it was written to warn
+    # about, in the sentence that warns about it.
     assert "ij.gui.ProfilePlot" not in by_mechanism
     assert "Plot XY Profile" not in cs.live_refusals()
-    assert set(by_mechanism["ij.gui.Plot"]) == {"Plot Z-axis Profile"}
+    assert "ij.gui.Plot" not in by_mechanism
+    assert "Plot Z-axis Profile" not in cs.live_refusals()
     # **Three since [#301](https://github.com/aseeber/PyFiji/issues/301)**, and the third
     # is the largest class in this queue: `Analyze ▸ Analyze Particles...` reaches
     # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and

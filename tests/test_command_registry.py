@@ -2154,7 +2154,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # priced this label at `getSize` *and a span seven lines too wide*, and it priced
     # `Plot Z-axis Profile` as the cheaper landing when that row's one `setStyle` call
     # selects `drawShape` and `fillShape`.
-    assert sum(counts) == len(live) == 41, (
+    #
+    # **41 -> 40 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, the
+    # twenty-first arrangement, a one-and-one: the vocabulary is 23 -> 22 because
+    # `ij.gui.Plot`'s last label left and the entry retired with it.
+    #
+    # **And the ordering sentence immediately above was right about the shape and wrong
+    # about the size, which is the third reading of the same thing.** #579 said this row's
+    # `setStyle` selects `drawShape` and `fillShape` -- true, and it is also true that the
+    # arms it selects are the `CIRCLE`/`CONNECTED_CIRCLES` ones, which are a 3x3 fill and
+    # four straight lines. Of `drawShape` and `fillShape`'s ~230 statements the row reaches
+    # about fifteen. So the queue entry's *name* was right three times running for this
+    # class and its implied price was wrong three times running, in both directions and by
+    # up to two orders of magnitude -- #578 over-stated, #579 under-stated at one extreme
+    # and over-stated at the other, and the one thing none of them could do is say how much,
+    # because the table has no field for it.
+    assert sum(counts) == len(live) == 40, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2989,7 +3004,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # great deal of (#290's rule); one citing only the callee would have
                        # lost that the row reaches it once per slice with `showResults` false
                        # and the table discarded.
-                       "ZAxisProfiler.java",
+                       #
+                       # ~~`ZAxisProfiler.java`~~ **leaves with
+                       # [#587](https://github.com/aseeber/PyFiji/issues/587)**, which made
+                       # that row run — the #352 reason, like every departure above it, and
+                       # no ordinal because nothing here derives one.
+                       #
+                       # **What it adds is the other half of the `Analyzer.java` pair.**
+                       # The sentence that put this file here cited *both* `:252` and
+                       # `Analyzer.java:545-546`, and #508 paid the callee: `Analyzer.java`
+                       # stayed, because another row still cites it. Now the caller's row
+                       # runs and this file goes, which is the `Commands.java` reading
+                       # (*a file can outlive every sentence that put it here*) with its
+                       # complement — a file leaves when its **last** citing sentence does,
+                       # whatever is still true about the class.
+                       #
+                       # And what is still true is a lot: `ij1/z_axis_profiler.py` names
+                       # `ZAxisProfiler.java:265` in a live `NotTranscribed` on this commit.
+                       # It is invisible to this set because it is raised from inside a row
+                       # the queue counts as running, so this is a count of *refusing rows'
+                       # ij1 files* and not of files the port has unpaid debts in.
+
                        # **Forty-eight as of
                        # [#452](https://github.com/aseeber/PyFiji/issues/452)**, whose one row
                        # adds one, the refusing class's own — the `ThreadLister` convention, and

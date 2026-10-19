@@ -490,6 +490,111 @@ for (var ci = 0; ci < CASES.length; ci++) {
 }
 resetStatics();
 
+// ------------------------------------------------------------------ 4. cell
+//
+// ADR 0014's two specimens, rebuilt from `command_effects.js:1922-1955`'s arithmetic, and
+// the **whole row** driven through `IJ.run` with `PlotWindow.noTicks` at its declared value
+// and at the value `Edit > Options > Plots...` leaves behind. Added by
+// [#587](https://github.com/aseeber/PyFiji/issues/587), the ticket that made the row finish.
+//
+// **This is the group that drives `run` rather than `getPlot`**, which the header above says
+// is not driven — and the header is still right about why. What changed is
+// `Interpreter.batchMode`: `Plot.show:1641` tests `Interpreter.isBatchMode()` and takes
+// `setTempCurrentImage` instead of `new PlotWindow`, so `run`'s third statement constructs
+// nothing on the screen. Without the flag this group would open four real frames and the
+// whole file would move from `neither` to `fiji-session` in `docs/wayfinder/fiji-locks.md`.
+// `tools/plot_reference.js`'s own `cell` group is the precedent and says the same thing.
+//
+// `source` is written first and on purpose: it is this oracle's rebuild of
+// `command-effects.tsv:189`'s `pre` digest, so a disagreement there says the two runtimes
+// built different input pixels and every cell below it is meaningless.
+var Interpreter = Java.type("ij.macro.Interpreter");
+var PlotWindow = Java.type("ij.gui.PlotWindow");
+
+function buildCellSpecimen(which) {
+    var w = which === "a" ? 64 : 96, h = 64, n = which === "a" ? 17 : 16;
+    var st = new ImageStack(w, h);
+    for (var z = 1; z <= n; z++) {
+        var ip = which === "a" ? new ByteProcessor(w, h) : new ShortProcessor(w, h);
+        for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++) {
+                if (which === "a") {
+                    ip.set(x, y, (x * 4 + y * 7 + z * 11) % 256);
+                } else {
+                    ip.set(x, y, (z === 1) ? 61000 + ((x * 5 + y * 13) % 2000)
+                                           : 60000 + ((x * 5 + y * 13 + z * 29) % 5536));
+                }
+            }
+        }
+        if (which === "a" && z === 1) {
+            ip.set(0, 0, 0); ip.set(1, 0, 255); ip.set(2, 0, 127); ip.set(3, 0, 128);
+        }
+        if (which === "b" && z === 2) { ip.set(0, 0, 65535); ip.set(1, 0, 60000); }
+        st.addSlice("", ip);
+    }
+    var imp = new ImagePlus("s.tif", st);
+    if (which === "b") { imp.setDisplayRange(60000, 65535); }
+    // `command_effects.js:2224-2225`'s one-pixel edit, which arms Undo and is outside the
+    // selection on both specimens; then `:2218`'s rectangle, which is the whole input the
+    // profile is taken over.
+    var p = imp.getProcessor();
+    p.set(0, 1, (p.get(0, 1) + 1) % (which === "a" ? 256 : 65536));
+    imp.setRoi(new Roi(32, 32, 16, 16));
+    return imp;
+}
+
+step("cell over 4 cases");
+Interpreter.batchMode = true;
+var CELL_SPECIMENS = ["a", "b"];
+for (var si = 0; si < CELL_SPECIMENS.length; si++) {
+    for (var ti = 0; ti < 2; ti++) {
+        resetStatics();
+        var which = CELL_SPECIMENS[si];
+        PlotWindow.noTicks = (ti === 1);
+        PlotWindow.interpolate = (ti !== 1);
+        var src = buildCellSpecimen(which);
+        var cb = {group: "cell", specimen: which, bits: which === "a" ? 8 : 16,
+                  dims: which === "a" ? "1,17,1" : "1,16,1", cal: "raw",
+                  roi: "32,32,16,16",
+                  options: "noTicks" + (ti === 1 ? "1" : "0"),
+                  in_md5: digest(src),
+                  note: ti === 1 ? "the value command-effects.tsv:137 leaves behind" :
+                        "the shipped default"};
+        var made = null;
+        try {
+            WindowManager.setTempCurrentImage(src);
+            // **`run("")` and not `IJ.run(src, "Plot Z-axis Profile", "")`**, which is the
+            // one place this file parts company with `tools/plot_reference.js`'s `cell`
+            // group. `IJ.run` goes through `Menus.getCommands()`, and that loads the
+            // machine's whole `IJ_Prefs.txt` — 196 keys, measured: the team's *Set
+            // Measurements* word among them, which `getZAxisProfile:223` reads into every
+            // `ImageStatistics` call on this path. #89's rule is the one this instrument
+            // was built on and `prefs.keysAfter` in the env table is what enforces it, so
+            // the drive is the plugin's own entry point with the command table untouched.
+            // Everything below `run`'s first statement is identical either way.
+            new ZAxisProfiler().run("");
+            made = Interpreter.getLastBatchModeImage();
+            var ccal = made.getCalibration();
+            emit(cb, [["source", digest(src)],
+                      ["title", "" + made.getTitle()],
+                      ["width", "" + made.getWidth()],
+                      ["height", "" + made.getHeight()],
+                      ["bitDepth", "" + made.getBitDepth()],
+                      ["pixels", digest(made)],
+                      ["pixelWidth", d2s(ccal.pixelWidth)],
+                      ["pixelHeight", d2s(ccal.pixelHeight)],
+                      ["thePlot", "" + (made.getProperty("thePlot") !== null)]]);
+        } catch (e) {
+            emitThrew(cb, e);
+        }
+        WindowManager.setTempCurrentImage(null);
+    }
+}
+PlotWindow.noTicks = false;
+PlotWindow.interpolate = true;
+Interpreter.batchMode = false;
+resetStatics();
+
 // ---------------------------------------------------------------------------
 var w0 = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(OUT), "UTF-8"));
 w0.write(COLUMNS.join("\t") + "\n");

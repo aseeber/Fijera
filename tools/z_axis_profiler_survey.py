@@ -384,6 +384,15 @@ def case_answers(row: dict[str, str]) -> dict:
     if row["group"] == "statics":
         return _drive_statics()
     key = case_key(row)
+    if row["group"] == "cell":
+        # Keyed under the group as well, because a `cell` case and a `plot` case are two
+        # different drives of this port — `get_plot` against the whole click — and the four
+        # columns `case_key` reads happen not to separate them today only because no synth
+        # specimen is called `a`.
+        key = ("cell",) + key
+        if key not in _CASES:
+            _CASES[key] = _drive_cell(row)
+        return _CASES[key]
     if key not in _CASES:
         _CASES[key] = _drive(row)
     return _CASES[key]
@@ -409,6 +418,95 @@ def _drive_statics() -> dict:
             "ProfilePlot.getFixedMin": repr(float(profile_plot.get_fixed_min())),
             "ProfilePlot.getFixedMax": repr(float(profile_plot.get_fixed_max())),
             "ImageProcessor.NO_THRESHOLD": repr(float(image_plus.NO_THRESHOLD))}
+
+
+#: `tools/command_effects.js:482-497`'s one options string, the same literal
+#: `tests/test_z_axis_profiler.py` uses. This row reads no key out of it.
+HARNESS_OPTIONS = "path=F:/PyFiji/build/cef/w/o.tif"
+
+
+def cell_specimen(which: str):
+    """ADR 0014's specimen, with the selection and the one-pixel edit — the oracle's
+    `buildCellSpecimen`.
+
+    `tools/surface_plotter_survey.py`'s `specimen_pixels` is the shared recipe, as it is for
+    `plot_survey._specimen`; the `source` cell of the `cell` group is what proves the three
+    spellings agree, and it is compared before any pixel of the plot is.
+    """
+    on_path()
+    import surface_plotter_survey as sp
+    from pyfiji.ij1 import image_plus
+    from pyfiji.ij1 import roi as roi_module
+
+    planes = sp.specimen_pixels(which).copy()
+    n, h, w = planes.shape
+    planes[0, 1, 0] = (int(planes[0, 1, 0]) + 1) % (256 if which == "a" else 65536)
+    image_type = image_plus.GRAY8 if which == "a" else image_plus.GRAY16
+    imp = image_plus.ImagePlus("s.tif", planes.reshape(1, n, 1, h, w), image_type)
+    imp.roi = roi_module.Roi(32, 32, 16, 16)
+    if which == "b":
+        imp.set_display_range(60000, 65535)
+    return imp
+
+
+def _drive_cell(row: dict[str, str]) -> dict:
+    """One `cell` case: **the whole click**, under the static at the value the case names.
+
+    The other two groups drive `get_plot` because that is what the oracle can drive without
+    a window; this one drives `executer.run_with_options`, which is the door a click comes
+    through, and the oracle's side is `new ZAxisProfiler().run("")` under
+    `Interpreter.batchMode`. So the two sides differ in the *dispatch* and in nothing below
+    `run`'s first statement — stated here rather than left for a reader of a disagreeing
+    `title` cell to work out.
+
+    `plot_window.no_ticks` is the case, not a setting this side chose: `noTicks1` is the
+    value `Edit ▸ Options ▸ Plots...` leaves behind on every macro-driven click and is what
+    `command-effects.tsv:189` was recorded under; `noTicks0` is the shipped default and is
+    the control. Both are measured on the ij1 side, so neither digest is this port's opinion
+    of its own output.
+    """
+    on_path()
+    from pyfiji.ij1 import executer, image_plus, plot_window
+    from pyfiji.ij1.window_manager import WindowManager
+
+    _reset()
+    plot_window.reset()
+    plot_window.no_ticks = row["options"] == "noTicks1"
+    plot_window.interpolate = row["options"] != "noTicks1"
+    which = row["specimen"]
+    imp = cell_specimen(which)
+    answers = {"outcome": "OK", "source": digest(imp.planes.array)}
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    previous = image_plus.show_listener
+    shown = []
+    try:
+        image_plus.show_listener = lambda target: (shown.append(target), object())[-1]
+        executer.run_with_options("Plot Z-axis Profile", HARNESS_OPTIONS)
+    finally:
+        image_plus.show_listener = previous
+        plot_window.reset()
+    made = shown[-1] if shown else None
+    if made is None:
+        return answers
+    cal = made.calibration
+    answers.update({"title": made.title,
+                    "width": str(made.width),
+                    "height": str(made.height),
+                    "bitDepth": str(made.bit_depth()),
+                    "pixels": digest(made.processor().pixels),
+                    "pixelWidth": repr(float(cal.pixel_width)),
+                    "pixelHeight": repr(float(cal.pixel_height)),
+                    "thePlot": _jstr(made.get_property(plot_module_key()) is not None)})
+    return answers
+
+
+def plot_module_key() -> str:
+    """`Plot.PROPERTY_KEY` — `"thePlot"`, read off the module rather than retyped."""
+    on_path()
+    from pyfiji.ij1 import plot
+
+    return plot.PROPERTY_KEY
 
 
 def _drive(row: dict[str, str]) -> dict:

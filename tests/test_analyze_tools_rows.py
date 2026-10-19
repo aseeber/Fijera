@@ -670,7 +670,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # constructor and a decoder — which is the negative case this assertion most wanted,
     # because nothing about a TIFF header could plausibly have moved a `PlugInFrame` row and
     # the number moved anyway. *A window and not a path*, eleven landings running.
-    assert len(cs.MECHANISM_NAMES) == 23
+    #
+    # **23 -> 22 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, a **twelfth**
+    # consecutive landing with these three rows static, and the departing name is
+    # `ij.gui.Plot` — a class one of these three rows *mentions*. `Curve Fitting...`'s
+    # refusal names the plot `Fitter`'s own window would contain, and it is filed on
+    # `a non-image top-level window` because what it waits on is the window and not the
+    # plot. So this is the nearest miss the assertion will ever get from the other
+    # direction: the vocabulary lost a class these rows' own sentences cite, and the rows
+    # did not move, because a mention is not a wait.
+    assert len(cs.MECHANISM_NAMES) == 22
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -912,7 +912,14 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # entry was coined for one row and was exactly right about it; this one was coined for
     # one row and named roughly a fifth of what that row needed. Still none of them this
     # row's, for the nineteenth time.
-    assert len(cs.MECHANISM_NAMES) == 23
+    # **22 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, the fourteenth entry
+    # and a **third consecutive** one-and-one -- but *not* a one-of-one: `ij.gui.Plot` had
+    # three labels over three tickets and this landing took the last. So the little table
+    # gets the reading the two one-of-ones above cannot supply, which is what a name looks
+    # like when it was right about every label and wrong about every price -- 1,565 lines,
+    # four statements and about fifteen, under one unchanged entry. Still none of them this
+    # row's, for the twentieth time.
+    assert len(cs.MECHANISM_NAMES) == 22
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

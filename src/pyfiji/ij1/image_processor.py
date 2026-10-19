@@ -3666,14 +3666,28 @@ def draw_points(plane: Plane, xs, ys, value, line_width: int = 1) -> Plane:
     return plane.like(pen.pixels)
 
 
-def draw_dot(plane: Plane, x: int, y: int, value, line_width: int = 1) -> Plane:
+def draw_dot(plane: Plane, x: int, y: int, value, line_width: int = 1, clip=None) -> Plane:
     """`drawDot`, ImageProcessor.java:1369-1392 — see `_Pen.draw_dot` for the two arms.
 
     Public because the reference drives it directly: inside `lineTo` it is reached only at a
     rounded coordinate on a walk, so a sweep of the widths through a line would grade the
     walk and the dot together and tell you nothing about either.
+
+    `clip` is `draw_line`'s argument and arrives for the same caller: `Plot.fillShape:3394`
+    is a nest of `drawDot` calls and its own comment says why they are there — *"ip.fill,
+    ip.fillOval etc. can't be used here: they do not care about the clip rectangle"*. So on
+    this one method the rectangle is not bookkeeping a port can skip: it is the reason ij1
+    fills a marker a pixel at a time instead of calling `fillOval`, and `drawDot`'s **first**
+    arm is selected by the dot's box not fitting inside it, which makes the rectangle decide
+    which of two rasterisers draws the circle as well as where it is cut.
     """
     pen = _Pen(plane, fill_value(plane, value), line_width)
+    if clip is not None:                                  # `:2636-2647`
+        cx, cy, cw, ch = (int(v) for v in clip)
+        pen.clip_x_min = max(cx, 0)
+        pen.clip_x_max = min(cx + cw - 1, plane.width - 1)
+        pen.clip_y_min = max(cy, 0)
+        pen.clip_y_max = min(cy + ch - 1, plane.height - 1)
     pen.draw_dot(int(x), int(y))
     return plane.like(pen.pixels)
 

@@ -36,6 +36,16 @@ is the ordering read backwards, because `ZAxisProfiler.java:108`'s one-statement
 `setStyle(0, "black, gray, 1, connected")` selects `plot.NOT_TRANSCRIBED["shapes"]` — about
 230 statements of marker drawing — where this row's one statement selects four.
 
+**And the correction in the paragraph above is a third bad price, measured by
+[#587](https://github.com/aseeber/PyFiji/issues/587) landing that row.** 230 is the size of
+`drawShape` and `fillShape` *together*; a `CONNECTED_CIRCLES` marker of size 5 reaches four
+`drawLine` calls and a 3x3 block of `drawDot` — about **fifteen**. So one class has now
+drawn three estimates out of three tickets and every one of them was wrong: 4,440 for the
+whole, 230 for this row, four for that one and five for this one being the only two that
+turned out close. What a `MECHANISM_NAMES` entry cannot carry is how much, and a reader who
+reaches for the nearest number in the sentence gets an upper bound with no relation to the
+answer.
+
 THE TWO EXITS PYFIJI BUILDS ARE THE ONLY TWO THIS ROW HAS THAT ARE NOT A PLOT
 ============================================================================
 `:24-27` and `:30-33` are `IJ.error(String,String)` and a bare `return`, and both are
