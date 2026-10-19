@@ -578,6 +578,16 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     assertion below is kept with the name flipped, because what it pins is that this label's
     bucket is decided by one matching pattern and never by the tuple's order.
 
+    **AND AT [#586](https://github.com/aseeber/PyFiji/issues/586) IT WENT BACK**, by the
+    same mechanism in the other direction: that ticket built `ij.macro.Interpreter`, so the
+    sentence #495 wrote became the lie its predecessor had been, and the re-read put the
+    label on the window again. Two tickets, two names, one label, and neither move was a
+    change to the tie-break — **a label whose refusal names two mechanisms migrates to
+    whichever one is still absent, and lands on the second only for as long as the first is
+    unbuilt.** That is a property of this queue nothing else in it can show, because it
+    needs a sentence that names both halves and a pair of tickets that build them in turn.
+    The assertion is kept with the name flipped a second time, for the same reason.
+
     Written because the first draft of `MECHANISM_NAMES`' comment claimed the opposite —
     that `Interactive Interpreter...` needed first-match-wins to land on the window rather
     than on `ij.macro.Interpreter`. It did not, for four hundred tickets: its sentence names *"the Script Editor —
@@ -592,7 +602,7 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     assert all(len(names) == 1 for names in ambiguous.values()), \
         {k: v for k, v in ambiguous.items() if len(v) != 1}
     assert cs.mechanism_named(live["Interactive Interpreter..."]) \
-        == "ij.macro.Interpreter"
+        == "a non-image top-level window"
 
 
 def test_first_match_wins_when_two_patterns_do_compete():
@@ -2144,7 +2154,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # priced this label at `getSize` *and a span seven lines too wide*, and it priced
     # `Plot Z-axis Profile` as the cheaper landing when that row's one `setStyle` call
     # selects `drawShape` and `fillShape`.
-    assert sum(counts) == len(live) == 43, (
+    assert sum(counts) == len(live) == 41, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2552,6 +2562,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # the two **ends** of a single refusal, so the citation set loses the
                        # caller and the callee at once where every earlier departure lost
                        # one or the other.
+                       #
+                       # **`Interpreter.java` arrives with
+                       # [#586](https://github.com/aseeber/PyFiji/issues/586), on the same
+                       # commit that loses `Macro_Runner.java`, and neither motion is a row
+                       # changing bucket.** The two batch rows' sentence said they wanted
+                       # *"the macro engine"* and cited no file at all; the re-read names
+                       # `Interpreter.runBatchMacro` and `Interpreter.java:195-205`, because
+                       # what those rows want is one entry point of a class this port now
+                       # has. So a file joins this set because a refusal got **more
+                       # precise**, which is `ImageCanvas.java`'s #526 direction (*building a
+                       # method moved a citation inwards*) reached without building anything
+                       # in the file cited: there the row re-filed onto a statement, here it
+                       # re-filed onto a method of a class whose other methods it already
+                       # reaches.
+                       "Interpreter.java",
                        "FileSaver.java", "ImageJ.java",
                        # ~~`RankFilters.java`~~ **left with
                        # [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is
@@ -2862,14 +2887,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # rule #329's paragraph states — a row stopping **at** the
                        # superclass's call names the class without a number.
                        #
-                       # `Macro_Runner.java` is the odd one and the only underscore in this
-                       # set. Its sentence names `Macro_Runner.runMacro:162` bare — the
-                       # `ThreadLister` convention — *and* `Macro_Runner.java:33-39` with the
-                       # file, because the two are different places: the first is where the
-                       # interpreter is constructed and the second is the row's own arm
-                       # around it. One sentence, one class, two citations, and the set gains
-                       # the name once.
-                       "Recorder.java", "Macro_Runner.java",
+                       # ~~`Macro_Runner.java`~~ was the odd one and the only underscore in
+                       # this set, and it **left with
+                       # [#586](https://github.com/aseeber/PyFiji/issues/586)**. Its sentence
+                       # named `Macro_Runner.runMacro:162` bare — the `ThreadLister`
+                       # convention — *and* `Macro_Runner.java:33-39` with the file, because
+                       # the two were different places: where the interpreter was constructed
+                       # and the row's own arm around it. Both citations went in one
+                       # deletion, which is #527's shape (*a file goes because its label
+                       # joined `MENU_ROWS`*) with the detail that makes it worth a line:
+                       # **the row that freed it is not the row the ticket set out to free.**
+                       # The two citations were the two ends of one refusal, as #580's pair
+                       # was, and here both ends are in the same file — so the set loses one
+                       # name for two spans where that landing lost two names for two.
+                       "Recorder.java",
                        # **Forty-four as of
                        # [#356](https://github.com/aseeber/PyFiji/issues/356)**, whose
                        # two rows add **one** between them -- both sentences spell

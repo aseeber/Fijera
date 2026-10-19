@@ -537,7 +537,15 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # consecutive landings now say the same thing at three sizes -- one, three, one -- and
     # `Show Info...`' eight collaborators are still **above** its window, which is the one
     # distinction nine falls have failed to touch.
-    assert len(on_the_window) == 12
+    # **12 -> 13 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, which is this
+    # entry's first **rise** since #562 and the first caused by a label *returning*:
+    # `Interactive Interpreter...` left for `ij.macro.Interpreter` at #495, when the Editor
+    # landed, and came back when the interpreter did. A label whose refusal names two
+    # mechanisms sits under whichever is still absent, and these two classes have now taken
+    # turns — so nine falls and one rise, and the rise is not a new row.
+    #
+    # `Show Info...`' eight collaborators are still above its window, untouched by it.
+    assert len(on_the_window) == 13
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

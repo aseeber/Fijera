@@ -3604,13 +3604,25 @@ ANALYZE_TOOLS_ROWS_329_RUN = (len(getattr(roi_manager, "MENU_ROWS", {}))
 #: down"* read from the opposite end to #329's: there the largest class in the tree cost one
 #: mechanism name, here the largest of three costs a `super(title)` and the middling one costs
 #: the whole macro language. `docs/wayfinder/macros-rows.md` §1.
+#:
+#: **2 of 3 run as of [#586](https://github.com/aseeber/PyFiji/issues/586)**, and the term
+#: reads `MENU_ROWS` for `macro_runner` where it read `MENU_GAPS` — `HYPERSTACK_ROWS_317`'s
+#: arrangement again, so the total must not notice. What is worth the sentence is *which*
+#: ticket moved it: that one's landing row was `Image ▸ Color ▸ Invert LUTs`, three
+#: submenus away, and this row came with it because `Macro_Runner.runMacro` is the
+#: statement both of them stop at. The paragraph above priced this row at *"the whole
+#: macro language"* and it was right; what it could not say is that a row pays for a
+#: mechanism once and every other row behind that mechanism is then a re-read.
 MACROS_ROWS_320 = (len(macro_installer.MENU_ROWS)
-                   + len(macro_runner.MENU_GAPS)
+                   + len(getattr(macro_runner, "MENU_ROWS", {}))
+                   + len(getattr(macro_runner, "MENU_GAPS", {}))
                    + len(recorder.MENU_GAPS))
 
-#: The one of those three that runs, spelled as the same `len()` so that the label moving into
-#: a gap changes this and not `MACROS_ROWS_320` — `HYPERSTACK_ROWS_317_RUN`'s arrangement.
-MACROS_ROWS_320_RUN = len(macro_installer.MENU_ROWS)
+#: The two of those three that run, spelled as the same `len()` so that a label moving into
+#: or out of a gap changes this and not `MACROS_ROWS_320` — `HYPERSTACK_ROWS_317_RUN`'s
+#: arrangement.
+MACROS_ROWS_320_RUN = (len(macro_installer.MENU_ROWS)
+                       + len(getattr(macro_runner, "MENU_ROWS", {})))
 
 
 def built_window(home=None, prefs_file=None):
@@ -9747,7 +9759,14 @@ BACKLOG_GROUPS = 29
 #: `specimen-dependent` one in `Image > Stacks > Tools `. A one-row class is where the two
 #: keys coincide, so the maximum this pin's neighbours can move on a one-row landing is
 #: exactly what happened here, and the two landings bracket the range.
-BACKLOG_ROWS = 83
+#: **83 -> 81 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, two rows on one
+#: landing for the first time since #562, and the pair is the entry above's own corollary
+#: read from the only angle it had not been: the two rows are in **different submenus**
+#: (`Image > Color` and `Plugins > Macros`) and share a class with neither each other nor
+#: anything else in the backlog. So a landing can take two rows and move no group-and-ticket
+#: pin by two, because the thing those pins key on is where a row *sits* and the thing that
+#: freed these two is what they *stop at*.
+BACKLOG_ROWS = 81
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10180,6 +10199,11 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # the backlog as a whole (`BACKLOG_GROUPS` 45 -> 44), which is this test's own distinction
     # measured on one commit: a mechanism drains rows out of a class's groups, and whether a
     # group then disappears is somebody else's rows' business.
+    # **7 and unmoved by [#586](https://github.com/aseeber/PyFiji/issues/586)**, which took
+    # a row out of this hub: `Image > Color @ invariant` still holds `Display LUTs`, so the
+    # group survives its sibling leaving. That is this test's own distinction measured once
+    # more — a mechanism drains rows out of a class's groups, and whether a group then
+    # disappears is the other rows' business.
     assert len(groups) == 7, "14 before #147; #185 put one back via URLOpener"
     # The hub is still the hub and by a wider margin than the fall suggests: seven groups
     # against `ij.plugin.Selection`'s 24 rows in fewer. Asserted above by name for that reason.
@@ -10201,7 +10225,13 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # this is the first of the eight where the rows left in a *group*: `Results... `,
     # `Table... `, `Image to Results` and `Results to Image` were one `MENU_GAPS` line --
     # *a live ResultsTable and its window* -- and four statics of two classes under it.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 8 == len(simple_commands.MENU_GAPS)
+    # **8 -> 7 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, one row, still
+    # moving with `MENU_GAPS` as the identity on the right requires. **Nine consecutive
+    # landings have each made the hub narrower** — and this is the first of the nine where
+    # the row left because of a mechanism built for a *different class's* row: `Invert LUTs`
+    # and `Plugins ▸ Macros ▸ Run...` both stop at `Macro_Runner.runMacro`, and only one of
+    # them is this hub's. Eight of the nine took rows this class's own ticket was about.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 7 == len(simple_commands.MENU_GAPS)
     # The other four are registered and running, which is the half the backlog cannot show —
     # asserted here so the pair of numbers above is a partition of the 24 and not a shrinkage.
     # The sixteen that run, which is the half the backlog cannot show -- asserted here so the

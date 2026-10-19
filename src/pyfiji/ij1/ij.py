@@ -1010,6 +1010,57 @@ class Ij:
         """
         return self._escape_pressed
 
+    # -- IJ.versionLessThan, IJ.java:1236-1243 ----------------------------
+    def version_less_than(self, version):
+        """*"Displays an error message and returns true if the ImageJ version is less than
+        the one specified."*
+
+            boolean lessThan = ImageJ.VERSION.compareTo(version)<0;
+            if (lessThan)
+                error("This plugin or macro requires ImageJ "+version+" or later. ...");
+            return lessThan;
+
+        **`String.compareTo` and not a version parse**, which is the whole of what a reader
+        can get wrong here: `"1.54p".compareTo("1.6")` is negative, so `requires("1.6")`
+        *fails* on 1.54p. The comparison stops at the first differing character — `'5'`
+        against `'6'` at index 2 — and never reads the `4`. Measured as
+        `macro-reference.tsv`'s `builtin:req_ten`, whose `v` comes back NaN because the
+        macro's next statement never ran.
+
+        Python's `str` comparison is the same lexicographic order over code points, and
+        every character either side of this comparison in `ij/` is ASCII, where UTF-16 code
+        units and code points agree. So the operator is spelled plainly rather than through
+        `java_string`.
+
+        The error is `IJ.error(msg)`, the **one-argument** overload, which this port spells
+        with a single positional — so it aborts, and `Functions.requires` then sets
+        `interp.done` on a macro that is already stopping.
+        [#586](https://github.com/aseeber/PyFiji/issues/586).
+        """
+        from pyfiji.ij1.imagej import IJ1_VERSION
+
+        less_than = IJ1_VERSION < version                       # :1238
+        if less_than:                                            # :1239-1240
+            self.error(f"This plugin or macro requires ImageJ {version} or later. Use\n"
+                       f"Help>Update ImageJ to upgrade to the latest version.")
+        return less_than                                         # :1242
+
+    # -- IJ.runMacroFile, IJ.java:175-182 ---------------------------------
+    def run_macro_file(self, name, arg=None):
+        """*"Runs the specified macro or script file in the current thread."*
+
+            Macro_Runner mr = new Macro_Runner();
+            return mr.runMacroFile(name, arg);
+
+        Two statements, and the reason it is here rather than inlined at its callers is
+        that `SimpleCommands` has four of them (`:44`, `:60`, `:116`, `:272`) and each
+        spells a different `ij.jar:` name. The one-argument overload at `:181-182` is
+        `runMacroFile(name, null)`, which is the arity all four use.
+        """
+        from pyfiji.ij1.macro_runner import Macro_Runner
+
+        return Macro_Runner().run_macro_file(name, arg)          # :176-177
+
     def reset_escape(self):
         """`escapePressed = false`, IJ.java:2395-2397.
 

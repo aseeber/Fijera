@@ -177,7 +177,7 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     matters past this class, because it is the metric #150 ranked all 38 mechanisms by.
     """
     gaps = simple_commands.MENU_GAPS
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (16, 8)
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (17, 7)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -186,7 +186,14 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     #: three left — so the upper bound was off by exactly the rows that needed two tickets,
     #: and this is the first place in the tree where both halves of such a bound have been
     #: paid and the arithmetic can be checked rather than reasoned about.
-    assert not any("getDirectory" in m for m in gaps.values())
+    #: **Spelled `IJ.getDirectory` and not `getDirectory` since
+    #: [#586](https://github.com/aseeber/PyFiji/issues/586)**, which is a correction and not
+    #: a loosening: the macro language has a built-in of that bare name, `Search.txt` calls
+    #: it, and the re-read sentence lists it — so the substring test started matching a
+    #: *different* `getDirectory` in a sentence about a different mechanism entirely. An
+    #: assertion by substring over prose that other tickets rewrite is only as narrow as the
+    #: rarest spelling of its subject, and `ij/` has two things called this.
+    assert not any("IJ.getDirectory" in m for m in gaps.values())
     #: **Twelve, and the thirteenth did not move the way the other seven did.**
     #: [#509](https://github.com/aseeber/PyFiji/issues/509) took `About This Submenu...` out
     #: by building `IJ.showMessage`, and that is a third shape this count has now seen: #147's
@@ -195,8 +202,22 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     #: Nothing in the prediction arithmetic above covers that case — a row can leave this
     #: table because the ticket that filed it read one line wrong, and no upper bound on
     #: *paying* a mechanism can price that.
-    assert len(gaps) == 8
+    assert len(gaps) == 7
     assert not any("showMessage" in m for m in gaps.values())
+    #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
+    #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)
+    #: built `Macro_Runner.runMacroFromIJJar` and eight `ij.macro.Functions` built-ins for
+    #: `Image ▸ Color ▸ Invert LUTs`, and the thing that made that row the one freed was not
+    #: its mechanism — all four macro-file rows share it — but the **size of its bill**,
+    #: which no table in this tree held. Its macro calls twelve built-ins and this port
+    #: already had four of them, so the bill was eight; the other three call sixteen,
+    #: thirteen and sixteen and are short of fifteen, ten and fourteen. So a mechanism's
+    #: rows-gated figure
+    #: over-counts for a *fourth* reason, and it is the one most invisible from here: the
+    #: rows behind one name can want different amounts of it. The three sentences left now
+    #: each carry their own count, derived from the macro file against
+    #: `functions.BUILT_IDS` by `tests/test_macro_language.py`.
+    assert not any("InvertAllLuts" in m for m in gaps.values())
     #: **Eight, and the four that left are a fourth shape: a *group* dissolving.** The seven
     #: #147 predicted, the three that needed a second mechanism and the one whose sentence
     #: had named the wrong unit were all rows leaving one at a time. These four --
@@ -895,6 +916,24 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # class alone* — so this exemption and that residue entry are one fact written
         # down in two instruments, which `tests/test_claim_audit.py` pins.
         "ij.macro.Interpreter", "ij.macro.Functions", "Interpreter",
+        # **[#586](https://github.com/aseeber/PyFiji/issues/586)'s three**, and all three
+        # arrive for the *same* reason as the five above and with the sign reversed: a
+        # sentence that re-reads a paid mechanism has to name the thing PyFiji now has in
+        # order to say what is still missing over it. Each is a sentence getting **more**
+        # precise, not less.
+        #
+        # `IJ.runMacroFile` is in all three macro-file sentences, each of which now says
+        # the transport *"is built"* — the clause that carries the re-read. `Functions` is
+        # `measure`'s, which says the seven `Stack` members the macro uses are among the
+        # nine `Functions.STACK_MEMBERS` has: a member-level claim the class-level
+        # `ij.macro.Functions` exemption above cannot make. `ij.plugin.frame.Editor` is
+        # `interactive`'s, which stopped naming the language at all — that row is on
+        # `a non-image top-level window` now, and the class it names is the window.
+        #
+        # Not droppable, and the reason is the inverse of `ControlPanel`'s: there the name
+        # says *which window*, here it says *which half is already paid*. A sentence that
+        # dropped it would read as waiting on the whole transport again.
+        "IJ.runMacroFile", "Functions", "ij.plugin.frame.Editor",
     }
     import claim_audit as ca
 

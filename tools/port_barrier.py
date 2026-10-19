@@ -3187,9 +3187,18 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: measures *where transcription ends* files the paying method on the unfinished side, and
 #: a reader taking `1052` as a count of unfinished methods is reading a number that counts
 #: this one.
+#: **[#586](https://github.com/aseeber/PyFiji/issues/586): the two pins move in *opposite*
+#: directions on one landing, which they had not done before.** Seven more `def`s raise and
+#: one fewer is a whole-body raise, and both halves are the same fact about a built-in
+#: library: `Functions.get_lut`, `set_lut`, `is_` and `do_stack` are **transcriptions with a
+#: refusal on a branch** — the composite arm, the caps-lock arm, the twenty-four `Stack`
+#: members — so each adds to `REFUSING_DEFS` and none to `WHOLE_BODY_REFUSALS`, while
+#: `Macro_Runner.run`'s body stopped being a bare `raise` and left the second pin. That is
+#: `file_saver.save_as_tiff`'s own shape, which this file's docstring already names as the
+#: predicate's hard case, arriving four times in one commit.
 MODULES = 296               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 310         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 317         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

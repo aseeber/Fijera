@@ -1,9 +1,22 @@
 """TRANSCRIPTION — ij/macro/Functions.java, the macro language's built-in library.
 
 8,471 lines in ij1 and the largest class in `ij/macro/`. This is the **core's** slice of
-it: the twelve one-argument math functions, the four two-argument ones, `getPixel`,
-`newArray` and the four string members a number has to go through to be printed. Every
+it plus `macros/InvertAllLuts.txt`'s: the twelve one-argument math functions, the four
+two-argument ones, `getPixel`, `newArray`, the four string members a number has to go
+through to be printed, and the eight `Image ▸ Color ▸ Invert LUTs` calls — `requires`,
+`getDimensions`, `getLut`, `setLut`, `updateDisplay`, `is`, `Stack` and `Property`. Every
 other built-in is refused **by its own name**, so a macro that reaches one says which one.
+
+THE SECOND SLICE ARRIVED AS AN ARGUMENT GRAMMAR AND NOT AS EIGHT FUNCTIONS
+===========================================================================
+[#586](https://github.com/aseeber/PyFiji/issues/586)'s eight built-ins needed three
+argument shapes the core had never parsed, and the shapes are more of the work than the
+bodies: `getVariable` (`:537-551`) is the **out-parameter**, which is how
+`getDimensions(w,h,c,s,f)` writes five names the macro never declared; `getArrayVariable`
+(`:570-578`) is the same thing minus the index arm, because `getLut(r,g,b)` replaces each
+array rather than writing into one; and `getArray`/`getNumericArray` (`:597-650`) is the
+read side with the logical-size truncation on it. Five of the eight built-ins use nothing
+but these.
 
 THE SPLIT IS BY RETURN TYPE AND THE PARSER MADE IT, NOT THIS CLASS
 ===================================================================
@@ -34,11 +47,20 @@ WHAT IS NOT HERE
 
 NOT TRANSCRIBED
 ---------------
-* **Every built-in outside the list above** — about 400 of them, refused through
-  `_refuse(identifier)`, which names the function by the spelling a macro used. The bands
-  are whole: `do_function` (the 104 `PREDEFINED_FUNCTIONS`, which are the ones that return
-  nothing and act on ImageJ) and `get_variable_function` (the six `VARIABLE_FUNCTIONS`)
-  are refused entire, because neither has a member this row can reach.
+* **Every built-in outside the list above** — about 390 of them, refused through
+  `_refuse(identifier)`, which names the function by the spelling a macro used. `run`
+  (`:692-707`) is the one worth naming on its own: it is how a macro calls a menu command,
+  so it is the edge from this class to `ij1/executer.py` and to `ij.Macro`'s options
+  protocol, and `Image ▸ Color ▸ Display LUTs` and `Measure Stack...` both want it.
+* **`Stack`'s other twenty-four members and `Property`'s `setList`** — named in
+  `Functions.STACK_MEMBERS_ABSENT` and refused one by one, so a macro reaching the ortho
+  views, the calibration block or the display mode says which member it wanted. A name
+  ij1 does not have at all is `:5423`'s `Unrecognized Stack function` instead, which is
+  the distinction a fall-through would have lost.
+* **`CompositeImage.getChannelLut` and `setChannelLut`** — the composite arms of `getLut`
+  (`:1994-1995`) and `setLut` (`:2036-2037`). Both specimens of `command-effects.tsv:169`
+  are plain stacks, so this row takes neither; a composite image reaching `Invert LUTs`
+  raises by name here.
 * **`getImage`'s window guard** (`:911-912`) — `imp.getWindow()==null && IJ.getInstance()
   !=null && !isBatchMode() && getTempCurrentImage()==null` throws `MACRO_CANCELED`. Three
   of the four conjuncts have no counterpart in this port and the fourth is always false
@@ -50,7 +72,8 @@ NOT TRANSCRIBED
   `resultsPending`, `unUpdatedTable` and `plot`** — the state `Interpreter.finishUp` tears
   down, named absent there as well.
 
-[#578](https://github.com/aseeber/PyFiji/issues/578). Findings in
+[#578](https://github.com/aseeber/PyFiji/issues/578) and
+[#586](https://github.com/aseeber/PyFiji/issues/586). Findings in
 `docs/wayfinder/macro-language.md`.
 """
 from __future__ import annotations
@@ -86,6 +109,29 @@ _STRING_MEMBERS = {
 }
 
 
+#: Every built-in id the five dispatchers below answer, as **data**.
+#:
+#: Written out because a dispatcher is an `if` chain and an `if` chain cannot be asked a
+#: question: *which built-ins does this port have?* is what every refusal sentence in
+#: `ij1/simple_commands.py` is a count of, and the only honest way to write one of those
+#: counts is to derive it. `tests/test_macro_language.py` tokenizes each `macros/*.txt`
+#: ij1 ships, partitions its function symbols against this set, and asserts that the
+#: sentence names exactly the difference — so a built-in landing here re-reads four
+#: refusals without anyone having to remember them.
+#:
+#: And the set is checked **against the chains** rather than trusted: every dispatcher
+#: reaches `_refuse` before it touches the interpreter, so an id outside this set raises
+#: `NotTranscribed` from a stub and an id inside it does not. Two-way, which is the shape
+#: `docs/agents/testing-instruments.md` asks a declaration to have.
+BUILT_IDS = frozenset(
+    (mc.GET_PIXEL,) + tuple(_MATH1) + tuple(_MATH2)
+    + (mc.IS, mc.STACK,
+       mc.D2S, mc.SUBSTRING, mc.TO_LOWER_CASE, mc.TO_UPPER_CASE,
+       mc.NEW_ARRAY,
+       mc.PROPERTY,
+       mc.REQUIRES, mc.UPDATE_DISPLAY, mc.GET_LUT, mc.SET_LUT, mc.GET_DIMENSIONS))
+
+
 class Functions:
     """`:30-8471`, sliced to the core."""
 
@@ -98,6 +144,13 @@ class Functions:
         #: out-of-range write grows the array or errors, and a reader of that line should
         #: find the flag rather than a `True`.
         self.expandableArrays = True
+        #: `:76` — set by every built-in that changes what a window would show and read by
+        #: `update_display` alone. It is a **field and not a local** because the two are in
+        #: different built-ins: `setLut:2040` clears it after redrawing, so
+        #: `updateDisplay()` on the next line is a no-op, and `macros/InvertAllLuts.txt:42`
+        #: is exactly that line. A port without the flag would redraw twice per click and
+        #: no committed cell could tell.
+        self.updateNeeded = False
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -109,6 +162,10 @@ class Functions:
             return self.math(identifier)
         if identifier in _MATH2:
             return self.math2(identifier)
+        if identifier == mc.IS:
+            return self.is_()
+        if identifier == mc.STACK:
+            return self.do_stack()
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
@@ -137,19 +194,59 @@ class Functions:
         return []
 
     def get_variable_function(self, identifier: int) -> Variable:
-        """The `VARIABLE_FUNCTION` band — `Table`, `Roi`, `RoiManager`, `Property`,
-        `Image` and `Color`, all six refused. See the module docstring."""
-        self._refuse(identifier, "a Variable-returning built-in")
-        return Variable()
+        """`getVariableFunction`, `:313-328` — `Table`, `Roi`, `RoiManager`, `Property`,
+        `Image` and `Color`, of which this slice has `Property`.
+
+        **`:324-325` is the whole reason a void member is legal as a statement.** Every
+        one of these six dispatchers may answer `null` — `Property.set` does — and this
+        method turns a `null` into `new Variable(Double.NaN)` before any caller sees it.
+        Without that line `Interpreter.getFactor:1647-1650` would raise *"No return value"*
+        on `Property.set("k","v");`, because a statement that starts with a
+        `VARIABLE_FUNCTION` goes through `doStatement`'s **print** arm (`:327-339`) and so
+        through `getStringTerm` and `getStringExpression` into `getFactor`. The NaN then
+        reaches `doStatement:337`'s `!s.equals("NaN")` and is dropped unlogged.
+
+        Read off the Java alone this looks like an error path; it is the normal one, and
+        `macro-reference.tsv`'s `builtin:prop_set_is_nan` is what settled it.
+        """
+        if identifier == mc.PROPERTY:
+            var = self.do_property()
+        else:
+            self._refuse(identifier, "a Variable-returning built-in")
+            var = None
+        if var is None:                                           # :324-325
+            var = Variable(0, float("nan"), None)
+        return var
 
     def do_function(self, identifier: int) -> None:
-        """`doFunction` — the `PREDEFINED_FUNCTION` band, all 104 refused.
+        """`doFunction` — the `PREDEFINED_FUNCTION` band, five of the 104 built.
 
         These are the statements that act on ImageJ and answer nothing: `run`, `print`,
-        `setThreshold`, `makeRectangle` and the rest. A pixel expression reaches none of
-        them, and each one is a row of its own to build.
+        `setThreshold`, `makeRectangle` and the rest. The five here are what
+        `macros/InvertAllLuts.txt` calls; every other one is a row of its own to build and
+        refuses under its own name.
         """
-        self._refuse(identifier, "a built-in statement")
+        if identifier == mc.REQUIRES:
+            self.requires()
+        elif identifier == mc.UPDATE_DISPLAY:
+            # **`:124` is three statements and only the third is the method.** The
+            # parentheses are eaten *here* — `updateDisplay()` itself parses nothing — and
+            # `updateNeeded=true` is set *here* too, which inverts what the method's own
+            # body seems to say: read alone, `update_display` looks like a no-op after a
+            # `setLut` that has just cleared the flag, and from the language it is never
+            # that, because this line sets it again. The flag's real job is to let **other**
+            # built-ins (`finishUp`'s call at `Interpreter.java:2067`) skip a redraw.
+            self.interp.get_parens()                              # :124
+            self.updateNeeded = True                              # :124
+            self.update_display()
+        elif identifier == mc.GET_LUT:
+            self.get_lut()
+        elif identifier == mc.SET_LUT:
+            self.set_lut()
+        elif identifier == mc.GET_DIMENSIONS:
+            self.get_dimensions()
+        else:
+            self._refuse(identifier, "a built-in statement")
 
     def _refuse(self, identifier: int, kind: str):
         """Name the built-in a macro reached, by the spelling the macro used.
@@ -162,8 +259,10 @@ class Functions:
         raise NotTranscribed(
             f"the macro language's `{name}()` ({kind}, ij.macro.Functions) is not "
             f"transcribed. [#578](https://github.com/aseeber/PyFiji/issues/578) built the "
-            f"interpreter core and the sixteen math built-ins; see functions.py's "
-            f"docstring for what the core's slice is")
+            f"interpreter core and the sixteen math built-ins and "
+            f"[#586](https://github.com/aseeber/PyFiji/issues/586) the eight "
+            f"macros/InvertAllLuts.txt calls; see functions.py's docstring for what the "
+            f"two slices are")
 
     # -- the built-ins this slice has ----------------------------------------------------
 
@@ -293,9 +392,12 @@ class Functions:
             return float(pixels[y, x])
         return float(int(pixels[y, x]))
 
-    def _get_plane(self):
-        """`getProcessor()`, `:924-940`, reduced to the plane — see the module docstring
-        for the three latched fields that are not here."""
+    def get_image(self):
+        """`getImage()`, `:909-916` — `IJ.getImage(interp)` plus a window guard.
+
+        The guard is named absent in the module docstring. The lookup itself is ij1's:
+        a temp current image first, then the real one, and an error if there is neither.
+        """
         from pyfiji.ij1.window_manager import WindowManager
 
         imp = WindowManager.temp_current_image
@@ -303,7 +405,470 @@ class Functions:
             imp = WindowManager.current_image
         if imp is None:
             self.interp.error("There are no images open")
-        return imp.processor()
+        return imp
+
+    def _get_plane(self):
+        """`getProcessor()`, `:924-940`, reduced to the plane — see the module docstring
+        for the three latched fields that are not here."""
+        return self.get_image().processor()
+
+    # -- the five `macros/InvertAllLuts.txt` statements, #586 -----------------------------
+
+    def requires(self) -> None:
+        """`requires`, `:1181-1184` — `if (IJ.versionLessThan(getStringArg())) interp.done
+        = true`.
+
+        **The comparison is `String.compareTo` and not a version parse** (`IJ.java:1239`),
+        so `requires("1.6")` fails on 1.54p: `"1.54p".compareTo("1.6")` is negative because
+        `'5' < '6'` at index 2, and the digits after it are never read. The macro this row
+        runs asks for `1.53o`, which passes for the same character-by-character reason and
+        not because 53 is less than 54.
+
+        `done = true` and **no raise**: the macro stops where it stands with everything it
+        has already done left standing, and `IJ.error` has written the sentence. That is
+        `macro-reference.tsv`'s `builtin:req_ten`, whose `v` comes back NaN because the
+        assignment after the call never ran.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        if IJ.version_less_than(self.get_string_arg()):
+            self.interp.done = True
+
+    def update_display(self) -> None:
+        """`updateDisplay`, `:1087-1093`.
+
+            if (updateNeeded && WindowManager.getImageCount()>0) {
+                ImagePlus imp = getImage();
+                imp.updateAndDraw();
+                updateNeeded = false;
+            }
+
+        **The flag is not what this method's body makes it look like.** `setLut:2040`
+        clears `updateNeeded`, so read alone this is a no-op on the statement that follows
+        a `setLut` — which is exactly `macros/InvertAllLuts.txt:42`. It is not, because the
+        **dispatcher** sets the flag back (`do_function`'s `:124` arm, which is also where
+        the parentheses are eaten). So a macro's `updateDisplay()` always redraws, and the
+        flag exists for the *other* caller: `Interpreter.finishUp:2067` calls this method
+        on every macro's way out, and the flag is what stops that redrawing a window
+        `setLut` has already redrawn.
+
+        A reader who followed the method and not the `case` label would state the opposite,
+        and nothing about the method says to look. The image-count test is the second
+        conjunct and it is a guard: `getImage()` would raise *"There are no images open"*
+        where ij1 returns quietly from a macro that closed everything.
+        """
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if self.updateNeeded and len(WindowManager.images) > 0:
+            self.get_image().update_and_draw()
+            self.updateNeeded = False
+
+    def get_dimensions(self) -> None:
+        """`getDimensions`, `:5107-5120` — five variables, in `ImagePlus.getDimensions`'
+        order: width, height, channels, slices, frames.
+
+        Five `getVariable` calls and not an argument list, which is why the arity error
+        for this built-in is a missing comma rather than a count.
+        """
+        width = self.get_first_variable()
+        height = self.get_next_variable()
+        channels = self.get_next_variable()
+        slices = self.get_next_variable()
+        frames = self.get_last_variable()
+        dim = self.get_image().dimensions()
+        width.set_value(float(dim[0]))
+        height.set_value(float(dim[1]))
+        channels.set_value(float(dim[2]))
+        slices.set_value(float(dim[3]))
+        frames.set_value(float(dim[4]))
+
+    def get_lut(self) -> None:
+        """`getLut`, `:1989-2013` — the three channel ramps as three arrays of **unsigned**
+        bytes.
+
+        `Variable(byte[])` at `Variable.java:38-42` is `new Variable(array[i]&255)`, so the
+        macro sees 0..255 and never a negative. A port that handed back signed values would
+        make `255-reds[i]` — the first statement of the macro's inner loop — produce 256 for
+        every entry above 127, and the LUT digest would be wrong for half the palette.
+
+        Three arms of the source are not here and the reason is one sentence each:
+        `imp.isComposite()` (`:1994-1995`) reads `CompositeImage.getChannelLut`, which
+        `ij1/composite_image.py` does not have; a `ColorProcessor` is ij1's own error at
+        `:1999`; and `cm.getMapSize()` is the palette's own length here, so a LUT shorter
+        than 256 comes back short exactly as it does there.
+        """
+        reds = self.get_first_array_variable()
+        greens = self.get_next_array_variable()
+        blues = self.get_last_array_variable()
+        imp = self.get_image()
+        from pyfiji.ij1 import image_plus
+
+        if imp.composite:                                         # :1994-1995
+            raise NotTranscribed(
+                "getLut on a composite image reads CompositeImage.getChannelLut "
+                "(Functions.java:1995), which ij1/composite_image.py does not have; "
+                "PyFiji's getLut is the :1996-2001 arm, a plain image's colour model")
+        if imp.image_type == image_plus.COLOR_RGB:                # :1999-2000
+            self.interp.error("Non-RGB image expected")
+        palette = imp.color_model.palette
+        reds.set_array([Variable(0, float(int(palette[i, 0])), None)
+                        for i in range(len(palette))])
+        greens.set_array([Variable(0, float(int(palette[i, 1])), None)
+                          for i in range(len(palette))])
+        blues.set_array([Variable(0, float(int(palette[i, 2])), None)
+                         for i in range(len(palette))])
+
+    def set_lut(self) -> None:
+        """`setLut`, `:2015-2041`.
+
+        **`(byte)reds[i]` at `:2032` is a Java double-to-byte cast and it is two steps.**
+        The double narrows to an `int` first — toward zero, *saturating* at
+        ±2147483647/-2147483648 rather than wrapping — and the `int` then keeps its low
+        eight bits. So 255.9 is 255, 256 is 0, -1 is 255, `1e10` is 255 (saturates high,
+        and 0x7FFFFFFF's low byte is 0xFF) and `-1e10` is **0** (saturates low, and
+        0x80000000's low byte is 0x00). Four of those five would come out differently under
+        a modulo, a clamp, or Python's own `int()`; `macro-reference.tsv`'s
+        `builtin:setlut_cast` and `setlut_cast5` are the five.
+
+        **And this is the statement that clears the threshold.**
+        `ImageProcessor.setColorModel:196` sets `minThreshold = NO_THRESHOLD`, which is why
+        `command-effects.tsv:169` records `img.thr=51-199>none` for a command that only
+        ever talks about colours. `image_processor.set_color_model` carries that already,
+        for thirteen `Image ▸ Lookup Tables` rows; this row is the fourteenth reader.
+
+        `imp.updateAndDraw()` and `updateNeeded=false` at `:2039-2040` are the pair
+        `update_display` above reads.
+        """
+        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1 import lut as lut_module
+
+        import numpy as np
+
+        reds = self.get_first_array()
+        greens = self.get_next_array()
+        blues = self.get_last_array()
+        length = len(reds)
+        if len(greens) != length or len(blues) != length:         # :2021-2022
+            self.interp.error("Arrays are not the same length")
+        imp = self.get_image()
+        if imp.bit_depth == 24:                                 # :2024-2025
+            self.interp.error("Non-RGB image expected")
+        palette = np.empty((length, 3), dtype=np.uint8)
+        for i in range(length):                                   # :2030-2034
+            palette[i, 0] = _jbyte(reds[i])
+            palette[i, 1] = _jbyte(greens[i])
+            palette[i, 2] = _jbyte(blues[i])
+        if imp.composite:                                         # :2036-2037
+            raise NotTranscribed(
+                "setLut on a composite image calls CompositeImage.setChannelLut "
+                "(Functions.java:2037), which ij1/composite_image.py does not have; "
+                "PyFiji's setLut is the :2038 arm, ImageProcessor.setColorModel")
+        image_processor.set_color_model(imp, lut_module.Lut(palette))   # :2038
+        imp.update_and_draw()                                     # :2039
+        self.updateNeeded = False                                 # :2040
+
+    def is_(self) -> float:
+        """`is`, `:4862-4906` — one string argument, nineteen states, **matched by
+        substring**.
+
+        The name carries a trailing underscore because `is` is a Python keyword; the
+        built-in's own spelling is in `macro_constants.FUNCTION_NAMES` and is what a
+        refusal prints.
+
+        The argument is lower-cased through `Locale.US` and then tested with `contains` and
+        `indexOf`, so `is("Inverting LUT")` and `is("lut inverted")` are the same question,
+        and `is("batch mode")`, `is("batch")` and `is("rebatched")` are all the batch-mode
+        one. Four cases of `macro-reference.tsv`'s `builtin` group drive both spellings on
+        an image whose answer is *true*, because on a default LUT every spelling answers 0
+        and the three cases would agree for a reason that is not the matching.
+
+        **The ordering is the transcription.** `locked` is an `equals`; the rest are
+        `contains`/`indexOf` in source order, so `inverty` would be caught by the
+        `invert`+`lut` test if it held a `lut` — it does not — and `area`/`line`/`fft`/
+        `global` are `startsWith` and come last. A port that reordered them would answer
+        differently for a string that matches two.
+        """
+        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1.interpreter import Interpreter, _to_lower_us
+
+        arg = _to_lower_us(self.get_string_arg())
+        if arg == "locked":
+            return 1.0 if self.get_image().locked else 0.0
+        if "invert" in arg and "lut" in arg:
+            return 1.0 if self.get_image().is_inverted_lut() else 0.0
+        if "hyper" in arg:
+            return 1.0 if self.get_image().is_hyperstack() else 0.0
+        if "batch" in arg:
+            return 1.0 if Interpreter.is_batch_mode() else 0.0
+        if "applet" in arg:
+            # `IJ.getApplet()` — ij1's own applet hook, which has no counterpart at all in
+            # a desktop port and is **always null** on the fidelity target too
+            # (`IJ.java`'s `applet` is set only by `ImageJApplet`). Answered `false`
+            # rather than refused, because that is the measurement and not a guess.
+            return 0.0
+        if "virtual" in arg:
+            return 1.0 if self.get_image().planes.is_virtual() else 0.0
+        if "composite" in arg:
+            return 1.0 if self.get_image().composite else 0.0
+        if "caps" in arg:
+            raise NotTranscribed(
+                "is(\"caps lock\") reads Toolkit.getLockingKeyState "
+                "(Functions.java:4908-4914), a keyboard state no module of ij1/ asks for "
+                "and that this port has no toolkit to answer")
+        if "change" in arg:
+            return 1.0 if self.get_image().changes else 0.0
+        if "binary" in arg:
+            return 1.0 if image_processor.is_binary(self._get_plane()) else 0.0
+        if "grayscale" in arg:
+            # `ImageProcessor.isGrayscale:323-325` is `!isColorLut()`, which is the whole
+            # of it — the palette test, not the bit depth. An RGB image is grayscale by
+            # this rule, because a `ColorProcessor` has no index colour model.
+            return 0.0 if self.get_image().is_color_lut() else 1.0
+        if arg.startswith("global"):
+            # `:4888` — `ImagePlus.getStaticGlobalCalibration()!=null`, which is
+            # `Analyze ▸ Set Scale...`' *Global* box. That static is one ij1 has and this
+            # port has not, and `image_plus.copy_scale` and `slicer.py:370` already read
+            # it as a constant `false`; this is the third reader and it agrees with them.
+            # Answered rather than refused because `false` is the measurement — the
+            # reference's `builtin:is_global` is 0 for the same reason it is 0 here.
+            return 0.0
+        if "animated" in arg:
+            # `:4890-4893` — `win!=null && (win instanceof StackWindow) &&
+            # ((StackWindow)win).getAnimate()`. The middle conjunct has no counterpart:
+            # `ij1/` may not name a window class (ADR 0002), so #94 moved the flag onto
+            # the image, where `Animator`'s loop condition already had to read it. So an
+            # image with a window answers its flag and one without answers `false`, which
+            # is the same partition ij1 draws one class over.
+            imp = self.get_image()
+            return 1.0 if (imp.win is not None and imp.get_animate()) else 0.0
+        if arg == "inverty":
+            return 1.0 if self.get_image().calibration.get_invert_y() else 0.0
+        if arg.startswith("area"):
+            roi = self.get_image().roi
+            return 1.0 if (roi is not None and roi.is_area()) else 0.0
+        if arg.startswith("line"):
+            roi = self.get_image().roi
+            return 1.0 if (roi is not None and roi.is_line()) else 0.0
+        if arg.startswith("fft"):
+            return 1.0 if self.get_image().get_property("FHT") is not None else 0.0
+        self.interp.error("Invalid argument")                     # :4904
+        return 0.0
+
+    #: `:5328-5422`'s members this slice answers, in ij1's own order. Declared as data so a
+    #: reader finding a member absent below can tell a refusal from an oversight —
+    #: `sync_windows.CONTROL_CHECKBOXES`' rule.
+    STACK_MEMBERS = ("size", "isHyperstack", "isHyperStack", "getDimensions",
+                     "setPosition", "setChannel", "setSlice", "setFrame", "getPosition")
+
+    #: The other twenty-four, **as a list and not as a fall-through**, because the two
+    #: failures are different and ij1 can tell them apart: a member ij1 has and this port
+    #: does not raises by name, and a member ij1 does not have at all is `:5420`'s
+    #: `Unrecognized Stack function`. A port that answered the second for both would turn
+    #: *this is not built here* into *there is no such thing*, which is the one sentence a
+    #: refusal must never say by accident.
+    STACK_MEMBERS_ABSENT = (
+        "stopOrthoViews", "startOrthoViews", "getOrthoViewsID", "getOrthoViewsIDs",
+        "setOrthoViews", "getOrthoViews", "getFrameRate", "setFrameRate",
+        "getFrameInterval", "setFrameInterval", "setTUnit", "setXUnit", "setYUnit",
+        "setZUnit", "getUnits", "setUnits", "setDimensions", "setDisplayMode",
+        "getDisplayMode", "setActiveChannels", "getActiveChannels", "toggleChannel",
+        "swap", "getStatistics")
+
+    def do_stack(self) -> float:
+        """`doStack`, `:5328-5422` — `Stack.<member>`, dispatched on the word after the dot.
+
+        **Every arm answers `Double.NaN` except the three that are questions**, and that is
+        not decoration: `Stack` is a `NUMERIC_FUNCTION`, so `Stack.setChannel(1);` as a
+        statement goes through `doStatement`'s print arm into `getFactor`, and the NaN is
+        what `doStatement:337` drops unlogged. Same mechanism as `Property.set`, one band
+        over — see `get_variable_function`.
+
+        **The `getImage()` at `:5360` is a seam.** Seven members are answered *above* it —
+        `size`, the two spellings of `isHyperstack`, `getDimensions` and the four ortho-view
+        ones — and `getDimensions` reaches an image only through its own body. So
+        `Stack.size` on no open image errors from a different line than
+        `Stack.setChannel(1)` does, which is ij1's arrangement and not a tidying.
+
+        **And `:5401-5404`'s `Stack required` is below all nine members here.** A
+        single-slice image can still ask any of them; only the display-mode and swap
+        members are gated. Transcribed in place so the gate's position is readable.
+        """
+        self.interp.get_token()
+        if self.interp.token != ord('.'):
+            self.interp.error("'.' expected")
+        self.interp.get_token()
+        if self.interp.token not in (mc.WORD, mc.PREDEFINED_FUNCTION):
+            self.interp.error("Function name expected: ")
+        name = self.interp.tokenString
+        nan = float("nan")
+        if name == "size":                                        # :5337-5338
+            return float(self.get_image().stack_size())
+        if name in ("isHyperstack", "isHyperStack"):              # :5339-5340
+            return 1.0 if self.get_image().is_hyperstack() else 0.0
+        if name == "getDimensions":                               # :5341-5343
+            self.get_dimensions()
+            return nan
+        if name in ("stopOrthoViews", "startOrthoViews", "getOrthoViewsID",
+                    "getOrthoViewsIDs", "setOrthoViews", "getOrthoViews"):
+            raise NotTranscribed(
+                f"Stack.{name} drives ij.plugin.Orthogonal_Views "
+                f"(Functions.java:5344-5359), a window class ADR 0002 keeps out of ij1/ "
+                f"and that no menu row of this port reaches")
+        imp = self.get_image()                                    # :5360
+        if name == "setPosition":                                 # :5361-5364
+            self.set_position(imp)
+            return nan
+        if name == "setChannel":                                  # :5365-5368
+            imp.set_position(java_math.cast_int(self.get_arg()),
+                             imp.position[1], imp.position[2])
+            return nan
+        if name == "setSlice":                                    # :5369-5372
+            imp.set_position(imp.position[0],
+                             java_math.cast_int(self.get_arg()), imp.position[2])
+            return nan
+        if name == "setFrame":                                    # :5373-5376
+            imp.set_position(imp.position[0], imp.position[1],
+                             java_math.cast_int(self.get_arg()))
+            return nan
+        if name == "getPosition":                                 # :5377-5380
+            self.get_position(imp)
+            return nan
+        if imp.stack_size() == 1:                                 # :5402-5405
+            self.interp.error("Stack required")
+        if name in Functions.STACK_MEMBERS_ABSENT:                # :5406-5422
+            raise NotTranscribed(
+                f"Stack.{name} is one of the twenty-four members of Functions.doStack "
+                f"(Functions.java:5344-5421) this port does not have -- the ortho views, "
+                f"the calibration block, the stack units, the display mode, the active "
+                f"channels, `swap` and `getStatistics`. The nine in "
+                f"Functions.STACK_MEMBERS are built")
+        self.interp.error("Unrecognized Stack function")          # :5423
+        return nan
+
+    def set_position(self, imp) -> None:
+        """`setPosition(ImagePlus)`, `:5617-5622`."""
+        channel = java_math.cast_int(self.get_first_arg())
+        slice_ = java_math.cast_int(self.get_next_arg())
+        frame = java_math.cast_int(self.get_last_arg())
+        imp.set_position(channel, slice_, frame)
+
+    def get_position(self, imp) -> None:
+        """`getPosition(ImagePlus)`, `:5603-5615`.
+
+        `if (c*z*t > getStackSize()) {c=1; z=getCurrentSlice(); t=1;}` is the repair arm,
+        and it is a **product** test rather than a per-axis one: it fires for a position
+        that is legal on each axis separately but names a plane the stack does not have,
+        which is what a `setDimensions` that shrank the stack leaves behind.
+        """
+        channel = self.get_first_variable()
+        slice_ = self.get_next_variable()
+        frame = self.get_last_variable()
+        c, z, t = imp.position
+        if c * z * t > imp.stack_size():                          # :5610-5611
+            c, z, t = 1, imp.current_slice, 1
+        channel.set_value(float(c))
+        slice_.set_value(float(z))
+        frame.set_value(float(t))
+
+    #: `:8220-8281`'s members, the same declaration-as-data as `STACK_MEMBERS`.
+    PROPERTY_MEMBERS = ("set", "get", "getNumber", "getValue", "getInfo", "setInfo",
+                        "getSliceLabel", "setSliceLabel", "getDicomTag", "setList",
+                        "getList")
+
+    def do_property(self) -> Variable | None:
+        """`doProperty`, `:8220-8281` — `Property.<member>`, over `ImagePlus`' **second**
+        property map.
+
+        **There are two maps and this is not the one a cell can see.** `setProp`/`getProp`
+        write `imageProperties` (`ImagePlus.java:1525-1534`); `setProperty`/`getProperty`
+        write `properties`; and `command_effects.js:1763`'s `img.prop` reads
+        `getProperties()`, which is the second. So `command-effects.tsv:169` records
+        `img.prop=none` for a click that ends by writing `CompositeProjection=Invert` into
+        the first — the committed cell is blind to the whole back half of this macro, and
+        `macro-reference.tsv`'s `lut` group exists because of it.
+
+        **An empty value is a delete.** `:8235`'s `if (value.length()==0) value = null`
+        meets `ImagePlus.setProp:1530-1531`'s `if (value==null) remove(key)`, so
+        `Property.set(k, "")` takes the key out rather than blanking it, and a later
+        `Property.get(k)` answers `""` either way. Two statements in different classes, and
+        neither says so alone.
+        """
+        from pyfiji.ij1.interpreter import _parse_double
+
+        self.interp.get_token()
+        if self.interp.token != ord('.'):
+            self.interp.error("'.' expected")
+        self.interp.get_token()
+        if self.interp.token not in (mc.WORD, mc.STRING_FUNCTION, mc.NUMERIC_FUNCTION,
+                                     mc.ARRAY_FUNCTION):
+            self.interp.error("Function name expected: ")
+        name = self.interp.tokenString
+        imp = self.get_image()
+        if name == "set":                                         # :8231-8237
+            key = self.get_first_string()
+            value = self.get_last_string()
+            if len(value) == 0:
+                value = None
+            imp.set_prop(key, value)
+            return None
+        if name == "get":                                         # :8238-8240
+            value = imp.get_prop(self.get_string_arg())
+            return Variable(0, 0.0, value if value is not None else "")
+        if name in ("getNumber", "getValue"):                     # :8241-8244
+            svalue = imp.get_prop(self.get_string_arg())
+            return Variable(0, _parse_double(svalue) if svalue is not None
+                            else float("nan"), None)
+        if name == "getInfo":                                     # :8245-8249
+            self.interp.get_parens()
+            value = imp.get_property("Info")
+            return Variable(0, 0.0, value if value is not None else "")
+        if name == "setInfo":                                     # :8250-8252
+            imp.set_property("Info", self.get_string_arg())
+            return None
+        if name == "getSliceLabel":                               # :8253-8262
+            label = imp.slice_label(imp.current_slice)
+            if self.interp.next_token() == ord('('):
+                if self.interp.next_next_token() == ord(')'):
+                    self.interp.get_parens()
+                else:
+                    label = imp.slice_label(java_math.cast_int(self.get_arg()))
+            return Variable(0, 0.0, label if label is not None else "")
+        if name == "setSliceLabel":                               # :8263-8274
+            label = self.get_first_string()
+            slice_ = imp.current_slice
+            if self.interp.next_token() == ord(','):
+                slice_ = java_math.cast_int(self.get_last_arg())
+            else:
+                self.interp.get_right_paren()
+            if slice_ < 1 or slice_ > imp.stack_size():
+                self.interp.error(f"Argument must be >=1 and <={imp.stack_size()}")
+            imp.set_slice_label(label, slice_)
+            from pyfiji.ij1.interpreter import Interpreter
+
+            if not Interpreter.is_batch_mode():
+                imp.repaint_window()
+            return None
+        if name == "getDicomTag":                                 # :8275-8277
+            value = imp.get_string_property(self.get_string_arg())
+            return Variable(0, 0.0, value if value is not None else "")
+        if name == "setList":                                     # :8278-8280
+            raise NotTranscribed(
+                "Property.setList parses a java.util.Properties file out of a string "
+                "(Functions.java:8283-8291), a `props.load(InputStream)` this port has no "
+                "counterpart for")
+        if name == "getList":                                     # :8281-8282
+            return Variable(0, 0.0, self._properties_as_string(imp.props))
+        self.interp.error("Unrecognized Property function")       # :8280
+        return None
+
+    def _properties_as_string(self, props) -> str:
+        """`getPropertiesAsString`, `:8293-8308` — **sorted** `key=value\\n`, one per line.
+
+        `Arrays.sort(keys)` is what makes the order a fact rather than a hash order, so
+        `Property.getList()` on a map holding `b` then `a` answers `a=1\\nb=2\\n`.
+        """
+        self.interp.get_parens()
+        return "".join(f"{key}={props[key]}\n" for key in sorted(props))
 
     def new_array(self):
         """`newArray`, `:1582-1616` — and **`newArray(5)` and `newArray(5,6)` are different
@@ -475,6 +1040,147 @@ class Functions:
         self.interp.get_right_paren()
         return arg
 
+    def get_first_variable(self) -> Variable:
+        """`:520-523`."""
+        self.interp.get_left_paren()
+        return self.get_variable()
+
+    def get_next_variable(self) -> Variable:
+        """`:525-528`."""
+        self.interp.get_comma()
+        return self.get_variable()
+
+    def get_last_variable(self) -> Variable:
+        """`:530-535`."""
+        self.interp.get_comma()
+        v = self.get_variable()
+        self.interp.get_right_paren()
+        return v
+
+    def get_variable(self) -> Variable:
+        """`:537-551` — the **out-parameter** grammar.
+
+        `getDimensions(w,h,c,s,f)` does not take five expressions; it takes five *names*,
+        and this is what turns each into a `Variable` the built-in can write through. A
+        name the macro has never used is pushed on the spot, which is why
+        `getDimensions(a1,a2,a3,a4,a5)` needs no declaration.
+
+        `a[3]` is legal here too (`:544-548`): an array element is a `Variable`, so
+        `getDimensions(d[0],d[1],d[2],d[3],d[4])` writes into one array. The index is
+        bounds-checked against the array's *logical* size.
+        """
+        self.interp.get_token()
+        if self.interp.token != mc.WORD:
+            self.interp.error("Variable expected")
+        v = self.interp.lookup_local_variable(self.interp.tokenAddress)
+        if v is None:
+            v = self.interp.push(self.interp.tokenAddress, 0.0, None)
+        array = v.get_array()
+        if array is not None:                                     # :544-548
+            index = self.interp.get_index()
+            self.check_index(index, 0, v.get_array_size() - 1)
+            v = array[index]
+        return v
+
+    def get_first_array_variable(self) -> Variable:
+        """`:553-556`."""
+        self.interp.get_left_paren()
+        return self.get_array_variable()
+
+    def get_next_array_variable(self) -> Variable:
+        """`:558-561`."""
+        self.interp.get_comma()
+        return self.get_array_variable()
+
+    def get_last_array_variable(self) -> Variable:
+        """`:563-568`."""
+        self.interp.get_comma()
+        v = self.get_array_variable()
+        self.interp.get_right_paren()
+        return v
+
+    def get_array_variable(self) -> Variable:
+        """`:570-578` — `get_variable` **without** the index arm.
+
+        The difference is the whole of why ij1 has both: `getLut(r,g,b)` is going to
+        *replace* each variable's array, so an `r[0]` there would be a nonsense the parser
+        must not accept, and a bare `r` that has never held anything must be pushed empty
+        rather than errored on.
+        """
+        self.interp.get_token()
+        if self.interp.token != mc.WORD:
+            self.interp.error("Variable expected")
+        v = self.interp.lookup_local_variable(self.interp.tokenAddress)
+        if v is None:
+            v = self.interp.push(self.interp.tokenAddress, 0.0, None)
+        return v
+
+    def get_first_array(self) -> list[float]:
+        """`:580-583`."""
+        self.interp.get_left_paren()
+        return self.get_numeric_array()
+
+    def get_next_array(self) -> list[float]:
+        """`:585-588`."""
+        self.interp.get_comma()
+        return self.get_numeric_array()
+
+    def get_last_array(self) -> list[float]:
+        """`:590-595`."""
+        self.interp.get_comma()
+        a = self.get_numeric_array()
+        self.interp.get_right_paren()
+        return a
+
+    def get_numeric_array(self) -> list[float]:
+        """`:597-603` — `getArray()` with `getValue()` over it.
+
+        `Variable.getValue` converts a string element through `Double.valueOf`, so an array
+        of numerals works and an array of words comes through as NaN rather than erroring.
+        """
+        return [v.get_value() for v in self.get_array()]
+
+    def get_array(self) -> list[Variable]:
+        """`:616-650` — *an array-valued argument*, which is four different things.
+
+        A `Table` member, a `newArray(...)` written in place, any other array function, or
+        a word naming a variable. The last arm **truncates to the logical size**
+        (`:638-645`): an expandable array that grew its backing store answers with the
+        elements it has, not with the slots.
+        """
+        from pyfiji.ij1 import variable as variable_module
+
+        self.interp.get_token()
+        if (self.interp.token == mc.VARIABLE_FUNCTION
+                and self.pgm.table[self.interp.tokenAddress].type == mc.TABLE):
+            raise NotTranscribed(
+                "an array argument spelled as a Table member reaches Functions.doTable "
+                "(Functions.java:618-624), the ij.measure.ResultsTable half of the macro "
+                "language, which this port does not have")
+        # `:625-626` and `:627` — ij1 computes both flags and `newArray` implies the type
+        # *is* `NEW_ARRAY`, so the first branch below is the second with its argument
+        # spelled out. Kept as two branches because that is how the source reads and the
+        # redundancy is ij1's.
+        new_array = (self.interp.token == mc.ARRAY_FUNCTION
+                     and self.pgm.table[self.interp.tokenAddress].type == mc.NEW_ARRAY)
+        array_function = self.interp.token == mc.ARRAY_FUNCTION
+        if not (self.interp.token == mc.WORD or new_array or array_function):
+            self.interp.error("Array expected")
+        if new_array:                                             # :630-631
+            a = self.get_array_function(mc.NEW_ARRAY)
+        elif array_function:                                      # :632-633
+            a = self.get_array_function(self.pgm.table[self.interp.tokenAddress].type)
+        else:
+            v = self.interp.lookup_variable()
+            a = v.get_array()
+            size = v.get_array_size()
+            if a is not None and len(a) != size:                  # :638-645
+                a = list(a[:size])
+        if a is None:                                             # :646-647
+            self.interp.error("Array expected")
+            a = []
+        return list(a)
+
     def _get_string_function_arg(self, s: str | None) -> str:
         """`:2779-2786` — *was this called as `f(s, …)` or as `s.f(…)`?*
 
@@ -517,6 +1223,21 @@ class Functions:
         if index < lower or index > upper:
             self.interp.error(
                 f"Index ({index}) is outside of the {lower}-{upper} range")
+
+
+def _jbyte(v: float) -> int:
+    """`(byte)aDouble`, as the unsigned 0..255 a palette entry holds.
+
+    JLS 5.1.3: a narrowing double-to-byte conversion is **two** conversions, double to
+    `int` and then `int` to `byte`. The first rounds toward zero and *saturates* — NaN is
+    0, anything above `Integer.MAX_VALUE` is `Integer.MAX_VALUE` — and the second keeps the
+    low eight bits. The saturation is what makes `1e10` and `-1e10` land on opposite
+    answers (255 and 0) where a modulo would give the same one for both.
+
+    `java_math.cast_int` is the first half; the mask is the second, read back unsigned
+    because `Variable(byte[])` hands it back that way (`Variable.java:38-42`).
+    """
+    return java_math.cast_int(v) & 0xFF
 
 
 def _jfloor(v: float) -> float:

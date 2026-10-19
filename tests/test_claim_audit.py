@@ -2712,7 +2712,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # with neither the sentence nor the tree moving. That is the sharpest form
                 # of the warning available: the two things a reader is told to check — *did
                 # the sentence move, or did the tree* — are both **no**.
-                "ij." + "Macro"}) - frozenset({
+                "ij." + "Macro"} | {
+                # **FOUR ARRIVE AT [#586](https://github.com/aseeber/PyFiji/issues/586)**,
+                # the set's largest single-commit motion, and all four for one reason: a
+                # refusal that has to say *which half is already paid* must name the paid
+                # half. `IJ.runMacroFile` is in all three remaining `ij.jar:` sentences,
+                # each of which now says the transport *"is built"*; `Macro_Runner.runMacro`
+                # is in `batch_processor`'s, which says the same of the macro door;
+                # `Functions` is in `Measure Stack...`', which names
+                # `Functions.STACK_MEMBERS` to say seven of its macro's members are among
+                # the nine built; and `ij.plugin.frame.Editor` is in `Interactive
+                # Interpreter...`', which stopped naming the language at all.
+                #
+                # So this set grows when refusals get **more precise**, which is the
+                # opposite of what a reader would guess from its name, and it is the
+                # strongest form of the docstring's rule yet: the residue measures how the
+                # port's rulings are *phrased* and not what it is missing. A ticket that
+                # re-reads four sentences honestly adds four names here and pays four
+                # debts elsewhere.
+                "IJ." + "runMacroFile", "Macro_" + "Runner.runMacro",
+                "Functions", "ij.plugin.frame." + "Editor"}) - frozenset({
                 # Subtracted from the WHOLE union rather than from the group above it,
                 # because `|` binds looser than `-` in Python and a `- {...}` written
                 # inline would have applied to `{"ij." + "Macro"}` alone. The first draft
@@ -2736,7 +2755,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # Now the sentence is gone and `LUT` is still here, held by #445's. So a
                 # residue member is held alive by **any** live sentence, in both
                 # directions, and this is the first commit to show the second one.
-                "Surface" + "Plotter.drawAndLabelAxis"})
+                "Surface" + "Plotter.drawAndLabelAxis",
+                # **~~`ij.` + `Macro`~~ LEAVES at
+                # [#586](https://github.com/aseeber/PyFiji/issues/586)**, the set's third
+                # departure and by a **fourth** route — and it is the entry twenty lines
+                # above answered in its own terms. That one arrived *with no sentence
+                # written*, because a live table adopted a sentence that had not moved; this
+                # one goes because that same sentence was **rewritten for accuracy**. Its
+                # clause *"ij1/macro.py is ij.Macro and carries … none of the interpreter
+                # itself"* was true of `ij1/macro.py` and had stopped being true of the
+                # tree, so the re-read names `Interpreter.runBatchMacro` instead and the
+                # comparison that needed `ij.Macro` is gone.
+                #
+                # Arrival and departure of one name, four tickets apart, with the sentence
+                # standing still for the first and the tree standing still for the second.
+                "ij." + "Macro"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

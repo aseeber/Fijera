@@ -1541,7 +1541,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # twenty-six bystanders, and a language runtime flipping forty-three — have a third
     # case here that needs no bystanders at all: the paying method files itself on the
     # unfinished side, in a column whose whole subject is where transcription ends.
-    assert census["refuses"] == 1052, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1052 -> 1082 with [#586](https://github.com/aseeber/PyFiji/issues/586)**: 28 methods
+    # arrived, none left, and **two flipped** — `Functions.is_string_arg` and
+    # `Interpreter.is_string`, both bystanders in the sense this census means, because the
+    # landing wrote neither of them. `Functions.get_array` put `get_array` into the
+    # `by-name` pool, and `Variable.get_array` has callers everywhere, so two methods that
+    # read `built` before now reach a refusal through a name they were already calling.
+    # That is #577's rule for a fourth time and at its smallest scale yet: what moves this
+    # column is not how much a landing builds but **whose pool its new names join**, and a
+    # library of built-ins joins the largest pool there is while adding only two edges.
+    #
+    # Read beside the #578 entry above, which flipped forty-three on the same class, the
+    # pair is the argument's own control: the macro *language* flipped 43 because its verbs
+    # were ordinary, and the macro *library* flipped 2 because `get_array` is not.
+    assert census["refuses"] == 1082, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1553,7 +1567,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
                                       "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
-                                      "1051 at #581 and 1052 at #579")
+                                      "1051 at #581, 1052 at #579 and 1082 at #586")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1878,7 +1892,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # which can. **No method left this column for a reason of its own** -- the twenty-six
     # flips the `refuses` entry names are all bystanders -- so `built` moved by exactly what
     # arrived and `refuses` moved by what arrived *plus* one edge's blast radius.
-    assert census["built"] == 859, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **859 -> 857 with [#586](https://github.com/aseeber/PyFiji/issues/586), and it is this
+    # column's FIRST FALL on a landing that paid a mechanism.** Twenty-eight methods arrived
+    # and **not one of them reads `built`**: a library of macro built-ins is all branch
+    # refusals, because every one of them validates its arguments and `Functions._refuse`
+    # is the other 384's whole body. So the arrivals contribute nothing here and the two
+    # flips the `refuses` entry names — `Functions.is_string_arg` and `Interpreter.is_string`
+    # — take the column down by exactly two.
+    #
+    # The #581 entry above says `built` *moved by exactly what arrived* while `refuses`
+    # moved by arrivals plus a blast radius. This landing is the degenerate case of the same
+    # decomposition: arrivals zero, blast radius two, and the net is negative on a commit
+    # that made two rows run. Any reading of this column as *how much of ij1 is finished*
+    # has to survive that, and it does not.
+    assert census["built"] == 857, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1888,7 +1915,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 780 at #555, 786 at #561, 791 at #562 "
                                     "and 795 at #564, 801 at #569, "
                                     "797 again at #572, 824 at #570, 849 at #578, 850 at #580 "
-                                    "and 859 at #581")
+                                    "859 at #581 and 857 at #586")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)

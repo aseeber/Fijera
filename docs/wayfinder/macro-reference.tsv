@@ -1,4 +1,188 @@
 group	case	field	value
+builtin	getdims	f.bits	4607182418800017408
+builtin	getdims	outcome	OK
+builtin	getdims	src	getDimensions(w,h,c,s,f); v=w*1e6+h*1e4+c*1e2+s
+builtin	getdims	v.bits	4710412480671645696
+builtin	getdims_order	outcome	OK
+builtin	getdims_order	src	getDimensions(a1,a2,a3,a4,a5); v=a4
+builtin	getdims_order	v.bits	4613937818241073152
+builtin	getlut_grey	outcome	OK
+builtin	getlut_grey	src	getLut(r,g,b); v=(r[77]==g[77])+(g[77]==b[77])
+builtin	getlut_grey	v.bits	4611686018427387904
+builtin	getlut_len	outcome	OK
+builtin	getlut_len	src	getLut(r,g,b); v=r.length*1e6+g.length*1e3+b.length
+builtin	getlut_len	v.bits	4732874542228176896
+builtin	getlut_ramp	outcome	OK
+builtin	getlut_ramp	src	getLut(r,g,b); v=r[0]*1e6+r[128]*1e3+r[255]
+builtin	getlut_ramp	v.bits	4683550029699350528
+builtin	getlut_unsigned	outcome	OK
+builtin	getlut_unsigned	src	getLut(r,g,b); v=r[200]
+builtin	getlut_unsigned	v.bits	4641240890982006784
+builtin	hsv_grey	outcome	OK
+builtin	hsv_grey	src	a=HSV_from_RGB(128,128,128); v=a[0]*1e6+a[1]*1e3+a[2]; function HSV_from_RGB(r,g,b){v2=maxOf(r,maxOf(g,b));c=v2-minOf(r,minOf(g,b));h=0;if(c>0){if(v2==r)h=256/6*(0+g-b)/c;if(v2==g)h=256/6*(2+(b-r)/c);if(v2==b)h=256/6*(4+(r-g)/c);}h=(h+256)%256;s2=0;if(v2>0)s2=c/v2*256;return newArray(h,s2,v2);}
+builtin	hsv_grey	v.bits	4638707616191610880
+builtin	hsv_red	outcome	OK
+builtin	hsv_red	src	a=HSV_from_RGB(255,0,0); v=a[0]*1e6+a[1]*1e3+a[2]; function HSV_from_RGB(r,g,b){v2=maxOf(r,maxOf(g,b));c=v2-minOf(r,minOf(g,b));h=0;if(c>0){if(v2==r)h=256/6*(0+g-b)/c;if(v2==g)h=256/6*(2+(b-r)/c);if(v2==b)h=256/6*(4+(r-g)/c);}h=(h+256)%256;s2=0;if(v2>0)s2=c/v2*256;return newArray(h,s2,v2);}
+builtin	hsv_red	v.bits	4688044867593437184
+builtin	is_animated	outcome	OK
+builtin	is_animated	src	v=is("animated")
+builtin	is_animated	v.bits	0
+builtin	is_area	outcome	OK
+builtin	is_area	src	v=is("area")
+builtin	is_area	v.bits	0
+builtin	is_batch	outcome	OK
+builtin	is_batch	src	v=is("batch mode")
+builtin	is_batch	v.bits	4607182418800017408
+builtin	is_binary	outcome	OK
+builtin	is_binary	src	v=is("binary")
+builtin	is_binary	v.bits	0
+builtin	is_changes	outcome	OK
+builtin	is_changes	src	v=is("changes")
+builtin	is_changes	v.bits	0
+builtin	is_composite	outcome	OK
+builtin	is_composite	src	v=is("composite")
+builtin	is_composite	v.bits	0
+builtin	is_fft	outcome	OK
+builtin	is_fft	src	v=is("fft")
+builtin	is_fft	v.bits	0
+builtin	is_global	outcome	OK
+builtin	is_global	src	v=is("global")
+builtin	is_global	v.bits	0
+builtin	is_grayscale	outcome	OK
+builtin	is_grayscale	src	v=is("grayscale")
+builtin	is_grayscale	v.bits	4607182418800017408
+builtin	is_hyperstack	outcome	OK
+builtin	is_hyperstack	src	v=is("hyperstack")
+builtin	is_hyperstack	v.bits	0
+builtin	is_invalid	outcome	REFUSED
+builtin	is_invalid	refusal	Invalid argument
+builtin	is_invalid	src	v=is("no such thing")
+builtin	is_inverty	outcome	OK
+builtin	is_inverty	src	v=is("inverty")
+builtin	is_inverty	v.bits	0
+builtin	is_invlut_after_setlut	outcome	OK
+builtin	is_invlut_after_setlut	src	getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];} setLut(r,g,b); v=is("Inverting LUT")
+builtin	is_invlut_after_setlut	v.bits	4607182418800017408
+builtin	is_invlut_default	outcome	OK
+builtin	is_invlut_default	src	v=is("Inverting LUT")
+builtin	is_invlut_default	v.bits	0
+builtin	is_invlut_lower	outcome	OK
+builtin	is_invlut_lower	src	v=is("inverting lut")
+builtin	is_invlut_lower	v.bits	0
+builtin	is_invlut_lower_after_setlut	outcome	OK
+builtin	is_invlut_lower_after_setlut	src	getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];} setLut(r,g,b); v=is("inverting lut")
+builtin	is_invlut_lower_after_setlut	v.bits	4607182418800017408
+builtin	is_invlut_reordered	outcome	OK
+builtin	is_invlut_reordered	src	v=is("lut inverted")
+builtin	is_invlut_reordered	v.bits	0
+builtin	is_invlut_reordered_after_setlut	outcome	OK
+builtin	is_invlut_reordered_after_setlut	src	getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];} setLut(r,g,b); v=is("lut inverted")
+builtin	is_invlut_reordered_after_setlut	v.bits	4607182418800017408
+builtin	is_line	outcome	OK
+builtin	is_line	src	v=is("line")
+builtin	is_line	v.bits	0
+builtin	is_locked	outcome	OK
+builtin	is_locked	src	v=is("locked")
+builtin	is_locked	v.bits	0
+builtin	is_virtual	outcome	OK
+builtin	is_virtual	src	v=is("virtual stack")
+builtin	is_virtual	v.bits	0
+builtin	prop_empty_removes	outcome	OK
+builtin	prop_empty_removes	s.s	
+builtin	prop_empty_removes	src	Property.set("k","one"); Property.set("k",""); s=Property.get("k")
+builtin	prop_getinfo	outcome	OK
+builtin	prop_getinfo	s.s	
+builtin	prop_getinfo	src	s=Property.getInfo()
+builtin	prop_getlist_empty	outcome	OK
+builtin	prop_getlist_empty	s.s	
+builtin	prop_getlist_empty	src	s=Property.getList()
+builtin	prop_getlist_two	outcome	OK
+builtin	prop_getlist_two	s.s	a=1\nb=2\n
+builtin	prop_getlist_two	src	Property.set("b","2"); Property.set("a","1"); s=Property.getList()
+builtin	prop_getnumber	outcome	OK
+builtin	prop_getnumber	src	Property.set("n","3.5"); v=Property.getNumber("n")
+builtin	prop_getnumber	v.bits	4615063718147915776
+builtin	prop_getnumber_missing	outcome	OK
+builtin	prop_getnumber_missing	src	v=Property.getNumber("nope")
+builtin	prop_getnumber_missing	v.bits	9221120237041090560
+builtin	prop_getvalue	outcome	OK
+builtin	prop_getvalue	src	Property.set("n","7"); v=Property.getValue("n")
+builtin	prop_getvalue	v.bits	4619567317775286272
+builtin	prop_missing	outcome	OK
+builtin	prop_missing	s.s	
+builtin	prop_missing	src	s=Property.get("nope")
+builtin	prop_roundtrip	outcome	OK
+builtin	prop_roundtrip	s.s	one
+builtin	prop_roundtrip	src	Property.set("k","one"); s=Property.get("k")
+builtin	prop_set_is_nan	outcome	OK
+builtin	prop_set_is_nan	src	v=1; Property.set("k","one"); v=2
+builtin	prop_set_is_nan	v.bits	4611686018427387904
+builtin	prop_slicelabel	outcome	OK
+builtin	prop_slicelabel	s.s	b1
+builtin	prop_slicelabel	src	s=Property.getSliceLabel()
+builtin	prop_slicelabel_n	outcome	OK
+builtin	prop_slicelabel_n	s.s	b2
+builtin	prop_slicelabel_n	src	s=Property.getSliceLabel(2)
+builtin	prop_unrecognized	outcome	REFUSED
+builtin	prop_unrecognized	refusal	Unrecognized Property function
+builtin	prop_unrecognized	src	Property.nosuchthing(); v=1
+builtin	req_equal	outcome	OK
+builtin	req_equal	src	requires("1.54p"); v=2
+builtin	req_equal	v.bits	4611686018427387904
+builtin	req_met	outcome	OK
+builtin	req_met	src	requires("1.53o"); v=1
+builtin	req_met	v.bits	4607182418800017408
+builtin	req_ten	outcome	OK
+builtin	req_ten	src	requires("1.6"); v=3
+builtin	req_ten	v.bits	9221120237041090560
+builtin	setlut_cast	outcome	OK
+builtin	setlut_cast	src	getLut(r,g,b); r[0]=255.9; r[1]=256; r[2]=-1; r[3]=0.9; r[4]=1e10; r[5]=-1e10; setLut(r,g,b); getLut(p,q,t); v=p[0]*1e10+p[1]*1e8+p[2]*1e5+p[3]*1e3+p[4]
+builtin	setlut_cast	v.bits	4792548856119359488
+builtin	setlut_cast5	outcome	OK
+builtin	setlut_cast5	src	getLut(r,g,b); r[5]=-1e10; setLut(r,g,b); getLut(p,q,t); v=p[5]
+builtin	setlut_cast5	v.bits	0
+builtin	setlut_clears_threshold	outcome	OK
+builtin	setlut_clears_threshold	src	setThreshold(10,20); getLut(r,g,b); setLut(r,g,b); getThreshold(lo,hi); v=lo
+builtin	setlut_clears_threshold	v.bits	-4616189618054758400
+builtin	setlut_invert	outcome	OK
+builtin	setlut_invert	src	getLut(r,g,b); for(i=0;i<256;i++){r[i]=255-r[i];g[i]=255-g[i];b[i]=255-b[i];} setLut(r,g,b); getLut(p,q,t); v=p[0]*1e3+p[255]
+builtin	setlut_invert	v.bits	4688001746121785344
+builtin	setlut_short	outcome	REFUSED
+builtin	setlut_short	refusal	Arrays are not the same length
+builtin	setlut_short	src	getLut(r,g,b); g=newArray(4); setLut(r,g,b); v=1
+builtin	stack_getdims	outcome	OK
+builtin	stack_getdims	src	Stack.getDimensions(w,h,c,s,f); v=w*1e6+h*1e4+c*1e2+s
+builtin	stack_getdims	v.bits	4710412480671645696
+builtin	stack_ishyper	outcome	OK
+builtin	stack_ishyper	src	v=Stack.isHyperstack
+builtin	stack_ishyper	v.bits	0
+builtin	stack_ishyper_s	outcome	OK
+builtin	stack_ishyper_s	src	v=Stack.isHyperStack
+builtin	stack_ishyper_s	v.bits	0
+builtin	stack_setchannel	outcome	OK
+builtin	stack_setchannel	src	Stack.setChannel(1); Stack.getPosition(c,z,t); v=c*100+z*10+t
+builtin	stack_setchannel	v.bits	4637511347540590592
+builtin	stack_setframe	outcome	OK
+builtin	stack_setframe	src	Stack.setFrame(1); Stack.getPosition(c,z,t); v=c*100+z*10+t
+builtin	stack_setframe	v.bits	4637511347540590592
+builtin	stack_setpos	outcome	OK
+builtin	stack_setpos	src	Stack.setPosition(1,3,1); Stack.getPosition(c,z,t); v=c*100+z*10+t
+builtin	stack_setpos	v.bits	4638813169307877376
+builtin	stack_setslice	outcome	OK
+builtin	stack_setslice	src	Stack.setSlice(2); Stack.getPosition(c,z,t); v=c*100+z*10+t
+builtin	stack_setslice	v.bits	4638215034982367232
+builtin	stack_size	outcome	OK
+builtin	stack_size	src	v=Stack.size
+builtin	stack_size	v.bits	4613937818241073152
+builtin	stack_unrecognized	outcome	REFUSED
+builtin	stack_unrecognized	refusal	Unrecognized Stack function
+builtin	stack_unrecognized	src	Stack.nosuchthing(); v=1
+builtin	updatedisplay_after_setlut	outcome	OK
+builtin	updatedisplay_after_setlut	src	getLut(r,g,b); setLut(r,g,b); updateDisplay(); v=2
+builtin	updatedisplay_after_setlut	v.bits	4611686018427387904
+builtin	updatedisplay_alone	outcome	OK
+builtin	updatedisplay_alone	src	updateDisplay(); v=1
+builtin	updatedisplay_alone	v.bits	4607182418800017408
 cell	a	dmax	255
 cell	a	dmin	0
 cell	a	outcome	OK
@@ -537,6 +721,54 @@ expr	while_sum	bits	4621819117588971520
 expr	while_sum	d	10.0
 expr	while_sum	outcome	OK
 expr	while_sum	src	v=0; i=0; while (i<5) { v+=i; i++; }
+jar	InvertAllLuts	bytes	2279
+jar	InvertAllLuts	chars	2279
+jar	InvertAllLuts	charset	Cp1252
+jar	InvertAllLuts	outcome	OK
+jar	InvertAllLuts	sha8	266c77ef
+jar	InvertAllLuts	utf8sha8	c8ca615b
+jar	MeasureStack	bytes	3848
+jar	MeasureStack	chars	3848
+jar	MeasureStack	charset	Cp1252
+jar	MeasureStack	outcome	OK
+jar	MeasureStack	sha8	46d2ccdb
+jar	MeasureStack	utf8sha8	46d2ccdb
+jar	Search	bytes	4242
+jar	Search	chars	4242
+jar	Search	charset	Cp1252
+jar	Search	outcome	OK
+jar	Search	sha8	e9bb098a
+jar	Search	utf8sha8	e9bb098a
+jar	ShowAllLuts	bytes	1030
+jar	ShowAllLuts	chars	1030
+jar	ShowAllLuts	charset	Cp1252
+jar	ShowAllLuts	outcome	OK
+jar	ShowAllLuts	sha8	8a4a98a8
+jar	ShowAllLuts	utf8sha8	8a4a98a8
+lut	a	inverted.after	true
+lut	a	lut.after	256:6791bece
+lut	a	lut.before	256:f3a25aa9
+lut	a	lut.twice	256:f3a25aa9
+lut	a	outcome	OK
+lut	a	prop.after	1:CompositeProjection=Invert
+lut	a	prop.before	0
+lut	a	prop.twice	1:CompositeProjection=Sum
+lut	a	returned	<null>
+lut	a	returned2	<null>
+lut	a	thr.after	none
+lut	a	thr.before	51-199
+lut	b	inverted.after	true
+lut	b	lut.after	256:6791bece
+lut	b	lut.before	256:f3a25aa9
+lut	b	lut.twice	256:f3a25aa9
+lut	b	outcome	OK
+lut	b	prop.after	1:CompositeProjection=Invert
+lut	b	prop.before	0
+lut	b	prop.twice	1:CompositeProjection=Sum
+lut	b	returned	<null>
+lut	b	returned2	<null>
+lut	b	thr.after	none
+lut	b	thr.before	61259-62009
 pgm	accum	n.bits	4621819117588971520
 pgm	accum	n.d	10.0
 pgm	accum	outcome	OK

@@ -1989,7 +1989,24 @@ POPULATION_FLOOR = 412
 #: successful landing is +1 here, and the mechanism is now visible in both halves: the
 #: numerator rises because the module leaves `MECHANISM_GAPS`, and the denominator (the
 #: corpus) does whatever the prose does, which this time is nothing.
-ROW_EXPOSURE = 197
+#:
+#: **[#586](https://github.com/aseeber/PyFiji/issues/586) is the first +2**, and it is the
+#: rule above rather than an exception to it: that landing freed *two* rows, and the second
+#: one was in a module its ticket never set out to open. So the per-landing increment is
+#: one per row leaving `MECHANISM_GAPS` and not one per ticket — which the four
+#: single-row landings before it could not separate. The corpus is flat again at 546 over
+#: 175 files, for the third time in four, and this time by a **two-for-two cancellation
+#: across exactly two files**: `ij1/functions.py` went 4 -> 6 and `ij1/macro_runner.py`
+#: 6 -> 4, because the two bullets that priced the reader became transcriptions and the
+#: composite arms of `getLut`/`setLut` took their place. Nothing else in the tree moved,
+#: which a total alone cannot say -- measure it per file in a detached worktree, the way
+#: #579's entry prescribes.
+#:
+#: (Worded around this sweep's own inline marker, which is now the **third** consecutive
+#: landing to need that. #581 walked into the block one, #579 into the inline one, and
+#: this entry's first draft spelled the inline one again in the clause above -- because
+#: the only natural noun for the thing this corpus counts is the thing it is called.)
+ROW_EXPOSURE = 199
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
