@@ -928,7 +928,11 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # every paragraph above assumes cannot happen, because each of them reads a fall as a
     # *payment*. A rise here is neither a regression nor a new row: it is the queue saying
     # that the last obstacle in front of a label changed identity.
-    assert by_mechanism["a non-image top-level window"] == 13
+    # **13 -> 12 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, the tenth
+    # fall and an ordinary one after the rise above: `Curve Fitting...`'s window was built,
+    # so the last obstacle in front of that label is gone rather than changed. The entry is
+    # still the queue's largest.
+    assert by_mechanism["a non-image top-level window"] == 12
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -977,7 +981,12 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # going from four to eight is *mostly* the payment and *partly* the transfer. The
     # recorded-figure ruling above is what makes that legible: a bound would have read this
     # as the claim getting safer.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (13, 5)
+    # **(13, 5) -> (12, 5) with [#588](https://github.com/aseeber/PyFiji/issues/588)**, the
+    # leader alone and the margin back to seven. After the entry above -- where both sides
+    # moved on three shared labels and a transfer was indistinguishable from a payment --
+    # this is the plain case the pair was written for: one label paid, on the leader, with
+    # nothing transferred and the runner-up untouched.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 5)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

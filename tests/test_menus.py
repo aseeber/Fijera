@@ -3566,7 +3566,15 @@ HYPERSTACK_ROWS_317_RUN = (len(hyper_stack_converter.MENU_ROWS)
 #: costs is the statements between its door and its cell and not the file under it. The
 #: term reads `MENU_ROWS` for that module and `MENU_GAPS` for the other two, which is
 #: `HYPERSTACK_ROWS_317`'s arrangement — the total must not notice a label changing bucket.
-ANALYZE_TOOLS_ROWS_329 = (len(fitter.MENU_GAPS)
+#:
+#: **All three run as of [#588](https://github.com/aseeber/PyFiji/issues/588)**, and the
+#: `fitter` addend takes the `getattr` pair its two neighbours already had — #331's
+#: arrangement paying out a third time on this one term, with `ANALYZE_TOOLS_ROWS_329`
+#: unchanged in value across the edit. The term is now three `MENU_ROWS` and no `MENU_GAPS`
+#: at all, which is the first of this file's submenu terms to be made entirely of running
+#: rows, and the `NotBuilt` subtraction has still never had to move.
+ANALYZE_TOOLS_ROWS_329 = (len(getattr(fitter, "MENU_ROWS", {}))
+                          + len(getattr(fitter, "MENU_GAPS", {}))
                           + len(getattr(roi_manager, "MENU_ROWS", {}))
                           + len(getattr(roi_manager, "MENU_GAPS", {}))
                           + len(getattr(sync_windows, "MENU_ROWS", {}))
@@ -3582,7 +3590,13 @@ ANALYZE_TOOLS_ROWS_329 = (len(fitter.MENU_GAPS)
 #: `sync_windows` line moved from a bare `MENU_GAPS` to the `getattr` pair in the same commit
 #: and `ANALYZE_TOOLS_ROWS_329` did not change value. Two of this submenu's three rows now run
 #: and the `NotBuilt` subtraction has still never had to move.
-ANALYZE_TOOLS_ROWS_329_RUN = (len(getattr(roi_manager, "MENU_ROWS", {}))
+#: **[#588](https://github.com/aseeber/PyFiji/issues/588) adds the third**, so this constant
+#: and `ANALYZE_TOOLS_ROWS_329` are now the same number — the one case this pair was built to
+#: survive and the one it says least about, because a term whose every row runs can no longer
+#: tell the two apart. What keeps it useful is the direction it would move: a fourth row
+#: joining this submenu refusing moves the total and not this.
+ANALYZE_TOOLS_ROWS_329_RUN = (len(getattr(fitter, "MENU_ROWS", {}))
+                              + len(getattr(roi_manager, "MENU_ROWS", {}))
                               + len(getattr(sync_windows, "MENU_ROWS", {})))
 
 #: `Plugins ▸ Macros`' three remaining rows,
@@ -8476,7 +8490,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: submenu*, and `Image > Stacks > Tools ` has three answered rows and no other unbuilt one
 #: at this tier. The submenu itself survives, because `docs/wayfinder/stacks-tools-rows.md`'s
 #: remaining rows sit at a different tier.
-BACKLOG_GROUPS = 29
+#:
+#: **29 -> 28 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one row and one
+#: key again: `Analyze > Tools @ invariant` held `Curve Fitting...` and nothing else. The
+#: submenu itself survives, because the one backlog row it has left — `Calibration Bar...` —
+#: sits at `specimen-dependent`. So the entry above's reading holds a third time and from the
+#: opposite side of the same landing: the group key died because of the *other* rows in this
+#: submenu, and the **class** key did not die at all (`TICKETS_BY_CLASS` is flat), which is
+#: the first landing here where those two answers disagree in this direction.
+BACKLOG_GROUPS = 28
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9808,7 +9830,11 @@ BACKLOG_GROUPS = 29
 #: left; this one kills one because `Image > Stacks` still has a row behind
 #: `IJ.setAutoThreshold`. Same shape of landing, two different answers, and neither of them
 #: is a property of the landing.
-BACKLOG_ROWS = 80
+#:
+#: **80 -> 79 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one row —
+#: `Analyze > Tools > Curve Fitting...` — and the first of this file's one-row landings in
+#: four where the row's class is **not** what the ticket key was made of. See `TICKETS`.
+BACKLOG_ROWS = 79
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11201,9 +11227,27 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: identically and the group pin does not — which separates the two families cleanly: the
 #: ticket keys are a property of the **class**, and the group key is a property of the
 #: other rows in the submenu.
-TICKETS = 25
+#: **25 -> 24 with [#588](https://github.com/aseeber/PyFiji/issues/588), and it is the
+#: SUBMENU half for the first time in eight landings**: 15 -> **14**, `TICKETS_BY_CLASS`
+#: flat at 10. The two entries above record a one-row, single-class landing killing the class
+#: key twice in a row and leaving the submenu key alone; this is a one-row, single-class
+#: landing doing the exact opposite, and the reason is `ticket_rule`'s two clauses rather
+#: than anything about the row.
+#:
+#: `ij.plugin.frame.Fitter` backs one row, so it is not `spanning`; and
+#: `command-effects.tsv:369`'s cell is `wins=Results|Curve Fitter` — one key, no digest, no
+#: image term — so `measuring` does not fire either. A class in **neither** set never had a
+#: class key: `Curve Fitting...` was filed under `('submenu', 'Analyze > Tools',
+#: 'invariant')` all along, and that key held it alone.
+#:
+#: So *a one-row class always kills a class key* — the reading the #295 entry above settled
+#: on — is true only of a class that **has** one, and what decides that is the cell rather
+#: than the row count. #562's *the deciding term is a column of the reference* read from the
+#: third side: #580 found the `measuring` clause silent on an invariant cell and the class
+#: half flat, and here the same silence moves the other half instead.
+TICKETS = 24
 TICKETS_BY_CLASS = 10
-TICKETS_BY_SUBMENU = 15
+TICKETS_BY_SUBMENU = 14
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12024,7 +12068,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # eleventh entry drew: #580's clause never fired; this one's fired and had nothing to
     # separate. Both look identical in the number, which is the whole reason that entry is
     # written down rather than counted.
-    assert len(span_only) == 24
+    # **24 -> 23 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one key for
+    # one row, and the clause buys nothing a **thirteenth** time — but this is a *third*
+    # bucket, not either of the two the eleventh and twelfth entries separated.
+    # `ij.plugin.frame.Fitter` is neither `spanning` (one row) nor `measuring` (the cell is
+    # `wins=Results|Curve Fitter`, one key, no digest), so under the **chosen** rule it was
+    # never a class key at all — the row was filed under `('submenu', 'Analyze > Tools',
+    # 'invariant')`, which is exactly what `span_only` would have keyed it by. The clause
+    # fired, found nothing to promote, and the two schemes were already agreeing before it
+    # ran. Where #580's never fired and #579's fired over a class it promoted, this one
+    # fired over a class it declined to promote.
+    assert len(span_only) == 23
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -12852,7 +12906,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # rule never promoted, the other is a class it promoted and that had nothing to promote.
     # The gap between the schemes needs a class with **more than one row**, which is what the
     # six divergences above all are.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (29, 32)
+    # **(29, 32) -> (28, 32) with [#588](https://github.com/aseeber/PyFiji/issues/588)**, a
+    # third consecutive landing where the rival and the chosen rule agree — and for a third
+    # distinct reason. #580's class was invariant so `measuring` never fired; #579's was
+    # `measuring` and so *was* a class key, and the row was the last under its pair anyway;
+    # `ij.plugin.frame.Fitter` is **neither** clause's, so the chosen rule filed it by
+    # submenu and tier exactly as this rival does. Three one-row classes, three different
+    # routes to the same agreement, and the entry above's reading holds through all of them:
+    # the gap between the schemes needs a class with more than one row.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (28, 32)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -13199,7 +13261,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # chosen rule keys it by class — `measuring` fires on a specimen-dependent cell — and
     # loses `(class, StackPlotter)`. Two different keys, one count each, and the submenu key
     # also empties, so the two agree for #570's reason and not for #580's.
-                 else (r["submenu"], r["tier"])) == (28, 4)
+    #
+    # **(28, 4) -> (27, 4) with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one
+    # key and no pair for one row, and the rival agrees a **seventh** consecutive time — by
+    # #580's route rather than the entry above's. `ij.plugin.frame.Fitter` is in neither
+    # `spanning` nor `measuring` (one row, and an invariant cell whose only key is `wins`),
+    # so this rival and the chosen rule key its row by the **same** key,
+    # `Analyze > Tools @ invariant`. That is the second time an invariant one-row class has
+    # produced agreement-because-there-is-no-split, and the two are worth reading together:
+    # #580's cell was invariant and so is this one, which is the term `measuring` reads.
+                 else (r["submenu"], r["tier"])) == (27, 4)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

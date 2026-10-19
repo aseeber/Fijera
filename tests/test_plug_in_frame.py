@@ -601,7 +601,12 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # whichever is still absent, so the two classes have taken turns and #406's rule is
     # untouched: the entry is still six window classes, because what returned is one of
     # `Editor`'s and that class was never off the list.
-    assert per_name[MECHANISM] == 13
+    # **13 -> 12 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, the tenth
+    # fall and the fourth consecutive one paid by a *subclass body* rather than by a window
+    # class: `ij.plugin.frame.Fitter`, 328 lines under a `super("Curve Fitter")` #406's
+    # frame has been able to answer since. #406's rule is satisfied for the tenth time and
+    # `WINDOW_CLASSES` keeps all six of its entries — `PlugInFrame` goes 3 -> 2.
+    assert per_name[MECHANISM] == 12
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -700,7 +705,13 @@ WINDOW_CLASSES = (
     # consecutive reading of it. `Synchronize Windows`' body was 1,208 lines and the
     # largest of the three, and what it actually cost was a list, eight widgets and two
     # subscriptions.
-    ("ij.plugin.frame." + "PlugInFrame", 3),
+    # **3 -> 2 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, a **fourth**
+    # consecutive landing with no window class built, and the smallest body of the four at
+    # 328 lines. The three before it were 2,987, 192 and 1,208, and each cost one label —
+    # so across four readings this group's falls are uncorrelated with the size of what
+    # paid them, which is as strong as `WINDOW_CLASSES`' claim gets from one group.
+    # What is left is `Monitor Memory...` and `Record...`.
+    ("ij.plugin.frame." + "PlugInFrame", 2),
     # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
     # group here that has ever grown by a label *arriving from another group in this same
     # table*. `Startup Macros...` is a fourth label under ij1-patcher's editor hook, reached at
@@ -963,7 +974,10 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # from `ij.macro.Interpreter`, as the assertion below says. None of the six this test is
     # about moves, and the sibling group does not either: a label coming back to an entry
     # through a window class that was already on the list adds a row and no class.
-    assert len(still) == 13
+    # 13 -> 12 with #588, the entry's tenth fall and the fourth consecutive body.
+    # `Curve Fitting...` is one of the six this test is about, so the sibling group does
+    # not move and `PlugInFrame`'s does: 3 -> 2.
+    assert len(still) == 12
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
@@ -1042,10 +1056,10 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # visible: a table keyed on classes that ever appeared would still carry a sixth row at
     # zero and the sum would be right either way, so the removal is readable only because
     # the right-hand side is derived from the surviving sentences.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 13
-    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 3, (
-        "the frame this ticket built answered six of the entry until #537, #535 and #547 "
-        "built three of their contents -- #406's body said most")
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 12
+    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 2, (
+        "the frame this ticket built answered six of the entry until #537, #535, #547 and "
+        "#588 built four of their contents -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 4, (
         "and the largest group is Fiji's Script Editor's alone, which has not moved since "
         "#495 -- the three-way tie #554 recorded lasted one landing, because #555 took "

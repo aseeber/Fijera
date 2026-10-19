@@ -545,7 +545,11 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # turns — so nine falls and one rise, and the rise is not a new row.
     #
     # `Show Info...`' eight collaborators are still above its window, untouched by it.
-    assert len(on_the_window) == 13
+    # **13 -> 12 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, which built
+    # `ij.plugin.frame.Fitter` and freed `Analyze > Tools > Curve Fitting...`. `Show Info...`
+    # is still on the entry and its collaborators above it are still untouched; what left is
+    # the last of `Analyze > Tools`' three.
+    assert len(on_the_window) == 12
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

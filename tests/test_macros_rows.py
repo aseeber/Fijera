@@ -341,11 +341,24 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # in the queue changed which of its two mechanisms was the absent one**, and `at_super`
     # is unmoved because the sentence cites `Editor`'s `create()` and no `super(` at all.
     # A single total could not tell this from #338's.
-    assert len(on_entry) == 13
+    # **13 -> 12 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, and it is the
+    # ordinary motion after the two unusual ones above: a label leaves because the class
+    # under its `super(title)` was built. `Record...` is not what left; `Curve Fitting...`
+    # is, and `Recorder.java:50`'s `super("Recorder")` is still where this submenu's row
+    # stops.
+    assert len(on_entry) == 12
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
-    assert len(at_super) == 3
+    # **3 -> 2 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, and **both
+    # halves move together for the first time since #555** — which is what makes this the
+    # ordinary motion the entry above calls it. The two entries directly above are each a
+    # label leaving the wider count and not this one, for two different reasons (a class
+    # nothing extends, and a sentence re-filing between its two mechanisms); here the
+    # departing sentence is `super("Curve Fitter")` itself, so the narrow count cannot miss
+    # it. `Monitor Memory...` and `Record...` are the two left, and both are a
+    # `ij.plugin.frame.PlugInFrame` subclass stopping at its own constructor's first line.
+    assert len(at_super) == 2
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -1388,7 +1401,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # own reading confirmed rather than extended: a landing's effect on this ratio is a fact
     # about *which ij1 files it happened to transcribe*, and a storage class is the commonest
     # kind of file to leave it flat.
-    assert (recorder_hits, total) == (74, 296)
+    # **(74, 296) -> (74, 297) with [#588](https://github.com/aseeber/PyFiji/issues/588)**,
+    # the numerator flat over an arriving module for the **fifth** time, and an eighth cause
+    # for the census: the arriving file is in `ui/` and not `ij1/`. `grep -n Recorder` over
+    # `ui/fitter.py` returns nothing, and it could hardly do otherwise — a Qt window is not
+    # where ij1 records a macro line, `Fitter.java` itself contains the word nowhere, and
+    # the one `Recorder` call anywhere near this row is `PlugInFrame.windowClosing`'s, which
+    # `ui/plug_in_frame.py` has named absent since #406.
+    assert (recorder_hits, total) == (74, 297)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1576,7 +1596,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # rather than about the port. So the instruction two lines up keeps its shape and gains
     # its sharpest case: a word search counts sentences, and a repo that writes down how it
     # measured a row will accumulate mentions that are about the measuring.
-    assert interpreter_hits == 54
+    #
+    # **54 -> 55 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, and the module
+    # that joins is `ij1/fitter.py`, back on the **first** kind of mention after the
+    # instrument-shaped one above: `Fitter.doFit:92-100`'s `*User-defined*` arm refuses by
+    # name on `CurveFitter.doCustomFit`, which *"compiles the formula with
+    # ij.macro.Interpreter"*. So a landing that made a row **run** raised this pin, because
+    # what the row now reaches is a `Choice` item whose arm needs the interpreter — the
+    # mention arrives with the window rather than with a refusal, and the sentence it is in
+    # is inside a method of a module with no `MENU_GAPS` at all.
+    assert interpreter_hits == 55
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1892,7 +1921,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # that spell a word*, and a module can spell `Interpreter` because of how its row was
     # **measured**. Neither half of this pin has ever counted a use; this is the first
     # mention that is not even about the port.
-    assert (before, before_interp) == (64, 49)
+    # **(64, 49) -> (64, 50) with [#588](https://github.com/aseeber/PyFiji/issues/588)**,
+    # the interpreter half alone a **third** time and twice in a row, and the gap narrows
+    # from 15 to 14. The module is `ij1/fitter.py` and the cause is the *first* one again —
+    # an absence named by name, `CurveFitter.doCustomFit` compiling a formula with
+    # `ij.macro.Interpreter` — reached from the `*User-defined*` item of a `Choice` in a
+    # window this landing built.
+    #
+    # Three consecutive readings and three different relationships between the word and the
+    # work: #580's recorder arrived in a correction about callers, #587's interpreter in a
+    # note about how a reference was measured, and this one in a plain refusal inside a
+    # module whose row **runs**. The entry above's warning still has not come due, and the
+    # reason it has not is that nothing since #578 has built any part of `ij.macro`.
+    assert (before, before_interp) == (64, 50)
     assert recorder_hits > interpreter_hits
 
 

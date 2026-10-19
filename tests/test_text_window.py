@@ -1569,7 +1569,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # rest files its own payment on the unfinished side every time. Two consecutive
     # landings on `ij.gui.Plot` have now done it, which makes it the shape of a partially
     # transcribed class rather than an accident of one method.
-    assert census["refuses"] == 1086, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1086 -> 1094 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, nine
+    # `refuses` arriving and one leaving: `ij1/curve_fitter.py`'s reporting methods and
+    # `ij1/fitter.py`'s resolve through `CurveFitter.get_plot`, and `Fitter.run` **flips**
+    # out of this column into `built` -- the only flip of the landing, and the method the
+    # row enters. #579 and #587 each recorded the opposite on `ij.gui.Plot`, where the
+    # method that paid the mechanism filed itself here; this door's body is a call to a
+    # module-level listener that is `None` in the package, so nothing refusing is reachable
+    # from it.
+    assert census["refuses"] == 1094, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1581,7 +1589,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 810 at #555, 818 at #561, 827 at #562 "
                                       "and 834 at #564, 845 at #569 "
                                       "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
-                                      "1051 at #581, 1052 at #579, 1082 at #586 and 1086 at #587")
+                                      "1051 at #581, 1052 at #579, 1082 at #586, "
+                                      "1086 at #587 and 1094 at #588")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1928,7 +1937,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `update_image`. So on this landing the two columns partition the same class into *the
     # setters* and *the drawing*, which is the cleanest statement either column has made of
     # what it is counting.
-    assert census["built"] == 861, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **861 -> 880 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, eighteen
+    # arriving and one flipping in from `refuses` -- `Fitter.run`. Twenty-seven methods
+    # arrived in total across the two columns, none left, and the split is 18 built to 9
+    # refusing: the window's own handlers and the fit's reporting methods are built, and
+    # everything that can reach `CurveFitter.get_plot` is not.
+    assert census["built"] == 880, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1938,7 +1952,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 780 at #555, 786 at #561, 791 at #562 "
                                     "and 795 at #564, 801 at #569, "
                                     "797 again at #572, 824 at #570, 849 at #578, 850 at #580, "
-                                    "859 at #581, 857 at #586 and 861 at #587")
+                                    "859 at #581, 857 at #586, 861 at #587 "
+                                    "and 880 at #588")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)

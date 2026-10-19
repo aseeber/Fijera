@@ -1,12 +1,21 @@
 """`Analyze ▸ Tools`' three remaining rows — #329.
 
-All three refused, by one mechanism, at one statement. Two of them run now and the third
-still stops exactly where this file said it would. Findings:
-`docs/wayfinder/analyze-tools-rows.md`.
+All three refused, by one mechanism, at one statement. **All three run now**, and the file
+keeps what it was always for: the reading, and the counting argument the three rows make
+together. Findings: `docs/wayfinder/analyze-tools-rows.md`.
 
-    Curve Fitting...       ij.plugin.frame.Fitter        NeedsMechanism
+    Curve Fitting...       ij.plugin.frame.Fitter        runs (#588)
     ROI Manager...         ij.plugin.frame.RoiManager    runs (#537)
     Synchronize Windows    ij.plugin.frame.SyncWindows   runs (#547)
+
+**`REFUSING` is empty as of [#588](https://github.com/aseeber/PyFiji/issues/588)**, which the
+queue paragraph below predicted two landings before it happened and said what to do about:
+the three `REFUSING` loops become assertions over nothing and the mirror-image `BUILT` half
+is what carries the claim. They are kept rather than deleted, because an empty loop beside a
+full one is the shape that goes red the moment a fourth row joins this submenu refusing —
+and because `test_each_class_door_says_the_sentence_its_row_door_registers`' `BUILT` arm
+asserts the *absence* of the two attributes a refusal would reintroduce, which is a claim
+only this file makes.
 
 WHAT A FILE OF THREE REFUSALS CAN ASSERT, AND WHAT IT CANNOT
 ===========================================================
@@ -65,25 +74,32 @@ MANAGER = "ROI Manager..."
 SYNC = "Synchronize Windows"
 OURS = (CURVE, MANAGER, SYNC)
 
-#: The one of the three that still refuses. `ROI Manager...` **ran** as of
+#: **Empty as of [#588](https://github.com/aseeber/PyFiji/issues/588)**, which built
+#: `ij.plugin.frame.Fitter`. The tuple stays declared and the loops over it stay written; see
+#: the module docstring for why an empty population beside a full one is the useful shape.
+#:
+#: What it used to hold, and when each left. `ROI Manager...` **ran** as of
 #: [#537](https://github.com/aseeber/PyFiji/issues/537), which built
 #: `ij.plugin.frame.RoiManager`'s model and window — the entry it left is `a non-image
 #: top-level window`, and the two `Image ▸ Overlay` rows that left with it were on a
 #: different entry entirely — and `Synchronize Windows` as of
 #: [#547](https://github.com/aseeber/PyFiji/issues/547), which retired no entry at all.
-#: So this file's claim has narrowed twice, from *three rows, one mechanism* to **one
-#: row, one mechanism, and the other two are the counting argument it was always
-#: making**. `tests/test_roi_manager.py` and `tests/test_sync_windows.py` are those two
-#: rows' oracles.
-REFUSING = (CURVE,)
+#: `Curve Fitting...` left with #588, which built the 328 lines of `ij.plugin.frame.Fitter`
+#: below the `super(title)` its two neighbours had already made.
+#:
+#: So this file's claim narrowed three times — *three rows, one mechanism* to two to one to
+#: **none** — and what survives it is the counting argument it was always making, which the
+#: `BUILT` half now carries whole.
+#: `tests/test_roi_manager.py`, `tests/test_sync_windows.py` and `tests/test_fitter.py` are
+#: the three rows' oracles.
+REFUSING = ()
 
-#: The two that run, in the order they landed. #547 is the second and leaves this file's
-#: claim at *one row, one mechanism* — which is the smallest it can be and still be the
-#: counting argument it has been making since #329: what `Curve Fitting...` is short of is
-#: 328 lines of `ij.plugin.frame.Fitter` below a `super(title)` its two neighbours have both
-#: now made. `tests/test_roi_manager.py` and `tests/test_sync_windows.py` are the two rows'
-#: oracles.
-BUILT = (MANAGER, SYNC)
+#: The three that run, in the order they landed. #588 is the third and takes this file's
+#: refusing population to zero. What the tuple is for has not changed: every loop below that
+#: reads it asserts the **mirror image** of a `MENU_GAPS` declaration — a `MENU_ROWS`, a
+#: `MENU_COMMAND`, no gap table and no `NOT_TRANSCRIBED_SENTENCE` — and that is a claim a
+#: file which merely stopped looking at a built row could not make.
+BUILT = (CURVE, MANAGER, SYNC)
 
 #: `label -> (module, class, the .java file's stem)`. The classes are read back off the
 #: inventory below rather than trusted from here.
@@ -508,7 +524,24 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `Curve Fitting...` is still alone on this file's claim and is still not what moved,
     # for the **tenth** consecutive landing — and the paragraph above's warning is one
     # landing further off rather than nearer, because what arrived is not a `BUILT` member.
-    assert ranked[MECHANISM] == 13
+    #
+    # **13 -> 12 with [#588](https://github.com/aseeber/PyFiji/issues/588), and the label
+    # that left is the last of this submenu's own three.** The entry moves because of one of
+    # these rows for the **third** time, after #537 and #547, and the three are now three
+    # different shapes: #537 retired a `MECHANISM_NAMES` entry and freed two further labels
+    # through it, #547 retired nothing and freed exactly its one label, and this one retires
+    # nothing and frees exactly its one label *and empties this file's refusing population*.
+    # So the warning five paragraphs up — *a third landing here empties `REFUSING` and the
+    # three loops above become assertions about nothing* — is the thing that happened, two
+    # landings after it was written down, and the clause it told us to keep is the one that
+    # caught it: the `BUILT` arm is what still fails if a built row reacquires a gap table.
+    #
+    # `ij.plugin.frame.PlugInFrame` is **two** of the twelve now rather than three, and the
+    # entry still names seven window classes — `tests/test_plug_in_frame.py` derives the
+    # split. `MECHANISM_NAMES` does not move, which is the pair parting the way #319 and #547
+    # parted it: a queue label leaves and the alphabet does not, because eleven other labels
+    # still refuse under this name.
+    assert ranked[MECHANISM] == 12
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which
