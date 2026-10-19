@@ -919,7 +919,16 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # like when it was right about every label and wrong about every price -- 1,565 lines,
     # four statements and about fifteen, under one unchanged entry. Still none of them this
     # row's, for the twentieth time.
-    assert len(cs.MECHANISM_NAMES) == 22
+    #
+    # **22 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, the fourteenth entry
+    # and a **third consecutive** one-and-one with the smallest possible denominator --
+    # `an unmeasured Java2D advance` had exactly one label from #315 to #589. Three in a row
+    # is a run this little table has never had, and the third differs from the other two in
+    # what ended it: #580's and #581's names left because somebody wrote code, and this one
+    # left because somebody ran `tools/roi_bounds_survey.py --measure`. Still none of them
+    # this row's, for the twentieth time -- and `java.awt.Robot` is now the only entry left
+    # whose absence is a *capability of this desktop* rather than a line somebody could add.
+    assert len(cs.MECHANISM_NAMES) == 21
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

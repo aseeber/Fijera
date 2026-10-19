@@ -2038,7 +2038,31 @@ POPULATION_FLOOR = 412
 #: denominator does not hear about it, because the four absences the landing names are in
 #: `ij1/fitter.py` and `ij1/curve_fitter.py`, both of which were already in the corpus. A new
 #: *file* here and a new *module* there are not the same event.
-ROW_EXPOSURE = 200
+#:
+#: **200 -> 201 with [#589](https://github.com/aseeber/PyFiji/issues/589), a FIFTH
+#: consecutive landing where the arriving row is the row the landing made run**, over a
+#: corpus **flat at 547 across 175 files**. The rule the entry above proposed has now held
+#: five times running and the mechanism has not varied once: `ij1/about_box.py` leaves
+#: `MECHANISM_GAPS` because `Help ▸ About ImageJ...` runs, and it goes on carrying a
+#: sentence this sweep can resolve, so the row moves into the blind spot on the commit that
+#: finished it.
+#:
+#: What this one adds is the **cleanest instance of the compatibility** the entry above
+#: called the sharpest form of this count's framing. `stack_plotter`'s case needed an
+#: argument — a row that completes for a rectangle and would refuse for a line — and this
+#: one needs none: `about_box._refuse` is a guard over a size nobody has measured,
+#: `AboutBox` asks for 20 and 45, and `src/pyfiji/ij1/font_advances.txt` has both. So the
+#: absence the module names is **real** (an arbitrary size still has no row), the row
+#: **runs**, and no input to this row can reach the guard at all. A dead branch kept
+#: deliberately is indistinguishable here from a live one, which is the honest statement of
+#: what the upper bound is an upper bound on.
+#:
+#: (Worded around this sweep's own inline marker, which is now three consecutive landings
+#: that have had to say so. #589's own ledger sentence in `ij1/about_box.py` spelled
+#: `INLINE_MARKER`'s value on the first draft and the fix was to name the constant — the
+#: same fix, in the same place, for the third time. Run `pytest tests/test_silent_arms.py`
+#: after writing an entry here, not just `--check`.)
+ROW_EXPOSURE = 201
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

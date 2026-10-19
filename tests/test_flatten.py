@@ -616,7 +616,13 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # top-level window` with eleven others still on it. So the running total below gains a
     # one-of-many after two consecutive one-and-ones, which is the shape this sentence
     # started with and has not had since #578.
-    assert len(live) == 39, (
+    #
+    # **39 -> 38 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, a one-and-one,
+    # and a fourth thing the denominator does not measure: not the entry's label count, not
+    # the work behind its labels, but **how much of a row is below the statement the name
+    # points at**. `an unmeasured Java2D advance` was an accurate, correctly-sized name for
+    # one row of a data table, and `AboutBox.run` had three more statements under it.
+    assert len(live) == 38, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -630,8 +636,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "43 after #579's one of two with the name kept, "
         "and 41 after #586's two of five with the name kept, "
         "and 40 after #587's one-and-one, which took the kept name's last label, "
-        "and 39 after #588's one of twelve with the name kept")
-    assert len(cs.MECHANISM_NAMES) == 22, (
+        "and 39 after #588's one of twelve with the name kept, "
+        "and 38 after #589's one-and-one -- the first entry this queue has lost to an "
+        "instrument being run rather than to code being written")
+    assert len(cs.MECHANISM_NAMES) == 21, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -658,7 +666,12 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "23 after #581 (one retired, none declared, its one label freed), "
         "and 22 after #587 (one retired, none declared, its one label freed -- "
         "ij.gui.Plot, which held three labels over three tickets and paid them at "
-        "1,565 lines, four statements and about fifteen)")
+        "1,565 lines, four statements and about fifteen), "
+        "and 21 after #589 (one retired, none declared, its ONE label "
+        "freed -- and the FIRST entry this vocabulary has lost to an instrument "
+        "being RUN rather than to code being written: `an unmeasured Java2D "
+        "advance` was one row of src/pyfiji/ij1/font_advances.txt, and what "
+        "retired it was adding 45 to a grid and re-measuring)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

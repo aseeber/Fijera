@@ -1577,7 +1577,23 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # method that paid the mechanism filed itself here; this door's body is a call to a
     # module-level listener that is `None` in the package, so nothing refusing is reachable
     # from it.
-    assert census["refuses"] == 1094, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1094 -> 1095 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, one
+    # method arriving, none leaving and none flipping -- the same smallest diff, and the
+    # paying method files under `refuses` for a THIRD consecutive landing. The arrival
+    # is `AboutBox.run`, and its explanation is the shortest of the three: `run` reaches
+    # `overlay_boxes` -> `text_roi_bounds` -> `about_box._refuse`, a guard for a font
+    # size with no row in `font_advances.txt`. `AboutBox` asks for 20 and 45 and the
+    # table has both, so that branch is **deliberately unreachable** -- the row runs end
+    # to end and its whole body is filed behind a raise no click can get to.
+    #
+    # And this landing nearly moved the census by **nothing at all**: `about_box.py` was
+    # a module of free functions until the registry forced a class out of it, and
+    # `transcribed_methods` counts only methods *of a class*. 43 of the 241 credited
+    # classes are still in that position. `tools/port_barrier.py`'s ledger has the
+    # measurement; what it means here is that this number's denominator is a property of
+    # how the port spells things and not of how much it has built.
+    assert census["refuses"] == 1095, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1590,7 +1606,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 834 at #564, 845 at #569 "
                                       "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
                                       "1051 at #581, 1052 at #579, 1082 at #586, "
-                                      "1086 at #587 and 1094 at #588")
+                                      "1086 at #587, 1094 at #588 and 1095 at #589")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2213,7 +2229,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # where #570's was a class nothing else named, #580's a constructor and #581's a class
     # this port never transcribed at all -- three silences, three causes, and then one that
     # is not silent.
-    assert len(by) == 22, ("44 at #378, 48 at #493 (one retired, five declared), "
+    #
+    # **A FOURTH `0 6` with [#589](https://github.com/aseeber/PyFiji/issues/589)**, and a
+    # fourth cause again: the departing entry was seeded on `TextRoi.updateBounds` and
+    # `TextRoi.stringWidth`, two methods this port had **already built** -- 274 tickets
+    # before the name retired. It sealed nothing on the way out because what was missing
+    # was never a method: it was one row of `src/pyfiji/ij1/font_advances.txt`, and no
+    # walk of ij1's class graph can see a data table. Four zeroes, four causes, and the
+    # fourth is a property of what the seed was *about*.
+    assert len(by) == 21, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2252,7 +2276,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "re-filed), which rewrote nothing either and is the first in "
                            "this list to retire a name whose CLASS is still half absent, and 24 at #580 "
                            "(one retired by landing, its ONE label running), the shortest-lived "
-                           "entry this table has held and the only one seeded on a constructor")
+                           "entry this table has held and the only one seeded on a "
+                           "constructor, and 23 at #581 (one retired by landing, its ONE "
+                           "label running), the first that is a file-format transport "
+                           "rather than a user-interface thing, 22 at #587 (one retired by landing, "
+                           "ij.gui.Plot, its last label running), and 21 at #589 (one "
+                           "retired by MEASUREMENT, its ONE label running), the only "
+                           "entry in this list no diff of src/ explains")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

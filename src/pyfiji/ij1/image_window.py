@@ -28,9 +28,61 @@ MIN_HEIGHT = 32
 HGAP = 5
 VGAP = 5
 
-# ImageWindow.java:40 — the info-line band. Note ImageWindow.java:49 zeroes it
-# when centerOnScreen is set, which PyFiji does not do.
+# ImageWindow.java:40 — the info-line band.
 TEXT_GAP = 11
+
+#: `ImageWindow.centerOnScreen`, ImageWindow.java:46 — a **static**, set by a plugin that
+#: wants the next image centred and cleared by the first window that honours it (`:145`).
+#:
+#: **It is not a placement flag, and that is the finding
+#: [#589](https://github.com/aseeber/PyFiji/issues/589) landed.** The name says where the
+#: window goes and ij1 reads it in two places: `:142-143`'s `GUI.center(this)`, which is
+#: the placement, and `:49`/`:72`'s `textGap = centerOnScreen?0:TEXT_GAP`, which takes the
+#: **info line away** — so a centred window is 11 px shorter than the same image's ordinary
+#: one and has no band to paint a subtitle into.
+#:
+#: The module docstring used to record the zeroing as something *"PyFiji does not do"*, and
+#: the sentence outlived its reason: `Help > About ImageJ...` is `centerNextImage`'s one
+#: caller among ij1's menu rows, and `command-effects.tsv:425` records that row's window as
+#: `967,229,626,475` where `frame_size(600, 426)` with the band is 626x**486**. Eleven
+#: pixels of a committed cell are the whole evidence that the second reading exists, which
+#: is why a port that treated this as a `setLocation` would have been wrong in a term it
+#: was already asserting.
+_CENTER_ON_SCREEN = False
+
+
+def center_next_image():
+    """`ImageWindow.centerNextImage`, ImageWindow.java:711-713 — `centerOnScreen = true`.
+
+    One statement, one caller in the menu tree (`AboutBox.java:65`), and the reason it is a
+    function rather than a bare assignment is that the flag is **consumed** rather than
+    read: `take_center_on_screen` below is `:142-145`, and keeping the pair together is
+    what stops a second window inheriting the first one's centring.
+    """
+    global _CENTER_ON_SCREEN
+    _CENTER_ON_SCREEN = True                                   # :712
+
+
+def take_center_on_screen():
+    """`ImageWindow.java:142-145`'s read — answer the flag **and clear it**.
+
+        else if (centerOnScreen)
+            GUI.center(this);
+        nextLocation = null;
+        centerOnScreen = false;
+
+    `:145` is unconditional, so the flag is spent by the first window built after it is
+    set whether or not that window is the one the plugin meant. Transcribed as a
+    read-and-clear for exactly that reason: a reader that only *read* it would centre every
+    image opened after `About ImageJ...` for the rest of the session, which is a divergence
+    no single cell could show, because every cell records one row.
+
+    `nextLocation` is ij1's other placement static and is not built — `setNextLocation` has
+    no caller in the menu tree — so the `else if` is reached here as a plain `if`.
+    """
+    global _CENTER_ON_SCREEN
+    was, _CENTER_ON_SCREEN = _CENTER_ON_SCREEN, False           # :145
+    return was
 
 # ImageWindow.java:79-82 — `if (IJ.isLinux()) setBackground(ImageJ.backgroundColor);
 #                           else setBackground(Color.white);`
@@ -628,7 +680,7 @@ def show_slice(imp, n):
     return True
 
 
-def window_height(canvas_h, band):
+def window_height(canvas_h, band, text_gap=TEXT_GAP):
     """`ImageLayout.preferredLayoutSize`'s height, less the window decoration.
 
     Frame height is `insets + 2*VGAP + canvas + band`; PyFiji's window is frameless,
@@ -637,8 +689,14 @@ def window_height(canvas_h, band):
 
     `frame_size` below is the same sum *with* the decoration, which is what #43's
     effect reference records — see there for why both exist.
+
+    `text_gap` is a **parameter and not a read of the module's own static**, so that this
+    stays a function of its arguments: `ImageWindow.java:49` resolves the static once, into
+    an instance field, and every later use is of the field. A function that re-read the
+    static would answer differently for the same window depending on what some other
+    plugin had done since. `_CENTER_ON_SCREEN`'s comment is why it is ever 0.
     """
-    return TEXT_GAP + 2 * VGAP + canvas_h + band
+    return text_gap + 2 * VGAP + canvas_h + band
 
 
 # -- Where a window lands, and how big its frame is ----------------------------
@@ -698,7 +756,7 @@ def small_image_margins(img_w, img_h, mag=1.0):
     return max(extra_w, 0), max(extra_h, 0)                   # :272, :274
 
 
-def frame_insets(img_w, img_h, mag=1.0):
+def frame_insets(img_w, img_h, mag=1.0, text_gap=TEXT_GAP):
     """ImageWindow.getInsets(true), ImageWindow.java:264-277.
 
         insets = new Insets(insets.top+textGap+extraHeight, insets.left+extraWidth,
@@ -707,10 +765,13 @@ def frame_insets(img_w, img_h, mag=1.0):
     `(top, left, bottom, right)`, ij1's order. **`textGap` is added to the top only**,
     which is the info-line band the module docstring warns is not a widget; the small-
     image margin is added to all four.
+
+    `text_gap` is the window's resolved `textGap` field — 0 for one built under
+    `center_next_image`. See `window_height` for why it is an argument.
     """
     top, left, bottom, right = FRAME_INSETS
     extra_w, extra_h = small_image_margins(img_w, img_h, mag)
-    return (top + TEXT_GAP + extra_h, left + extra_w,          # :276
+    return (top + text_gap + extra_h, left + extra_w,          # :276
             bottom + extra_h, right + extra_w)
 
 
@@ -737,7 +798,7 @@ def frame_insets(img_w, img_h, mag=1.0):
 MIN_FRAME_WIDTH = 136
 
 
-def frame_size(img_w, img_h, mag=1.0, selector_heights=()):
+def frame_size(img_w, img_h, mag=1.0, selector_heights=(), text_gap=TEXT_GAP):
     """ImageLayout.preferredLayoutSize, ImageLayout.java:28-42 — what `pack()` gives.
 
         for (i=0; i<nmembers; i++) {
@@ -781,10 +842,11 @@ def frame_size(img_w, img_h, mag=1.0, selector_heights=()):
     for a 16-px image because of the margins, not because of a selector it has not got.
     """
     return packed_frame_size(img_w, img_h, mag, int(img_w * mag),
-                             int(img_h * mag), selector_heights)
+                             int(img_h * mag), selector_heights, text_gap)
 
 
-def packed_frame_size(img_w, img_h, mag, canvas_w, canvas_h, selector_heights=()):
+def packed_frame_size(img_w, img_h, mag, canvas_w, canvas_h, selector_heights=(),
+                      text_gap=TEXT_GAP):
     """`frame_size` for a canvas that is **not** showing the whole image.
 
     `ImageLayout.preferredLayoutSize` reads the canvas's own preferred size, which is
@@ -803,10 +865,10 @@ def packed_frame_size(img_w, img_h, mag, canvas_w, canvas_h, selector_heights=()
     width = canvas_w
     if selector_heights:                                       # :33 — see above
         width = max(width, SELECTOR_MIN_WIDTH)
-    top, left, bottom, right = frame_insets(img_w, img_h, mag)
+    top, left, bottom, right = frame_insets(img_w, img_h, mag, text_gap)
     return (width + left + right + 2 * HGAP,                   # :40
-            window_height(canvas_h, slider_height(selector_heights))
-            + top - TEXT_GAP + bottom)                         # :41
+            window_height(canvas_h, slider_height(selector_heights), text_gap)
+            + top - text_gap + bottom)                         # :41
 
 
 def extra_size(insets, band=0):

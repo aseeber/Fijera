@@ -1,9 +1,18 @@
 """TRANSCRIPTION — ij/plugin/AboutBox.java, `Help > About ImageJ...`.
 
-Seventy-six lines, one row, and **the refusal is fourteen statements in**. Everything
-before it reproduces: the picture is bit-exact against the committed cell, five of the
-seven text boxes land on the recorded rectangle to the pixel, and what stops the row is a
-single missing line in a measured table.
+Seventy-six lines, one row, and **it runs** as of
+[#589](https://github.com/aseeber/PyFiji/issues/589). The picture is bit-exact against the
+committed cell, all seven text boxes land on the recorded rectangle to the pixel, and the
+window the row opens is the recorded rectangle too.
+
+From [#315](https://github.com/aseeber/PyFiji/issues/315) until that ticket this file was
+a transcription that stopped fourteen statements in, and what stopped it was a single
+missing line in a measured table — `src/pyfiji/ij1/font_advances.txt` had no row at size
+45. The line was added by running an instrument that was already committed, which makes
+this the only mechanism in `command_survey.MECHANISM_NAMES`' history retired by a
+*measurement* rather than by a build. The sections below are kept in that order, because
+the order is the finding: what the refusal named was right, and it was not all of what the
+row needed.
 
 WHAT THE COMMITTED CELL SAYS, AND WHAT OF IT THIS FILE REBUILDS
 ==============================================================
@@ -28,27 +37,45 @@ is where `600x426` comes from; the `new ColorProcessor(55,45)` fallback at `:40-
 have given `330x270` and is therefore proof, from the cell alone, that the resource was
 found.
 
-WHERE IT STOPS, AND WHY IT IS ONE NUMBER
-========================================
+WHERE IT USED TO STOP, AND WHY IT WAS ONE NUMBER
+================================================
 `:46` builds `new Font("SansSerif", Font.PLAIN, LARGE_FONT)` and `:48` is the first
 `add(...)`. That reaches `TextRoi`'s `(String,double,double,Font)` constructor, whose
 `init` calls `updateBounds` (`TextRoi.java:112`), which measures the line through
 `stringWidth` (`TextRoi.java:544-547`). `fonts.java_string_bounds_width` answers that from
-`src/pyfiji/ij1/font_advances.txt`, **which has no row at size 45**.
+`src/pyfiji/ij1/font_advances.txt`, which **had no row at size 45** for 274 tickets.
 
-It is not an arithmetic gap. That table's own header is the ruling: *"Java2D grid-fits its
-advances through the face's own hinting, so `round(hmtx*size/unitsPerEm)` is wrong for 10
-to 64 of these 224 characters at every size in both styles — and the error does not shrink
-with size."* An advance is a measurement, the only instrument that takes one is
+It was never an arithmetic gap. That table's own header is the ruling: *"Java2D grid-fits
+its advances through the face's own hinting, so `round(hmtx*size/unitsPerEm)` is wrong for
+10 to 64 of these 224 characters at every size in both styles — and the error does not
+shrink with size."* An advance is a measurement, the only instrument that takes one is
 `tools/roi_bounds_reference.js` under the JVM Fiji bundles, and no amount of reading
-substitutes for it. So the row waits on `an unmeasured Java2D advance`, which is
-[#315](https://github.com/aseeber/PyFiji/issues/315)'s one addition to the mechanism
-vocabulary and the narrowest kind in it: one row of one table, and the day it is measured
-this row runs.
+substitutes for it. So the row waited on `an unmeasured Java2D advance`: one row of one
+table, and `tools/roi_bounds_survey.py --measure` is the door, which #589 added because
+the `jjs` command line in the reference's header is not a door an unattended session can
+open.
 
-**Six of the seven boxes need only what is already committed**, which is what makes the
-gap worth stating as one line rather than as a font. `SMALL_FONT` is 20, the table has 20,
-and `overlay_boxes` computes those six without raising.
+**Six of the seven boxes needed only what was already committed**, which is what made the
+gap worth stating as one line rather than as a font. `SMALL_FONT` is 20 and the table had
+20; it has 45 now, and `overlay_boxes` computes all seven.
+
+WHAT THE REFUSAL COULD NOT SEE, AND IT WAS THREE STATEMENTS
+===========================================================
+The sentence that named the mechanism also predicted that *"the day it is run at 45 this
+row runs with no code change"*. Two thirds of that held: the measurement was one line of
+`SIZES` and no arithmetic in this file moved. What it missed is that `run` had **three
+more statements** below the one it named — `imp.setOverlay` (`:64`),
+`ImageWindow.centerNextImage()` (`:65`) and `imp.show()` (`:66`).
+
+This module was honest about them: they were listed under their own heading as untranscribed.
+`command_survey.MECHANISM_NAMES` was not, and could not be — **that table records what a
+row stops ON and has no field for what is below it**, which is #570's *"no field for how
+much"* arriving from the other side. There the error was the size of the class a row
+named; here it is the length of the remainder nobody named.
+
+Two of the three were free. `setOverlay` wanted a list of `Roi`, which ADR 0007 §6 already
+makes an overlay; `show()` wanted the seam #39 built. The third was not, and it is the one
+that looks cheapest — see `run`.
 
 THE MECHANISM COSTS TWO NUMBERS OF ONE RECTANGLE, AND THE OTHER TWO ARE ALREADY RIGHT
 ====================================================================================
@@ -98,9 +125,6 @@ ascents with nothing new: 46 and 21.
 
 WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 ================================================
-* **`imp.show()` and `ImageWindow.centerNextImage()` (`:65-66`)**, which are below the
-  refusal and belong to a window this row never reaches. The cell's `img.win=967,229,626,475`
-  is the one term of it this file makes no attempt on.
 * **`System.gc()` (`:18`)**. `java_properties` declines the same statement for the same
   reason: `gc.collect()` is not a transcription of a JVM hint.
 * **The `Color` (`:15`) and the `setStrokeColor`/`setJustification` writes (`:71-72`)** as
@@ -115,14 +139,22 @@ ONE QUESTION THIS FILE NAMES AND DOES NOT RULE
 `text[6]` is the literal *"ImageJ is in the public domain"* (`:27`), which is a true
 sentence about ij1 and a **licence claim** in an application that is not ij1.
 `docs/adr/0004-lgpl-compliance.md` is where that would be decided and `licenses/` is where
-it would be evidenced. It is transcribed unchanged and left unruled deliberately: the
-statement sits three boxes below the refusal, so no build turns on it today, and inventing
-a licence sentence to fill a row that cannot be drawn would be a claim nobody asked for.
-Whoever measures size 45 inherits the question with the row.
+it would be evidenced. It is transcribed unchanged and still left unruled — but the reason
+it was left unruled has **expired**, and saying so is the point of keeping the section.
+
+It used to read: *"the statement sits three boxes below the refusal, so no build turns on
+it today … whoever measures size 45 inherits the question with the row."* #589 measured
+size 45. The sentence is now drawn into a window a user can open, so the deferral is no
+longer free and it is no longer this file's to take: it is a licence question about what
+PyFiji asserts in its own About box, which ADR 0004 owns and which `text[0]` and `text[4]`
+already answer the other way for the application's *name* and its *interpreter* (ADR 0005).
+Left unchanged rather than quietly edited, because inventing a licence sentence is exactly
+the claim nobody asked for — and because a ruling here should be the same ruling that
+decided those two, taken once and by a human.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import fonts, text_roi
+from pyfiji.ij1 import fonts, image_window, roi as roi_module, text_roi
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `AboutBox.java:14` — `private static final int SMALL_FONT=20, LARGE_FONT=45;`
@@ -171,32 +203,49 @@ class NoAboutResource(NotTranscribed):
     """
 
 
-#: The mechanism this row waits on, and `LARGE_FONT` is spelled into it from the constant
-#: rather than typed, so the sentence cannot drift from the number that decides it.
+#: **The row's `MECHANISM_GAPS` sentence from
+#: [#315](https://github.com/aseeber/PyFiji/issues/315) to
+#: [#589](https://github.com/aseeber/PyFiji/issues/589), and it is deleted rather than
+#: struck through**, which is `tools/claim_audit.py`'s rule: that tool reads the *form* of
+#: a sentence and not its tense, so a crossed-out refusal naming a mechanism is still a
+#: live claim about this tree. What it said was that `src/pyfiji/ij1/font_advances.txt`
+#: has no row at size 45. It has one — `tools/roi_bounds_survey.py --measure` put it there
+#: — so the sentence is not stale, it is false, and the entry it named has retired from
+#: `command_survey.MECHANISM_NAMES`.
 #:
-#: One sentence naming one mechanism, `java_properties.NOT_TRANSCRIBED_SENTENCE`'s rule:
-#: the argument is in this module's docstring and never in the refusal, because
-#: `tests/test_command_registry.py` requires exactly one `MECHANISM_NAMES` pattern to match
-#: a live refusal.
-NOT_TRANSCRIBED_SENTENCE = (
-    "an unmeasured Java2D advance — AboutBox.java:46 builds SansSerif PLAIN "
-    f"{LARGE_FONT} and :48 hands it to TextRoi, whose updateBounds measures the line "
-    "through stringWidth (TextRoi.java:544-547), and src/pyfiji/ij1/font_advances.txt has "
-    f"no row at size {LARGE_FONT}. It is a measurement and not arithmetic: that table's "
-    "header records that a computed advance is wrong for 10 to 64 of its 224 characters "
-    "at every size in both styles, because Java2D grid-fits through the face's own "
-    "hinting, so the only instrument that answers is tools/roi_bounds_reference.js under "
-    "the JVM Fiji bundles. Six of this row's seven boxes need only what is already "
-    f"committed, since SMALL_FONT is {SMALL_FONT} and the table has it")
+#: What survives it is the **guard**, below, which is a different claim: not *this size is
+#: unmeasured* but *whatever size a caller asks for may be*. It names no mechanism, because
+#: there is no longer a label behind it — `tests/test_command_registry.py` requires exactly
+#: one `MECHANISM_NAMES` pattern to match a live refusal, and a sentence matching none is
+#: what a guard with no row should look like.
+UNMEASURED_SIZE_SENTENCE = (
+    "a measured advance at size {size} — TextRoi's updateBounds measures each line "
+    "through stringWidth (TextRoi.java:544-547) and src/pyfiji/ij1/font_advances.txt has "
+    "no row at that size. It is a measurement and not arithmetic: that table's header "
+    "records that a computed advance is wrong for 10 to 64 of its 224 characters at every "
+    "size in both styles, because Java2D grid-fits through the face's own hinting, so the "
+    "instrument that answers is tools/roi_bounds_survey.py --measure under the JVM Fiji "
+    "bundles. This row asks for {large} and {small}, and the table has both")
 
 
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
+def _refuse(size):
+    """The guard for a size no one has measured. **Unreachable from this row today.**
 
-    `java_properties._refuse`'s contract — see `thread_lister._refuse` for the reason
-    repeated.
+    `AboutBox` asks for exactly two sizes and both are in the table, so nothing a click
+    does arrives here. It is kept rather than deleted for `run`'s own reason, turned
+    around: a function that silently returned a computed box for an unmeasured size would
+    be the shape of false green this module was refused to avoid for 274 tickets, and the
+    arithmetic is *available* — `round(hmtx*size/unitsPerEm)` runs for any size and is
+    wrong for up to 64 characters of 224.
+
+    So this is a *live* guard over a dead branch, which is the honest version of the
+    shape `CONTEXT.md` warns about: the branch is dead because of a fact about
+    `font_advances.txt` and `LARGE_FONT`, not because of a fact about this code, and
+    either one moving makes it live again.
     """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
+    raise NotTranscribed(
+        "PyFiji has no " + UNMEASURED_SIZE_SENTENCE.format(
+            size=size, large=LARGE_FONT, small=SMALL_FONT) + " yet")
 
 
 def about_text(version_line, free_memory, is_64_bit=True, python_version=None):
@@ -330,7 +379,7 @@ def text_roi_bounds(text, x, baseline, size, justification):
     ascent = fonts.java_font_metrics(size, text_roi.DEFAULT_FAMILY)[0]
     if fonts.java_string_bounds_width(
             text, size, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_FAMILY) is None:
-        _refuse()
+        _refuse(size)
     return text_roi.update_bounds(
         x, baseline - ascent, 1, 1, text, size,
         justification=justification)
@@ -345,6 +394,37 @@ def overlay_boxes(text, plan):
     """
     return tuple((index, text_roi_bounds(text[index], x, baseline, size, just))
                  for index, x, baseline, size, just in plan)
+
+
+def overlay_rois(boxes):
+    """`AboutBox.add`'s last two statements, as the list ADR 0007 §6 makes an overlay.
+
+        roi.setStrokeColor(TEXT_COLOR);     // :71
+        overlay.add(roi);                   // :73
+
+    **A `Roi` and not a `TextRoi`**, because this port has neither class as an object:
+    `ij1/text_roi.py` is one *method* of a 743-line file (its own docstring says so) and
+    `ij1/overlay.py` opens by saying PyFiji has no `Overlay` either. What an overlay is
+    here is a list of `ij1.roi.Roi`, and what the committed cell reads off one is the
+    count, each member's `getType()` and each member's box — `tools/command_effects.js`'
+    `ovlStr` at `:1237-1246` and nothing else.
+
+    So the lossy part of this is **named rather than silent**: a `TextRoi` carries its
+    string, its font and its justification, and none of the three is a term `img.ovl`
+    records. `getType()` for a `TextRoi` is `RECTANGLE` (0), which is why every member of
+    this row's recorded overlay begins `0:` — that is the cell agreeing with the choice
+    rather than tolerating it. A reader who later needs the text back wants a `TextRoi`
+    class and should build one; nothing on this row does.
+
+    `setStrokeColor` is carried because `TEXT_COLOR` is a datum this module already keeps
+    and `Roi.stroke_color` is a field that exists, not because any cell reads it — `img.ovl`
+    has no colour term. That is the one place this function does more than the cell grades,
+    and it is ij1's own statement rather than an invention.
+    """
+    return [roi_module.Roi(x=x, y=y, width=w, height=h,
+                           type=roi_module.RECTANGLE,
+                           stroke_color=TEXT_COLOR)             # :71
+            for _index, (x, y, w, h) in boxes]                  # :73
 
 
 def overlay_string(boxes):
@@ -435,38 +515,90 @@ def about_processor(imagej_dir):
     return image_processor.resize(plane, width * SCALE, height * SCALE)   # :42
 
 
-def run(arg=""):
-    """`AboutBox.run`, `AboutBox.java:17-67`.
+class AboutBox:
+    """`ij.plugin.AboutBox` — a `PlugIn` with one row.
 
-    Runs every statement it can and refuses where ij1's fourteenth is: the picture is
-    built, the seven lines are composed, the plan is laid out, and `overlay_boxes` stops on
-    `text[0]`'s font. Written as the real order rather than as a bare raise, because the
-    order is the finding — a reader who assumed this row died on a decoder or on a window
-    would be wrong about both.
+    **A class as of [#589](https://github.com/aseeber/PyFiji/issues/589), and the reason is
+    the registry rather than ij1**, which is `imagej_updater.ImageJ_Updater`'s situation
+    exactly and for the same cause one ticket apart. `executer.register` wants a factory it
+    can **call** and then ask for `run(arg)`, so a module that registers a row has to offer
+    one; while this row refused there was nothing to register and the body stood at module
+    scope. ij1 has had the class the whole time (`AboutBox.java:13`).
 
-    **The raise at the end is a guard and not a second refusal.** Nothing reaches it today,
-    because `overlay_boxes` always stops one statement above; it is there so that the day
-    size 45 is measured this function reports the *next* absence instead of falling off the
-    end and returning `None`, which is the shape of false green this row is refused to
-    avoid.
+    A first draft of this landing registered the bare function, and the shape of the failure
+    is worth keeping: `executer.is_filter(factory())` **constructs** every registered
+    command to ask whether it declares `setup`, so a function registered as a factory is
+    *invoked* by that walk — `tests/test_plugin_filter_runner.py` opened the About box's
+    JPEG out of a non-existent install and raised `NoAboutResource` from inside a test about
+    `PlugInFilter`. A registry whose values are classes cannot do that, because constructing
+    a class runs nothing.
     """
-    from pyfiji.ij1 import ij, prefs
 
-    processor = about_processor(prefs.imagej_dir())          # :30-42
-    height, width = processor.pixels.shape                   # :44
-    text = current_text()                                    # :21-27
-    plan = overlay_plan(width, height, ij.max_memory())      # :45-63
-    overlay_boxes(text, plan)                                # :48-63, and where it stops
-    raise NotTranscribed(                                    # :64-66
-        "AboutBox's tail: imp.setOverlay at AboutBox.java:64, ImageWindow."
-        "centerNextImage at :65 and imp.show() at :66. Not built, because the row stops "
-        "one statement above them and a window nothing reaches is a window nothing "
-        "grades — the cell's img.win=967,229,626,475 is the term this module makes no "
-        "attempt on")
+    def run(self, arg=""):
+        """`AboutBox.run`, `AboutBox.java:17-67` — every statement, and the row runs.
+
+        **This method's last three statements carried `silent_arms.INLINE_MARKER` until
+        [#589](https://github.com/aseeber/PyFiji/issues/589)** — named by that marker's value,
+        which this sentence may not spell, because `ij1/` is inside that sweep's corpus and a
+        tool that greps for a phrase cannot tell a module's own prose from a ledger entry
+        *about* the phrase. #581 and #579 each walked into that on consecutive landings and
+        this is the third; the paragraph whose subject is the marker is where a writer reaches
+        for it.
+
+        The sentence those three statements were named in was a prediction that turned out to
+        be half right. It said the cell's
+        `img.win=967,229,626,475` is *"the term this module makes no attempt on"*, which was
+        true, and it filed the three together as a tail — where in fact `:64` wanted a list this
+        package already had, `:66` wanted a seam built in #39, and only `:65` wanted anything
+        new. What `:65` wanted was not placement.
+
+        THE ONE STATEMENT THAT WAS NOT FREE IS THE ONE THAT LOOKS LIKE IT
+        =================================================================
+        `ImageWindow.centerNextImage()` is `centerOnScreen = true` and nothing else
+        (`ImageWindow.java:711-713`), so a reader prices it at a `setLocation`. The flag has
+        **two** readers and they are eleven lines apart in the class that declares it:
+        `:142-143`'s `GUI.center(this)`, which is the placement, and `:49`'s
+        `textGap = centerOnScreen?0:TEXT_GAP`, which deletes the info-line band — so the window
+        this row opens is 11 px shorter than the same 600x426 image's ordinary one, and has no
+        subtitle. `frame_size(600, 426)` is 626x**486** and the cell says **475**.
+
+        That is the whole of why this row's `img.win` is assertable rather than approachable:
+        both numbers fall out of arithmetic this package already had, and the eleven pixels are
+        the only evidence in the tree that the second reader exists.
+        `ij1/image_window._CENTER_ON_SCREEN` carries the argument; `gui.center` was written at
+        #36 for `GenericDialog` and is reached by an **image** window here for the first time,
+        which is a sentence in that module that had to change with this one.
+
+        Returns the `ImagePlus`, as a row whose product is an image does — `executer` ignores
+        it and `tests/test_help_rows.py` reads the overlay off it.
+        """
+        from pyfiji.ij1 import ij, prefs
+        from pyfiji.ij1.image_plus import ImagePlus
+
+        processor = about_processor(prefs.imagej_dir())          # :30-42
+        height, width = processor.pixels.shape                   # :44
+        imp = ImagePlus("About ImageJ", processor.pixels,        # :43
+                        processor.image_type)
+        text = current_text()                                    # :21-27
+        plan = overlay_plan(width, height, ij.max_memory())      # :45-63
+        imp.set_overlay(overlay_rois(overlay_boxes(text, plan)))  # :48-63, :64
+        image_window.center_next_image()                         # :65
+        imp.show()                                               # :66
+        return imp
 
 
-#: `MENU_GAPS` and no `MENU_ROWS`: the class is transcribed and the row does not run, which
-#: is `java_properties`' and `image_info`'s shape.
-MENU_GAPS = {
-    "About ImageJ...": NOT_TRANSCRIBED_SENTENCE,             # Menus.java:256
+#: `MENU_ROWS` and no `MENU_GAPS`, which is this module's shape **as of
+#: [#589](https://github.com/aseeber/PyFiji/issues/589)** and was the other way round from
+#: [#315](https://github.com/aseeber/PyFiji/issues/315) until it. A click now builds the
+#: picture, lays out all seven boxes, installs the overlay and opens a centred window, so
+#: `command_survey.classify_row` answers **runs** — which `z_axis_profiler`'s comment names
+#: as the one answer this port must never give falsely, and which it may give here because
+#: `AboutBox.run` has no `raise` left on its path.
+MENU_ROWS = {
+    "About ImageJ...": "",                                   # Menus.java:256
 }
+
+#: `_register_module` refuses a `MENU_ROWS` with no `MENU_COMMAND` by name, rather than
+#: discovering the row and registering nothing. **A class and not a function** — see
+#: `AboutBox`'s docstring for what registering the function did.
+MENU_COMMAND = AboutBox

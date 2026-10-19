@@ -120,7 +120,17 @@ var PREF_KEYS_BEFORE = prefKeyCount();
 // (style, size) or it has half an answer, so a size in one and not the other would be a
 // silent hole. `ij1/fonts.py`'s `advances` returns None outside it and `glyph_ink` returns
 // None outside the same set, so the two say "unmeasured" together.
-var SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 30, 40, 48, 59, 60, 61];
+//
+// 45 ARRIVES WITH #589 BECAUSE THAT DECISION IS A COUPLING AND NOT A PREFERENCE.
+// `Help > About ImageJ...` needed a SansSerif PLAIN 45 *advance*, so #589 added 45 to
+// `tools/roi_bounds_reference.js`' grid -- and `tests/test_scale_bar.py`'s
+// `test_the_ink_table_carries_exactly_the_sizes_the_advance_table_does` went red at once,
+// which is the paragraph above working exactly as written. Nothing on that row reads ink
+// at 45 (its text is an overlay and is never flattened), so this row is measured to keep
+// the two domains equal rather than because a caller wants it. That is the cheaper half of
+// the trade the comment above already took: one extra jjs round against a silent hole.
+var SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 30, 40, 45, 48, 59, 60,
+             61];
 var STYLES = [["PLAIN", Font.PLAIN], ["BOLD", Font.BOLD]];
 var FIRST_CHAR = 32;
 var LAST_CHAR = 255;

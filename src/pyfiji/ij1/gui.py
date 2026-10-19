@@ -38,6 +38,18 @@ The image window is *not* one of them in the usual case:
 `setLocationAndSize` — a different rule, with a cascade and a `Prefs` key, which
 `ui/image_window.py` does not have either.
 
+**And as of [#589](https://github.com/aseeber/PyFiji/issues/589) one menu row takes
+the unusual case**, so this function has an image-window caller for the first
+time: `Help ▸ About ImageJ...` calls `ImageWindow.centerNextImage()`
+(`AboutBox.java:65`), and `image_window.take_center_on_screen` is the read.
+What that row shows, and what this module's own framing would not have
+predicted, is that the flag is not only about *where*: `ImageWindow.java:49`
+reads the same static to zero the window's `textGap`, so a centred image window
+is 11 px shorter than an uncentred one. `center` is handed the already-shortened
+frame, which is why nothing here changes — `window_size` was always *"the frame
+size, borders and title bar included"*, and the caller is what knows the band is
+gone.
+
 THE TWO ARGUMENTS, AND WHERE EACH COMES FROM
 ============================================
 `window_size` is the **frame** size, borders and title bar included, because

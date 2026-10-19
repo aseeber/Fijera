@@ -31,14 +31,17 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 
 import command_survey as cs  # noqa: E402
 
-from pyfiji.ij1 import about_box, fonts, imagej_updater, menus, text_roi  # noqa: E402
+from pyfiji.ij1 import about_box, fonts, gui, image_window, ij as ij_module  # noqa: E402
+from pyfiji.ij1 import imagej_updater, menus, text_roi  # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
 from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NO_FAITHFUL_FORM  # noqa: E402
 from pyfiji.ij1.executer import NeedsMechanism  # noqa: E402
 from pyfiji.ij1.ij import IJ  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
+WAYFINDER = ROOT / "docs" / "wayfinder"
+EFFECTS = WAYFINDER / "command-effects.tsv"
 IJ1SRC = ROOT / "build" / "ij1src" / "ImageJ-1.54p"
 
 #: The ticket's two owned paths, from the issue body's `pyfiji-ticket-paths` marker.
@@ -60,6 +63,14 @@ IJ1_TEXT = ("ImageJ 1.54p",
             "Java 1.8.0_322 (64-bit)",
             None,
             "ImageJ is in the public domain")
+
+#: `text[5]` as a **shape**, not as a reading. `IJ.freeMemory()` is this process's memory
+#: and not that one's, so the string the reference saw is unrecoverable — but the box it
+#: produced is not, because Arial's ten digits share one advance and the width therefore
+#: depends on the string's length alone. 22 characters is what the recorded 240 says that
+#: string was. See `test_the_memory_box_is_decided_by_a_length_because_arials_digits_are_uniform`
+#: for the assertion and for the limit on it.
+MEMORY_SHAPE = "14MB of 130980MB (<1%)"
 
 
 def cells():
@@ -105,43 +116,61 @@ def test_the_two_rows_have_come_apart_and_the_registry_is_where_that_is_visible(
     assert "Refresh Menus" not in MECHANISM_GAPS
     assert imagej_updater.MENU_GAPS == {}
 
+    # **And #589 made the other one run**, so the split this test was written to assert
+    # has closed: both of `Help`'s rows are registered commands and neither names a
+    # mechanism. The both-ways-round form is kept, and it is doing more work now than it
+    # did as a split -- a row that landed and left its `MENU_GAPS` entry behind would be
+    # answered by `NeedsMechanism` and would look registered either way, and that is
+    # exactly the mistake a landing makes.
     assert "About ImageJ..." in COMMANDS
-    assert COMMANDS["About ImageJ..."][0] is NeedsMechanism
-    assert "About ImageJ..." in MECHANISM_GAPS
-    assert cs.mechanism_named(MECHANISM_GAPS["About ImageJ..."]) is not None
+    assert COMMANDS["About ImageJ..."][0] is about_box.AboutBox
+    assert COMMANDS["About ImageJ..."][1] == ""
+    assert "About ImageJ..." not in MECHANISM_GAPS
+    assert about_box.MENU_ROWS == {"About ImageJ...": ""}
+    assert not hasattr(about_box, "MENU_GAPS")
 
 
-def test_the_row_that_stays_names_a_mechanism_and_matches_exactly_one_pattern():
-    """The disjointness `tests/test_command_registry.py` asserts over every live refusal,
-    narrowed to this ticket's remaining row so a failure says which sentence.
+def test_neither_row_names_a_mechanism_and_the_vocabulary_has_lost_the_name():
+    """**This file graded two refusals, then one, and now none.**
 
-    A sentence matching two patterns files its row under whichever comes first, which is a
-    silent wrong answer rather than a red one — `command_survey.MECHANISM_NAMES`' own note
-    on `ResultsTable.setDefaultHeadings` is the case where that happened.
-
-    **One label where this was two until #529**, and the pair is why the loop is kept: the
-    other half of it was `Refresh Menus`, and a test written as `for label in (the one that
-    is left,)` reads as if the file had only ever graded one row.
+    #315 declared `an unmeasured Java2D advance` for `About ImageJ...` and
+    `a menu bar rebuilt and replaced after the build` for `Refresh Menus`; #529 made the
+    second run; [#589](https://github.com/aseeber/PyFiji/issues/589) measured the advance
+    and made the first run. So the test that asserted *exactly one `MECHANISM_NAMES`
+    pattern matches this row's sentence* has nothing left to match, and the honest
+    successor asserts the **absence from the vocabulary**, which is the stronger claim: a
+    retired name left in that tuple is a pattern that can capture a future refusal and file
+    it under a mechanism nothing is waiting on.
     """
-    for label in ("About ImageJ...",):
-        hits = [name for name, pattern in cs.MECHANISM_NAMES
-                if re.search(pattern, MECHANISM_GAPS[label])]
-        assert len(hits) == 1, (label, hits)
-        assert cs.mechanism_named(MECHANISM_GAPS[label]) == "an unmeasured Java2D advance"
+    for paths in OWNED:
+        label = paths.split(" > ")[-1]
+        assert label not in MECHANISM_GAPS
+    assert "an unmeasured Java2D advance" not in dict(cs.MECHANISM_NAMES)
+    # And nothing anywhere still says those words, which is what makes the retirement safe
+    # to perform: a surviving sentence would match no pattern, and `command_survey --check`
+    # fails any live refusal naming a mechanism its table does not have.
+    assert not [label for label, sentence in cs.live_refusals().items()
+                if "unmeasured Java2D advance" in sentence]
 
 
-def test_the_new_mechanism_is_declared_in_both_tables_and_carries_exactly_one_row():
+def test_the_retired_mechanism_left_both_tables_together():
     """`MECHANISM_NAMES` and `mechanism_reach.SITES` are pinned to each other in both
-    directions by `tests/test_mechanism_reach.py`; what this adds is the *row* count, which
-    neither of those tables can see."""
+    directions by `tests/test_mechanism_reach.py`, so a name retired from one and left in
+    the other is red there rather than here. What this adds is the direction that pairing
+    cannot see: that the retirement happened **because the row ran**, and not because
+    somebody deleted a sentence.
+
+    #315's entry was the narrowest this vocabulary ever carried — *"the only one whose
+    whole absence is a single line of a committed file"* — and the line is there now, so
+    both tables lose it on the commit that added the line.
+    """
     import mechanism_reach as mr
 
-    assert "an unmeasured Java2D advance" in dict(cs.MECHANISM_NAMES)
-    assert "an unmeasured Java2D advance" in mr.SITES
-    live = cs.live_refusals()
-    on_it = [label for label, sentence in live.items()
-             if cs.mechanism_named(sentence) == "an unmeasured Java2D advance"]
-    assert on_it == ["About ImageJ..."]
+    assert "an unmeasured Java2D advance" not in dict(cs.MECHANISM_NAMES)
+    assert "an unmeasured Java2D advance" not in mr.SITES
+    # The line whose absence *was* the mechanism.
+    assert fonts.advances(about_box.LARGE_FONT, text_roi.DEFAULT_STYLE,
+                          text_roi.DEFAULT_FAMILY) is not None
 
 
 def test_the_menu_bar_mechanism_is_retired_and_the_one_row_it_leaves_behind_re_filed():
@@ -512,17 +541,38 @@ def test_the_sixth_box_is_a_machine_reading_and_is_not_reproducible():
     assert here and here != IJ1_TEXT[5]
 
 
-def test_the_first_box_refuses_and_it_is_the_row_s_mechanism():
-    """`text[0]` at `SansSerif PLAIN 45`, and the refusal is the sentence
-    `command_survey` files this row under — not `text_roi`'s own, which tells a caller to
-    extend the table and is right for a caller."""
+def test_the_first_box_lands_on_the_recorded_rectangle():
+    """`text[0]` at `SansSerif PLAIN 45` — **the box the whole mechanism was about**.
+
+    This test raised `NotTranscribed` from #315 to #589 and asserted that the sentence was
+    the one `command_survey` filed the row under. What it asserts now is the rectangle, and
+    the rectangle is the better claim for the reason the mechanism's own entry gave: two of
+    its four numbers were already right from `java_font_metrics`, and the measurement bought
+    the other two. All four are checked here, against the cell rather than against a
+    constant typed into this file.
+    """
     index, x, baseline, size, just = plan_for_the_cell()[0]
     assert (index, size) == (0, about_box.LARGE_FONT)
+    got = about_box.text_roi_bounds(IJ1_TEXT[0], x, baseline, size, just)
+    assert got == tuple(int(v) for v in cell_boxes()[0].split(","))
+
+
+def test_an_unmeasured_size_still_refuses_and_names_no_mechanism():
+    """The guard that outlived the refusal, and the two halves of why it is kept.
+
+    `about_box._refuse` is now unreachable from a click — `AboutBox` asks for 20 and 45 and
+    the table has both — so this drives it directly at a size nobody has measured. Two
+    things are asserted and the second is the one that matters for the vocabulary: the
+    sentence still refuses rather than returning a computed box, and it matches **no**
+    `MECHANISM_NAMES` pattern, because there is no label behind it any more.
+    """
+    unmeasured = 23
+    assert fonts.advances(unmeasured, text_roi.DEFAULT_STYLE,
+                          text_roi.DEFAULT_FAMILY) is None, "pick a size with no row"
     with pytest.raises(NotTranscribed) as raised:
-        about_box.text_roi_bounds(IJ1_TEXT[0], x, baseline, size, just)
-    assert "unmeasured Java2D advance" in str(raised.value)
+        about_box.text_roi_bounds("x", 0, 60, unmeasured, text_roi.LEFT)
     assert str(raised.value).endswith(" yet")
-    assert cs.mechanism_named(str(raised.value)) == "an unmeasured Java2D advance"
+    assert cs.mechanism_named(str(raised.value)) is None
 
 
 def test_the_mechanism_costs_two_numbers_of_one_rectangle_and_the_other_two_are_right():
@@ -532,29 +582,47 @@ def test_the_mechanism_costs_two_numbers_of_one_rectangle_and_the_other_two_are_
 
     `text_roi`'s docstring divides that module into *"one axis is arithmetic over two numbers
     from a font file, the other is a measurement"*, and size 45 is where the halves come
-    apart.
+    apart. **#589 paid the measurement**, so the assertion is now that all four numbers of
+    that rectangle are right and that the two halves came from two different places — which
+    is a claim the refusal could only make about half of.
     """
-    _index, _x, baseline, size, _just = plan_for_the_cell()[0]
+    _index, x, baseline, size, _just = plan_for_the_cell()[0]
     ascent, _descent, _leading, height = fonts.java_font_metrics(
         size, text_roi.DEFAULT_FAMILY)
-    recorded = cell_boxes()[0].split(",")
-    assert baseline - ascent == int(recorded[1])
-    assert height + 2 == int(recorded[3])
-    assert fonts.java_string_bounds_width(
-        IJ1_TEXT[0], size, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_FAMILY) is None
+    recorded = [int(v) for v in cell_boxes()[0].split(",")]
+    # The arithmetic half, which never needed a table.
+    assert baseline - ascent == recorded[1]
+    assert height + 2 == recorded[3]
+    # The measured half, which is what the mechanism bought.
+    width = fonts.java_string_bounds_width(
+        IJ1_TEXT[0], size, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_FAMILY)
+    assert width is not None
+    assert round(width) + 2 == recorded[2]
+    # `RIGHT` at `x` with a header width of 1: `Roi.java:158` overwrites `:155`'s zero.
+    assert x + 1 - recorded[2] == recorded[0]
 
 
-def test_the_gap_is_one_size_and_not_a_face():
-    """Six of the seven boxes need only what is committed, because `SMALL_FONT` is a size the
-    table has and `LARGE_FONT` is not. Asserted over the table rather than over a list of
-    sizes, so measuring 45 tomorrow turns this test red in the direction it should."""
-    assert fonts.advances(about_box.SMALL_FONT, text_roi.DEFAULT_STYLE,
-                          text_roi.DEFAULT_FAMILY) is not None
-    assert fonts.advances(about_box.LARGE_FONT, text_roi.DEFAULT_STYLE,
-                          text_roi.DEFAULT_FAMILY) is None
+def test_the_gap_was_one_size_and_the_table_now_has_it():
+    """**The test that predicted its own inversion, inverted.**
+
+    It used to assert that `SMALL_FONT` is in the table and `LARGE_FONT` is not, and its
+    docstring said in as many words that *"measuring 45 tomorrow turns this test red in the
+    direction it should"*. #589 is that tomorrow. The shape is kept — asserted over the
+    table rather than over a list of sizes — and the one-line-of-one-file claim is kept with
+    it, because that is what made the mechanism cheap: exactly one line of `SIZES` moved,
+    and `tools/roi_bounds_reference.js` is where it moved.
+    """
+    for size in (about_box.SMALL_FONT, about_box.LARGE_FONT):
+        assert fonts.advances(size, text_roi.DEFAULT_STYLE,
+                              text_roi.DEFAULT_FAMILY) is not None
     plan = plan_for_the_cell()
     large = [i for i, _x, _b, size, _j in plan if size == about_box.LARGE_FONT]
-    assert large == [0]
+    assert large == [0], "one box of the seven, and it was the whole mechanism"
+    # The instrument's own grid, not a list typed here — see `test_roi_bounds.env`.
+    rows = (WAYFINDER / "roi-bounds-env.tsv").read_text(
+        encoding="utf-8").splitlines()[1:]
+    grid = dict(r.split("\t", 1) for r in rows if "\t" in r)
+    assert str(about_box.LARGE_FONT) in grid["grid.sizes"].split(",")
 
 
 def test_the_overlay_string_is_the_references_own_spelling():
@@ -622,21 +690,164 @@ def test_the_text_is_seven_lines_and_the_array_says_so():
 
 # ---------------------------------------------------------------- 7. the whole-row door
 
-@pytest.mark.skipif(not FIJI.exists(), reason="no Fiji install on this machine")
-def test_the_row_runs_every_statement_it_can_before_it_refuses():
-    """`about_box.run` is written as ij1's order rather than as a bare raise, and this is the
-    assertion that keeps it honest: the picture is built and the text is composed before
-    anything raises, so the sentence names where the row *stops* and not merely that it does.
+@pytest.fixture
+def installed_and_batch():
+    """The install this row reads its picture out of, and `ImagePlus.show`'s headless arm.
 
-    A reader who assumed this row died on a decoder or on a window would be wrong about
-    both, and a `run` that raised at statement one would pass every other test in this file.
+    Batch mode is `show`'s `:496-502` return, **above** the statement that builds a window,
+    so a test in this fixture drives every statement of the row and puts nothing on anyone's
+    screen.
+
+    **Three pieces of session state are undone here and each was a real leak**, which is the
+    whole reason this is a fixture rather than two lines in each test:
+
+    * the static `centerNextImage` sets, because under batch mode nothing consumes it —
+      `test_a_batch_mode_show_leaves_the_flag_set_and_ij1_does_too` is the assertion that it
+      survives, and the next window built anywhere would otherwise inherit it;
+    * `Prefs.getImageJDir`, so a later test does not read this desktop's install;
+    * **`WindowManager`'s temp current image**, which `show`'s batch arm *writes*
+      (`ImagePlus.java:500`) and nothing clears. That one escaped a first draft and took
+      `tests/test_hyperstack_rows.py` down with it: `setTempCurrentImage` is per-thread and
+      outlives the test, so every later `WindowManager.current_image` on that thread
+      answered *About ImageJ* and a converter two files away ran against the wrong image.
+      A row whose last statement is `show()` leaves the session pointing at its product —
+      that is ij1's behaviour and the point of the arm, so the cleanup belongs here.
     """
     import pyfiji.ij1.prefs as prefs_module
+    from pyfiji.ij1 import macro
 
     prefs_module._imagej_dir = str(FIJI)
+    was = macro.batch_mode
+    was_temp = WindowManager.temp_current_image
+    macro.batch_mode = True
     try:
-        with pytest.raises(NotTranscribed) as raised:
-            about_box.run()
+        yield
     finally:
+        macro.batch_mode = was
         prefs_module._imagej_dir = None
-    assert "unmeasured Java2D advance" in str(raised.value)
+        image_window.take_center_on_screen()
+        WindowManager.set_temp_current_image(was_temp)
+
+
+@pytest.mark.skipif(not FIJI.exists(), reason="no Fiji install on this machine")
+def test_the_row_runs_every_statement_and_leaves_the_image_it_built(installed_and_batch):
+    """**The whole-row door, which raised for 274 tickets and now returns an image.**
+
+    `AboutBox.run` is written as ij1's order rather than as a bare raise, and that is what
+    made this landing cheap to check: the picture, the text and the plan were each already
+    asserted here, so what #589 added to that function is `:64-66` and nothing else.
+
+    The row's product is an `ImagePlus` and `WindowManager` is where ij1 leaves it. The
+    window itself is asserted separately, because `img.win` is a **derivation** here rather
+    than a widget — see `ij1/image_window.ImageWindow`'s docstring on the two
+    implementations of that protocol.
+    """
+    imp = about_box.AboutBox().run()
+    assert (imp.title, imp.width, imp.height) == ("About ImageJ", 600, 426)
+    assert len(imp.overlay) == about_box.LINES
+    # `show`'s batch arm is `setTempCurrentImage`, not `setCurrentImage` — `:500`.
+    assert WindowManager.current_image is imp
+
+
+@pytest.mark.skipif(not FIJI.exists(), reason="no Fiji install on this machine")
+def test_the_whole_recorded_overlay_reproduces_from_ij1s_own_seven_strings(
+        installed_and_batch):
+    """**The cell's `img.ovl`, every member, term for term.**
+
+    Driven with ij1's seven strings rather than with PyFiji's, and that substitution is the
+    only reason this is not simply `run()`'s own overlay: `text[0]` and `text[4]` are ADR
+    0005's divergence — the application names *itself* and its *interpreter* — so a click
+    computes two boxes this reference could never have recorded. Everything that decides a
+    rectangle is shared, which is what this test is for.
+
+    `text[5]` is the one box that **cannot** be driven from a live string, and the first
+    draft of this test got that wrong in a way worth recording: it used `IJ.freeMemory()`
+    and passed, then failed on the next run inside the same session, because in-use memory
+    had crossed from two digits to three and the box grew 11 px. So the seventh is
+    reconstructed from its own length — see the test below for what that length licenses.
+    """
+    cell, _lineno = cells()["Help > About ImageJ..."]
+    recorded = terms(cell, "after_a")["img.ovl"]
+    assert recorded == terms(cell, "after_b")["img.ovl"]
+
+    text = tuple(t if t is not None else MEMORY_SHAPE for t in IJ1_TEXT)
+    plan = about_box.overlay_plan(600, 426, ij_module.max_memory())
+    got = about_box.overlay_string(about_box.overlay_boxes(text, plan))
+    assert got == recorded
+
+    # Which of the seven needed reconstructing, stated rather than left to be inferred.
+    free = [i for i, t in enumerate(IJ1_TEXT) if t is not None]
+    assert free == [0, 1, 2, 3, 4, 6]
+
+
+def test_the_memory_box_is_decided_by_a_length_because_arials_digits_are_uniform():
+    """Why `text[5]`'s rectangle is reconstructible at all, and where that stops.
+
+    `IJ.freeMemory()` is `<inUse>MB of <max>MB (<pct>)` and the digits are the only part
+    that moves run to run on one machine. **Every decimal digit in Arial has the same
+    advance** — 11 px at size 20 — so the box's width is a function of the string's
+    *length* and of nothing else about it, which is what lets `MEMORY_SHAPE` stand in for a
+    string nobody recorded.
+
+    What that does not license is calling the box reproduced. The recorded 240 says the
+    string was 22 characters when `tools/command_effects.js` ran; three digits in use makes
+    it 23 and the box 251. Both are asserted, so the limit sits in the file rather than in
+    a reader's head.
+    """
+    first, adv = fonts.advances(about_box.SMALL_FONT, text_roi.DEFAULT_STYLE,
+                                text_roi.DEFAULT_FAMILY)
+    assert len({adv[ord(d) - first] for d in "0123456789"}) == 1
+
+    recorded = [int(v) for v in cell_boxes()[5].split(",")]
+    assert len(MEMORY_SHAPE) == 22
+    width = fonts.java_string_bounds_width(
+        MEMORY_SHAPE, about_box.SMALL_FONT, text_roi.DEFAULT_STYLE,
+        text_roi.DEFAULT_FAMILY)
+    assert round(width) + 2 == recorded[2] == 240
+
+    one_more_digit = MEMORY_SHAPE.replace("14MB of", "140MB of")
+    assert len(one_more_digit) == 23
+    assert round(fonts.java_string_bounds_width(
+        one_more_digit, about_box.SMALL_FONT, text_roi.DEFAULT_STYLE,
+        text_roi.DEFAULT_FAMILY)) + 2 == 251
+
+
+@pytest.mark.skipif(not FIJI.exists(), reason="no Fiji install on this machine")
+def test_the_window_is_centred_and_eleven_pixels_shorter_for_it(installed_and_batch):
+    """**`img.win`, and the finding: `centerNextImage` is not a placement call.**
+
+    `ImageWindow.centerNextImage()` is one statement (`:711-713`) and a reader prices it at
+    a `setLocation`. The static it sets has two readers eleven lines apart in the class that
+    declares it: `:142-143`'s `GUI.center(this)`, and `:49`'s
+    `textGap = centerOnScreen?0:TEXT_GAP`, which deletes the info-line band. So the window
+    is both moved **and** 11 px shorter, and the cell records the shorter number.
+
+    Asserted as a derivation, which is how every `img.win` in this tree is asserted — see
+    `tests/test_binner.py` and `tests/test_composite_image.py`. The ordinary size is
+    computed too, because the claim is a *difference* and one number cannot carry it.
+    """
+    about_box.AboutBox().run()
+    ordinary = image_window.frame_size(600, 426)
+    centred = image_window.frame_size(600, 426, text_gap=0)
+    assert ordinary[1] - centred[1] == image_window.TEXT_GAP
+    placed = gui.center(centred, (0, 0, 2560, 1392)) + centred
+    cell, _lineno = cells()["Help > About ImageJ..."]
+    assert ",".join(str(v) for v in placed) == terms(cell, "after_a")["img.win"]
+
+
+@pytest.mark.skipif(not FIJI.exists(), reason="no Fiji install on this machine")
+def test_a_batch_mode_show_leaves_the_flag_set_and_ij1_does_too(installed_and_batch):
+    """The leak, named rather than patched — it is ij1's.
+
+    `ImagePlus.show` returns at `:502` under batch mode, **above** the line that builds an
+    `ImageWindow`, and `centerOnScreen` is cleared inside that constructor at `:145`. So a
+    batch-mode `About ImageJ...` leaves the static set and the next window built anywhere
+    gets centred and loses its info line. ij1 has exactly this behaviour for exactly this
+    reason, which is why `take_center_on_screen` is a read-and-clear rather than something
+    `run` resets in a `finally`: a `finally` would be a divergence invented to tidy up.
+
+    The fixture clears it, so the rest of the suite is not the next window.
+    """
+    about_box.AboutBox().run()
+    assert image_window.take_center_on_screen() is True
+    assert image_window.take_center_on_screen() is False
