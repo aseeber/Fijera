@@ -15,7 +15,9 @@ and tick arithmetic, the axes, the numbers, the two axis labels and one polyline
     draw_axes_ticks_grid_numbers(steps)          :2499-2797
     string_to_pixels(label)                      :2871-2973    an axis label, rasterised
     draw_contents(ip)                            :1915-1975    objects, then the frame
-    draw_plot_object(obj, ip)                    :3021-3077    the XY_DATA arm
+    draw_plot_object(obj, ip)                    :3021-3211    the XY_DATA and LINE arms
+    draw_shape / fill_shape                      :3301, :3394  the circle, two ways
+    set_style(i, style) / set_plot_object_style  :1409-1437    and to_shape :790-823
     draw_float_polyline(ip, x, y, n)             :3482-3505
     adjust_calibration(cal)                      :1611-1626
     get_image_plus() / show()                    :1559-1582, :1635-1664
@@ -36,12 +38,22 @@ every call.
 
 WHAT A DEFAULT PLOT DOES NOT DO, AND IT IS MOST OF THE CLASS
 ============================================================
-Legends, bar charts, markers of all eleven shapes, error bars, arrows, boxplots, log axes,
-category axes, scientific notation, high-resolution scaling, freezing, plot stacks and the
-`PlotWindow` button row are all named in `NOT_TRANSCRIBED` and raise by name. The three
-rows this class gates build a line and nothing else: `ProfilePlot.getPlot:132` is
-`new Plot(title, xLabel, yLabel, xValues, yValues)` with no call after it but a conditional
-`setLimits`.
+Legends, bar charts, ~~markers of all eleven shapes~~ **the other seven marker shapes**,
+error bars, arrows, boxplots, log axes, category axes, scientific notation, high-resolution
+scaling, freezing, plot stacks and the `PlotWindow` button row are all named in
+`NOT_TRANSCRIBED` and raise by name. Two of the four rows this class gates build a line and
+nothing else: `ProfilePlot.getPlot:132` is `new Plot(title, xLabel, yLabel, xValues,
+yValues)` with no call after it but a conditional `setLimits`.
+
+**The third is one word longer and that word is four more drawing passes.**
+`ZAxisProfiler:108` is `setStyle(0, "black, gray, 1, connected")`, whose fourth item turns
+the constructor's curve from `LINE` into `CONNECTED_CIRCLES` — and `CONNECTED_CIRCLES` is
+the one shape that is a marker *and* a curve, so `drawPlotObject` makes three passes over
+the same seventeen points where a line plot makes one, in two colours. Its second item is
+what makes `hasFilledMarker` true: a style string with no `color2` would draw the same
+markers hollow and their connecting line black. [#587](
+https://github.com/aseeber/PyFiji/issues/587) built `drawShape`'s and `fillShape`'s circle
+arms for it and left the other seven shapes named.
 
 THE CANVAS IS 8-BIT UNLESS SOMETHING IS COLOURED, AND THAT IS A PREDICATE OVER OBJECTS
 ======================================================================================
@@ -158,11 +170,24 @@ X_RANGE, Y_RANGE = 0x1, 0x2                                   # :114, :116
 
 NOT_TRANSCRIBED = {
     "shapes": (
-        "ij.gui.Plot's ten marker shapes and its bar, filled and custom curves -- "
-        "drawShape:3301-3393, fillShape:3394-3437 and drawBarChart:3249-3300, about 230 "
-        "statements reached from drawPlotObject:3047-3075 through PlotObject.hasMarker and "
-        "hasFilledMarker. Analyze > Plot Profile and the two Image > Stacks profile rows "
-        "all build shape LINE, which is the one arm that is here"),
+        "ij.gui.Plot's ~~ten~~ seven other marker shapes and its bar, filled and custom "
+        "curves -- drawShape:3316-3376's X, BOX, TRIANGLE, CROSS, DIAMOND, DOT and CUSTOM "
+        "arms, fillShape:3399-3422's BOX, TRIANGLE and DIAMOND, drawBarChart:3249-3300, "
+        "the error bars at drawPlotObject:3042-3045 and the ARROWS, SHAPES, LABEL, "
+        "NORMALIZED_LINE and DOTTED_LINE object types at :3078-3248. "
+        "~~about 230 statements reached from drawPlotObject:3047-3075 through "
+        "PlotObject.hasMarker and hasFilledMarker~~: #587 built the CIRCLE and "
+        "CONNECTED_CIRCLES arms of drawShape and fillShape plus the LINE object type, "
+        "which is what Image > Stacks > Plot Z-axis Profile's setStyle(0, \"black, gray, "
+        "1, connected\") reaches. Analyze > Plot Profile and Plot XY Profile build shape "
+        "LINE and reach none of what is left"),
+    "bigmarker": (
+        "ij.process.ImageProcessor.drawOval, which drawShape:3382-3383 draws a marker with "
+        "when sc(size) is 5.01 or more -- the arm PlotObject.getMarkerSize:4354-4361 picks "
+        "for a curve whose line width is above 1, where every plot the three profile rows "
+        "draw has width 1 and marker size 5. The four straight lines below 5.01 are the "
+        "whole of what this port draws a circle with, and they are ij1's own approximation "
+        "rather than a simplification of one"),
     "legend": (
         "ij.gui.Plot's legend -- addLegend:944-1014, drawLegend:3581-3684, legendRect:3685 "
         "and autoLegendPosition:3702, which measure every curve's label and place a box "
@@ -233,6 +258,62 @@ def get_default_flags() -> int:
     return flags
 
 
+def to_shape(text: str) -> int:
+    """`:790-823` — **a chain of `contains`, so the longest word wins by being tested first.**
+
+    `str.toLowerCase(Locale.US)`, then fourteen `else if`s in an order that is doing real
+    work: `"curve"` and `"line"` share the first arm, `"connected"` is tested *above*
+    `"circle"` so that `"connected circles"` is `CONNECTED_CIRCLES` and not `CIRCLE`, and
+    `"x"` sits two arms from the bottom because `"xerror"`, `"box"`, `"cross"` and
+    `"diamond"` all contain one. Reorder any two of them and a style string that ij1 reads
+    one way reads the other.
+
+    There is no *unknown* answer: an unmatched string is `CIRCLE`, which is the initialiser
+    at `:792` rather than a default arm, so `setPlotObjectStyle`'s fourth item can never
+    raise and a misspelt word silently draws circles.
+
+    `str.startsWith("code:")` is tested **after** the chain and overwrites whatever it
+    chose (`:821-822`), which is the one place the order does not decide.
+
+    `Locale.US` is named because `toLowerCase()` with a Turkish default locale maps `I` to a
+    dotless `ı` and would break the `"x"` arm for `"X"`; Python's `str.lower` is the US
+    mapping always, so the argument is reproduced as a comment and not as a branch.
+    """
+    text = text.lower()                                       # :791
+    shape = CIRCLE                                            # :792
+    if "curve" in text or "line" in text:                     # :793-794
+        shape = LINE
+    elif "connected" in text:                                 # :795-796
+        shape = CONNECTED_CIRCLES
+    elif "filled" in text:                                    # :797-798
+        shape = FILLED
+    elif "circle" in text:                                    # :799-800
+        shape = CIRCLE
+    elif "box" in text:                                       # :801-802
+        shape = BOX
+    elif "triangle" in text:                                  # :803-804
+        shape = TRIANGLE
+    elif "cross" in text or "+" in text:                      # :805-806
+        shape = CROSS
+    elif "diamond" in text:                                   # :807-808
+        shape = DIAMOND
+    elif "dot" in text:                                       # :809-810
+        shape = DOT
+    elif "xerror" in text:                                    # :811-812
+        shape = -2
+    elif "error" in text:                                     # :813-814
+        shape = -1
+    elif "x" in text:                                         # :815-816
+        shape = X_MARKER
+    elif "separate" in text:                                  # :817-818
+        shape = SEPARATED_BAR
+    elif "bar" in text:                                       # :819-820
+        shape = BAR
+    if text.startswith("code:"):                              # :821-822
+        shape = CUSTOM
+    return shape
+
+
 def nice_number(v: float) -> float:
     """`:2813-2818` — 2, 5 or 10 times a power of ten, and the epsilon is load-bearing.
 
@@ -256,6 +337,29 @@ def nice_number(v: float) -> float:
     if v > 2.0000001 * base:
         return 5 * base
     return 2 * base
+
+
+#: `setColor`'s two overloads in one signature — see `Plot.set_color`. A sentinel rather
+#: than `None`, because `null` is a value both overloads can carry.
+MISSING = object()
+
+
+def _parse_float(text: str) -> float:
+    """`Float.parseFloat(String)` — a `float`, so the field is the float32 neighbour.
+
+    `setPlotObjectStyle:1431` assigns into `PlotObject.lineWidth`, which is a `float`, and
+    `draw_contents` compares that field against `DEFAULT_FRAME_LINE_WIDTH` — a literal
+    written `1.0001` and held as a `double` in this port. The narrowing is reproduced so
+    that a style string of `"...,1.0001,..."` lands where ij1 lands it and not on the
+    double that constant is.
+
+    Java raises `NumberFormatException` for text it cannot read and Python raises
+    `ValueError`; the caller catches the Python one, which is the same silent *keep the
+    previous width* that `:1430-1432`'s empty `catch` block is.
+    """
+    from pyfiji.ij1.float_processor import java_float
+
+    return float(java_float(float(text)))
 
 
 def _java_int(v: float) -> int:
@@ -393,6 +497,7 @@ class PlotObject:
     """
 
     XY_DATA, ARROWS, LINE_OBJ = 1, 2, 4                       # :4189
+    NORMALIZED_LINE, DOTTED_LINE = 8, 16                      # :4189
     LABEL, LEGEND, AXIS_LABEL, FRAME, SHAPES = 32, 128, 256, 512, 1024
     CONSTRUCTOR_DATA = 0x1000                                 # :4194
     HIDDEN = 0x2000                                           # :4196
@@ -411,6 +516,16 @@ class PlotObject:
         self.color = color
         self.color2 = color2
         self.label = label
+        #: `:4224-4228` — the four scalars a LINE, NORMALIZED_LINE or DOTTED_LINE object
+        #: carries instead of the two arrays, plus the dot spacing only the third reads.
+        #: Declared on every object because ij1 declares them on every object: `:3206`'s
+        #: `Double.isNaN(plotObject.x)` is read on a field that is `0.0` for a curve, and a
+        #: subclass per type would have to answer that question somewhere else.
+        self.x = 0.0
+        self.y = 0.0
+        self.x_end = 0.0
+        self.y_end = 0.0
+        self.step = 0
         #: `:4232` — `private transient Font font`, null until somebody sets one. The null
         #: is read at four sites (`:1698`, `:2021`, `:2031`, `:2778`, `:2787`) and at every
         #: one of them it means *use the plot's own default*, so it is not an empty font.
@@ -418,8 +533,37 @@ class PlotObject:
         self.font_size = 0.0
         self.font_family = None
 
+    @classmethod
+    def line(cls, x, y, x_end, y_end, line_width, step, color, type_):
+        """`:4281-4290` — the line constructor, which assigns **seven** of the eight fields.
+
+        `color2` is not among them, so a line drawn with `setColor(c1, c2)` standing keeps
+        the secondary colour of whatever object was built last and not of the call — ij1's,
+        and visible only through `isColored`, which walks `color2` as well. The classmethod
+        exists because Python has one `__init__`: ij1 has six constructors on this class and
+        the one above is the curve's.
+
+        **`shape` is the eighth field and neither this constructor nor ij1's assigns it.**
+        ij1 leaves `public int shape` at the Java default `0`, which is `CIRCLE`; this port
+        leaves it at `__init__`'s default, which is `LINE`. Unread either way — `has_curve`
+        and `has_marker` both require `type == XY_DATA` and `draw_plot_object`'s `LINE_OBJ`
+        arm never looks at it — so the two are written down rather than reconciled, because
+        picking one would be inventing an assignment neither side makes.
+        """
+        obj = cls(type_, None, None, LINE, line_width, color, None, None)
+        obj.x, obj.y = float(x), float(y)                     # :4283-4284
+        obj.x_end, obj.y_end = float(x_end), float(y_end)     # :4285-4286
+        obj.step = int(step)                                  # :4288
+        return obj
+
     def has_flag(self, what: int) -> bool:                    # :4321-4324
         return (self.flags & what) != 0
+
+    def set_flag(self, what: int) -> None:                    # :4326-4328
+        self.flags |= what
+
+    def unset_flag(self, what: int) -> None:                  # :4331-4333
+        self.flags &= ~what
 
     def has_curve(self) -> bool:                              # :4336-4339
         return self.type == PlotObject.XY_DATA and self.shape in (LINE, FILLED,
@@ -428,6 +572,35 @@ class PlotObject:
     def has_marker(self) -> bool:                             # :4341-4346
         return self.type == PlotObject.XY_DATA and self.shape in (
             CIRCLE, X_MARKER, BOX, TRIANGLE, CROSS, DOT, CONNECTED_CIRCLES, CUSTOM)
+
+    def has_filled_marker(self) -> bool:
+        """`:4348-4351` — **the secondary colour is a term of the predicate, not a palette.**
+
+        So `CONNECTED_CIRCLES` with no `color2` draws an outline and a black connecting line,
+        and the same shape with one draws a filled disc and a coloured connecting line
+        (`:3059-3060`). One style string decides both, and `Plot Z-axis Profile`'s is the
+        four words `"black, gray, 1, connected"`: `gray` is `color2`, so its markers are
+        filled and its curve is grey where its outlines are black.
+
+        `DOT` and `X` are **not** in the list although `has_marker` has them, because
+        `fill_shape` has no arm for either.
+        """
+        return (self.type == PlotObject.XY_DATA and self.color2 is not None
+                and self.shape in (CIRCLE, BOX, TRIANGLE, DIAMOND, CONNECTED_CIRCLES))
+
+    def get_marker_size(self) -> int:
+        """`:4354-4361` — three sizes off the line width, and the first two are constants.
+
+        A width of 1 or less is a 5 px marker and a width of 2 or 3 is a 7 px one, so every
+        plot either of the two profile rows can draw has `markSize == 5` — which is what
+        keeps `draw_shape` on its small-marker arm, where the circle is four straight lines
+        rather than `ImageProcessor.drawOval`.
+        """
+        if self.line_width <= 1:                              # :4355-4356
+            return 5
+        if self.line_width <= 3:                              # :4357-4358
+            return 7
+        return _java_int(self.line_width + 4)                 # :4360
 
     def set_font(self, font):                                 # :4364-4374
         if font is self.font:
@@ -592,6 +765,119 @@ class Plot:
         self.object_to_replace = -1                           # :771
         if self.plot_drawn:                                   # :772
             self.update_image()
+
+    # -- the pen the next object is built with -----------------------------
+    def set_color(self, color, color2=MISSING) -> None:
+        """`:1060-1079` — **two overloads, and the one-argument one clears `color2`.**
+
+        `setColor(Color)` is `currentColor = c; currentColor2 = null`, so it is not a
+        narrower version of `setColor(c, c2)`: a caller that sets a fill colour and then
+        calls the one-argument form has turned filling *off*. `ZAxisProfiler:109` and
+        `:139` both take that arm and neither has a fill to lose, because the style string
+        at `:108` writes `color2` onto the object rather than onto the plot.
+
+        `MISSING` rather than `None` as the default is what keeps the two overloads apart
+        in one signature: `setColor(c, null)` is a legal call in ij1 and means the same as
+        the one-argument form, so `None` cannot stand for *not passed*.
+        """
+        self.current_color = color                            # :1061, :1077
+        self.current_color2 = None if color2 is MISSING else color2          # :1062, :1078
+
+    def set_line_width(self, line_width) -> None:
+        """`:1097-1107` — **two overloads with two different floors, and 0 is not one of
+        them.**
+
+        The `int` form floors at `0.01f` for anything not above zero; the `float` form
+        floors at the same value for anything not above `0.01`. So `setLineWidth(0)` is a
+        hundredth of a pixel and not nothing, and `sc(0.01)` is `(int)(0.01+0.5)` = 0,
+        clamped up to 1 — which is how a plot drawn with a width of zero still has a line.
+
+        The two differ on exactly one input: `setLineWidth(0.01f)` keeps 0.01 through the
+        `float` arm and `setLineWidth((int)0)` would never see it. Both floors are written
+        out because the one call this port makes, `ZAxisProfiler:140`'s `setLineWidth(1)`,
+        is the `int` overload and nothing here would show the difference.
+        """
+        if isinstance(line_width, int) and not isinstance(line_width, bool):   # :1097-1099
+            self.current_line_width = float(line_width) if line_width > 0 else 0.01
+            return
+        self.current_line_width = float(line_width) if line_width > 0.01 else 0.01   # :1104
+
+    def draw_line(self, x1, y1, x2, y2) -> None:
+        """`:1109-1111` — one statement, and it adds a `PlotObject.LINE` with a step of 0.
+
+        **Not `drawDottedLine`**, which is `:1122-1124` and the only door to
+        `PlotObject.DOTTED_LINE`. `ij1/z_axis_profiler.py` named this call a dotted line for
+        three tickets and nothing in this repo could read the error, because a refusal's
+        *explanation* is outside every instrument here.
+
+        The line is drawn in `currentColor` at `currentLineWidth`, both read at call time,
+        and it carries no `color2` — see `PlotObject.line`.
+        """
+        self.all_plot_objects.append(PlotObject.line(                        # :1110
+            x1, y1, x2, y2, self.current_line_width, 0, self.current_color,
+            PlotObject.LINE_OBJ))
+
+    def set_style(self, index: int, style: str) -> None:
+        """`:1409-1413` — bounds-check, then `setPlotObjectStyle` on the object at `index`.
+
+        `setPlotObjectStyle(int, String)` at `:1415-1417` calls **this**, and this calls the
+        package-private `setPlotObjectStyle(PlotObject, String)`: the two public names are
+        one method with the arguments the other way round, and the recursion a reader fears
+        is not there because the third overload has a different first parameter type.
+        """
+        if index < 0 or index >= len(self.all_plot_objects):  # :1410-1411
+            raise ValueError("Index out of range")            # IllegalArgumentException
+        self.set_plot_object_style(self.all_plot_objects[index], style)      # :1412
+
+    def set_plot_object_style(self, plot_object, style_string: str) -> None:
+        """`:1419-1437` — four comma-separated items, and **only the last one is positional**.
+
+            String[] items = styleString.split(",");
+            int nItems = items.length;
+            if (items[nItems-1].indexOf("hidden") >= 0) { setFlag(HIDDEN); nItems--; }
+            else unsetFlag(HIDDEN);
+            plotObject.color  = Colors.decode(items[0].trim(), plotObject.color);
+            plotObject.color2 = Colors.decode(items[1].trim(), null);
+            ...
+
+        **`nItems` is computed, decremented and then never read**, which is worth writing
+        down because a reader who assumes it guards the three accesses below would be wrong
+        about what a one-item string does: `items[1]` on `"red"` throws an
+        `ArrayIndexOutOfBoundsException` out of a public method, and `"red,"` does not,
+        because `split` keeps the empty field. So the colour pair is mandatory and the
+        width and shape are optional, and the only thing the `hidden` test does is set a
+        flag.
+
+        **`Colors.decode`'s two defaults are different and that is the whole of the second
+        line**: the primary colour falls back to the object's own, so an unparseable first
+        item leaves it alone, while the secondary falls back to `null` — so any string whose
+        second item is not a colour turns filling **off** rather than leaving it.
+
+        `items[3]` is ignored for a `CUSTOM` shape (`:1434`), which is how a macro-coded
+        symbol survives a style string that names a different one.
+
+        `Colors.decode` is `ij1/images_to_stack.py`'s, imported rather than respelled:
+        `roi_defaults_dialog.py:193` ruled that `ij.plugin.Colors` gets **no module of its
+        own**, so its methods live with their first caller and later callers import them —
+        which is already how `decode` reaches `get_color` across the same boundary.
+        """
+        from pyfiji.ij1.images_to_stack import decode
+
+        items = style_string.split(",")                       # :1420
+        if "hidden" in items[len(items) - 1]:                 # :1422-1424
+            plot_object.set_flag(PlotObject.HIDDEN)
+        else:                                                 # :1425-1426
+            plot_object.unset_flag(PlotObject.HIDDEN)
+        plot_object.color = decode(items[0].strip(), plot_object.color)      # :1427
+        plot_object.color2 = decode(items[1].strip(), None)   # :1428
+        if len(items) >= 3:                                   # :1430-1432
+            try:
+                plot_object.line_width = _parse_float(items[2].strip())
+            except ValueError:                                # NumberFormatException
+                pass
+        if len(items) >= 4 and plot_object.shape != CUSTOM:   # :1433-1434
+            plot_object.shape = to_shape(items[3].strip())
+        self.update_image()                                   # :1435
 
     def set_limits(self, x_min, x_max, y_min, y_max) -> None:
         """`:361-369` -> `setLimitsNoUpdate`, then an update if the plot was drawn.
@@ -997,7 +1283,19 @@ class Plot:
                 # `setProcessor(ImageProcessor)`; `None` is `:774`'s *keep the title*.
                 self.imp.set_processor(None, self.ip.pixels, self.ip.image_type)
         if self.ip.image_type == COLOR_RGB:                   # :2000-2001
-            fill = np.uint32(0xFF000000 | 0xFFFFFF)
+            # ~~`0xFF000000 | 0xFFFFFF`~~ — **the literal, with no alpha byte**, and the
+            # correction is [#587](https://github.com/aseeber/PyFiji/issues/587)'s. ij1
+            # writes `Arrays.fill((int[])(ip.getPixels()), 0xffffff)` straight into the
+            # array: it does **not** go through `setColor(Color.white)`, which would be
+            # `Color.white.getRGB()` and carry `0xff` in the top byte the way every
+            # *drawn* pixel below does. So a plot's background is transparent white and its
+            # frame is opaque black, in the same array, and `command-effects.tsv:189`'s
+            # `img.px` is a digest of all four bytes.
+            #
+            # Unobservable until this landing: `isColored()` is false for every plot
+            # `Analyze ▸ Plot Profile` and `Plot XY Profile` draw, so the RGB arm had never
+            # written a pixel any committed cell could read.
+            fill = np.uint32(0xFFFFFF)
         else:                                                 # :2002-2003
             fill = np.uint8(0x00 if self.inverted_lut else 0xFF)
         self.ip = self.ip.like(np.full_like(self.ip.pixels, fill))
@@ -1108,14 +1406,32 @@ class Plot:
         self.plot_drawn = True                                # :1974
 
     def draw_plot_object(self, obj) -> None:
-        """`:3021-3077`, the `XY_DATA` arm with a curve and no markers.
+        """`:3021-3248`, the `XY_DATA` and `LINE` arms.
 
         `ip.setClipRect(frame)` at `:3029` and `setClipRect(null)` at `:3076` bracket the
         whole arm, so a point outside the current range is clipped away rather than drawn
         over the axis numbers. `image_processor.draw_line`'s `clip` argument is that
-        rectangle.
+        rectangle, and `draw_dot`'s is the same one for `fill_shape`'s reason.
+
+        **The fill, the curve and the outlines are three passes in one order**, `:3047`,
+        `:3058` and `:3064`, and the order is why a filled marker does not cover its own
+        connecting line: the discs go down first, the polyline over them, the outlines last.
+        Each pass re-reads the colour, so `CONNECTED_CIRCLES` draws its fill and its line in
+        `color2` and its outlines in `color` — one object, two colours, three passes.
         """
         if obj.has_flag(PlotObject.HIDDEN):                   # :3023
+            return
+        if obj.type == PlotObject.LINE_OBJ:                   # :3205-3211
+            # `:3206` — and it is the **x** that is tested, not both ends. A line with a
+            # NaN start is not drawn and still counts as a PlotObject, which is the whole
+            # of what `ZAxisProfiler:135-136` is for.
+            if math.isnan(obj.x) or math.isnan(obj.y):        # :3206
+                return
+            value = image_processor.color_value(self.ip, obj.color)
+            self.ip = image_processor.draw_line(              # :3208
+                self.ip, self.scale_x(obj.x), self.scale_y(obj.y),
+                self.scale_x(obj.x_end), self.scale_y(obj.y_end),
+                value, self.sc(obj.line_width), self.frame)
             return
         if obj.type != PlotObject.XY_DATA:                    # :3078-3248
             _refuse("shapes")
@@ -1126,12 +1442,119 @@ class Plot:
             _refuse("shapes")
         if obj.y_e_values is not None or obj.x_e_values is not None:        # :3042-3045
             _refuse("shapes")
-        if obj.has_marker():                                  # :3047-3075
-            _refuse("shapes")
+        if obj.has_filled_marker():                           # :3047-3056
+            mark_size = obj.get_marker_size()                 # :3048
+            fill = image_processor.color_value(self.ip, obj.color2)         # :3049
+            for i in range(n_points):                         # :3051-3054
+                if self._plottable(obj, i):
+                    self.fill_shape(obj.shape, self.scale_x(float(obj.x_values[i])),
+                                    self.scale_y(float(obj.y_values[i])), mark_size, fill)
         if obj.has_curve():                                   # :3058-3063
-            if obj.shape == CONNECTED_CIRCLES:
-                _refuse("shapes")
-            self.draw_float_polyline(obj.x_values, obj.y_values, n_points, value, width)
+            # `:3059-3060` — the connecting line of a `CONNECTED_CIRCLES` object is drawn in
+            # `color2`, **falling back to black and not to `color`**. So a style string that
+            # names no second colour draws black lines between markers of whatever colour
+            # the first item set.
+            curve = value
+            if obj.shape == CONNECTED_CIRCLES:                # :3059-3060
+                curve = image_processor.color_value(
+                    self.ip, BLACK if obj.color2 is None else obj.color2)
+            self.draw_float_polyline(obj.x_values, obj.y_values, n_points, curve, width)
+        if obj.has_marker():                                  # :3064-3074
+            mark_size = obj.get_marker_size()                 # :3065
+            # `:3067` is `Math.min(xValues.length, yValues.length)` **recomputed**, which is
+            # `nPoints` again; transcribed as the same expression rather than reused,
+            # because the two would part company if anything between them replaced an array.
+            for i in range(min(len(obj.x_values), len(obj.y_values))):      # :3067-3072
+                if self._plottable(obj, i):
+                    self.draw_shape(obj, self.scale_x(float(obj.x_values[i])),
+                                    self.scale_y(float(obj.y_values[i])),
+                                    obj.shape, mark_size, i, value, width)
+
+    def _plottable(self, obj, i: int) -> bool:
+        """`:3052-3053` and `:3068-3069` — the same four terms, spelled twice in ij1.
+
+        A point is drawn when neither coordinate is NaN and, on a log axis, when the
+        coordinate that axis is log of is positive. Both log flags are false for every plot
+        this port draws, so the test reduces to the two NaNs — and it is written whole
+        because the pair of conditions is what decides whether a marker is *missing* or
+        *at zero*, which a reader of a gap in a plot has no other way to tell.
+        """
+        x = float(obj.x_values[i])
+        y = float(obj.y_values[i])
+        if self.log_x_axis and not x > 0:
+            return False
+        if self.log_y_axis and not y > 0:
+            return False
+        return not (math.isnan(x) or math.isnan(y))
+
+    def draw_shape(self, obj, x: int, y: int, shape: int, size: int, point_index: int,
+                   value, line_width: int) -> None:
+        """`:3301-3393` — **the marker outline, and a circle here is four straight lines.**
+
+        ij1 reads the pen width off the processor and clamps it to 3 for the duration
+        (`:3311-3314`), then restores it (`:3391`); `value` and `line_width` are those two
+        pieces of processor state passed in, because this port has no processor to read them
+        off (ADR 0007).
+
+        The `default:` label covers `CIRCLE`, `CONNECTED_CIRCLES` **and every shape not
+        listed above it**, and its own comment is the specification: *"5x5 oval approximated
+        by 5x5 square without corners"*. The approximation is selected by `sc(size) < 5.01`,
+        so it is not a special case for small plots — it is the arm every marker of size 5
+        takes, which is every marker either profile row can draw (`get_marker_size`).
+
+        The four lines are not a rectangle: the top and bottom runs are three pixels wide at
+        y±2 and the sides are three pixels tall at x±2, so the corners are the four pixels
+        that are left out. Drawn through the frame's clip rectangle like everything else in
+        this arm.
+        """
+        if shape == DIAMOND:                                  # :3304-3305
+            size = _java_int(size * 1.21)
+        if line_width > 3:                                    # :3311-3314
+            line_width = 3
+        if shape in (X_MARKER, BOX, TRIANGLE, CROSS, DIAMOND, DOT):          # :3316-3344
+            _refuse("shapes")
+        if shape == CUSTOM:                                   # :3345-3376
+            _refuse("shapes")
+        if self.sc(size) >= 5.01:                             # :3379-3384
+            _refuse("bigmarker")
+        for x1, y1, x2, y2 in ((x - 1, y - 2, x + 1, y - 2),  # :3380-3383
+                               (x - 1, y + 2, x + 1, y + 2),
+                               (x + 2, y + 1, x + 2, y - 1),
+                               (x - 2, y + 1, x - 2, y - 1)):
+            self.ip = image_processor.draw_line(self.ip, x1, y1, x2, y2, value,
+                                                line_width, self.frame)
+
+    def fill_shape(self, shape: int, x0: int, y0: int, size: int, value) -> None:
+        """`:3394-3437` — **a disc drawn one `drawDot` at a time, and the comment says why.**
+
+        ij1's own: *"Note that ip.fill, ip.fillOval etc. can't be used here: they do not
+        care about the clip rectangle"*. So the pixel-at-a-time loop is not a naive fill, it
+        is the only fill in `ImageProcessor` that respects `setClipRect` — which is why
+        `image_processor.draw_dot` grew a `clip` argument on this landing.
+
+        **`r` is `sc(size/2)-1` over an integer division**, so a marker of size 5 fills a
+        radius of 1 and the `rsquare` it is tested against is `(r+1)²` = 4 — a 3x3 block, not
+        a 9-pixel disc, because every offset in the box satisfies `dx²+dy² <= 4`. The circle
+        equation does no work at this size and is transcribed anyway: at size 7 (`line_width`
+        2 or 3) it starts cutting corners, and a port that had folded the test away would
+        agree on every plot these rows draw and on nothing wider.
+
+        The five `case` labels fall through in ij1's own order; `BOX`, `TRIANGLE` and
+        `DIAMOND` are refused by their numbers for `draw_shape`'s reason.
+        """
+        if shape == DIAMOND:                                  # :3396
+            size = _java_int(size * 1.21)
+        r = self.sc(size // 2) - 1                            # :3397
+        if shape in (BOX, TRIANGLE, DIAMOND):                 # :3399-3422
+            _refuse("shapes")
+        if shape not in (CIRCLE, CONNECTED_CIRCLES):          # the switch has no default
+            return
+        rsquare = (r + 1) * (r + 1)                           # :3424
+        for dy in range(-r, r + 1):                           # :3425-3429
+            for dx in range(-r, r + 1):
+                if dx * dx + dy * dy <= rsquare:
+                    self.ip = image_processor.draw_dot(self.ip, x0 + dx, y0 + dy,
+                                                       value, 1, self.frame)
 
     def draw_float_polyline(self, x, y, n, value, line_width) -> None:
         """`:3482-3505` — **a segment per pair, not one polyline**, and the NaN bookkeeping

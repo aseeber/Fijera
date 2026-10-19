@@ -347,3 +347,39 @@ profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc
 profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.first	18.5	-
 profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.last	62.5	-
 profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	firstTime.after	false	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	source	d8bbb7dbf0c65f75e4b6250b2cc08a50	the shipped default
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	title	s.tif-32-32	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	width	696	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	height	405	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	bitDepth	24	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	pixels	e360322a7a35cc5065a7044ded26a2cb	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	pixelWidth	0.02746666666666666	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	pixelHeight	0.32717647058823535	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks0	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	thePlot	true	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	source	d8bbb7dbf0c65f75e4b6250b2cc08a50	the value command-effects.tsv:137 leaves behind
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	title	s.tif-32-32	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	width	696	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	height	405	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	bitDepth	24	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	pixels	024eb0b196f72f0f345b703b9742ddd2	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	pixelWidth	0.02746666666666666	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	pixelHeight	0.32717647058823535	-
+cell	a	8	1,17,1	raw	32,32,16,16	noTicks1	d8bbb7dbf0c65f75e4b6250b2cc08a50	OK	thePlot	true	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	source	a99b7138bfcbd1f95b10c376785eb334	the shipped default
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	title	s.tif-32-32	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	width	696	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	height	405	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	bitDepth	24	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	pixels	301ade0cc4ffc1b5839e6be6526456bb	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	pixelWidth	0.025750000000000002	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	pixelHeight	2.8537058823529255	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks0	a99b7138bfcbd1f95b10c376785eb334	OK	thePlot	true	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	source	a99b7138bfcbd1f95b10c376785eb334	the value command-effects.tsv:137 leaves behind
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	title	s.tif-32-32	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	width	696	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	height	405	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	bitDepth	24	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	pixels	cf6f8fc1c471bbd70541d6567ddfd86e	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	pixelWidth	0.025750000000000002	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	pixelHeight	2.8537058823529255	-
+cell	b	16	1,16,1	raw	32,32,16,16	noTicks1	a99b7138bfcbd1f95b10c376785eb334	OK	thePlot	true	-

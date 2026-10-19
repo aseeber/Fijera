@@ -1,28 +1,64 @@
-"""TRANSCRIPTION — ij/plugin/ZAxisProfiler.java, the whole class and the row it cannot finish.
+"""TRANSCRIPTION — ij/plugin/ZAxisProfiler.java, the whole class, ~~and the row it cannot
+finish~~ **and the row runs**.
 
-271 lines, one menu row, and ~~**the mechanism it waits on is not the plot.**~~ — it is the
+271 lines, one menu row, and ~~**the mechanism it waits on is not the plot.**~~ — it was the
 plot again, and the detour is the finding.
 [#409](https://github.com/aseeber/PyFiji/issues/409) went looking for `ij.gui.Plot` — 4,440
-lines this tree has no module for, and the class `tests/test_zproject.py` had picked this row
+lines this tree had no module for, and the class `tests/test_zproject.py` had picked this row
 as its specimen *because* of — and found a nearer absence three methods above it:
 
-    :105   new Plot(title, xAxisLabel, "Mean", x, y)      ij.gui.Plot        4,440 lines
+    :105   new Plot(title, xAxisLabel, "Mean", x, y)      ~~ij.gui.Plot~~       #570
+    :108   plot.setStyle(0, "black, gray, 1, connected")  ~~ij.gui.Plot~~       #587
     :252   analyzer.saveResults(stats, roi)               ~~ResultsTable.setDefaultHeadings~~
-    :265   new ProfilePlot(imp)                           ij.gui.ProfilePlot   (line rois only)
+    :265   new ProfilePlot(imp)                           ij.gui.Line.getPixels (line rois only)
 
-`:252` runs on **slice 1**, so the plot at `:105` was not a statement a click could reach.
+`:252` ran on **slice 1**, so the plot at `:105` was not a statement a click could reach.
 `saveResults`' first line is `if (rt.getColumnHeading(ResultsTable.LAST_HEADING)==null)
 reset()` (`Analyzer.java:545-546`), `reset` is `rt.setDefaultHeadings()` (`:302-309`), and
 `ResultsTable.setDefaultHeadings` was the sparse heading write `analyzer.NOT_TRANSCRIBED`
 named from [#327](https://github.com/aseeber/PyFiji/issues/327) until
 [#508](https://github.com/aseeber/PyFiji/issues/508) built it.
 
-**#508 BUILT IT AND THE ROW MOVED ONE STATEMENT.** Both loops now run to the end: every
+**#508 BUILT IT AND THE ROW MOVED ONE STATEMENT.** Both loops run to the end: every
 slice's statistics are computed, `saveResults` writes them into the local table, and
-`values[i-1]` gets the mean the row exists for. What the click meets is `:105` — the plot
+`values[i-1]` gets the mean the row exists for. What the click then met was `:105` — the plot
 #409 set out to find. So the four-ticket detour was correct about the *order* of the two
-absences and the queue is back where it started, which is the honest shape of a row whose
+absences and the queue was back where it started, which is the honest shape of a row whose
 nearer gate was one statement and whose far one is a class.
+
+**AND THE FAR ONE WAS PAID IN THREE PIECES OF WILDLY DIFFERENT SIZE.**
+[#570](https://github.com/aseeber/PyFiji/issues/570) built the constructor, the range
+arithmetic, the axes and one polyline — 1,565 lines, for a different row;
+[#579](https://github.com/aseeber/PyFiji/issues/579) found that `Plot XY Profile` wanted four
+more statements; and [#587](https://github.com/aseeber/PyFiji/issues/587) found that this row
+wanted the **fourth word of a string**. `setStyle(0, "black, gray, 1, connected")` hands
+`connected` to `toShape`, which turns the constructor's curve from `LINE` into
+`CONNECTED_CIRCLES` — one shape that is a marker *and* a curve, so `drawPlotObject` makes
+three passes where a line plot makes one.
+
+About **fifty** statements of `ij.gui.Plot` all told — `setStyle`, `setPlotObjectStyle`,
+`toShape`, the two setters, `drawLine`, the `LINE` object arm, `hasFilledMarker` and
+`getMarkerSize` — of which the *drawing* #579 priced at 230 is about **fifteen**: four
+`drawLine` calls and a 3x3 block of `drawDot`. Both numbers are hand counts of transcribed
+statements and neither has an instrument; what is measured is the pixels.
+
+THE CELL IS A 696x405 RGB PLOT AND ONE PIXEL OF IT IS WHY
+==========================================================
+`command-effects.tsv:189` records `img.bd=24` where `Analyze ▸ Plot Profile`'s `:357` records
+8, and the predicate is `Plot.isColored():1898-1912` — *any* object carrying a triple whose
+three channels are not equal. The only such object on this plot is `:138`'s blue line, and
+`:135-136` sets that line's x to `NaN` so it is **never drawn** (`drawPlotObject:3206`
+returns on the test). ij1's own comment says why the object exists at all: *"don't draw the
+line for the first time, create an (invisible) PlotObject (otherwise, the number of
+PlotObjects would change, breaking the Plot.COPY_EXTRA_OBJECTS)"*.
+
+So this row's whole pixel type is decided by a line nobody can see, and the first landing to
+write an RGB plot canvas found a one-byte divergence that had been unobservable since #570:
+`getBlankProcessor:2001` is `Arrays.fill((int[])(ip.getPixels()), 0xffffff)` — the **literal**,
+alpha zero — where this port had written `0xFF000000 | 0xFFFFFF`. The background is
+transparent white and the drawn pixels are opaque, in the same array, and
+`command_effects.js:685-694` digests all four bytes. `ij1/plot.py`'s `get_blank_processor`
+has the correction and the reason it could not be caught earlier.
 
 THE FINDING THAT SURVIVES: THE ROW STOPPED ON A TABLE IT THROWS AWAY
 ====================================================================
@@ -49,17 +85,29 @@ entry now, and the `Analyzer` half of it is no longer a refusal at all.
 
 WHAT IS TRANSCRIBED ANYWAY, AND WHY IT IS NOT DECORATION
 =========================================================
-Everything except the accumulator loop's fifth statement. `getPlot`'s x-axis arithmetic
-(`:68-96`), its title (`:98-103`) and both profile methods' shape decisions (`:157-174`,
-`:212-218`) are pure functions of the image, and they are *below* the refusal in a click but
-callable beside it — which is `profiler.plot_defaults_dialog`'s seam and its reason: *"a
-geometry inside a method that raises two statements later cannot be measured. Splitting it is
-what makes the claim testable."*
+~~Everything except the accumulator loop's fifth statement.~~ **Everything.** `getPlot`'s
+x-axis arithmetic (`:68-96`), its title (`:98-103`) and both profile methods' shape decisions
+(`:157-174`, `:212-218`) are pure functions of the image, and they *were* below the refusal in
+a click but callable beside it — which is `profiler.plot_defaults_dialog`'s seam and its
+reason: *"a geometry inside a method that raises two statements later cannot be measured.
+Splitting it is what makes the claim testable."* The seam outlives the refusal and the
+functions stay split: the reference grades them one at a time, which a method that returns
+only a `Plot` could not be asked to do.
 
 `docs/wayfinder/z-axis-profile-reference.tsv` grades them against ij1's own answer over a
-matrix of calibrations, and the profile values themselves are in the same table as **gated**
-cells — the measured statement of what this mechanism costs. `docs/wayfinder/
-z-axis-profile-rows.md` has the findings.
+matrix of calibrations. ~~the profile values themselves are in the same table as **gated**
+cells — the measured statement of what this mechanism costs~~: **26 of the 34 gated cells
+ungated on the landing that built the plot, and every one of them agreed on the first
+comparison.** They had been measured three tickets before anything here could answer them, so
+the agreement is a prediction and not a fit — #579's `stack_plotter` entry is the precedent
+and this is the smaller, sharper version of it. What is still gated is four cells behind a
+line selection and four behind `Calibration`'s narrowed cTable.
+
+The table also grew a fourth group on that landing. `cell` is ADR 0014's two specimens driven
+through the **whole row** under `Interpreter.batchMode`, at both values of `PlotWindow.noTicks`
+— so `command-effects.tsv:189`'s two `img.px` digests have an independent ij1 measurement
+beside them and the shipped-default control is ij1's answer rather than this port's opinion of
+its own output. `docs/wayfinder/z-axis-profile-rows.md` has the findings.
 
 THE THRESHOLD PAIR IS ADR 0007's SEAM, NOT AN ABSENCE
 ======================================================
@@ -85,16 +133,37 @@ One `GenericDialog` with one `addChoice`, at `:161-163`, and it is reached only 
 `options==null && slices>1 && frames>1 && (!isPlotMaker || firstTime)`. A click always
 arrives with `options==null` and `firstTime==true`, so **every four-dimensional hyperstack
 asks**, and a three-dimensional one never does. The widget is one `generic_dialog` already
-has; it is transcribed, and it is above the refusal, so it is the one arm of this row where a
-click gets to answer a question before it is told no.
+has; it is transcribed, and ~~it is above the refusal, so it is the one arm of this row where
+a click gets to answer a question before it is told no~~ **it is the one question this row
+asks a human**, which is now a question with a plot after it rather than a refusal.
 
-`Profiler` is the other half of `ij.gui.Plot`'s absence — `Analyze ▸ Plot Profile` refuses on
-`ij.gui.ProfilePlot`, which is this row's `:265` — and `ij1/profiler.py` carries the two
-`Plot` constants either file needs. Nothing here declares a third.
+WHAT A CLICK CAN STILL MEET
+===========================
+One thing, and the selection decides it. `:231`'s `roi.isLine()` sends a *line*, *polyline* or
+*freehand* selection to `getLineStatistics:262-269`, whose third statement is
+`new ProfilePlot(imp)` — and `ProfilePlot`'s **line** arms are absent
+(`profile_plot.NOT_TRANSCRIBED["line"]`, reached through `ij.gui.Line.getPixels`). An area
+selection, or none, goes to `image_statistics.get_statistics` and the row finishes. So this
+module has a `MENU_ROWS` entry with a reachable `NotTranscribed` under it, which is #141's
+rule exactly: the measured arm runs and the unmeasured one raises by name.
+
+This module's header carried a sentence about `Profiler` being *the other half* of the same
+absence from [#409](https://github.com/aseeber/PyFiji/issues/409) until
+[#587](https://github.com/aseeber/PyFiji/issues/587). Both halves are paid:
+`Analyze ▸ Plot Profile` has run since #570, which retired that mechanism's own
+`MECHANISM_NAMES` entry, and `ij1/profiler.py` no longer carries the two `Plot` constants
+either — they came home to `ij1/plot.py` when that module arrived. The sentence is deleted
+rather than struck through, because `tools/claim_audit.py` reads the *form* of a claim and
+not its tense: a struck-through restatement of a paid absence is read as a live one, which
+[#579](https://github.com/aseeber/PyFiji/issues/579) found from the other side when a
+*corrected* refusal very nearly entered its residue set. Nothing here declares a third.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import image_stack, image_statistics, plugin_filter_runner
+import numpy as np
+
+from pyfiji.ij1 import (image_stack, image_statistics, plugin_filter_runner, profile_plot,
+                        roi_defaults_dialog)
 from pyfiji.ij1.analyzer import Analyzer, get_measurements
 from pyfiji.ij1.float_processor import java_float
 from pyfiji.ij1.generic_dialog import GenericDialog
@@ -123,48 +192,50 @@ choice = CHOICES[0]
 #: call from a literal somebody transcribed wrong.
 Y_AXIS_LABEL = "Mean"
 
+#: `:108`'s style string, the four words that are the whole difference between this row's
+#: plot and `Analyze ▸ Plot Profile`'s. `Plot.set_plot_object_style` reads them positionally:
+#: primary colour, secondary colour, line width, shape. The fourth is the one
+#: [#587](https://github.com/aseeber/PyFiji/issues/587) was about and the *second* is the one
+#: that is easy to miss — `gray` is what makes `PlotObject.has_filled_marker` true, so
+#: dropping it would draw the same seventeen circles hollow with a black line through them.
+CONNECTED_STYLE = "black, gray, 1, connected"
+
+#: `Color.black` and `Color.blue`, `:109`/`:137`/`:139`. Read out of
+#: `roi_defaults_dialog.AWT_COLORS` rather than spelled, which is that table's own contract:
+#: it is `java.awt.Color`'s thirteen statics and the one home this port gives them.
+#:
+#: **`BLUE` is the one statement that decides this row's bit depth.** `Plot.is_colored`
+#: walks every object for a triple whose channels are not all equal; the only such triple on
+#: this plot is the blue of a line whose x is NaN, so `command-effects.tsv:189`'s
+#: `img.bd=24` is an invisible object's colour and nothing else.
+BLACK = roi_defaults_dialog.AWT_COLORS[roi_defaults_dialog.COLOR_NAMES.index("black")]
+BLUE = roi_defaults_dialog.AWT_COLORS[roi_defaults_dialog.COLOR_NAMES.index("blue")]
+
 #: The mechanism each door waits on. `options.NOT_TRANSCRIBED`'s shape, and `MENU_GAPS` below
 #: is derived from it so the class door and the row door cannot say different sentences.
 #:
-#: ~~**Three keys and one of them is the row's.** `profile` is what a click reaches~~ —
-#: **two keys as of [#508](https://github.com/aseeber/PyFiji/issues/508), and the row's is
-#: now `plot`.** `profile` named `ResultsTable.setDefaultHeadings`, which that ticket built:
-#: both loops now run to the end, every slice's mean is computed and written into a local
-#: table, and what the click meets instead is the plot it was always going to need.
+#: ~~**Three keys and one of them is the row's.**~~ ~~**two keys as of #508, and the row's
+#: is now `plot`**~~ — **one key as of
+#: [#587](https://github.com/aseeber/PyFiji/issues/587), and it is not the row's.** `plot`
+#: named `Plot.setStyle` and the circle drawing behind it; that ticket built both, and the
+#: row runs. What is left is `line`, which a *line* selection reaches at `:265` and neither
+#: committed specimen carries.
 #:
-#: That is the whole of what this row bought and it is worth saying plainly: the mechanism
-#: that left was **one statement** of the loop body and the one behind it is 4,440 lines.
-#: A row can move a long way down its own method and no distance at all towards running.
+#: The three-ticket arc is worth one sentence because each step cost a different thing:
+#: `profile` named **one statement** of the loop body (`ResultsTable.setDefaultHeadings`,
+#: #508); `plot` named a class of **4,440 lines** and wanted about fifty of them, five for
+#: the constructor (#570, #579) and the rest for one shape. A row can move a long way down
+#: its own method and no distance at all towards running, and it can also finish on a
+#: mechanism whose name was right and whose size was never knowable from the name.
 #:
 #: `line` is named because the statements are transcribed down to it and a reader finding a
 #: bare `return None` there would have to guess whether that was a reading or an oversight
-#: (`profile_plot.MIN_WIDTH`'s rule). Only one key is in `MENU_GAPS`:
-#: `tests/test_command_registry.py`'s
+#: (`profile_plot.MIN_WIDTH`'s rule). **`MENU_GAPS` is now empty** and derived, which is
+#: `profiler.py`'s arrangement: `tests/test_command_registry.py`'s
 #: `test_the_patterns_are_disjoint_over_every_live_refusal` requires *exactly one* entry of
-#: `command_survey.MECHANISM_NAMES` to match each live sentence, so a row door naming two
-#: mechanisms is red whichever one `mechanism_named` picks. #324 and #325 both put the second
-#: absence in the module header for the same reason, and the header has this one.
+#: `command_survey.MECHANISM_NAMES` to match each live sentence, and a row door naming a
+#: mechanism the row no longer waits on is the other way that goes wrong.
 NOT_TRANSCRIBED = {
-    "plot": (
-        "ij.gui.Plot, which ZAxisProfiler.java:108 asks setStyle of with the style string "
-        "\"black, gray, 1, connected\" whenever the stack is 60 slices or shorter "
-        "(:106-107, and both committed specimens are -- 17 slices and 16). "
-        "~~4,440 lines, and ij1/profiler.py's MIN_FRAMEWIDTH pair is the whole of the "
-        "class this tree has~~: #570 built the class and the default line plot it draws, "
-        "and what is left is the fourth word of that string. setPlotObjectStyle:1419-1437 "
-        "hands it to toShape, which turns the constructor's curve from LINE into "
-        "CONNECTED_CIRCLES -- and CONNECTED_CIRCLES is what makes hasFilledMarker (:4348) "
-        "and hasMarker (:4341) true, so drawPlotObject:3047 and :3064 reach fillShape:3394 "
-        "and drawShape:3301, which is the pair plot.NOT_TRANSCRIBED['shapes'] names and "
-        "about 230 statements this port has none of. "
-        "~~the DOTTED_LINE PlotObject drawLine:1109-1115 adds~~: "
-        "drawLine:1109-1111 adds a PlotObject.LINE with a step of 0 and drawDottedLine"
-        ":1122-1124 is the DOTTED_LINE door, which this row never calls. That "
-        "line is invisible on every click anyway -- :135-136 sets its x to NaN so that the "
-        "PlotObject count does not change, and :3207 breaks on the NaN -- so its one "
-        "effect is that setColor(Color.blue) at :137 makes isColored() true and the canvas "
-        "24-bit, which is command-effects.tsv:189's img.bd=24. The constructor at :105 and "
-        "the getDrawingFrame at :131 both run now"),
     "line": (
         "ij.gui.Line.getPixels, which ProfilePlot.getStraightLineProfile:187 reads to turn "
         "the line selection getLineStatistics builds at ZAxisProfiler.java:265 into the "
@@ -183,6 +254,48 @@ def _refuse(key: str):
     inside a method body is how the two drift.
     """
     raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+
+
+def _min_max(a) -> tuple[float, float]:
+    """`Tools.getMinMax(float[])`, Tools.java:85-107 — skip leading NaNs, then one pass.
+
+        float min = Float.NaN, max = Float.NaN;
+        int i=0;
+        for (; i<a.length; i++) if (!Float.isNaN(a[i])) break;
+        if (i<a.length) { min = a[i]; max = a[i]; }
+        for (; i<a.length; i++) {
+            float value = a[i];
+            if (value<min) min = value; else if (value>max) max = value;
+        }
+
+    **The second private copy of this static in the tree**, and the first is
+    `fractal_box_counter._min_max`, whose docstring has the account of why the `else if` is
+    correct and why `numpy.nanmin` is not a drop-in. It is copied rather than imported for
+    the reason `roi_defaults_dialog.py:193` gives about the class next door: `ij.util.Tools`
+    gets no module of its own here, so its statics live with their callers — and importing
+    one plugin's private helper into another plugin would make `ij.plugin.FractalBoxCounter`
+    a dependency of `Image ▸ Stacks ▸ Plot Z-axis Profile`, which is a worse sentence than
+    two eight-line copies.
+
+    `:113` and `:118` are the **float** overload, not the `double[]` one at `:59-83`: `x`
+    and `y` are both `float[]` in `getPlot` (`:60`, `:68`), so the running minimum is a
+    `float` and the widening at `:104-105` happens once at the end.
+    """
+    values = np.asarray(a, dtype=np.float32).ravel()
+    minimum = maximum = np.float32("nan")
+    i = 0
+    while i < values.size and np.isnan(values[i]):                # :88-91
+        i += 1
+    if i < values.size:                                           # :92-95
+        minimum = maximum = values[i]
+    while i < values.size:                                        # :96-102
+        value = values[i]
+        if value < minimum:                                       # :98-99
+            minimum = value
+        elif value > maximum:                                     # :100-101
+            maximum = value
+        i += 1
+    return float(minimum), float(maximum)                         # :104-105
 
 
 def _thresholds(imp) -> tuple[float, float]:
@@ -261,8 +374,15 @@ class ZAxisProfiler:
             return None
         self.is_plot_maker = True                            # :46
         plot = self.get_plot()                               # :47
-        # `:48-52` — `plot.setPlotMaker(this)` then `plot.show()`. Unreachable: `get_plot`
-        # raises, so nothing here can hold a `Plot`.
+        if plot is not None:                                 # :48-52
+            # `:49` is `if (isPlotMaker)` over a field `:46` set true four statements
+            # earlier and that nothing between them writes — so the test is constant on
+            # every click, and it is transcribed rather than folded away because the field
+            # is also what `getPlot:180`/`:224` read to decide `showResults`. One flag,
+            # two readers, and only this one is dead.
+            if self.is_plot_maker:                           # :49
+                plot.set_plot_maker(self)                    # :50
+            plot.show()                                      # :51
         return plot
 
     def get_source_image(self):
@@ -271,11 +391,22 @@ class ZAxisProfiler:
 
     # ------------------------------------------------------------------ the plot
     def get_plot(self):
-        """`getPlot()`, `:55-143` — the whole of the row, and it does not finish.
+        """`getPlot()`, `:55-143` — the whole of the row, and ~~it does not finish~~ **it
+        finishes**.
 
-        `:63`/`:65` call the profile, which refuses on slice 1; `:105` is the constructor
-        this port has no class for. Both are named, and the statements between them are
-        `x_axis` and `plot_title` above, which are reachable on their own.
+        `:63`/`:65` call the profile; `:105` is the constructor
+        [#570](https://github.com/aseeber/PyFiji/issues/570) built, `:108`'s `setStyle` is
+        what [#587](https://github.com/aseeber/PyFiji/issues/587) built, and `:141` is the
+        last statement. The one absence a click can still meet on this method is a *line*
+        selection, four methods down at `get_line_statistics`.
+
+        **`useConnectedCircles` is the term this whole tail is written around and it is one
+        comparison.** `x.length<=60` decides the markers at `:107-108` *and* the blue
+        line's x at `:129-134`: a stack of sixty slices or fewer gets filled circles and an
+        unshifted position line, and a stack of sixty-one gets a plain line plot whose
+        position marker is nudged a fraction of a `calFactor` inward at the two ends so the
+        frame cannot hide it. Both committed specimens are on the first side, 17 slices and
+        16, so `:130-133` is the arm this port can state and not show.
         """
         from pyfiji.ij1.plot import Plot
 
@@ -289,23 +420,64 @@ class ZAxisProfiler:
         if y is None:                                        # :66-67
             return None
         # `:68-103`, both callable on their own and both graded — see their docstrings.
-        x, x_axis_label, _cal_factor, _origin = self.x_axis(imp, len(y))
+        x, x_axis_label, cal_factor, origin = self.x_axis(imp, len(y))
         title = plot_title(imp)
-        # `:105` — **the constructor runs** as of
-        # [#570](https://github.com/aseeber/PyFiji/issues/570), so this row is past it and
-        # the plot it would show exists. A reader of `_refuse` below is owed the reason it
-        # is built and then dropped: the next three statements are `:106`'s comparison,
-        # `:107`'s guard and `:108`'s `setStyle`, and the third is the wall.
-        Plot(title, x_axis_label, Y_AXIS_LABEL, x, y)        # :105
-        # `:106-141` — `useConnectedCircles = x.length<=60` and everything it decides.
-        # One raiser for the whole tail, because the row has one mechanism; which
-        # *statement* it stops at is the term `:106` computes, and `NOT_TRANSCRIBED["plot"]`
-        # is written for the arm a click takes. Both of `command-effects.tsv:189`'s
-        # specimens are `true` there — 17 slices and 16 — so the wall is `:108`'s
-        # `setStyle`, and a stack of more than 60 slices would instead reach `:137-138`'s
-        # blue `drawLine` with a different `xx` (`:129`'s guard is the same term).
-        _refuse("plot")
-        return None
+        plot = Plot(title, x_axis_label, Y_AXIS_LABEL, x, y)              # :105
+        use_connected_circles = len(x) <= 60                 # :106
+        if use_connected_circles:                            # :107-108
+            plot.set_style(0, CONNECTED_STYLE)
+        plot.set_color(BLACK)                                # :109
+        y_min = profile_plot.get_fixed_min()                 # :110
+        y_max = profile_plot.get_fixed_max()                 # :111
+        if not (y_min == 0.0 and y_max == 0.0):              # :112-117
+            # The *Fixed y-axis scale* pair of `Edit ▸ Options ▸ Plots...`. Both committed
+            # specimens leave it at 0,0 — `command-effects.tsv:137` writes `minimum=0`
+            # and `maximum=0` — so this arm is the one a click takes only after somebody
+            # has typed a range into that dialog.
+            x_min, x_max = _min_max(x)                       # :113-114
+            plot.set_limits(x_min, x_max, y_min, y_max)      # :115
+        else:                                                # :118-120
+            y_min, y_max = _min_max(y)                       # :118-119
+        # `:121-127` — the current position, read off whichever axis is being profiled.
+        pos = imp.current_slice                              # :121
+        if hyperstack:                                       # :122-127
+            pos = imp.position[2] if self.time_profile else imp.position[1]
+        xx = (pos - 1 - origin) * cal_factor                 # :128
+        if not use_connected_circles:                        # :129-134
+            # ij1's own comment: *"For a line plot, the frame starts and ends at the first
+            # and last point"*, so a position marker at either end would sit under the
+            # frame line; `:131` and `:133` shift it inward by the smaller of 0.4 and
+            # `x.length*0.7` over the drawing frame's width, in `calFactor` units.
+            #
+            # **And `:135` throws the answer away on every click.** `firstTime` is true for
+            # every instance `Executer` builds, so these three statements are reached, run,
+            # and overwritten by the NaN two lines below — they matter only on the
+            # `PlotMaker` path, where `PlotWindow`'s live thread calls `getPlot()` a second
+            # time on the same object. Built rather than refused for exactly that reason:
+            # the arm is dead by the *code* and not by anything about this tree, and
+            # [#580](https://github.com/aseeber/PyFiji/issues/580) is the ticket that paid
+            # for a refusal whose reason was the second kind.
+            frame_width = plot.get_drawing_frame()[2]        # :131, :133
+            shift = cal_factor * min(0.4, len(x) * 0.7 / float(frame_width))
+            if pos == 1:                                     # :130-131
+                xx += shift
+            elif pos == len(x):                              # :132-133
+                xx -= shift
+        if self.first_time:                                  # :135-136
+            # ij1's own comment: *"don't draw the line for the first time, create an
+            # (invisible) PlotObject (otherwise, the number of PlotObjects would change,
+            # breaking the Plot.COPY_EXTRA_OBJECTS)"*. So the one statement that makes this
+            # row's plot 24-bit is a line nobody can see: `drawPlotObject:3206` returns on
+            # the NaN, and what survives is `setColor(Color.blue)` putting an unequal triple
+            # where `Plot.is_colored:1898-1912` walks.
+            xx = float("nan")
+        plot.set_color(BLUE)                                 # :137
+        plot.draw_line(xx, y_min - 10 * (y_max - y_min),     # :138
+                       xx, y_max + 10 * (y_max - y_min))
+        plot.set_color(BLACK)                                # :139
+        plot.set_line_width(1)                               # :140
+        self.first_time = False                              # :141
+        return plot                                          # :142
 
     def x_axis(self, imp, length: int) -> tuple[list[float], str, float, float]:
         """`getPlot:68-96` — the x values, their label, and the two numbers behind both.
@@ -591,9 +763,24 @@ def _roi_mask(imp):
     return plugin_filter_runner.mask_of(imp)
 
 
-#: The row, and the mechanism it waits on. One label, so no `BUILT_LABELS` — and no
-#: `MENU_ROWS`/`MENU_COMMAND` either, because the click does not finish: a module that
-#: registered this class as a command would have `command_survey.classify_row` answer
-#: **runs** for a row that raises on slice 1, which is the one answer this port must never
-#: give. `profiler.py` is the shape, `executer.py:1542-1544` is the walk that reads it.
-MENU_GAPS = {"Plot Z-axis Profile": NOT_TRANSCRIBED["plot"]}   # IJ_Props.txt, stacks14
+#: The row. ~~and the mechanism it waits on. One label, so no `BUILT_LABELS` — and no
+#: `MENU_ROWS`/`MENU_COMMAND` either, because the click does not finish~~ — one of each as
+#: of [#587](https://github.com/aseeber/PyFiji/issues/587), and **no `MENU_GAPS` at all**,
+#: which is `stack_plotter.py`'s arrangement from one landing earlier rather than
+#: `profiler.py:476-479`'s empty derivation: that module keeps a comprehension because it
+#: has four labels and three of them are still gaps, and a single-label module whose one
+#: label runs has nothing to derive from.
+#:
+#: There is still no `BUILT_LABELS`: that set is `tests/test_command_registry.py`'s rule for
+#: a *multi-label* module and this one has a single row.
+#:
+#: #141's rule is what moved — *a label in `MENU_ROWS` with a reachable `NotTranscribed` is
+#: a row whose measured arm runs* — and this row has one: `get_line_statistics` raises for a
+#: line, polyline or freehand selection, which `:231`'s `roi.isLine()` is the test for and
+#: which neither committed specimen carries.
+MENU_ROWS = {
+    # IJ_Props.txt:168, stacks14
+    "Plot Z-axis Profile": "",
+}
+
+MENU_COMMAND = ZAxisProfiler

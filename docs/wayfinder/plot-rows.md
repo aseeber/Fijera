@@ -185,7 +185,7 @@ four for a macro's, because `:249-253` gates `Live` on the plot having a `PlotMa
 | --- | --- | --- |
 | `Analyze ▸ Plot Profile` | `ij.gui.ProfilePlot` | **runs** |
 | `Image ▸ Stacks ▸ Tools  ▸ Plot XY Profile` | `ij.gui.ProfilePlot` | ~~still refuses, **on `ij.gui.Plot`**~~ **runs** (#579) |
-| `Image ▸ Stacks ▸ Plot Z-axis Profile` | `ij.gui.Plot` | still refuses, on `ij.gui.Plot` |
+| `Image ▸ Stacks ▸ Plot Z-axis Profile` | `ij.gui.Plot` | ~~still refuses, on `ij.gui.Plot`~~ **runs** ([#587](https://github.com/aseeber/PyFiji/issues/587)) |
 
 `Plot XY Profile`'s refusal used to be *"the constructor inside the loop at `:57`"* — the
 clause that made the sentence this row's own rather than a copy of `Plot Profile`'s. That
@@ -215,8 +215,24 @@ What is actually left is **`setStyle`'s fourth word**. `:108` is
 hands `connected` to `toShape`, and the constructor's curve becomes `CONNECTED_CIRCLES`.
 That makes `hasFilledMarker` (`:4348`) and `hasMarker` (`:4341`) true, so
 `drawPlotObject:3047` and `:3064` reach `fillShape:3394` and `drawShape:3301` — §6's
-`NOT_TRANSCRIBED["shapes"]`, about 230 statements. So of the two rows this section lists,
-the one #579's body called *"probably the cheapest landing row"* is the expensive one.
+`NOT_TRANSCRIBED["shapes"]`, about 230 statements. ~~So of the two rows this section lists,
+the one #579's body called *"probably the cheapest landing row"* is the expensive one.~~
+
+**And that last sentence is the third wrong price this one class has drawn out of three
+tickets, which is the finding [#587](https://github.com/aseeber/PyFiji/issues/587) is
+really about.** `drawShape` and `fillShape` are about 230 statements *in total*; the arms a
+`CONNECTED_CIRCLES` marker of size 5 reaches are `drawShape`'s `default:` label — four
+`drawLine` calls, because `sc(5) < 5.01` selects ij1's own *"5x5 oval approximated by 5x5
+square without corners"* — and `fillShape`'s `CIRCLE: case CONNECTED_CIRCLES:` label, which
+at `r = sc(size/2)-1 = 1` is a 3x3 block of `drawDot`. About **fifteen** statements. The
+other seven shapes are still named.
+
+So the three estimates this class has attracted are: #570 priced the whole class at 4,440
+lines, #579 priced `Plot XY Profile` at `getSize` and found four statements, and #579 priced
+this row at 230 and found fifteen. The queue entry's *name* was right all three times. What
+a `MECHANISM_NAMES` row cannot carry is **how much**, and a reader who reaches for the
+nearest number in the sentence — a class's line count, a method's statement count — gets an
+upper bound with no relation to the answer.
 
 ### `ij.gui.ProfilePlot` retires, and it is the first entry to leave with a row still refusing
 
@@ -249,3 +265,65 @@ Five numeric helpers exist because Java's arithmetic is total where Python's rai
 saturates), `_jceil`/`_jfloor` (which return doubles), and `_java_round_nan`. Every one of
 them is reached by the `flat` series, whose y range is exactly zero — which is not a
 degenerate case ij1 skips but the case `:2667`'s `step==0 ? yMin : i*step` is written for.
+
+## 9. The RGB canvas was wrong for two tickets and no committed cell could see it
+
+Added by [#587](https://github.com/aseeber/PyFiji/issues/587), which drew the first plot
+this port has ever rendered on a `ColorProcessor`.
+
+`getBlankProcessor:2000-2003` clears the canvas with
+
+    if (ip instanceof ColorProcessor)
+        Arrays.fill((int[])(ip.getPixels()), 0xffffff);
+    else
+        Arrays.fill((byte[])(ip.getPixels()), invertedLut ? (byte)0 : (byte)0xff);
+
+**The RGB arm writes the literal, with no alpha byte.** It does not go through
+`setColor(Color.white)`, which would be `Color.white.getRGB()` = `0xffffffff` — and that is
+exactly what every *drawn* pixel carries, because `ColorProcessor.setColor:113-116` is
+`fgColor = color.getRGB()`. So a plot's background is `0x00ffffff` and its frame is
+`0xff000000`, in the same array, and the two differ in a byte no human eye and no colour
+comparison would show.
+
+`ij1/plot.py` had written `0xFF000000 | 0xFFFFFF` since #570 and nothing could catch it:
+`isColored()` is false for every plot `Analyze ▸ Plot Profile` and `Plot XY Profile` draw,
+so the arm had never written a pixel any committed cell could read. The first row to set a
+colour — `Plot Z-axis Profile`, whose `setColor(Color.blue)` at `ZAxisProfiler.java:137`
+colours a line that is never drawn — made 270,722 pixels of `command-effects.tsv:189`
+disagree in their top byte and in nothing else.
+
+Two things make it findable at all. `command_effects.js:685-694`'s `bytesOf` sends an
+`int[]` through `ByteBuffer.asIntBuffer()`, so the digest covers **all four** bytes of every
+pixel; and `tools/z_axis_profiler_reference.js`'s `cell` group hands back ij1's own array
+for the same specimen, so the first diff was a count of differing pixels and their two
+values rather than a digest that said *different* and stopped.
+
+The general shape is #577's rule read from the pixel side: a divergence in an arm no
+committed cell reaches is not a latent defect, it is an **unmeasured** one, and it goes live
+on the commit that first reaches the arm — with no warning, because every instrument that
+could have spoken was green.
+
+## 10. `Plot Z-axis Profile`'s cell, and what one invisible line decides
+
+`command-effects.tsv:189` is a 696x405 **24-bit** plot where `:357`'s is 8-bit, and the
+whole difference is `Plot.isColored():1898-1912` finding one object whose three channels are
+not equal. That object is `:138`'s blue line, whose x `:135-136` sets to `NaN` so that
+`drawPlotObject:3206` returns before drawing it. ij1's own comment is the reason it exists:
+
+    if (firstTime)               //don't draw the line for the first time, create an
+        xx = Double.NaN;         //(invisible) PlotObject (otherwise, the number of
+                                 //PlotObjects would change, breaking Plot.COPY_EXTRA_OBJECTS)
+
+So the row's pixel *type* is decided by a line nobody sees, and the row's pixel *content* is
+decided by one word of a style string. `tests/test_z_axis_profiler.py` drives both as
+controls: colouring that line black makes the same data draw on a `ByteProcessor`.
+
+**And `:129-134` is dead on every click for the same reason.** For a stack of more than
+sixty slices ij1 nudges the position marker inward by
+`calFactor*Math.min(0.4, x.length*0.7/getDrawingFrame().width)` so the frame line cannot
+hide it — three statements, computed, and then overwritten by the NaN two lines below,
+because `firstTime` is true for every instance `Executer` builds. It matters only on the
+`PlotMaker` path, where `PlotWindow`'s live thread calls `getPlot()` a second time on the
+same object. It is **built** rather than refused: everything it needs exists, and #580 is
+the ticket that paid for a refusal whose reason was a fact about the tree rather than about
+the code.

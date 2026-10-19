@@ -1565,7 +1565,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # built still stands, because the other forty-five mentions have not changed meaning.
     # **Read both pins as *modules that mention the class*, never as *modules that use
     # it*** — and note that for the first time a few of them do both.
-    assert interpreter_hits == 53
+    # **53 -> 54 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, and the module
+    # that joins is `ij1/z_axis_profiler.py` -- a file that neither refuses at the class,
+    # drives one, quotes a predicate naming one, nor is one. Its docstring names
+    # `Interpreter.batchMode` because that is the flag under which **the reference was
+    # taken**: `Plot.show:1641` tests it and takes `setTempCurrentImage` instead of
+    # `new PlotWindow`, which is what keeps that `jjs` round out of both Fiji locks.
+    #
+    # That is a **sixth** kind of mention and the first that is about the *instrument*
+    # rather than about the port. So the instruction two lines up keeps its shape and gains
+    # its sharpest case: a word search counts sentences, and a repo that writes down how it
+    # measured a row will accumulate mentions that are about the measuring.
+    assert interpreter_hits == 54
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1871,7 +1882,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # recorder in a *correction* -- to say which caller of an absent method is not a
     # recorded script -- which is the seventh cause this file records and the first where
     # the word arrives because a claim about **callers** had to exclude one.
-    assert (before, before_interp) == (64, 48)
+    # **(64, 48) -> (64, 49) with [#587](https://github.com/aseeber/PyFiji/issues/587)**,
+    # the interpreter half alone a **second** time, and the gap narrows from 16 to 15. The
+    # module is `ij1/z_axis_profiler.py` and the cause is new: it spells
+    # `Interpreter.batchMode` to record the flag **the reference was taken under**, because
+    # `Plot.show:1641` tests it and takes `setTempCurrentImage` instead of `new PlotWindow`.
+    #
+    # So the honest statement two entries up gets weaker again by one step: it is *modules
+    # that spell a word*, and a module can spell `Interpreter` because of how its row was
+    # **measured**. Neither half of this pin has ever counted a use; this is the first
+    # mention that is not even about the port.
+    assert (before, before_interp) == (64, 49)
     assert recorder_hits > interpreter_hits
 
 

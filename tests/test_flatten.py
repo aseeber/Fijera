@@ -601,7 +601,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # and the second was not in its scope. Same name, same queue position, and nothing in
     # either number separates a name whose rows want different work from one whose rows
     # want identical work.
-    assert len(live) == 41, (
+    #
+    # **41 -> 40 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, one label out
+    # and the name retired with it: a one-and-one, and the second label of the pair the
+    # entry above is about. The work behind it was about **fifteen** statements, not the
+    # ~230 that entry implied — which is the size of `drawShape` and `fillShape` together,
+    # where a `CONNECTED_CIRCLES` marker of size 5 reaches four `drawLine` calls and a 3x3
+    # block of `drawDot`. So the pair the entry above set up to show that the numerator
+    # cannot separate two labels' work turns out to separate them by **two orders of
+    # magnitude**, and the entry's own estimate of the second was wrong by one of them.
+    assert len(live) == 40, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -613,8 +622,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "46 after #578's one of nine, 45 after #580's one-and-one, "
         "44 after #581's one-and-one, "
         "43 after #579's one of two with the name kept, "
-        "and 41 after #586's two of five with the name kept")
-    assert len(cs.MECHANISM_NAMES) == 23, (
+        "and 41 after #586's two of five with the name kept, "
+        "and 40 after #587's one-and-one, which took the kept name's last label")
+    assert len(cs.MECHANISM_NAMES) == 22, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -637,7 +647,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "#562's shape a third time, and the first on which the retired entry's CLASS is "
         "still half absent), and 24 after #580 (one retired, none declared, its ONE label "
         "freed -- the shortest-lived entry this vocabulary has had, coined at #501 for "
-        "the one label that ticket did not free and gone at the next)")
+        "the one label that ticket did not free and gone at the next), "
+        "23 after #581 (one retired, none declared, its one label freed), "
+        "and 22 after #587 (one retired, none declared, its one label freed -- "
+        "ij.gui.Plot, which held three labels over three tickets and paid them at "
+        "1,565 lines, four statements and about fifteen)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

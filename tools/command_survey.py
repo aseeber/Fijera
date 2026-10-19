@@ -1466,15 +1466,45 @@ MECHANISM_NAMES = (
     # `Measure`, and `empty_cells.py:1094` had said so for four tickets while this entry
     # held the row. A mechanism can be right about why a row refuses and wrong about which
     # statement it refuses at, and only driving it tells the two apart.
+    # ~~`ij.gui.Plot`~~ IS RETIRED BY
+    # [#587](https://github.com/aseeber/PyFiji/issues/587), WHICH BUILT WHAT ITS LAST LABEL
+    # WAITED ON.
+    #
+    # **No ordinal here, and that is deliberate.** The entry three up calls
+    # `ResultsTable.setDefaultHeadings` *the third name lost by landing* and the one below
+    # calls `ImageStatistics.getCentroid` *the fourth*; the series was never derived from
+    # anything and stopped being maintained there. At least `ij.gui.ProfilePlot` (#570),
+    # `ij.gui.ImageWindow's replacing constructor` (#580) and `TiffDecoder.getTiffInfo`
+    # (#581) have left the same way since, and several entries above were retired for
+    # *naming nothing* or by renaming, which is a different exit. Nothing in this tree
+    # partitions them, so a running total written here would be a hand count that goes
+    # stale on the next landing and has no instrument to catch it. The two older ordinals
+    # are left where they are, as readings that were true when written.
+    #
+    #     ("ij.gui.Plot", r"ij\.gui\.Plot, which")
+    #
     # **The pattern is not the bare class name, for the reason two hundred lines up.**
-    # `ij.gui.Plot` is named in eight modules and in one *other* live sentence —
+    # `ij.gui.Plot` is named in eight modules and in one *other* live sentence --
     # `Curve Fitting...`, which is filed on `a non-image top-level window` and mentions the
     # plot in passing as what `Fitter`'s own window would contain. A bare `ij\.gui\.Plot`
     # matches both and `test_the_patterns_are_disjoint_over_every_live_refusal` is red
     # whichever one `mechanism_named` picks. `, which` is a phrase this entry's sentence
     # already used before the tightening, which is what made it safe to make, and it is the
     # same key `z_axis_profiler_survey._GATES` reads the gate reason off.
-    ("ij.gui.Plot", r"ij\.gui\.Plot, which"),
+    #
+    # **THE ENTRY HELD THREE LABELS AND LOST THEM ONE AT A TIME TO THREE DIFFERENT SIZES OF
+    # PAYMENT, AND ITS NAME WAS RIGHT EVERY TIME.** `Plot Profile` left at #570 for the
+    # constructor and the axes (1,565 lines); `Plot XY Profile` left at #579 for
+    # `getSize`, which is **four statements**; `Plot Z-axis Profile` left here for
+    # `setStyle` and one shape's drawing, about fifty. Three labels, one class, and the
+    # three prices differ by two orders of magnitude -- #579's entry said a `MECHANISM_NAMES`
+    # row records *which* class a label waits on and has no field for *how much*, and this
+    # is that read along the other axis: the same entry, unchanged, was a correct answer to
+    # three questions whose answers had nothing in common.
+    #
+    # `Curve Fitting...`'s mention of the class is now a mention of something PyFiji
+    # transcribes, which is why the tightening above outlives the entry: that sentence is
+    # still live, still names the plot, and must still match `a non-image top-level window`.
     # ~~`ImageStatistics.getCentroid`~~ IS RETIRED BY
     # [#518](https://github.com/aseeber/PyFiji/issues/518), WHICH BUILT IT, AND IT IS THE
     # **FOURTH** NAME THIS TABLE HAS LOST BY LANDING RATHER THAN BY RENAMING -- after

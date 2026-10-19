@@ -803,8 +803,13 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     assert set(by_name["ij.macro.Interpreter"]) == {
         "Macro... ", "Virtual Stack...", "Display LUTs", "Search...", "Measure Stack..."}
     assert "Interactive Interpreter..." in by_name["a non-image top-level window"]
-    assert len({n for n, _ in cs.MECHANISM_NAMES}) == 23, (
+    names = {n for n, _ in cs.MECHANISM_NAMES}
+    assert "ij.macro.Interpreter" in names, (
         "the name keeps its entry because five labels are still behind it")
+    # 23 when #586 landed; 22 since #587 retired `ij.gui.Plot`, a landing in another
+    # module that this count could not see coming -- which is why the membership above
+    # carries this test's claim and the total only records where the vocabulary stands.
+    assert len(names) == 22
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_not_the_class():

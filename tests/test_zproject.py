@@ -1351,8 +1351,23 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     # right, the first refusal has been paid, and the row is back on the 4,440-line class it
     # was originally picked for. The rule survives both ways round, which is more than it had
     # when this comment was written.
-    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Plot"):
-        executer.Executer("Plot Z-axis Profile").run()
+    #
+    # ~~`with pytest.raises(NotTranscribed, match=r"ij\.gui\.Plot")`~~ — **it runs**, as of
+    # [#587](https://github.com/aseeber/PyFiji/issues/587), so what is asserted is that it is
+    # not in the mechanism queue either. The row this file picked as its *furthest* specimen
+    # in #39's submenu is the one that has now been paid three times over, and the whole
+    # arc is the test's own rule read at full length: a distance to a class is not a
+    # distance, and a distance to the first refusing statement is one measurement per
+    # ticket rather than a prediction.
+    #
+    # Two rows of this submenu are left in the queue and they are two different mechanisms —
+    # `Measure Stack...` on `IJ.setAutoThreshold` and `Orthogonal Views` on the listener
+    # registry asserted above. Five when #409 wrote the paragraph, two now.
+    outcome, _detail = executer.COMMANDS["Plot Z-axis Profile"]
+    assert outcome.__name__ not in ("NotBuilt", "NeedsMechanism")
+    queued = sorted(label for label in menus.props_commands("Stacks")
+                    if executer.COMMANDS[label][0] is executer.NeedsMechanism)
+    assert queued == ["Measure Stack...", "Orthogonal Views"], queued
 
 
 def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():
