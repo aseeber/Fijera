@@ -72,6 +72,8 @@ looking (`:391`). None of that survives a "just use the polynomial" simplificati
 """
 from __future__ import annotations
 
+import time
+
 import numpy as np
 
 # CurveFitter.java:51-56. Named through `EXP_RECOVERY` because that is the top of
@@ -131,6 +133,128 @@ FIT_LIST = (
     "Gaussian (no offset)", "Exponential Recovery (no offset)",
     "Chapman-Richards", "Error Function",                         # :78
 )
+
+#: `CurveFitter.sortedTypes`, `:59-68` — ij1's own comment is *"Nicer sequence of the
+#: built-in function types"*, and it is a **permutation of all twenty-five** rather than a
+#: subset: every index 0..24 appears exactly once, which `tests/test_fitter.py` §2 derives
+#: from the pinned file rather than trusting this tuple.
+#:
+#: It exists here for one reader, `Fitter.java:47-48`'s `Choice` loop, which walks
+#: `fitList[sortedTypes[i]]` and so offers the polynomials together, the two power fits
+#: together and the two Rodbards together where `FIT_LIST`'s own order interleaves them.
+#: `ij1/fitter.py`'s header drew exactly this line in #329 and drew it the other way —
+#: *"a `Choice`'s item order is a fact about the widget this module does not build"* — and
+#: [#588](https://github.com/aseeber/PyFiji/issues/588) is the ticket that builds the widget,
+#: so the constant moves here with its reader rather than being retyped beside it.
+SORTED_TYPES = (
+    0, 1, 2, 3,                                                   # :59, STRAIGHT_LINE..POLY4
+    17, 18, 19, 20,                                               # :60, POLY5..POLY8
+    5, 16,                                                        # :61, POWER, POWER_REGRESSION
+    4, 15, 11,                                    # :62, EXPONENTIAL, EXP_REGRESSION, EXP_WITH_OFFSET
+    13, 22,                                       # :63, EXP_RECOVERY, EXP_RECOVERY_NOOFFSET
+    6, 9,                                                         # :64, LOG, LOG2
+    12, 21, 24,                                   # :65, GAUSSIAN, GAUSSIAN_NOOFFSET, ERF
+    7, 10, 14,                                    # :66, RODBARD, RODBARD2, INV_RODBARD
+    8, 23,                                                        # :67, GAMMA_VARIATE, CHAPMAN
+)
+
+#: `CurveFitter.fList`, `:82-97` — the **equations**, one per fit type, in `fitType` order.
+#: `getFormula()` indexes this and `getResultString()`'s first line prints it, so a fit's
+#: formula is a lookup and not a derivation. `RODBARD2`'s entry is the one that carries two
+#: equations in one string, ij1's own bracketed note about which way round it solves.
+F_LIST = (
+    "y = a+bx", "y = a+bx+cx^2",                                  # :83
+    "y = a+bx+cx^2+dx^3", "y = a+bx+cx^2+dx^3+ex^4",              # :84
+    "y = a*exp(bx)", "y = a*x^b", "y = a*ln(bx)",                 # :85
+    "y = d+(a-d)/(1+(x/c)^b)", "y = b*(x-a)^c*exp(-(x-a)/d)",     # :86
+    "y = a+b*ln(x-c)", "x = d+(a-d)/(1+(y/c)^b) [y = c*((x-a)/(d-x))^(1/b)]",   # :87
+    "y = a*exp(-bx) + c", "y = a + (b-a)*exp(-(x-c)*(x-c)/(2*d*d))",            # :88
+    "y = a*(1-exp(-b*x)) + c", "y = c*((x-a)/(d-x))^(1/b)",       # :89
+    "y = a*exp(bx)", "y = a*x^b",                                 # :90
+    "y = a+bx+cx^2+dx^3+ex^4+fx^5", "y = a+bx+cx^2+dx^3+ex^4+fx^5+gx^6",        # :91
+    "y = a+bx+cx^2+dx^3+ex^4+fx^5+gx^6+hx^7",                     # :92
+    "y = a+bx+cx^2+dx^3+ex^4+fx^5+gx^6+hx^7+ix^8",                # :92
+    "y = a*exp(-(x-b)*(x-b)/(2*c*c))",                            # :93
+    "y = a*(1-exp(-b*x))",                                        # :94
+    "y = a*(1-exp(-b*x))^c",                                      # :95
+    "y = a+b*erf((x-c)/d)",                                       # :96
+)
+
+#: `CurveFitter.fMacro`, `:100-115` — the same twenty-five functions written as **macro
+#: language**, which `getMacroCode()` answers and `getResultString()`'s second line prints.
+#: Two entries of this table and of `F_LIST` disagree about more than syntax: ij1's own
+#: javadoc at `:767-771` warns that the macro code *"is not neccessarily the equation acutally
+#: used for the fit"* for the linear-regression types and `RODBARD2`, whose `F_LIST` entry is
+#: solved for `x` and whose macro code is solved for `y`.
+F_MACRO = (
+    "y = a+x*b", "y = a+x*(b+x*c)",                               # :101
+    "y = a+x*(b+x*(c+x*d))", "y = a+x*(b+x*(c+x*(d+x*e)))",       # :102
+    "y = a*Math.exp(b*x)", "y = a*Math.pow(x,b)", "y = a*Math.log(b*x)",        # :103
+    "y = d+(a-d)/(1+Math.pow(x/c,b))", "y = b*Math.pow(x-a,c)*Math.exp(-(x-a)/d)",   # :104
+    "y = a+b*Math.log(x-c)", "y = c*Math.pow((x-a)/(d-x),1/b)",   # :105
+    "y = a*Math.exp(-b*x)+c", "y = a+(b-a)*Math.exp(-(x-c)*(x-c)/(2*d*d))",     # :106
+    "y = a*(1-Math.exp(-b*x))+c", "y = c*Math.pow((x-a)/(d-x),1/b)",            # :107
+    "y = a*Math.exp(b*x)", "y = a*Math.pow(x,b)",                 # :108
+    "y = a+x*(b+x*(c+x*(d+x*(e+x*f))))",                          # :109
+    "y = a+x*(b+x*(c+x*(d+x*(e+x*(f+x*g)))))",                    # :109
+    "y = a+x*(b+x*(c+x*(d+x*(e+x*(f+x*(g+x*h))))))",              # :110
+    "y = a+x*(b+x*(c+x*(d+x*(e+x*(f+x*(g+x*(h+x*i)))))))",        # :110
+    "y = a*Math.exp(-(x-b)*(x-b)/(2*c*c))",                       # :111
+    "y = a*(1-Math.exp(-b*x))",                                   # :112
+    "y = a*Math.pow(1-Math.exp(-b*x),c)",                         # :113
+    "y = a+b*Math.erf((x-c)/d)",                                  # :114
+)
+
+#: `Minimizer.SUCCESS`, `Minimizer.java:72` — and the only status code this class can report,
+#: because `getStatus:641-643` answers it unconditionally for a fit that took the regression
+#: arm and `minimizerStatus` is never written on that path.
+MINIMIZER_SUCCESS = 0
+
+#: `Minimizer.STATUS_STRING`, `Minimizer.java:86-91`. All six, because `getStatusString:650`
+#: indexes the array with whatever `getStatus()` answers and a table missing five of its rows
+#: would turn a later minimizer's result into an `IndexError` rather than into a sentence.
+#: Only index 0 is reachable from here; `tests/test_fitter.py` §3 says so against this tuple.
+MINIMIZER_STATUS_STRING = (
+    "Success",                                                    # :86
+    "Initialization failure; no result",                          # :87
+    "Aborted",                                                    # :88
+    "Re-initialization failure (inaccurate result?)",             # :89
+    "Max. no. of iterations reached (inaccurate result?)",        # :90
+    "Max. no. of restarts reached (inaccurate result?)",          # :91
+)
+
+
+#: What `CurveFitter.get_plot` raises on, declared at module level rather than inside the
+#: method so that `ij1/fitter.py` can cite the same object from the other end of the call:
+#: `Fitter.plot:139-142` is two statements and neither of them is this absence, which is why
+#: that method is a transcription and this is the sentence it reaches.
+GET_PLOT_ABSENT = (
+    "ij.measure.CurveFitter.getPlot (CurveFitter.java:1395-1460), whose four missing calls "
+    "are ij.gui.Plot.setFrameSize (:1404, :1441), Plot.setLabel (:1439, :1444) and "
+    "Plot.addLabel (:1405-1406, :1457) -- the last of which builds a PlotObject.LABEL, the "
+    "object type plot.NOT_TRANSCRIBED['shapes'] still names at :3078-3248. The rest of the "
+    "method is in the tree: the five-argument constructor, setLimits, setColor with two "
+    "colours and addPoints with CIRCLE")
+
+
+def get_fit_code(fit_name: str) -> int:
+    """`CurveFitter.getFitCode(String)`, `:794-803` — a name back to its `fitType`, or `-1`.
+
+    ij1 memoises the inverse of `fitList` into a `Hashtable` on first use (`:795-800`); a
+    `tuple.index` over twenty-five strings is the same answer without the static, and the
+    static is one this port cannot observe — `namesTable` has no reader but this method.
+
+    **`-1` is not an error here, it is `Fitter`'s `*User-defined*` arm.**
+    `Fitter.java:248` is `CurveFitter.getFitCode(fit.getSelectedItem())` over a `Choice` whose
+    last item is a literal that is in no fit list, and `-1` is `Fitter.USER_DEFINED` (`:39`) —
+    so the one caller in the tree depends on the miss, which is why this returns rather than
+    raising. `FIT_LIST` has no duplicate entries, so the first index is the only one.
+    """
+    try:
+        return FIT_LIST.index(fit_name)                           # :801-802
+    except ValueError:
+        return -1                                                 # :802
+
 
 #: `Double.MIN_VALUE` — Java's *smallest positive subnormal*, not Python's `sys.float_info.min`
 #: (which is the smallest positive **normal**). `RODBARD2`'s singularity guard is
@@ -340,18 +464,42 @@ class CurveFitter:
         self.has_slope_param = False                     # :148
         self.final_params = None                         # :149
         self.linear_regression_used = False              # :150
+        #: `:139`, `private long time` — the elapsed milliseconds `getResultString:665`
+        #: prints. **ij1 measures it from `:213`, above the branch**, so a straight-line fit
+        #: times the regression and a minimized one times the simplex *plus* the initial
+        #: parameter estimate (`:231` re-reads the clock inside the else-arm, so the else-arm
+        #: excludes it and this arm does not). Zero until `do_fit` runs.
+        self.time = 0                                    # :139
+        #: `:153`, and ij1's initialiser is **not** `SUCCESS` — a `CurveFitter` that was never
+        #: fitted reports `INITIALIZATION_FAILURE` if anything asks the minimizer. `get_status`
+        #: below never reads this field on the one path this class has, because
+        #: `linearRegressionUsed` short-circuits it; it is declared so that the field a reader
+        #: looks for is where ij1 put it and carries ij1's value.
+        self.minimizer_status = 1                        # :153, Minimizer.INITIALIZATION_FAILURE
+        #: `:154`, `private String errorString` — set by `makeInitialParamsAndVariations`
+        #: (`:979`, `:1027-1033`) and `prepareModifiedFitType` (`:1295`, `:1302`), which are
+        #: both inside the minimizer arm `do_fit` refuses. So it is `None` for every fit this
+        #: class can perform, and `get_status_string` takes its other branch every time.
+        self.error_string = None                         # :154
         #: `:151` — set only by `prepareModifiedFitType` for a power-law fit through the
         #: origin, which is a `POWER_REGRESSION` path this class does not reach. Declared
         #: because `doRegression:916` reads it and a reader finding it absent could not tell
         #: whether the branch was dropped or is unreachable.
         self.restrict_power = False
 
-    def do_fit(self, fit_type: int) -> None:
+    def do_fit(self, fit_type: int, show_settings: bool = False) -> None:
         """`doFit(int)`, `:190-192` into `doFit(int, boolean)`, `:200-262`.
 
-        `doFit(fitType)` is `doFit(fitType, false)` and nothing else, so the `showSettings`
-        dialog at `:224` is not a branch this door can reach — which is why there is no
-        two-argument overload here and no absence to name for the dialog.
+        `doFit(fitType)` is `doFit(fitType, false)` and nothing else, so the default is ij1's
+        one-argument overload rather than a convenience.
+
+        **`show_settings` is accepted and cannot be read on this path**, which is a
+        transcription and not a shortfall: `:224`'s `if (showSettings) settingsDialog()` is
+        inside the *else* of `:214`'s `this.fitType == STRAIGHT_LINE`, so ij1 ignores the flag
+        for a straight-line fit too. [#588](https://github.com/aseeber/PyFiji/issues/588)
+        added the parameter because `Fitter.java:102` is `cf.doFit(fitType,
+        settings.getState())` and a port whose only door was the one-argument form would have
+        had to drop the *Show settings* checkbox or lie about where its value went.
 
         The statements, in ij1's order:
 
@@ -406,9 +554,17 @@ class CurveFitter:
         # the incoming slope — and it is transcribed as the literal because the comment is
         # about the *other* callers of `doRegression`, which arrive from the minimizer with a
         # slope that is being searched for.
+        start_time = time.time()                              # :213
         self.final_params = np.zeros(3, dtype=np.float64)     # :215
         self._do_regression(self.final_params)                # :216
         self.linear_regression_used = True                    # :217
+        # `:261`. `System.currentTimeMillis()` is a whole number of milliseconds and
+        # `time.time()` is a float of seconds, so the subtraction is done in seconds and
+        # truncated the way Java's already is — a straight-line fit over six points is 0 ms on
+        # both, which is what `get_result_string`'s *"Time: 0 ms"* line reports and what makes
+        # that line reproducible at all. `time.time()` rather than `perf_counter` because ij1
+        # reads a wall clock and a wall clock is what can go backwards across an NTP step.
+        self.time = int((time.time() - start_time) * 1000)    # :261
 
     def get_num_params(self) -> int:
         """`getNumParams()`, `:387-392` — `getNumParams(fitType)` for a non-custom fit.
@@ -464,6 +620,285 @@ class CurveFitter:
     def get_sum_y2(self) -> float:
         """`getSumY2()`. See `get_sum_y`."""
         return self.sum_y2
+
+    # ------------------------------------------------- what the fit reports, :560-803
+    #
+    # Every method below is reached from `getResultString:656-677`, which is the one thing
+    # `Fitter.doFit:119` does with a finished fit that is not a plot. They arrived with
+    # [#588](https://github.com/aseeber/PyFiji/issues/588) and the module's old header rule
+    # still holds over them: *a method transcribed with no caller and no reference row is
+    # arithmetic nothing grades*. These have a caller now.
+
+    def get_x_points(self):
+        """`getXPoints()`, `:731-733` — `xData`, which is the array **after** the NaN filter.
+
+        ij1 hands back the field by reference and a caller could write through it; this hands
+        back the same array object for the same reason `__init__` copies the caller's — the
+        aliasing ij1 has is between the fitter and its *caller*, not between two fitters.
+        """
+        return self.x_data
+
+    def get_y_points(self):
+        """`getYPoints()`, `:736-738`. See `get_x_points`."""
+        return self.y_data
+
+    def get_fit(self) -> int:
+        """`getFit()`, `:741-743` — the `fitType` of the fit that was performed, or `-1`."""
+        return self.fit_type
+
+    def get_name(self) -> str:
+        """`getName()`, `:746-754` — `fitList[fitType]`, the fit's display name.
+
+        ij1's two guards above the lookup are `CUSTOM` (`:747-748`) and the two *internal*
+        fit types `GAUSSIAN_INTERNAL`/`RODBARD_INTERNAL` (`:749-752`), which are 100, 101 and
+        102 — all three outside `FIT_LIST`'s range, and all three set only by paths `do_fit`
+        refuses. The two internal arms **assign to `fitType`**, so they are not guards at all
+        but repairs ij1 makes lazily in a getter; transcribing them would mean writing the
+        field from a method whose name says it reads.
+        """
+        return FIT_LIST[self.fit_type]                        # :753
+
+    def get_formula(self) -> str:
+        """`getFormula()`, `:757-765` — `fList[fitType]`, the equation.
+
+        Same three arms as `get_name` and the same reason they are absent. This is the first
+        line `get_result_string` prints and the title `CurveFitter.getPlot:1438` gives the
+        plot window, which is why a straight-line fit's plot is called `y = a+bx`.
+        """
+        return F_LIST[self.fit_type]                          # :764
+
+    def get_macro_code(self) -> str:
+        """`getMacroCode()`, `:772-780` — `fMacro[fitType]`.
+
+        ij1's javadoc (`:767-771`) is the finding and it is not about syntax: the macro code
+        *"is not neccessarily the equation acutally used for the fit"*. For `STRAIGHT_LINE`
+        the two agree term for term (`y = a+bx` against `y = a+x*b`), so the one fit this
+        class performs is the one where the caveat costs nothing.
+        """
+        return F_MACRO[self.fit_type]                         # :779
+
+    def get_iterations(self) -> int:
+        """`getIterations()`, `:704-706`.
+
+            return linearRegressionUsed ? 1 : minimizer.getIterations();
+
+        **One, always, here** — ij1's own javadoc says *"Returns 1 in case the fit was done by
+        linear regression only"* — and the else-arm is the minimizer `do_fit` refuses. The `1`
+        is a literal in ij1 rather than a count of anything: `doRegression` makes one pass.
+        """
+        if self.linear_regression_used:                       # :705
+            return 1
+        raise NotImplementedError(                            # :705, minimizer.getIterations()
+            "getIterations off a minimized fit reads Minimizer.getIterations; this class has "
+            "no Minimizer and do_fit refuses every fit type that would need one")
+
+    def get_status(self) -> int:
+        """`getStatus()`, `:641-643`.
+
+            return linearRegressionUsed ? Minimizer.SUCCESS : minimizerStatus;
+
+        **A straight-line fit is `SUCCESS` by construction and not by inspection**: ij1 never
+        looks at the residual, the parameters or the data before answering, so a regression
+        over one repeated `x` value — whose slope `doRegression:918-919` sets to zero because
+        the denominator was zero — reports success exactly as a good fit does. That is why
+        `Fitter.doFit:109-113` tests `Double.isNaN(getSumResidualsSqr())` separately: the
+        status cannot carry that news on this arm.
+        """
+        if self.linear_regression_used:                       # :642
+            return MINIMIZER_SUCCESS
+        return self.minimizer_status                          # :642
+
+    def get_status_string(self) -> str:
+        """`getStatusString()`, `:649-651`.
+
+            return errorString != null ? errorString : minimizer.STATUS_STRING[getStatus()];
+
+        `error_string` is `None` for every fit this class can perform (see `__init__`), so
+        this is always the table lookup and always `"Success"`. The field is read rather than
+        dropped because it is ij1's own answer to *"why did the fit not start"* and a later
+        minimizer landing inherits the branch already written.
+        """
+        if self.error_string is not None:                     # :650
+            return self.error_string
+        return MINIMIZER_STATUS_STRING[self.get_status()]     # :650
+
+    def get_residuals(self):
+        """`getResiduals()`, `:569-575` — `yData[i] - f(params, xData[i])`, per point.
+
+        ij1's loop is over `xData.length` and not `numPoints`; the two are equal here because
+        the constructor's filter makes them so, and the length is kept as ij1 wrote it. The
+        docstring at `:564-568` is the part worth transcribing: the residuals are against the
+        **real** data even for fit types that transform it first, which is why they and
+        `getSumResidualsSqr` can disagree for a power fit and cannot for this one.
+
+        Vectorised, because `f` is — `_f_array`'s whole design — and because the result feeds
+        two sums in `get_sd` rather than a per-point report.
+        """
+        params = self.get_params()                            # :570
+        return np.asarray(self.y_data, dtype=np.float64) - f(  # :573
+            self.fit_type, params, np.asarray(self.x_data, dtype=np.float64))
+
+    def get_sum_residuals_sqr(self) -> float:
+        """`getSumResidualsSqr()`, `:582-584`.
+
+            return getParams()[numParams];  // value is stored as last element by the minimizer
+
+        **Not a sum computed here** — it is the slot `doRegression:932` wrote, which is why
+        `get_params` warns that `get_params()[2]` on a straight-line fit is a residual rather
+        than a parameter. The clamp at `:928-929` means a perfect fit reports a small positive
+        number, and `_do_regression`'s docstring has the account.
+        """
+        return float(self.get_params()[self.num_params])      # :583
+
+    def get_sd(self) -> float:
+        """`getSD()`, `:593-603` — the root-mean-square of the residuals times `sqrt(n/(n-1))`.
+
+            double stdDev = (sum2-sum*sum/n);   // sum of squared residuals
+            return Math.sqrt(stdDev/(n-1.0));
+
+        ij1's comment on `stdDev` is wrong in the way that matters least: the line subtracts
+        the mean, so it is the sum of squared residuals **about their own mean**, not the sum
+        of squared residuals — and `getSumResidualsSqr` above is the other quantity. The two
+        differ by `sum*sum/n` whenever the residuals do not average to zero, which for a
+        straight-line fit through its own regression they very nearly do.
+
+        **`n` is the residual count and `n-1` can be zero.** Two points are the fewest
+        `Fitter.getData:153` admits, so `n-1` is at least 1 from that door; a caller handing
+        this class one point reaches Java's `0.0/0.0` and gets `NaN`, which `_jdiv` is this
+        module's established way of spelling rather than a `ZeroDivisionError`.
+
+        Summed left to right in ij1's order, `_calculate_sum_y_and_y2`'s reason.
+        """
+        residuals = self.get_residuals()                      # :594
+        n = int(residuals.size)                               # :595
+        total = 0.0                                           # :596
+        total2 = 0.0
+        for value in residuals:                               # :597
+            total += float(value)                             # :598
+            total2 += float(value) * float(value)             # :599
+        std_dev = total2 - _jdiv(total * total, float(n))     # :601
+        return float(np.sqrt(_jdiv(std_dev, n - 1.0)))        # :602
+
+    def get_r_squared(self) -> float:
+        """`getRSquared()`, `:615-622`.
+
+            if (Double.isNaN(sumY)) calculateSumYandY2();
+            double sumMeanDiffSqr = sumY2 - sumY*sumY/sumWeights;
+            double rSquared = 0.0;
+            if (sumMeanDiffSqr > 0.0) rSquared = 1.0 - getSumResidualsSqr()/sumMeanDiffSqr;
+            return rSquared;
+
+        **The lazy `calculateSumYandY2` is reachable here and nowhere else in this class**:
+        `do_fit` runs it at `:212` for every fit, so the guard is for a caller that asks a
+        fitter which has not been fitted — and that caller gets a `ValueError` out of
+        `get_sum_residuals_sqr` two lines later rather than a number. Transcribed because the
+        `NaN` initialiser `__init__` documents is what this line tests, and it is the only
+        reader that test has.
+
+        `sumMeanDiffSqr <= 0.0` answers a flat `0.0` rather than a `NaN` or a division: every
+        `y` equal means every residual is zero too, and ij1 prefers *no correlation* to
+        *undefined*. A single point reaches it as well, with `sumWeights` of 1.
+        """
+        if np.isnan(self.sum_y):                              # :616
+            self._calculate_sum_y_and_y2()
+        sum_mean_diff_sqr = self.sum_y2 - _jdiv(              # :617
+            self.sum_y * self.sum_y, self.sum_weights)
+        r_squared = 0.0                                       # :618
+        if sum_mean_diff_sqr > 0.0:                           # :619
+            r_squared = 1.0 - _jdiv(                          # :620
+                self.get_sum_residuals_sqr(), sum_mean_diff_sqr)
+        return r_squared                                      # :621
+
+    def get_result_string(self) -> str:
+        """`getResultString()`, `:656-677` — the block `Fitter.doFit:119` writes to the Log.
+
+        Eleven lines for a straight-line fit, and the two `!linearRegressionUsed` arms
+        (`:662`, `:664`) are **both** skipped — the completed-minimization count and the
+        `(max: n)` beside the iteration count — so this port's output is ij1's output for this
+        fit type rather than a subset of some other one. The `INITIALIZATION_FAILURE` early
+        return at `:660-661` cannot fire either: `get_status` answers `SUCCESS` by
+        construction for a regression.
+
+        **It opens with a newline** (`:657`), so the Log gets a blank line above every fit —
+        `ij1/ij.py`'s `log` writes the string as one entry and the leading `\\n` is ij1's own
+        separator rather than an artefact of the join.
+
+        **The parameter names are generated, not stored**: `char pChar = 'a'` incremented per
+        parameter (`:670-675`), which is why a nine-parameter polynomial would be labelled
+        `a`..`i` and why `fList`'s equations use those letters. Two here, `a` and `b`.
+
+        `IJ.d2s(v, 5, 9)` is the three-argument form — five decimals unless that needs more
+        than nine characters, in which case scientific notation — and `IJ.d2s(v, 5)` for
+        `R^2`, which is the two-argument form and never switches. Both are `ij1/ij.py`'s one
+        `d2s`, told apart by whether `max_digits` is given.
+        """
+        from pyfiji.ij1.ij import d2s
+
+        result = ("\nFormula: " + self.get_formula()          # :657
+                  + "\nMacro code: " + self.get_macro_code()  # :658
+                  + "\nStatus: " + self.get_status_string())  # :659
+        if self.get_status() == 1:                            # :660, INITIALIZATION_FAILURE
+            return result                                     # :661
+        if not self.linear_regression_used:                   # :662
+            raise NotImplementedError(
+                "getResultString's :662 line reports minimizer.getCompletedMinimizations(); "
+                "this class has no Minimizer and do_fit refuses every fit that needs one")
+        result += "\nNumber of iterations: " + str(self.get_iterations())      # :663
+        # `:664`'s `" (max: " + minimizer.getMaxIterations() + ")"` is the other half of the
+        # same `!linearRegressionUsed` guard and is skipped for the same reason.
+        result += ("\nTime: " + str(self.time) + " ms"        # :665
+                   + "\nSum of residuals squared: "           # :666
+                   + d2s(self.get_sum_residuals_sqr(), 5, 9)
+                   + "\nStandard deviation: " + d2s(self.get_sd(), 5, 9)       # :667
+                   + "\nR^2: " + d2s(self.get_r_squared(), 5)                  # :668
+                   + "\nParameters:")                                          # :669
+        p_char = ord("a")                                     # :670
+        p_val = self.get_params()                             # :671
+        for i in range(self.num_params):                      # :672
+            result += "\n\t" + chr(p_char) + " = " + d2s(float(p_val[i]), 5, 9)   # :673
+            p_char += 1                                       # :674
+        return result                                         # :676
+
+    def set_status_and_esc(self, ij_status_string, check_escape: bool) -> None:
+        """`setStatusAndEsc(String, boolean)`, `:699-701` — **one statement, to the minimizer.**
+
+            minimizer.setStatusAndEsc(ijStatusString, checkEscape);
+
+        `Fitter.doFit:90` calls it before every fit and this class has no `Minimizer`, so the
+        call has nowhere to land. It is **not** a refusal: the whole of what the statement
+        does is arrange for the simplex to post an iteration count to the status bar and to
+        watch for ESC, and a regression that makes one pass can do neither — ij1's own
+        javadoc ends *"checking for ESC does not work in the Event Queue thread"*, which is
+        why `Fitter.java:249-257` runs the fit on a thread of its own in the first place.
+
+        So the arguments are stored and nothing reads them, which is exactly as observable as
+        ij1's behaviour on this path: a straight-line fit in Fiji posts no iteration status
+        either, because the minimizer it was handed to is never started.
+        """
+        self.ij_status_string = ij_status_string              # :700
+        self.check_escape = bool(check_escape)                # :700
+
+    def get_plot(self, points: int = 100):
+        """`getPlot(int)`, `:1395-1460` — **named, not built.**
+
+        The method is sixty lines of `ij.gui.Plot` calls and four of them are absent from
+        `ij1/plot.py`: `setFrameSize` (`:1404`, `:1441`), `setLabel` (`:1439`, `:1444`),
+        `addLabel` (`:1405-1406`, `:1457`) and the `PlotObject.LABEL` type the last of those
+        creates, which `plot.NOT_TRANSCRIBED["shapes"]` has named since #570 and which #587
+        left behind when it built the CIRCLE and CONNECTED_CIRCLES arms. Everything *else*
+        the method asks for is in the tree — the five-argument constructor, `setLimits`,
+        `setColor` with two colours, `addPoints` with `CIRCLE`, and `Tools.getMinMax` — so
+        what is missing is a label on a curve and a legend box, and the refusal says so
+        rather than naming the class.
+
+        `points` is `100` from `Fitter.plot:140` and `256` from `Calibrator.java:215`'s
+        eight-bit arm, which is the one argument that changes the method's behaviour: `:1416`
+        makes the 256 case sweep `x` from 0 to 255 regardless of the data. Kept in the
+        signature because a refusal that dropped it would hide that the two callers differ.
+        """
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        raise NotTranscribed(f"PyFiji has no {GET_PLOT_ABSENT} yet")           # :1395
 
     # ------------------------------------------------------------------ the regression
     def _get_offset_and_factor_params(self) -> None:

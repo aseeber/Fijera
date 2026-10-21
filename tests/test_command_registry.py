@@ -2169,7 +2169,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # up to two orders of magnitude -- #578 over-stated, #579 under-stated at one extreme
     # and over-stated at the other, and the one thing none of them could do is say how much,
     # because the table has no field for it.
-    assert sum(counts) == len(live) == 40, (
+    #
+    # **40 -> 39 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one label off
+    # `a non-image top-level window` — `Analyze > Tools > Curve Fitting...`, the last of
+    # #329's three and the third to leave that entry. The name is **kept**, because eleven
+    # other labels still refuse under it, so this is the one-of-many shape rather than the
+    # one-and-one the two entries above record. The entry falls 13 -> 12 and
+    # `ij.plugin.frame.PlugInFrame` is two of those twelve where it was three;
+    # `tests/test_plug_in_frame.py` derives the split.
+    assert sum(counts) == len(live) == 39, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2888,7 +2896,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # departures adds to the entry above is that the shape leaves the way
                        # it arrived: a sentence naming its own class's `super(title)` is
                        # retired by building that class and by nothing else.
-                       "Fitter.java",
+                       #
+                       # **`Fitter.java` leaves with
+                       # [#588](https://github.com/aseeber/PyFiji/issues/588)**, the third
+                       # and last, by the same route again — and the three-ticket run is now
+                       # the whole life of the argument #329 made. Three files arrived on one
+                       # sentence-shape in one commit and left on three separate commits, each
+                       # time because the class under the `super(title)` was built and for no
+                       # other reason. Nothing arrives in its place: `Curve Fitting...` cites
+                       # no other ij1 file, and the absences the row still meets are raised
+                       # **inside methods of modules whose rows run**, which this set does not
+                       # read — `ij1/curve_fitter.py` names `CurveFitter.java:1395-1460` in a
+                       # live `NotTranscribed` and `CurveFitter.java` is correctly not here.
                        # **Forty-three as of
                        # [#320](https://github.com/aseeber/PyFiji/issues/320)**, whose
                        # three rows add **two** — one per refusal, and both the refusing

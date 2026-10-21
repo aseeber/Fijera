@@ -1567,7 +1567,16 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # halves is the case where that costs most. Two of the three rulings were stale in
         # their *reasons* when this landed (*"nothing in PyFiji builds a plot"*) and neither
         # was wrong in its verdict; both are corrected in place.
-        "ij.gui." + "Plot",
+        #
+        # ~~`"ij.gui." + "Plot"`~~ **LEFT with
+        # [#588](https://github.com/aseeber/PyFiji/issues/588)**, on the same deleted
+        # sentence as `Fitter` — see the entry below. The paragraph above named three
+        # rulings as the reason it was here and **only one of them was ever visible to this
+        # derivation**: `CurveFitter`'s own plot window, which was a `MECHANISM_GAPS` value.
+        # `ij.io.FileOpener`'s and `ij.io.FileSaver`'s are raises inside methods, which this
+        # loop does not read. So an entry that looked like it was held up by three sentences
+        # was held up by one, and the paragraph could not have known: it was reasoning about
+        # the prose rather than about the table.
         # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
         # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can
         # be a literal at all.
@@ -1986,7 +1995,32 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # of a class drags every refusal naming that class in at once, and transcribing
         # enough of it to run the rows lets them all out at once. Here there were two and
         # they left together, on the commit that made them unnecessary.
-        "Fit" + "ter",
+        #
+        # ~~`"Fit" + "ter"`~~ **LEFT with
+        # [#588](https://github.com/aseeber/PyFiji/issues/588), and it took `ij.gui.Plot`
+        # out with it — two names on one deleted sentence, which is this set's largest
+        # single-sentence departure after #580's four.** `Curve Fitting...` runs, so
+        # `fitter.MENU_GAPS` is **deleted** rather than struck through, and both names were
+        # in that one value: the class twice (`Fitter.java:42` and `super("Curve Fitter")`,
+        # the reading three paragraphs up) and the plot once (*"whose plot (:135-146) is an
+        # ij.gui.Plot window of its own"*).
+        #
+        # **That is the sharpest available statement of what this derivation reads.** Three
+        # other rulings in the tree still spell the bare class `ij.gui.Plot` —
+        # `file_opener.py:427`'s live `NotTranscribed`, `file_saver.py:476`'s and
+        # `distribution.py:102`'s — and none of them has ever been in this set, because the
+        # loop below walks `MECHANISM_GAPS` and `OPEN_SAMPLES_GAPS` and nothing else. A
+        # refusal raised *inside a method* is invisible here however bare its class name is;
+        # only a refusal a **row** is registered under counts. So the paragraph above's
+        # *"which of the two moved, the sentence or the tree"* has a third answer on this
+        # landing: neither — what moved is whether the sentence is in the table at all.
+        #
+        # And `ij.measure.CurveFitter` did **not** arrive to replace it, which is the thing
+        # to check rather than assume: `ij1/curve_fitter.py` transcribes that class and
+        # `CurveFitter.get_plot` now raises by name, but that raise is inside a method and
+        # the row it is reachable from runs. #581's correction — point a refusal at the
+        # method when the tree transcribes the class — is about a different reader
+        # (`live_mechanisms`), and this set would not have seen it either way.
         # #320's one, and it is the **first member that arrives on the same commit that made
         # its class transcribed**. Every earlier arrival of this shape was somebody else's
         # ruling joining later: #329's `RoiManager` came in because another module's #288

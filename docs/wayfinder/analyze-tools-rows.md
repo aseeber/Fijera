@@ -12,6 +12,13 @@ taken**: every figure below comes off `docs/wayfinder/command-effects.tsv`,
 The modules are `src/pyfiji/ij1/fitter.py`, `ij1/roi_manager.py` and `ij1/sync_windows.py`;
 the evidence is `tests/test_analyze_tools_rows.py`.
 
+**All three run now** — #537, #547 and
+[#588](https://github.com/aseeber/PyFiji/issues/588), in §9, §10 and §11. Everything from
+here to §8 is #329's reading at the time it was taken and the figures in it are that
+ticket's; the three sections at the end are what each row cost and what each one turned out
+to grade. §3's claim about the missing `instance` field is the one that waited longest for an
+oracle, and §11 is where it got one.
+
 | | before | after |
 | --- | --- | --- |
 | rows of this submenu that are answered | 0 of 3 | **3 of 3** — 0 run, 3 `NeedsMechanism` |
@@ -426,3 +433,167 @@ leaves keeps sixteen other labels so no `SITES` key retires, and `sealed` — th
 landing normally moves — is taken off the barrier census, where this row's method did not move
 either. So the asset's answer to *what does PyFiji still not reach* is unchanged by a row that
 now runs, which is that table saying out loud what it measures.
+
+## 11. `Curve Fitting...` runs, and the window that cannot be a singleton proves it by opening twice
+
+[#588](https://github.com/aseeber/PyFiji/issues/588). The third of the three, and the last.
+`src/pyfiji/ij1/fitter.py` is the model and the door, `src/pyfiji/ui/fitter.py` is the window,
+and `tests/test_fitter.py` is the oracle. **No Fiji was launched, no `jjs` was run and no
+reference was taken**; the committed cell was already here and so was the regression this
+row's *Fit* button runs.
+
+| | before | after |
+| --- | --- | --- |
+| rows of this submenu's three that run | 2 of 3 | **3 of 3** |
+| new mechanism names | — | **0** |
+| mechanism queue, labels | 40 | **39**; `a non-image top-level window` 13 → **12** |
+| `MECHANISM_NAMES` | 22 | **22** |
+| `port_barrier` pins | 296 / 317 / 82 | **297** / 317 / **81** |
+| barrier census, built / refuses / unresolved | 861 / 1086 / 1 | **880 / 1094 / 1** |
+| `silent_arms.ROW_EXPOSURE` | 199 | **200** |
+| `claim_audit` residue | 40 | **38** |
+| `mechanism-reach.tsv` | 22 × 6 | **22 × 6, byte-identical** |
+| purpose-built references taken | — | **0** |
+| committed cells asserted | — | **1** — `command-effects.tsv:369`, both specimens |
+
+### The one reading in this document that could only ever be measured by running the row twice
+
+§3 derived, from the pinned tree, that `ij.plugin.frame.Fitter` is the one `PlugInFrame` here
+with no `static instance` field, and drew the consequence in prose: *a second click on
+`Curve Fitting...` runs the constructor again*. That sentence had no oracle for seven tickets
+because the row refused at its first statement. It has one now and it is three lines:
+
+    executer.run("Curve Fitting...")
+    executer.run("Curve Fitting...")
+    WindowManager.get_non_image_titles() == ("Curve Fitter", "Curve Fitter")
+
+No other window class in this tree can produce a registered-window list with a repeat in it,
+so this is not an assertion that could have been written against any sibling and happened to
+be written here.
+
+### What a click grades and what it cannot
+
+The cell's only key is `wins`, and `wins` is not in `command_survey.PRODUCED` — the
+reference's launch had a `Results` window this port cannot have, so the term is compared by
+*shape* and the live list is asserted separately. That is §4's arrangement unchanged.
+
+What the cell says **nothing** about is the fit, because no row of `command-effects.tsv`
+presses a button. So `doFit` is graded against `ij1/curve_fitter.py`'s straight-line
+regression, which `docs/wayfinder/fractal-box-count-reference.tsv` measures against a running
+Fiji from the other side: `FractalBoxCounter.plot:194-196` is the same
+`new CurveFitter(x, y)` and the same `doFit(STRAIGHT_LINE)` this button runs, reached from a
+row whose cell records pixels. A button with no cell, graded through a cell with no button.
+
+### The Log entry is eleven lines and two of ij1's own are skipped by ij1
+
+`getResultString:656-677` has two `!linearRegressionUsed` clauses — the completed-minimization
+count (`:662`) and the `(max: n)` beside the iteration count (`:664`) — and a straight-line
+fit takes neither. So this port's output for this fit is ij1's output for this fit rather than
+a subset of some other one, and the `INITIALIZATION_FAILURE` early return at `:660-661` is
+unreachable for the same reason `getStatus:641-643` is: **a regression reports `SUCCESS` by
+construction and not by inspection.** It never looks at the residual, the parameters or the
+data. That is why `Fitter.doFit:109-113` tests `Double.isNaN(getSumResidualsSqr())`
+separately — the status cannot carry that news on this arm — and it is the one reading in this
+section that changes which of ij1's own branches a reader should expect to see fire.
+
+### The absence the Fit button reaches is a method, not a class, and the order is ij1's
+
+`Fitter.plot:139-142` is two statements, `cf.getPlot(...)` and `plot.show()`, and **both
+exist**. What is missing is `CurveFitter.getPlot:1395-1460`, whose four unbuilt calls are
+`Plot.setFrameSize`, `Plot.setLabel` and `Plot.addLabel` — the last of which builds a
+`PlotObject.LABEL`, the object type `plot.NOT_TRANSCRIBED["shapes"]` has named since #570 and
+which #587 left behind when it built the CIRCLE arms. Everything else the method asks for is
+in the tree, including the CIRCLE marker itself.
+
+So the refusal is raised from the method that is absent rather than from the method that calls
+it — #301's finding, because `claim_audit.refusing_functions` grades a whole `def` and a `def`
+whose body is a call is a transcription. And the sentence names the **method**:
+`ij1/curve_fitter.py` transcribes `ij.measure.CurveFitter`, so a bare class name there would
+read as a debt the tree had already paid, which is #581's correction one ticket over.
+
+**`:119` is above `:120`**, so a *Fit* press writes the Log entry ij1 writes and then raises on
+the plot. One further consequence, and it is ij1's rather than this port's: `:121`'s
+`this.fitType = fitType` is *below* the plot, so a fit whose plot throws leaves `cf` set and
+`fitType` at `-1` — which makes `applyFunction`'s `cf==null || fitType<0` guard reachable here
+after a successful regression. ij1 wraps neither statement, so the same would happen in Fiji.
+
+### Three methods with no caller, derived rather than asserted
+
+`cut`, `copy` and `paste` (`:289-324`) and `actionPerformed`'s `MenuItem` arm (`:235-245`) are
+unreachable from the window that defines them, and the evidence is two greps of the pinned
+file: `Fitter.java` constructs no `MenuItem` and calls no `setMenuBar`. So nothing can make a
+`MenuItem` the source of its own `ActionEvent`. `tests/test_fitter.py` §4 re-greps rather than
+restating, which is §6's arrangement for the fork table applied to a dead branch.
+
+`itemStateChanged:230-232` is the same shape one level smaller: it writes `fitTypeStr`, and
+`fitTypeStr` is declared at `:29` and read **nowhere** — `actionPerformed:248` goes back to
+`fit.getSelectedItem()`. It is transcribed as dead weight because dropping it would drop the
+evidence.
+
+### The text area's peer is unmeasured, and the tool that would have answered was not asked
+
+`generic_dialog.text_area_size` is #545's measured AWT `TextArea` peer and it is keyed on a
+*pixel size*, swept for the one family `addTextAreas` uses — `SansSerif`. This window's area is
+`Monospaced 12` (`Fitter.java:69`), so the table has a row for the size and none for the font,
+and a call passing `("Monospaced", 12)` would have come back with SansSerif's 7 px and
+presented it as measured. `ui/fitter.FitterWindow._pack` therefore uses Qt's metrics for the
+font the area actually has inside AWT's own formula and AWT's own measured `+20` pad, and says
+so. The gap is one measurement: `tools/awt_dialog_peers.js` sweeping a second family.
+
+### The fit thread moved across the seam for a reason the two windows before it did not have
+
+`ui/line_width_adjuster.py` put its worker in `ui/` because two of the loop's three statements
+were widget calls. This window's thread is in `ui/` for the opposite reason: ij1's fit thread
+**touches the text area** — `getData:147-150` is `selectAll()`, `getText()` and `select(0,0)`
+— and Qt forbids that from a worker where AWT tolerated it. So the three widget calls are
+marshalled back and the arithmetic stays on the thread, which leaves
+`ij1/fitter.Fitter.get_data` reading as four statements in ij1's order.
+
+One divergence, named rather than implied: ij1's fit thread has no `UncaughtExceptionHandler`,
+so a throw out of `doFit` prints a stack trace to the **console**, and this port has no console
+window. `FitterWindow._fit_worker` keeps the exception on the window for a test to read and
+writes it to the Log for a user to see. ij1 would not put it there; it is the nearest
+observable this port has, it is where `doFit:119` wrote the fit's own result one statement
+earlier, and on this port the throw is not hypothetical.
+
+### The census moves nineteen methods into `built` and the flip is the door itself
+
+`port_barrier`'s barrier census goes 861/1086/1 to **880/1094/1**: twenty-seven arrived
+(eighteen `built`, nine `refuses`), none left, and **one flipped** — `Fitter.run`, from
+`refuses` to `built`, which is the method the row enters and the method the landing paid.
+#579 and #587 each recorded the opposite inversion on `ij.gui.Plot`, where the method that
+paid the mechanism filed itself under `refuses`; this one does not, because `Fitter.run`'s
+body is a call to a module-level listener and the listener is `None` in this package.
+
+`REFUSING_DEFS` is **flat at 317 over an exact cancellation** — `Fitter.run` stopped being a
+`raise` and `CurveFitter.get_plot` started being one — while `WHOLE_BODY_REFUSALS` falls
+82 → 81, because only the departing one was a whole-body raise: the arriving method imports
+`NotTranscribed` on the line above its own. A pin that measures the spelling and a pin that
+measures the count, parting again.
+
+`claim_audit`'s residue falls **40 → 38, two names on one deleted sentence**:
+`fitter.NOT_TRANSCRIBED_SENTENCE` named `Fitter` and `ij.gui.Plot` in one breath, and nothing
+arrived to replace either. `docs/wayfinder/mechanism-reach.tsv` is **byte-identical**, 22 × 6
+with `git diff --numstat` empty, for §10's two reasons unchanged: the entry keeps twelve other
+labels so no `SITES` key retires, and this row's seed is `PlugInFrame.<init>`, which no
+landing here moved.
+
+### What `Record...` and `Fonts...`, this ticket's other two labels, still owe
+
+Both stay on `a non-image top-level window`, and the reasons are different in kind.
+
+`Plugins ▸ Macros ▸ Record...` is `ij.plugin.frame.Recorder`, 1,029 lines, and its cell is
+`wins=Results|Recorder` — the same one-key shape this row had. What makes it a larger ticket
+than its cell suggests is the sentence in #588's own body: *the recorder must record*. Every
+`GenericDialog` in this tree would have to call `Recorder.recordOption` at the points ij1
+calls it, which is a change in every dialog rather than one window.
+
+`Edit ▸ Options ▸ Fonts...` is `ij.plugin.Text`, 120 lines, and its cell is `-` on both
+specimens. `docs/wayfinder/empty-cells.tsv:23` rules that gap **`instrument gap` /
+`sampling race`**: `SimpleCommands.java:64-69` starts a `Thread` and returns in 1–3 ms while
+the window arrives 179–298 ms later, so the snapshot fires before it exists. The term that
+does arrive on 6 of 6 drives is `dlg=NonBlockingGenericDialog[Fonts]` and not `wins=`. So
+building that row would land a window **with no committed cell to assert**, which is
+`docs/wayfinder/command-effects.md:418-444`'s rule — `after=-` is never a passing grade — and
+it is why this ticket landed the row whose cell is a measurement rather than the row whose
+class is smallest.

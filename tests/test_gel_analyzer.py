@@ -1175,7 +1175,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # reads `prefs.get(prefs.MATH_MACRO)` directly and asserts the cell's own
     # `(+.math.macro=v=v+50*sin(d/10))` term beside it. Two kinds of unanswerable key, both
     # answered by hand, and the difference is only which table the serialiser lacks.
-    assert len(unanswerable) == 110, "built rows with an unanswerable key in their cell"
+    # **110 -> 111 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, and the
+    # arriving row is a *newly built* one rather than a newly unanswerable key:
+    # `Analyze > Tools > Curve Fitting...` runs, and its cell's only term is `wins`, which
+    # `command_survey.PRODUCED` rules out for good (`:4685-4692` — the reference's launch
+    # had a `Results` window this port cannot have, so producing it compares a name against
+    # a name it can never equal). So this population grows whenever a **window** row lands,
+    # and it says nothing about that row's evidence: `tests/test_fitter.py` asserts the live
+    # `WindowManager.get_non_image_titles()` instead, which is the same claim minus the one
+    # title the reference can have and this port cannot.
+    assert len(unanswerable) == 111, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1225,6 +1234,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # rather than appended, which is this list's convention.
                              "Convert...",
                              "Copy to System",
+                             # **#588's one.** `Curve Fitting...`'s cell is `wins` and
+                             # nothing else, so it arrives for `Line Width... `'s reason and
+                             # not for a new one — and that is the point of recording it:
+                             # a `PlugInFrame` row is blind **by construction**, because the
+                             # only term a window-opening click moves is the one term
+                             # `cs.PRODUCED` rules out for good. Every future member of this
+                             # list that comes off the `a non-image top-level window` queue
+                             # will arrive the same way.
+                             "Curve Fitting...",
                              # **#352's one, and its two siblings are the finding.** That
                              # ticket built three rows and only `Custom Filter...` lands here:
                              # `FD Math...` and `FFT` both produce a window, and every key of
@@ -1555,7 +1573,13 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # add to it, after #537's six and #535's. The arrivals are `Convert...` and
         # `Measure...`, both blind, and the drift is #555's `Threshold...` and one other
         # landing that moved the list without retyping the sentence under it.
-        "and eighty with nothing answerable beside it")
+        # **Eighty-one as of [#588](https://github.com/aseeber/PyFiji/issues/588)**, retyped
+        # from `len(blind)` as the two entries above instruct — and **it had not drifted**:
+        # the literal said eighty and the derivation answered eighty before this ticket's
+        # one arrival, which is the first clean reading after three consecutive stale ones.
+        # The arrival is `Curve Fitting...`, blind for `Line Width... `'s reason and not a
+        # new one.
+        "and eighty-one with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1708,7 +1732,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # Read against #495's six-from-one-path above: that entry showed the count was not about
     # classes, and this one shows the *membership* is not about rows.
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
-        "Commands...", "Find Commands...", "JavaScript", "Line Width... ", "List Commands",
+        "Commands...",
+        # **[#588](https://github.com/aseeber/PyFiji/issues/588)'s one.**
+        # `Curve Fitting...` is the third `PlugInFrame` on this list after `Commands...` and
+        # `Synchronize Windows`, and the third time the entries around it say the same
+        # thing: a `PlugInFrame` is invisible to the dismisser, so `wins=` is the whole cell
+        # whatever the window contains. The work here is a `Choice` over twenty-six fit
+        # names, three buttons, a text area, a least-squares regression and an eleven-line
+        # Log entry, and the shape is `("wins",)` exactly as `Commands...`'s is.
+        "Curve Fitting...", "Find Commands...", "JavaScript", "Line Width... ",
+        "List Commands",
         # **[#519](https://github.com/aseeber/PyFiji/issues/519)'s one**, and it is the
         # *third* path to `ij.text.TextWindow` on this list, after `CommandLister.showList`
         # and `ResultsTable.show`'s non-Results arm reached from `openTable`:

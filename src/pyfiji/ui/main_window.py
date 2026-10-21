@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster, editor,
-                        executer, frame_commands, gui, histogram_window, image_canvas,
+                        executer, fitter, frame_commands, gui, histogram_window, image_canvas,
                         image_plus, imagej, line_width_adjuster, macro_installer, menus,
                         paste_controller, roi_manager, sync_windows, text_window,
                         threshold_adjuster)
@@ -396,6 +396,14 @@ class MainWindow(QWidget):
         # window here that subscribes to a listener registry from its own constructor, which
         # costs this method nothing: the window registers itself.
         sync_windows.show_listener = self._open_sync_windows
+        # #588's, the third and last row of `Analyze ▸ Tools` and the **first seam here whose
+        # factory may be called twice in one session and must build two windows**:
+        # `ij.plugin.frame.Fitter` is the one `PlugInFrame` in ij1 with no `instance` static,
+        # so its `run` has no guard above it and every click comes back through here. Nothing
+        # in this method has to know — the slot has always built whatever it was handed — and
+        # the only reason it is worth a comment is that every other seam above it is reached
+        # at most once per session by construction.
+        fitter.show_listener = self._open_fitter
         # The sixteenth seam, #554's, and **the first whose argument chooses which row was
         # clicked.** `_open_command_finder` above also takes the row's argument, and there it
         # is the one row's initial query; `Brightness/Contrast...`, `Window/Level...` and
@@ -1475,6 +1483,24 @@ class MainWindow(QWidget):
         from pyfiji.ui.sync_windows import SyncWindowsWindow
 
         return self._open_plug_in_frame(SyncWindowsWindow)
+
+    def _open_fitter(self, model):
+        """`fitter.show_listener` — `Analyze ▸ Tools ▸ Curve Fitting...`.
+
+        The **ninth** window class through `Marshal.plug_in_frame` and the sixth that is a
+        `ui/plug_in_frame.PlugInFrame`. The argument is `_open_roi_manager`'s kind and not
+        `_open_contrast_adjuster`'s: it is the `ij.plugin.frame.Fitter` the row is already
+        running, whose methods are the window's handlers, rather than a term that picks which
+        row was clicked. `ij1/fitter.py`'s `show_listener` comment has the whole reason the
+        model exists before the frame.
+
+        **The one seam here that can be asked twice.** See `__init__`.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.fitter import FitterWindow
+
+        return self._open_plug_in_frame(lambda parent: FitterWindow(model, parent))
 
     # -- ij.plugin.frame.ContrastAdjuster's far end, for #554 ---------------
     def _open_contrast_adjuster(self, arg):

@@ -3196,9 +3196,19 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `Macro_Runner.run`'s body stopped being a bare `raise` and left the second pin. That is
 #: `file_saver.save_as_tiff`'s own shape, which this file's docstring already names as the
 #: predicate's hard case, arriving four times in one commit.
-MODULES = 296               # .py files under src/pyfiji that parse
+#: **[#588](https://github.com/aseeber/PyFiji/issues/588): the middle pin is flat over a
+#: landing that moved both of its neighbours, and the cancellation is exact rather than
+#: coincidental.** `ij1/fitter.Fitter.run` stopped being a `raise` and
+#: `ij1/curve_fitter.CurveFitter.get_plot` started being one, which is one refusing `def` out
+#: and one in — so `REFUSING_DEFS` cannot move. `WHOLE_BODY_REFUSALS` falls because only the
+#: departing one was a *whole-body* raise: the arriving method imports `NotTranscribed` on
+#: the line above its own, which is this port's standard shape for a refusal in a module that
+#: does not import `shortfall` at the head, and `claim_audit.refusing_functions` grades the
+#: whole `def`. So a pin that measures the **spelling** and a pin that measures the **count**
+#: part again, three landings after #581 made the cleanest demonstration of it.
+MODULES = 297               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 317         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

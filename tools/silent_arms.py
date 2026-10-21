@@ -2022,7 +2022,23 @@ POPULATION_FLOOR = 412
 #: named a new absence inside the class it built, and retired a queue entry moves this pair
 #: by exactly zero -- which is the entry two up read in the one direction it had not been:
 #: *the corpus does whatever the prose does*, and what the prose did here was swap.
-ROW_EXPOSURE = 199
+#:
+#: **[#588](https://github.com/aseeber/PyFiji/issues/588): 199 -> 200, and the arriving row
+#: is the row the landing made run for the fifth time in six landings.**
+#: `Analyze ▸ Tools ▸ Curve Fitting...` leaves `MECHANISM_GAPS` and `ij1/fitter.py` keeps on
+#: naming absences — `CurveFitter.getPlot`, `doCustomFit`, the three clipboard methods and
+#: the `MenuItem` arm that cannot reach them — so the module is exposed the moment the row
+#: stops refusing. #587 was the one of the six where it did not happen, and it did not happen
+#: there by cancellation rather than by exception, so the rule stands as the entry above
+#: states it: **a module that pays its row's mechanism almost always keeps naming the arms
+#: the row does not take.**
+#:
+#: The corpus rises 546 -> 550 over a file count **flat at 175**, on a landing that added a
+#: module to `src/pyfiji`: `port_barrier.MODULES` goes 296 -> 297 for `ui/fitter.py` and this
+#: denominator does not hear about it, because the four absences the landing names are in
+#: `ij1/fitter.py` and `ij1/curve_fitter.py`, both of which were already in the corpus. A new
+#: *file* here and a new *module* there are not the same event.
+ROW_EXPOSURE = 200
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
