@@ -612,10 +612,19 @@ def test_the_class_backs_nine_rows_and_the_refusal_census_sees_six(app):
     # lines, 192 and 1,208, and each cost exactly one label — so the size of the group tells
     # you nothing about the size of the ticket, which is the inverse of the reading #301
     # started and the clearest instance of it in this file.
-    assert len(refusing) == 3
+    #
+    # **3 -> 2 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, a **fourth**
+    # consecutive group of one and a fourth consecutive subclass body — `Curve Fitting...`,
+    # 328 lines. Four bodies at 2,987, 192, 1,208 and 328 lines, one label each, and the
+    # entry above's reading is now as well evidenced as it can be from this class: the
+    # group size is what one ticket can carry and the body size predicts nothing. What is
+    # left refusing is `Monitor Memory...` and `Record...`, and the two remaining bodies are
+    # 192 and 1,029 lines — so the next group of one could come from either end again.
+    assert len(refusing) == 2
     assert sorted(set(by_label) - refusing) == ["Color Threshold...", "Commands...",
-                                                "Line Width... ", PASTE_CONTROL,
-                                                "ROI Manager...", "Synchronize Windows"]
+                                                "Curve Fitting...", "Line Width... ",
+                                                PASTE_CONTROL, "ROI Manager...",
+                                                "Synchronize Windows"]
 
 
 def test_no_row_this_class_backs_is_left_unanswered(app):

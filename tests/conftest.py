@@ -505,6 +505,34 @@ def _no_leaked_sync_windows_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_fitter_door():
+    """Shut `ij.plugin.frame.Fitter`'s door after every test
+    ([#588](https://github.com/aseeber/PyFiji/issues/588)).
+
+    **The one member of this family with no `instance` static to clear**, which is the whole
+    of what makes this row different from the two above it: `Fitter.java:36-39` declares `cf`,
+    `fitType` and `equation` and no singleton, so there is no handle a later test could find
+    a leaked window through. That makes the *door* the only hazard — and a worse one than
+    usual, because `Fitter.run` has no guard above it, so a leaked listener opens a real Qt
+    window on **every** click of the row rather than on the first.
+
+    The three statics go through `fitter.reset_statics` for `binary.reset_statics`' reason,
+    and one of them is read from outside any window: `applyFunction:175` forks on `cf==null`,
+    so a test that fitted and did not reset would make the *"No function available"* arm
+    unreachable for every test after it — the same shape as `roi_manager.instance` flipping a
+    reference comparison, one row down the same submenu.
+
+    The door first and the statics after, `_no_leaked_text_window_door`'s order and its
+    reason: nothing should be able to open a window between the two statements.
+    """
+    from pyfiji.ij1 import fitter
+
+    yield
+    fitter.show_listener = None
+    fitter.reset_statics()
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_toolbar_door():
     """Shut `ij.gui.Toolbar`'s door after every test
     ([#539](https://github.com/aseeber/PyFiji/issues/539)).

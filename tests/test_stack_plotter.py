@@ -345,10 +345,17 @@ def test_the_vocabulary_kept_the_name_for_one_ticket_and_then_lost_it():
             if outcome is executer.NeedsMechanism
             and "ij.gui.Plot, which" in str(detail)}
     assert live == {}
-    # And the sentence that still names the class is somebody else's row.
+    # **And no refusal in the registry names the class at all as of
+    # [#588](https://github.com/aseeber/PyFiji/issues/588).** The one that did was
+    # `Curve Fitting...`'s, whose sentence ended *"whose plot (:135-146) is an ij.gui.Plot
+    # window of its own"* -- and that row runs, so the whole `MENU_GAPS` entry is gone. What
+    # the class is still short of has not changed a line: `CurveFitter.getPlot` raises on
+    # `Plot.setFrameSize`, `Plot.setLabel` and `Plot.addLabel` inside a module whose row
+    # runs, which this query cannot see and is not meant to. A registry of refusals counts
+    # **rows that stop**, and an absence behind a button is not one.
     mentions = {label for label, (outcome, detail) in executer.COMMANDS.items()
                 if outcome is executer.NeedsMechanism and "ij.gui.Plot" in str(detail)}
-    assert mentions == {"Curve Fitting..."}
+    assert mentions == set()
 
 
 # ===========================================================================

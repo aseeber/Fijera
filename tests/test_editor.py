@@ -910,11 +910,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # when that class was built. So the entry has now gained labels three ways — a row
     # joining the backlog, a sentence re-filing onto it from another entry, and a sentence
     # re-filing *back* — and the third is the only one that leaves the queue's size alone.
-    assert ranked[MECHANISM] == 13
+    # **13 -> 12 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, which built
+    # `ij.plugin.frame.Fitter` and freed `Analyze > Tools > Curve Fitting...` — the third
+    # and last of #329's three rows to leave this entry, and the one that empties
+    # `tests/test_analyze_tools_rows.py`'s refusing population. `ij.plugin.frame.Editor` is
+    # still the entry's largest group and the entry is still the queue's largest at 12.
+    assert ranked[MECHANISM] == 12
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 18, (
+    assert 31 - ranked[MECHANISM] == 19, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
-        "#554's three, #555's one and #586's returning one")
+        "#554's three, #555's one, #586's returning one and #588's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1332,7 +1337,10 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # four `drawLine` calls and a 3x3 block of `drawDot` — about **fifteen**. So the
     # paragraph is right that a queue cannot show size, and is its own best example: it
     # reached for the two methods' line count because that was the only number available.
-    assert len(live) == 40
+    # **40 -> 39 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one label and
+    # the name **kept** — eleven other labels still refuse under `a non-image top-level
+    # window`, so this is the one-of-many shape rather than the one-and-one above.
+    assert len(live) == 39
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1716,7 +1724,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # whole. `ij.io.TiffDecoder`, the ticket's *other* mechanism, contributes **zero** to
     # this count on purpose: it is one function in `ij1/opener.py`, because a
     # `tiff_decoder.py` would credit that class to this port in every claim in the tree.
-    assert port_barrier.MODULES == 296
+    # **296 -> 297 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, and the
+    # arriving file is in `ui/` rather than `ij1/`: `ui/fitter.py` is the Qt half of
+    # `ij.plugin.frame.Fitter`, whose `ij1/` half has existed since #329 as a refusal. So
+    # this pin counts *modules that parse* and not *ij1 classes transcribed*, which every
+    # entry above happened not to separate — a landing can add a file here and move
+    # `claim_audit.transcribed_classes` by nothing at all.
+    assert port_barrier.MODULES == 297
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2107,7 +2121,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # beside `REFUSING_DEFS` is about. A door is paid and a library's worth of branches
     # arrives; the narrow pin reads a step forward and the wide one reads seven steps back,
     # and both are true of the same seven hundred lines.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 82
+    # **82 -> 81 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, and the pair
+    # above parts in the quietest way it can: `REFUSING_DEFS` is **flat** over an exact
+    # cancellation — `ij1/fitter.Fitter.run` stopped being a `raise` and
+    # `ij1/curve_fitter.CurveFitter.get_plot` started being one — while this pin falls,
+    # because only the departing one was a *whole-body* raise. The arriving method imports
+    # `NotTranscribed` on the line above its own, which is this port's standard shape for a
+    # refusal in a module that does not import `shortfall` at the head. One in, one out, and
+    # the two pins read `0` and `-1`.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 81
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2376,7 +2398,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **197 -> 199 with [#586](https://github.com/aseeber/PyFiji/issues/586)**, the
     # first move of two: that landing freed two rows, and the pin counts rows and not
     # tickets. The four single-row landings before it could not separate the two.
-    assert silent_arms.ROW_EXPOSURE == 199
+    # **199 -> 200 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one row, and
+    # it is the row the landing made run for the fifth time in six — `ij1/fitter.py` keeps
+    # naming `CurveFitter.getPlot`, `doCustomFit` and the three clipboard methods after
+    # `Curve Fitting...` stops refusing. The corpus rises 546 -> 550 over a file count flat
+    # at 175, on a landing that added a module: `ui/fitter.py` is scaffolding and names
+    # nothing this sweep reads.
+    assert silent_arms.ROW_EXPOSURE == 200
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

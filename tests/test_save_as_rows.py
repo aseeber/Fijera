@@ -174,14 +174,19 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # entry's window and the macro engine -- and sits under whichever is still absent. #495
     # built `ij.plugin.frame.Editor` and it left; #586 built `ij.macro.Interpreter` and it
     # returned. Nothing about this submenu's two rows moved, which is what the test is for.
-    assert len(still) == 13, (
-        "the entry keeps its name because thirteen other rows still want it; 22 before "
+    # **13 -> 12 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, which took
+    # `Curve Fitting...` -- the fourth `ij.plugin.frame.PlugInFrame` subclass body in four
+    # landings. Neither of this submenu's two rows moved again, which is what the test is
+    # for.
+    assert len(still) == 12, (
+        "the entry keeps its name because twelve other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
         "17 before #547, which took `Synchronize Windows`, 16 before #554, which took "
         "`ij.plugin.frame.ContrastAdjuster`'s three at once, 13 before #555, which took "
         "`Threshold...` -- the last `ij.plugin.frame.PlugInDialog` label of all -- and 12 "
-        "before #586, which gave `Interactive Interpreter...` back")
+        "before #586, which gave `Interactive Interpreter...` back, and 13 before #588, "
+        "which took `Curve Fitting...`")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():

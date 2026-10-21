@@ -610,7 +610,13 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # block of `drawDot`. So the pair the entry above set up to show that the numerator
     # cannot separate two labels' work turns out to separate them by **two orders of
     # magnitude**, and the entry's own estimate of the second was wrong by one of them.
-    assert len(live) == 40, (
+    #
+    # **40 -> 39 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one label out
+    # and the name **kept**: `Analyze > Tools > Curve Fitting...` leaves `a non-image
+    # top-level window` with eleven others still on it. So the running total below gains a
+    # one-of-many after two consecutive one-and-ones, which is the shape this sentence
+    # started with and has not had since #578.
+    assert len(live) == 39, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -623,7 +629,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "44 after #581's one-and-one, "
         "43 after #579's one of two with the name kept, "
         "and 41 after #586's two of five with the name kept, "
-        "and 40 after #587's one-and-one, which took the kept name's last label")
+        "and 40 after #587's one-and-one, which took the kept name's last label, "
+        "and 39 after #588's one of twelve with the name kept")
     assert len(cs.MECHANISM_NAMES) == 22, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
