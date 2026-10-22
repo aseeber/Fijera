@@ -339,6 +339,22 @@ def metrics_reference():
     return _tsv("roi-bounds-metrics.tsv")
 
 
+def env():
+    """`roi-bounds-env.tsv` as a dict — the run's own census, including its **grid**.
+
+    The grid rows arrived with [#589](https://github.com/aseeber/PyFiji/issues/589), and
+    the reason is in this file: the two tests below pinned `38` pairs and `114` rows as
+    literals, so adding one size to `tools/roi_bounds_reference.js`' `SIZES` turned both
+    red and neither failure could say which of the two numbers was the stale one. A count
+    with no oracle is a count that goes stale on the commit that is entitled to move it.
+
+    What the env table gives that a count cannot is **which sizes** — `grid.sizes` is the
+    instrument's own list, written by the run that produced the tables beside it, so a size
+    added to the oracle and never re-measured fails here rather than passing quietly.
+    """
+    return {r["what"]: r["value"] for r in _tsv("roi-bounds-env.tsv")}
+
+
 def test_java_font_metrics_reproduces_every_measured_vertical_number():
     """#18's arithmetic, re-checked against a font this ticket needed and #18 never used.
 
@@ -346,15 +362,23 @@ def test_java_font_metrics_reproduces_every_measured_vertical_number():
     triples and `FontDesignMetrics`' 0.95 rounding. Everything vertical in
     `TextRoi.updateBounds` comes out of it, and **BOLD is new here**: #18 measured PLAIN
     only, and the claim that a style change moves no vertical metric was untested until
-    this reference. It holds at all 19 sizes.
+    this reference. It holds at every size in the grid, which is now 20 of them rather
+    than 19: #589 added 45 for `Help > About ImageJ...`, and the count below is read off
+    the run's own census so that this sentence is the only place a number is typed.
     """
+    grid = env()
     checked = 0
+    sizes = set()
     for r in metrics_reference():
         got = fonts.java_font_metrics(int(r["size"]), r["family"])
         assert got == (int(r["ascent"]), int(r["descent"]),
                        int(r["leading"]), int(r["height"])), r
+        sizes.add(int(r["size"]))
         checked += 1
-    assert checked == 114                        # 19 sizes x 2 styles x 3 aa settings
+    # sizes x styles x aa settings, every term derived from the instrument's own grid.
+    assert checked == int(grid["metrics.rows"])
+    assert sizes == {int(v) for v in grid["grid.sizes"].split(",")}
+    assert 45 in sizes, "AboutBox.java:14's LARGE_FONT, measured by #589"
 
 
 def test_the_antialiasing_setting_moves_no_advance_and_no_metric():
@@ -363,7 +387,7 @@ def test_the_antialiasing_setting_moves_no_advance_and_no_metric():
     `updateBounds` sets the hint before asking for the metrics, so the setting is inside the
     `FontRenderContext` the advances are grid-fitted against and *could* have moved every
     number in this ticket. The reference measures all three settings and digests each row's
-    advances; all 38 style/size pairs agree three ways.
+    advances; every style/size pair in the grid agrees three ways.
 
     An inert dependency, asserted rather than dropped: the reason it is inert is a property
     of this JDK, and a future JDK that grid-fits LCD advances differently would fail here
@@ -373,7 +397,7 @@ def test_the_antialiasing_setting_moves_no_advance_and_no_metric():
     by_pair = {}
     for r in rows:
         by_pair.setdefault((r["style"], r["size"]), {})[r["aa"]] = r
-    assert len(by_pair) == 38
+    assert len(by_pair) == int(env()["grid.pairs"])
     for (style, size), per_aa in by_pair.items():
         assert set(per_aa) == {"lcd_hrgb", "on", "off"}
         digests = {r["advancesSha256"] for r in per_aa.values()}

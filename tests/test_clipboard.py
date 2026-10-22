@@ -292,11 +292,20 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # the def the set is keyed on is built and the labels are not freed: the paragraph
     # above says a name can be held by a label that never reaches the site, and this is
     # the complement — a *site* that is reached and a name that stays.
-    assert len(held) == 11, held
-    # 8 -> 9 with the same arrival, and the pair of counts keeps saying what it is for:
-    # eleven `(name, class, method)` triples over nine distinct names, so two names hold
-    # two defs each and `ij.macro.Interpreter` holds one.
-    assert len({name for name, _c, _m in held}) == 9, held
+    # **11 -> 10 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, and the
+    # departure is `an unmeasured Java2D advance`, held here by `TextRoi.updateBounds`
+    # and `TextRoi.stringWidth`. It is the sharpest case this set has had of the
+    # paragraph above: that name was held by a **built** def -- `text_roi.update_bounds`
+    # has run since #60 -- so for 274 tickets the site was transcribed and the label was
+    # not freed, because what was missing was a *row of a data table* and not a method.
+    # #578's arrival was a name whose class the port transcribes; this is the same shape
+    # leaving, and it leaves because somebody ran an instrument.
+    assert len(held) == 10, held
+    # 8 -> 9 with #578's arrival, and 9 -> 8 with #589's departure. The pair of counts
+    # keeps saying what it is for: ten `(name, class, method)` triples over eight
+    # distinct names, so two names hold two defs each and the rest hold one. #589 took
+    # a name that held **two** defs, which is why both numbers moved by one.
+    assert len({name for name, _c, _m in held}) == 8, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

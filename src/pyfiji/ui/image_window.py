@@ -96,6 +96,18 @@ class ImageWindow(QWidget):
         #: `ImageWindow.closed`, ImageWindow.java:29 — written by `close()` at `:446` and
         #: read by `closeEvent` below, which is `windowClosing`'s own `:620` guard.
         self.closed = False
+        #: `ImageWindow.textGap`, ImageWindow.java:49 — **resolved once, here**, which is
+        #: where ij1 resolves it: `textGap = centerOnScreen?0:TEXT_GAP` is a field
+        #: initialiser, so it reads the static at construction and every later use is of
+        #: the field. `take_center_on_screen` clears the static as `:145` does, so the next
+        #: window built gets the ordinary band however this one went.
+        #:
+        #: Zero means **no info line at all** — `paintEvent` has nothing to draw a subtitle
+        #: into and `_place` lifts the canvas by 11 px. `Help ▸ About ImageJ...` is the one
+        #: menu row that reaches it, and `command-effects.tsv:425`'s 475-px window is the
+        #: evidence; see `ij1/image_window._CENTER_ON_SCREEN`.
+        self.text_gap = (0 if image_window.take_center_on_screen()
+                         else image_window.TEXT_GAP)
         self.canvas.fit(int(iw * mag), int(ih * mag))
         self._place()
         self.setStyleSheet(
@@ -172,7 +184,7 @@ class ImageWindow(QWidget):
         frame, and `_place` does no padding, so a window claiming them would report a
         size it does not have.
         """
-        return image_window.TEXT_GAP, 0, 0, 0
+        return self.text_gap, 0, 0, 0
 
     def bare_insets(self):
         """`ImageWindow.getInsets(false)` — the same, since there are no margins to drop."""
@@ -188,7 +200,7 @@ class ImageWindow(QWidget):
 
     def canvas_location(self):
         """`ImageCanvas.getLocation()` — what `_place` moves the canvas to."""
-        return image_window.HGAP, image_window.TEXT_GAP + image_window.VGAP
+        return image_window.HGAP, self.text_gap + image_window.VGAP
 
     def initial_magnification(self):
         """`ImageWindow.getInitialMagnification`, ImageWindow.java:253-255."""
@@ -550,7 +562,7 @@ class ImageWindow(QWidget):
             self._place()
         else:
             self.canvas.move(image_window.HGAP,
-                             image_window.TEXT_GAP + image_window.VGAP)
+                             self.text_gap + image_window.VGAP)
             self.resize(*self._forced)
         self.setWindowTitle(image_plus.title_bar(self.imp.title, c.magnification))
         self.update()
@@ -608,14 +620,15 @@ class ImageWindow(QWidget):
         """
         cw, ch = self.canvas.width(), self.canvas.height()
         self.canvas.move(image_window.HGAP,
-                         image_window.TEXT_GAP + image_window.VGAP)
+                         self.text_gap + image_window.VGAP)
         heights = [s.height() for s in self.selectors]
         for sel, y in zip(self.selectors,
                           image_window.selector_origins(ch, heights)):
             sel.setGeometry(image_window.HGAP, y,
                             image_window.selector_width(cw), sel.height())
         self.resize(cw + 2 * image_window.HGAP,
-                    image_window.window_height(ch, self.slider_height))
+                    image_window.window_height(ch, self.slider_height,
+                                               self.text_gap))
         # The mirror `bounds()` answers off the GUI thread (#295). Written here
         # because this method is the one place the frame's geometry is decided, and
         # `self.pos()` is only safe to read from here.
@@ -644,7 +657,7 @@ class ImageWindow(QWidget):
         qp.setFont(ij_font(fonts.INFO_LINE_FONT_SIZE))
         qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
         imp = self.imp
-        qp.drawText(5, image_window.TEXT_GAP,
+        qp.drawText(5, self.text_gap,
                     image_window.subtitle(imp.width, imp.height, imp.bit_depth(),
                                           imp.stack_size(), imp.current_slice,
                                           imp.short_slice_label(),

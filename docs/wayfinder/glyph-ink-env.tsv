@@ -3,11 +3,11 @@ jar	ij-1.54p.jar
 family	SansSerif
 firstChar	32
 lastChar	255
-sizes	19
+sizes	20
 styles	2
-rows	76
+rows	80
 aa.refused	0
-decompose.tested	30400
+decompose.tested	32000
 decompose.failed	0
 decomposeV.failed	0
 stringWidth.failed	0

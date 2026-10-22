@@ -2177,7 +2177,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # one-and-one the two entries above record. The entry falls 13 -> 12 and
     # `ij.plugin.frame.PlugInFrame` is two of those twelve where it was three;
     # `tests/test_plug_in_frame.py` derives the split.
-    assert sum(counts) == len(live) == 39, (
+    #
+    # **And #589 is the fourth failure mode, which is none of the three above**: the name
+    # was accurate, it was the right size, and it was not the whole of what the row needed.
+    # `an unmeasured Java2D advance` priced `Help > About ImageJ...` at one row of
+    # `font_advances.txt`, which was exactly right -- and `AboutBox.run` had three more
+    # statements below the one it named, one of which (`ImageWindow.centerNextImage`) moves
+    # the window's *height*. A refusal sentence names where a row **stops**, so nothing in
+    # this vocabulary can carry what is beneath it, however accurate the name is.
+    assert sum(counts) == len(live) == 38, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2488,6 +2496,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # direction this set had not been moved in. `CalibrationBar.java` does *not* arrive, and
     # that is a test of the rule rather than an accident: the new sentence spells `:371` and
     # `:247` relative to a class it identifies by method, exactly as the old one did.
+    # **~~`AboutBox.java`~~ and ~~`TextRoi.java`~~ both leave with
+    # [#589](https://github.com/aseeber/PyFiji/issues/589)**, held by the one sentence
+    # `about_box.NOT_TRANSCRIBED_SENTENCE` used to be, and they are the **second** pair to
+    # span the two ends of one refusal after #580's. The shape is the same and the cause is
+    # not: #580's pair were the file holding a method and the file holding its caller, where
+    # these two are the file holding the **statement** (`AboutBox.java:46`, which builds the
+    # font) and the file holding the **measurement** (`TextRoi.java:544-547`, which consumes
+    # it). A refusal that cites both ends of a data flow cites two files, and retiring it
+    # drops both at once however far apart they are in ij1's tree.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "ImageCanvas.java",
                        "AVI_Reader.java",
@@ -2719,10 +2736,11 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `Editor.java` above, where both of this commit's departures are read
                        # together.
                        "WindowManager.java",
-                       # #315's two -- see the paragraph above the assertion. Both are
-                       # `About ImageJ...`'s; `Refresh Menus` cites `Menus.java`, which its
-                       # own mechanism's two siblings had already put here.
-                       "AboutBox.java", "TextRoi.java",
+                       # ~~`AboutBox.java`~~ and ~~`TextRoi.java`~~ were #315's two,
+                       # both `About ImageJ...`'s, and both left with #589 when that row
+                       # ran -- see the paragraph above the assertion. `Refresh Menus`
+                       # cites `Menus.java`, which its own mechanism's two siblings had
+                       # already put here, so neither of #315's rows is in this set now.
                        # **Thirty-three as of
                        # [#335](https://github.com/aseeber/PyFiji/issues/335)**, and all three
                        # of its refusals cite their own class -- the `ThreadLister` convention,

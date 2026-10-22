@@ -2170,6 +2170,41 @@ MECHANISM_NAMES = (
     # `java.awt` has no node in the pinned tree, which #290 measured as the failure mode of
     # naming a mechanism a class-graph walk cannot find.
     ("java.awt.Robot", r"java\.awt\.Robot"),
+    # ~~`an unmeasured Java2D advance`~~ IS RETIRED BY
+    # [#589](https://github.com/aseeber/PyFiji/issues/589), **by being measured**:
+    #
+    #     ("an unmeasured Java2D advance", r"unmeasured Java2D advance")
+    #
+    # **It is the only entry this table has ever retired by running an instrument rather
+    # than by writing code**, and its own comment below predicted exactly that -- *"the day
+    # it is run at 45 this row runs with no code change"*. That prediction was **two thirds
+    # right**, and the third it got wrong is this ticket's finding, kept here because the
+    # error is in the *form* a mechanism entry can take rather than in this one's content.
+    #
+    # The measurement was one line of `tools/roi_bounds_reference.js` -- `45` into `SIZES`
+    # -- and two rows of `src/pyfiji/ij1/font_advances.txt` came back, and with them all
+    # four numbers of `text[0]`'s rectangle. No code changed for that. What the sentence
+    # could not see is that the row had **three more statements** below the one it named:
+    # `imp.setOverlay` at `AboutBox.java:64`, `ImageWindow.centerNextImage()` at `:65` and
+    # `imp.show()` at `:66`. `ij1/about_box.py` had named them as a tail in a `raise` of its
+    # own, so the module was honest; this table had no field for them, because
+    # **`MECHANISM_NAMES` records what a row stops ON and never what is below it**. That is
+    # #570's *"no field for HOW MUCH"* arriving from the other side: there the error was the
+    # size of the named class, here it is the length of the unnamed remainder.
+    #
+    # And the third statement was not free. `centerNextImage()` is `centerOnScreen = true`
+    # and nothing else (`ImageWindow.java:711-713`), which reads as placement; the static
+    # has **two** readers eleven lines apart, and the second is `:49`'s
+    # `textGap = centerOnScreen?0:TEXT_GAP`. So this row's window has no info line and is
+    # 11 px shorter than the same image's ordinary one, and `command-effects.tsv:425`'s
+    # `img.win=967,229,626,475` is the evidence -- `frame_size(600, 426)` is 626x**486**.
+    # `ij1/image_window._CENTER_ON_SCREEN` carries the argument and
+    # `tests/test_help_rows.py` asserts the difference rather than the number, because one
+    # number cannot carry a claim about a difference.
+    #
+    # `mechanism_reach.SITES` loses `("ij.gui.TextRoi", "updateBounds")` on this commit,
+    # which is that tool's own rule for a paid name.
+    #
     # [#315](https://github.com/aseeber/PyFiji/issues/315)'s **one**, over one of `Help`'s two
     # invariant rows -- and the reason it is only one is the ticket's finding: the other row,
     # `Refresh Menus`, waits on `a menu bar that gains a row after the build` fourteen entries
@@ -2202,7 +2237,7 @@ MECHANISM_NAMES = (
     # rather than a gap is that no amount of reading substitutes for it -- the table's own
     # header records that a computed advance is wrong for 10 to 64 of its 224 characters at
     # every size in both styles, because Java2D grid-fits through the face's own hinting.
-    ("an unmeasured Java2D advance", r"unmeasured Java2D advance"),
+    #
     # ~~`ij.gui.ShapeRoi`~~ IS RETIRED BY
     # [#548](https://github.com/aseeber/PyFiji/issues/548), **by being built**:
     #

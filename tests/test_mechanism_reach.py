@@ -871,8 +871,19 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # what makes the move a reading about the **vocabulary's shape** rather than about
     # anything the port built: thirteen hops is simply the longest path left once a name is
     # taken out of the table.
-    assert "  13   an unmeasured Java2D advance" in text, "#562's leader, still thirteen"
-    assert "  13   ij.gui.RoiProperties" in text, "and it is a tie, as fourteen was"
+    # **[#589](https://github.com/aseeber/PyFiji/issues/589) BREAKS THE TIE AT THIRTEEN
+    # BY SUBTRACTION**, which is the one thing neither of the two entries above could
+    # separate. #553 and #562 each removed one of a tied *pair* at fourteen, and only
+    # the second moved the number; this removes one of a tied pair at **thirteen** and
+    # moves nothing at all, because fourteen is above it. So the three readings together
+    # say it plainly: this line reports the longest surviving path, a subtraction at a
+    # tie is invisible, and a subtraction below the leader is invisible twice over.
+    #
+    # `an unmeasured Java2D advance` was the other thirteen from #562 to #589, and it
+    # left `mechanism_reach.SITES` when `Help > About ImageJ...` ran. Nothing about this
+    # row changed: its citations are unchanged and the report simply lost a line.
+    assert "an unmeasured Java2D advance" not in text, "retired at #589"
+    assert "  13   ij.gui.RoiProperties" in text, "alone at thirteen now, not a tie"
     # ~~`assert "  14   " not in text`~~ — **#579 put a fourteen back**, and the two it put
     # it back for are above: a re-seeding rather than an arrival, and a path through the
     # interpreter rather than through the row's own chain. The two thirteens are untouched,

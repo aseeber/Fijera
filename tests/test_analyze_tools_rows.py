@@ -712,7 +712,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # plot. So this is the nearest miss the assertion will ever get from the other
     # direction: the vocabulary lost a class these rows' own sentences cite, and the rows
     # did not move, because a mention is not a wait.
-    assert len(cs.MECHANISM_NAMES) == 22
+    #
+    # **22 -> 21 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, a **twelfth**
+    # consecutive landing with these three rows static, and the departing name is the first
+    # that was never a *thing* at all: `an unmeasured Java2D advance` was one row of
+    # `src/pyfiji/ij1/font_advances.txt`, and it retired because an instrument was run. So
+    # the claim has now survived the vocabulary losing every dialog widget it had, a drawing
+    # class, a window constructor, a decoder, and a row of a data table — and the last is
+    # the furthest this assertion can get from a `PlugInFrame`, because the thing that moved
+    # the count was not code. *A window and not a path*, twelve landings running.
+    assert len(cs.MECHANISM_NAMES) == 21
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

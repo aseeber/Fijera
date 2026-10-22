@@ -7,6 +7,12 @@ awt.toolkit	sun.awt.windows.WToolkit
 java.awt.headless	null
 fiji.launched	no -- jjs with ij-1.54p.jar on the classpath, no ij.ImageJ instance
 ij.instance	null
+grid.sizes	9,10,11,12,13,14,15,16,17,18,19,20,24,30,40,45,48,59,60,61
+grid.styles	PLAIN,BOLD
+grid.aa	lcd_hrgb,on,off
+grid.pairs	40
+metrics.rows	120
+advances.rows	40
 aa.ij1.uses	LCD HRGB antialiasing text mode
 aa.ij1.uses.when.false	Nonantialiased text mode
 WHAT AGREED WITH THIS TABLE	the overlay pane is the same quantity command-effects.tsv records as img.ovl for these two rows, measured through a second door (RoiDecoder direct, no window); tests/test_roi_bounds.py asserts the two against each other

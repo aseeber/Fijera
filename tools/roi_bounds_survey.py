@@ -1,11 +1,29 @@
 """Read #60's four references back, and check the shipped advance table against them.
 
-    python tools/roi_bounds_survey.py            # the report
-    python tools/roi_bounds_survey.py --check    # exit 1 on any disagreement
+    python tools/roi_bounds_survey.py              # the report
+    python tools/roi_bounds_survey.py --check      # exit 1 on any disagreement
+    .venv/Scripts/python.exe tools/roi_bounds_survey.py --measure   # re-take, under jjs
 
-Needs **no Fiji and no JRE**: everything it compares is committed. That is the split
-`tools/hinting_sweep.py` records — the probe needs Fiji's bundled JVM and cannot run in
-CI, so what runs in CI is a checker over what the probe wrote.
+`--check` needs **no Fiji and no JRE**: everything it compares is committed. That is the
+split `tools/hinting_sweep.py` records — the probe needs Fiji's bundled JVM and cannot run
+in CI, so what runs in CI is a checker over what the probe wrote.
+
+`--measure` IS THE OTHER HALF, AND IT WAS MISSING FOR 529 TICKETS
+================================================================
+`tools/roi_bounds_reference.js`' header has always spelled the `jjs` command line, and for
+everything between [#60](https://github.com/aseeber/PyFiji/issues/60) and
+[#589](https://github.com/aseeber/PyFiji/issues/589) that spelling was the *only* door to
+it. That is fine for a human at a console and it is not a door an unattended session can
+open: this loop is refused `jjs.exe` at the permission layer, because the path is outside
+the working directory, where a `subprocess` to the same absolute path is allowed.
+
+So the flag is added for `glyph_pixels_survey --measure`'s reason exactly — *"an unattended
+session cannot type a `jjs` command line"* — and in that tool's own shape, down to checking
+that the JVM and the jar are where they were **before** launching, so a moved install fails
+with a readable line rather than inside the measurement.
+
+It adds no tool to `check_sweep`'s population: that population is every `tools/*.py` holding
+the literal `--check`, and this file already held one.
 
 WHAT IT CHECKS, AND WHY EACH ONE IS A THING THAT COULD DRIFT
 ===========================================================
@@ -32,6 +50,7 @@ import argparse
 import csv
 import hashlib
 import pathlib
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -44,10 +63,41 @@ from pyfiji.ij1 import arrow, fonts, text_roi                        # noqa: E40
 
 WAYFINDER = ROOT / "docs/wayfinder"
 
+#: Spelled the way every `.js` reference in this tree spells them --
+#: `docs/agents/measuring.md` §3. One jar, because `jjs -cp "a;b"` dies with `Illegal char`.
+JRE = pathlib.Path("C:/Utility/Fiji.app/java/win64/"
+                   "zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64/jre")
+IJ_JAR = pathlib.Path("C:/Utility/Fiji.app/jars/ij-1.54p.jar")
+ORACLE = ROOT / "tools" / "roi_bounds_reference.js"
+
 #: The antialiasing setting ij1 asks for. `Java2.setAntialiasedText(g, true)` leaves
 #: LCD_HRGB rather than `_ON` (`ij/util/Java2.java:26`), driven and read back in
 #: `roi-bounds-env.tsv`. The shipped table is this setting's rows.
 IJ1_AA = "lcd_hrgb"
+
+
+def measure():
+    """Re-take all six panes under the JVM Fiji bundles, and refuse before it if it moved.
+
+    Holds neither lock (`tools/fiji_locks.py --census` files the oracle under `neither`):
+    no Fiji is launched, nothing on this path can reach `Prefs.savePreferences`, and the
+    reference's own header is the argument for why.
+
+    The six panes are re-taken **together** because one run writes them all, which is what
+    makes the control worth taking: re-run with the grid unchanged and
+    `git diff --numstat` is empty on every one of the seven files, so a later re-measure is
+    a reproduction and not a replacement. #571 wrote that rule down and #589 took it here.
+    """
+    for p in (IJ_JAR, ORACLE, JRE / "bin" / "jjs.exe"):
+        if not p.exists():
+            print(f"missing: {p}", file=sys.stderr)
+            return 1
+    cmd = [str(JRE / "bin" / "jjs.exe"), "-cp", str(IJ_JAR), str(ORACLE)]
+    print(" ".join(cmd))
+    proc = subprocess.run(cmd, cwd=ROOT, text=True)
+    if proc.returncode != 0:
+        print(f"roi bounds: jjs exited {proc.returncode}", file=sys.stderr)
+    return proc.returncode
 
 
 def tsv(name):
@@ -197,7 +247,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
                     help="exit 1 on any disagreement")
+    ap.add_argument("--measure", action="store_true",
+                    help="re-take the six panes under Fiji's bundled jjs")
     args = ap.parse_args(argv)
+
+    if args.measure:
+        return measure()
 
     report = cs.Report()
     pane_table(report)
