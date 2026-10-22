@@ -17,6 +17,7 @@
 #   - ralph exits 1 (preflight) or 2 (BLOCKED / systemic)      (a human must look)
 #   - ralph exits 3: the usage limit did not reset within its   (rerun after the reset;
 #     wait cap. Shorter limits ralph sleeps through itself       nothing is wrong)
+#   - ralph exits 4 (an uncaught throw) or any other non-zero   (a human must look)
 #   - a wave ends with the backlog not smaller than it began   (a stall: the loop is
 #     spending iterations without moving the Destination, and more of them will not help)
 #   - the iteration budget is spent                            (the usage cap; rerun tomorrow)
@@ -66,6 +67,13 @@ function Write-Banner {
     Write-Host ('=' * 78) -ForegroundColor Cyan
 }
 
+filter ConvertTo-NativeLine {
+    # ralph.ps1's filter of the same name, for the same reason: under `2>&1` a stderr line is an
+    # ErrorRecord, and `Out-String` renders it as a five-line error block -- whose last line is
+    # what Get-BacklogCount would have read as the count. TargetObject is the line as written.
+    if ($_ -is [System.Management.Automation.ErrorRecord]) { "$($_.TargetObject)" } else { "$_" }
+}
+
 function Get-BacklogCount {
     # One number off the same derivation everything else reads. ~1 min: pyfiji_rows()
     # builds a real menu bar. Returns -1 rather than throwing, because a campaign that
@@ -75,12 +83,16 @@ function Get-BacklogCount {
     # One definition of *discharged*, read from the oracle rather than re-spelled here: a
     # wave that transcribes classes and leaves honest `NeedsMechanism` refusals moves this
     # number and not `len(backlog_rows())`, which is what the first version counted (#300).
-    $out = & $venvPython (Join-Path $ralph 'destination_check.py') --undischarged 2>&1
+    $out = @(& $venvPython (Join-Path $ralph 'destination_check.py') --undischarged 2>&1 | ConvertTo-NativeLine)
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
     if ($code -ne 0) { return -1 }
-    $n = ($out | Out-String).Trim() -split "`n" | Select-Object -Last 1
-    if ($n -match '^\d+$') { return [int]$n }
+    # The last line that IS a count, not the last line. stdout and stderr arrive merged, so a
+    # warning written after the count -- Qt has plenty to say while a menu bar is built --
+    # would otherwise be "the last line", and the campaign would refuse to start on a reading
+    # that had succeeded. Measured in the stub sandbox on 2026-10-22.
+    $n = $out | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^\d+$' } | Select-Object -Last 1
+    if ($n) { return [int]$n }
     return -1
 }
 
@@ -120,7 +132,7 @@ for ($wave = 1; $wave -le $MaxWaves; $wave++) {
     if (-not $DryRun) { $emitArgs += '--apply' }
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    $emitOut = & $venvPython @emitArgs 2>&1
+    $emitOut = @(& $venvPython @emitArgs 2>&1 | ConvertTo-NativeLine)
     $emitCode = $LASTEXITCODE
     $ErrorActionPreference = $prev
     ($emitOut | Out-String).Trim() -split "`n" | ForEach-Object { Write-Host "  $_" }
@@ -178,6 +190,17 @@ for ($wave = 1; $wave -le $MaxWaves; $wave++) {
     }
     if ($ralphExit -eq 1) {
         $stopReason = "ralph's preflight refused -- the tree needs a human"
+        break
+    }
+    if ($ralphExit -eq 4) {
+        $stopReason = "ralph threw an unhandled error -- its RALPH THREW line above names the file and line; the tree was left as it was"
+        break
+    }
+    if ($ralphExit -ne 0) {
+        # A code this loop has no reading for. Carrying on would run the stall detector and the
+        # next wave over a tree nobody has looked at, which is how an exit 4 would have been
+        # read before it had a branch above.
+        $stopReason = "ralph exited $ralphExit, which campaign.ps1 has no reading for -- read the log before rerunning"
         break
     }
 
