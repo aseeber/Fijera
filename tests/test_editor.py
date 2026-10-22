@@ -1340,7 +1340,12 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # **40 -> 39 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one label and
     # the name **kept** — eleven other labels still refuse under `a non-image top-level
     # window`, so this is the one-of-many shape rather than the one-and-one above.
-    assert len(live) == 39
+    #
+    # **39 -> 38 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, a one-and-one,
+    # and the fourth failure mode: a name that is accurate, correctly sized, and still not
+    # the whole bill, because what it omits is *below* the statement it names rather than
+    # inside it. See `tests/test_command_registry.py`'s note on the same number.
+    assert len(live) == 38
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1536,7 +1541,16 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # about what an **entry** cannot: a `MECHANISM_NAMES` row records which class a label
     # waits on and has no field for how much of it, so a price formed from one is the
     # class's own size and is an upper bound with no relation to the answer.
-    assert len(declared) == 22
+    #
+    # **22 -> 21 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, a FIFTH
+    # reading and the one that most clearly is not about names at all: `an unmeasured
+    # Java2D advance` was paid in full, was the whole debt at the statement it named, and
+    # was still not the whole bill for the row, because `AboutBox.run` continued for three
+    # more statements. The four readings above are all about what a *name* can carry; this
+    # one is about what a **sentence** can carry, which is a position in a method and not
+    # an extent. It is also the only retirement in this ledger that no diff of `src/`
+    # explains -- what discharged it was `tools/roi_bounds_survey.py --measure`.
+    assert len(declared) == 21
 
 
 # ===========================================================================
@@ -1950,7 +1964,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # fourth says is the same thing the other three do from a new angle — `REFUSING_DEFS`
     # counts raises and this one counts doors, and a built-in library is all raises and no
     # doors.
-    assert port_barrier.REFUSING_DEFS == 317
+    #
+    # **317 -> 316 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, one def and
+    # again no cancellation — but this one is *not* whole-body, which is what separates it
+    # from #579's and is why `WHOLE_BODY_REFUSALS` stays at 83. What was deleted is
+    # `about_box.run`'s last statement: a `raise` naming the three statements of
+    # `AboutBox.java:64-66`, at the end of a function that ran thirteen others. So a fifth
+    # landing gives a fifth number, and this one adds the distinction the other four did not
+    # need: a `raise` can be a module's **door** or its **tail**, this pin counts both, and
+    # only the door moves the whole-body one.
+    assert port_barrier.REFUSING_DEFS == 316
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2404,7 +2427,17 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # `Curve Fitting...` stops refusing. The corpus rises 546 -> 550 over a file count flat
     # at 175, on a landing that added a module: `ui/fitter.py` is scaffolding and names
     # nothing this sweep reads.
-    assert silent_arms.ROW_EXPOSURE == 200
+    #
+    # **200 -> 201 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, a FIFTH
+    # consecutive landing where the arriving row is the row the landing made run, over a
+    # corpus **flat at 547 across 175 files**. Five running makes it the rule rather than a
+    # pattern, and this one is the clearest case the count has had of the thing it is
+    # accused of: `about_box._refuse` guards a font size nobody has measured, `AboutBox`
+    # asks for 20 and 45, and the table now has both — so the named absence is real, the row
+    # runs, and **no input to this row can reach the guard at all**. The sweep cannot tell a
+    # branch kept deliberately dead from one a click can enter, which is exactly what
+    # *an upper bound* means.
+    assert silent_arms.ROW_EXPOSURE == 201
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -193,10 +193,15 @@ about one run and not about the row.
 
 ## 6. What stops the row is two numbers of one rectangle, and the other two are already right
 
+> **Discharged by [#589](https://github.com/aseeber/PyFiji/issues/589).** The size was
+> measured, the row runs, and `an unmeasured Java2D advance` has retired from
+> `command_survey.MECHANISM_NAMES` and from `mechanism_reach.SITES`. This section is kept
+> as it was written because its *prediction* is the finding — see §8.
+
 `AboutBox.java:46` builds `SansSerif PLAIN 45` and `:48` is the first `add(...)`. That
 reaches `TextRoi.updateBounds`, which measures the line through `stringWidth`
-(`TextRoi.java:544-547`), and `src/pyfiji/ij1/font_advances.txt` has rows at 9 through 20 and
-at 24 and has none at 45.
+(`TextRoi.java:544-547`), and `src/pyfiji/ij1/font_advances.txt` had rows at 9 through 20 and
+at 24 and none at 45.
 
 It is not an arithmetic gap, and that table's own header is the ruling: *"Java2D grid-fits
 its advances through the face's own hinting, so `round(hmtx*size/unitsPerEm)` is wrong for 10
@@ -250,19 +255,85 @@ same call. Six of the seven need only what is committed, because `SMALL_FONT` is
   refers to `imagej_updater.UPDATE_IMAGEJ_MENUS` instead, which is `image_info`'s rule for
   the same hazard, and the residue fell back by one before any pin was edited.
 
+## 8. #589: the measurement, and the one statement that was not placement
+
+**The size was measured and the row runs.** `45` into `tools/roi_bounds_reference.js`'
+`SIZES`, `tools/roi_bounds_survey.py --measure`, and `font_advances.txt` gained two rows
+(PLAIN and BOLD). All four numbers of `text[0]`'s rectangle came out right on the first
+comparison, and with ij1's own seven strings the **whole** of `img.ovl` reproduces term for
+term — `7;0:305,14,276,60;…;0:326,395,265,28`, which is the cell.
+
+**The queue could not have priced this row and this file could.** §6's own prediction was
+*"the day it is run at 45 this row runs with no code change"*, and the Work-left bullet
+beneath it said the opposite in the same breath — *"that turns `About ImageJ...` from
+refusing to one statement further on, not to running"*. Both were written at #315 and the
+second was right. `ij1/about_box.py` said it too, under its own heading.
+
+So the knowledge was in the tree three times over, and the one place it could not be was
+**`MECHANISM_NAMES`**, which records what a row stops *on* and has no field for what lies
+below it. A reader pricing this row off `command_survey --pane mechanism` — which is what a
+mechanism ticket reads — saw a one-line measurement and nothing else. That is #570's *"no
+field for how much"* from the other side: there the queue overstated a row by naming a
+4,440-line class for five lines of work, here it understated one by naming the first
+absence and not the remainder.
+
+**Two of the three remaining statements were free and the third was not.** `imp.setOverlay`
+wanted a list of `Roi`, which ADR 0007 §6 already makes an overlay; `imp.show()` wanted the
+seam #39 built. `ImageWindow.centerNextImage()` is one statement —
+`centerOnScreen = true`, `ImageWindow.java:711-713` — and it reads as placement. The static
+has **two** readers, eleven lines apart in the class that declares it:
+
+| `ImageWindow.java` | what it does |
+|---|---|
+| `:142-143` | `GUI.center(this)` — the placement a reader expects |
+| `:49` | `textGap = centerOnScreen?0:TEXT_GAP` — **deletes the info-line band** |
+| `:145` | `centerOnScreen = false` — unconditional, so the flag is spent by the first window built |
+
+So this row's window is both moved *and* 11 px shorter than the same image's ordinary one,
+and it has no subtitle to paint. `frame_size(600, 426)` is 626x**486**; the cell says
+`967,229,626,475`. Those eleven pixels are the only evidence anywhere in this tree that the
+second reader exists, and a port that had treated `centerNextImage` as a `setLocation`
+would have been wrong in a term it was already asserting.
+
+`gui.center` was written at #36 for `GenericDialog` and this is its first image-window
+caller, which `ij1/gui.py`'s *"the image window is not one of them in the usual case"* now
+says out loud rather than by implication.
+
+**`port_barrier`'s census moves by one row, and the row is the wrong one**: 859/1052/1 ->
+859/1053/1, the arrival being `AboutBox.run` reading **`refuses`**. `run` reaches
+`overlay_boxes` -> `text_roi_bounds` -> `_refuse`, a guard kept for a size nobody has
+measured — and `AboutBox` asks for 20 and 45, both of which the table now has. So the
+method that makes the row run is filed on the unfinished side, behind a branch no click can
+enter. Third consecutive landing where the paying method does that.
+
+**The flat measurement underneath it is the more useful one.** Before `run` became
+`AboutBox.run` the census was *completely* flat — nothing arrived, left or flipped, over a
+landing that retired a mechanism and made a row run — because `transcribed_methods` counts
+methods **of a class** and `AboutBox`, `TextRoi` and `GUI` were each transcribed here as a
+module of free functions. **43 of the 241 credited classes still are**, including
+`ByteProcessor` and `ColorProcessor`. `AboutBox` left that set only because
+`executer.register` wants a factory it can call. `tools/port_barrier.py`'s own ledger
+carries the measurement.
+
 ## Work left
 
-* **Measure `SansSerif PLAIN 45`.** `tools/roi_bounds_reference.js` under the bundled JRE,
-  one row appended to `src/pyfiji/ij1/font_advances.txt`. That turns `About ImageJ...` from
-  refusing to *one statement further on*, not to running — see the next item.
-* **`AboutBox.java:64-66` is not built**: `imp.setOverlay`, `ImageWindow.centerNextImage` and
-  `imp.show()`. The cell's `img.win=967,229,626,475` is the term this ticket makes no attempt
-  on, and `about_box.run` already raises for it so that filling the font gap cannot produce a
-  silent `None`.
+* **`text[5]`'s box is reconstructed, not reproduced.** `IJ.freeMemory()` is this process's
+  memory and not that one's. The width is recoverable anyway because **every decimal digit
+  in Arial shares one advance** (11 px at size 20), so the box depends on the string's
+  *length* alone — the recorded 240 says 22 characters. A first draft of the test used the
+  live string, passed, and failed on the next run inside the same session when in-use memory
+  crossed from two digits to three and the box grew to 251. Both are asserted.
+* **`ij1/about_box.py` is a module of free functions, so none of it is in the barrier
+  census.** Not a defect of this row; a property of 44 classes, now measured and recorded in
+  `tools/port_barrier.py`'s ledger. Whether that column should count module-level `def`s
+  credited to a class is a question for whoever owns it.
 * **Whether PyFiji's About box should carry ij1's licence line** — `text[6]` is *"ImageJ is
   in the public domain"*, a true sentence about ij1 and a licence claim in an application
-  that is not ij1. It is transcribed unchanged and left unruled deliberately: it sits three
-  boxes below the refusal, so no build turns on it today.
+  that is not ij1. It is transcribed unchanged and left unruled, and **the reason it was
+  free to defer has expired**: the bullet used to end *"it sits three boxes below the
+  refusal, so no build turns on it today"*, and since #589 the row runs and the sentence is
+  drawn into a window a user can open. It is now a live claim and it is a human's to rule
+  on — the same ruling that decided `text[0]` and `text[4]` the other way under ADR 0005.
   `docs/adr/0004-lgpl-compliance.md` is where it would be decided, and
   `tests/test_help_rows.py` asserts the literal so that nobody decides it quietly instead.
 * ~~**`a menu bar that gains a row after the build` now carries three rows**, and

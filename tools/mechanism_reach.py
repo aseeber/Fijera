@@ -998,7 +998,31 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: deletes the seed. #570's, #580's and #581's departures were each silent for a different
 #: reason — a class nothing else named, a constructor, a class never transcribed at all —
 #: and this is the first where the tree can see what paid it.
-DIGEST = "6bd750bbfd73c15e90ba1ca0f2c5d9b463c56125a2cba1095573648512518c4f"
+#:
+#: **[#589](https://github.com/aseeber/PyFiji/issues/589) is `0 6` again — 23 mechanisms to
+#: 22, `an unmeasured Java2D advance` out, and NO SURVIVING ROW REWRITTEN.** The number is
+#: the same as #570's, #580's and #581's and the cause is a fourth distinct one, which is
+#: now the pattern rather than a run of coincidences: a mechanism over one label leaves six
+#: rows and disturbs nothing, and *why* it left is invisible here every time.
+#:
+#: What is new is the **kind of absence that ended**. Every other departure this table has
+#: recorded was a class or a method somebody transcribed; this one was a **row of a data
+#: file**, and the two methods it was seeded on — `TextRoi.updateBounds` and
+#: `TextRoi.stringWidth` — were *already built in this port when the seed was written*.
+#: `ij1/text_roi.update_bounds` has run since #60. So the seed was never pointing at
+#: missing code, and no reading this table takes could have said so: `sealed`, `name`,
+#: `attr` and the rest all ask what a walk of **ij1's** class graph reaches, and a walk of
+#: ij1 cannot see that `src/pyfiji/ij1/font_advances.txt` has nineteen sizes rather than
+#: twenty.
+#:
+#: That is worth keeping beside #581's entry, which found the mirror image — a seed on a
+#: class this port never transcribed at all. Between them the two say the same thing about
+#: this asset from both ends: **a `SITES` seed is a reference into ij1 and carries no claim
+#: about PyFiji**, so neither its arrival nor its departure can be checked against what is
+#: built here. #579 already found the half of that which bites — a justification that had
+#: expired two tickets earlier with nothing able to notice — and this is the half that does
+#: not bite and is the same property.
+DIGEST = "7c272d3dec994fdc8297dd3d7a0851b15420c0425bef57182a9c6fb8e65f3669"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2088,10 +2112,23 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # `ij.gui.RoiProperties`' reason in reverse: the constructors decide nothing, `init` is a
     # field copy and a `setAntiAlias`, and the number that decides the box is taken two calls
     # below. Whether this lands in `NARROW` below is the calibration's to say.
-    "an unmeasured Java2D advance": frozenset({
-        ("ij.gui.TextRoi", "updateBounds"),                   # TextRoi.java:489
-        ("ij.gui.TextRoi", "stringWidth"),                    # TextRoi.java:544
-    }),
+    # **`"an unmeasured Java2D advance"` was an entry here from
+    # [#315](https://github.com/aseeber/PyFiji/issues/315) to
+    # [#589](https://github.com/aseeber/PyFiji/issues/589)**, and it retires with its
+    # `command_survey.MECHANISM_NAMES` entry on the commit that measured size 45:
+    #
+    #     "an unmeasured Java2D advance": frozenset({
+    #         ("ij.gui.TextRoi", "updateBounds"),               # TextRoi.java:489
+    #         ("ij.gui.TextRoi", "stringWidth"),                # TextRoi.java:544
+    #     }),
+    #
+    # **It is the one entry this table lost to an instrument run rather than to a build**,
+    # and the pair of methods is why it was worth seeding at all: the comment above argued
+    # that seeding on `stringWidth` alone would read every overlay-building row as reaching
+    # nothing, and `updateBounds` is what carried the reach. Both are still absent from no
+    # module — `ij1/text_roi.update_bounds` runs and always did — so what left is not a
+    # transcription but a **row of a table**, which is the only kind of absence this
+    # vocabulary has ever named that no class-graph walk could have found.
     # **`"ij.gui.ShapeRoi"` was an entry here from
     # [#367](https://github.com/aseeber/PyFiji/issues/367) to
     # [#548](https://github.com/aseeber/PyFiji/issues/548)**, and it retires with its

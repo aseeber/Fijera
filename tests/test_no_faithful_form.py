@@ -105,8 +105,17 @@ def test_a_row_that_waits_for_a_ticket_still_gets_the_other_sentence():
     [#529](https://github.com/aseeber/PyFiji/issues/529) built it**, and a control that lands
     is a control that stops controlling: `report_shortfall`'s third arm would have reported
     *"reached something not transcribed"* and this test would have gone red for the right
-    reason at the wrong place. `Help ▸ About ImageJ...` replaces it — #315's other row, the
-    same submenu, the same tier, and still `NeedsMechanism` on `an unmeasured Java2D advance`.
+    reason at the wrong place. `Help ▸ About ImageJ...` replaced it — #315's other row, the
+    same submenu, the same tier.
+
+    **And it landed too, at [#589](https://github.com/aseeber/PyFiji/issues/589).** Twice in
+    a row, which turns the sentence above from an incident into this test's standing
+    hazard: a control chosen from the refusing set is a control chosen from the set this
+    project is actively emptying, and both of `Help`'s rows have now run out of it. The
+    successor is `Image ▸ Color ▸ Show LUT`, deliberately picked from a **different** menu
+    and a different mechanism — `java.awt.Graphics2D's own rasterisation`, whose absence is
+    a rasteriser's pixels rather than a line of a table, so it cannot be discharged by
+    running an instrument the way #589 discharged the last one.
 
     Deliberately a *refusing* row and not a label with no entry at all. Both take the same
     arm, but a label `COMMANDS` has never held takes it through `entry is None`, so a control
@@ -114,12 +123,12 @@ def test_a_row_that_waits_for_a_ticket_still_gets_the_other_sentence():
     """
     from pyfiji.ij1.ij import IJ
 
-    assert executer.COMMANDS["About ImageJ..."][0] in executer.REFUSALS
+    assert executer.COMMANDS["Show LUT"][0] in executer.REFUSALS
     IJ.logs.clear()
     IJ.statuses.clear()
-    executer.report_shortfall("About ImageJ...",
+    executer.report_shortfall("Show LUT",
                               NotTranscribed("ij1 answers this row with x"))
-    assert IJ.statuses[-1] == "Not built yet: About ImageJ..."
+    assert IJ.statuses[-1] == "Not built yet: Show LUT"
     assert "is not transcribed" in IJ.logs[-1]
 
 

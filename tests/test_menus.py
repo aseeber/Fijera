@@ -5384,7 +5384,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # unrelated — `ij.plugin.AboutBox` and
                                   # `ij.plugin.ImageJ_Updater`, which share `Help` and
                                   # nothing else.
-                                  - len(about_box.MENU_GAPS)
+                                  #
+                                  # **The `about_box` term changed tables at
+                                  # [#589](https://github.com/aseeber/PyFiji/issues/589) and
+                                  # did not change value** — `MENU_GAPS` to `MENU_ROWS`,
+                                  # one either way — which is the `imagej_updater` note
+                                  # below happening a second time to the *other* half of
+                                  # #315's pair, ten tickets later. Both of `Help`'s rows
+                                  # have now crossed from `NeedsMechanism` to `runs` and
+                                  # this expression has recorded neither, because it counts
+                                  # rows that are not `NotBuilt` and both states are on the
+                                  # same side of that line. A first draft of #589 deleted
+                                  # the term instead and the sum went up by one: the row is
+                                  # still accounted for, just from a different table.
+                                  - len(about_box.MENU_ROWS)
                                   # **The `imagej_updater` term changed tables at
                                   # [#529](https://github.com/aseeber/PyFiji/issues/529) and
                                   # did not change value**, which is the one shape this
@@ -7744,6 +7757,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # this one. One class, two registrations, and the eleventh
                                # bucket above is where that is asserted from the other end.
                                + len(imagej_updater.MENU_ROWS)
+                               # **`+ len(about_box.MENU_ROWS)` as of
+                               # [#589](https://github.com/aseeber/PyFiji/issues/589)**, one
+                               # row, and it completes the pair the entry above opened:
+                               # `Help`'s other row. Same `len()` on both sides of this test
+                               # for the same reason, and the same *shape* of landing ten
+                               # tickets apart — a row that has been answered since #315
+                               # finally running, so the `NotBuilt` side does not move and
+                               # this side gains one.
+                               #
+                               # What makes it worth its own sentence is that the two halves
+                               # of #315 were bought by completely unrelated work:
+                               # `Refresh Menus` by a menu bar `ui/main_window` can rebuild,
+                               # and this one by adding `45` to a font grid and re-running
+                               # `tools/roi_bounds_survey.py --measure`. One ticket, one
+                               # submenu, two rows, and nothing in common between the two
+                               # mechanisms that freed them.
+                               + len(about_box.MENU_ROWS)
                                # **`+ len(text_writer.MENU_ROWS)` as of
                                # [#528](https://github.com/aseeber/PyFiji/issues/528)**, and
                                # it is **one** term for a landing of two rows, which is the
@@ -8498,7 +8528,12 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: opposite side of the same landing: the group key died because of the *other* rows in this
 #: submenu, and the **class** key did not die at all (`TICKETS_BY_CLASS` is flat), which is
 #: the first landing here where those two answers disagree in this direction.
-BACKLOG_GROUPS = 28
+#:
+#: **30 -> 29 with [#581](https://github.com/aseeber/PyFiji/issues/581) and 28 -> 27
+#: with [#589](https://github.com/aseeber/PyFiji/issues/589)**, which empties
+#: `Help @ invariant` -- see `BACKLOG_ROWS` below for why the whole submenu went with
+#: one row, and for the wrong prediction this pin refuted on the way.
+BACKLOG_GROUPS = 27
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9834,7 +9869,22 @@ BACKLOG_GROUPS = 28
 #: **80 -> 79 with [#588](https://github.com/aseeber/PyFiji/issues/588)**, one row —
 #: `Analyze > Tools > Curve Fitting...` — and the first of this file's one-row landings in
 #: four where the row's class is **not** what the ticket key was made of. See `TICKETS`.
-BACKLOG_ROWS = 79
+#:
+#: **84 -> 83 with [#579](https://github.com/aseeber/PyFiji/issues/579) and 79 -> 78 with
+#: [#589](https://github.com/aseeber/PyFiji/issues/589)**, one row each.
+#:
+#: #589 is `Help > About ImageJ...`, and `BACKLOG_GROUPS` falls with it, 28 -> 27:
+#: `Help @ invariant` empties, because `Refresh Menus` ran at #529 and this was the only
+#: other row under the key. So #315's two rows are also this group's two rows, and the
+#: group outlived the first of them by ten tickets.
+#:
+#: **A first draft of this entry claimed the group held, and the pin caught it**, which is
+#: worth keeping because the claim was not careless — `Help` has `Update ImageJ...` under
+#: it, and it is `NoFaithfulForm`. The reasoning that fails is *"a key survives while any
+#: unbuilt row remains"*: `backlog` is not the unbuilt rows, it is the rows a ticket could
+#: be written for, and a `NoFaithfulForm` row is ruled out of it by `executer`'s own
+#: verdict. The two sets differ exactly where this entry guessed they did not.
+BACKLOG_ROWS = 78
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11245,9 +11295,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: than the row count. #562's *the deciding term is a column of the reference* read from the
 #: third side: #580 found the `measuring` clause silent on an invariant cell and the class
 #: half flat, and here the same silence moves the other half instead.
-TICKETS = 24
+#:
+#: **27 -> 26 with [#579](https://github.com/aseeber/PyFiji/issues/579), 24 -> 23 with
+#: [#589](https://github.com/aseeber/PyFiji/issues/589).** Derived
+#: (`Counter(k[0] for k in tickets(backlog))`) rather than subtracted.
+#: **14 -> 13 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, with
+#: `TICKETS_BY_CLASS` flat at 10 -- the submenu half again, as at #580, and for the
+#: reason a one-row class usually moves *both*: `ij.plugin.AboutBox` has one backlog
+#: row and `Help` has one too, so the two keys coincide and `ticket_rule` files the
+#: pair under the submenu. The class half cannot fall twice for one row.
+TICKETS = 23
 TICKETS_BY_CLASS = 10
-TICKETS_BY_SUBMENU = 14
+TICKETS_BY_SUBMENU = 13
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12078,7 +12137,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # fired, found nothing to promote, and the two schemes were already agreeing before it
     # ran. Where #580's never fired and #579's fired over a class it promoted, this one
     # fired over a class it declined to promote.
-    assert len(span_only) == 23
+    #
+    # **23 -> 22 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, one key for one
+    # row, and the clause buys nothing a **thirteenth** time — back in #580's bucket rather
+    # than #579's. `ij.plugin.AboutBox` is `invariant` (`command-effects.tsv:425` is
+    # identical on both specimens), so the chosen rule's `measuring` clause **never fires**
+    # and the class is never a class key at all; both schemes key this row by submenu, and
+    # `Help @ invariant` empties under either.
+    #
+    # Thirteen no-ops and one payoff. Three consecutive landings have now each been a
+    # different one of the three ways the clause can fail to buy anything — #580's never
+    # fired, #579's fired with nothing to separate, and this one could not fire because the
+    # cell does not vary. The number is the same in all three.
+    assert len(span_only) == 22
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -12914,7 +12985,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # submenu and tier exactly as this rival does. Three one-row classes, three different
     # routes to the same agreement, and the entry above's reading holds through all of them:
     # the gap between the schemes needs a class with more than one row.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (28, 32)
+    #
+    # **(28, 32) -> (27, 32) with [#589](https://github.com/aseeber/PyFiji/issues/589)**: a
+    # **third** consecutive landing where the rival and the chosen rule agree, and a third
+    # distinct reason. #580's class was invariant so the `measuring` clause never fired;
+    # #579's was `measuring` but backed one row; `ij.plugin.AboutBox` is invariant *and*
+    # backs one row, so it is both of the previous two cases at once and neither scheme had
+    # anything to disagree about.
+    #
+    # Three agreements in a row is the longest this comparison has had, and it is not
+    # evidence against the chosen rule: every one of the three is a one-row class, which the
+    # entry above already named as the case where every keying scheme collapses onto the same
+    # partition. What the backlog has been losing lately is one-row classes.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (27, 32)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -13270,7 +13353,18 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # `Analyze > Tools @ invariant`. That is the second time an invariant one-row class has
     # produced agreement-because-there-is-no-split, and the two are worth reading together:
     # #580's cell was invariant and so is this one, which is the term `measuring` reads.
-                 else (r["submenu"], r["tier"])) == (27, 4)
+    #
+    # **(27, 4) -> (26, 4) with [#589](https://github.com/aseeber/PyFiji/issues/589)**,
+    # one key and no pair for one row, and the rival agrees a **seventh** consecutive
+    # time -- back by #580's route rather than the entry above's. `ij.plugin.AboutBox`
+    # is in neither `spanning` nor `measuring` (one row, one submenu, and a cell that is
+    # identical on both specimens), so this rival and the chosen rule key its row by the
+    # **same** key, `Help @ invariant`, and there is no split to be invisible.
+    #
+    # Seven agreements, and the ledger above now has both causes twice over. The honest
+    # reading is the one #580's entry reached: these rules differ only on classes with
+    # more than one backlog row, and the backlog has been losing one-row classes.
+                 else (r["submenu"], r["tier"])) == (26, 4)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

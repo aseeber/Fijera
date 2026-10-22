@@ -229,7 +229,14 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # markers could move a `PlugInFrame` row either, so the claim survives a departure of
     # each kind the ledger above distinguishes: a widget, a window, a transport, a class
     # paid in half and a class paid in full.
-    assert len(names) == 22
+    #
+    # **22 since [#589](https://github.com/aseeber/PyFiji/issues/589)** retired
+    # `an unmeasured Java2D advance` -- a **twelfth**, and the first departure that was
+    # not a *thing* at all: one row of `src/pyfiji/ij1/font_advances.txt`, discharged by
+    # running `tools/roi_bounds_survey.py --measure`. #581 was the cleanest of the
+    # eleven because a TIFF transport has no surface a window row could care about; this
+    # is cleaner still, because **no code was written that a window row could read**.
+    assert len(names) == 21
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

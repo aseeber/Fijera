@@ -3206,8 +3206,59 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: does not import `shortfall` at the head, and `claim_audit.refusing_functions` grades the
 #: whole `def`. So a pin that measures the **spelling** and a pin that measures the **count**
 #: part again, three landings after #581 made the cleanest demonstration of it.
+#:
+#: **THE BARRIER CENSUS IS 859/1052/1 -> 859/1053/1: ONE ARRIVED, NONE LEFT, NONE FLIPPED**
+#: — derived the usual way, against `origin/main` in a detached worktree, with the whole
+#: `{method: verdict}` map dumped on both sides and diffed key by key.
+#:
+#: **The arrival is `AboutBox.run`, and it reads `refuses`.** That is the third consecutive
+#: landing where the method that *paid* a mechanism files on the unfinished side of this
+#: column — #579's was `Plot.get_size`, #580's `Plot.set_style` — and this one has the
+#: shortest explanation any of them has had. `run` reaches `overlay_boxes`, which reaches
+#: `text_roi_bounds`, which calls `about_box._refuse` when a size has no row in
+#: `font_advances.txt`. That guard is **deliberately kept and deliberately unreachable**:
+#: `AboutBox` asks for 20 and 45 and the table has both. So the column whose subject is
+#: where transcription ends files the row's whole body behind a branch no click can enter,
+#: which is `tools/silent_arms.py`'s `ROW_EXPOSURE` finding arriving at a second instrument.
+#:
+#: **And the measurement that matters here was taken before the class existed.** A first
+#: draft of #589 registered `about_box.run` as a bare function; the census was then
+#: **completely flat** — 859/1052/1 both sides, nothing arrived, left or flipped — over a
+#: landing that retired a mechanism and made a row run. The reason is structural:
+#:
+#:     transcribed_methods:3571   if mod != module or "." not in qual: continue
+#:
+#: The population is methods **of a class**. `AboutBox`, `TextRoi` and `GUI` were all
+#: transcribed here as modules of free functions, which is this port's ordinary house
+#: style, so all three were credited by `claim_audit.transcribed_classes()` and contributed
+#: **zero rows**. `ImageWindow` has a class and 18 rows, and none moved: what changed in
+#: that file is `frame_insets`, `window_height` and `frame_size`, every one of them
+#: module-level too.
+#:
+#: **43 of the 241 credited classes are still in that position** — 18% of the transcribed
+#: surface, including `ByteProcessor`, `ColorProcessor`, `Arrow`, `Blitter` and
+#: `CompositeImage`. So `859 + 1053 + 1` is not *"every ij1 method this port has
+#: transcribed"*; it is every method of those transcribed classes that happen to be
+#: **spelled as classes here**, and the complement is invisible rather than counted as
+#: unbuilt. `AboutBox` left that set only because the registry forced a class out of it —
+#: `executer.register` wants a factory it can call — so the one row this landing added to
+#: the census is there for a reason that has nothing to do with the census.
+#:
+#: Read beside #580's entry, which found that *the method that paid the mechanism is in
+#: neither population*, this is the same hole measured instead of met: that landing found
+#: one method outside the census, and this one gives the size of the outside.
+#:
+#: **`REFUSING_DEFS` 317 -> 316 off one deleted `raise`**, with `MODULES` and
+#: `WHOLE_BODY_REFUSALS` **flat**. The deletion is `about_box.run`'s tail — the three
+#: statements it had named as absent (`setOverlay`, `centerNextImage`, `show`) and which
+#: this landing built. It does not move `WHOLE_BODY_REFUSALS` because that `raise` was the
+#: *last statement of a function that ran thirteen others*, not a whole-body door, which is
+#: the distinction #581's entry drew in the other direction. `about_box._refuse` survives
+#: and is still counted: it is a live guard over a branch a click can no longer reach, and
+#: this pin cannot tell those apart — which is the same spelling-not-work reading #578's
+#: entry made with 384 absences behind three `raise` sites.
 MODULES = 297               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 317         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 316         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

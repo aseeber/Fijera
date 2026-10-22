@@ -86,7 +86,17 @@ var ROWS = [['HeLa Cells (48-bit RGB)', 'hela-cells.zip'],
 // BOLD 14 -- plus a band around each, so the table can say whether a size is special or
 // merely the one in evidence. 60 is far outside `ui.fonts.EXACT_HINTING_MAX_PX`, which
 // is why it cannot be borrowed from Qt.
-var SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 30, 40, 48, 59, 60, 61];
+//
+// 45 IS #589'S, AND IT IS THE FIRST SIZE HERE A *ROW* ASKED FOR RATHER THAN A SAMPLE.
+// Every other entry came off the five overlay ROIs of two `File > Open Samples` rows, or
+// off a band around them. `AboutBox.java:14` declares `LARGE_FONT=45` and `:46` builds
+// `new Font("SansSerif", Font.PLAIN, 45)`, so `Help > About ImageJ...` measures its first
+// text box at a size no sample in evidence draws at -- which is why that row waited on
+// `an unmeasured Java2D advance` from #315 until this line changed, and why it needed no
+// new instrument. It is `drawstring-rows.md` §1's rule read at its own face value: a size
+// belongs in this table when a committed cell draws at it.
+var SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 30, 40, 45, 48, 59, 60,
+             61];
 var STYLES = [['PLAIN', Font.PLAIN], ['BOLD', Font.BOLD]];
 
 // Latin-1, which is what every character in the five ROIs' text falls in -- including
@@ -395,6 +405,26 @@ en.row('awt.toolkit', System.getProperty('awt.toolkit'));
 en.row('java.awt.headless', String(System.getProperty('java.awt.headless')));
 en.row('fiji.launched', 'no -- jjs with ij-1.54p.jar on the classpath, no ij.ImageJ instance');
 en.row('ij.instance', String(IJ.getInstance()));
+// THE GRID, RECORDED RATHER THAN COUNTED BY HAND -- #589.
+//
+// `tests/test_roi_bounds.py` pinned `38` style/size pairs and `114` metrics rows as
+// literals, and adding one size to SIZES above turned both red with nothing to say which
+// number was the stale one. `glyph-pixels-env.tsv` had carried its own grid as a row since
+// #563 and this table had not, so the counts had no oracle on this side either.
+//
+// Written as the grid and the product separately: the product is what a reader checks a row
+// count against, and the grid is what says *which* sizes, which is the thing a count cannot
+// say and the thing that went wrong.
+var styleNames = [];
+for (var sn = 0; sn < STYLES.length; sn++) styleNames.push(STYLES[sn][0]);
+var aaNames = [];
+for (var an = 0; an < AA.length; an++) aaNames.push(AA[an][0]);
+en.row('grid.sizes', SIZES.join(','));
+en.row('grid.styles', styleNames.join(','));
+en.row('grid.aa', aaNames.join(','));
+en.row('grid.pairs', SIZES.length * STYLES.length);
+en.row('metrics.rows', SIZES.length * STYLES.length * AA.length);
+en.row('advances.rows', SIZES.length * STYLES.length);
 // Driven, not read: `Java2.setAntialiasedText(g, true)` is called on a real Graphics and
 // the hint it left behind is read back off it. That turns "Java2.java:26 sets
 // LCD_HRGB" from a source reading into the measurement the metrics pane keys off.
