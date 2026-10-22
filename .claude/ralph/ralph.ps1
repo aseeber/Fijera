@@ -197,10 +197,11 @@ function Test-Preflight {
 
     # A stale lock is a message, not a wait -- fiji_locks' own prescription. If one is
     # held, something is measuring and this loop must not add to the traffic.
-    $locks = & .venv\Scripts\python.exe tools\fiji_locks.py --check 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    # Through Invoke-VenvPython, because a warning that can speak on stderr must not be fatal.
+    $locks = Invoke-VenvPython -PyArgs @('tools\fiji_locks.py', '--check')
+    if ($locks.Exit -ne 0) {
         Write-Host "PREFLIGHT WARNING: fiji_locks --check is red:" -ForegroundColor Yellow
-        $locks | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
+        $locks.Lines | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
     }
 
     return $true
@@ -229,6 +230,39 @@ function Invoke-Gh {
         return [pscustomobject]@{
             Ok   = ($LASTEXITCODE -eq 0)
             Text = ($out | Out-String).Trim()
+        }
+    }
+    finally { $ErrorActionPreference = $prev }
+}
+
+function Invoke-VenvPython {
+    # The gate's python calls, for the same reason as Invoke-Gh, and it cost two campaigns
+    # before anybody looked. pytest's built-in faulthandler prints "Windows fatal exception:
+    # code 0x8001010d" and a thread dump to **stderr** whenever a COM call raises
+    # RPC_E_CANTCALLOUT_ININPUTSYNCCALL during the Qt/clipboard tests -- a handled exception,
+    # after which the run continues and completes. Captured with `2>&1` under 'Stop', that first
+    # line was terminating: the gate died at ~5% of the suite on 2026-10-18 and 2026-10-19, the
+    # uncaught throw exited ralph with 1, and campaign.ps1 reported it as "ralph's preflight
+    # refused" because 1 is preflight's code.
+    #
+    # Lines come back as STRINGS. Under 'Continue' the stderr lines still arrive as ErrorRecords
+    # in the stream, and a caller matching `^FAILED` should not have to know that. The record's
+    # TargetObject is the raw line; "$_" would turn an empty stderr line into the text
+    # "System.Management.Automation.RemoteException".
+    #
+    # Arguments are an explicit array rather than ValueFromRemainingArguments: `-m`, `-q` and
+    # `-rf` would be read as this function's own parameters.
+    param([string[]]$PyArgs)
+
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & .venv\Scripts\python.exe @PyArgs 2>&1
+        return [pscustomobject]@{
+            Exit  = $LASTEXITCODE
+            Lines = @($out | ForEach-Object {
+                if ($_ -is [System.Management.Automation.ErrorRecord]) { "$($_.TargetObject)" } else { "$_" }
+            })
         }
     }
     finally { $ErrorActionPreference = $prev }
@@ -311,8 +345,8 @@ function Invoke-Ratchets {
     }
     else {
         Write-Host "  pytest (5,499 tests, ~10 min) ..." -NoNewline -ForegroundColor DarkGray
-        $pytestOut = & .venv\Scripts\python.exe -m pytest -q -rf 2>&1
-        $nowRed = @($pytestOut | Select-String -Pattern '^FAILED (\S+)' |
+        $pytest = Invoke-VenvPython -PyArgs @('-m', 'pytest', '-q', '-rf')
+        $nowRed = @($pytest.Lines | Select-String -Pattern '^FAILED (\S+)' |
             ForEach-Object { $_.Matches[0].Groups[1].Value })
         $baseline = @(Get-Content (Join-Path $PSScriptRoot 'known-red.txt') |
             Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') } |
@@ -321,7 +355,16 @@ function Invoke-Ratchets {
         $new = @($nowRed | Where-Object { $baseline -notcontains $_ })
         $fixed = @($baseline | Where-Object { $nowRed -notcontains $_ })
 
-        if ($new.Count -eq 0 -and $fixed.Count -eq 0) {
+        # Tolerating stderr is only safe beside this. pytest exits 0 (all passed) or 1 (some
+        # failed) on a run that finished; anything else -- interrupted, internal error, no tests
+        # collected, a real crash -- printed no trustworthy FAILED list, and an empty list
+        # against an empty baseline would read as green.
+        if ($pytest.Exit -ne 0 -and $pytest.Exit -ne 1) {
+            Write-Host " RED (pytest did not finish: exit $($pytest.Exit))" -ForegroundColor Red
+            $pytest.Lines | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
+            $failed += 'pytest'
+        }
+        elseif ($new.Count -eq 0 -and $fixed.Count -eq 0) {
             Write-Host " green ($($nowRed.Count) known-red, unchanged)" -ForegroundColor Green
         }
         else {
@@ -348,13 +391,13 @@ function Invoke-Ratchets {
             continue
         }
         Write-Host "  $($r.name) ..." -NoNewline -ForegroundColor DarkGray
-        $out = & .venv\Scripts\python.exe @($r.args) 2>&1
-        if ($LASTEXITCODE -eq 0) {
+        $run = Invoke-VenvPython -PyArgs $r.args
+        if ($run.Exit -eq 0) {
             Write-Host " green" -ForegroundColor Green
         }
         else {
-            Write-Host " RED (exit $LASTEXITCODE)" -ForegroundColor Red
-            $out | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
+            Write-Host " RED (exit $($run.Exit))" -ForegroundColor Red
+            $run.Lines | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
             $failed += $r.name
         }
     }
@@ -624,7 +667,41 @@ for ($i = 1; $i -le $Iterations; $i++) {
             }
         }
 
-        $failed = Invoke-Ratchets -SkipSlow:$SkipSlowRatchets
+        # A gate that THROWS is a refusal on this PR, not the end of the run. Uncaught, the throw
+        # exits ralph with 1 -- preflight's code -- and leaves the tree on this branch, so
+        # campaign.ps1 stops on "the tree needs a human" with the PR uncommented and the
+        # campaign's remaining iterations unspent. Caught, it takes the red path's shape: a
+        # comment on the PR, a strike, and back to main.
+        #
+        # The claim is KEPT, as on the red path, and not released: the PR is open, and the
+        # frontier filters on assignee alone, so a released ticket would be offered to the next
+        # iteration with its finished work still waiting in the PR.
+        $gateError = $null
+        try {
+            $failed = Invoke-Ratchets -SkipSlow:$SkipSlowRatchets
+        }
+        catch {
+            $gateError = "$($_.Exception.Message) " +
+                "($([IO.Path]::GetFileName($_.InvocationInfo.ScriptName)):$($_.InvocationInfo.ScriptLineNumber))"
+        }
+        if ($gateError) {
+            Write-Host ""
+            Write-Host "GATE THREW: $gateError" -ForegroundColor Red
+            Write-Host "The work was not graded. Leaving the PR open for a human." -ForegroundColor Red
+            $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
+            if ($pr) {
+                $note = "Ralph did not merge this: the merge gate itself threw before it could grade " +
+                        "the branch, so this is a failure of the gate and not a verdict on the work. " +
+                        "Re-run the four ratchets by hand before merging. The error:`n`n" + $gateError +
+                        "`n`nSee .claude/ralph/ralph.ps1 (Invoke-Ratchets)."
+                Invoke-Gh pr comment $pr --repo $Repo --body $note | Out-Null
+                Write-Host "Commented on PR #$pr; it stays open." -ForegroundColor Yellow
+            }
+            $consecutiveFailures++
+            Reset-ToMain -Why "gate threw, iteration $i"
+            if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+            continue
+        }
         if ($failed.Count -gt 0) {
             # main is untouched and the PR is open, so this costs one ticket, not the run.
             Write-Host "RED: $($failed -join ', '). Leaving the PR open for a human." -ForegroundColor Red
