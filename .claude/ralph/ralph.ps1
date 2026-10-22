@@ -91,6 +91,25 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# EXIT 4: anything that throws out of this script uncaught. Without this an uncaught throw
+# exits `powershell -File` with 1, which is preflight's code, and campaign.ps1 reports it as
+# "ralph's preflight refused -- the tree needs a human". That is what the 2026-10-18 and -19
+# campaigns said about a gate that had died on a pytest stderr line, and the message sent
+# whoever read it to the wrong place.
+#
+# The tree is deliberately left as it is, as on BLOCKED. A throw from an unknown place may
+# be from inside Reset-ToMain itself, so cleanup here could destroy the only evidence.
+trap {
+    $where = "$([IO.Path]::GetFileName($_.InvocationInfo.ScriptName)):$($_.InvocationInfo.ScriptLineNumber)"
+    $branchNow = '?'
+    try { $branchNow = (git rev-parse --abbrev-ref HEAD | Out-String).Trim() } catch { }
+    Write-Host ""
+    Write-Host "RALPH THREW, uncaught: $($_.Exception.Message) ($where)" -ForegroundColor Red
+    Write-Host "Tree left as-is on '$branchNow' for inspection. Exit 4: not preflight, not a strike count." -ForegroundColor Red
+    exit 4
+}
+
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $root
 
@@ -193,7 +212,8 @@ function Test-Preflight {
     }
 
     git fetch --quiet origin
-    git merge --ff-only origin/main --quiet 2>$null | Out-Null
+    # Through Invoke-Native and not `2>$null`, which made a non-fast-forward main fatal.
+    Invoke-Native -Exe 'git' -Arguments @('merge', '--ff-only', 'origin/main', '--quiet') | Out-Null
 
     # A stale lock is a message, not a wait -- fiji_locks' own prescription. If one is
     # held, something is measuring and this loop must not add to the traffic.
@@ -207,32 +227,55 @@ function Test-Preflight {
     return $true
 }
 
+filter ConvertTo-NativeLine {
+    # One captured line of a native command, as the text the command wrote. Under `2>&1` each
+    # stderr line arrives as an ErrorRecord, and `Out-String` renders that as PowerShell's
+    # five-line error block (`gh.cmd : ...`, `At ...ralph.ps1:229 char:16`, `+ CategoryInfo`)
+    # -- which is what the gate's console showed for every `gh pr merge`. TargetObject is the
+    # raw line; "$_" would turn an EMPTY stderr line into "System.Management.Automation.RemoteException".
+    if ($_ -is [System.Management.Automation.ErrorRecord]) { "$($_.TargetObject)" } else { "$_" }
+}
+
+function Invoke-Native {
+    # Every native call here that redirects stderr goes through this, and nothing else needs to.
+    #
+    # Measured on 2026-10-22 under 'Stop', both from a console and down the campaign's own chain
+    # (Git Bash -> campaign-like script with its output in a file -> `powershell -File`): a call
+    # that writes to stderr THROWS when its stream 2 is redirected -- `2>&1` and `2>$null` alike
+    # -- and survives bare, as `$x = native`, and as `native | Out-Null`. So the hazard is
+    # exactly the set of `2>` redirects, and `2>$null` is the trap rather than the cure: it is
+    # what turns a line nobody wanted to read into a terminating NativeCommandError.
+    #
+    # The arguments are an explicit array rather than ValueFromRemainingArguments, because
+    # `-m`, `-q` and `-rf` would be read as this function's own parameters.
+    param([string]$Exe, [string[]]$Arguments)
+
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $lines = @(& $Exe @Arguments 2>&1 | ConvertTo-NativeLine)
+        return [pscustomobject]@{
+            Ok    = ($LASTEXITCODE -eq 0)
+            Exit  = $LASTEXITCODE
+            Lines = $lines
+            Text  = ($lines -join "`n").Trim()
+        }
+    }
+    finally { $ErrorActionPreference = $prev }
+}
+
 function Invoke-Gh {
     # `gh` routinely writes informational lines to **stderr** while exiting 0 -- "is already
-    # closed", branch-deletion notices, rate-limit hints. Under `$ErrorActionPreference =
-    # 'Stop'`, redirecting a native command's stderr wraps each line in a `NativeCommandError`
-    # and makes it TERMINATING, so a message that is not even a failure kills the script.
+    # closed", branch-deletion notices, rate-limit hints -- and a message that is not even a
+    # failure used to kill the script.
     #
     # That is not hypothetical and it was not cheap. A five-iteration batch landed #213 --
     # worked, gated green, merged, branch deleted -- and then died on
     # `! Issue #213 ... is already closed`, which `gh` prints because the PR body's
     # `Resolves #213` had already closed it. Four iterations lost to a line of prose.
-    #
-    # `2>$null` is the trap rather than the cure: measured, the redirect is what raises the
-    # error, and the same call without it survives. Lowering the preference around the call is
-    # what actually works, so every `gh` call that can speak on stderr goes through here.
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$GhArgs)
 
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        $out = & gh @GhArgs 2>&1
-        return [pscustomobject]@{
-            Ok   = ($LASTEXITCODE -eq 0)
-            Text = ($out | Out-String).Trim()
-        }
-    }
-    finally { $ErrorActionPreference = $prev }
+    Invoke-Native -Exe 'gh' -Arguments $GhArgs
 }
 
 function Invoke-VenvPython {
@@ -244,28 +287,9 @@ function Invoke-VenvPython {
     # line was terminating: the gate died at ~5% of the suite on 2026-10-18 and 2026-10-19, the
     # uncaught throw exited ralph with 1, and campaign.ps1 reported it as "ralph's preflight
     # refused" because 1 is preflight's code.
-    #
-    # Lines come back as STRINGS. Under 'Continue' the stderr lines still arrive as ErrorRecords
-    # in the stream, and a caller matching `^FAILED` should not have to know that. The record's
-    # TargetObject is the raw line; "$_" would turn an empty stderr line into the text
-    # "System.Management.Automation.RemoteException".
-    #
-    # Arguments are an explicit array rather than ValueFromRemainingArguments: `-m`, `-q` and
-    # `-rf` would be read as this function's own parameters.
     param([string[]]$PyArgs)
 
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        $out = & .venv\Scripts\python.exe @PyArgs 2>&1
-        return [pscustomobject]@{
-            Exit  = $LASTEXITCODE
-            Lines = @($out | ForEach-Object {
-                if ($_ -is [System.Management.Automation.ErrorRecord]) { "$($_.TargetObject)" } else { "$_" }
-            })
-        }
-    }
-    finally { $ErrorActionPreference = $prev }
+    Invoke-Native -Exe '.venv\Scripts\python.exe' -Arguments $PyArgs
 }
 
 function Release-Claim {
@@ -314,7 +338,9 @@ function Reset-ToMain {
         git switch main --quiet
         Write-Host "  back on main (left branch '$branch' in place)" -ForegroundColor DarkGray
     }
-    git pull --ff-only --quiet 2>$null | Out-Null
+    # Through Invoke-Native and not `2>$null`: a pull that refuses must not turn the cleanup
+    # after a failed iteration into the end of the run.
+    Invoke-Native -Exe 'git' -Arguments @('pull', '--ff-only', '--quiet') | Out-Null
 }
 
 function Invoke-Ratchets {
@@ -544,19 +570,28 @@ for ($i = 1; $i -le $Iterations; $i++) {
     # with the flags written out. #252 changed TWO things at once -- the background job *and*
     # `claude.cmd` in place of the bare name -- and the failure could be either, so both go back.
     # `--add-dir` is the one addition, and it only widens what the agent may reach.
+    #
+    # The invocation is unchanged; the preference around it is not. That `2>&1` ran under
+    # 'Stop', so the first line `claude` wrote to stderr would have thrown out of this pipeline
+    # mid-iteration, with the agent's edits uncommitted -- the gate's hazard (Invoke-Native),
+    # one call earlier and much more expensive. Nothing has tripped it yet.
+    $eapAgent = $ErrorActionPreference
     try {
+        $ErrorActionPreference = 'Continue'
         $output = Get-Content $promptFile -Raw -Encoding utf8 |
             claude -p --model $Model --effort $Effort `
                 --permission-mode $PermissionMode --settings $settings `
                 --add-dir $root 2>&1
     }
     finally {
+        $ErrorActionPreference = $eapAgent
         # `finally`, because a Ctrl+C during a two-hour iteration would otherwise leave a
         # heartbeat process printing into a console nobody is driving any more.
         if ($watcher -and -not $watcher.HasExited) { $watcher.Kill() }
     }
 
-    $text = ($output | Out-String)
+    # Strings first, so a stderr line reaches the log as the agent wrote it and not as an error block.
+    $text = (@($output | ConvertTo-NativeLine) | Out-String)
     Write-Utf8NoBom -Path $log -Text $text
     Write-Host ("  agent finished in {0:hh\:mm\:ss}" -f ((Get-Date) - $started)) -ForegroundColor DarkGray
 
@@ -627,21 +662,16 @@ for ($i = 1; $i -le $Iterations; $i++) {
         $behind = [int]((git rev-list --count "HEAD..origin/main") | Out-String).Trim()
         if ($behind -gt 0) {
             Write-Host "  main moved by $behind commit(s) since this branch was cut -- merging origin/main in before the gate." -ForegroundColor Yellow
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            $mergeOut = git merge --no-edit origin/main 2>&1
-            $mergeExit = $LASTEXITCODE
+            $sync = Invoke-Native -Exe 'git' -Arguments @('merge', '--no-edit', 'origin/main')
             $conflicted = @()
-            if ($mergeExit -ne 0) {
+            if (-not $sync.Ok) {
                 $conflicted = @(git diff --name-only --diff-filter=U)
-                git merge --abort 2>&1 | Out-Null
+                Invoke-Native -Exe 'git' -Arguments @('merge', '--abort') | Out-Null
             }
             else {
-                $pushOut = git push --quiet origin $branch 2>&1
-                $pushExit = $LASTEXITCODE
+                $syncPush = Invoke-Native -Exe 'git' -Arguments @('push', '--quiet', 'origin', $branch)
             }
-            $ErrorActionPreference = $prevEap
-            if ($mergeExit -ne 0) {
+            if (-not $sync.Ok) {
                 Write-Host "CONFLICT with main in: $($conflicted -join ', '). Ralph cannot resolve a merge; the PR stays open for a human." -ForegroundColor Red
                 $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
                 if ($pr) {
@@ -658,8 +688,8 @@ for ($i = 1; $i -le $Iterations; $i++) {
                 if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
                 continue
             }
-            if ($pushExit -ne 0) {
-                Write-Host "  merged origin/main in, but the push failed: $(($pushOut | Out-String).Trim())" -ForegroundColor Yellow
+            if (-not $syncPush.Ok) {
+                Write-Host "  merged origin/main in, but the push failed: $($syncPush.Text)" -ForegroundColor Yellow
                 Write-Host "  grading the merged tree anyway; the PR will show the pre-merge branch until the push succeeds." -ForegroundColor Yellow
             }
             else {
@@ -727,19 +757,15 @@ for ($i = 1; $i -le $Iterations; $i++) {
         # marker exit 0 without deriving anything, so harness tickets pay nothing.
         if ($ticket) {
             Write-Host "  destination check (row tickets only) ..." -ForegroundColor DarkGray
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            $destOut = & .venv\Scripts\python.exe (Join-Path $ralph 'destination_check.py') $ticket 2>&1
-            $destExit = $LASTEXITCODE
-            $ErrorActionPreference = $prevEap
-            ($destOut | Out-String).Trim() -split "`n" | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
-            if ($destExit -ne 0) {
+            $dest = Invoke-VenvPython -PyArgs @((Join-Path $ralph 'destination_check.py'), $ticket)
+            $dest.Text -split "`n" | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+            if (-not $dest.Ok) {
                 Write-Host "DESTINATION RED: the ratchets are green but not every row this ticket owns is discharged." -ForegroundColor Red
                 $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
                 if ($pr) {
                     $note = "Ralph did not merge this: the four ratchets are green, but the destination " +
                             "check is red -- not every row this ticket owns is discharged (built, ruled, or refusing by a mechanism the survey recognises). " +
-                            "Output:`n`n" + (($destOut | Out-String).Trim()) +
+                            "Output:`n`n" + $dest.Text +
                             "`n`nSee .claude/ralph/destination_check.py."
                     Invoke-Gh pr comment $pr --repo $Repo --body $note | Out-Null
                     Write-Host "Commented on PR #$pr; it stays open." -ForegroundColor Yellow

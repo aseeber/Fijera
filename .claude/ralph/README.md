@@ -163,8 +163,9 @@ Destination:
   sound; only this proves the ticket did its job. Tickets without the marker skip it at no
   cost. `--undischarged` prints the one number the campaign's stall detector reads.
 - **`campaign.ps1`** is the outer loop: emit a wave, run `ralph.ps1` over it, re-derive,
-  emit the next -- until the queue is empty, ralph asks for a human (exit 1 or 2), a wave
-  stalls (undischarged rows not fewer than it began), or the iteration budget is spent.
+  emit the next -- until the queue is empty, ralph asks for a human (exit 1 or 2, or 4 for
+  an uncaught throw), a wave stalls (undischarged rows not fewer than it began), or the
+  iteration budget is spent.
 
     .\.claude
 alph\campaign.ps1 -DryRun            # show the first wave, run nothing
