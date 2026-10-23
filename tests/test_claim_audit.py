@@ -2034,7 +2034,6 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # where that quote is the *label* instead, and `Curve Fitter` and `ROI Manager` are
         # two where it is neither — so whether a `PlugInFrame` refusal costs this set an entry
         # is decided by ij1's choice of window name and by nothing the refusal can do.
-        "Record" + "er",
             # **#406's one, and it is the first member this set has gained from a *mechanism*
             # ticket rather than from a row ticket.** `ui/plug_in_frame.PlugInFrame` is now
             # transcribed, and **six** refusal sentences still name the class it is --

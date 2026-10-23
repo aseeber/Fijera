@@ -1611,7 +1611,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # *out* of this column: there the door's body reached nothing refusing, here the door's
     # body reaches everything. The column is reachability, and on this landing it scored
     # the declaration rather than the ten built-ins beside it.
-    assert census["refuses"] == 1111, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1111 -> 1118 with [#597](https://github.com/aseeber/PyFiji/issues/597), and SEVEN
+    # of them are one edge: `GenericDialog`'s four readers gained a call into
+    # `ij1/recorder.py`, which has four `raise` sites in it, so methods that were
+    # barriers because they had nothing to call stopped being barriers. See
+    # `tools/port_barrier.py`'s ledger for why that number falls when the port grows.
+    assert census["refuses"] == 1118, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1984,7 +1989,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # paragraph beside that assertion gives, so the split on this landing is 1 to 16 where
     # #588's was 18 to 9 -- and the difference is not how much was built but whether the
     # built thing can reach `executer`.
-    assert census["built"] == 881, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **881 -> 877 with [#597](https://github.com/aseeber/PyFiji/issues/597), and it FELL
+    # on a landing that built a 1,029-line class.** Four of `GenericDialog`'s readers
+    # stopped being barriers because they gained a call into a module with absences in
+    # it; this column is reachability and not work done, which is the reading
+    # `tools/port_barrier.py`'s ledger has carried since #596 and this is its sharpest case.
+    assert census["built"] == 877, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2497,7 +2507,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # moved*, which is also true; and neither says anything about the work, because the
     # work was 2,000 lines under a different name and the boundary that moved was one line
     # in a class that was already built.
-    assert by[MECHANISM]["sealed"] == (373, 49)
+    # **(373, 49) -> (377, 45) with [#597](https://github.com/aseeber/PyFiji/issues/597)**,
+    # and the boundary moved the other way: `sealed` stops where a method is built AND
+    # complete, and `GenericDialog`'s readers stopped being complete when they gained a call
+    # into `ij1/recorder.py`. Four more rows reach this mechanism because the port got
+    # bigger, which is the paragraph above read in reverse -- there a built class tightened
+    # the boundary, here a built class opened it, and the difference is whether what arrived
+    # was a method's body or a method's call.
+    assert by[MECHANISM]["sealed"] == (377, 45)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

@@ -2196,7 +2196,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # wrong with the refusal at all**, which is worth separating from the four above: a
     # queue whose entries are all accurate still cannot be ranked by the thing a ticket
     # needs to know.
-    assert sum(counts) == len(live) == 37, (
+    # 37 -> 36 with [#597](https://github.com/aseeber/PyFiji/issues/597).
+    assert sum(counts) == len(live) == 36, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2963,7 +2964,13 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # The two citations were the two ends of one refusal, as #580's pair
                        # was, and here both ends are in the same file — so the set loses one
                        # name for two spans where that landing lost two names for two.
-                       "Recorder.java",
+                       # **Gone with [#597](https://github.com/aseeber/PyFiji/issues/597)**,
+                       # which is #527's shape once more: the file leaves because its label
+                       # joined `MENU_ROWS`. The two citations the paragraph above describes
+                       # went in one deletion and nothing replaced them -- `ij1/recorder.py`
+                       # still names four absences and cites `Recorder.java` for each, and
+                       # this set cannot see them, because it reads the ij1 files named by
+                       # **refusing rows** and this row runs.
                        # **Forty-four as of
                        # [#356](https://github.com/aseeber/PyFiji/issues/356)**, whose
                        # two rows add **one** between them -- both sentences spell

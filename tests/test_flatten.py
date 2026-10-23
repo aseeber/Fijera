@@ -632,7 +632,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # survivors re-read 14 -> 12 and 15 -> 12 **with nothing about them touched**. A
     # denominator of labels cannot show that and neither can this numerator: the queue fell
     # by one, and the two labels it did not free got cheaper on the same commit.
-    assert len(live) == 37, (
+    # 37 -> 36 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
+    assert len(live) == 36, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "

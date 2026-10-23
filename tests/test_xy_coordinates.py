@@ -932,7 +932,8 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # fall and an ordinary one after the rise above: `Curve Fitting...`'s window was built,
     # so the last obstacle in front of that label is gone rather than changed. The entry is
     # still the queue's largest.
-    assert by_mechanism["a non-image top-level window"] == 12
+    # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
+    assert by_mechanism["a non-image top-level window"] == 11
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -994,7 +995,8 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # only one left is the one that would overturn the claim. Worth saying while the gap is
     # widening: what retires this assertion is not a landing on this entry at all but
     # twelve on the other one.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 4)
+    # (12, 4) -> (11, 4) with #597, `Record...`; the runner-up entry is unmoved.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (11, 4)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

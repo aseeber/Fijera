@@ -301,7 +301,8 @@ class AVI_Reader:                                             # noqa: N801 — i
         Eight widgets and six statements of state. The one call with no Python side is
         `gd.setSmartRecording(true)` (`:538`), a private `GenericDialog` flag read at
         `GenericDialog.java:1205`, `:1330` and `:1428`, all three gating `Recorder` output
-        — `ij1/recorder.py` refuses the subsystem, so it is named and not stubbed. Same
+        — #597 built that subsystem and this class still makes none of its calls, so it is
+        named and not stubbed. Same
         absence `ij1/stack_writer.py` names at its own `:210`.
 
         **`:500-501` reads a field the demuxer fills**, which is why the dialog is

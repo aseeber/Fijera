@@ -1091,6 +1091,33 @@ class Ij:
         """
         self._escape_pressed = True
 
+    # -- IJ.recording, IJ.java:2576-2579 ----------------------------------
+    def recording(self):
+        """`!GraphicsEnvironment.isHeadless() && Recorder.record`, IJ.java:2576-2579.
+
+        **The public reader of the flag**, and the reason it is a method rather than a
+        direct read is that `Recorder.record` is the field whose name Python could not keep
+        (see `ij1/recorder.py`'s collision paragraph): `recorder.recording` is the field and
+        this is `IJ`'s accessor for it.
+
+        **The headless half has no port equivalent and is not stubbed.** ADR 0001 puts
+        PyFiji behind a live `QApplication` — there is no mode in which this process has a
+        toolkit and no display — so the conjunct would be a constant `True` and a reader
+        could not tell it from an omission. The half that is here is the half that varies.
+
+        **It is false unless the Recorder window is open**, because the constructor is the
+        only thing that sets it (`Recorder.java:57`) and `close` clears it (`:991`). Twelve
+        modules of this port carried a sentence saying this arm was *permanently* false,
+        which was true until [#597](https://github.com/aseeber/PyFiji/issues/597) built the
+        window; each now says *false unless the Recorder is open*, which is ij1's own
+        condition and not a weaker claim about PyFiji.
+
+        The import is local because `ij1/recorder.py` imports this module.
+        """
+        from pyfiji.ij1 import recorder
+
+        return recorder.recording                                    # IJ.java:2578
+
     # -- IJ.macroRunning, IJ.java:434-436 ---------------------------------
     def macro_running(self):
         """`return macroRunning`, IJ.java:434-436 — **and it is not what it sounds like.**

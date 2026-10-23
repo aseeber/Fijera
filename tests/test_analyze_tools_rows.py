@@ -541,7 +541,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # split. `MECHANISM_NAMES` does not move, which is the pair parting the way #319 and #547
     # parted it: a queue label leaves and the alphabet does not, because eleven other labels
     # still refuse under this name.
-    assert ranked[MECHANISM] == 12
+    # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
+    assert ranked[MECHANISM] == 11
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

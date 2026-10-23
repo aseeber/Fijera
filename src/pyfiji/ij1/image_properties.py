@@ -117,14 +117,18 @@ four are recorded here and nowhere else: a dead local has no behaviour to transc
 
 NOT TRANSCRIBED, each named where it is
 =======================================
-* `gd.setSmartRecording` (`:171`, `:183`, `:185`) — a `Recorder` flag with no reader in this
-  tree. `scale_dialog`'s docstring declines the identical calls for the identical reason, and
-  `generic_dialog.set_default_string` is where the store would go.
-* the `IJ.recording()` block (`:205-221`) — `ij1/recorder.py` is a refusal-only module, so
-  `IJ.recording()` is permanently false and the six `Recorder.record`/`recordCall` calls under
-  it are unreachable rather than omitted. `apply_properties` returns the three `*UnitChanged`
-  flags anyway, because they are the block's whole input and a value nothing reads is still
-  the honest place to stop.
+* `gd.setSmartRecording` (`:171`, `:183`, `:185`) — the call is still not made, and since
+  [#597](https://github.com/aseeber/PyFiji/issues/597) the flag it would set **has** three
+  readers: `generic_dialog.set_smart_recording` is built and `get_next_number`,
+  `get_next_string` and `get_next_choice_index` each honour it. So this is one row of
+  `tests/test_recorder.py`'s `DIFFERS` and these three calls are its whole cause — ij1
+  records `voxel_depth=1.0000` and stops, this port adds `frame=[0 sec] origin=0,0,0`.
+  `scale_dialog`'s docstring declines the identical calls for the identical reason.
+* the `IJ.recording()` block (`:205-221`) — **reachable since #597** and still unbuilt, which
+  is the sharper claim: `IJ.recording()` is true whenever a Recorder window is open, so the
+  six `Recorder.record`/`recordCall` calls under it are omitted rather than unreachable.
+  `apply_properties` returns the three `*UnitChanged` flags anyway, because they are the
+  block's whole input and a value nothing reads is still the honest place to stop.
 * `ImagePlus.setGlobalCalibration` (`:197`), `WindowManager.repaintImageWindows` (`:199`) and
   `FileOpener.setShowConflictMessage` (`:203`) — `GLOBAL_CALIBRATION_ABSENT` below, and all
   three sit behind the same checkbox.
@@ -936,9 +940,9 @@ class ImageProperties:
                     gd.get_next_boolean(),                            # :193
                     gd.get_next_boolean()]                            # :194
         # `:205-221`'s recorder block is the only consumer of the three flags this returns,
-        # and `IJ.recording()` is permanently false here — `generic_dialog`'s `Recorder`
-        # bracket. Returned by `apply_properties` rather than dropped there, so the day a
-        # `Recorder` arrives the values are already in hand.
+        # and since #597 it is unbuilt rather than unreachable: `IJ.recording()` answers the
+        # open window. Returned by `apply_properties` rather than dropped there, so the
+        # values are in hand for the ticket that writes the block.
         apply_properties(imp, cal, cal_orig, answers,                 # :119-203
                          global1=global1, legacy_macro=legacy_macro)
 

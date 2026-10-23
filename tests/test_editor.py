@@ -915,9 +915,11 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # and last of #329's three rows to leave this entry, and the one that empties
     # `tests/test_analyze_tools_rows.py`'s refusing population. `ij.plugin.frame.Editor` is
     # still the entry's largest group and the entry is still the queue's largest at 12.
-    assert ranked[MECHANISM] == 12
+    # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
+    assert ranked[MECHANISM] == 11
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 19, (
+    # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
+    assert 31 - ranked[MECHANISM] == 20, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
         "#554's three, #555's one, #586's returning one and #588's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
@@ -1363,7 +1365,8 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # cannot show size (the third mode), cannot distinguish same-bill from different-bill
     # labels (the fourth), and cannot see a bill *fall* at all — the only thing in the tree
     # that can is `tests/test_macro_language.py` re-tokenizing the jar on every run.
-    assert len(live) == 37
+    # 37 -> 36 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
+    assert len(live) == 36
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1762,7 +1765,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # this pin counts *modules that parse* and not *ij1 classes transcribed*, which every
     # entry above happened not to separate — a landing can add a file here and move
     # `claim_audit.transcribed_classes` by nothing at all.
-    assert port_barrier.MODULES == 297
+    # 297 -> 298 with #597, for `src/pyfiji/ui/recorder.py`.
+    assert port_barrier.MODULES == 298
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2002,7 +2006,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `ResultsTable.update`. `WHOLE_BODY_REFUSALS` moves 81 -> 82 because only
     # `_refuse_option` is a door and the other three are branches, which is the
     # door/tail distinction above read in the arriving direction for the first time.
-    assert port_barrier.REFUSING_DEFS == 319
+    # 319 -> 322 with #597: four arriving `raise` sites against one departing.
+    assert port_barrier.REFUSING_DEFS == 322
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2488,7 +2493,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # landing built more of a class, not less: **the more of an 8,471-line class you
     # transcribe, the more of it you can name as still missing**, and nothing in the count
     # separates that from prose going stale.
-    assert silent_arms.ROW_EXPOSURE == 202
+    # 202 -> 203 with #597, whose arriving row is `Record...` -- a seventh in a row.
+    assert silent_arms.ROW_EXPOSURE == 203
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
