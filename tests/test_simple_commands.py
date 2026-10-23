@@ -177,7 +177,7 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     matters past this class, because it is the metric #150 ranked all 38 mechanisms by.
     """
     gaps = simple_commands.MENU_GAPS
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (17, 7)
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (18, 6)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -202,7 +202,7 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     #: Nothing in the prediction arithmetic above covers that case — a row can leave this
     #: table because the ticket that filed it read one line wrong, and no upper bound on
     #: *paying* a mechanism can price that.
-    assert len(gaps) == 7
+    assert len(gaps) == 6
     assert not any("showMessage" in m for m in gaps.values())
     #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
     #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)
@@ -211,13 +211,20 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     #: its mechanism — all four macro-file rows share it — but the **size of its bill**,
     #: which no table in this tree held. Its macro calls twelve built-ins and this port
     #: already had four of them, so the bill was eight; the other three call sixteen,
-    #: thirteen and sixteen and are short of fifteen, ten and fourteen. So a mechanism's
+    #: thirteen and sixteen and were short of fifteen, ten and fourteen. So a mechanism's
     #: rows-gated figure
     #: over-counts for a *fourth* reason, and it is the one most invisible from here: the
-    #: rows behind one name can want different amounts of it. The three sentences left now
+    #: rows behind one name can want different amounts of it. The sentences left now
     #: each carry their own count, derived from the macro file against
     #: `functions.BUILT_IDS` by `tests/test_macro_language.py`.
-    assert not any("InvertAllLuts" in m for m in gaps.values())
+    #:
+    #: **And the bills shrink on their own**, which this paragraph did not predict and
+    #: [#596](https://github.com/aseeber/PyFiji/issues/596) measured: that ticket built
+    #: `MeasureStack`'s ten and the *other two* bills fell to twelve each, because `run`,
+    #: `exit`, `saveSettings` and `restoreSettings` are on more than one list. So the
+    #: ordering of these rows by cost is not fixed — paying the cheapest makes the next
+    #: cheapest cheaper still, by an amount no table here records.
+    assert not any("InvertAllLuts" in m or "MeasureStack" in m for m in gaps.values())
     #: **Eight, and the four that left are a fourth shape: a *group* dissolving.** The seven
     #: #147 predicted, the three that needed a second mechanism and the one whose sentence
     #: had named the wrong unit were all rows leaving one at a time. These four --
@@ -682,25 +689,39 @@ def test_the_image_arm_tells_an_unsaved_image_from_no_image_at_all():
     assert outside.HANDOFFS == [], "neither arm reaches the door"
 
 
-def test_measure_stack_has_one_built_arm_and_refuses_at_the_other(staged):
-    """`:268-272`, and the built arm is the row's own failure notice — which is why the row
-    still refuses.
+def test_measure_stack_takes_the_locked_arm_and_never_reaches_the_macro(staged):
+    """`:268-272`, and **the locked arm is the half no committed cell can reach.**
 
-    A row whose only working path is *"Image is locked"* is not a working row, so
-    `Measure Stack...` is in `MENU_GAPS`. The locked arm is transcribed and asserted anyway,
-    so that the day the interpreter lands it is already here.
+    [#596](https://github.com/aseeber/PyFiji/issues/596) built the else-arm, so
+    `Measure Stack...` runs and `tests/test_macro_language.py` grades it against
+    `command-effects.tsv:190` on both specimens. What is left for this file is the fork
+    itself: a locked image must *not* run the macro, and the only way to say so is to lock
+    one and watch the table stay empty.
+
+    `IJ.beep` and the status line are the whole of ij1's locked arm — a row whose only
+    working path was that notice is why this label sat in `MENU_GAPS` for ten tickets, and
+    now it is the branch rather than the row.
+
+    The lock is taken on **another thread** because `ImagePlus.lock` is re-entrant per
+    thread: a lock taken here would not be a lock as far as `:268` is concerned.
     """
+    from pyfiji.ij1 import analyzer
+
     imp = IJ.get_image()
-    with pytest.raises(NotTranscribed, match="ij.macro.Interpreter"):
-        simple_commands.SimpleCommands().run("measure")             # :272
     held = threading.Thread(target=imp.lock_silently)
     held.start()
     held.join()
     before = IJ.beeps
-    simple_commands.SimpleCommands().run("measure")                 # :269-270, no raise
-    assert IJ.beeps == before + 1
-    assert IJ.statuses[-1].startswith("Image is locked")
-    imp.unlock()
+    analyzer.set_results_table(None)
+    try:
+        simple_commands.SimpleCommands().run("measure")             # :269-270, no raise
+        assert IJ.beeps == before + 1
+        assert IJ.statuses[-1].startswith("Image is locked")
+        assert analyzer.get_results_table().size() == 0, (
+            "the macro never ran, which is the half of the fork this test owns")
+    finally:
+        imp.unlock()
+        analyzer.set_results_table(None)
 
 
 def test_two_arms_are_reachable_from_a_macro_and_from_no_menu_row(capsys):
@@ -922,18 +943,25 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # order to say what is still missing over it. Each is a sentence getting **more**
         # precise, not less.
         #
-        # `IJ.runMacroFile` is in all three macro-file sentences, each of which now says
-        # the transport *"is built"* — the clause that carries the re-read. `Functions` is
-        # `measure`'s, which says the seven `Stack` members the macro uses are among the
-        # nine `Functions.STACK_MEMBERS` has: a member-level claim the class-level
-        # `ij.macro.Functions` exemption above cannot make. `ij.plugin.frame.Editor` is
-        # `interactive`'s, which stopped naming the language at all — that row is on
-        # `a non-image top-level window` now, and the class it names is the window.
+        # `IJ.runMacroFile` is in both remaining macro-file sentences, each of which now
+        # says the transport *"is built"* — the clause that carries the re-read.
+        # `ij.plugin.frame.Editor` is `interactive`'s, which stopped naming the language at
+        # all — that row is on `a non-image top-level window` now, and the class it names
+        # is the window.
         #
         # Not droppable, and the reason is the inverse of `ControlPanel`'s: there the name
         # says *which window*, here it says *which half is already paid*. A sentence that
         # dropped it would read as waiting on the whole transport again.
-        "IJ.runMacroFile", "Functions", "ij.plugin.frame.Editor",
+        #
+        # **A bare `Functions` was here until
+        # [#596](https://github.com/aseeber/PyFiji/issues/596)**, carried by `measure`'s
+        # sentence alone — the clause saying the seven `Stack` members that macro uses were
+        # among the nine `Functions.STACK_MEMBERS` had. That sentence is paid and deleted,
+        # and **the `==` below is what noticed**: an exemption list checked for equality
+        # cannot outlive the claim it exempts, where an `in` loop would have left this name
+        # sitting here indefinitely. Same discipline as the pin in the other direction ten
+        # lines down, and this is the first time either has fired.
+        "IJ.runMacroFile", "ij.plugin.frame.Editor",
     }
     import claim_audit as ca
 

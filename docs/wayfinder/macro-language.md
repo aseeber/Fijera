@@ -514,3 +514,160 @@ because one of them is zero.
 * **`setThreshold`/`getThreshold`**, which is why `builtin:setlut_clears_threshold` is
   measured and gated: the only way to ask a macro about a threshold is a built-in outside
   this slice.
+
+# The macro language, third slice: ten built-ins and a row that measures
+
+[#596](https://github.com/aseeber/PyFiji/issues/596). `Image ▸ Stacks ▸ Measure Stack...` is
+one statement — `IJ.runMacroFile("ij.jar:MeasureStack", null)` — behind 121 lines of macro
+that call ten built-ins this port did not have: `run`, `exit`, `getVoxelSize`, `nSlices`,
+`setSlice`, `saveSettings`, `restoreSettings`, `setOption`, `Dialog` and `Table`. The row
+reproduces `command-effects.tsv:190` on both specimens, digest included.
+
+Modules changed: `ij1/functions.py`, `ij1/macro_constants.py`, `ij1/interpreter.py`,
+`ij1/macro_runner.py`, `ij1/analyzer.py`, `ij1/results_table.py`, `ij1/simple_commands.py`,
+`src/pyfiji/ij1/macros/MeasureStack.txt`. No new reference: this row is graded against a cell
+a running Fiji recorded before any of this existed.
+
+## 22. Three arms of this port had never run and all three were documented as built
+
+`Interpreter.undefined:2026-2041` is how a one-word macro naming a menu command works —
+`Close_All` as a whole program. The transcription called `executer.is_registered` and
+`IJ.run`, and **neither exists in this tree**: the first was never written, and the second is
+`executer.run`, whose own docstring says so in its first line. So every macro of that shape
+raised `AttributeError` out of the language rather than running the command.
+
+`Analyzer.saveResults`' `STACK_POSITION` block (`Analyzer.java:659-690`) called two more.
+`:661-662` called `imp.is_composite()`, which is not a method of this port's `ImagePlus`: ADR
+0007 makes composite a flag and `imp.composite` is the field. `:663` called
+`imp.convert_index_to_position`, where this port named the inverse pair `get_stack_index` and
+`position_from_index`.
+
+**None is findable by any instrument in the tree, and for three different reasons.** The first
+arm ends in a *statement* and not a `raise`, so `claim_audit`'s whole-body walk never looks at
+it and `port_barrier` reads the function as built. The second sits behind a measurement bit
+that had no door until `setOption("Stack position", true)` existed — no row of the 1,069 turns
+that bit on, and the macro language is the only thing in ij1 that can. **The third survived
+even once that door was open**, because `Executer.run` catches `Throwable` as ij1's does: the
+`AttributeError` one line below the one just fixed produced a measurement with its `Ch` and
+`Frame` columns silently missing rather than a traceback, and only a test asserting those
+columns could say so.
+
+So: **what finds a dead arm is a row that needs it.** All three were written by tickets that
+read the Java correctly and spelled a Python name that was never called. A transcription whose
+correctness is checked by reading is checked once; a transcription under a row is checked on
+every run. A fourth of the same shape was in this slice's own first draft —
+`imp.set_open_as_hyperstack` in `setOption` — and what caught it was the same thing: a test
+that drives all forty-one arms of that chain (§24).
+
+## 23. A committed `rt=` cell written one measurement at a time needs a Results window
+
+`Analyzer.displayResults:851-858` compares `rt.size()` with the Results panel's line count and
+deletes every row past it — ij1 repairing a table the particle analyzer wrote behind the
+window's back. With no panel the count is 0, so `counter > lineCount + 1` is `2 > 1` on the
+second measurement and a windowless PyFiji answers `rtn=1` for seventeen of them.
+
+`ij1/analyzer.py` has said so since #508 and called it *ij1's behaviour and not a shortfall*,
+which is right and was never testable. **The reason is not that the asserted cells were
+one-row ones** — a draft of this section said that and the tree refutes it: `Summarize`'s is
+`rtn=6` and `Image to Results`' is `rtn=16`, both asserted and neither needing a window. It is
+that `display_results` has exactly one caller here, `Analyzer.run:111-114` — one call per
+*click* — and `summarize` and `ResultsTable`'s own loaders are not it. So what the repair bites
+is a table whose rows arrive **one measurement at a time**, and the first asserted cell written
+by more than one call of `display_results` is this one's seventeen. Hence the first test in the
+tree that has to install `text_window.show_listener` and take the `app` fixture.
+
+With the window open the first measurement also reaches
+`ResultsTable.update(int,ImagePlus,Roi)`, which `analyzer.NOT_TRANSCRIBED["update"]` had named
+absent — and **two of that sentence's three figures were wrong**. It cited
+`ResultsTable.java:1445-1527` and called the method *eighty lines*; it is `:1135-1172` and
+thirty-eight, and `:1445` is `toString`. A line range in prose about a class this port does
+not transcribe has no oracle anywhere in this repository, so it was wrong from the day it was
+written and nothing could have said so.
+
+The method is worth reading for what it does rather than its length: it builds a second table,
+measures a **1x1 black image** into it, and copies the *shape* of the result — column by
+column, creating what the new option word fills and dropping what it does not. That is how the
+seeded `X`/`Y` columns leave and `Area,Mean,Min,Max,Slice` arrive. ij1 asks *which columns
+would this word produce?* by the only means it has: running a measurement and looking.
+
+## 24. `Functions.setOption`'s chain must be transcribed in ij1's order
+
+Three of its arms are prefixes of each other: `"show all"` (`startsWith`, `:4718`),
+`"showrowindexes"` (`equals`, `:4752`) and `"show"` (`startsWith`, `:4754`). Of the chain's
+forty-one arms this port takes fourteen and declines twenty-seven.
+
+The obvious arrangement is a table of the declined arms checked before or after the built
+chain. **Both are wrong**, and the first draft of this slice did the second: a table checked
+after the built arms sends `setOption("show all", ...)` past `"show"`'s `startsWith` and into
+`Analyzer.setOption`, silently. Nothing in the language can tell, because the only observable
+is a measurement bit that was not set.
+
+So the declined arms raise *in place*, one `elif` each, in ij1's own order, and
+`Functions.OPTIONS_ABSENT` is a declaration of which they are rather than the mechanism that
+refuses them. `STACK_MEMBERS_ABSENT`'s arrangement with one thing added: there, order did not
+matter and the table could have been the mechanism.
+
+## 25. `getUnits()` and not `getUnit()`, and the whole `Table` block turns on it
+
+`Functions.getVoxelSize:1917` is `unit.setString(cal.getUnits())` — the **volume** unit.
+`macros/MeasureStack.txt:17` is `if (unit!="pixels")`, and `Calibration.getUnit()` answers
+`"pixel"` where `getUnits()` answers `"pixels"`. A port that read the singular would take the
+`Table.setColumn` branch on every uncalibrated stack, and both ADR 0014 specimens are
+uncalibrated — so the row would have reached a refusal rather than its cell, and the symptom
+would have pointed at `Table` rather than at one `s`.
+
+## 26. One edge put every refusal in the tree behind the macro language
+
+`port_barrier`'s census moved 880/1095/1 → 881/1111/1, seventeen methods arriving and sixteen
+of them reading `refuses`. That is not a slice that built nothing. `Functions.do_run` is four
+statements and the fourth is `executer.run_with_options` — so **every `NotTranscribed` in the
+package is now reachable from the macro language**, and the barrier's question (*is any
+refusal reachable from here?*) has one permanent answer for `run` until the last menu row is
+built.
+
+The one method that scored `built` is `_settings_pairs`, a data table. The census scored the
+declaration and not the ten built-ins beside it, which is the sharpest statement yet of what
+that column measures: reachability, not work. Read beside #592's finding — that one measured
+the size of the population *outside* the census, this one measures how little the inside says
+about the work done within it.
+
+## 27. The bills of the two rows left shrank without either being touched
+
+`macros/Search.txt`'s bill re-reads 14 → **12** and `macros/ShowAllLuts.txt`'s 15 → **12**,
+because `run`, `exit`, `saveSettings` and `restoreSettings` are on more than one list. So
+paying the cheapest row made the next two cheaper, by an amount no table in this tree records:
+the mechanism queue counts labels, `MENU_GAPS` counts sentences, and the only thing that knows
+a bill is `tests/test_macro_language.py` re-tokenizing the jar on every run.
+
+§21 read the four bills as *fifteen, ten and fourteen against this row's zero* and concluded
+that a queue keyed by label has no field for how much of a mechanism a row wants. The
+correction this slice adds is that there is no field for how much of it **another row already
+paid**, either — and that one cannot be added, because it is not a property of either row.
+
+## What is declared and not paid
+
+* **`Dialog`'s other twenty-two members and `Table`'s other twenty-nine**, named in
+  `Functions.DIALOG_MEMBERS_ABSENT` and `TABLE_MEMBERS_ABSENT`. `Table.setColumn` is the one
+  of the fifty a row of this port can reach — `macros/MeasureStack.txt:21`, on a *calibrated*
+  stack — and it wants `ResultsTable.setColumn`, which `ij1/results_table.py` names absent.
+  Neither ADR 0014 specimen is calibrated, so no committed cell reaches it.
+* **Seventeen of `saveSettings`' thirty-four statics**, `Functions.SETTINGS_ABSENT`. Eleven
+  are `Prefs` flags this port has no field for, two are `Toolbar`'s colours (module constants
+  here with no setter), and `ColorProcessor.getWeightingFactors` is the missing half of a pair
+  whose setter exists. A field this port cannot read is not restored either, so the pair stays
+  symmetric rather than half-applied.
+* **Twenty-seven of `setOption`'s forty-one arms**, `Functions.OPTIONS_ABSENT` — see §24 for
+  why they raise in place.
+* **`Functions.getRT`'s front-window arm** (`:7637-7660`), which asks
+  `WindowManager.getFrontWindow()` for a `TextWindow` and that window for its table. This
+  port's text windows carry no `ResultsTable`; every built `Table` member passes a null title,
+  so the arm that answers is always the `"Results"` one.
+* **`Interpreter.runBatchMacro` (`:195-205`)**, unchanged by this slice and still what
+  `Process ▸ Batch`'s two rows want. `BatchProcessor.runMacro:238-253` calls a different entry
+  point with its own flag and its own `finishUp` capture, so it is a slice of its own rather
+  than the tail of this one.
+* **`Dialog.createNonBlocking`**, which wants `ij.gui.NonBlockingGenericDialog`.
+* **`resetImage` and the `defaultImp`/`defaultIP` cache**, which `doRun`, `setSlice` and four
+  other built-ins call and this class does not keep; and **`IJ.setKeyUp(IJ.ALL_KEYS)`** with
+  `shiftKeyDown`/`altKeyDown`, whose only writer is the refused `setKeyDown` — a field no door
+  can make non-default cannot need clearing.

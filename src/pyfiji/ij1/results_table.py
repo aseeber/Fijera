@@ -146,7 +146,7 @@ NOT TRANSCRIBED, each named rather than dropped
   * **`applyMacro`, `getColumnAsVariables`, `setColumn`, `getHeadingsAsVariableNames`**
     (`:1453-1574`) — the `Table.*` macro functions, which need `ij.macro.Interpreter`.
   * **`sort`, `deleteRows`, `deleteColumn`, `renameColumn`,
-    `clone`, `toString`, `getTableAsImage`, `createTableFromImage`, `update`,
+    `clone`, `toString`, `getTableAsImage`, `createTableFromImage`,
     `setValues`, `getColumnAsStrings`, `disableRowLabels`.** No
     caller here. **`reset` and `deleteRow` left this list with #327**: `Analyze > Clear
     Results` is the first and `Analyzer.clearSummary` is the second, and both had been
@@ -1617,6 +1617,85 @@ class ResultsTable:
                 if len(values) == self.counter:
                     del values[row_index]
         self.counter -= 1                                    # :987
+
+    def update(self, measurements: int, imp, roi) -> None:
+        """`update(int, ImagePlus, Roi)`, `:1135-1172` — **a displayed table re-fitted to a
+        new measurement word, by measuring a 1x1 image and copying the *shape* of what came
+        back.**
+
+        [#596](https://github.com/aseeber/PyFiji/issues/596) built it, reached from
+        `Analyzer.saveResults`' `STACK_POSITION` block (`Analyzer.java:685-686`) when a
+        stack-position column arrives for the first time with a Results window open.
+
+        **Nothing it measures is kept.** `:1140-1141` is `new ByteProcessor(1,1)` and the
+        statistics of one black pixel: the row that `saveResults` writes into `rt2` is
+        thrown away and only `rt2`'s *columns* are read. So this method asks the question
+        *which columns would this option word produce?* by the only means ij1 has — running
+        a measurement and looking at the table it filled.
+
+        **The two arms of `:1155-1162` are not symmetric.** A column `rt2` has and this
+        table does not is **created** (with its heading, and `lastColumn` pushed out), and a
+        column `rt2` lacks and this table has is **dropped** — but only if `keep[i]` is
+        false. So a word that turned a bit off removes the column the bit filled, and that
+        is what makes the Results window's heading line agree with the rows arriving under
+        it.
+
+        `:1146-1147`'s `while (last+1>=getMaxColumns()) addColumns()` widens *this* table to
+        hold `rt2`'s highest slot, and `:1149-1153` then takes the **higher** of the two
+        last columns, clamped to `rt2`'s width, so the loop below covers every slot either
+        table uses. Transcribed whole rather than simplified: the clamp is reachable only
+        when this table is wider than `rt2`, which `addColumns`' doubling makes possible.
+
+        The row-label arm (`:1164-1169`) is the `LABELS` bit seen from here: `rt2` with no
+        labels drops this table's, and `rt2` with labels gives an empty one a `"Label"`
+        heading.
+
+        `:1171` shows the table, which is the whole point — ij1 calls this *to make the
+        window re-read its headings*.
+
+        **`measurements` reaches `Analyzer` and not this class**, so this method knows
+        nothing about which bit is which; its entire knowledge of the option word is which
+        columns an `Analyzer` built from it chose to fill.
+        """
+        import numpy as np
+
+        from . import analyzer as _analyzer
+        from . import image_plus, image_processor, image_statistics
+
+        if roi is None and imp is not None:                  # :1136
+            roi = imp.get_roi()
+        rt2 = ResultsTable()                                 # :1137
+        a = _analyzer.Analyzer(imp, measurements, rt2)       # :1138
+        # `:1139-1141` — one black pixel, measured. `ij1/image_statistics.py` is functions
+        # over a `Plane` where ij1 has a `ByteStatistics` subclass, so the constructor is
+        # `get_statistics(plane, measurements, None)` and the processor is the plane.
+        plane = image_processor.Plane(np.zeros((1, 1), dtype=np.uint8), image_plus.GRAY8)
+        stats = image_statistics.get_statistics(plane, measurements, None)
+        a.save_results(stats, roi)                           # :1142
+        last = rt2.get_last_column()                         # :1144
+        while last + 1 >= self._max_columns:                 # :1146-1147
+            self._add_columns()
+        if last < self.get_last_column():                    # :1149-1153
+            last = self.get_last_column()
+            if last >= rt2._max_columns:
+                last = rt2._max_columns - 1
+        fill = self._allocation_value()
+        for i in range(last + 1):                            # :1154-1162
+            if rt2.get_column(i) is not None and self._columns[i] is None:
+                self._columns[i] = [fill] * self.counter     # :1156-1158
+                self._headings[i] = rt2.get_column_heading(i)     # :1159
+                if i > self._last_column:                    # :1160
+                    self._last_column = i
+            elif (rt2.get_column(i) is None and self._columns[i] is not None
+                    and not self._keep[i]):                  # :1161-1162
+                self._columns[i] = None
+        if rt2._row_labels is None:                          # :1164-1165
+            self._row_labels = None
+        elif self._row_labels is None:                       # :1166-1169
+            self._row_labels = [None] * self.counter
+            self.row_label_heading = "Label"
+        if self.size() > 0:                                  # :1171
+            self.show("Results")
 
     def column_deleted(self) -> bool:
         """`columnDeleted()`, `:1582-1584`.

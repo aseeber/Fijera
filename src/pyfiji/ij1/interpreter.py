@@ -105,7 +105,31 @@ _PLUS = ord('+')
 _MINUS = ord('-')
 
 
-class MacroError(RuntimeError):
+class MacroCanceled(RuntimeError):
+    """`RuntimeException(Macro.MACRO_CANCELED)` — **the throw, without an error behind it.**
+
+    ij1 throws this from three places and catches it in one: `Interpreter.error:1402` after
+    its dialog, `Functions.exit:2875` after `finishUp`, and `Functions.doDialog:4146` when a
+    `Dialog.show()` is cancelled. `Macro_Runner.runMacro:172-175` catches `RuntimeException`
+    and tests `getMessage()` against the string, so all three arrive at the same `catch` by
+    **message**.
+
+    This port catches them by **type** instead, which is why `MacroError` below is a
+    subclass of this rather than a sibling: ij1 has three throws and one catch, and so does
+    PyFiji. The message is still `Macro.MACRO_CANCELED`, so a caller that does ask by string
+    — `ij.error`'s own test does — still agrees.
+
+    [#596](https://github.com/aseeber/PyFiji/issues/596) split this out of `MacroError`,
+    which until then was the only way a macro could stop.
+    """
+
+    def __init__(self):
+        from pyfiji.ij1 import macro
+
+        super().__init__(macro.MACRO_CANCELED)
+
+
+class MacroError(MacroCanceled):
     """What `Interpreter.error` raises where ij1 shows a dialog and throws.
 
     `Interpreter.error:1395-1403` builds the message as
@@ -119,9 +143,7 @@ class MacroError(RuntimeError):
     """
 
     def __init__(self, message: str, line_number: int, line: str, call_stack=()):
-        from pyfiji.ij1 import macro
-
-        super().__init__(macro.MACRO_CANCELED)
+        super().__init__()
         self.message = message
         self.line_number = line_number
         self.line = line
@@ -2082,20 +2104,34 @@ class Interpreter:
         `getSize()==1` is a two-token program (one word and the EOF), and ij1 looks the
         word up in `Menus.getCommands()` with underscores turned into spaces and runs it.
         That is how `Close_All` works as a macro. The command lookup is this port's
-        `commands` table and `executer.run` is the runner, so the arm is built.
+        `menus.get_commands()` and `executer.run` is the runner, so the arm is built.
+
+        **THIS ARM HAD NEVER RUN AND NOTHING IN THE TREE COULD TELL.**
+        [#596](https://github.com/aseeber/PyFiji/issues/596) found it calling
+        `executer.is_registered` and `IJ.run`, neither of which exists in this port — the
+        first was never written and the second is `executer.run`, whose own first line says
+        so. So every one-word macro naming a menu command raised `AttributeError` *out of
+        the language* rather than running the command or reporting an undefined variable.
+        No instrument here could see it: the statement that ends this arm is a `return` and
+        not a `raise`, so `claim_audit`'s whole-body walk never looks at it, and the one
+        test that reached `undefined` at all
+        (`test_an_error_raises_where_ij1_shows_a_dialog_and_then_throws`) runs a two-token
+        program and takes the fall-through below. **What finds a dead arm is a row that
+        needs it** — `macros/MeasureStack.txt` has none, and the fix is here because the
+        ticket that read this function for `run`'s sake read the lines around it too.
         """
         if self.next_token() == _LPAREN:
             self.error("Undefined identifier")
             return
-        if self.pgm.get_size() == 1:
-            from pyfiji.ij1 import executer
-            from pyfiji.ij1.ij import IJ
+        if self.pgm.get_size() == 1:                              # :2030
+            from pyfiji.ij1 import executer, menus
 
-            cmd = self.pgm.decode_token(self.pgm.code[0]).replace("_", " ")
-            if executer.is_registered(cmd):
-                IJ.run(cmd)
+            cmd = self.pgm.decode_token(self.pgm.code[0]).replace("_", " ")   # :2031-2032
+            commands = menus.get_commands()                       # :2033
+            if commands is not None and commands.get(cmd) is not None:   # :2034
+                executer.run(cmd)                                 # :2035
                 return
-        self.error("Undefined variable")
+        self.error("Undefined variable")                          # :2037, :2039
 
     # -- teardown and the API `ImageMath` uses, `:2064-2409` -----------------------------
 

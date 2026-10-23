@@ -319,15 +319,18 @@ class Macro_Runner:
         covered.
         """
         from pyfiji.ij1.ij import IJ
-        from pyfiji.ij1.interpreter import Interpreter, MacroError
+        from pyfiji.ij1.interpreter import Interpreter, MacroCanceled
         from pyfiji.ij1.window_manager import WindowManager
 
         interp = Interpreter()                                   # :162
         try:
             return interp.run_with_argument(macro, arg)          # :163
-        except MacroError:
-            # `Interpreter.error` is this port's `MacroError` and ij1's
-            # `RuntimeException(Macro.MACRO_CANCELED)` — the first arm of `:172-175`.
+        except MacroCanceled:
+            # `MacroCanceled` is ij1's `RuntimeException(Macro.MACRO_CANCELED)` and
+            # `MacroError` is a subclass of it, so this one `except` is `:172-175`'s one
+            # `catch`: an `Interpreter.error`, an `exit()` and a cancelled `Dialog.show()`
+            # all land here. [#596](https://github.com/aseeber/PyFiji/issues/596) widened
+            # it when `exit` arrived — before that the error was the only way to get here.
             interp.done = True                                   # :165, abortMacro
             IJ.show_status("")
             IJ.show_progress(1.0)

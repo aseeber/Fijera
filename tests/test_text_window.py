@@ -1593,7 +1593,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # classes are still in that position. `tools/port_barrier.py`'s ledger has the
     # measurement; what it means here is that this number's denominator is a property of
     # how the port spells things and not of how much it has built.
-    assert census["refuses"] == 1095, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1095 -> 1111 with [#596](https://github.com/aseeber/PyFiji/issues/596)**: seventeen
+    # methods arrive, **none leaves and none flips** -- the first wholly empty `flipped`
+    # column in six landings -- and sixteen of the seventeen land here. Derived as a
+    # difference of two runs: `git worktree add --detach origin/main` and
+    # `pb.transcribed_methods()` out of that tree's own `tools/`, 880/1095/1 over 1976
+    # against 881/1111/1 over 1993.
+    #
+    # **That looks like a slice that built nothing and it is the opposite.** `Functions`
+    # gained ten built-ins, and `Functions.do_run` is four statements whose fourth is
+    # `executer.run_with_options` -- so **one edge put every `NotTranscribed` in the package
+    # behind the macro language**, and this column's question (*is any refusal reachable
+    # from here?*) has one permanent answer for a built `run` until the last menu row
+    # lands. The single `built` arrival is `_settings_pairs`, a data table.
+    #
+    # Read beside the #588 entry above, where the method that paid the mechanism flipped
+    # *out* of this column: there the door's body reached nothing refusing, here the door's
+    # body reaches everything. The column is reachability, and on this landing it scored
+    # the declaration rather than the ten built-ins beside it.
+    assert census["refuses"] == 1111, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1606,7 +1624,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 834 at #564, 845 at #569 "
                                       "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
                                       "1051 at #581, 1052 at #579, 1082 at #586, "
-                                      "1086 at #587, 1094 at #588 and 1095 at #589")
+                                      "1086 at #587, 1094 at #588, 1095 at #589 "
+                                      "and 1111 at #596")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1958,7 +1977,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # arrived in total across the two columns, none left, and the split is 18 built to 9
     # refusing: the window's own handlers and the fit's reporting methods are built, and
     # everything that can reach `CurveFitter.get_plot` is not.
-    assert census["built"] == 880, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **880 -> 881 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, one method,
+    # and it is `Functions._settings_pairs` -- the `(field, read, write)` table behind
+    # `saveSettings`/`restoreSettings`. **Ten built-ins landed and this column counted the
+    # data structure.** The other sixteen arrivals are in `refuses` for the one reason the
+    # paragraph beside that assertion gives, so the split on this landing is 1 to 16 where
+    # #588's was 18 to 9 -- and the difference is not how much was built but whether the
+    # built thing can reach `executer`.
+    assert census["built"] == 881, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -1969,7 +1995,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 795 at #564, 801 at #569, "
                                     "797 again at #572, 824 at #570, 849 at #578, 850 at #580, "
                                     "859 at #581, 857 at #586, 861 at #587 "
-                                    "and 880 at #588")
+                                    "880 at #588 and 881 at #596")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)

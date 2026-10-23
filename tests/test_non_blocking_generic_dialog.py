@@ -250,7 +250,16 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     #
     # The two batch rows this test is about are among the five that stay, and their
     # sentence now names `Interpreter.runBatchMacro` rather than *the macro engine*.
-    assert counts["ij.macro.Interpreter"] == 5
+    # **5 -> 4 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, one of the four
+    # jar-macro rows running (`Measure Stack...`), and it is the entry above read once more
+    # in the direction that count cannot go: the ticket paid ten built-ins, one row left,
+    # and **two of the four survivors got cheaper without being touched** — `Search.txt`'s
+    # bill re-reads 14 -> 12 and `ShowAllLuts.txt`'s 15 -> 12, because `run`, `exit`,
+    # `saveSettings` and `restoreSettings` are on more than one list. The two batch rows
+    # this test is about are *not* among those two: `runBatchMacro` is a method nothing in
+    # this landing went near, so their sentence is unchanged and their price is unchanged.
+    # Four labels, three different distances from running, and the count says 4.
+    assert counts["ij.macro.Interpreter"] == 4
     assert "GenericDialog.addTextAreas" not in counts, "retired by being built at #562"
     assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"

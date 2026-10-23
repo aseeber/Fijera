@@ -9884,7 +9884,14 @@ BACKLOG_GROUPS = 27
 #: unbuilt row remains"*: `backlog` is not the unbuilt rows, it is the rows a ticket could
 #: be written for, and a `NoFaithfulForm` row is ruled out of it by `executer`'s own
 #: verdict. The two sets differ exactly where this entry guessed they did not.
-BACKLOG_ROWS = 78
+#:
+#: **78 -> 77 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, one row —
+#: `Image > Stacks > Measure Stack...` — and `BACKLOG_GROUPS` does **not** fall with it,
+#: because `Image > Stacks @ specimen-dependent` still has `Orthogonal Views` under it.
+#: The fifth one-row landing in six, and the first of them whose class is the backlog's
+#: own hub: see `test_one_ij1_class_still_spans_more_groups_than_any_other`, where this
+#: row is worth six residual pairs to the rival rule and nothing at all to the chosen one.
+BACKLOG_ROWS = 77
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10322,7 +10329,19 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # group survives its sibling leaving. That is this test's own distinction measured once
     # more — a mechanism drains rows out of a class's groups, and whether a group then
     # disappears is the other rows' business.
-    assert len(groups) == 7, "14 before #147; #185 put one back via URLOpener"
+    # **7 -> 6 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, and this is the
+    # opposite outcome to #586's on the *same* mechanism one submenu over:
+    # `Image > Stacks @ specimen-dependent` was this hub's alone, so building
+    # `Measure Stack...` took the group with the row. Two rows behind one name, two tickets
+    # apart, and the group survived one and not the other — which is the distinction above
+    # stated as an experiment rather than as a rule, because nothing about the mechanism or
+    # the class differed between them. What differed is who else was in the submenu.
+    #
+    # `BACKLOG_GROUPS` does **not** fall with it, because `Image > Stacks @
+    # specimen-dependent` still holds `Orthogonal Views` — a row of a *different* class. So
+    # the group leaves this hub's set and stays in the backlog's, which is the cleanest
+    # instance this test has had of its own two numbers moving independently.
+    assert len(groups) == 6, "14 before #147; #185 put one back via URLOpener"
     # The hub is still the hub and by a wider margin than the fall suggests: seven groups
     # against `ij.plugin.Selection`'s 24 rows in fewer. Asserted above by name for that reason.
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
@@ -10349,12 +10368,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # the row left because of a mechanism built for a *different class's* row: `Invert LUTs`
     # and `Plugins ▸ Macros ▸ Run...` both stop at `Macro_Runner.runMacro`, and only one of
     # them is this hub's. Eight of the nine took rows this class's own ticket was about.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 7 == len(simple_commands.MENU_GAPS)
-    # The other four are registered and running, which is the half the backlog cannot show —
-    # asserted here so the pair of numbers above is a partition of the 24 and not a shrinkage.
-    # The sixteen that run, which is the half the backlog cannot show -- asserted here so the
-    # pair of numbers above is a partition of the 24 and not a shrinkage. Twelve of the
-    # sixteen predate #516; the identity has held through every one of the eight landings.
+    # **7 -> 6 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, one row, still
+    # moving with `MENU_GAPS` as the identity on the right requires. **Ten consecutive
+    # landings have each made the hub narrower** — and this is the second of the ten where
+    # the row left for a mechanism paid for another row of the same class, which is #586's
+    # case repeated rather than a new one: `Invert LUTs` and `Measure Stack...` are both
+    # `ij.jar:` macro rows of this hub, and the slice that freed the first named the second.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 6 == len(simple_commands.MENU_GAPS)
+    # The other eighteen are registered and running, which is the half the backlog cannot
+    # show -- asserted here so the pair of numbers above is a partition of the 24 and not a
+    # shrinkage. Twelve of them predate #516; the identity has held through every one of the
+    # ten landings.
     assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)
             == 24)
     # And that the sharing is symmetric, which is what makes `shares_with` usable as a queue:
@@ -11304,6 +11328,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: reason a one-row class usually moves *both*: `ij.plugin.AboutBox` has one backlog
 #: row and `Help` has one too, so the two keys coincide and `ticket_rule` files the
 #: pair under the submenu. The class half cannot fall twice for one row.
+#:
+#: **FLAT AT 23 THROUGH [#596](https://github.com/aseeber/PyFiji/issues/596)**, which took a
+#: backlog row out, and that is the first time in nine landings this count has not moved for
+#: one. `ij.plugin.SimpleCommands` is in `spanning`, so every one of its rows keys to
+#: `(class, SimpleCommands)` — **one ticket for twenty-five rows, and twenty-four of them
+#: are still there**. So the chosen rule's queue is insensitive to a hub row by design, and
+#: the two rivals paid six pairs and one pair for the same landing
+#: (`test_the_unit_beats_the_three_it_was_chosen_over`). That is the clause doing what #142
+#: added it for, seen for the first time from the side where it costs nothing: a spanning
+#: class is one item of work until its last row lands, and the queue should not twitch at
+#: each one.
 TICKETS = 23
 TICKETS_BY_CLASS = 10
 TICKETS_BY_SUBMENU = 13
@@ -12997,7 +13032,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # evidence against the chosen rule: every one of the three is a one-row class, which the
     # entry above already named as the case where every keying scheme collapses onto the same
     # partition. What the backlog has been losing lately is one-row classes.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (27, 32)
+    #
+    # **(27, 32) -> (27, 26) with [#596](https://github.com/aseeber/PyFiji/issues/596), and
+    # the streak of agreements ends in the one way this comment predicted.** Four landings
+    # running said the gap between the schemes *"needs a class with more than one row"*, and
+    # this is one: `ij.plugin.SimpleCommands` has twenty-five backlog rows and spanned seven
+    # `(submenu, tier)` keys. `Measure Stack...` was the last row under
+    # `Image > Stacks @ specimen-dependent`, so the hub drops to six keys and this rival's
+    # residual pairs fall by **six** — every pair that key was in — while the group count
+    # does not move at all, because another class still holds the group.
+    #
+    # The chosen rule pays nothing for the same row: it files `SimpleCommands` by class, so
+    # the row was never in a pair to begin with, and `TICKETS` falls by one while this falls
+    # by six and holds its group count. **The largest single-landing divergence this
+    # comparison has recorded**, and it is the first that is not about a one-row class — it
+    # is about the one class that is the opposite of a one-row class.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (27, 26)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -13364,7 +13414,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # Seven agreements, and the ledger above now has both causes twice over. The honest
     # reading is the one #580's entry reached: these rules differ only on classes with
     # more than one backlog row, and the backlog has been losing one-row classes.
-                 else (r["submenu"], r["tier"])) == (26, 4)
+    #
+    # **(26, 4) -> (25, 3) with [#596](https://github.com/aseeber/PyFiji/issues/596)**, and
+    # the agreement streak ends at seven — on a class with twenty-five backlog rows, which
+    # is exactly the case the three entries above named as the one that would end it. This
+    # rival sends `ij.plugin.SimpleCommands` to `(klass, tier)` because the class spans, so
+    # it held two keys for it, and `Measure Stack...` was the last `specimen-dependent` row:
+    # one key goes and one pair with it.
+    #
+    # **The same row costs the first rival six pairs and this one one**, which is the
+    # clearest measurement either ledger has of what promoting a spanning class buys. The
+    # hub's seven `(submenu, tier)` keys collapse to two `(klass, tier)` keys, so a row that
+    # empties a key costs `C(7,2) - C(6,2) = 6` pairs there and `C(2,2) - C(1,2) = 1` here.
+    # The chosen rule pays nothing at all, for the reason its own assertion below gives.
+                 else (r["submenu"], r["tier"])) == (25, 3)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
