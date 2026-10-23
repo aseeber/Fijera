@@ -3257,9 +3257,37 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: and is still counted: it is a live guard over a branch a click can no longer reach, and
 #: this pin cannot tell those apart — which is the same spelling-not-work reading #578's
 #: entry made with 384 absences behind three `raise` sites.
+#:
+#: ONE EDGE PUT EVERY REFUSAL IN THE TREE BEHIND THE MACRO LANGUAGE
+#: ----------------------------------------------------------------
+#: [#596](https://github.com/aseeber/PyFiji/issues/596): **880/1095/1 -> 881/1111/1 over
+#: 1976 -> 1993 methods. Seventeen arrived, none left, none flipped** — the first landing in
+#: six with a wholly empty `flipped` column, and the emptiness is the finding rather than
+#: the quiet. Sixteen of the seventeen are `Functions` methods and sixteen of them read
+#: `refuses`, which looks like a slice that built nothing; it is not. `Functions.do_run` is
+#: `run(command, options)`, three statements of parsing and one call to
+#: `executer.run_with_options` — and that one call makes **every `NotTranscribed` in this
+#: package reachable from the macro language**, so the barrier's own question (*is any
+#: refusal reachable from here?*) has exactly one answer for it and will keep that answer
+#: until the last row of the menu is built. A built `run` reads `refuses` here forever.
+#:
+#: The one `built` is `_settings_pairs`, a data table. **So on this landing the census
+#: scored the declaration and not the ten built-ins beside it**, which is the sharpest
+#: statement yet of what this column measures: it is reachability, and a method that calls
+#: into the rest of the port inherits the rest of the port's debts whatever it does itself.
+#: Read beside #592's entry — that one measured the *size of the population outside* this
+#: census, and this one measures how little the inside says about work done.
+#:
+#: **`REFUSING_DEFS` 316 -> 319 and `WHOLE_BODY_REFUSALS` 81 -> 82** off three arriving
+#: `raise` sites and one departing one. The three are `Functions._refuse_option` (the
+#: twenty-nine `setOption` arms, one helper), `Functions.do_dialog`'s two and `do_table`'s
+#: one — all member-level absences behind a built id, `STACK_MEMBERS_ABSENT`'s shape. The
+#: departing one is `analyzer._save_stack_position`'s `_refuse("update")`, paid by building
+#: `ResultsTable.update`. Only `_refuse_option` is a whole-body door, which is why the
+#: second pin moves by one where the first moves by three.
 MODULES = 297               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 316         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 319         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

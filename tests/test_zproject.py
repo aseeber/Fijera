@@ -1360,14 +1360,18 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     # distance, and a distance to the first refusing statement is one measurement per
     # ticket rather than a prediction.
     #
-    # Two rows of this submenu are left in the queue and they are two different mechanisms —
-    # `Measure Stack...` on `IJ.setAutoThreshold` and `Orthogonal Views` on the listener
-    # registry asserted above. Five when #409 wrote the paragraph, two now.
+    # **One row of this submenu is left in the queue**, as of
+    # [#596](https://github.com/aseeber/PyFiji/issues/596), which ran `Measure Stack...` off
+    # `ij.macro.Interpreter`. Five when #409 wrote the paragraph, two after #587, one now —
+    # and the one that is left is the one asserted three lines above by name, so this list
+    # and that `raises` are now two readings of the same single fact rather than a sample of
+    # a population. The clause to keep when it empties is the sorted comparison itself: a
+    # submenu with no refusing row must answer `[]` here, not go unasserted.
     outcome, _detail = executer.COMMANDS["Plot Z-axis Profile"]
     assert outcome.__name__ not in ("NotBuilt", "NeedsMechanism")
     queued = sorted(label for label in menus.props_commands("Stacks")
                     if executer.COMMANDS[label][0] is executer.NeedsMechanism)
-    assert queued == ["Measure Stack...", "Orthogonal Views"], queued
+    assert queued == ["Orthogonal Views"], queued
 
 
 def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():

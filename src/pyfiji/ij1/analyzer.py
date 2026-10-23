@@ -359,11 +359,15 @@ NOT_TRANSCRIBED = {
                 "ij1/overlay_labels.py declines and ui/canvas.py could not paint. "
                 "Unreachable from any row: the ADD_TO_OVERLAY bit's only writer is "
                 "doSetDialog, which is the arm that refuses"),
-    "update": ("ResultsTable.update(int,ImagePlus,Roi) "
-               "(ij/measure/ResultsTable.java:1445-1527), eighty lines that re-measure "
-               "every row of a displayed table when a stack-position column arrives for "
-               "the first time. Reachable only with a Results window open, which is why it "
-               "is named rather than stubbed"),
+    # `"update"` was here until [#596](https://github.com/aseeber/PyFiji/issues/596), which
+    # built `ResultsTable.update` because `macros/MeasureStack.txt` is the first row that
+    # reaches it. The sentence is deleted rather than struck through (#573's rule) and it
+    # is worth recording what it got wrong on the way out: it cited
+    # `ResultsTable.java:1445-1527` and called the method *eighty lines*, and the method is
+    # `:1135-1172` and thirty-eight — `:1445` is `toString` and `:1453` the start of
+    # `applyMacro`. **A line range in prose about a class this port does not transcribe has
+    # no oracle anywhere**, and this one was wrong in two of its three figures from the day
+    # it was written.
     "set": ("Analyzer.doSetDialog:149-231 itself, which is not transcribed: eighteen "
             "labels and eighteen bit tests, two addCheckboxGroup calls, the Redirect to: "
             "choice, the decimal-places field, and then setOptions(gd) and the precision "
@@ -1079,13 +1083,24 @@ class Analyzer:
         **The bit writes a column by *name* where every other bit writes a slot**, because
         `Ch`/`Slice`/`Frame` are not always all three: a plain stack gets `Slice` alone and
         a hyperstack gets one column per axis above 1. `update` is set when the column is
-        new, and it exists to make the *window* re-read its headings — which is the one
-        call in this method that PyFiji cannot make.
+        new, and it exists to make the *window* re-read its headings.
+
+        **TWO OF THIS BLOCK'S FOUR CALLS NAMED METHODS THIS PORT DOES NOT HAVE.**
+        `imp.isComposite()` was spelled `imp.is_composite()`, where ADR 0007 makes composite
+        a *flag* and `ImagePlus.composite` is the field; and `imp.convertIndexToPosition` was
+        spelled `imp.convert_index_to_position`, where this port named the inverse pair
+        `get_stack_index`/`position_from_index` and `image_plus.py:2005` says so.
+        [#596](https://github.com/aseeber/PyFiji/issues/596) found both by being the first
+        row to turn the bit on — `macros/MeasureStack.txt:10` is
+        `setOption("Stack position", true)` and there was no other door into this block.
+        **The second was invisible even once the door existed**, because `Executer.run`
+        catches `Throwable` as ij1's does, so the `AttributeError` left a measurement with
+        its stack-position columns silently missing rather than a traceback.
         """
         update = False                                       # :660
         imp = self.imp
-        if imp is not None and (imp.is_hyperstack() or imp.is_composite()):   # :661-662
-            position = imp.convert_index_to_position(imp.current_slice)       # :663
+        if imp is not None and (imp.is_hyperstack() or imp.composite):   # :661-662
+            position = imp.position_from_index(imp.current_slice)        # :663
             for axis, heading, value in (
                     (imp.n_channels, "Ch", position[0]),     # :664-668
                     (imp.n_slices, "Slice", position[1]),    # :669-673
@@ -1101,12 +1116,12 @@ class Analyzer:
                 update = True
             self.rt.add_value("Slice", imp.current_slice if imp is not None else 1.0)
         if update and self.rt is _system_rt and IJ.is_results_window():   # :685-686
-            # `ResultsTable.update(int,ImagePlus,Roi)` (`ResultsTable.java:1445-1527`) —
-            # eighty lines that re-measure every row of a displayed table against a new
-            # option word. Named rather than stubbed: it is reachable only with a Results
-            # window open *and* a stack-position column arriving for the first time, and a
-            # stub would be a branch no test in this tree could enter without a window.
-            _refuse("update")
+            # **Three conjuncts and the third is why this is hard to reach**: the column has
+            # to be new, the table has to be the accumulator, and a Results window has to be
+            # open. `macros/MeasureStack.txt`'s first measurement satisfies all three, which
+            # is how #596 came to build `ResultsTable.update` — and it is the only path in
+            # this tree that does.
+            self.rt.update(self.measurements, imp, roi)      # :686
 
     def display_results(self) -> None:
         """`displayResults()`, `:845-863` — ij1's own *"Writes the last row in the system

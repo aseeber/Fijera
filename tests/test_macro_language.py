@@ -17,6 +17,7 @@ from __future__ import annotations
 import csv
 import io
 import pathlib
+import re
 import sys
 
 import pytest
@@ -326,21 +327,31 @@ def test_an_error_raises_where_ij1_shows_a_dialog_and_then_throws():
 
 
 def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
-    """384 absences, one message each, and the message names the spelling a macro used.
+    """374 absences, one message each, and the message names the spelling a macro used.
 
     `macro_constants.FUNCTION_NAMES` is derived from the five name tables, so this
     message cannot drift from the symbol table.
+
+    **Two of the three exemplars had to be replaced by
+    [#596](https://github.com/aseeber/PyFiji/issues/596)**, which built `Table` and `run`:
+    a test that names the thing it expects to be missing is a test with a shelf life, and
+    the shelf life is one ticket in the band the campaign is working through. `getProfile`
+    (an array built-in), `Roi` (a `VARIABLE_FUNCTION` family) and `print` (the
+    statement every macro reaches for first) are the replacements, chosen for being in the
+    three different dispatchers rather than for being obscure —
+    `test_built_ids_and_the_five_dispatchers_agree_in_both_directions` is the one that
+    cannot go stale, because it loops the whole symbol table.
     """
     from pyfiji.ij1.functions import Functions
 
     func = Functions(Interpreter(), program_module.Program())
     for identifier, spelling in ((mc.GET_PROFILE, "getProfile"),
-                                 (mc.TABLE, "Table"),
-                                 (300, "run")):
+                                 (4001, "Roi"),
+                                 (307, "print")):
         with pytest.raises(NotTranscribed) as caught:
-            if identifier == 300:
+            if identifier == 307:
                 func.do_function(identifier)
-            elif identifier == mc.TABLE:
+            elif identifier == 4001:
                 func.get_variable_function(identifier)
             else:
                 func.get_array_function(identifier)
@@ -353,24 +364,32 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     assert built <= set(mc.FUNCTION_NAMES)
 
 
-def test_the_three_remaining_interpreter_labels_in_simple_commands_want_a_macro_file():
+def test_the_remaining_interpreter_labels_in_simple_commands_want_a_macro_file():
     """Acceptance criterion 2, for the labels that re-read and did not move.
 
-    **Four when #578 wrote this and three now**, because
-    [#586](https://github.com/aseeber/PyFiji/issues/586) built `invert`'s whole bill. The
-    other three are still one statement each — `IJ.runMacroFile("ij.jar:Name")` — and what
-    they wait on is no longer `Macro_Runner.runMacroFromIJJar`, which is built, but the
-    built-ins their macro file uses. `test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls`
+    **Four when #578 wrote this, three at #586 and two now**, because
+    [#586](https://github.com/aseeber/PyFiji/issues/586) built `invert`'s whole bill and
+    [#596](https://github.com/aseeber/PyFiji/issues/596) built `measure`'s. The other two
+    are still one statement each — `IJ.runMacroFile("ij.jar:Name")` — and what they wait on
+    is no longer `Macro_Runner.runMacroFromIJJar`, which is built, but the built-ins their
+    macro file uses. `test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls`
     derives those from the jar rather than trusting the sentence's list.
+
+    **The set is derived from `JAR_MACROS` and not written out**, which is what makes this
+    test move on its own when the next slice lands: a key that is `None` there must be
+    absent from `NOT_TRANSCRIBED` and a key that is not must be present, so neither half
+    can be forgotten.
     """
     from pyfiji.ij1 import simple_commands
 
-    three = {"search", "display", "measure"}
-    assert three <= set(simple_commands.NOT_TRANSCRIBED)
-    assert "invert" not in simple_commands.NOT_TRANSCRIBED, (
-        "the sentence is paid and deleted rather than kept struck through — #573's rule: "
-        "a refusal sentence carried by no label is outside every oracle this repo has")
-    for key in sorted(three):
+    left = {key for key in JAR_MACROS.values() if key is not None}
+    assert left == {"search", "display"}
+    assert left <= set(simple_commands.NOT_TRANSCRIBED)
+    for paid in ("invert", "measure"):
+        assert paid not in simple_commands.NOT_TRANSCRIBED, (
+            "the sentence is paid and deleted rather than kept struck through — #573's "
+            "rule: a refusal sentence carried by no label is outside every oracle here")
+    for key in sorted(left):
         sentence = simple_commands.NOT_TRANSCRIBED[key]
         assert "ij.macro.Interpreter" in sentence, key
         assert "runMacroFile" in sentence, key
@@ -383,8 +402,14 @@ IJ_JAR = pathlib.Path("C:/Utility/Fiji.app/jars/ij-1.54p.jar")
 
 #: The four macros `ij.jar` ships that back a menu row, and the `NOT_TRANSCRIBED` key each
 #: one's label refuses under — `None` where the row runs. Derived against the jar below.
+#:
+#: **Two `None`s now**, since [#596](https://github.com/aseeber/PyFiji/issues/596) paid
+#: `MeasureStack`'s bill in full — which makes the `None` arm below a two-row control
+#: rather than a one-row one, and the two rows are not the same shape: `InvertAllLuts`
+#: needs twelve built-ins and no family member, `MeasureStack` thirteen including
+#: `Dialog` and `Table`, whose members are refused one by one behind a built id.
 JAR_MACROS = {"InvertAllLuts": None, "ShowAllLuts": "display",
-              "MeasureStack": "measure", "Search": "search"}
+              "MeasureStack": None, "Search": "search"}
 
 
 def _jar_macro(name):
@@ -450,11 +475,21 @@ def test_the_macro_this_row_runs_is_the_jars_own_bytes_and_not_a_retyping():
             ij_chars.encode("utf-8")).hexdigest()[:8] == fields["utf8sha8"], name
         agree = fields["sha8"] == fields["utf8sha8"]
         assert agree == (name != "InvertAllLuts"), (
-            name, "exactly the macro this row runs has a non-ASCII byte in it")
-    committed = pathlib.Path(macro_runner.MACROS_DIR) / "InvertAllLuts.txt"
-    assert committed.read_bytes() == _jar_macro("InvertAllLuts")
-    # And the port's own decode gives the characters the author wrote, not ij1's.
-    text = io.open(committed, encoding=macro_runner.MACRO_CHARSET, newline="").read()
+            name, "exactly the macro with a non-ASCII byte in it")
+    # **One committed file per row that runs**, which is `macro_runner.MACROS_DIR`'s own
+    # rule (`macro_runner.py:163-166`) — so the set on disk is derived from `JAR_MACROS`
+    # rather than listed, and a row landing without its macro fails here.
+    runs = {name for name, key in JAR_MACROS.items() if key is None}
+    on_disk = {p.stem for p in pathlib.Path(macro_runner.MACROS_DIR).glob("*.txt")}
+    assert on_disk == runs
+    for name in sorted(runs):
+        committed = pathlib.Path(macro_runner.MACROS_DIR) / f"{name}.txt"
+        assert committed.read_bytes() == _jar_macro(name), name
+    # And the port's own decode gives the characters the author wrote, not ij1's. Named
+    # rather than taken off the loop above: `InvertAllLuts` is the one file with a
+    # non-ASCII byte in it and the only one this assertion can be made about.
+    text = io.open(pathlib.Path(macro_runner.MACROS_DIR) / "InvertAllLuts.txt",
+                   encoding=macro_runner.MACRO_CHARSET, newline="").read()
     assert "Nicol\u00e1s" in text
     assert "Nicol\u00c3\u00a1s" in _jar_macro("InvertAllLuts").decode("cp1252")
 
@@ -478,7 +513,7 @@ def test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls():
         used = _function_symbols(_jar_macro(name).decode("utf-8"))
         missing = sorted(n for n, t in used.items() if t not in BUILT_IDS)
         if key is None:
-            assert missing == [], (name, "the landing row's bill is paid in full")
+            assert missing == [], (name, "a running row's bill is paid in full")
             continue
         sentence = simple_commands.NOT_TRANSCRIBED[key]
         # Cut at the end of the list: each sentence then adds a clause naming what
@@ -526,7 +561,9 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
             if not refused:
                 seen.add(identifier)
     assert seen == set(BUILT_IDS)
-    assert len(BUILT_IDS) == 30
+    # 16 at #578, 30 at #586 and 40 now — #596's ten, which is the largest single slice so
+    # far and the first whose landing row needed every one of them.
+    assert len(BUILT_IDS) == 40
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -582,6 +619,518 @@ def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
         # The cell's keys are exactly these two — `test_the_cells_two_non_produced_keys_…`'s
         # arrangement one row over, so the assertions above cannot silently cover less.
         assert set(driven) == {"img.lut", "img.thr"}, name
+
+
+# ------------------------------------------------ #596, the row and its ten built-ins
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_measure_stack_reproduces_its_committed_cell_on_both_specimens(which, tmp_path,
+                                                                      app):
+    """`command-effects.tsv:190`, both specimens, through `executer.run`.
+
+    **One click, 121 lines of macro, ten built-ins and seventeen measurements**, graded by
+    the five terms a running Fiji recorded: `rtn`, `rthead`, the `rt` digest, `img.slice`
+    and `img.pos`. The digest is every column of every row rendered through
+    `getRowAsString`, so it grades the arithmetic, the column *order* and the number
+    formatting at once — which is what makes it worth more than the four terms beside it.
+
+    **It needs a Results window and that is the finding, not the setup.**
+    `Analyzer.displayResults:851-858` deletes every table row past the text panel's line
+    count, so a windowless PyFiji answers `rtn=1` for seventeen measurements — ij1's own
+    behaviour under `ij==null`, and `analyzer.display_results`' docstring has said so since
+    #508.
+
+    **It is not that no multi-row `rt=` cell had been asserted before**: `Summarize`'s is
+    `rtn=6` (`tests/test_analyzer.py`) and `Image to Results`' is `rtn=16`
+    (`tests/test_simple_commands.py`), and neither needs a window. `display_results` has one
+    caller in this port — `Analyzer.run:111-114`, once per click — and neither of those rows
+    goes through it, so the repair never fires for them. A cell whose rows arrive **one
+    measurement at a time** is the one that cannot be reproduced without
+    `text_window.show_listener` installed, and this is the first of those in the tree. With the window open the first measurement also reaches
+    `ResultsTable.update(int,ImagePlus,Roi)`, which #596 built for exactly this path.
+
+    **The seeded `X`/`Y` table is not appended to — it is emptied twice over**, and the two
+    mechanisms are different: `Analyzer.measure:259-262` resets the table because slot 37
+    carries no heading beginning with `M`, and then `ResultsTable.update`'s second arm
+    drops the `X` and `Y` columns because the new option word does not fill them. Either
+    alone leaves `rthead` wrong, so `" ,Area,Mean,Min,Max,Slice"` is a two-statement
+    agreement and not one.
+
+    `Slice` is the fifth column because `macros/MeasureStack.txt:10` is
+    `setOption("Stack position", true)`, and `restoreSettings` at `:24` puts the
+    measurement word back — so the session the test leaves behind is the one it found, and
+    the next test in this file measures four columns again.
+    """
+    import surface_plotter_survey as sp
+
+    import command_survey as cs
+    from pyfiji.ij1 import analyzer, executer, text_window
+    from pyfiji.ij1.results_table import ResultsTable
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    with (ROOT / "docs" / "wayfinder" / "command-effects.tsv").open(
+            encoding="utf-8", newline="") as fh:
+        row = next(r for r in csv.DictReader(fh, delimiter="\t")
+                   if r["label"] == "Measure Stack...")
+    assert (row["klass"], row["arg"]) == ("ij.plugin.SimpleCommands", "measure")
+    # **The value is not stripped and the key is.** `rthead` begins with the `" ,"` column
+    # a displayed table's row numbers add, so a `.strip()` on the value would quietly
+    # compare the wrong string — and would still pass on the other four terms.
+    driven = {k.strip(): v for k, v in
+              (p.split("=", 1) for p in row[f"after_{which}"].split("; ") if "=" in p)}
+
+    saved_measurements = analyzer.get_measurements()
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
+        cs.precondition(which, tmp_path / which)
+        # `command_effects.js:2234-2239` — the pre-state's own two-row table, which is the
+        # `rt=2` term `cs.precondition` cannot make. `test_analyzer.seed_system_table` is
+        # the same five lines; spelled here so this file does not import that one.
+        rt = ResultsTable()
+        rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
+        rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+        analyzer.set_results_table(rt)
+        rt.show("Results")
+        assert _rt_terms()["rt"] == "768f60f7", "the precondition's own table digest"
+        imp = WindowManager.current_image
+
+        executer.run("Measure Stack...")
+
+        seen = _rt_terms()
+        for key in ("rtn", "rthead", "rt"):
+            assert seen[key] == driven[key], (which, key)
+        assert seen["rthead"] == " ,Area,Mean,Min,Max,Slice"
+        assert seen["rt"] == ("749b98a0" if which == "a" else "fd3fe005")
+        assert driven["img.slice"] == str(imp.current_slice)
+        assert driven["img.pos"] == ",".join(str(v) for v in imp.position)
+        # The cell's keys are exactly these five, so the loop above cannot cover less.
+        assert set(driven) == {"rtn", "rthead", "rt", "img.slice", "img.pos"}
+        # `restoreSettings` put the word back, which is the half of the pair no term of the
+        # cell can see and the next row in a session would notice first.
+        assert analyzer.get_measurements() == saved_measurements
+    finally:
+        text_window.show_listener = None
+        for win in built:
+            win.close()
+        analyzer.set_results_table(None)
+        analyzer.set_measurements(saved_measurements)
+
+
+def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order():
+    """§24 — **the ordering is the finding and this is the test that can see it.**
+
+    `Functions.setOption`'s chain has three arms that are prefixes of each other:
+    `"show all"` (`startsWith`), `"showrowindexes"` (`equals`) and `"show"` (`startsWith`).
+    A port that collected the absent arms into a table and checked it *after* the built
+    chain would send `setOption("show all", true)` past `"show"` into
+    `Analyzer.setOption` — and nothing in the language could tell, because the only
+    observable is a measurement bit that was not set.
+
+    So the test drives each of the three strings through the real dispatcher and asserts
+    **which arm answered**, by the name in the refusal. The two directions are:
+
+    * `"show all"` must name `RoiManager`, not `Analyzer.setOption`;
+    * `"showrowindexes"` must name `ResultsTable.showRowIndexes`, not `Analyzer.setOption`;
+    * `"show"` alone is the one that *should* reach `Analyzer.setOption`.
+
+    And the declaration is checked against ij1's source in both directions: every string in
+    `OPTIONS_ABSENT` appears in `Functions.java`'s chain, and the built arms do not appear
+    in `OPTIONS_ABSENT`.
+
+    An image and four saved fields are needed because ten of the built arms write
+    process-wide state and two reach `getImage()`.
+    """
+    import numpy as np
+
+    from pyfiji.ij1 import analyzer, calibration, image_plus, prefs
+    from pyfiji.ij1.functions import Functions
+    from pyfiji.ij1.window_manager import WindowManager
+
+    java = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "macro"
+            / "Functions.java").read_text(encoding="utf-8")
+    chain = java.split("void setOption() {", 1)[1].split("\tvoid setMeasurementOption", 1)[0]
+    for arm in Functions.OPTIONS_ABSENT:
+        assert f'"{arm}"' in chain, arm
+    for built in ("changes", "disableundo", "openashyper", "black", "display lab",
+                  "limit to", "add to", "area", "mean", "perim", "stack position", "std",
+                  "loop", "expandablearrays"):
+        assert built not in Functions.OPTIONS_ABSENT, (built, "a built arm, declared absent")
+        assert f'"{built}"' in chain, built
+    # **Forty-one arms, fourteen built and twenty-seven declined**, counted off ij1's own
+    # chain rather than stated — `OPTIONS_ABSENT` carries twenty-eight *strings* because
+    # `:4758` is one arm a macro can reach by two words (`wand` and `points`).
+    assert len(re.findall(r"if \(arg1", chain)) == 41 == 14 + 27
+    assert len(Functions.OPTIONS_ABSENT) == 28
+
+    def arm_for(text):
+        interp = Interpreter()
+        try:
+            interp.run_with_argument(text, None)
+        except NotTranscribed as caught:
+            return str(caught)
+        raise AssertionError(f"{text} did not refuse")
+
+    imp = image_plus.ImagePlus(
+        "s.tif", np.zeros((1, 2, 1, 4, 4), np.uint8), image_plus.GRAY8)
+    WindowManager.reset()
+    WindowManager.set_current_image(imp)
+    # **Restored in a `finally`, because ten of the built arms write process-wide state and
+    # it is not all one accumulator.** A first draft restored the measurement word alone,
+    # left `LIMIT` set and took down the hyperstack test two functions below — which is
+    # `ij1/analyzer.py`'s own warning about this accumulator arriving through a new door.
+    # A second draft restored the word and nothing else, and took down **thirteen tests in
+    # five files two hundred test-ids away**: `disableundo`, `blackbackground` and `loop`
+    # are a module `bool`, a `Prefs` key and a `Calibration` static respectively, and
+    # nothing about the names in ij1's chain says which of the four kinds an arm writes.
+    # So the save is per *field* and it is the whole set this loop can reach.
+    saved = (analyzer.get_measurements(), prefs.disable_undo, prefs.black_background(),
+             calibration.loop_back_and_forth())
+    try:
+        _drive_every_set_option_arm(Functions, arm_for)
+    finally:
+        analyzer.set_measurements(saved[0])
+        prefs.disable_undo = saved[1]
+        prefs.set_black_background(saved[2])
+        calibration.set_loop_back_and_forth(saved[3])
+        WindowManager.reset()
+
+
+def _drive_every_set_option_arm(Functions, arm_for):
+    """The body of the test above, split out so its `finally` cannot be skipped."""
+
+    # **EVERY ARM IS DRIVEN, built and absent alike, because that is what found the
+    # defects.** §22 records two calls in this port that named methods it does not have and
+    # were invisible to every instrument; a third — `imp.set_open_as_hyperstack`, where the
+    # field is an attribute — was in the first draft of `setOption` itself and was found by
+    # exactly this loop and by nothing else. An arm nobody drives is a spelling nobody
+    # checked, and a `String` switch is forty-one of them side by side.
+    for built in ("changes", "disableundo", "openasHyperStack", "blackbackground",
+                  "display labels", "limit to threshold", "add to overlay", "area", "mean",
+                  "perimeter", "stack position", "std", "expandablearrays", "loop"):
+        Interpreter().run_with_argument(f'setOption("{built}", true);', None)
+    for arm in Functions.OPTIONS_ABSENT:
+        # `"show all"` and `"points"` reach their arms by prefix and by `indexOf`; every
+        # other entry is the literal a macro would write.
+        spelling = "select points" if arm == "points" else arm
+        with pytest.raises(NotTranscribed):
+            Interpreter().run_with_argument(f'setOption("{spelling}", true);', None)
+    # And a string ij1 does not have at all is `"Invalid option"` and not a refusal, which
+    # is `STACK_MEMBERS_ABSENT`'s distinction one class over.
+    with pytest.raises(MacroError) as invalid:
+        Interpreter().run_with_argument('setOption("nosuchoption", true);', None)
+    assert invalid.value.message == "Invalid option"
+
+    assert "RoiManager" in arm_for('setOption("show all", true);')
+    assert "ResultsTable.showRowIndexes" in arm_for('setOption("showrowindexes", true);')
+    assert "Analyzer.setOption" in arm_for('setOption("show", true);')
+    # The three answers are distinct, which an `in` test on each alone cannot say.
+    assert len({arm_for(f'setOption("{s}", true);')
+                for s in ("show all", "showrowindexes", "show")}) == 3
+
+
+def test_dialog_and_table_declare_their_absent_members_against_ij1s_own_chains():
+    """`DIALOG_MEMBERS_ABSENT` and `TABLE_MEMBERS_ABSENT`, graded against `Functions.java`.
+
+    `STACK_MEMBERS`/`STACK_MEMBERS_ABSENT`'s arrangement, and the reason is theirs: a member
+    ij1 *has* and this port does not must raise by name, and a member ij1 does not have at
+    all must reach `Unrecognized ... function`. A fall-through would turn *this is not built
+    here* into *there is no such thing*.
+
+    Both directions, so neither half can rot: every declared-absent member is in ij1's
+    chain, every built member is in ij1's chain, and the two sets do not overlap.
+    """
+    from pyfiji.ij1.functions import Functions
+
+    java = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "macro"
+            / "Functions.java").read_text(encoding="utf-8")
+    chains = {
+        "Dialog": (java.split("String doDialog() {", 1)[1]
+                   .split("Unrecognized Dialog function", 1)[0],
+                   Functions.DIALOG_MEMBERS, Functions.DIALOG_MEMBERS_ABSENT),
+        "Table": (java.split("private Variable doTable() {", 1)[1]
+                  .split("Unrecognized function name", 1)[0],
+                  Functions.TABLE_MEMBERS,
+                  Functions.TABLE_MEMBERS_ABSENT + Functions.TABLE_PREFIXES_ABSENT),
+    }
+    for family, (chain, built, absent) in chains.items():
+        assert not set(built) & set(absent), family
+        for member in tuple(built) + tuple(absent):
+            assert f'"{member}"' in chain, (family, member)
+        # And a member ij1 does not have at all is an `Unrecognized ...` error rather than a
+        # refusal, which is the distinction the two tables exist to keep. `Dialog` needs a
+        # dialog first: `:4014-4017`'s null guard sits **above** the member chain, so without
+        # the `create` the error would be that one and the assertion would be vacuous.
+        prefix = 'Dialog.create("t"); ' if family == "Dialog" else ""
+        interp = Interpreter()
+        with pytest.raises(MacroError) as caught:
+            interp.run_with_argument(f"{prefix}{family}.noSuchMember();", None)
+        assert "Unrecognized" in caught.value.message, family
+    # **`Table`'s two `startsWith` arms are the reason that family needs two tuples**:
+    # `:7272` and `:7282` match a *prefix*, so `Table.saveColumnHeaders` and
+    # `Table.saveColumnHeader` are one member of ij1 and must both refuse by name rather
+    # than fall to `Unrecognized function name` — which is what an exact-membership test
+    # alone would have done to the plural, the spelling a macro is likelier to write.
+    for spelling in ("saveColumnHeader", "saveColumnHeaders", "showArray", "showArrays"):
+        interp = Interpreter()
+        with pytest.raises(NotTranscribed, match=f"Table.{spelling}"):
+            interp.run_with_argument(f"Table.{spelling}();", None)
+
+
+def test_the_hyperstack_arm_no_committed_cell_reaches_runs_under_macro_options(app):
+    """`macros/MeasureStack.txt:27-120` — **the half of the landing row neither specimen
+    can exercise, driven anyway.**
+
+    Both ADR 0014 specimens are plain stacks, so `Stack.isHyperstack` is false and the macro
+    leaves at `:25`'s `exit`. The six `Dialog` members and the six-way `order` switch below
+    it are therefore built against the source and graded by **nothing** — which is exactly
+    the shape `docs/agents/measuring.md` warns about, and the reason this test exists rather
+    than a sentence saying the arm is believed to work.
+
+    `GenericDialog.showDialog:1509-1512` returns without showing anything when macro options
+    are set and every `getNext*` reads its value out of the options string, so a hyperstack
+    and an options string are the whole fixture. The assertion is the **order of the
+    measurements**: `ztc` walks channel, then frame, then slice, so the `Slice` column of a
+    2x1x3 hyperstack reads 1,2,3,1,2,3 and the `Ch` column 1,1,1,2,2,2. A port that built
+    the dialog and got the loop nesting wrong passes every other check in this file.
+
+    **And it is the arm that found the third dead call.** `Analyzer._save_stack_position`'s
+    hyperstack branch called `imp.convert_index_to_position`, which this port names
+    `position_from_index` — and `Executer.run` catches `Throwable` as ij1's does, so the
+    `AttributeError` produced a measurement with its `Ch`/`Frame` columns silently missing
+    rather than a traceback. The non-hyperstack arm the committed cell drives takes the
+    `else` at `:679-684` and never touches it, so the landing row could not have found this.
+    """
+    import numpy as np
+
+    from pyfiji.ij1 import analyzer, image_plus, macro, text_window
+    from pyfiji.ij1.results_table import ResultsTable
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    saved = analyzer.get_measurements()
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
+        pixels = np.arange(6 * 4 * 4, dtype=np.uint8).reshape(1, 3, 2, 4, 4)
+        imp = image_plus.ImagePlus("h.tif", pixels, image_plus.GRAY8)
+        imp.set_dimensions(2, 1, 3)
+        WindowManager.reset()
+        WindowManager.set_current_image(imp)
+        assert imp.is_hyperstack()
+        # §23's window, and seeded exactly as `command_effects.js:2234-2239` seeds it
+        # rather than opened empty: `ResultsTable.show`'s panel only catches up with rows
+        # that are already there, so an empty window is one line behind at the first
+        # measurement and `displayResults` eats a row. The reference's own pre-state is two
+        # rows ahead, which is why the cell test above needs no special case either.
+        rt = ResultsTable()
+        rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
+        rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+        analyzer.set_results_table(rt)
+        rt.show("Results")
+        src = (ROOT / "src" / "pyfiji" / "ij1" / "macros"
+               / "MeasureStack.txt").read_text(encoding="utf-8")
+        macro.set_options("channels slices frames order=ztc")
+        try:
+            Interpreter().run_with_argument(src, None)
+        finally:
+            macro.set_options(None)
+        rt = analyzer.get_results_table()
+        assert rt.size() == 6, "two channels times one slice times three frames"
+        frames = [rt.get_value("Frame", i) for i in range(6)]
+        channels = [rt.get_value("Ch", i) for i in range(6)]
+        assert channels == [1, 1, 1, 2, 2, 2], "ztc's outer loop is the channel"
+        assert frames == [1, 2, 3, 1, 2, 3], "and its middle loop the frame"
+        # No `Slice` column, because `:669-673` writes one only for an axis above 1 — the
+        # per-axis gate the plain-stack arm has no equivalent of. Asserted on the rendered
+        # heading line and not on `get_column_index`, which answers **27** here: slot 27 is
+        # *named* `Slice` by `setDefaultHeadings` and holds nothing, which is the sparse
+        # model #508 built and the distinction `column_exists` is the other half of.
+        assert rt.get_column_headings().replace("\t", ",") == " ,Area,Mean,Min,Max,Ch,Frame"
+        # `column_exists`' two overloads disagree here and both are right: the **string**
+        # form is a name lookup and answers True, the **int** form is a null test on the
+        # values and answers False. `results_table.py:830-840` is where that pair is stated.
+        assert rt.column_exists("Slice") is True
+        assert rt.column_exists(rt.get_column_index("Slice")) is False
+        # `Stack.setPosition(ch, sl, fr)` at `:120` puts the image back where it started,
+        # which is the statement after the loops and the one a reader skips.
+        assert imp.position == (1, 1, 1)
+    finally:
+        text_window.show_listener = None
+        for win in built:
+            win.close()
+        WindowManager.reset()
+        analyzer.set_results_table(None)
+        analyzer.set_measurements(saved)
+
+
+def test_the_four_built_table_members_answer_and_a_calibrated_stack_reaches_the_fifth():
+    """`Table.size`, `.title`, `.headings` and `.update`, driven — and the boundary beyond
+    them, driven too.
+
+    **No committed cell reaches any of these.** `macros/MeasureStack.txt:17-23` runs its
+    `Table` block only when the voxel unit is not `"pixels"`, and both ADR 0014 specimens
+    are uncalibrated, so the landing row leaves at `:25` without touching the family. Four
+    members built against the source and graded by nothing is the shape §22's two dead arms
+    had, so they are driven here instead.
+
+    `getTitleArg:7615-7624` is why `Table.size` and `Table.size()` are both legal — the
+    left paren is peeked for rather than demanded — and the macro writes the first form,
+    so both spellings are asserted.
+
+    **And the fifth member is the boundary**: a *calibrated* stack takes the branch to
+    `Table.setColumn`, which wants `ResultsTable.setColumn` and refuses by that name. That
+    is the one declined member of the fifty a row of this port can reach, and asserting it
+    here is what keeps *declared and not paid* from being a sentence nobody checks.
+    """
+    import numpy as np
+
+    from pyfiji.ij1 import analyzer, calibration, image_plus
+    from pyfiji.ij1.results_table import ResultsTable
+    from pyfiji.ij1.window_manager import WindowManager
+
+    saved = analyzer.get_measurements()
+    try:
+        rt = ResultsTable()
+        rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
+        analyzer.set_results_table(rt)
+        rt.show("Results")
+        interp = Interpreter()
+        interp.run_with_argument(
+            'n=Table.size; m=Table.size(); t=Table.title; h=Table.headings; Table.update;',
+            None)
+        assert interp.get_variable2("n") == 1.0
+        assert interp.get_variable2("m") == 1.0, "`Table.size` and `Table.size()` agree"
+        assert interp.get_string_variable("t") == "Results"
+        assert interp.get_string_variable("h") == rt.get_column_headings()
+
+        # The boundary. A calibrated stack is the only thing that sends `MeasureStack` into
+        # the block, and `:21` is the statement that stops.
+        pixels = np.arange(2 * 4 * 4, dtype=np.uint8).reshape(1, 2, 1, 4, 4)
+        imp = image_plus.ImagePlus("c.tif", pixels, image_plus.GRAY8)
+        cal = calibration.Calibration()
+        cal.pixel_width = cal.pixel_height = cal.pixel_depth = 0.5
+        cal.set_unit("micron")
+        imp.set_calibration(cal)
+        assert imp.calibration.get_units() != "pixels", "or the block is never reached"
+        WindowManager.reset()
+        WindowManager.set_current_image(imp)
+        analyzer.set_results_table(None)
+        src = (ROOT / "src" / "pyfiji" / "ij1" / "macros"
+               / "MeasureStack.txt").read_text(encoding="utf-8")
+        with pytest.raises(NotTranscribed, match="ResultsTable.setColumn"):
+            Interpreter().run_with_argument(src, None)
+    finally:
+        WindowManager.reset()
+        analyzer.set_results_table(None)
+        analyzer.set_measurements(saved)
+
+
+def test_save_and_restore_settings_are_one_pair_and_cannot_be_half_built():
+    """§ the `SETTINGS_ABSENT` declaration — **the pair's only real invariant.**
+
+    `restoreSettings` puts back exactly what `saveSettings` took, so a field this port can
+    write but not read must be in neither half. The test drives the pair over a real
+    round trip on the one field the landing row depends on — `Analyzer.getMeasurements`,
+    which is what makes `setOption("Stack position", true)` temporary — and then asserts
+    the structural property: the save keys and the restore keys are the same set, by
+    construction, because both read `_settings_pairs`.
+
+    `saveSettings() not called` (`:2953-2954`) is checked first in ij1 and is checked
+    first here: a macro that restores without saving stops rather than putting back a
+    default nobody chose.
+    """
+    from pyfiji.ij1 import analyzer, measurements
+    from pyfiji.ij1.functions import Functions
+
+    saved = analyzer.get_measurements()
+    try:
+        interp = Interpreter()
+        with pytest.raises(MacroError) as caught:
+            interp.run_with_argument("restoreSettings();", None)
+        assert caught.value.message == "saveSettings() not called"
+
+        analyzer.set_measurement(measurements.STACK_POSITION, False)
+        before = analyzer.get_measurements()
+        Interpreter().run_with_argument(
+            'saveSettings(); setOption("Stack position", true); restoreSettings();', None)
+        assert analyzer.get_measurements() == before, "the pair round-trips the word"
+        # And the bit really was on in between, or the round trip proves nothing.
+        interp = Interpreter()
+        interp.run_with_argument(
+            'saveSettings(); setOption("Stack position", true);', None)
+        assert analyzer.get_measurements() & measurements.STACK_POSITION
+    finally:
+        analyzer.set_measurements(saved)
+
+    func = Functions(Interpreter(), program_module.Program())
+    fields = [name for name, _read, _write in func._settings_pairs()]
+    assert len(fields) == len(set(fields)) == 15
+    # Seventeen named absent, and none of them is also claimed as built — the half of the
+    # declaration that an "is it in the list" check cannot make.
+    assert len(Functions.SETTINGS_ABSENT) == 17
+    assert not {n.split(".")[-1] for n in Functions.SETTINGS_ABSENT} & set(fields)
+
+
+def test_a_one_word_macro_naming_a_menu_command_runs_it(tmp_path):
+    """§22 — `Interpreter.undefined:2026-2041`, **the arm that had never run.**
+
+    `Close_All` as a whole program is a menu command and not a variable: ij1 looks the one
+    token up in `Menus.getCommands()` with underscores turned into spaces and runs it. This
+    port called `executer.is_registered` and `IJ.run`, neither of which exists here, so the
+    arm raised `AttributeError` out of the language for every macro of that shape.
+
+    **No test in this tree reached it**: the one that mentions `undefined`
+    (`test_an_error_raises_where_ij1_shows_a_dialog_and_then_throws`) runs a *two-token*
+    program, which takes the
+    `"Undefined variable"` fall-through at `:2037` and never looks at the command table.
+    So the arm is tested here from both sides — a word that is a command runs it, and a word
+    that is not still reports an undefined variable.
+    """
+    import command_survey as cs
+    from pyfiji.ij1 import menus
+    from pyfiji.ij1.window_manager import WindowManager
+
+    cs.precondition("a", tmp_path / "a")
+    assert menus.get_commands().get("Close All") is not None, (
+        "the command this macro names, in the table `undefined` reads")
+    assert len(WindowManager.get_id_list()) > 0
+    Interpreter().run_with_argument("Close_All", None)
+    # `getIDList()` answers **null** and not an empty array for no images, which is ij1's
+    # and is why this is an `is None` rather than a length.
+    assert WindowManager.get_id_list() is None, "the one-token program ran the command"
+
+    interp = Interpreter()
+    with pytest.raises(MacroError) as caught:
+        interp.run_with_argument("notACommand", None)
+    assert caught.value.message == "Undefined variable"
+
+
+def _rt_terms():
+    """`command_effects.js:1603-1617`'s three table keys, computed off PyFiji —
+    `tests/test_analyzer.observe` exactly."""
+    import hashlib
+
+    from pyfiji.ij1 import analyzer
+
+    rt = analyzer.get_results_table()
+    body = "".join(rt.get_row_as_string(i) + "|" for i in range(rt.size()))
+    return {"rtn": str(rt.size()),
+            "rthead": rt.get_column_headings().replace("\t", ","),
+            "rt": hashlib.sha256(body.encode("utf-8")).hexdigest()[:8]}
 
 
 def test_the_second_click_is_a_different_arm_of_the_same_chain():
@@ -800,12 +1349,18 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     for label, sentence in live.items():
         by_name.setdefault(cs.mechanism_named(sentence), []).append(label)
     assert None not in by_name, "every refusal still names a declared mechanism"
+    # **Five at #586 and four now**: `Measure Stack...` left with
+    # [#596](https://github.com/aseeber/PyFiji/issues/596), which is the first of this
+    # name's labels to go by *the built-ins being built* rather than by the sentence having
+    # been wrong. The four that are left are two macro files and the two `Process ▸ Batch`
+    # rows, and those two want `runBatchMacro` and not this slice — see the test below.
+    assert "Measure Stack..." not in live
     assert set(by_name["ij.macro.Interpreter"]) == {
-        "Macro... ", "Virtual Stack...", "Display LUTs", "Search...", "Measure Stack..."}
+        "Macro... ", "Virtual Stack...", "Display LUTs", "Search..."}
     assert "Interactive Interpreter..." in by_name["a non-image top-level window"]
     names = {n for n, _ in cs.MECHANISM_NAMES}
     assert "ij.macro.Interpreter" in names, (
-        "the name keeps its entry because five labels are still behind it")
+        "the name keeps its entry because four labels are still behind it")
     # 23 when #586 landed, 22 after #587 retired `ij.gui.Plot` and 21 after #589 retired
     # `an unmeasured Java2D advance` -- landings in other modules that this count could not
     # see coming, which is why the membership above carries this test's claim and the total

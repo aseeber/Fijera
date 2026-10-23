@@ -1184,7 +1184,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # and it says nothing about that row's evidence: `tests/test_fitter.py` asserts the live
     # `WindowManager.get_non_image_titles()` instead, which is the same claim minus the one
     # title the reference can have and this port cannot.
-    assert len(unanswerable) == 111, "built rows with an unanswerable key in their cell"
+    # **111 -> 112 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, one arrival
+    # — `Image ▸ Stacks ▸ Measure Stack...` — and it carries **three** unanswerable keys,
+    # `rt`, `rthead` and `rtn`, with **no new kind** among them: six built rows already
+    # share exactly that triple — `Results... `, `Statistics`, `Image to Results`,
+    # `Measure`, `Summarize` and `Clear Results`, derived rather than listed from memory —
+    # because `cs.precondition` does not seed the system table and so the three stay
+    # outside `PRODUCED` for every row at once. The seventh instance is the first to arrive
+    # by a *macro*.
+    #
+    # **And it is the sharpest case yet of unanswerable-is-not-unevidenced**, because the
+    # hand grading here is strictly stronger than anything the serialiser could have done:
+    # `tests/test_macro_language.py` reads all three terms off a live table on both
+    # specimens, and `rt` is every column of all seventeen rows rendered through
+    # `getRowAsString`. So this row is unanswerable in three of five keys and graded on all
+    # five — the two that `PRODUCED` does answer, `img.slice` and `img.pos`, being the
+    # weaker half of the cell rather than the stronger.
+    assert len(unanswerable) == 112, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

@@ -2765,7 +2765,7 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # re-reads four sentences honestly adds four names here and pays four
                 # debts elsewhere.
                 "IJ." + "runMacroFile", "Macro_" + "Runner.runMacro",
-                "Functions", "ij.plugin.frame." + "Editor"}) - frozenset({
+                "ij.plugin.frame." + "Editor"}) - frozenset({
                 # Subtracted from the WHOLE union rather than from the group above it,
                 # because `|` binds looser than `-` in Python and a `- {...}` written
                 # inline would have applied to `{"ij." + "Macro"}` alone. The first draft
@@ -2803,7 +2803,27 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 #
                 # Arrival and departure of one name, four tickets apart, with the sentence
                 # standing still for the first and the tree standing still for the second.
-                "ij." + "Macro"})
+                "ij." + "Macro",
+                # **~~`Functions`~~ LEAVES at
+                # [#596](https://github.com/aseeber/PyFiji/issues/596)**, the set's fourth
+                # departure and the **first by the plainest route there is**: the sentence
+                # that named it is paid and deleted. `Measure Stack...`' ruling was the
+                # only live sentence carrying the bare name — it said seven of its macro's
+                # `Stack` members were among the nine `Functions.STACK_MEMBERS` has — and
+                # that row now runs, so the ruling is gone and the name with it.
+                #
+                # **Ten tickets of this set's history and every departure so far had a
+                # twist**: a sentence rewritten for its own reasons (#555), a key retired
+                # (#563), a sentence corrected for accuracy (#586). This is the first one
+                # where the thing the refusal was waiting for simply arrived. The entry
+                # four groups above predicted the shape without naming the occasion —
+                # *"this set grows when refusals get more precise"* — and the symmetric
+                # half is here: it shrinks when they stop being needed.
+                #
+                # `ij.macro.Functions` stays, held by the three sentences that spell the
+                # package-qualified name; so the departure is of a **spelling** and not of
+                # a subject, which is `LUT`'s lesson at #563 read from the other end.
+                "Functions"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

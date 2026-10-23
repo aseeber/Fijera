@@ -197,12 +197,14 @@ NOT_TRANSCRIBED = {
     "search": ("ij.macro.Interpreter's built-in library. "
                "IJ.runMacroFile('ij.jar:Search') (SimpleCommands.java:116) reaches "
                "Macro_Runner.runMacroFromIJJar, which is built -- and then "
-               "macros/Search.txt's 139 lines call fourteen built-ins ij.macro.Functions "
-               "does not have here: Dialog, File, endsWith, exit, getArgument, "
+               "macros/Search.txt's 139 lines call twelve built-ins ij.macro.Functions "
+               "does not have here: File, endsWith, getArgument, "
                "getDirectory, getFileList, getString, indexOf, parseInt, print, "
-               "showProgress, showStatus and split. The core -- the tokenizer, the "
+               "showProgress, showStatus and split. Fourteen when #586 wrote this and "
+               "twelve now, both figures derived: #596's slice paid two of them without "
+               "opening this module. The core -- the tokenizer, the "
                "program, the expression grammar and the sixteen math functions -- is "
-               "built, and so are this macro's newArray and toLowerCase"),
+               "built, and so are this macro's four others"),
     # **`import` and `table` are gone**, removed by
     # [#516](https://github.com/aseeber/PyFiji/issues/516), which built both statics into
     # `ij1/opener.py`. Their sentences were
@@ -277,11 +279,13 @@ NOT_TRANSCRIBED = {
     "display": ("ij.macro.Interpreter's built-in library. "
                 "IJ.runMacroFile('ij.jar:ShowAllLuts') (SimpleCommands.java:44) reaches "
                 "Macro_Runner.runMacroFromIJJar, which is built -- and then "
-                "macros/ShowAllLuts.txt's 37 lines call fifteen built-ins "
+                "macros/ShowAllLuts.txt's 37 lines call twelve built-ins "
                 "ij.macro.Functions does not have here: drawString, getList, "
-                "makeRectangle, newImage, rename, restoreSettings, run, saveSettings, "
+                "makeRectangle, newImage, rename, "
                 "selectWindow, setBackgroundColor, setBatchMode, setColor, setFont, "
-                "setForegroundColor and setJustification. Its floor is built"),
+                "setForegroundColor and setJustification. Fifteen when #586 wrote this and "
+                "twelve now, both figures derived: #596's slice paid three of them from a "
+                "different row, and what is left is the drawing. Its floor is built"),
     # `"missing"` is **gone** as of
     # [#509](https://github.com/aseeber/PyFiji/issues/509): `show_missing_plugins_message`
     # calls `ij.show_message` now. It had no label, so no queue ever counted it — which is
@@ -343,14 +347,12 @@ NOT_TRANSCRIBED = {
                     "Editor.runMacro (Editor.java:1139-1178) builds an interpreter this "
                     "port now has. What is left is the text area that reports the "
                     "keystroke, which is this module's 'wins' absence"),
-    "measure": ("ij.macro.Interpreter's built-in library. "
-                "IJ.runMacroFile('ij.jar:MeasureStack') (SimpleCommands.java:272) reaches "
-                "Macro_Runner.runMacroFromIJJar, which is built -- and then "
-                "macros/MeasureStack.txt's 121 lines call ten built-ins "
-                "ij.macro.Functions does not have here: Dialog, Table, exit, "
-                "getVoxelSize, nSlices, restoreSettings, run, saveSettings, setOption and "
-                "setSlice. Its Stack, getDimensions and newArray are built, and all seven "
-                "Stack members it uses are among the nine Functions.STACK_MEMBERS has"),
+    # **`measure` is gone** as of [#596](https://github.com/aseeber/PyFiji/issues/596),
+    # which built the ten built-ins it named and left the row running. It is the second of
+    # this class's four `IJ.runMacroFile('ij.jar:...')` sentences to be paid and deleted,
+    # and it is the one whose figure the three before it got wrong in the same direction:
+    # every sentence here counted a bill against `functions.BUILT_IDS` *at the moment it was
+    # written*, and two of the four shrank without anyone editing them.
 }
 
 #: `IJ.getDir` answers all seven of these, and **that is the whole of the split now**:
@@ -1119,7 +1121,7 @@ class SimpleCommands:
 
     def measure_stack(self):
         """measureStack, SimpleCommands.java:266-274 — `Image ▸ Stacks ▸ Measure Stack...`,
-        and its **first** arm is built.
+        **both arms**, since [#596](https://github.com/aseeber/PyFiji/issues/596).
 
             if (imp.isLocked()) {
                 IJ.showStatus("Image is locked: \\""+imp.getTitle()+"\\"");
@@ -1127,15 +1129,22 @@ class SimpleCommands:
             } else
                 IJ.runMacroFile("ij.jar:MeasureStack", null);
 
-        The locked arm is `showStatus` and `beep`, both of which PyFiji has; the else-arm is
-        the interpreter. So the row refuses, and it refuses at the *else* — which is worth
-        naming precisely, because a row whose only working arm is its own failure notice is
-        not a working row. Transcribed to the branch so that the day the interpreter lands,
-        the locked arm is already here and asserted.
+        The locked arm is `showStatus` and `beep` and was built the day the class arrived;
+        the else-arm is the macro language, and it waited three slices of `ij.macro.Functions`
+        for ten built-ins. #586 built `Macro_Runner.runMacroFromIJJar` and #596 the built-ins,
+        so this method is four statements and no refusal.
 
+        **The row's observable is the only one in this class that is not a window.**
         Specimen-dependent, and the cell says why: `rtn` is 17 on the 17-slice specimen and
         16 on the 16-slice one, plus `img.slice` moves to the last slice. One measurement per
-        slice, so the row's observable is the stack's depth.
+        slice, so the row's observable is the stack's depth — and the `rt=` digest grades all
+        five columns of all seventeen rows, which is the strongest grade any row of this
+        class gets.
+
+        **`null` and not `""` for the argument** (`:273`): `runMacroFile` turns a null into
+        the empty string at `Macro_Runner.java:71`, so the two spellings agree here. `search`
+        below passes a real argument through the same door, which is where the distinction
+        is visible.
         """
         imp = IJ.get_image()                                        # :267
         if imp is None:
@@ -1144,7 +1153,7 @@ class SimpleCommands:
             IJ.show_status(f'Image is locked: "{imp.title}"')       # :269
             IJ.beep()                                               # :270
             return
-        self.refuse("measure")                                      # :272
+        IJ.run_macro_file("ij.jar:MeasureStack", None)              # :272
 
     def search(self):
         """search, SimpleCommands.java:115-117 — one line, and the return value is the state.
@@ -1254,14 +1263,21 @@ MENU_ROWS = {
     "Results to Image": "rtoi",               # IJ_Props.txt transform11
     # [#586](https://github.com/aseeber/PyFiji/issues/586) -- the first of this class's
     # four `IJ.runMacroFile('ij.jar:...')` rows to leave `MENU_GAPS`, and the smallest:
-    # `macros/InvertAllLuts.txt` calls eight built-ins where `ShowAllLuts` wants sixteen,
-    # `MeasureStack` twelve and `Search` seventeen. The other three stay below, re-read.
+    # `macros/InvertAllLuts.txt` names twelve built-ins where `MeasureStack` names
+    # thirteen, `ShowAllLuts` sixteen and `Search` sixteen -- every one of those four
+    # figures derived by `tests/test_macro_language.py`, which tokenizes the jar's own
+    # bytes rather than reading this comment.
     "Invert LUTs": "invert",                  # IJ_Props.txt color04
+    # [#596](https://github.com/aseeber/PyFiji/issues/596) -- the second, and the first
+    # whose macro does real work: `macros/MeasureStack.txt` measures every slice of the
+    # stack in front of it, so `command-effects.tsv:190` grades seventeen measurements and
+    # their digest rather than a window.
+    "Measure Stack...": "measure",            # IJ_Props.txt stacks13
 }
 
 MENU_COMMAND = SimpleCommands
 
-#: All seventeen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: All eighteen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
@@ -1283,12 +1299,12 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp",
                 "About This Submenu...",
                 "Results... ", "Table... ", "Image to Results", "Results to Image",
-                "Invert LUTs")
+                "Invert LUTs", "Measure Stack...")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
 #:
-#: **Twenty at once when #147 wrote this, eight now**, against one before that ticket.
+#: **Twenty at once when #147 wrote this, seven now**, against one before that ticket.
 #: `MECHANISM_GAPS` held a single entry (`writer.py`'s `Tiff...`), so #147 was the first ticket
 #: to use the table at the scale ADR 0014 predicted for it — and the twenty carried **fourteen
 #: distinct sentences**, which is the prediction's other half: *"the queue behind a mechanism
@@ -1318,9 +1334,14 @@ MENU_GAPS = {
     # (The class is deliberately not spelled in this comment: `claim_audit` reads the
     # form and not the tense, so a line that named it beside a verb like *want* would be
     # a finding against a module that transcribes it.)
+    # The macro language, **two** rows in two submenus since
+    # [#596](https://github.com/aseeber/PyFiji/issues/596) moved `Measure Stack...` to
+    # `MENU_ROWS`. Both bills re-read **shorter than the ticket that raised them read
+    # them**, and by the same four names: `run`, `exit`, `saveSettings` and
+    # `restoreSettings` were on `MeasureStack`'s list and are on both of theirs, so the
+    # third slice paid part of a fourth and a fifth without touching either row.
     "Display LUTs": NOT_TRANSCRIBED["display"],
     "Search...": NOT_TRANSCRIBED["search"],
-    "Measure Stack...": NOT_TRANSCRIBED["measure"],
     # **A live ResultsTable and its window held four rows here and holds none**, emptied by
     # [#516](https://github.com/aseeber/PyFiji/issues/516) — `Results... `, `Table... `,
     # `Image to Results` and `Results to Image`. It is the **third** line of this table to

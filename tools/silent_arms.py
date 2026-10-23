@@ -2062,7 +2062,27 @@ POPULATION_FLOOR = 412
 #: `INLINE_MARKER`'s value on the first draft and the fix was to name the constant — the
 #: same fix, in the same place, for the third time. Run `pytest tests/test_silent_arms.py`
 #: after writing an entry here, not just `--check`.)
-ROW_EXPOSURE = 201
+#:
+#: **201 -> 202 with [#596](https://github.com/aseeber/PyFiji/issues/596), a SIXTH
+#: consecutive landing whose arriving row is the row the landing made run**, over a corpus
+#: 549 -> 553 across a file count **flat at 175**. Derived and not inferred: the undeclared
+#: set was diffed against `HEAD` and the difference is exactly `['Measure Stack...']`, with
+#: nothing leaving. Six in a row is now longer than any other streak this pin has had, and
+#: the mechanism has still not varied — `ij1/simple_commands.py` goes on carrying sentences
+#: this sweep can resolve, and a label of that module leaves `MECHANISM_GAPS` the moment its
+#: row runs.
+#:
+#: **The corpus delta is one file wide and that is new.** Derived the same way: the whole
+#: 549 -> 553 is `src/pyfiji/ij1/functions.py` going **6 -> 10**, with every other file in
+#: the corpus unmoved and the file count flat at 175. Five landings in a row have now moved
+#: this denominator and each spread it over two or three files; this one did not, because a
+#: built-in slice is prose about *one class*. Four absences arrive — `Dialog`'s and
+#: `Table`'s unbuilt members, seventeen of `saveSettings`' statics and twenty-nine of
+#: `setOption`'s arms — and all four are declarations of tables sitting beside built code,
+#: which is what a slice of a 8,471-line class looks like from here: **the more of it you
+#: build, the more of it you can name as still missing.** A landing can raise this count by
+#: doing the work rather than by skipping it, and the denominator has no way to tell.
+ROW_EXPOSURE = 202
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
