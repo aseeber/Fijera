@@ -80,8 +80,12 @@ three; all three are here.
     sixteen outside `IJ`. Both halves are transcribed, in their own methods, because a
     reader who sees only one of them would conclude the opposite about each.
   * **`Recorder.recordPath` on the way out** (`:122`), guarded by `IJ.recording() &&
-    !IJ.isMacOSX()`. `ij1/recorder.py` is a refusal-only module, so `IJ.recording()` is
-    permanently false here and the arm is unreachable rather than unbuilt —
+    !IJ.isMacOSX()`. This was *unreachable* until
+    [#597](https://github.com/aseeber/PyFiji/issues/597) built the recorder and is now
+    **unbuilt**, which is the sharper claim: `IJ.recording()` is true whenever
+    `Plugins ▸ Macros ▸ Record...` has a window open, so a folder picked with one open
+    belongs in the macro and this class does not put it there.
+    `recorder.record_path` exists and has no caller in this tree —
     `open_dialog.OpenDialog.get_file_name`'s ruling on the identical call, and the reason
     `record_path` is a field there and `RECORDER_ABSENT` is a sentence here.
 
@@ -147,18 +151,19 @@ MAC_FILE_DIALOG_ABSENT = (
 
 #: `:121-122`, the one statement of `getDirectory` that is not a return.
 #:
-#: `IJ.recording()` is `Recorder.record && Recorder.getInstance()!=null` in ij1;
-#: `ij1/recorder.py` is a refusal-only module, so there is no instance and the guard is
-#: permanently false. Named rather than written for `open_dialog.OpenDialog.get_file_name`'s
+#: `IJ.recording()` is `!GraphicsEnvironment.isHeadless() && Recorder.record` in ij1
+#: (`IJ.java:2576-2579`), and since #597 this port answers it the same way: false unless the
+#: Recorder window is open, true when it is. So the guard is **live** and the call under it
+#: is the absence. Named rather than written for `open_dialog.OpenDialog.get_file_name`'s
 #: reason — *"PyFiji has no macro recorder, and `record_path` is kept as the field it is so
 #: the day one lands the guard is already right"* — with the difference that this class has no
 #: field to keep: ij1 reaches the recorder through two statics, so what is kept is the title.
 RECORDER_ABSENT = (
     "Recorder.recordPath(title, directory) (:122), which writes the chosen folder into a "
     "macro being recorded under the dialog's own title as the key -- the write that makes "
-    "the macro arm at :22-24 able to find anything. ij1/recorder.py refuses as a whole, so "
-    "IJ.recording() is permanently false and this arm is unreachable rather than unbuilt; "
-    "the title is stored on the instance so that the guard is already right")
+    "the macro arm at :22-24 able to find anything. recorder.record_path is built (#597) "
+    "and nothing here calls it, so with a Recorder window open this folder is missing from "
+    "the macro; the title is stored on the instance so that the guard is already right")
 
 
 #: `ui/directory_chooser.install` points this at the function that puts a real folder

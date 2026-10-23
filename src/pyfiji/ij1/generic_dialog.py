@@ -107,7 +107,7 @@ pair: no `IJ.addSeparator`, and `"file"` where the listener reads `"dir"`.
 
 NOT TRANSCRIBED, each a named absence rather than a stub: the `Recorder` bracket and
 `saveLabel`'s recording gate (`:219-220`, `:774-775`) — the label table is built
-unconditionally here, because PyFiji has no `Recorder` to gate on and a table nobody
+unconditionally here, because until #597 PyFiji had no `Recorder` to gate on and a table nobody
 fills makes the macro branch dead; the preview **thread** — `addDialogListener`,
 `notifyListeners`, `addPreviewCheckbox`, `previewRunning`, `dispose` and
 `finalizeRecording` are all built as of #106, and what is not is the background thread
@@ -131,7 +131,7 @@ have nothing to read from.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import macro
+from pyfiji.ij1 import macro, recorder
 from pyfiji.ij1.ij import IJ, add_separator, d2s
 # The *same* class, not a parallel one. `Executer.run` re-raises `NotTranscribed` by
 # identity so the UI reports PyFiji's own shortfall in words (`:168-171` of
@@ -326,6 +326,25 @@ HELP_LABEL = "Help"
 #: `new TrimmedButton("Browse", …)`, `GenericDialog.java:342`. Shared by
 #: `addDirectoryField` and `addFileField`.
 BROWSE_LABEL = "Browse"
+
+
+def _trim_number(value):
+    """trim, GenericDialog.java:1245-1251 — **the recorder's trim, not `str.strip`.**
+
+    Two arms, and the second is unreachable after the first: `".00"` ends with `".0"`, so
+    `1.00` has become `1.0` and then `1.` by the time `:1248` looks, and the `".00"` test
+    cannot fire. Transcribed as ij1 wrote it, with the consequence named rather than the
+    code repaired: `getNextNumber` on a field reading `1.00` records `1.` and not `1`, which
+    `Macro.getValue` and `Tools.parseDouble` both read back as one.
+
+    [#597](https://github.com/aseeber/PyFiji/issues/597); private in ij1 and module-level
+    here because nothing on it is per-dialog.
+    """
+    if value.endswith(".0"):                                         # :1246-1247
+        value = value[:-2]
+    if value.endswith(".00"):                                        # :1248-1249
+        value = value[:-3]
+    return value
 
 
 def is_match(s1, s2):
@@ -1525,6 +1544,21 @@ class GenericDialog:
         self.macro_options = macro.get_options()            # :120
         self.macro = self.macro_options is not None         # :121
 
+        #: `:75`, `recorderOn` — *"whether recording is allowed (after the dialog is
+        #: closed)"*, which is ij1's own comment and the whole of the ordering. It is false
+        #: while the dialog is up and set in exactly two places:
+        #: `show_dialog`'s macro branch (`:1511`) and `dispose` (`:1944`). So the `getNext*`
+        #: readers a plugin calls **after** `show_dialog` returns are the ones that record,
+        #: on both arms, and a dialog that is still open has written nothing.
+        #: [#597](https://github.com/aseeber/PyFiji/issues/597).
+        self.recorder_on = False
+
+        #: `:80`, `smartRecording`. Off by default; `set_smart_recording` is the setter and
+        #: four plugins in ij1 call it. Its effect is entirely on the recorded text: a field
+        #: left at its default is left out of the macro, so a `MontageMaker` run with
+        #: everything default records a short string rather than a full one.
+        self.smart_recording = False
+
         self.number_field = []          # :47, the six Vectors
         self.string_field = []
         self.checkbox = []
@@ -1785,7 +1819,7 @@ class GenericDialog:
         plugin authors to avoid with underscores, handled here rather than trusted.
 
         **Called unconditionally, where ij1 gates on `IJ.recording() || macro`.**
-        A declared divergence: PyFiji has no `Recorder`, and building the table only
+        A declared divergence, and #597 is where it paid: building the table only
         under `macro` would mean the table is empty exactly when a future `Recorder`
         arrives to need it. Filling it always costs a dict entry and keeps the
         non-showing branch readable.
@@ -3139,6 +3173,14 @@ class GenericDialog:
         self.same_row = False                                        # :1508
         if self.macro:                                               # :1509-1512
             self.dispose()                                           # :1510
+            # **Both statics, and `dispose` above already tried to set this one.**
+            # `dispose:1943` guards its own assignment with `if (!macro)`, so on this arm
+            # the value comes from here and the `recordInMacros` half is the difference: a
+            # recorder window records a *click* by default and records a macro only when
+            # something set `record_in_macros`. `tools/command_effects.js:2419-2422` is
+            # where that gate was read, and getting it wrong is how a record pass comes
+            # back silently empty.
+            self.recorder_on = recorder.recording and recorder.record_in_macros   # :1511
             return
         # `:1513-1514`, and the guard is the whole of it: **only a non-macro dialog tells
         # the runner to listen.** Under macro options ij1 has already returned above, so a
@@ -3224,12 +3266,28 @@ class GenericDialog:
 
         Its effect is on the **Recorder**, not on the screen: with `smartRecording` on,
         `getNextString` records a field only when its text differs from the entry here
-        (`:1189-1194`), so rewriting the default is how a dialog that changed its own field
-        keeps the change out of the macro. PyFiji has no Recorder, so the store is here and
-        the reader is the named absence — #94, whose `item_state_changed` is the one caller.
+        (`:1330`), so rewriting the default is how a dialog that changed its own field keeps
+        the change out of the macro. #94 stored the value with no reader, because PyFiji had
+        no Recorder; [#597](https://github.com/aseeber/PyFiji/issues/597) built the reader,
+        and `get_next_string`'s `smart_recording` branch is it. `item_state_changed` is still
+        the one caller of this setter.
         """
         if 0 <= index < len(self.default_strings):                   # :1632-1633
             self.default_strings[index] = string
+
+    def set_smart_recording(self, b):
+        """setSmartRecording, GenericDialog.java:1623-1625.
+
+        Named as an absence by `ij1/montage_maker.py:78` and `ij1/stack_writer.py:79` since
+        each was written, because the flag's only effect is on a `Recorder` this port did
+        not have. [#597](https://github.com/aseeber/PyFiji/issues/597) builds both ends.
+
+        Three readers, each a different shape of *leave the default out of the macro*:
+        `get_next_number`'s `skip_recording` (`:1205`), `get_next_string`'s
+        `default_strings` comparison (`:1330`) and `get_next_choice_index`'s
+        `default_choice_indexes` comparison (`:1428`).
+        """
+        self.smart_recording = b                                     # :1624
 
     def reset_counters(self):
         """resetCounters, GenericDialog.java:1598-1606."""
@@ -3245,7 +3303,16 @@ class GenericDialog:
 
         Three lines of counter housekeeping around `finalizeRecording`, whose name says
         *recording* and whose effect on `MaximumFinder` is arithmetic. See there.
+
+        **And one line above them that is about recording after all** (`:1943-1946`): on the
+        non-macro arm — a dialog a user clicked OK on — this is where `recorder_on` is
+        turned on, which is what makes the `get_next_*` calls the plugin issues *after*
+        `show_dialog` returns the ones that write the macro. ij1 follows it with
+        `IJ.wait(25)`, a sleep this port does not take: it is there for AWT's dispose to
+        settle and Qt's `hide()` is synchronous.
         """
+        if not self.macro:                                           # :1943
+            self.recorder_on = recorder.recording                    # :1944
         self.reset_counters()                                        # :1947
         self.finalize_recording()                                    # :1948
         self.reset_counters()                                        # :1949
@@ -3313,8 +3380,11 @@ class GenericDialog:
             text = macro.get_value(self.macro_options, label, text)
         original = self.default_text[self.nf_index]                  # :1199
         default_value = self.default_values[self.nf_index]           # :1200
+        skip_recording = False                                       # :1202
         if text == original:                                         # :1203
             value = default_value
+            if self.smart_recording:                                 # :1205
+                skip_recording = True
         elif text.startswith("0x"):                                  # :1206
             try:
                 value = float(int(text[2:], 16))
@@ -3340,6 +3410,13 @@ class GenericDialog:
                              f'\t Dialog box title: "{self.title}"\n'
                              f'\t Key: "{(label or "").lower()}"\n'
                              f'\t Value or variable name: "{text}"')
+        if self.recorder_on and not skip_recording:                  # :1230-1232
+            # **`trim(theText)` and not `value`.** The recorded number is the *text* the
+            # field held, trimmed of a trailing `.0` or `.00` (`:1245-1251`) — so a field
+            # reading `1.0000` records `1.0000` and a field reading `1.0` records `1`.
+            # `recorded-macros.tsv:60`'s `pixel_width=1.0000` is the first and `:17`'s
+            # `interval=1` the second, from the same table and the same run.
+            self._record_option(tf, _trim_number(text))
         self.nf_index += 1                                           # :1233
         return value
 
@@ -3355,16 +3432,39 @@ class GenericDialog:
         the raw string is returned; the three conditions are still computed nowhere,
         because computing a flag nothing reads is `CONTEXT.md`'s twelfth caution.
 
-        `Recorder.fixString` and the Windows backslash rewrite (`:1326-1333`) belong to
-        recording, which PyFiji does not have.
+        **The recording tail is the longest of the six** (`:1325-1334`) and it is the only
+        one with a `label.equals("")` guard in front of it: a string field added without a
+        label records nothing at all, where an unlabelled checkbox still records `" "`. Three
+        more statements follow, and the first is not about recording — a value that looks
+        like a Windows absolute path (letter, colon, backslash -- tested that way at
+        `:1327`, character by character rather than by a pattern) has
+        its separators flipped before `fixString` sees them, so the backslashes never reach
+        the escaper.
         """
         if not self.string_field:
             return ""                                                # :1308-1309
         tf = self.string_field[self.sf_index]
         text = tf.text
+        label = self.labels.get(id(tf), "") if self.labels else ""   # :1312
         if self.macro:                                               # :1314
-            label = self.labels.get(id(tf))
             text = macro.get_value(self.macro_options, label, text)
+        if self.recorder_on and label != "":                         # :1325
+            s = text
+            if (s is not None and len(s) >= 3 and s[0].isalpha()
+                    and s[1] == ":" and s[2] == "\\"):               # :1327
+                # `:1327-1328`. **ij1's is a regex and this is not**: `replaceAll` takes a
+                # pattern, so its literal is `"\\\\"` — four characters for one separator —
+                # where `str.replace` takes the string itself. The cited span is both lines
+                # because the one backslash `tools/line_citations.py` can match is in the
+                # guard above, which is the only place either file spells it plainly.
+                s = s.replace("\\", "/")                             # :1327-1328
+            s = recorder.fix_string(s)                               # :1329
+            default = (self.default_strings[self.sf_index]
+                       if self.sf_index < len(self.default_strings) else None)
+            if not self.smart_recording or s != default:             # :1330
+                self._record_option(tf, s)                           # :1331
+            elif recorder.get_command_options() is None:             # :1332
+                recorder.record_option(" ")                          # :1333
         self.sf_index += 1                                           # :1335
         return text
 
@@ -3406,14 +3506,18 @@ class GenericDialog:
         when neither matched — which is what makes a third call `null` rather than a second
         read of `textArea2`.
 
-        The `Recorder` tail (`:1491-1501`) is not transcribed, and the two special cases in
-        it are worth reading anyway because both are keyed on the *command name*:
-        `Calibrate...` has its newlines flattened to spaces, and `Convolve...` gets a
-        trailing newline appended if it has none — which is what puts a recorded kernel back
-        on `decodeKernel`'s newline arm instead of `decodeSquareKernel`'s.
-        `ij1/convolver.py`'s module docstring is where that pair is read as one thing.
+        The `Recorder` tail (`:1491-1501`) carries **two special cases and both are keyed on
+        the command name** rather than on this dialog: `Calibrate...` has its newlines
+        flattened to spaces, and `Convolve...` gets a trailing newline appended if it has
+        none — which is what puts a recorded kernel back on `decodeKernel`'s newline arm
+        instead of `decodeSquareKernel`'s. So `Recorder.getCommand()` is read from inside a
+        dialog reader, which is the one place in `GenericDialog` where the recorded text
+        depends on *which row is running*. `ij1/convolver.py`'s module docstring is where
+        that pair is read as one thing; [#597](https://github.com/aseeber/PyFiji/issues/597)
+        built it.
         """
         text = None                                                  # :1477
+        key = "text1"                                                # :1478
         if self.ta_index == 0 and self.text_area1 is not None:       # :1479
             text = self.text_area1.text                              # :1480
             if self.macro:                                           # :1481
@@ -3422,7 +3526,18 @@ class GenericDialog:
             text = self.text_area2.text                              # :1484
             if self.macro:                                           # :1485
                 text = macro.get_value(self.macro_options, "text2", text)      # :1486
+            key = "text2"                                            # :1487
         self.ta_index += 1                                           # :1489
+        if self.recorder_on and text is not None:                    # :1490
+            text2 = text                                             # :1491
+            cmd = recorder.get_command()                             # :1492
+            if cmd == "Calibrate...":                                # :1493-1494
+                text2 = text2.replace("\n", " ")
+            if cmd == "Convolve...":                                 # :1495-1497
+                if not text2.endswith("\n"):
+                    text2 += "\n"
+            text2 = recorder.fix_string(text2)                       # :1499
+            recorder.record_option_value(key, text2)                 # :1500
         return text                                                  # :1502
 
     def get_text_area1(self):
@@ -3469,10 +3584,21 @@ class GenericDialog:
         `saveLabel` applies *is* what gets looked up, and two checkboxes sharing a
         first word do not collide. Written out because the double call reads like it
         might undo the uniquifier, and it does not.
+
+        **The recording call is ABOVE the state read and above the macro branch**
+        (`:1344-1345`), which is the one ordering fact in this file that changes what gets
+        written down rather than when. `recordCheckboxOption` asks `cb.getState()` for
+        itself, so under a macro the recorded value is the **widget's own default** and not
+        the value the options string just produced. That is the whole of #155's instrument:
+        drive a row with a macro string, and the recorder writes the default a click would
+        have found. `docs/wayfinder/recorded-defaults.md` is the reading and
+        `docs/wayfinder/recorded-macros.tsv` is what it produced.
         """
         if not self.checkbox:
             return False                                             # :1341-1342
         cb = self.checkbox[self.cb_index]
+        if self.recorder_on:                                         # :1344-1345
+            self._record_checkbox_option(cb)
         state = cb.state                                             # :1346
         if self.macro:                                               # :1347-1351
             label = self.labels.get(id(cb)) or ""
@@ -3490,6 +3616,11 @@ class GenericDialog:
         if self.macro:                                               # :1389-1394
             label = self.labels.get(id(ch))
             item = macro.get_value(self.macro_options, label, item)
+        if self.recorder_on:                                         # :1395-1396
+            # **The item, which under a macro is the one the options string named** — the
+            # opposite of `get_next_boolean`'s ordering one method up, and the reason the
+            # two readers answer different questions about the same drive.
+            self._record_option(ch, item)
         self.choice_index += 1
         return item
 
@@ -3519,5 +3650,56 @@ class GenericDialog:
             if index == old_index and item != old_item:              # :1416-1423
                 IJ.error(self.title,
                          f'"{item}" is not a valid choice for "{label}"')
+        if self.recorder_on:                                         # :1426
+            default_index = self.default_choice_indexes[self.choice_index]   # :1427
+            if not (self.smart_recording and index == default_index):    # :1428
+                # **`thisChoice.getSelectedItem()` twice, and the second call is the one
+                # that is recorded** (`:1429`, `:1431`) — the local `item` is built and then
+                # not used. Transcribed as ij1 has it because the two agree on every path
+                # that reaches here and a reader checking would otherwise have to prove it.
+                selected = ch.items[ch.selected]                     # :1429
+                if not (selected == "*None*" and self.title == "Merge Channels"):    # :1430
+                    self._record_option(ch, ch.items[ch.selected])   # :1431
         self.choice_index += 1
         return index
+
+    # -- recording ---------------------------------------------------------
+    def _record_option(self, component, value):
+        """recordOption, GenericDialog.java:1253-1259 — the private one, not `Recorder`'s.
+
+        Two statements of its own and both matter: an **empty** value becomes the literal
+        `[]` (`:1257`), which is `Macro.getValue`'s empty-bracket form and the only way an
+        options string can carry a field the user cleared; and the key is looked up in
+        `self.labels`, which `_save_label` filled with the **trimmed, uniquified** label.
+
+        `labels==null` returns without recording (`:1254-1255`). This port's table is a dict
+        that is never None, so the guard is the emptiness of it — a dialog that added no
+        labelled component at all.
+        """
+        if not self.labels:                                          # :1254-1255
+            return
+        label = self.labels.get(id(component))                       # :1256
+        if value == "":                                              # :1257
+            value = "[]"
+        recorder.record_option_value(label, value)                   # :1258
+
+    def _record_checkbox_option(self, cb):
+        """recordCheckboxOption, GenericDialog.java:1261-1269 — **where `" "` comes from.**
+
+        A checked box records its bare key. An unchecked box records *nothing* — unless it
+        is the first thing this command has recorded, in which case it records a single
+        space, and `Recorder.recordOption(" ")`'s own first arm (`:523-524`) turns that into
+        the whole options string. That is why fifteen rows of `recorded-macros.tsv` read
+        `run("Label", " ")` rather than `run("Label")`: a dialog whose first field is an
+        unchecked checkbox and which recorded nothing else.
+
+        `Set Measurements...` on specimen b is the same arm seen twice —
+        `recorded-macros.tsv:150` is `"  redirect=None decimal=3"`, two spaces, because the
+        `" "` went in first and the choice appended `" redirect=None"` after it.
+        """
+        label = self.labels.get(id(cb))                              # :1262
+        if label is not None:                                        # :1263
+            if cb.state:                                             # :1264
+                recorder.record_option(label)                        # :1265
+            elif recorder.get_command_options() is None:             # :1266
+                recorder.record_option(" ")                          # :1267

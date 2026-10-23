@@ -76,7 +76,8 @@ frames and is unanswerable in principle, every term of this cell is a string ij1
 **Two calls in `showDialog` have no Python side and only one of them is the wall.** The other
 is `gd.setSmartRecording(true)` at `:210`, and it is reached *after* `:209` has already
 written the key: `smartRecording` is a private flag read at `GenericDialog.java:1205`, `:1330`
-and `:1428`, and all three sites gate `Recorder` output. `ij1/recorder.py` refuses the whole
+and `:1428`, and all three sites gate `Recorder` output. #597 built that module and this
+class makes none of its calls, so the whole
 subsystem, so that absence cannot change what this cell records. Every one of the seven
 widgets `showDialog` asks for — `addDirectoryField`, `addMessage` with a font and a colour,
 `addChoice`, `addStringField`, two `addNumericField`s and `addCheckbox`, plus both

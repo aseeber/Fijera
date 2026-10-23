@@ -1022,7 +1022,31 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: built here. #579 already found the half of that which bites — a justification that had
 #: expired two tickets earlier with nothing able to notice — and this is the half that does
 #: not bite and is the same property.
-DIGEST = "7c272d3dec994fdc8297dd3d7a0851b15420c0425bef57182a9c6fb8e65f3669"
+#: **[#597](https://github.com/aseeber/PyFiji/issues/597) is the first landing to move
+#: `sealed` and move nothing else**, and it moves it by **24** — `reaches` 345 -> 369,
+#: `ruled_out` 77 -> 53, over a `MECHANISMS` vocabulary flat at 21 and with the queue losing
+#: exactly one label. Every row above this one describes a mechanism arriving or leaving;
+#: this one describes a *reading* getting weaker while the tree got stronger, and the cause
+#: is one sentence of this file's own table.
+#:
+#: `sealed` is *"guarded, stopping where PyFiji has built the method and everything it
+#: needs"*. `GenericDialog`'s six `getNext*` readers were exactly that until #597 — built,
+#: complete, and with nothing left to descend into — so the walk stopped at them and the 24
+#: rows behind them counted as ruled out. Wiring `Recorder.recordOption` into each gave them
+#: an outgoing edge into a module with absences in it, so the seal no longer closes there and
+#: the walk goes through.
+#:
+#: **That is `sealed`'s own stated defect read forwards for the first time.** #193 found that
+#: *"`sealed`'s apparent discrimination was a measure of its own incompleteness"* — a reading
+#: that rules rows out because the port has a hole in its boundary, not because the rows are
+#: unreachable. Every reading of that since has been backwards: a boundary got **more**
+#: closed and `sealed` ruled out more. Here the boundary got more closed in the ordinary
+#: sense — a whole class arrived and a refusal left — and `sealed` ruled out **24 fewer**,
+#: because what a built `Recorder` adds to `GenericDialog` is a *call*, and a call is an
+#: opening. The reading that was supposed to tighten as the port grows loosened on a landing
+#: that grew it, which is the sharpest available statement of why this column is not the
+#: answer and `partial` is.
+DIGEST = "242b4f3fa7667a7941099cbb1ffb1f42f97487d19fc186098ae7b11738102167"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

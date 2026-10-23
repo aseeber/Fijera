@@ -632,11 +632,20 @@ def test_the_class_backs_nine_rows_and_the_refusal_census_sees_six(app):
     # group size is what one ticket can carry and the body size predicts nothing. What is
     # left refusing is `Monitor Memory...` and `Record...`, and the two remaining bodies are
     # 192 and 1,029 lines — so the next group of one could come from either end again.
-    assert len(refusing) == 2
+    #
+    # **2 -> 1 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, a **fifth**
+    # consecutive group of one, and it came from the *large* end: `Recorder.java` is 1,029
+    # lines, the largest body this entry has had, against #588's 328 one landing earlier.
+    # Five bodies at 2,987, 192, 1,208, 328 and 1,029 lines, one label each. The entry
+    # above's reading is now as well evidenced as this class can make it — **the group size
+    # is what one ticket can carry and the body size predicts nothing** — and the sentence
+    # directly above it got to make a two-way prediction and was right: the next group of one
+    # did come from the other end.
+    assert len(refusing) == 1
     assert sorted(set(by_label) - refusing) == ["Color Threshold...", "Commands...",
                                                 "Curve Fitting...", "Line Width... ",
                                                 PASTE_CONTROL, "ROI Manager...",
-                                                "Synchronize Windows"]
+                                                "Record...", "Synchronize Windows"]
 
 
 def test_no_row_this_class_backs_is_left_unanswered(app):

@@ -153,16 +153,22 @@ def test_two_rows_run_and_one_refuses_by_a_mechanism_the_survey_recognises():
     `Macro_Runner.runMacro`, and a row pays for a mechanism once. The paragraph #320 wrote
     about this submenu — *"the middling one costs the whole macro language"* — was right
     about the price and could not say who would pay it.
+
+    **Three of three run as of [#597](https://github.com/aseeber/PyFiji/issues/597)**, and
+    this submenu is the first in the tree to empty its refusing population twice over — it
+    had three rows and three mechanisms, and the three were paid by three different tickets
+    none of which was raised for this submenu. `live_refusals` is asked for all three rather
+    than for the two that were already clear, so a row reacquiring a gap fails here.
     """
     ours, commands = cs.pyfiji_rows()
     by_path = {r["path"]: r for r in ours}
     buckets = {label: cs.classify_row(by_path["Plugins > Macros > " + label], commands)
                for label in OURS}
-    assert buckets == {INSTALL: "runs", RUN: "runs", RECORD: "NeedsMechanism"}
+    assert buckets == {INSTALL: "runs", RUN: "runs", RECORD: "runs"}
     live = cs.live_refusals()
-    assert cs.mechanism_named(live[RECORD]) == WINDOW
     assert INSTALL not in live
     assert RUN not in live
+    assert RECORD not in live
 
 
 def test_each_refusal_names_exactly_one_of_the_declared_mechanisms():
@@ -182,11 +188,21 @@ def test_each_refusal_names_exactly_one_of_the_declared_mechanisms():
     absent. The surviving half is the harder one anyway — `Record...`'s sentence has two
     mechanisms downstream of the window and names neither.
     """
-    for label, want in ((RECORD, WINDOW),):
-        sentence = executer.MECHANISM_GAPS[label]
+    # **No row of this submenu has a sentence left**, #597. The loop is kept rather than
+    # deleted and the population it walks is derived, so the rule it enforces — one sentence,
+    # one mechanism — is still the thing asserted the day one of these three rows reacquires
+    # a gap. A `for` over an empty set asserts nothing, which is why the emptiness is the
+    # assertion underneath it and `WINDOW` is still read: it is the name that would have to
+    # come back.
+    assert not [label for label in OURS if label in executer.MECHANISM_GAPS]
+    assert WINDOW in dict(cs.MECHANISM_NAMES), "the entry the row used to be on, still live"
+    for label in OURS:
+        sentence = executer.MECHANISM_GAPS.get(label)
+        if sentence is None:
+            continue
         matched = [name for name, pattern in cs.MECHANISM_NAMES
                    if re.search(pattern, sentence)]
-        assert matched == [want], label
+        assert len(matched) == 1, label
     assert RUN not in executer.MECHANISM_GAPS
 
 
@@ -346,7 +362,11 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # under its `super(title)` was built. `Record...` is not what left; `Curve Fitting...`
     # is, and `Recorder.java:50`'s `super("Recorder")` is still where this submenu's row
     # stops.
-    assert len(on_entry) == 12
+    # **12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, and it is the
+    # ordinary motion a second consecutive time: `Record...` leaves because
+    # `Recorder.java:50`'s `super("Recorder")` was built on #406's frame. The entry above
+    # named this row as the one that had *not* left; it has now.
+    assert len(on_entry) == 11
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -358,7 +378,12 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # departing sentence is `super("Curve Fitter")` itself, so the narrow count cannot miss
     # it. `Monitor Memory...` and `Record...` are the two left, and both are a
     # `ij.plugin.frame.PlugInFrame` subclass stopping at its own constructor's first line.
-    assert len(at_super) == 2
+    # **2 -> 1 with #597**, the tenth departure and the tenth from this half — ten for ten,
+    # every label that arrived at a `super(` has left at one. `Monitor Memory...` is the one
+    # left, and what keeps it there is not a window class: `MemoryMonitor.java:64-70` is a
+    # `while (!done)` loop the click never returns from, which is the first time this half has
+    # been down to a single label whose obstacle is below the constructor rather than at it.
+    assert len(at_super) == 1
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -367,7 +392,7 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # falls and the narrower does not, twice running, because both departures named a class
     # nothing in this port extends.
     assert "Edit..." not in on_entry and "Edit..." not in at_super
-    assert RECORD in at_super
+    assert RECORD not in at_super and RECORD not in on_entry       # #597
     assert RUN not in on_entry
 
     # **The one group that had more than one label in it has dissolved, which is what this
@@ -404,14 +429,38 @@ def test_the_one_refusal_left_raises_in_place_with_no_helper():
     and a script extension — so it is a `port_barrier` refusal and not a
     `claim_audit.refusing_functions` one. The predicate this test is about is exactly the
     one that tells those apart.
+
+    **None of the three since [#597](https://github.com/aseeber/PyFiji/issues/597)**, which
+    is why this test now asserts the absence of the shape rather than an instance of it. The
+    `NOT_TRANSCRIBED_SENTENCE`/`_refuse` pair is how a module in this tree *declares* a
+    refusal, so a module that has neither is one with nothing left to declare — and all
+    three of this submenu's modules are now in that state. #597 deleted `recorder`'s
+    sentence outright rather than leaving it unread, which is `claim_audit`'s rule: a
+    sentence naming a mechanism the code has built is the one kind of prose this project
+    treats as a defect.
     """
-    for module, klass, label in ((recorder, recorder.Recorder, RECORD),):
-        with pytest.raises(NotTranscribed) as caught:
-            klass().run("")
-        assert module.NOT_TRANSCRIBED_SENTENCE in str(caught.value), label
-        assert not hasattr(module, "_refuse"), label
-    assert not hasattr(macro_runner, "NOT_TRANSCRIBED_SENTENCE")
-    assert not hasattr(macro_runner, "_refuse")
+    for module in (macro_installer, macro_runner, recorder):
+        assert not hasattr(module, "NOT_TRANSCRIBED_SENTENCE"), module.__name__
+        assert not hasattr(module, "_refuse"), module.__name__
+    # And the class door answers rather than raising — `Recorder.run` with no `show_listener`
+    # installed is a `RuntimeError` naming the seam, which is `fitter.Fitter.run`'s shape and
+    # explicitly **not** a `NotTranscribed`: a missing listener is a wiring fault in the
+    # caller, where `NotTranscribed` is a claim about ij1.
+    #
+    # **`reset_statics` deliberately does not clear `show_listener`**, so the seam is shut
+    # here by hand: it is the application's wiring rather than a static of ij1's, and a test
+    # that built `ui/main_window` earlier in the session leaves it installed. A first version
+    # of this assertion reset the statics and nothing else, passed on this file and failed in
+    # the full suite — `tests/test_recorder.py`'s own fixture shuts both for the same reason.
+    recorder.reset_statics()
+    listener, recorder.show_listener = recorder.show_listener, None
+    try:
+        with pytest.raises(RuntimeError) as caught:
+            recorder.Recorder().run("")
+    finally:
+        recorder.show_listener = listener
+    assert not isinstance(caught.value, NotTranscribed)
+    assert "recorder.show_listener" in str(caught.value)
 
 
 def test_the_record_label_answers_two_paths_and_only_one_is_in_the_backlog():
@@ -432,8 +481,12 @@ def test_the_record_label_answers_two_paths_and_only_one_is_in_the_backlog():
     # both paths resolve through the *menu bar's* props entry. `IJ_Props.txt:20` is
     # `popup09=Record...` where `:390` is `macros06="Record...[u]",ij.plugin.frame.Recorder`.
     assert {r["props_key"] for r in rows} == {"macros06"}
-    # One entry, keyed by label, standing behind both.
-    assert list(recorder.MENU_GAPS) == [RECORD]
+    # One entry, keyed by label, standing behind both — a `MENU_ROWS` entry since #597,
+    # where it was a `MENU_GAPS` one. The claim is unchanged and it is the claim that
+    # matters here: whichever table it is in, there is exactly **one** of it, and the popup
+    # path is answered by the menu bar's declaration rather than by one of its own.
+    assert list(recorder.MENU_ROWS) == [RECORD]
+    assert not hasattr(recorder, "MENU_GAPS")
     # And PyFiji's own tree draws the menu-bar path only: the image canvas's popup is
     # `Menus.installPopupMenu`'s and `ij1/menus.py` builds it outside the row tree, so
     # `pyfiji_rows` has the `<roipopup>` paths and none of the `<popup>` ones.
@@ -521,7 +574,32 @@ LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
                  # reason a module lands in this list, after *answers the recorder* and
                  # *has a door it must not watch*: a class with a public method whose whole
                  # subject is the recorder, called from `run` and inert without one.
-                 "ij1/scaler.py")
+                 "ij1/scaler.py",
+                 # **#597's three, and only one of them is a new file** — which is the first
+                 # time this list has had to take a module it did not *add*. `ui/recorder.py`
+                 # is the window, and it names both words. `ij1/ij.py` and
+                 # `ui/main_window.py` were here all along and **started** naming the
+                 # recorder, because `IJ.recording()` got a body and the window got a seam.
+                 #
+                 # The comment above this tuple calls it *modules a subsequent ticket
+                 # added* — quoted that way on purpose, because the literal phrasing is
+                 # `claim_audit`'s deferral idiom and this is a description of a list, not a
+                 # promise about future work. That is now the narrower of
+                 # the two things it holds. The quantity it
+                 # protects is unchanged and is what decides the membership: *the tree the
+                 # moment before #320's row was answered*. A file that did not spell the word
+                 # then has to be excluded whether it existed then or not, and a count of
+                 # sentences cannot tell those two apart — which is the same property the
+                 # test below spends its whole docstring on, arriving at the list that feeds
+                 # it instead of at the number it produces.
+                 "ui/recorder.py", "ij1/ij.py", "ui/main_window.py")
+
+#: `LATER_MODULES` as the **interpreter** half needs it — the modules that are new to *that*
+#: word rather than to the recorder's. One file, because `ij1/ij.py` and `ui/main_window.py`
+#: have named `ij.macro.Interpreter` since long before #597 made them name the recorder.
+#: The test below is where the split is argued.
+LATER_INTERPRETER_MODULES = tuple(
+    m for m in LATER_MODULES if m not in ("ij1/ij.py", "ui/main_window.py"))
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -1408,7 +1486,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # where ij1 records a macro line, `Fitter.java` itself contains the word nowhere, and
     # the one `Recorder` call anywhere near this row is `PlugInFrame.windowClosing`'s, which
     # `ui/plug_in_frame.py` has named absent since #406.
-    assert (recorder_hits, total) == (74, 297)
+    # **74/297 -> 77/298 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, and
+    # the direction is the one this pin was least likely to move in: the ticket that *built*
+    # the `Recorder` raised the number of modules naming it, because `ij1/recorder.py` gained
+    # callers (`executer`, `generic_dialog`, `ij`) where it had only been cited in prose, and
+    # `ui/recorder.py` is the one new module. So the count has never measured *absence* — it
+    # measures how much of the tree has to know this class exists, and building it made that
+    # larger rather than smaller. The paragraph above calls the pair a reading of the tree;
+    # this is the reading that shows what the tree it reads is.
+    assert (recorder_hits, total) == (77, 298)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1605,9 +1691,34 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # what the row now reaches is a `Choice` item whose arm needs the interpreter — the
     # mention arrives with the window rather than with a refusal, and the sentence it is in
     # is inside a method of a module with no `MENU_GAPS` at all.
-    assert interpreter_hits == 55
+    # **55 -> 56 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, and the module
+    # that joins is `ui/recorder.py` — the window this project built for the class the OTHER
+    # half of this pair counts. Its docstring names `ij1/interpreter.Interpreter` because the
+    # recorder's *Run* button hands the selected text to it, which is one of the two expired
+    # absences that landing found: #320 had filed that button under *a macro interpreter*
+    # four tickets after this port grew one.
+    #
+    # So a landing that raised the `Recorder` half of this pair raised the `Interpreter` half
+    # **by the same file**, which is the clearest case yet of what the paragraph above says
+    # these counts are: a word search over sentences, where a module that uses a class names
+    # it as readily as a module that lacks one. Neither number has ever measured absence.
+    assert interpreter_hits == 56
+    # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
+    # and the reason is a case this pair had never produced: `ij1/ij.py` and
+    # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
+    # got a body and the window got a seam — while having named the interpreter all along.
+    # One shared list cannot express that. Excluding them from both halves would take a
+    # module out of the interpreter's counterfactual that genuinely belonged in it, which
+    # moves the quantity rather than protecting it; `LATER_INTERPRETER_MODULES` is therefore
+    # the subset of `LATER_MODULES` that is new to *this* word, and it is one file.
+    #
+    # That the two lists differ is the finding, not the plumbing: a module joins one half of
+    # this pair without joining the other, so the counterfactual the docstring defends —
+    # *the tree the moment before #320's row was answered* — is two different sets of files
+    # depending on which word is being counted.
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
-    before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
+    before_interp, _ = _modules_naming(
+        INTERPRETER_WORD, skip=TICKET_MODULES + LATER_INTERPRETER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
     # landed after it, so it moves with the numerator above and for the same module:
     # 34 -> 35 with [#413](https://github.com/aseeber/PyFiji/issues/413). The interpreter
@@ -2377,28 +2488,28 @@ def test_the_instance_static_is_declared_where_the_module_now_says_it_is():
 # 7. What the row costs the pins
 # ===========================================================================
 
-def test_the_submenu_declares_two_rows_and_one_gap_over_three_modules():
+def test_the_submenu_declares_three_rows_and_no_gap_over_three_modules():
     """The shape `tests/test_menus.py`'s `MACROS_ROWS_320` is a sum of, asserted here too.
 
-    `macro_installer` and `macro_runner` each declare a `MENU_ROWS` and no `BUILT_LABELS` —
-    `executer.is_built` reads that declaration only from a module registering more than one
-    label — and `recorder` declares a `MENU_GAPS` and no `MENU_COMMAND`, which
-    `_register_module` reads as a module registering a refusal and no command.
+    Each of the three modules declares a `MENU_ROWS` and a `MENU_COMMAND` and no
+    `BUILT_LABELS` — `executer.is_built` reads that last declaration only from a module
+    registering more than one label, and each of these registers exactly one.
 
     **`macro_runner` crossed that line at
-    [#586](https://github.com/aseeber/PyFiji/issues/586)**, so the submenu's three modules
-    now hold two of the three shapes rather than two of two.
+    [#586](https://github.com/aseeber/PyFiji/issues/586)** and **`recorder` at
+    [#597](https://github.com/aseeber/PyFiji/issues/597)**, so the submenu's three modules
+    now hold *one* of the three shapes rather than two — which is the end state #320's
+    paragraph was written against and the first submenu in this tree to reach it from three
+    different mechanisms.
     """
     for module, label, command in (
             (macro_installer, INSTALL, macro_installer.MacroInstaller),
-            (macro_runner, RUN, macro_runner.Macro_Runner)):
+            (macro_runner, RUN, macro_runner.Macro_Runner),
+            (recorder, RECORD, recorder.Recorder)):
         assert module.MENU_ROWS == {label: ""}
         assert module.MENU_COMMAND is command
         assert not hasattr(module, "BUILT_LABELS")
         assert not hasattr(module, "MENU_GAPS")
-    assert list(recorder.MENU_GAPS) == [RECORD]
-    assert not hasattr(recorder, "MENU_ROWS")
-    assert not hasattr(recorder, "MENU_COMMAND")
 
 
 def test_the_three_classes_are_of_three_sizes_and_the_cheapest_row_is_the_largest_file():
