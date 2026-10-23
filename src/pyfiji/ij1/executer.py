@@ -111,7 +111,7 @@ import sys
 import threading
 import traceback
 
-from pyfiji.ij1 import macro
+from pyfiji.ij1 import macro, recorder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -457,9 +457,35 @@ class Executer:
                     return None
                 i += 1
 
+        # **The `Recorder` bracket, `Executer.java:65-69`** — and it is the whole of what a
+        # menu command contributes to a recorded macro.
+        # [#597](https://github.com/aseeber/PyFiji/issues/597).
+        #
+        # Read once into a local and not twice, because `IJ.recording()` is a read of a
+        # static the command itself can change: `Plugins ▸ Macros ▸ Record...` sets it and
+        # closing the window clears it, so a command that opens or closes the recorder would
+        # otherwise take the opening half of this bracket without the closing half or the
+        # other way round. ij1 calls `IJ.recording()` once for the same reason (`:65`).
+        #
+        # **There is no `finally`, and that is ij1's.** `saveCommand` is the statement after
+        # `runCommand` inside the `try` (`:67-68`), so a command that throws never writes
+        # its line — the statics are cleared by the *next* `setCommand` instead. Two
+        # consequences a reader should not have to derive: a refusing row records nothing,
+        # which is why no row of `MECHANISM_GAPS` can contribute to a macro; and a row whose
+        # dialog recorded options and whose body then threw leaves those options to be
+        # discarded rather than attached to the next command.
+        recording = IJ.recording()                          # :65
+        if recording:
+            recorder.set_command(self.command)              # :66
+
         entry = COMMANDS.get(self.command)
         if entry is None:
-            return else_branch(self.command, self.repeating_command)
+            # The ladder is inside ij1's bracket too (`runCommand` is one call and handles
+            # the unknown-label rungs), so the closing half is here as well.
+            result = else_branch(self.command, self.repeating_command)
+            if recording:
+                recorder.save_command()                     # :68
+            return result
         factory, arg = entry
         plugin = None
         try:
@@ -480,6 +506,8 @@ class Executer:
                 PlugInFilterRunner(plugin, self.command, arg)   # :218
             else:
                 plugin.run(arg)                             # :216
+            if recording:
+                recorder.save_command()                     # :68
         except NotTranscribed:
             raise
         except Exception:                                   # :74 — catch(Throwable)

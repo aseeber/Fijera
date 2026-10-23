@@ -17,7 +17,7 @@ from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster, editor,
                         executer, fitter, frame_commands, gui, histogram_window, image_canvas,
                         image_plus, imagej, line_width_adjuster, macro_installer, menus,
-                        paste_controller, roi_manager, sync_windows, text_window,
+                        paste_controller, recorder, roi_manager, sync_windows, text_window,
                         threshold_adjuster)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
@@ -404,6 +404,12 @@ class MainWindow(QWidget):
         # the only reason it is worth a comment is that every other seam above it is reached
         # at most once per session by construction.
         fitter.show_listener = self._open_fitter
+        # #597's, and the one seam whose window is **read by code that never saw it**:
+        # `GenericDialog` and `Executer` write into `ij1/recorder.py`'s statics from any
+        # thread, and `recorder.recording_enabled()` is the test that this listener has been
+        # taken. So installing it is what turns macro recording from inert to live, which no
+        # other seam on this list does for anything but its own row.
+        recorder.show_listener = self._open_recorder
         # The sixteenth seam, #554's, and **the first whose argument chooses which row was
         # clicked.** `_open_command_finder` above also takes the row's argument, and there it
         # is the one row's initial query; `Brightness/Contrast...`, `Window/Level...` and
@@ -1501,6 +1507,21 @@ class MainWindow(QWidget):
         from pyfiji.ui.fitter import FitterWindow
 
         return self._open_plug_in_frame(lambda parent: FitterWindow(model, parent))
+
+    def _open_recorder(self):
+        """`recorder.show_listener` — `Plugins ▸ Macros ▸ Record...`.
+
+        The **tenth** window class through `Marshal.plug_in_frame` and the seventh that is a
+        `ui/plug_in_frame.PlugInFrame`. No argument, `_open_line_width_adjuster`'s shape:
+        the `Recorder`'s state is thirteen module statics rather than an instance, so there
+        is no model to hand over — `ij1/recorder.py`'s *"it holds no recorder state"* is the
+        reading and it is why this is the shorter of the two listener shapes.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.recorder import RecorderWindow
+
+        return self._open_plug_in_frame(RecorderWindow)
 
     # -- ij.plugin.frame.ContrastAdjuster's far end, for #554 ---------------
     def _open_contrast_adjuster(self, arg):

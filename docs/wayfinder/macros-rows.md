@@ -56,7 +56,35 @@ That is the finding a submenu term cannot usually show. `tests/test_menus.py`'s 
 terms are each a sum of `len()`s over files their own ticket wrote; `MACROS_ROWS_320` is the
 first whose running row is a `MENU_ROWS` declaration added to a file the tree already had.
 
-## 2. `Record...` — the most-named absent class in the port, finally named by its own row
+## 2. `Record...` — the most-named absent class in the port, and then the class
+
+**[#597](https://github.com/aseeber/PyFiji/issues/597) built it**, so §2 below is the reading
+as #320 left it and this preamble is what the build found. Three things in it were wrong and
+each was wrong in a way the tree could not see:
+
+* **The price.** #320 wrote *"one window, and the window is the smaller half — what a built
+  `Recorder` would want is a `record` call in each of three dozen modules."* The window was
+  right and the rest was the wrong **shape**. ij1 does not record menu commands in the
+  plugins: it records them in `Executer.java:65-69` and in `GenericDialog`'s six `getNext*`
+  readers, and those two sites write **55 of the 75** labels of
+  `docs/wayfinder/recorded-macros.tsv` that this port runs, exactly. Three dozen files is the
+  price of recording everything ij1 records; two files is the price of recording a click.
+* **The two buttons.** #320 argued at length for keeping *Create* and *Run* out of the
+  mechanism sentence because each reaches an absence behind the window. Both absences had
+  **expired** — `ui/editor.Editor.create_macro` since #495 and
+  `ij1/interpreter.Interpreter.run_with_argument` since #578 — and the sentence survived four
+  tickets because nothing had a door through which to press either button. What is left is
+  one language (`Java`, which wants the Script Editor) and three script engines, and the
+  argument for keeping them out of the row's sentence stands.
+* **`claim_audit` could not have caught either**, which is the part worth keeping. Both were
+  claims about controls that did not exist yet; a refusal nobody can reach is a claim nobody
+  can check, and this project's sweeps check reachable ones.
+
+The one thing #320 got exactly right is the one it was least sure of: filing the row under
+*a non-image top-level window* and not under the interpreter or the editor. A click on
+`Record...` builds the window and stops, and that is what `classify_row` asks.
+
+### 2a. The reading as #320 left it
 
 `ij.plugin.frame.Recorder` stops at `Recorder.java:50`, `super("Recorder")`, which is
 `ij.plugin.frame.PlugInFrame` and so `java.awt.Frame` (`PlugInFrame.java:8,12-24`). It is the

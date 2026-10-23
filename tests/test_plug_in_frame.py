@@ -606,7 +606,11 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # class: `ij.plugin.frame.Fitter`, 328 lines under a `super("Curve Fitter")` #406's
     # frame has been able to answer since. #406's rule is satisfied for the tenth time and
     # `WINDOW_CLASSES` keeps all six of its entries — `PlugInFrame` goes 3 -> 2.
-    assert per_name[MECHANISM] == 12
+    # **12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, the entry's
+    # eleventh fall and the fifth consecutive body under a `PlugInFrame` subclass.
+    # `Record...` stops at `Recorder.java:50`'s `super("Recorder")`, so this is the ordinary
+    # motion: the label leaves and `WINDOW_CLASSES` keeps all six entries.
+    assert per_name[MECHANISM] == 11
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -711,7 +715,18 @@ WINDOW_CLASSES = (
     # so across four readings this group's falls are uncorrelated with the size of what
     # paid them, which is as strong as `WINDOW_CLASSES`' claim gets from one group.
     # What is left is `Monitor Memory...` and `Record...`.
-    ("ij.plugin.frame." + "PlugInFrame", 2),
+    # **2 -> 1 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, a **fifth**
+    # consecutive landing with no window class built, and the **largest** body of the five at
+    # 1,029 lines against #588's 328. Five bodies at 2,987, 192, 1,208, 328 and 1,029, one
+    # label each: across five readings this group's falls are uncorrelated with the size of
+    # what paid them, and the two extremes are adjacent landings, which is the strongest form
+    # that claim can take from one group.
+    # What is left is `Monitor Memory...`, and it is the one member of this group whose
+    # obstacle is **not** a window: `MemoryMonitor.java:64-70` is a `while (!done)` loop the
+    # click never returns from. So the group has emptied of the thing it is named for while
+    # keeping a member, which is what the `0 -> 1` paragraph above says about a different
+    # group and the reason the entry stays rather than being removed.
+    ("ij.plugin.frame." + "PlugInFrame", 1),
     # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
     # group here that has ever grown by a label *arriving from another group in this same
     # table*. `Startup Macros...` is a fourth label under ij1-patcher's editor hook, reached at
@@ -977,7 +992,14 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # 13 -> 12 with #588, the entry's tenth fall and the fourth consecutive body.
     # `Curve Fitting...` is one of the six this test is about, so the sibling group does
     # not move and `PlugInFrame`'s does: 3 -> 2.
-    assert len(still) == 12
+    # 12 -> 11 with #597, the entry's eleventh fall and the fifth consecutive body.
+    # `Record...` is one of the six this test is about, so the sibling group does not move
+    # and `PlugInFrame`'s does: 2 -> 1. The one left is `Monitor Memory...`, and what keeps
+    # it is not a window class at all — `MemoryMonitor.java:64-70` is a `while (!done)` loop
+    # the click never returns from — so this entry's `PlugInFrame` group is now a single
+    # label whose obstacle is *below* its constructor rather than at it, which is the first
+    # time that has been true of this group.
+    assert len(still) == 11
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
@@ -987,7 +1009,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     assert "Window/Level..." not in still, "#554"
     assert "Color Balance..." not in still, "#554"
     assert "Threshold..." not in still, "#555"
-    assert "Record..." in still
+    assert "Record..." not in still, "#597"
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
     # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
     # see `WINDOW_CLASSES`.
@@ -1056,10 +1078,13 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # visible: a table keyed on classes that ever appeared would still carry a sixth row at
     # zero and the sum would be right either way, so the removal is readable only because
     # the right-hand side is derived from the surviving sentences.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 12
-    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 2, (
-        "the frame this ticket built answered six of the entry until #537, #535, #547 and "
-        "#588 built four of their contents -- #406's body said most")
+    # 11 labels, 11 memberships -- the partition holds a seventh landing, and #597 is the
+    # first where the surviving member of a group is one whose obstacle is not the thing the
+    # group is named for: `Monitor Memory...` waits on a loop, not on a window.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 11
+    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 1, (
+        "the frame this ticket built answered six of the entry until #537, #535, #547, "
+        "#588 and #597 built five of their contents -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 4, (
         "and the largest group is Fiji's Script Editor's alone, which has not moved since "
         "#495 -- the three-way tie #554 recorded lasted one landing, because #555 took "

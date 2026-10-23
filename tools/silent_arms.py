@@ -2082,7 +2082,36 @@ POPULATION_FLOOR = 412
 #: which is what a slice of a 8,471-line class looks like from here: **the more of it you
 #: build, the more of it you can name as still missing.** A landing can raise this count by
 #: doing the work rather than by skipping it, and the denominator has no way to tell.
-ROW_EXPOSURE = 202
+#:
+#: **202 -> 203 with [#597](https://github.com/aseeber/PyFiji/issues/597), a SEVENTH
+#: consecutive landing whose arriving row is the row the landing made run**, over a corpus
+#: 553 -> 555 across a file count **flat at 175** on a landing that added a module. Derived
+#: and not inferred: the undeclared set was diffed against `HEAD` and the difference is
+#: exactly `['Record...']`, with nothing leaving.
+#:
+#: **Seven in a row, and this is the first one whose module is not `ij1/simple_commands.py`.**
+#: Every arrival since #571 came from that file, which carries sentences this sweep can
+#: resolve for labels that leave `MECHANISM_GAPS` the moment their row runs; this one is
+#: `ij1/recorder.py`, a module that had **none of this tool's subject matter in it at all**
+#: before this landing, because its whole body was one `raise`. So the mechanism the six
+#: entries above describe generalises: what puts a row in this blind spot is not that file,
+#: it is a row running on a module whose docstring declares something still missing — and a
+#: module acquires such declarations at the moment somebody builds enough of it to see what
+#: is still missing. The same reading #596's corpus entry below gives for the denominator,
+#: now measured on the numerator.
+#:
+#: **The file count is flat at 175 and `ui/recorder.py` is why that is worth a sentence.**
+#: A new module this sweep finds nothing in does not move it, and this landing added exactly
+#: one: a `ui/` window whose every declaration of that kind is next door in `ij1/`, which is
+#: ADR 0002's split read through this sweep's corpus. The 553 -> 555 is `ij1/recorder.py`
+#: alone, 0 -> 2.
+#:
+#: (And this paragraph is the **fourth consecutive landing** to have to be written around
+#: `INLINE_MARKER`'s own value, as the note above predicted — the fix is the same every
+#: time and the reason is the same every time: the paragraph whose subject is the marker is
+#: where a writer reaches for it. `pytest tests/test_silent_arms.py` is what says so, and
+#: `--check` is not, which is why the note above says to run both.)
+ROW_EXPOSURE = 203
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

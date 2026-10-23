@@ -178,7 +178,8 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # `Curve Fitting...` -- the fourth `ij.plugin.frame.PlugInFrame` subclass body in four
     # landings. Neither of this submenu's two rows moved again, which is what the test is
     # for.
-    assert len(still) == 12, (
+    # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
+    assert len(still) == 11, (
         "the entry keeps its name because twelve other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
@@ -601,10 +602,16 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # and the statement order is ij1's own answer to a question (*which window is in front
     # after `setup` has re-read the image?*) that a collapsed version would be answering by
     # accident.
+    # **A tenth with [#597](https://github.com/aseeber/PyFiji/issues/597)**, and it is the
+    # fourth `ui/` window to call it: `Recorder.windowActivated` (`Recorder.java:1025-1027`)
+    # is the ONE method that class overrides from `PlugInFrame`, and its whole body is this
+    # call. So the new caller is a window whose override exists for no other purpose, which
+    # is the clearest instance this list has of what the seam is for -- keeping a non-image
+    # window from becoming the current *image* window while it has focus.
     assert callers == ["ij1/image_window.py", "ij1/non_blocking_generic_dialog.py",
                        "ij1/results_table.py", "ui/contrast_adjuster.py", "ui/editor.py",
                        "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
-                       "ui/text_window.py"]
+                       "ui/recorder.py", "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                 if "set_window(None)" in io.open(p, encoding="utf-8").read()]
     assert clearing == ["ij1/image_window.py", "ij1/window_manager.py",

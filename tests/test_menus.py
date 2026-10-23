@@ -3627,16 +3627,23 @@ ANALYZE_TOOLS_ROWS_329_RUN = (len(getattr(fitter, "MENU_ROWS", {}))
 #: statement both of them stop at. The paragraph above priced this row at *"the whole
 #: macro language"* and it was right; what it could not say is that a row pays for a
 #: mechanism once and every other row behind that mechanism is then a re-read.
+#:
+#: **3 of 3 run as of [#597](https://github.com/aseeber/PyFiji/issues/597)**, and the term
+#: reads `MENU_ROWS` for `recorder` where it read `MENU_GAPS` — the same arrangement a third
+#: time, so the total again must not notice. The `getattr` defaults are what let the three
+#: terms be written once and read either way, and this is the third ticket to use them.
 MACROS_ROWS_320 = (len(macro_installer.MENU_ROWS)
                    + len(getattr(macro_runner, "MENU_ROWS", {}))
                    + len(getattr(macro_runner, "MENU_GAPS", {}))
-                   + len(recorder.MENU_GAPS))
+                   + len(getattr(recorder, "MENU_ROWS", {}))
+                   + len(getattr(recorder, "MENU_GAPS", {})))
 
-#: The two of those three that run, spelled as the same `len()` so that a label moving into
+#: The three of those three that run, spelled as the same `len()` so that a label moving into
 #: or out of a gap changes this and not `MACROS_ROWS_320` — `HYPERSTACK_ROWS_317_RUN`'s
-#: arrangement.
+#: arrangement. It was two until #597 built the recorder.
 MACROS_ROWS_320_RUN = (len(macro_installer.MENU_ROWS)
-                       + len(getattr(macro_runner, "MENU_ROWS", {})))
+                       + len(getattr(macro_runner, "MENU_ROWS", {}))
+                       + len(getattr(recorder, "MENU_ROWS", {})))
 
 
 def built_window(home=None, prefs_file=None):
@@ -4129,6 +4136,14 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     paragraph above reads the list as *twelve of Fiji's popup labels* and it is now four of
     those and one of ij1's.
 
+    **Five became six with [#597](https://github.com/aseeber/PyFiji/issues/597)**, and the
+    sixth is the first to arrive because the *menu-bar* row behind it was built: `Record...`
+    is `IJ_Props.txt:20`'s `popup09`, a bare label with no class of its own, and
+    `ij1/recorder.py`'s `MENU_ROWS` entry is what makes `commands` hold it. The five before
+    it were each already built when this list was written. So the residue this test plants
+    now has a member whose label a ticket of this campaign put in the table, which is exactly
+    the case `PRE_TABLE`'s exclusion exists for and the first time it has had one.
+
     Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
     this an offline reading of `command-inventory.tsv` and not a claim about a machine.
     """
@@ -4138,7 +4153,7 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     built_popup = [l for l in popup_labels
                    if l in commands and command_survey.is_built(commands[l][0], l)]
     assert sorted(built_popup) == ["Duplicate...", "Find Commands...", "Original Scale",
-                                   "Paste Control...", "Rename..."], built_popup
+                                   "Paste Control...", "Record...", "Rename..."], built_popup
     assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
         "no install, so the twelve are absent and the residue below is the whole of it")
 
@@ -8533,6 +8548,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: with [#589](https://github.com/aseeber/PyFiji/issues/589)**, which empties
 #: `Help @ invariant` -- see `BACKLOG_ROWS` below for why the whole submenu went with
 #: one row, and for the wrong prediction this pin refuted on the way.
+#: **FLAT at 27 with [#597](https://github.com/aseeber/PyFiji/issues/597)** while
+#: `BACKLOG_ROWS` falls by one, and the flatness is the finding rather than the quiet. A
+#: first draft of this entry predicted 27 -> 26 on the reading that `Record...` was the last
+#: refusing row of `Plugins @ Macros`, and it is: all three rows of that submenu now run.
+#: The group survives anyway, because `backlog_groups` keys on **(submenu, tier)** and not on
+#: the submenu — `Plugins @ Macros` has rows at more than one tier, and emptying one of them
+#: leaves the others. So a submenu going entirely green moves this count by however many
+#: tiers it had, which can be zero, and the count below is the one that says a *row* left.
 BACKLOG_GROUPS = 27
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
@@ -9891,7 +9914,9 @@ BACKLOG_GROUPS = 27
 #: The fifth one-row landing in six, and the first of them whose class is the backlog's
 #: own hub: see `test_one_ij1_class_still_spans_more_groups_than_any_other`, where this
 #: row is worth six residual pairs to the rival rule and nothing at all to the chosen one.
-BACKLOG_ROWS = 77
+#: **77 -> 76 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, one row off
+#: one landing, the ordinary shape.
+BACKLOG_ROWS = 76
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10219,7 +10244,10 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # so the twin that carried each into this population left the backlog when the row ran.
     # The defect #165 named is unchanged and has four fewer rows to show it on, which is the
     # docstring's own *"every row ticket shrinks it"* arriving in its largest instalment.
-    assert len(collided) == 5, [p for p, _, _ in collided]
+    # **5 -> 4 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, and the
+    # departure is the ordinary one this docstring predicts: the pair that collided through
+    # the `<popup>` twin of `Record...` left the backlog when that row ran.
+    assert len(collided) == 4, [p for p, _, _ in collided]
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
@@ -10231,7 +10259,12 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # which is the third of the same shape and the first whose twin comes from ij1's own
     # `Menus.addPopupMenu` rather than from Fiji's props popup — the distinction
     # `test_a_popup_row_whose_label_is_built_is_not_counted_as_running` had to draw.
-    assert len(twins) == 5, twins
+    # **5 -> 4 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, the same shape a
+    # fourth time: a menu-bar row ran and took its `<popup>` twin out of the backlog.
+    # `Record...` is the first of the four whose twin is a **bare props label**
+    # (`IJ_Props.txt:20`, `popup09`) rather than a class-backed row, which is why
+    # `command-inventory.tsv:1273` had to borrow the menu bar's `props_key` for it.
+    assert len(twins) == 4, twins
     four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
     # **The four are gone with [#495](https://github.com/aseeber/PyFiji/issues/495)**, which
     # built `ij.plugin.frame.Editor` and ran all four rows out of the backlog. They were the
@@ -11339,9 +11372,16 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: added it for, seen for the first time from the side where it costs nothing: a spanning
 #: class is one item of work until its last row lands, and the queue should not twitch at
 #: each one.
-TICKETS = 23
+#: **23 -> 22 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, off the
+#: **submenu** half (13 -> 12) with the class half flat at 10 — the same arithmetic #593
+#: recorded for `Fitter` and for the same reason: `ij.plugin.frame.Recorder` backs one row,
+#: so it is not `spanning`, and its cell is one `wins` key with no digest so `measuring`
+#: never fires. A class in neither set never had a class key, and a one-row class only kills
+#: a class key when it has one. Two consecutive landings on one-row `PlugInFrame` classes
+#: have now produced this shape, which is what makes it the rule rather than #593's accident.
+TICKETS = 22
 TICKETS_BY_CLASS = 10
-TICKETS_BY_SUBMENU = 13
+TICKETS_BY_SUBMENU = 12
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12184,7 +12224,12 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # different one of the three ways the clause can fail to buy anything — #580's never
     # fired, #579's fired with nothing to separate, and this one could not fire because the
     # cell does not vary. The number is the same in all three.
-    assert len(span_only) == 22
+    # **22 -> 21 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, the
+    # FOURTEENTH reading of this comparison and the first in four landings where `span_only`
+    # moves at all. It moves for the dullest available reason -- `Plugins > Macros` had one
+    # backlog row and that row ran -- so the clause is a no-op again: both rules lose the
+    # same single key and the rule #142 chose beats this rival by the margin it already had.
+    assert len(span_only) == 21
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -13427,7 +13472,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # hub's seven `(submenu, tier)` keys collapse to two `(klass, tier)` keys, so a row that
     # empties a key costs `C(7,2) - C(6,2) = 6` pairs there and `C(2,2) - C(1,2) = 1` here.
     # The chosen rule pays nothing at all, for the reason its own assertion below gives.
-                 else (r["submenu"], r["tier"])) == (25, 3)
+    #
+    # **(25, 3) -> (24, 3) with [#597](https://github.com/aseeber/PyFiji/issues/597)**, one
+    # key and **no pair**, and the rival agrees with the chosen rule again. The route is new
+    # to this ledger: `ij.plugin.frame.Recorder` is not in `spanning`, so this rival keys it
+    # by submenu -- and so does the chosen rule, for the same reason -- so for once the two
+    # lose the *same key* rather than landing on the same number off two different ones.
+    # Every agreement above this line was arithmetic; this one is identity, which is the
+    # degenerate case the pair census was built to be able to tell from the others and the
+    # first time it has had one.
+                 else (r["submenu"], r["tier"])) == (24, 3)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

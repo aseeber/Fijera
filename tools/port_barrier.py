@@ -3285,8 +3285,40 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: departing one is `analyzer._save_stack_position`'s `_refuse("update")`, paid by building
 #: `ResultsTable.update`. Only `_refuse_option` is a whole-body door, which is why the
 #: second pin moves by one where the first moves by three.
-MODULES = 297               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 319         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: A BUILT CLASS MOVED FOUR METHODS FROM `built` TO `refuses`, AND IT IS THE SAME EDGE
+#: ------------------------------------------------------------------------------------
+#: [#597](https://github.com/aseeber/PyFiji/issues/597): **881/1111/1 -> 877/1118/1 over
+#: 1993 -> 1996 methods. Three arrived, none left, and FOUR FLIPPED — all four from `built`
+#: to `refuses`, on a landing that built a 1,029-line class and retired a mechanism.**
+#:
+#: The four are `GenericDialog`'s readers. They were barriers — transcribed, with no refusal
+#: reachable from them — because they had nothing to call. Wiring `Recorder.recordOption`
+#: into each gives them an edge into a module that has four `raise` sites in it
+#: (`_toolbar_color`, `record`'s `makeArrow` arm, and the two buttons' script arms), so the
+#: barrier question gets its other answer for them and will keep it until the last of those
+#: four is built.
+#:
+#: **`tools/mechanism_reach.py`'s `sealed` reading moved on the same landing, by 24, for the
+#: same edge** — `reaches` 345 -> 369. Two instruments that ask different questions over
+#: different graphs both got worse-looking numbers out of a class arriving, and both for the
+#: reason this census has stated since #596: *reachability*, and a method that calls into the
+#: rest of the port inherits the rest of the port's debts whatever it does itself. #596 made
+#: that point with one method (`Functions.do_run`) putting every refusal in the tree behind
+#: the macro language; this makes it with four, and the four are the most-called methods in
+#: this package. **The direction is the finding**: if `built` is read as *work done*, a
+#: ticket that builds a window and a writer makes the number go down.
+#:
+#: `MODULES` 297 -> 298 for `ui/recorder.py`. **`REFUSING_DEFS` 319 -> 322 with
+#: `WHOLE_BODY_REFUSALS` FLAT at 82**, which is four arriving `raise` sites against one
+#: departing, and the flat column is an exact cancellation rather than a quiet one:
+#: `recorder._toolbar_color` arrives as a whole-body door and `recorder.Recorder.run` leaves
+#: as one. The other three arrivals are arms inside functions that run other statements
+#: first — `record`'s `makeArrow`, `create_macro`'s Java mode, `run_code`'s three script
+#: suffixes — which is #581's distinction a third time and the first landing to have both
+#: halves of it on one commit.
+MODULES = 298               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 322         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

@@ -1200,7 +1200,11 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `getRowAsString`. So this row is unanswerable in three of five keys and graded on all
     # five — the two that `PRODUCED` does answer, `img.slice` and `img.pos`, being the
     # weaker half of the cell rather than the stronger.
-    assert len(unanswerable) == 112, "built rows with an unanswerable key in their cell"
+    # 112 -> 113 with [#597](https://github.com/aseeber/PyFiji/issues/597): `Record...`
+    # started running, and its cell's only key is `wins`, which this instrument cannot
+    # check. So a row joining this count is a row that LANDED -- the count rises when the
+    # port gets better, which is this file's own reading of what `unanswerable` measures.
+    assert len(unanswerable) == 113, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1466,6 +1470,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # what the click does is open a window.
                              "Paste Control...",
                              "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+                             # **#597's one**, and it is the third row of
+                             # `ij.plugin.frame.PlugInFrame` to join this list for the same
+                             # reason the two above it did: the whole of its committed cell
+                             # is `wins=Results|Recorder`, a window and nothing beside it,
+                             # so there is no second key for the serialiser to answer.
+                             "Record...",
                              "Redisplay Power Spectrum",
                              # #502's one, and the note is beside the count above.
                              "Reduce Dimensionality...",
@@ -1768,6 +1778,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # rule.
         "List Elements", "List Shortcuts",
         "Paste Control...", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+        # **[#597](https://github.com/aseeber/PyFiji/issues/597)'s one**, and it is the entry
+        # below read a third time, with the work larger again: `Recorder` is a `PlugInFrame`,
+        # so the dismisser does not sight it and `wins=` is the whole cell — over a 1,029-line
+        # class, a writer wired into `Executer` and every `GenericDialog` in the tree, and a
+        # grading pass against 75 committed macro lines. Three arrivals now, at `Commands...`,
+        # `Synchronize Windows` and here, and the depth of the work behind them spans two
+        # orders of magnitude while the cell stays one key. The entry below says this list is
+        # keyed on which AWT superclass the reference could see and on nothing else; this is
+        # the strongest evidence it has.
+        "Record...",
         # **[#547](https://github.com/aseeber/PyFiji/issues/547)'s one**, and it is the entry
         # above read a second time: `Synchronize Windows` is a `PlugInFrame`, so the dismisser
         # does not sight it, so `wins=` is the whole cell. What makes it worth a line beside

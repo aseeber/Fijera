@@ -113,9 +113,12 @@ distance and pressing OK — the thing this dialog is *for* — calibrated nothi
 event that would set the flag cannot be delivered. The field is transcribed, the button
 writes it, and `apply_scale`'s own docstring is where the arm is argued.
 
-NOT TRANSCRIBED, each named where it is: `gd.setSmartRecording` (`:83`, `:85`), a `Recorder`
-flag with no reader in this tree; the `IJ.recording()` block of `actionPerformed`
-(`:195-201`), unreachable because `ij1/recorder.py` is a refusal-only module; and
+NOT TRANSCRIBED, each named where it is: `gd.setSmartRecording` (`:83`, `:85`), whose flag
+has had three readers since [#597](https://github.com/aseeber/PyFiji/issues/597) and whose
+absence is why `tests/test_recorder.py` files `Set Scale...` under `DIFFERS` — this port
+records `pixel=1` where ij1 leaves it out; the `IJ.recording()` block of `actionPerformed`
+(`:195-201`), unbuilt rather than unreachable now that `IJ.recording()` answers an open
+Recorder window; and
 `ImagePlus.setGlobalCalibration` with the two statements behind the same checkbox —
 `GLOBAL_CALIBRATION_ABSENT` below, which is `ij1/image_properties.py`'s absence reached by
 the second of the three writers that could set it.
@@ -514,8 +517,8 @@ class SetScaleDialog(GenericDialog):
         `tests/test_scale_dialog.py` asserts it.
 
         `:191`'s `IJ.isMacOSX() && false` is a hide-and-show that cannot run — ij1's own
-        `&& false` — and `:195-201`'s `IJ.recording()` block is unreachable here because
-        `ij1/recorder.py` is a refusal-only module. Both are comments rather than code, for
+        `&& false` — and `:195-201`'s `IJ.recording()` block is unbuilt here, reachable since
+        #597 with a Recorder open. Both are comments rather than code, for
         `CONTEXT.md`'s twelfth caution: a line credited with a mechanism it does not
         implement is worse than an absent one.
         """
@@ -528,7 +531,7 @@ class SetScaleDialog(GenericDialog):
         # `:191-194` — `if (IJ.isMacOSX() && false)`, which ij1 cannot enter.
         # `:195-201` — the `IJ.recording()` block: `Recorder.disableCommandRecording`
         # and then one of `recordCall("imp.removeScale();")` / `record("Image.removeScale")`.
-        # `IJ.recording()` is permanently false here (`ij1/recorder.py`).
+        # Both calls exist in `ij1/recorder.py` since #597 and nothing here makes them.
 
 
 class ScaleDialog:
