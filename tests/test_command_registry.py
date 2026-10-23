@@ -2185,7 +2185,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # statements below the one it named, one of which (`ImageWindow.centerNextImage`) moves
     # the window's *height*. A refusal sentence names where a row **stops**, so nothing in
     # this vocabulary can carry what is beneath it, however accurate the name is.
-    assert sum(counts) == len(live) == 38, (
+    #
+    # **38 -> 37 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, and it is the
+    # **fifth** shape: the name was accurate, it was the right size, it was the whole of
+    # what the row needed, and the row was the *cheapest of four behind one name*.
+    # `ij.macro.Interpreter` goes 5 -> 4 because `Measure Stack...`'s macro called ten
+    # built-ins where `Search`'s calls twelve and `ShowAllLuts`' twelve — a difference the
+    # queue cannot see, because it counts labels and a label has no field for how much of
+    # its mechanism it wants. So this is the first entry in this comment where **nothing was
+    # wrong with the refusal at all**, which is worth separating from the four above: a
+    # queue whose entries are all accurate still cannot be ranked by the thing a ticket
+    # needs to know.
+    assert sum(counts) == len(live) == 37, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

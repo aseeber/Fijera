@@ -47,11 +47,19 @@ WHAT IS NOT HERE
 
 NOT TRANSCRIBED
 ---------------
-* **Every built-in outside the list above** — about 390 of them, refused through
-  `_refuse(identifier)`, which names the function by the spelling a macro used. `run`
-  (`:692-707`) is the one worth naming on its own: it is how a macro calls a menu command,
-  so it is the edge from this class to `ij1/executer.py` and to `ij.Macro`'s options
-  protocol, and `Image ▸ Color ▸ Display LUTs` and `Measure Stack...` both want it.
+* **Every built-in outside the list above** — about 380 of them, refused through
+  `_refuse(identifier)`, which names the function by the spelling a macro used.
+* **`Dialog`'s other twenty-two members and `Table`'s other twenty-nine** — named in
+  `Functions.DIALOG_MEMBERS_ABSENT` and `Functions.TABLE_MEMBERS_ABSENT` and refused one by
+  one, `STACK_MEMBERS_ABSENT`'s arrangement for the same reason. `Table.setColumn` is the
+  one of the fifty a row of this port can reach, and it wants `ResultsTable.setColumn`,
+  which `ij1/results_table.py`'s own docstring names absent.
+* **Seventeen of `saveSettings`' thirty-four statics** — `Functions.SETTINGS_ABSENT`, and
+  `_settings_pairs` is the other half of that declaration. A field this port cannot *read*
+  is not restored either, so the pair stays symmetric.
+* **Twenty-seven of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
+  rather than through a table, because three of the arms are prefixes of each other and
+  only ij1's order routes a string to the right one.
 * **`Stack`'s other twenty-four members and `Property`'s `setList`** — named in
   `Functions.STACK_MEMBERS_ABSENT` and refused one by one, so a macro reaching the ortho
   views, the calibration block or the display mode says which member it wanted. A name
@@ -72,8 +80,22 @@ NOT TRANSCRIBED
   `resultsPending`, `unUpdatedTable` and `plot`** — the state `Interpreter.finishUp` tears
   down, named absent there as well.
 
-[#578](https://github.com/aseeber/PyFiji/issues/578) and
-[#586](https://github.com/aseeber/PyFiji/issues/586). Findings in
+THE THIRD SLICE IS ONE BUILT-IN AND NINE THAT CARRY IT
+=======================================================
+[#596](https://github.com/aseeber/PyFiji/issues/596) added `macros/MeasureStack.txt`'s ten,
+and `run` is the one that matters: `do_run` is the edge from this class to
+`ij1/executer.py` and to `ij.Macro`'s options protocol, so every menu row of this port is
+now reachable from a macro. The other nine are what one real macro needs around it —
+`exit`, `getVoxelSize`, `nSlices`, `setSlice`, `saveSettings`, `restoreSettings`,
+`setOption`, `Dialog` and `Table`.
+
+**`saveSettings`/`restoreSettings` is the pair that makes a macro's `setOption` temporary**,
+and it is why `macros/MeasureStack.txt` can turn the `Stack position` measurement bit on
+for seventeen measurements and leave the session's own word where it found it.
+
+[#578](https://github.com/aseeber/PyFiji/issues/578),
+[#586](https://github.com/aseeber/PyFiji/issues/586) and
+[#596](https://github.com/aseeber/PyFiji/issues/596). Findings in
 `docs/wayfinder/macro-language.md`.
 """
 from __future__ import annotations
@@ -125,11 +147,13 @@ _STRING_MEMBERS = {
 #: `docs/agents/testing-instruments.md` asks a declaration to have.
 BUILT_IDS = frozenset(
     (mc.GET_PIXEL,) + tuple(_MATH1) + tuple(_MATH2)
-    + (mc.IS, mc.STACK,
-       mc.D2S, mc.SUBSTRING, mc.TO_LOWER_CASE, mc.TO_UPPER_CASE,
+    + (mc.IS, mc.STACK, mc.NSLICES,
+       mc.D2S, mc.SUBSTRING, mc.TO_LOWER_CASE, mc.TO_UPPER_CASE, mc.DIALOG,
        mc.NEW_ARRAY,
-       mc.PROPERTY,
-       mc.REQUIRES, mc.UPDATE_DISPLAY, mc.GET_LUT, mc.SET_LUT, mc.GET_DIMENSIONS))
+       mc.PROPERTY, mc.TABLE,
+       mc.REQUIRES, mc.UPDATE_DISPLAY, mc.GET_LUT, mc.SET_LUT, mc.GET_DIMENSIONS,
+       mc.RUN, mc.EXIT, mc.GET_VOXEL_SIZE, mc.SAVE_SETTINGS, mc.RESTORE_SETTINGS,
+       mc.SET_SLICE, mc.SET_OPTION))
 
 
 class Functions:
@@ -151,6 +175,15 @@ class Functions:
         #: is exactly that line. A port without the flag would redraw twice per click and
         #: no committed cell could tell.
         self.updateNeeded = False
+        #: `:59` — `private GenericDialog gd`, the one dialog `Dialog.create` builds and
+        #: every other `Dialog` member reads. An instance field, so two macros do not share
+        #: a dialog; see `do_dialog`.
+        self.gd = None
+        #: `:2913` — `boolean saveSettingsCalled`, and `:2890-2912`'s thirty-four fields
+        #: collapsed into one dict keyed by ij1's own field names. `_settings_pairs` is the
+        #: declaration of which of the thirty-four this port has.
+        self.saveSettingsCalled = False
+        self._settings = {}
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -166,6 +199,8 @@ class Functions:
             return self.is_()
         if identifier == mc.STACK:
             return self.do_stack()
+        if identifier == mc.NSLICES:
+            return self.get_stack_size()                          # :214
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
@@ -183,6 +218,8 @@ class Functions:
             from pyfiji.ij1.interpreter import _to_upper_us
 
             return _to_upper_us(self.get_string_arg())
+        if identifier == mc.DIALOG:
+            return self.do_dialog()                               # :271
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -211,6 +248,8 @@ class Functions:
         """
         if identifier == mc.PROPERTY:
             var = self.do_property()
+        elif identifier == mc.TABLE:
+            var = self.do_table()                                 # :316
         else:
             self._refuse(identifier, "a Variable-returning built-in")
             var = None
@@ -245,6 +284,20 @@ class Functions:
             self.set_lut()
         elif identifier == mc.GET_DIMENSIONS:
             self.get_dimensions()
+        elif identifier == mc.RUN:
+            self.do_run()                                         # :99
+        elif identifier == mc.EXIT:
+            self.exit()                                           # :137
+        elif identifier == mc.GET_VOXEL_SIZE:
+            self.get_voxel_size()                                 # :141
+        elif identifier == mc.SAVE_SETTINGS:
+            self.save_settings()                                  # :156
+        elif identifier == mc.RESTORE_SETTINGS:
+            self.restore_settings()                               # :157
+        elif identifier == mc.SET_SLICE:
+            self.set_slice()                                      # :163
+        elif identifier == mc.SET_OPTION:
+            self.set_option()                                     # :182
         else:
             self._refuse(identifier, "a built-in statement")
 
@@ -970,6 +1023,591 @@ class Functions:
         except re.error as e:
             self.interp.error(str(e))
             return s1
+
+    # -- #596, `macros/MeasureStack.txt`'s ten ---------------------------------------------
+
+    def do_run(self) -> None:
+        """`doRun`, `:691-707` — **the edge from the macro language to the menu.**
+
+        Four statements of parsing and one of running, and the parsing is the interesting
+        half: `run("Measure")` and `run("Measure", "")` are different token streams and the
+        same call, because `:694-700` reads the first string, looks at the next token, and
+        takes a second string only if it is a comma. So `arg2` is `None` — a *missing*
+        option string and not an empty one — for the one-argument form, which is the
+        distinction `macro.set_options` turns into *remove the entry* rather than *store
+        the empty string* (`macro.py:149-152`).
+
+        `IJ.run(this.interp, arg1, arg2)` (`:702`) is `IJ.java:335-339`: the two-argument
+        `run` wrapped in a `macroInterpreter` set and clear. **PyFiji has no
+        `macroInterpreter` static and the reason is in `executer.run_with_options`'s own
+        docstring**: the only reader is `IJ.abort`'s guard, whose other disjunct is already
+        false here, so the field would be written and never read. `executer.run_with_options`
+        is therefore the whole of `:702`.
+
+        `resetImage()` at `:703` is the `defaultImp`/`defaultIP` cache this class does not
+        keep — named absent in the module docstring — and `:704-706`'s
+        `IJ.setKeyUp(IJ.ALL_KEYS)` with `shiftKeyDown = altKeyDown = false` is the key state
+        whose only writer is `setKeyDown`, which is refused. Both are absences this port can
+        state rather than guess at: a field no door can make non-default cannot need
+        clearing.
+        """
+        from pyfiji.ij1 import executer
+
+        self.interp.get_left_paren()                              # :692
+        arg1 = self.get_string()                                  # :693
+        self.interp.get_token()                                   # :694
+        if self.interp.token not in (ord(')'), ord(',')):         # :695-696
+            self.interp.error("',' or ')'  expected")
+        arg2 = None                                               # :697
+        if self.interp.token == ord(','):                         # :698-701
+            arg2 = self.get_string()
+            self.interp.get_right_paren()
+        executer.run_with_options(arg1, arg2)                     # :702
+
+    def exit(self) -> None:
+        """`exit`, `:2864-2876` — **the only built-in whose job is to stop the macro.**
+
+        The optional message is parsed by peeking: `exit` with no parentheses at all is
+        legal (`macros/MeasureStack.txt:25` is `exit;`), `exit()` is legal, and
+        `exit("why")` shows a message box titled `Macro`. `:2871` runs `finishUp` *before*
+        the message, so the teardown happens whether or not anyone is there to read it.
+
+        The throw is `RuntimeException(Macro.MACRO_CANCELED)` and `Macro_Runner.runMacro`
+        catches it **by message** (`Macro_Runner.java:172-175`), which is the same arm
+        `Interpreter.error` lands in. This port catches it by *type* instead, which is why
+        `MacroError` is a subclass of `MacroCanceled` rather than its sibling: **three
+        raises, one `except`**, exactly as ij1 has three throws and one `catch` — this one,
+        `Interpreter.error:1402`, and `doDialog`'s cancelled `Dialog.show()`.
+        """
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import MacroCanceled
+
+        msg = None                                                # :2865
+        if self.interp.next_token() == ord('('):                  # :2866-2871
+            self.interp.get_left_paren()
+            if self.interp.next_token() != ord(')'):
+                msg = self.get_string()
+            self.interp.get_right_paren()
+        self.interp.finish_up()                                   # :2872
+        if msg is not None:                                       # :2873-2874
+            IJ.show_message("Macro", msg)
+        raise MacroCanceled()                                     # :2875
+
+    def get_voxel_size(self) -> None:
+        """`getVoxelSize`, `:1907-1918` — four out-parameters off the calibration.
+
+        `cal.getUnits()` and not `cal.getUnit()`: the plural is the *volume* unit and is
+        what `macros/MeasureStack.txt:17` compares against `"pixels"`, so an uncalibrated
+        image takes the branch that skips the `Table` block. The two spellings differ in
+        exactly that case — `getUnit()` answers `"pixel"` where `getUnits()` answers
+        `"pixels"` — and the macro would run its depth column on every plain stack if this
+        read the singular.
+        """
+        width = self.get_first_variable()                         # :1908
+        height = self.get_next_variable()                         # :1909
+        depth = self.get_next_variable()                          # :1910
+        unit = self.get_last_variable()                           # :1911
+        imp = self.get_image()                                    # :1912
+        # `imp.getCalibration()` is an attribute read here — `ImagePlus.set_calibration`'s
+        # own docstring says every caller in this port reads `self.calibration` directly.
+        cal = imp.calibration                                     # :1913
+        width.set_value(cal.pixel_width)                          # :1914
+        height.set_value(cal.pixel_height)                        # :1915
+        depth.set_value(cal.pixel_depth)                          # :1916
+        unit.set_string(cal.get_units())                          # :1917
+
+    def get_stack_size(self) -> float:
+        """`getStackSize`, the body of `case NSLICES` at `:214`.
+
+        One statement, and it is `getImage().getStackSize()` rather than
+        `getImage().getNSlices()`: `nSlices` in the macro language is the number of
+        *planes*, so a hyperstack answers c×z×t and not z. `macros/MeasureStack.txt:13`
+        loops over it only on the non-hyperstack arm, where the two agree.
+        """
+        self.interp.get_parens()
+        return float(self.get_image().stack_size())
+
+    def set_slice(self) -> None:
+        """`setSlice`, `:3541-3555`.
+
+        **The one-slice image is a no-op and not an error** (`:3545-3546`): `setSlice(1)` on
+        a single image returns before the range test, so a macro written for a stack does
+        not die on a flat one. Below that the range test is inclusive on both ends and the
+        message names the stack size, so the error a macro sees tells it what it had.
+
+        `imp.setPosition(n)` for a hyperstack and `imp.setSlice(n)` otherwise (`:3549-3552`)
+        — the first takes a *stack index* and resolves it to (c,z,t), the second moves the
+        displayed slice. `resetImage()` at `:3554` is the absent cache; see `do_run`.
+        """
+        n = java_math.cast_int(self.get_arg())                    # :3542
+        imp = self.get_image()                                    # :3543
+        n_slices = imp.stack_size()                               # :3544
+        if n == 1 and n_slices == 1:                              # :3545-3546
+            return
+        if n < 1 or n > n_slices:                                 # :3547-3548
+            self.interp.error(f"Argument must be >=1 and <={n_slices}")
+        elif imp.is_hyperstack():                                 # :3550-3551
+            imp.set_position(n)
+        else:                                                     # :3552
+            imp.set_slice(n)
+
+    #: The seventeen of `saveSettings`' thirty-four statics (`:2890-2913`) this port has no
+    #: counterpart for, spelled as ij1 spells them so a reader can line the declaration up
+    #: against the source. `_settings_pairs` below is the other half of it, and the two are
+    #: one declaration: a field this port cannot **read** is not restored either, so the pair
+    #: stays symmetric instead of putting back a value nobody measured.
+    SETTINGS_ABSENT = (
+        "Prefs.usePointerCursor", "IJ.hideProcessStackDialog",
+        "FloatBlitter.divideByZeroValue", "Prefs.weightedColor",
+        "ColorProcessor.getWeightingFactors", "Prefs.interpolateScaledImages",
+        "Prefs.open100Percent", "Prefs.blackCanvas", "Prefs.useJFileChooser",
+        "IJ.debugMode", "Toolbar.getForegroundColor", "Toolbar.getBackgroundColor",
+        "Prefs.pointAutoMeasure", "Prefs.requireControlKey", "Prefs.useInvertingLut",
+        "Prefs.autoContrast", "Prefs.subPixelResolution")
+
+    def _settings_pairs(self):
+        """The saved/restored fields this port has, as `(field, read, write)` and in ij1's
+        own order.
+
+        **A method and not a constant** because `analyzer` imports this package's modules at
+        its top, so the accessors cannot be bound at class-definition time.
+
+        **Seventeen of ij1's thirty-four statics have no counterpart here** and are named in
+        `SETTINGS_ABSENT` rather than invented: eleven are `Prefs` flags that are not fields
+        of `ij1/prefs.py`, `ij.plugin.frame.Toolbar`'s two colours are module *constants*
+        here with no setter (`toolbar.py:271-276` says why), and
+        `ColorProcessor.getWeightingFactors` is the half of a built pair this port does not
+        have — `set_weighting_factors` exists and the reader does not, so saving the weights
+        is impossible and restoring them would write a value nobody measured.
+
+        What is here is every statement of the pair that **can** round-trip, and it includes
+        the two the macro language's own callers care about: `Analyzer.getMeasurements` is
+        what makes `setOption("Stack position", true)` temporary, and `Analyzer.getPrecision`
+        is what makes a macro's `run("Set Measurements...")` temporary.
+        """
+        from pyfiji.ij1 import (analyzer, file_saver, image_converter, line, plot_window,
+                                prefs, roi)
+
+        return (
+            # field                 read                          write
+            ("jpegQuality", file_saver.get_jpeg_quality,           # :2918
+             file_saver.set_jpeg_quality),                         # :2957
+            ("saveLineWidth", line.get_width, line.set_width),     # :2919, :2958
+            ("doScaling", image_converter.get_do_scaling,          # :2920
+             image_converter.set_do_scaling),                      # :2959
+            ("roiColor", roi.get_color, roi.set_color),            # :2931, :2972
+            ("measurements", analyzer.get_measurements,            # :2935
+             analyzer.set_measurements),                           # :2973
+            ("decimalPlaces", analyzer.get_precision,              # :2936
+             analyzer.set_precision),                              # :2974
+            ("blackBackground", prefs.black_background,            # :2937
+             prefs.set_black_background),                          # :2977
+            ("pasteMode", roi.get_current_paste_mode,              # :2939
+             roi.set_paste_mode),                                  # :2979
+            ("plotWidth", lambda: plot_window.plot_width,          # :2940
+             lambda v: setattr(plot_window, "plot_width", v)),     # :2980
+            ("plotHeight", lambda: plot_window.plot_height,        # :2941
+             lambda v: setattr(plot_window, "plot_height", v)),    # :2981
+            ("plotFontSize", plot_window.get_default_font_size,    # :2942
+             plot_window.set_default_font_size),                   # :2982
+            ("plotInterpolate", lambda: plot_window.interpolate,   # :2943
+             lambda v: setattr(plot_window, "interpolate", v)),    # :2983
+            ("plotNoGridLines", lambda: plot_window.no_grid_lines,     # :2944
+             lambda v: setattr(plot_window, "no_grid_lines", v)),      # :2984
+            ("plotNoTicks", lambda: plot_window.no_ticks,          # :2945
+             lambda v: setattr(plot_window, "no_ticks", v)),       # :2985
+            ("profileVerticalProfile", lambda: prefs.vertical_profile,    # :2946
+             lambda v: setattr(prefs, "vertical_profile", v)),            # :2986
+        )
+
+    def save_settings(self) -> None:
+        """`saveSettings`, `:2914-2949`.
+
+        **The fields are `Functions` instance fields in ij1 and they are here too**, which
+        is what makes `saveSettings` a *per-macro* save rather than a global one: two macros
+        running one after another each get their own, and a macro that calls `saveSettings`
+        twice keeps the second. `saveSettingsCalled` (`:2947`) is the flag `restoreSettings`
+        tests, and it is the whole error contract of the pair.
+        """
+        self.interp.get_parens()                                  # :2915
+        self._settings = {field: read() for field, read, _ in self._settings_pairs()}
+        self.saveSettingsCalled = True                            # :2947
+
+    def restore_settings(self) -> None:
+        """`restoreSettings`, `:2951-2988`.
+
+        `:2953-2954` is the error and it is checked **first**, so a macro that restores
+        without saving stops rather than putting back a default nobody chose.
+        """
+        self.interp.get_parens()                                  # :2952
+        if not self.saveSettingsCalled:                           # :2953-2954
+            self.interp.error("saveSettings() not called")
+        for field, _, write in self._settings_pairs():
+            write(self._settings[field])
+
+    #: `setOption`'s chain (`:4715-4803`) is **ordered**, and the order is load-bearing:
+    #: `"show all"` is a `startsWith`, `"showrowindexes"` an `equals` and `"show"` a
+    #: `startsWith`, so the three are prefixes of each other and only ij1's sequence sends
+    #: each string to the right arm. Collecting the absent arms into a table checked *after*
+    #: the built ones would quietly route `setOption("show all")` to `Analyzer.setOption`.
+    #: So the absent arms raise **in place** below, and this tuple is the declaration of
+    #: which they are rather than the mechanism that refuses them.
+    #:
+    #: **Twenty-eight strings for twenty-seven arms**, because `:4758` is
+    #: `startsWith("wand") || indexOf("points")!=-1` — one arm a macro can reach by two
+    #: different words. The chain has **forty-one** arms in all and this port takes fourteen.
+    OPTIONS_ABSENT = (
+        "disablepopupmenu", "show all", "debugmode", "openusingplugins", "queuemacros",
+        "showrowindexes", "show", "bicubic", "wand", "points",
+        "jfilechooser", "auto", "antialiasedtext", "savebatchoutput", "converttomicrons",
+        "supportmacroundo", "inverty", "scaleconversions", "copyhead", "waitforcompletion",
+        "interpolatelines", "flipfitsimages", "monospaced", "fullrange", "opengrayscale",
+        "calibrate", "mousewheel", "setijmenubar")
+
+    def _refuse_option(self, arm: str, what: str):
+        """One `setOption` arm this port cannot take, named by the string that reached it."""
+        raise NotTranscribed(
+            f"setOption(\"{arm}\") (Functions.java:4715-4803) sets {what}, which PyFiji "
+            f"does not have. Functions.OPTIONS_ABSENT is the whole list; the arms this "
+            f"port takes are 'changes', 'disableundo', 'black', 'display lab', 'limit to', "
+            f"'add to', 'area', 'mean', 'perim', 'stack position', 'std', 'loop' and "
+            f"'expandablearrays'")
+
+    def set_option(self) -> None:
+        """`setOption`, `:4704-4804` — **a `String` switch with fourteen built arms here.**
+
+        The second argument is optional and defaults to `true` (`:4706-4712`), and it is a
+        *boolean* expression checked by `interp.checkBoolean`, so `setOption("x", 2)` is an
+        error rather than a truthy value. `:4714` lowercases with `Locale.US`, which is why
+        `macros/MeasureStack.txt:10`'s `"Stack position"` reaches the `"stack position"`
+        arm at `:4747`.
+
+        See `OPTIONS_ABSENT` for why the unbuilt arms raise in place instead of being
+        looked up in a table.
+        """
+        from pyfiji.ij1 import analyzer, calibration, measurements, prefs
+        from pyfiji.ij1.interpreter import _to_lower_us
+
+        arg1 = self.get_first_string()                            # :4705
+        state = True                                              # :4706
+        if self.interp.next_token() == ord(','):                  # :4707-4712
+            self.interp.get_comma()
+            arg2 = self.interp.get_boolean_expression()
+            self.interp.check_boolean(arg2)
+            state = arg2 != 0
+        self.interp.get_right_paren()                             # :4713
+        arg1 = _to_lower_us(arg1)                                 # :4714
+        if arg1 == "disablepopupmenu":                            # :4715-4717
+            self._refuse_option(arg1, "ImageCanvas.disablePopupMenu")
+        elif arg1.startswith("show all"):                         # :4718-4721
+            self._refuse_option(arg1, "RoiManager.runCommand('show all')")
+        elif arg1 == "changes":                                   # :4722-4723
+            self.get_image().changes = state
+        elif arg1 == "debugmode":                                 # :4724-4725
+            self._refuse_option(arg1, "IJ.setDebugMode")
+        elif arg1 == "openusingplugins":                          # :4726-4727
+            self._refuse_option(arg1, "Opener.setOpenUsingPlugins")
+        elif arg1 == "queuemacros":                               # :4728-4729
+            self._refuse_option(arg1, "Program.queueCommands")
+        elif arg1 == "disableundo":                               # :4730-4731
+            prefs.disable_undo = state
+        elif arg1.startswith("openashyper"):                      # :4732-4733
+            # `:4733` is `setOpenAsHyperStack(true)` and ignores `state` — ij1's, kept. The
+            # field is an attribute here (`image_plus.py:963-969`) and not a setter.
+            self.get_image().open_as_hyperstack = True
+        elif arg1.startswith("black"):                            # :4734-4735
+            prefs.set_black_background(state)
+        elif arg1.startswith("display lab"):                      # :4736-4737
+            analyzer.set_measurement(measurements.LABELS, state)
+        elif arg1.startswith("limit to"):                         # :4738-4739
+            analyzer.set_measurement(measurements.LIMIT, state)
+        elif arg1.startswith("add to"):                           # :4740-4741
+            analyzer.set_measurement(measurements.ADD_TO_OVERLAY, state)
+        elif arg1 == "area":                                      # :4742-4743
+            analyzer.set_measurement(measurements.AREA, state)
+        elif arg1 == "mean":                                      # :4744-4745
+            analyzer.set_measurement(measurements.MEAN, state)
+        elif arg1.startswith("perim"):                            # :4746-4747
+            analyzer.set_measurement(measurements.PERIMETER, state)
+        elif arg1 == "stack position":                            # :4748-4749
+            analyzer.set_measurement(measurements.STACK_POSITION, state)
+        elif arg1.startswith("std"):                              # :4750-4751
+            analyzer.set_measurement(measurements.STD_DEV, state)
+        elif arg1 == "showrowindexes":                            # :4752-4753
+            self._refuse_option(arg1, "ResultsTable.showRowIndexes")
+        elif arg1.startswith("show"):                             # :4754-4755
+            # Below `showrowindexes` and `show all`, which are prefixes of each other.
+            self._refuse_option(arg1, "Analyzer.setOption's own string switch")
+        elif arg1.startswith("bicubic"):                          # :4756-4757
+            self._refuse_option(arg1, "ImageProcessor.setUseBicubic")
+        elif arg1.startswith("wand") or "points" in arg1:         # :4758-4759
+            self._refuse_option(arg1, "Wand.setAllPoints")
+        elif arg1.startswith("expandablearrays"):                 # :4760-4761
+            self.expandableArrays = state
+        elif arg1.startswith("loop"):                             # :4762-4763
+            calibration.set_loop_back_and_forth(state)
+        elif arg1.startswith("jfilechooser"):                     # :4764-4765
+            self._refuse_option(arg1, "Prefs.useJFileChooser")
+        elif arg1.startswith("auto"):                             # :4766-4767
+            self._refuse_option(arg1, "Prefs.autoContrast")
+        elif arg1 == "antialiasedtext":                           # :4768-4769
+            self._refuse_option(arg1, "TextRoi.setAntialiasedText")
+        elif arg1 == "savebatchoutput":                           # :4770-4771
+            self._refuse_option(arg1, "BatchProcessor.saveOutput")
+        elif arg1.startswith("converttomicrons"):                 # :4772-4773
+            self._refuse_option(arg1, "Prefs.convertToMicrons")
+        elif arg1.startswith("supportmacroundo"):                 # :4774-4775
+            self._refuse_option(arg1, "Prefs.supportMacroUndo")
+        elif arg1 == "inverty":                                   # :4776-4777
+            self._refuse_option(arg1, "Calibration.setInvertY")
+        elif arg1 == "scaleconversions":                          # :4778-4780
+            self._refuse_option(arg1, "Prefs.calibrateConversions")
+        elif arg1.startswith("copyhead"):                         # :4781-4782
+            self._refuse_option(arg1, "Prefs.copyColumnHeaders")
+        elif arg1 == "waitforcompletion":                         # :4783-4784
+            self._refuse_option(arg1, "Functions.waitForCompletion")
+        elif arg1 == "interpolatelines":                          # :4785-4786
+            self._refuse_option(arg1, "PlotWindow.interpolate")
+        elif arg1 == "flipfitsimages":                            # :4787-4788
+            self._refuse_option(arg1, "FITS_Reader.flipImages")
+        elif arg1.startswith("monospaced"):                       # :4789-4790
+            self._refuse_option(arg1, "TextWindow.setMonospaced")
+        elif arg1.startswith("fullrange"):                        # :4791-4792
+            self._refuse_option(arg1, "Prefs.fullRange16bitInversions")
+        elif arg1.startswith("opengrayscale"):                    # :4793-4794
+            self._refuse_option(arg1, "Prefs.openGrayscaleJpegsAsRGB")
+        elif arg1.startswith("calibrate"):                        # :4795-4797
+            self._refuse_option(arg1, "Prefs.calibrateConversions")
+        elif arg1.startswith("mousewheel"):                       # :4798-4799
+            self._refuse_option(arg1, "Prefs.mouseWheelStackScrolling")
+        elif arg1.startswith("setijmenubar"):                     # :4800-4801
+            self._refuse_option(arg1, "Prefs.setIJMenuBar")
+        else:                                                     # :4802-4803
+            self.interp.error("Invalid option")
+
+    #: `doDialog`'s members this slice answers (`:4007`, `:4086`, `:4110`, `:4141`, `:4154`,
+    #: `:4157`), in ij1's own order — `macros/MeasureStack.txt:29-39`'s six and no more.
+    DIALOG_MEMBERS = ("create", "addCheckbox", "addChoice", "show", "getCheckbox",
+                      "getChoice")
+
+    #: The other twenty-two, as data, for `STACK_MEMBERS_ABSENT`'s reason: a member ij1 has
+    #: and this port does not must not read as *there is no such thing*.
+    DIALOG_MEMBERS_ABSENT = (
+        "createNonBlocking", "addString", "addDirectory", "addImageChoice", "addFile",
+        "addNumber", "addSlider", "addCheckboxGroup", "addRadioButtonGroup", "addMessage",
+        "addHelp", "setInsets", "addImage", "addToSameRow", "enableYesNoCancel",
+        "setLocation", "getLocation", "getString", "getNumber", "getImageChoice",
+        "getRadioButton", "getYesNoCancel")
+
+    def do_dialog(self) -> str | None:
+        """`doDialog`, `:3998-4181` — `Dialog.<member>`, over one `GenericDialog`.
+
+        **`gd` is one field and not a stack**, so `Dialog.create` twice drops the first
+        dialog; and `:4014-4017`'s guard is what every member below `create` passes
+        through, which is why the error for a forgotten `Dialog.create()` names the call
+        rather than a null.
+
+        **`show` is the only member that can end the macro** (`:4141-4147`): a cancelled
+        dialog runs `finishUp` and throws `MACRO_CANCELED`, the same pair `exit` throws, so
+        a macro behind a dialog stops where the user said stop rather than running on with
+        default answers.
+
+        `:4177-4179`'s `catch (IndexOutOfBoundsException)` turns a `getCheckbox()` past the
+        end of the checkboxes into `"Dialog error"`. Transcribed: this port's
+        `GenericDialog.get_next_boolean` raises `IndexError` in exactly that case.
+        """
+        from pyfiji.ij1.generic_dialog import GenericDialog
+
+        self.interp.get_token()                                   # :3999
+        if self.interp.token != ord('.'):
+            self.interp.error("'.' expected")
+        self.interp.get_token()                                   # :4002
+        if self.interp.token not in (mc.WORD, mc.STRING_FUNCTION, mc.NUMERIC_FUNCTION,
+                                     mc.PREDEFINED_FUNCTION):     # :4003-4004
+            self.interp.error("Function name expected: ")
+        name = self.interp.tokenString                            # :4005
+        try:
+            if name == "create":                                  # :4007-4009
+                self.gd = GenericDialog(self.get_string_arg())
+                return None
+            if name == "createNonBlocking":                       # :4010-4012
+                raise NotTranscribed(
+                    "Dialog.createNonBlocking builds an ij.gui.NonBlockingGenericDialog "
+                    "(Functions.java:4011), a modeless dialog that runs the macro on "
+                    "while it is open; PyFiji has ij.gui.GenericDialog alone")
+            if self.gd is None:                                   # :4014-4016
+                self.interp.error("No dialog created with Dialog.create()")
+                return None
+            if name == "addCheckbox":                             # :4086-4087
+                self.gd.add_checkbox(self.get_first_string(), self.get_last_arg() == 1)
+            elif name == "addChoice":                             # :4110-4121
+                prompt = self.get_first_string()
+                self.interp.get_comma()
+                choices = self.get_string_array()
+                if self.interp.next_token() == ord(','):
+                    self.interp.get_comma()
+                    default_choice = self.get_string()
+                else:
+                    default_choice = choices[0]
+                self.interp.get_right_paren()
+                self.gd.add_choice(prompt, choices, default_choice)
+            elif name == "show":                                  # :4141-4147
+                from pyfiji.ij1.interpreter import MacroCanceled
+
+                self.interp.get_parens()
+                self.gd.show_dialog()
+                # A **property** and not a method here: `generic_dialog.was_canceled`
+                # collapses ij1's same-named field and method onto one name, and the read is
+                # the one that aborts — so `()` would answer a bool and ask nothing.
+                if self.gd.was_canceled:
+                    self.interp.finish_up()
+                    raise MacroCanceled()
+            elif name == "getCheckbox":                           # :4154-4156
+                self.interp.get_parens()
+                return "1" if self.gd.get_next_boolean() else "0"
+            elif name == "getChoice":                             # :4157-4159
+                self.interp.get_parens()
+                return self.gd.get_next_choice()
+            elif name in Functions.DIALOG_MEMBERS_ABSENT:         # :4010-4175
+                raise NotTranscribed(
+                    f"Dialog.{name} is one of the twenty-two members of Functions.doDialog "
+                    f"(Functions.java:4010-4175) this port does not have -- the field "
+                    f"builders, the layout calls and the four other getters. The six in "
+                    f"Functions.DIALOG_MEMBERS are built")
+            else:
+                self.interp.error(f"Unrecognized Dialog function {name}")   # :4176
+        except IndexError:                                        # :4177-4178
+            self.interp.error("Dialog error")
+        return None
+
+    #: `doTable`'s members this slice answers (`:7232`, `:7262`, `:7264`, `:7248`).
+    TABLE_MEMBERS = ("size", "title", "headings", "update")
+
+    #: The other twenty-nine, as data — twenty-seven matched exactly and two by prefix.
+    #: `setColumn` is the one `macros/MeasureStack.txt:21`
+    #: can reach, and it is here rather than above because `ResultsTable.setColumn` is a
+    #: named absence of `ij1/results_table.py` (`results_table.py:146`) — the member is
+    #: refused by the name of the method it wants, not stubbed.
+    TABLE_MEMBERS_ABSENT = (
+        "create", "get", "getColumn", "columnExists", "getString", "set", "setColumn",
+        "reset", "applyMacro", "deleteRows", "deleteColumn", "renameColumn", "save",
+        "open", "allHeadings", "showRowNumbers", "showRowIndexes",
+        "sort", "hideRowNumbers", "rename", "getSelectionStart",
+        "getSelectionEnd", "setSelection", "setLocAndSize", "setLocationAndSize",
+        "showHistogramTable", "list")
+
+    #: The two arms of `doTable` that are `startsWith` and not `equals` (`:7272`, `:7282`),
+    #: so `Table.saveColumnHeaders` and `Table.saveColumnHeader` are the same member and both
+    #: have to refuse by name rather than fall to `Unrecognized function name`. Separate from
+    #: the tuple above because the *test* that grades these declarations against
+    #: `Functions.java` greps for the literal ij1 writes, and ij1 writes the prefix.
+    TABLE_PREFIXES_ABSENT = ("saveColumnHeader", "showArray")
+
+    def do_table(self) -> Variable | None:
+        """`doTable`, `:7222-7296` — `Table.<member>`, over a `ResultsTable` found by title.
+
+        **Four members, and all four are reads of `getResultsTable`** (`:7626-7635`), which
+        is where the title-less form resolves: a `null` title becomes `"Results"` and a
+        `"Results"` with no window is `Analyzer.getResultsTable()`, the process-wide
+        accumulator. So `Table.size` with no argument is the number of measurements taken,
+        which is what `macros/MeasureStack.txt:18` asks it for.
+
+        `getRT`'s front-window arm (`:7637-7660`) is **not** transcribed and the member that
+        would show it is not built: it walks `WindowManager.getFrontWindow()` for a
+        `TextWindow` and asks it for its table, which this port's text windows do not carry
+        (`ij1/text_window.py` is the panel and `ui/text_window.py` the widget, and the
+        `ResultsTable` behind a non-Results table window is held by neither). Every member
+        here passes `None`, so the arm that would answer is the `"Results"` one in every
+        case a built member can produce — stated rather than silently skipped.
+        """
+        self.interp.get_token()                                   # :7223
+        if self.interp.token != ord('.'):
+            self.interp.error("'.' expected")
+        self.interp.get_token()                                   # :7226
+        if self.interp.token not in (mc.WORD, mc.NUMERIC_FUNCTION, mc.PREDEFINED_FUNCTION,
+                                     mc.STRING_FUNCTION):         # :7227-7228
+            self.interp.error("Function name expected: ")
+        name = self.interp.tokenString                            # :7229
+        if name == "size":                                        # :7231-7232
+            return Variable(0, float(self._results_table(self.get_title_arg()).size()),
+                            None)
+        if name == "title":                                       # :7261-7262
+            return Variable(0, 0.0, self._results_table(self.get_title_arg()).get_title())
+        if name == "headings":                                    # :7263-7264
+            return Variable(
+                0, 0.0, self._results_table(self.get_title_arg()).get_column_headings())
+        if name == "update":                                      # :7247-7248
+            return self._update_table()
+        if (name in Functions.TABLE_MEMBERS_ABSENT                # :7233-7294
+                or name.startswith(Functions.TABLE_PREFIXES_ABSENT)):
+            raise NotTranscribed(
+                f"Table.{name} is one of the twenty-nine members of Functions.doTable "
+                f"(Functions.java:7231-7294) this port does not have. setColumn wants "
+                f"ResultsTable.setColumn, which results_table.py's docstring names absent; "
+                f"the rest want the table's editing, sorting and window API. The four in "
+                f"Functions.TABLE_MEMBERS are built")
+        self.interp.error("Unrecognized function name")           # :7296
+        return None
+
+    def _update_table(self) -> None:
+        """`updateTable`, `:7401-7408`.
+
+        `unUpdatedTable` and `resultsPending` are two of the eight fields
+        `Interpreter.finishUp` tears down and are named absent in this module's docstring,
+        so what is left is the `show` — which is the whole observable: `Table.update` is how
+        a macro makes a window catch up with rows it wrote behind the window's back.
+        """
+        rt = self._results_table(self.get_title_arg())            # :7402-7403
+        rt.show(rt.get_title())                                   # :7404
+        return None
+
+    def _results_table(self, title):
+        """`getResultsTable(String)`, `:7626-7635`, with `getRT`'s front-window arm absent —
+        see `do_table`."""
+        from pyfiji.ij1 import analyzer
+
+        rt = None                                                 # :7627, getRT
+        if title is None:                                         # :7628
+            title = "Results"
+        if rt is None and title == "Results":                     # :7629-7630
+            rt = analyzer.get_results_table()
+        if rt is None:                                            # :7631-7632
+            self.interp.error(f'"{title}" table not found')
+        return rt                                                 # :7634
+
+    def get_title_arg(self) -> str | None:
+        """`getTitleArg`, `:7615-7624` — **an argument list that may not be there at all.**
+
+        `Table.size` and `Table.size()` are both legal, which is why the left paren is
+        *peeked* for rather than demanded. `macros/MeasureStack.txt:18` uses the first form
+        and `:22`'s `Table.update` the first as well.
+        """
+        title = None                                              # :7616
+        if self.interp.next_token() == ord('('):                  # :7617-7622
+            self.interp.get_left_paren()
+            if self.interp.next_token() != ord(')'):
+                title = self.get_string()
+            self.interp.get_right_paren()
+        return title                                              # :7623
+
+    def get_string_array(self) -> list[str]:
+        """`getStringArray`, `:605-614` — an array argument read as strings.
+
+        `a1[i].getString()` answers None for a numeric element, and `:610`'s `"" +
+        a1[i].getValue()` then renders the *number* — Java's `Double.toString` and not the
+        language's own four-decimal `toString`, so `newArray(1,2)` gives `["1.0", "2.0"]`
+        and not `["1", "2"]`. `java_math.double_string` is that conversion;
+        `Interpreter.to_string:1623` is the other one, and the two disagree on every
+        integral value.
+        """
+        a1 = self.get_array()                                     # :606
+        out = []
+        for v in a1:                                              # :608-612
+            s = v.get_string()
+            if s is None:
+                s = java_math.double_string(v.get_value())
+            out.append(s)
+        return out
 
     @staticmethod
     def is_string_function(name: str, identifier: int) -> bool:

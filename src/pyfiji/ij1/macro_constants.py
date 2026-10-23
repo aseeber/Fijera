@@ -99,10 +99,19 @@ KEYWORD_IDS = (MACRO, VAR, IF, ELSE, WHILE, DO, FOR, FUNCTION,
 #: refusal spells them. The rest live only in `PREDEFINED_FUNCTIONS` below, which is what
 #: the symbol table is built from. [#586](https://github.com/aseeber/PyFiji/issues/586)
 #: added the five `macros/InvertAllLuts.txt` calls.
+#: [#596](https://github.com/aseeber/PyFiji/issues/596) added the seven
+#: `macros/MeasureStack.txt` calls that live in this band.
+RUN = 300
 REQUIRES = 322
 UPDATE_DISPLAY = 324
+EXIT = 340
+GET_VOXEL_SIZE = 344
 GET_LUT = 348
 SET_LUT = 349
+SAVE_SETTINGS = 362
+RESTORE_SETTINGS = 363
+SET_SLICE = 369
+SET_OPTION = 391
 GET_DIMENSIONS = 394
 
 PREDEFINED_FUNCTIONS = (
@@ -152,6 +161,7 @@ ROUND = 1009
 SIN = 1010
 SQRT = 1011
 TAN = 1012
+NSLICES = 1021
 LENGTH_OF = 1022
 ATAN = 1027
 INDEX_OF = 1030

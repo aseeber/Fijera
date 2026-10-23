@@ -972,7 +972,19 @@ DECLINES = (
 #: (`tests/test_menus.py`'s `TICKETS`); at this band's **median** rather than its mean that is
 #: well under 5 MB, and the mean is now actively misleading, which is what a 13.7-to-one
 #: spread means and is why this entry quotes both.
-TRACKED_BYTES = 51_230_654
+#:
+#: **51,230,654 -> 53,898,203 with [#596](https://github.com/aseeber/PyFiji/issues/596)'s
+#: interrupted work**, +2,667,549 (+5.2%). The crossing commit is a WIP save, not a
+#: landing, and it carries **112,051** of that. The other **2,555,498** came in on main
+#: through fifteen squash merges, which run no local hook, so the drift sat at 4.99% on
+#: `f40283f` with nothing to report it. Per merge, read off `git ls-tree -r -l`:
+#: `76c7145` +42,701, `2ae5b67` +259,964, `df0b3fc` +151,101, `44693f3` +318,915,
+#: `45b7cf7` +457,165, `cee66a9` +436,204, `4cc00d6` +120,446, `b9ecd1d` +129,303,
+#: `27b4edb` +75,275, `b76a467` +178,183, `f800a74` +117,197, `17f2cc4` +160,283,
+#: `fb284a6` +89,311, `daeefcf` +4,516, `f40283f` +3,543. The two largest, `45b7cf7` and
+#: `cee66a9`, are #570's plot profile and #578's macro-language core, 35% of the band
+#: between them. #596's landing re-reads this figure for whatever the finished work adds.
+TRACKED_BYTES = 53_898_203
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
