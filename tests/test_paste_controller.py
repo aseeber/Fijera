@@ -497,14 +497,26 @@ def test_the_static_gained_exactly_one_reader_and_it_is_the_row_the_ruling_named
     definitions, so a `def` is not its own site:
 
       * the field is referenced in two modules — its own, and the one row that blits with it;
-      * the reader is referenced from `image_plus` alone, which is that row's door;
-      * the writer is referenced from one module, and it is this row.
+      * the reader is referenced from `image_plus`, which is that row's door, **and from
+        `ij1/functions.py`**;
+      * the writer is referenced from this row's module and **from `ij1/functions.py`**.
 
-    A fourth module naming any of the three is a real change and fails here.
+    **The pair arrived together and in one statement**, which is the point of asserting both:
+    [#596](https://github.com/aseeber/PyFiji/issues/596)'s `Functions._settings_pairs` is
+    `saveSettings`/`restoreSettings`, `Functions.java:2939` and `:2979`, and a *round trip*
+    names the getter and the setter in the same tuple or neither. So the reader's set and the
+    writer's set grew by the same module on the same landing, and a landing that moved only
+    one of them would be a half-built pair — which is the shape `SETTINGS_ABSENT` declares
+    rather than ships. The ruling quoted above is unchanged by it: the macro language reads
+    this field to put it *back*, which is neither of ij1's two readers and is not a row.
+
+    A further module naming any of the three is a real change and fails here.
     """
     assert _sites_naming("paste_mode") == {"pyfiji/ij1/roi.py", "pyfiji/ij1/image_plus.py"}
-    assert _sites_naming("get_current_paste_mode") == {"pyfiji/ij1/image_plus.py"}
-    assert _sites_naming("set_paste_mode") == {"pyfiji/ij1/paste_controller.py"}
+    assert _sites_naming("get_current_paste_mode") == {"pyfiji/ij1/image_plus.py",
+                                                       "pyfiji/ij1/functions.py"}
+    assert _sites_naming("set_paste_mode") == {"pyfiji/ij1/paste_controller.py",
+                                               "pyfiji/ij1/functions.py"}
 
 
 def _sites_naming(name):

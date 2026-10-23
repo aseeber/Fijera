@@ -622,7 +622,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # the work behind its labels, but **how much of a row is below the statement the name
     # points at**. `an unmeasured Java2D advance` was an accurate, correctly-sized name for
     # one row of a data table, and `AboutBox.run` had three more statements under it.
-    assert len(live) == 38, (
+    #
+    # **38 -> 37 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, one label out
+    # of five and the name **kept**: `Image ▸ Stacks ▸ Measure Stack...` leaves
+    # `ij.macro.Interpreter` with four labels still on it. And it is the first entry in this
+    # ledger whose cost fell **because of a landing on the same name**: #586 built ten
+    # built-ins' worth of `Functions` for a different row, and `run`, `exit`, `saveSettings`
+    # and `restoreSettings` are on more than one of the four remaining bills, so two of the
+    # survivors re-read 14 -> 12 and 15 -> 12 **with nothing about them touched**. A
+    # denominator of labels cannot show that and neither can this numerator: the queue fell
+    # by one, and the two labels it did not free got cheaper on the same commit.
+    assert len(live) == 37, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -638,7 +648,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 40 after #587's one-and-one, which took the kept name's last label, "
         "and 39 after #588's one of twelve with the name kept, "
         "and 38 after #589's one-and-one -- the first entry this queue has lost to an "
-        "instrument being run rather than to code being written")
+        "instrument being run rather than to code being written, "
+        "and 37 after #596's one of five with the name kept, the first landing to leave "
+        "two surviving labels on its own name measurably cheaper than it found them")
     assert len(cs.MECHANISM_NAMES) == 21, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "

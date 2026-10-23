@@ -638,9 +638,15 @@ def test_measure_stack_reproduces_its_committed_cell_on_both_specimens(which, tm
     `Analyzer.displayResults:851-858` deletes every table row past the text panel's line
     count, so a windowless PyFiji answers `rtn=1` for seventeen measurements — ij1's own
     behaviour under `ij==null`, and `analyzer.display_results`' docstring has said so since
-    #508. A cell with more than one row in it therefore cannot be reproduced without
-    `text_window.show_listener` installed, and this is the first row in the tree that needs
-    that. With the window open the first measurement also reaches
+    #508.
+
+    **It is not that no multi-row `rt=` cell had been asserted before**: `Summarize`'s is
+    `rtn=6` (`tests/test_analyzer.py`) and `Image to Results`' is `rtn=16`
+    (`tests/test_simple_commands.py`), and neither needs a window. `display_results` has one
+    caller in this port — `Analyzer.run:111-114`, once per click — and neither of those rows
+    goes through it, so the repair never fires for them. A cell whose rows arrive **one
+    measurement at a time** is the one that cannot be reproduced without
+    `text_window.show_listener` installed, and this is the first of those in the tree. With the window open the first measurement also reaches
     `ResultsTable.update(int,ImagePlus,Roi)`, which #596 built for exactly this path.
 
     **The seeded `X`/`Y` table is not appended to — it is emptied twice over**, and the two
@@ -739,12 +745,12 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
     `OPTIONS_ABSENT` appears in `Functions.java`'s chain, and the built arms do not appear
     in `OPTIONS_ABSENT`.
 
-    An image and a saved measurement word are needed because four of the built arms write
-    the accumulator's and two reach `getImage()`.
+    An image and four saved fields are needed because ten of the built arms write
+    process-wide state and two reach `getImage()`.
     """
     import numpy as np
 
-    from pyfiji.ij1 import analyzer, image_plus
+    from pyfiji.ij1 import analyzer, calibration, image_plus, prefs
     from pyfiji.ij1.functions import Functions
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -776,15 +782,24 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
         "s.tif", np.zeros((1, 2, 1, 4, 4), np.uint8), image_plus.GRAY8)
     WindowManager.reset()
     WindowManager.set_current_image(imp)
-    # **Restored in a `finally`, because four of the built arms write the process-wide
-    # measurement word**: a first draft left `LIMIT` set and took down the hyperstack test
-    # two functions below, which is `ij1/analyzer.py`'s own warning about this accumulator
-    # arriving through a new door.
-    saved = analyzer.get_measurements()
+    # **Restored in a `finally`, because ten of the built arms write process-wide state and
+    # it is not all one accumulator.** A first draft restored the measurement word alone,
+    # left `LIMIT` set and took down the hyperstack test two functions below — which is
+    # `ij1/analyzer.py`'s own warning about this accumulator arriving through a new door.
+    # A second draft restored the word and nothing else, and took down **thirteen tests in
+    # five files two hundred test-ids away**: `disableundo`, `blackbackground` and `loop`
+    # are a module `bool`, a `Prefs` key and a `Calibration` static respectively, and
+    # nothing about the names in ij1's chain says which of the four kinds an arm writes.
+    # So the save is per *field* and it is the whole set this loop can reach.
+    saved = (analyzer.get_measurements(), prefs.disable_undo, prefs.black_background(),
+             calibration.loop_back_and_forth())
     try:
         _drive_every_set_option_arm(Functions, arm_for)
     finally:
-        analyzer.set_measurements(saved)
+        analyzer.set_measurements(saved[0])
+        prefs.disable_undo = saved[1]
+        prefs.set_black_background(saved[2])
+        calibration.set_loop_back_and_forth(saved[3])
         WindowManager.reset()
 
 

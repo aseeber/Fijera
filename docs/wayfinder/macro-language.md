@@ -528,7 +528,7 @@ Modules changed: `ij1/functions.py`, `ij1/macro_constants.py`, `ij1/interpreter.
 `src/pyfiji/ij1/macros/MeasureStack.txt`. No new reference: this row is graded against a cell
 a running Fiji recorded before any of this existed.
 
-## 22. Two arms of this port had never run and both were documented as built
+## 22. Three arms of this port had never run and all three were documented as built
 
 `Interpreter.undefined:2026-2041` is how a one-word macro naming a menu command works —
 `Close_All` as a whole program. The transcription called `executer.is_registered` and
@@ -536,22 +536,30 @@ a running Fiji recorded before any of this existed.
 `executer.run`, whose own docstring says so in its first line. So every macro of that shape
 raised `AttributeError` out of the language rather than running the command.
 
-`Analyzer.saveResults`' `STACK_POSITION` block (`Analyzer.java:659-690`) called
-`imp.is_composite()`, which is not a method of this port's `ImagePlus`: ADR 0007 makes
-composite a flag and `imp.composite` is the field.
+`Analyzer.saveResults`' `STACK_POSITION` block (`Analyzer.java:659-690`) called two more.
+`:661-662` called `imp.is_composite()`, which is not a method of this port's `ImagePlus`: ADR
+0007 makes composite a flag and `imp.composite` is the field. `:663` called
+`imp.convert_index_to_position`, where this port named the inverse pair `get_stack_index` and
+`position_from_index`.
 
-**Neither is findable by any instrument in the tree, for two different reasons.** The first
+**None is findable by any instrument in the tree, and for three different reasons.** The first
 arm ends in a *statement* and not a `raise`, so `claim_audit`'s whole-body walk never looks at
 it and `port_barrier` reads the function as built. The second sits behind a measurement bit
 that had no door until `setOption("Stack position", true)` existed — no row of the 1,069 turns
-that bit on, and the macro language is the only thing in ij1 that can.
+that bit on, and the macro language is the only thing in ij1 that can. **The third survived
+even once that door was open**, because `Executer.run` catches `Throwable` as ij1's does: the
+`AttributeError` one line below the one just fixed produced a measurement with its `Ch` and
+`Frame` columns silently missing rather than a traceback, and only a test asserting those
+columns could say so.
 
-So: **what finds a dead arm is a row that needs it.** Both were written by tickets that read
-the Java correctly and spelled a Python name that was never called. A transcription whose
+So: **what finds a dead arm is a row that needs it.** All three were written by tickets that
+read the Java correctly and spelled a Python name that was never called. A transcription whose
 correctness is checked by reading is checked once; a transcription under a row is checked on
-every run.
+every run. A fourth of the same shape was in this slice's own first draft —
+`imp.set_open_as_hyperstack` in `setOption` — and what caught it was the same thing: a test
+that drives all forty-one arms of that chain (§24).
 
-## 23. A committed `rt=` cell with more than one row needs a Results window
+## 23. A committed `rt=` cell written one measurement at a time needs a Results window
 
 `Analyzer.displayResults:851-858` compares `rt.size()` with the Results panel's line count and
 deletes every row past it — ij1 repairing a table the particle analyzer wrote behind the
@@ -559,9 +567,14 @@ window's back. With no panel the count is 0, so `counter > lineCount + 1` is `2 
 second measurement and a windowless PyFiji answers `rtn=1` for seventeen of them.
 
 `ij1/analyzer.py` has said so since #508 and called it *ij1's behaviour and not a shortfall*,
-which is right and was never testable: every `rt=` cell asserted until now had **one** row in
-it. This one has seventeen, so it is the first row in the tree whose test has to install
-`text_window.show_listener` and take the `app` fixture.
+which is right and was never testable. **The reason is not that the asserted cells were
+one-row ones** — a draft of this section said that and the tree refutes it: `Summarize`'s is
+`rtn=6` and `Image to Results`' is `rtn=16`, both asserted and neither needing a window. It is
+that `display_results` has exactly one caller here, `Analyzer.run:111-114` — one call per
+*click* — and `summarize` and `ResultsTable`'s own loaders are not it. So what the repair bites
+is a table whose rows arrive **one measurement at a time**, and the first asserted cell written
+by more than one call of `display_results` is this one's seventeen. Hence the first test in the
+tree that has to install `text_window.show_listener` and take the `app` fixture.
 
 With the window open the first measurement also reaches
 `ResultsTable.update(int,ImagePlus,Roi)`, which `analyzer.NOT_TRANSCRIBED["update"]` had named

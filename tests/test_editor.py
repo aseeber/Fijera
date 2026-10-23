@@ -957,7 +957,15 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # above predicted minus the one that paid. The margin goes 12/8 to 13/5, back outside a
     # factor of two for the first time since #554 — and this time the leader rose and the
     # runner-up fell on the same commit, which the two entries above each did alone.
-    assert ranked["ij.macro.Interpreter"] == 5
+    # **5 -> 4 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, the third
+    # consecutive landing to take labels off this entry and the first to take exactly one:
+    # `Image ▸ Stacks ▸ Measure Stack...` runs on ten built-ins. The four that remain are
+    # two jar-macro rows, the two `Process ▸ Batch` rows and nothing else — and they are
+    # **two mechanisms, not one**, which is the #578 paragraph above finally reaching a
+    # size where the count could say it and still cannot: `Search...` and `Display LUTs`
+    # want twelve built-ins each out of a class that exists, and the batch pair wants
+    # `Interpreter.runBatchMacro`, a method of the language itself.
+    assert ranked["ij.macro.Interpreter"] == 4
 
 
 def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
@@ -1345,7 +1353,17 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # and the fourth failure mode: a name that is accurate, correctly sized, and still not
     # the whole bill, because what it omits is *below* the statement it names rather than
     # inside it. See `tests/test_command_registry.py`'s note on the same number.
-    assert len(live) == 38
+    #
+    # **38 -> 37 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, one label and
+    # the name **kept**, and a **fifth** failure mode of a queue entry, which is the one the
+    # #586 paragraph above set up without being able to name: a bill that changes while
+    # nobody is looking at it. `Search.txt`'s re-reads 14 -> 12 and `ShowAllLuts.txt`'s
+    # 15 -> 12 on this commit, because `run`, `exit`, `saveSettings` and `restoreSettings`
+    # are on more than one of the four lists and a different row paid them. So the queue
+    # cannot show size (the third mode), cannot distinguish same-bill from different-bill
+    # labels (the fourth), and cannot see a bill *fall* at all — the only thing in the tree
+    # that can is `tests/test_macro_language.py` re-tokenizing the jar on every run.
+    assert len(live) == 37
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1973,7 +1991,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # landing gives a fifth number, and this one adds the distinction the other four did not
     # need: a `raise` can be a module's **door** or its **tail**, this pin counts both, and
     # only the door moves the whole-body one.
-    assert port_barrier.REFUSING_DEFS == 316
+    #
+    # **316 -> 319 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, +3 over an
+    # arrival of four and a departure of one, and it is #586's reading one slice further
+    # along: a landing that **built ten built-ins** raises this pin, because every built-in
+    # brings the members it does not have with it. The three arriving sites are
+    # `Functions._refuse_option` (the twenty-seven declined `setOption` arms behind one
+    # helper), `Functions.do_dialog`'s two and `do_table`'s one; the departing one is
+    # `analyzer._save_stack_position`'s `_refuse("update")`, paid by building
+    # `ResultsTable.update`. `WHOLE_BODY_REFUSALS` moves 81 -> 82 because only
+    # `_refuse_option` is a door and the other three are branches, which is the
+    # door/tail distinction above read in the arriving direction for the first time.
+    assert port_barrier.REFUSING_DEFS == 319
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2152,7 +2181,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `NotTranscribed` on the line above its own, which is this port's standard shape for a
     # refusal in a module that does not import `shortfall` at the head. One in, one out, and
     # the two pins read `0` and `-1`.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 81
+    #
+    # **81 -> 82 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, and it is the
+    # pair's fifth case: `REFUSING_DEFS` rises by **three** and this one by **one**, so they
+    # agree on direction and disagree by a factor of three. Four `raise` sites arrive and
+    # one leaves, and only the arriving `Functions._refuse_option` is a whole-body door --
+    # `do_dialog`'s two and `do_table`'s one are branches inside a built member chain, and
+    # the departing `analyzer._save_stack_position` raise was a branch too. So the #586
+    # entry above (*a door is paid and a library's worth of branches arrives*) is answered
+    # by its mirror: a **door arrives** and so do three branches, and what separates the two
+    # pins is still the same question of whether a `def`'s whole body is the refusal.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 82
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2437,7 +2476,19 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # runs, and **no input to this row can reach the guard at all**. The sweep cannot tell a
     # branch kept deliberately dead from one a click can enter, which is exactly what
     # *an upper bound* means.
-    assert silent_arms.ROW_EXPOSURE == 201
+    #
+    # **201 -> 202 with [#596](https://github.com/aseeber/PyFiji/issues/596)**, a SIXTH
+    # consecutive landing where the arriving row is the row the landing made run, and the
+    # corpus 549 -> 553 over a file count **flat at 175**. The corpus delta is **one file
+    # wide**, which is new after five landings that each spread theirs over two or three:
+    # the whole of it is `ij1/functions.py` going 6 -> 10, because a slice of a built-in
+    # library is prose about one class. And the four arrivals are all *declarations beside
+    # built code* — `Dialog`'s and `Table`'s unbuilt members, seventeen of `saveSettings`'
+    # statics and twenty-seven of `setOption`'s arms — so this denominator rose because the
+    # landing built more of a class, not less: **the more of an 8,471-line class you
+    # transcribe, the more of it you can name as still missing**, and nothing in the count
+    # separates that from prose going stale.
+    assert silent_arms.ROW_EXPOSURE == 202
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

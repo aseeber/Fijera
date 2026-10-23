@@ -986,7 +986,15 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # moved on three shared labels and a transfer was indistinguishable from a payment --
     # this is the plain case the pair was written for: one label paid, on the leader, with
     # nothing transferred and the runner-up untouched.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 5)
+    # **(12, 5) -> (12, 4) with [#596](https://github.com/aseeber/PyFiji/issues/596)**, the
+    # mirror of the entry above and the first time the *runner-up* alone has moved: one
+    # label paid on `ij.macro.Interpreter` (`Measure Stack...`), nothing transferred, the
+    # leader untouched, and the margin out to eight. So the pair has now seen all three of
+    # its possible one-sided motions — leader down, runner-up up, runner-up down — and the
+    # only one left is the one that would overturn the claim. Worth saying while the gap is
+    # widening: what retires this assertion is not a landing on this entry at all but
+    # twelve on the other one.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (12, 4)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():
