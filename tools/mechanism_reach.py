@@ -420,9 +420,12 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: exactly the shape #331's paragraph above describes.
 #:
 #: **`ij.gui.HistogramWindow` joined `NARROW` on the same commit**, derived rather than
-#: chosen: `new HistogramWindow(` has three callers in the tree and `guarded` rules out all
-#: but one of the 422, so the pin fired in the direction it exists to fire in. That is the
-#: first time a member has arrived as a finding on the commit that created the mechanism.
+#: chosen: ~~`new HistogramWindow(` has three callers in the tree~~ (**two**, measured at
+#: [#598](https://github.com/aseeber/PyFiji/issues/598) — `HistogramPlot.java:371` and
+#: `Distribution.java:117`) and `guarded` rules out all but one of the 422, so the pin
+#: fired in the direction it exists to fire in. That is the first time a member has arrived
+#: as a finding on the commit that created the mechanism. **It left at #598 by being paid**,
+#: the first member of that tuple to go that way.
 #:
 #: **Re-derived by [#356](https://github.com/aseeber/PyFiji/issues/356), and this delta has
 #: only the first of those two causes.** Six rows are new — one mechanism,
@@ -1046,7 +1049,26 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: opening. The reading that was supposed to tighten as the port grows loosened on a landing
 #: that grew it, which is the sharpest available statement of why this column is not the
 #: answer and `partial` is.
-DIGEST = "242b4f3fa7667a7941099cbb1ffb1f42f97487d19fc186098ae7b11738102167"
+#:
+#: **[#598](https://github.com/aseeber/PyFiji/issues/598) is `0 6` a FIFTH time — 21
+#: mechanisms to 20, `ij.gui.HistogramWindow` out, and no surviving row rewritten.** Same
+#: number, a fifth distinct cause, and this one is the cause the shape was *named* for: a
+#: mechanism over one remaining label leaves six rows and disturbs nothing. The four before
+#: it each had something unusual about why the entry went (#570's rename, #580's four at
+#: once, #581's never-transcribed class, #589's data-file row); this is the ordinary case
+#: arriving last, which is what makes `0 6` a property of the asset rather than a run.
+#:
+#: Its last six readings, for the record this file keeps of what a paid entry looked like:
+#: `name` 3/419, `class` 422/0, `method` 2/420, `guarded` 2/420, `partial` 2/420 and
+#: `sealed` 2/420 of 422. **Five of the six readings agreed on 2 and the mechanism had two
+#: labels**, which is as close to a correct boundary as anything in this table has come —
+#: and the one that disagreed is `name`, at 3, which is the word rather than the call:
+#: `grep -rln HistogramWindow ij/` answers **nine files** in the pinned tree and
+#: `grep -rn "new HistogramWindow" ij/` answers **two lines**, so seven of the nine mention
+#: the class without constructing one. So the entry retires having spent its
+#: whole life demonstrating the inequality #193's third ground truth states: a correct
+#: boundary flattens these readings, and here four of them were already flat.
+DIGEST = "d6c5bd90e58246509eb8bdf2fc77a2954fed5b63fbf20ef9c1cc8183d1fda0bc"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2097,9 +2119,28 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # `command_survey.MECHANISM_NAMES` says why the narrower thing was not named: everything
     # `Distribution` computes below `:107` is one of this constructor's three arguments, so
     # there is no method on the path that is absent by itself.
-    "ij.gui.HistogramWindow": frozenset({
-        ("ij.gui.HistogramWindow", "<init>"),                 # Distribution.java:117
-    }),
+    #
+    # ~~`ij.gui.HistogramWindow`~~ LEFT WITH
+    # [#598](https://github.com/aseeber/PyFiji/issues/598), WHICH BUILT THE CONSTRUCTOR ITS
+    # SITE NAMED. Its site was
+    #
+    #     ("ij.gui.HistogramWindow", "<init>"),                 # Distribution.java:117
+    #
+    # and the four paragraphs above are its own. **The `<init>` seed is the thing to keep**,
+    # because it was right for a reason that only became visible when the entry was paid:
+    # a `<init>` node collapses *seven* constructors into one, and the two with callers are
+    # the two this mechanism's two labels took — `Analyze > Histogram` left at #569 through
+    # `:57-72` and `Analyze > Distribution...` leaves here through `:103-107`. A seed on a
+    # named method would have been one of those two and would have gone stale when the other
+    # row paid; the class-level seed stayed correct across twenty-nine tickets and two
+    # different doors.
+    #
+    # **And it is the entry whose remainder the walk could not have priced.** The sentence
+    # the second door carried said the drawing behind it *"differs in three statements"*;
+    # #598 measured seven sites across five methods, three of which move pixels. A call
+    # graph answers *can this row reach that site* and nothing about how wide the site is —
+    # #570's reading, and this is the first retirement where the width was not merely
+    # unstated but wrong.
     # `Plugins > Utilities`' three capture rows, [#380](https://github.com/aseeber/PyFiji/issues/380).
     # **The third site set in this table whose mechanism is not an ij1 class**, after the growth
     # pass and `java.awt.print.PrinterJob`, and it is resolved the way `PrinterJob` is: the sites
@@ -2273,11 +2314,21 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # [#301](https://github.com/aseeber/PyFiji/issues/301)'s, and the sixth. **The first
           # member here that arrived as a finding on the commit that created the mechanism**,
           # which is what the paragraph two entries up said the pin was for: `ij.gui.Histogram
-          # Window`'s site is its own constructor, `new HistogramWindow(` has three callers in
+          # Window`'s site is its own constructor, ~~`new HistogramWindow(` has three callers in
           # the whole tree — `Distribution.java:117`, `Histogram.java` and
-          # `ContrastAdjuster.java` — and `guarded` rules out all but one of the 422, so the
+          # `ContrastAdjuster.java`~~ — and `guarded` rules out all but one of the 422, so the
           # calibration derived it into this set on the run that first declared it and the
           # pin fired in the direction it exists to fire in.
+          #
+          # **The struck clause was wrong in both halves and
+          # [#598](https://github.com/aseeber/PyFiji/issues/598) measured it**:
+          # `grep -rn "new HistogramWindow" ij/` over the pinned tree answers **two** lines,
+          # `HistogramPlot.java:371` and `Distribution.java:117`. `Histogram.java` names the
+          # class only to read `HistogramWindow.nBins`, and `ContrastAdjuster.java` does not
+          # name it at all — `grep -rln HistogramWindow ij/` lists nine files and that is not
+          # one of them. The *conclusion* the clause supported is unaffected, because two
+          # callers is narrower than three; what it cost is a sentence repeated into
+          # `ij1/histogram_window.py`'s docstring, where it stood until the row was built.
           #
           # It is the third member whose narrowness is a grep rather than a reading, after
           # `Graphics2D`'s one call site and `Menus.uninstallPlugin`'s — and unlike either, the
@@ -2286,7 +2337,19 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # `NARROW_REACH`'s own distinction: `Analyze ▸ Histogram` is a second row on the same
           # name and not yet transcribed, so the graph pins the mechanism to one row today and
           # this membership is the kind that should be expected to lapse.
-          "ij.gui.HistogramWindow",
+          #
+          # **It lapsed by being paid, which is not how that sentence expected it to go.**
+          # ~~`"ij.gui.HistogramWindow"`~~ left this set with
+          # [#598](https://github.com/aseeber/PyFiji/issues/598), together with its
+          # `MECHANISM_NAMES` entry and its site. The prediction above — *the graph pins the
+          # mechanism to one row today and this membership should be expected to lapse* —
+          # was about `Analyze > Histogram` arriving as a second row on the same name, and
+          # that did happen at [#369](https://github.com/aseeber/PyFiji/issues/369); the
+          # membership survived it, because `guarded` still ruled out all but one of the 422
+          # on the **arm** this set is about. So the prediction was right about the cause and
+          # wrong about the consequence, and the distinction it was drawing — `NARROW_REACH`
+          # bounds arms and not rows — is what kept the member in place through the event it
+          # named.
           "java.awt.print.PrinterJob",
           # [#380](https://github.com/aseeber/PyFiji/issues/380)'s, and the seventh. **The
           # second member that arrived as a finding on the commit that created the mechanism**,

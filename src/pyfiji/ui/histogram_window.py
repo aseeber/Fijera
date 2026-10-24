@@ -16,8 +16,9 @@ this puts one panel.
 
 FOUR OF THE FIVE BUTTONS ARE BUILT AND NOT WIRED, AND THAT IS THE ROW'S SHAPE
 =============================================================================
-A click on `Analyze ▸ Histogram` draws the plot and shows the window; of the five controls
-under it, `List` runs and the other four are four separate absences, each named in
+A click on `Analyze ▸ Histogram` or on `Analyze ▸ Distribution...` draws the picture and
+shows the window; of the five controls under it, `List` runs and the other four are four
+separate absences, each named in
 `ij1/histogram_window.NOT_TRANSCRIBED`. They are **built** rather than omitted because
 `setup:196` and `:208-217` decide the row's width from the source image and the stack
 flag, so a window with the buttons left out is a different size and a different picture —
@@ -44,18 +45,27 @@ BLANK_LABEL = " "
 
 
 class HistogramWindow(ImageWindow):
-    """HistogramWindow, HistogramWindow.java:57-71 and `setup:193-227`.
+    """HistogramWindow, `setup:193-227` and the frame under it.
 
-    `plot` is the `ij1.histogram_plot.HistogramPlot`, which **is** the `ImagePlus` the base
-    class shows — ij1's `super(plot)` passes the same object for the same reason.
+    **The constructor takes the finished `ij1` window**, which is
+    [#598](https://github.com/aseeber/PyFiji/issues/598)'s change and is forced by that
+    class having two doors with callers: `Analyze ▸ Histogram` reaches `:57-72` with a
+    `HistogramPlot` and `Analyze ▸ Distribution...` reaches `:103-107` with a title, an
+    image and an `ImageStatistics`. Only one of the two can be spelled as *"the plot"*, and
+    the thing they have in common is the object the constructor produced. So `ij1/` runs
+    the constructor — which is where the drawing is — and this wraps it.
+
+    `window.imp` is the `ImagePlus` the base class shows: the plot itself on one path and
+    the white canvas `NewImage.createRGBImage` made on the other, which is ij1's
+    `super(…)` argument either way.
     """
 
-    def __init__(self, app, plot, src_imp):
-        super().__init__(app, plot)                           # :58, super(plot)
-        #: The ij1-layer window: the copied fields and `getResultsTable`. Held rather than
-        #: mixed in, so the arithmetic stays importable without Qt.
-        self.window = histogram_window.HistogramWindow(plot, src_imp)             # :59-69
-        self._add_buttons()                                   # :70, setup(srcImp)
+    def __init__(self, app, window):
+        #: The ij1-layer window: the fields, the drawing and `getResultsTable`. Held
+        #: rather than mixed in, so the arithmetic stays importable without Qt.
+        self.window = window                                  # :58-72 / :103-107, run
+        super().__init__(app, window.imp)                     # super(imp)
+        self._add_buttons()                                   # :71 / :160, setup(srcImp)
         self._place()                                         # :222, pack()
         self.refresh()
 
@@ -94,7 +104,7 @@ class HistogramWindow(ImageWindow):
         self.set_slider_height(panel.height() + iw.VGAP)
 
     def _pressed(self, label):
-        """`actionPerformed`, `:436-466` — five buttons, five named absences.
+        """`actionPerformed`, `:566-582` — five buttons, four named absences.
 
         The raise is the ij1-layer class's, so the sentence a user sees is the one
         `tools/silent_arms.py` and `claim_audit` read out of `ij1/`.

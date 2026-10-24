@@ -179,8 +179,11 @@ Java lines), a Qt window subclass, `IJ.d2s(n, dp, sigDigits)`,
 high**, which is worth recording beside the one #571 found was *low*: the landing is about
 1,500 new lines, because only **one** of `HistogramWindow`'s seven constructors is on the
 row's path — `HistogramPlot.show:371` hands over a plot that has already drawn itself, so
-the window copies eleven fields and draws nothing. The 250 lines of its own duplicate of
-the drawing are what `Analyze ▸ Distribution...` still waits on. A cost taken off a class's
+the window copies eleven fields and draws nothing. The ~~250 lines~~ of its own duplicate of
+the drawing are what `Analyze ▸ Distribution...` ~~still waits on~~ — built at
+[#598](https://github.com/aseeber/PyFiji/issues/598), where the duplicate turned out to be
+`:252-500` rather than `:252-434` and to fork from the original in **seven** sites rather
+than three (`histogram-rows.md` §11). A cost taken off a class's
 **line count** was wrong in the same way `#571` found a cost taken off a refusal's
 **statement number** was: neither says which of the class's doors the row opens.
 
@@ -270,8 +273,11 @@ escrow and it hid a defect in the thing that would eventually read it.
 ## 8. Declared and not paid
 
 - **`Show LUT`** — a different rasteriser and a different antialiasing mode; §6.
-- **`Histogram`, `Distribution...`** — `ij.gui.HistogramWindow`, a different queue entry;
-  the cost is in §6.
+- ~~**`Histogram`, `Distribution...`** — `ij.gui.HistogramWindow`, a different queue entry;
+  the cost is in §6.~~ **Both run** ([#569](https://github.com/aseeber/PyFiji/issues/569),
+  [#598](https://github.com/aseeber/PyFiji/issues/598)), and the atlas covered them: eleven
+  captions at SansSerif PLAIN 12 on the second row, drawn out of `glyph_pixels.txt` and
+  graded by `command-effects.tsv:350`'s whole-canvas digest. The queue entry is retired.
 - **Sizes outside 9, 12, 14, 15 and 18**, and **styles outside PLAIN and BOLD**, and **families
   outside SansSerif**, and **ink colours outside black and white**. Each answers `None` and
   raises by name; `tools/glyph_pixels_reference.js` is what would widen any of them.

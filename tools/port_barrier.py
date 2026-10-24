@@ -3317,8 +3317,40 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: first — `record`'s `makeArrow`, `create_macro`'s Java mode, `run_code`'s three script
 #: suffixes — which is #581's distinction a third time and the first landing to have both
 #: halves of it on one commit.
+#: ONE METHOD FLIPPED `refuses` -> `built` AND IT DID IT BY LOSING WORK
+#: ---------------------------------------------------------------------
+#: [#598](https://github.com/aseeber/PyFiji/issues/598): **877/1118/1 -> 881/1132/1 over
+#: 1996 -> 2014 methods. Eighteen arrived, none left, and ONE FLIPPED — `refuses` to
+#: `built`, which is the direction #597's four went the other way.**
+#:
+#: It is `HistogramWindow.__init__`, and nothing was built inside it. ij1's seven
+#: constructors all open with `super(<an ImagePlus>)`, so this landing made `__init__` that
+#: one statement and moved the two with callers into `of_plot` and `of_stats`. The calls
+#: that gave `__init__` an edge into a refusal — `button_labels` and `_is_rgb`, which
+#: reaches `ij1/histogram.py` — went with them. **So a method became a barrier by having
+#: work taken out of it**, which is this column's own reading (*reachability, and a method
+#: that calls into the rest of the port inherits the rest of the port's debts*) arriving
+#: from the only remaining direction: #596 watched one method put every refusal in the tree
+#: behind the macro language, #597 watched four lose their barrier status to a class that
+#: arrived, and this watches one gain it to a refactor that moved three lines.
+#:
+#: Of the eighteen arrivals, **three are `built`** — `live_mode` (a constant `False`,
+#: because the `Live` button's foreground is never red), `get_image_plus` (`return imp`)
+#: and `_d2s` — and fifteen `refuses`, every one of them through the same two doors:
+#: `image_processor.draw_string` and the four `NOT_TRANSCRIBED` sentences this module keeps.
+#: The drawing methods are *complete transcriptions* and they all read `refuses`, which is
+#: the census's standing caveat at its plainest: `drawPlot` has no absence in it at all.
+#:
+#: `MODULES` FLAT at 298 — the landing added no file, which is the first time in six that a
+#: row has run without one. `REFUSING_DEFS` 322 -> 324 with `WHOLE_BODY_REFUSALS` FLAT at
+#: 82: three `raise` sites arrived and one left, and **none of the four is a whole-body
+#: door**. The three arriving are arms of methods that run other statements first — the
+#: `getLutUpdateMode` test in `show_histogram_bins`, the `imp==null` arm of
+#: `draw_histogram` and the composite arm of `draw_aligned_color_bar` — and the one leaving
+#: is `distribution.run_table`'s, which ran thirty-eight statements above itself. That is
+#: #581's distinction with all four of its instances on one side for the first time.
 MODULES = 298               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 322         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 324         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

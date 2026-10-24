@@ -6,7 +6,9 @@ invariant tier are `Analyze Particles...`, `Calibrate...`, `Distribution...` and
 inside `ij.gui.GenericDialog`, and no two stop on the same call.**
 (~~*All four refuse*~~ — true from #301 to
 [#553](https://github.com/aseeber/PyFiji/issues/553), which built `GenericDialog.addPanel`
-and made `Set Scale...` run. §0a is the table read back.) No Fiji was launched, no
+and made `Set Scale...` run. **All four run** as of
+[#598](https://github.com/aseeber/PyFiji/issues/598), and the fourth is the one that did
+not stop inside `GenericDialog` at all. §0a is the table read back.) No Fiji was launched, no
 `jjs` was run and no reference was taken: every figure below comes off
 `docs/wayfinder/command-effects.tsv`, `docs/wayfinder/ij-prefs-fixture.txt` and the pinned
 1.54p tree under `build/ij1src/`.
@@ -50,11 +52,13 @@ from two to three (`addCheckboxGroup`) and one to two (`addPanel`).
 | `Analyze Particles...` | `GenericDialog.addCheckboxGroup` | built (#378); the row **runs** as of [#564](https://github.com/aseeber/PyFiji/issues/564) — `particle-rows.md` |
 | `Calibrate...` | ~~`GenericDialog.addTextAreas`~~ | **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562); what is left is `ImagePlus.setGlobalCalibration` on a *ticked* Global checkbox, which ADR 0007 §7 owns and no macro reaches — `text-area-rows.md` §3 |
 | `Set Scale...` | `GenericDialog.addPanel` | built ([#553](https://github.com/aseeber/PyFiji/issues/553)); the row **runs** |
-| `Distribution...` | `ij.gui.HistogramWindow` | unchanged |
+| `Distribution...` | ~~`ij.gui.HistogramWindow`~~ | **runs** as of [#598](https://github.com/aseeber/PyFiji/issues/598); the name is retired and the ticket paid for the half nobody had diffed — `histogram-rows.md` §11 |
 
-~~**Four rows, four widgets, two widgets paid, one row running.**~~ **Four rows, two widgets
+~~**Four rows, four widgets, two widgets paid, one row running.**~~ ~~**Four rows, two widgets
 paid and three rows running**, after [#562](https://github.com/aseeber/PyFiji/issues/562)
-and [#564](https://github.com/aseeber/PyFiji/issues/564). The ratio is the table above read
+and [#564](https://github.com/aseeber/PyFiji/issues/564).~~ **Four rows, four mechanisms
+paid, four rows running**, after [#598](https://github.com/aseeber/PyFiji/issues/598) — and
+it took four tickets over 297 to take them one at a time. The ratio is the table above read
 back after 263 tickets, and it is worth more than any one of the four landings: a mechanism
 is paid when somebody builds it, and a *row* comes back only when nothing else was standing
 behind the name. `Analyze Particles...` had an analysis behind it and `Set Scale...` had
@@ -206,14 +210,33 @@ back what they read, and this one's is full because it read somewhere else.
 front — which is the harness's per-row reset's problem and not this class's, but it is what a
 103 ms cell costs the rows around it.
 
-### 3a. Everything above `:117` is transcribed and runs
+### 3a. ~~Everything above `:117` is transcribed and runs~~ — the whole row runs
+
+**[#598](https://github.com/aseeber/PyFiji/issues/598) built `ij.gui.HistogramWindow`'s
+second constructor and the drawing behind it, and this row produces `b274536f` on both
+specimens.** `tests/test_distribution.py` is the grading and
+`docs/wayfinder/histogram-rows.md` §11 is the finding.
 
 `stats` (`:145-189`), Scott's-rule binning (`:100-106`), the column lookup and
-`image_statistics.stack_statistics` are all here and all graded. So this row is **one
-constructor short of its cell** rather than one dialog short of starting, which is the
-opposite end of this menu from `Analyze Particles...`. `ij.gui.HistogramWindow` is named for
-the class because everything below `:107` is one of its three arguments and nothing else
-consumes any of it.
+`image_statistics.stack_statistics` were all here and all graded before it, which is why
+this row was **one constructor short of its cell** rather than one dialog short of starting
+— the opposite end of this menu from `Analyze Particles...`. `ij.gui.HistogramWindow` was
+named for the class because everything below `:107` is one of its three arguments and
+nothing else consumes any of it.
+
+**The struck heading was two statements too generous and nobody could tell.** `:72` was
+`gd.was_canceled()` with parentheses on a property, which is a `TypeError` — and no test
+could reach it, because the refusal thirty statements below was the only thing any of them
+drove. The four statics at `:19-22` were assigned to locals rather than to the fields, so
+the dialog opened on *Area* however many times it had been used. Both are #598's and both
+are the same shape: *a row that refuses past a defect is a row whose statements above the
+refusal are unchecked.*
+
+**`ij.gui.HistogramWindow` is retired with this row** — the tenth `MECHANISM_NAMES` entry
+paid in full, and the only one paid by two tickets twenty-nine apart, because its two labels
+took two different constructors. `Analyze ▸ Histogram` left it at
+[#569](https://github.com/aseeber/PyFiji/issues/569) through `:57-72`, which draws nothing;
+this one leaves through `:103-107`, which draws everything.
 
 `ij1/image_statistics.py:119` had already listed `histYMax` among the fields it does not
 carry — *"Fields for `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither

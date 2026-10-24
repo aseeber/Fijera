@@ -2115,29 +2115,43 @@ MECHANISM_NAMES = (
     # button whose listener runs the batch, so the sentence fifteen statements below the old
     # wall is now one statement above it. Four labels, four different outcomes' worth of
     # reasons and no two alike, which is more than a count ranked by label could have said.
-    # `Analyze > Distribution...`, and **the first entry here whose row was measured
-    # producing a whole image**. `command-effects.tsv:350` records a new 300x246 RGB
+    # ~~`("ij.gui.HistogramWindow", r"ij\.gui\.HistogramWindow")`~~ sat on the next line
+    # from [#301](https://github.com/aseeber/PyFiji/issues/301) to
+    # [#598](https://github.com/aseeber/PyFiji/issues/598), and it is the **tenth** entry
+    # retired for being paid in full. Its own paragraphs follow, with what each got wrong.
+    #
+    # *"`Analyze > Distribution...`, and the first entry here whose row was measured
+    # producing a whole image. `command-effects.tsv:350` records a new 300x246 RGB
     # `X Distribution` window with `img.px=b274536f` -- identical on a 64x64x17 8-bit
     # specimen and a 96x64x16 16-bit one, because `Distribution.run(String)` reads the
-    # system `ResultsTable` and never looks at the image.
+    # system `ResultsTable` and never looks at the image."* -- **every word of that is
+    # still true and the port now computes the digest**, which is what retires the entry.
     #
-    # **Named for the class because everything below `Distribution.java:107` is one of its
-    # three constructor arguments**, so there is no narrower thing to name: the
-    # `FloatProcessor`, the `ImagePlus` over it, the binned `StackStatistics` and
-    # `histYMax` are computed for this window and consumed by nothing else, and `:119-127`
-    # reads the window's own table back out afterwards. That is the opposite of
-    # `ImagePlus.flatten`'s and `addSlider`'s situation, where the class around the
-    # mechanism is one PyFiji builds a great deal of; `ij.gui.HistogramWindow` has no line
-    # anywhere in this tree.
+    # *"Named for the class because everything below `Distribution.java:107` is one of its
+    # three constructor arguments, so there is no narrower thing to name."* -- also true,
+    # and it is the reason this entry carried **two** labels rather than one: `Analyze >
+    # Histogram` arrived on the same name at
+    # [#369](https://github.com/aseeber/PyFiji/issues/369) and left at
+    # [#569](https://github.com/aseeber/PyFiji/issues/569) through a *different one of the
+    # class's seven constructors*. So the entry is the first here to be paid by two
+    # tickets twenty-nine apart, each building a door the other did not need.
+    #
+    # **What the name hid is what #598 found, and no pattern in this table could have
+    # shown it.** The sentence #569 left behind said the second door wanted a copy of the
+    # drawing *"that differs from it in three statements"*. That is true of
+    # `drawHistogram` and false of the four methods under it: `drawPlot` paints the frame
+    # first and in black where the plot paints it last and in `(30,60,120)`, and `drawText`
+    # ends with a `drawValueAndCount` the plot has no counterpart for. A mechanism name is
+    # a claim about **where** a row stops and never about how wide the thing it stopped on
+    # is -- #570's reading, and this is the first entry whose remainder was mis-measured
+    # rather than merely unstated.
     #
     # **It was declared absent one class over before any row asked for it.**
     # `ij1/image_statistics.py:119` lists `histYMax` among the fields it does not carry,
     # *"Fields for `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither
-    # of which PyFiji has"* -- so this entry turns a note into a queue position rather than
-    # discovering anything. `Analyze > Histogram` ([#369](https://github.com/aseeber/PyFiji/issues/369))
-    # is the second row on the same name and is not #301's to build, which is why the site
-    # set below is the constructor rather than anything `Distribution` reaches through it.
-    ("ij.gui.HistogramWindow", r"ij\.gui\.HistogramWindow"),
+    # of which PyFiji has"* -- so this entry turned a note into a queue position rather than
+    # discovering anything. `ij.plugin.filter.ParticleAnalyzer` is the other half of that
+    # sentence and is still absent.
     # [#380](https://github.com/aseeber/PyFiji/issues/380)'s **one**, over all three rows of
     # `ij.plugin.ScreenGrabber` -- and it is the third entry here whose site is not an ij1
     # class, after `GridBagLayout's column-growth pass` and `java.awt.print.PrinterJob`.
@@ -5505,10 +5519,24 @@ def precondition(which, directory):
     the specimen's dimensions and depth, slice 1, the magnification, the selection, the
     overlay, the threshold at 20% and 78% of the specimen's own range, the undo slot,
     the pixel edit, `changes`, **the clipboard**, the two windows and the file backing.
-    **One is not**: `rt=2` needs a `ResultsTable` and PyFiji has none, so it reads `none`
-    here and `test_the_precondition_is_fijis_own` names exactly that one and fails if a
+    **One is not**: `rt=2` reads `none` here, and
+    `test_the_precondition_is_fijis_own` names exactly that one and fails if a
     second ever joins it. Emitting the literal to make the string match would be the
     fifteenth caution's own mistake with the evidence pointed the other way.
+
+    **~~`rt=2` needs a `ResultsTable` and PyFiji has none`~~ — that reason expired and
+    [#598](https://github.com/aseeber/PyFiji/issues/598) is where it was caught.**
+    [#327](https://github.com/aseeber/PyFiji/issues/327) built the class and
+    [#493](https://github.com/aseeber/PyFiji/issues/493) built its window, so the four
+    statements `command_effects.js:2234-2237` uses — two `incrementCounter`s, four
+    `addValue`s and an `Analyzer.setResultsTable` — are all available here. What keeps the
+    term absent now is **reach, not absence**: every sweep that calls this function would be
+    measuring a different specimen, and at least one row can already tell. `Analyze ▸
+    Distribution...` reads `ResultsTable.getResultsTable()` and nothing else, returns at
+    `Distribution.java:29`'s empty-table guard, and therefore records
+    `run("Distribution...");` where ij1's record pass recorded four option keys —
+    `tests/test_recorder.py`'s `DIFFERS` carries that entry and is the place to start from.
+    So this is a reachable improvement with a blast radius, named rather than taken.
 
     **`clip` was the other one until [#304](https://github.com/aseeber/PyFiji/issues/304)**,
     and closing it took two changes rather than one: the `imp.copy(False)` below, which is
