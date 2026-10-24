@@ -2197,7 +2197,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # queue whose entries are all accurate still cannot be ranked by the thing a ticket
     # needs to know.
     # 37 -> 36 with [#597](https://github.com/aseeber/PyFiji/issues/597).
-    assert sum(counts) == len(live) == 36, (
+    #
+    # **36 -> 35 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, and it is the
+    # **sixth** shape: the name was accurate, it was the right size, it was the whole of
+    # what the row needed — and *the sentence under it was wrong about how wide the thing
+    # it named is*. `ij.gui.HistogramWindow` priced `Analyze > Distribution...` at a
+    # constructor, correctly; the sentence that accompanied it said the drawing behind that
+    # constructor *"differs in three statements"* from the one this port already had, and
+    # the measured answer is seven sites across five methods, three of which move pixels.
+    # The queue was right and the prose beside it was not, which is the fourth entry's
+    # finding (*a refusal names where a row stops and has no field for what is beneath it*)
+    # arriving in the one form that is worse than silence: a **number** beneath the name
+    # that nothing in this tree could check, because it is a claim about ij1.
+    assert sum(counts) == len(live) == 35, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2853,7 +2865,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # own, cited at `:117` with the file because the sentence also names
                        # `ij1/image_statistics.py:119` — two files a reader is asked to put
                        # side by side, so neither can be a bare number.
-                       "Distribution.java",
+                       #
+                       # ~~`Distribution.java`~~ **left with
+                       # [#598](https://github.com/aseeber/PyFiji/issues/598)**, which
+                       # built the row. It was the refusing class's own file, cited by the
+                       # one sentence this queue had for `Analyze ▸ Distribution...`.
+                       #
+                       # **It leaves together with `HistogramWindow.java` and
+                       # `HistogramPlot.java` below, and the three of them are one
+                       # sentence's whole citation list** — so this set loses three files
+                       # to a single `MENU_GAPS` entry being deleted, which is the largest
+                       # departure it has had and the clearest statement of what it counts:
+                       # not classes PyFiji is short of, but **files a live refusal points
+                       # a reader at**. A sentence that grew two files at #569 to say the
+                       # gap had got smaller takes all three with it when the gap closes.
                        # **Thirty-eight as of
                        # [#317](https://github.com/aseeber/PyFiji/issues/317)**, whose
                        # two rows add **two** — the first ticket since #335 where every
@@ -3154,7 +3179,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # because something was *finished*, not because something was found
                        # missing — and the queue's own count (49, unchanged by this file)
                        # can see neither half.
-                       "HistogramWindow.java", "HistogramPlot.java",
+                       #
+                       # ~~`HistogramWindow.java`~~ and ~~`HistogramPlot.java`~~ **both left
+                       # with [#598](https://github.com/aseeber/PyFiji/issues/598)**,
+                       # together with `Distribution.java` above — the one sentence that
+                       # cited all three is gone and the row runs. **So the paragraph above
+                       # has its answer**: a citation that arrived *because something was
+                       # finished* left twenty-nine tickets later because the rest of it
+                       # was, and the set moved by three on one `MENU_GAPS` deletion. The
+                       # #288 `ImageRoi.java` rule it tested — *a line is owed when the
+                       # reader has something to compare it to* — held for the whole of
+                       # that span and is now moot for these two, because every line they
+                       # pointed at is transcribed.
                        # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s two**, and they are the
                        # two halves of one method: `DirectoryChooser.java` for the `else`
                        # arm of `IJ.getDirectory` and `JavaProperties.java` for the dump

@@ -37,49 +37,53 @@ the front, so any row measured after this one on the same desktop would have bee
 against a plot. That is the harness's per-row reset's job and not this class's, but it is
 what a 103 ms cell costs the rows around it.
 
-WHERE THE CLICK STOPS, AND IT IS THE LAST STATEMENT BUT ONE
-===========================================================
+WHERE THE CLICK USED TO STOP, AND IT WAS THE LAST STATEMENT BUT ONE
+===================================================================
+**The row runs as of [#598](https://github.com/aseeber/PyFiji/issues/598)**, which built
+`HistogramWindow`'s second constructor and the drawing behind it. This section is kept
+because what it got wrong is the whole of that ticket's finding.
+
 `run(ResultsTable):117` is `new HistogramWindow(parameter+" Distribution", imp, stats)`.
-`ij.gui.HistogramWindow` is the **thirty-fourth** mechanism name, and it is named rather
+`ij.gui.HistogramWindow` was the **thirty-fourth** mechanism name, and it was named rather
 than worked around because *everything below `:107` exists to construct its three
 arguments*: the `FloatProcessor`, the `ImagePlus` wrapped round it, the `StackStatistics`
 binned to `nBins`, and `:116`'s `stats.histYMax = maxCount`. `:119-127` then reads the
 window's own `ResultsTable` back out to hang `XValues` and `YValues` on the plot for the
-macro language. No other statement consumes any of them.
+macro language. No other statement consumes any of them — `plot` below is those twenty
+lines and nothing else.
 
 `ij1/image_statistics.py` had already declared the field: *"`histYMax`, …  Fields for
 `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither of which PyFiji
 has."* So the absence was written down one class over before any row asked for it, and this
-row is what turned it into a queue entry. **`histYMax` is a field as of
-[#569](https://github.com/aseeber/PyFiji/issues/569)**, and so is most of the class — which
-narrows this row's refusal rather than removing it, and the narrowing is the finding below.
+row is what turned it into a queue entry.
 
-WHAT #569 LEFT, AND IT IS THE *OTHER* COPY OF THE DRAWING
-==========================================================
+~~WHAT #569 LEFT, AND IT IS THE *OTHER* COPY OF THE DRAWING~~
+==============================================================
 `Analyze ▸ Histogram` runs. It reaches `ij.gui.HistogramWindow` through the **one**
 constructor of seven that draws nothing: `HistogramPlot.show:371` hands over a plot that
 has already drawn itself, and the window copies eleven fields out of it (`:60-69`). This
 row takes `:103`'s constructor instead, which builds **its own** white canvas with
-`NewImage.createRGBImage` and then calls `showHistogram(imp, stats)` — and
-`showHistogram` runs the window's own `drawHistogram:252-284`, `drawPlot`, `drawLogPlot`,
-`drawAlignedColorBar` and `drawText`, a second copy of `HistogramPlot.java:113-342` that
-differs from it in three statements.
+`NewImage.createRGBImage` and then calls `showHistogram(imp, stats)`.
 
-So the mechanism name is unchanged and the sentence under it is not: what this row waits
-on is no longer *the window* but the window's **duplicate of the drawing**, plus
-`getImagePlus()` at `:122`. That is about 250 lines against the 1,110 the whole pair
-costed, and the three statements it differs by (`:271`'s `IJ.shiftKeyDown()` disjunct,
-`:282`'s `fixedRange` argument, and the `digits` the window computes for itself) are the
-whole reason it cannot be the same code. Named in
-`histogram_window.NOT_TRANSCRIBED["show_histogram"]`, which is where a reader who grepped
-for the class now arrives.
+What the struck heading's section then said was ~~*"a second copy of
+`HistogramPlot.java:113-342` that differs from it in three statements"*~~, and **that
+sentence is true of one method and false of the drawing**. `drawHistogram:252-284` really
+is `HistogramPlot.java:113-146` three statements apart. Everything it calls is not:
+`drawPlot` draws the frame first and in **black** where the plot draws it last and in
+`(30,60,120)`, `drawText` widens `showBins` with `|| !fixedRange`, and `drawText` ends with
+a `drawValueAndCount` the plot has no counterpart for. Three more pixel-moving differences,
+in the two methods nobody had diffed, and **this row takes all three**: its source is a
+`FloatProcessor`, so `fixedRange` is false on every click. A port that had shared the code
+and parameterised the three named statements would have drawn a blue frame and no
+*Value:*/*Count:* row and would never have produced `b274536f`.
+`ij1/histogram_window.py`'s docstring is where the seven-site fork is set out.
 
-**Everything above `:117` is transcribed and runs**, which is the unusual half. The
+**Everything above `:117` was already transcribed and running**, which is the unusual half
+and is why this row was one constructor short of its cell rather than one dialog short of
+starting — the opposite end of the same menu from `Analyze ▸ Analyze Particles...`. The
 statistics, the binning and the column lookup are all here and all graded: `stats` below
 reproduces ij1's four-moment pass, `bin_count` reproduces Scott's rule, and
-`stack_statistics` is `ij1/image_statistics.py`'s. So this row is one constructor short of
-its cell rather than one dialog short of starting, which is the opposite end of the same
-menu from `Analyze ▸ Analyze Particles...`.
+`stack_statistics` is `ij1/image_statistics.py`'s.
 
 THE TWO TEXT LISTENERS ARE REGISTRATIONS PyFiji CANNOT DELIVER TO
 =================================================================
@@ -98,9 +102,11 @@ callback nobody can fire.
 `GenericDialog.getStringFields` is new with this row (`generic_dialog.py`), and it is
 `getNumericFields`' four-line twin rather than anything this row invented.
 
-NOT TRANSCRIBED, each named where it is: `HistogramWindow` and the four statements that
-feed it (`:108-127`); `ij.gui.Plot`'s `XValues`/`YValues` properties, which only the macro
-language reads.
+NOT TRANSCRIBED: **nothing of this class.** The two `TextListener` registrations are
+transcribed as the field references they are and the event is named where it is missing;
+everything else from `:27` to `:189` runs. The `XValues` and `YValues` properties are
+written at `:125-126` and are read by `ij.gui.Plot`'s macro functions, which is a different
+class's absence and not a hole in this one.
 """
 from __future__ import annotations
 
@@ -110,7 +116,6 @@ from pyfiji.ij1 import analyzer
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.results_table import COLUMN_NOT_FOUND
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Distribution.java:19-22` — four statics, remembered between clicks and written to no
 #: preference file, so a JVM restart puts all four back. `parameter` defaults to `"Area"`,
@@ -121,21 +126,20 @@ _auto_binning = True                                              # :20
 _n_bins = 10                                                      # :21
 _range = "0-0"                                                    # :22
 
-#: The mechanism this row waits on. One sentence, for `tests/test_command_registry.py`'s
-#: disjointness rule — the reading about the statements that feed it is in this module's
-#: docstring, never inside the refusal.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.gui.HistogramWindow's showHistogram and its own copy of the drawing "
-    "(HistogramWindow.java:103-191 and :252-434), which is the constructor "
-    "Distribution.java:117 takes. #569 built the class and the one constructor "
-    "Analyze > Histogram uses -- :57-71, which draws nothing because HistogramPlot.show:371 "
-    "hands over a plot that has already drawn itself -- and this row takes the other door: "
-    ":103 makes its own white canvas with NewImage.createRGBImage and then redraws the "
-    "whole picture through drawHistogram:252-284, a second copy of "
-    "HistogramPlot.java:113-342 that differs from it in three statements. "
-    "Everything Distribution computes below :107 is one of that constructor's three "
-    "arguments, and :122's getImagePlus is how the macro properties get back out")
 
+def reset() -> None:
+    """Put all four statics back where class load leaves them.
+
+    Not ij1's — `histogram.reset`'s contract and its reason: a class loaded once has no
+    reset, and a test suite that drives this row twice is measuring a *second* click
+    unless something undoes the write-backs at `:75-86` and `:104`. The reference's two
+    passes are the same distinction on the other side (`recorded-defaults.md:266-268`).
+    """
+    global _parameter, _auto_binning, _n_bins, _range
+    _parameter = "Area"
+    _auto_binning = True
+    _n_bins = 10
+    _range = "0-0"
 
 def parse_range(text: str) -> tuple[float, float, str]:
     """`run(ResultsTable):81-87` — the *and range* field, as two numbers.
@@ -363,6 +367,16 @@ class Distribution:
         recorded here: a `StringTokenizer` skips empty tokens, so the first token is the
         first real heading and the count is right for the wrong stated reason.
         """
+        # **`:75-86` and `:104` write all four of `:19-22`'s statics and this port wrote
+        # none of them until [#598](https://github.com/aseeber/PyFiji/issues/598).** Every
+        # assignment in this method is to the field and not to a local — which is what makes
+        # the dialog open on the last column a user chose. The old transcription read all
+        # four at `:50-58` and assigned to locals, so they were write-only defaults and a
+        # second click opened on *Area* whatever the first had done. It was invisible
+        # because the row refused thirty statements further down. The declaration is here
+        # rather than beside the writes because `:56` and `:57` **read** two of the four.
+        global _parameter, _auto_binning, _n_bins, _range
+
         if rt is None:                                            # :37
             return                                                # :38
         count = rt.size()                                         # :39
@@ -389,15 +403,20 @@ class Distribution:
         range_field = string_fields[0] if string_fields else None             # :67
         checkbox = gd.get_checkboxes()[0]                         # :70
         gd.show_dialog()                                          # :71
-        if gd.was_canceled():                                     # :72
+        # **A property and not a method**, and reading it is what aborts an enclosing
+        # macro (`GenericDialog.java:1175-1180`). This line was `gd.was_canceled()` from
+        # #301 until [#598](https://github.com/aseeber/PyFiji/issues/598) and raised
+        # `TypeError: 'bool' object is not callable` the first time anything drove the row
+        # — the refusal below it had stood between this statement and every test.
+        if gd.was_canceled:                                       # :72
             return                                                # :73
-        parameter = gd.get_next_choice()                          # :75
-        auto_binning = gd.get_next_boolean()                      # :76
+        _parameter = parameter = gd.get_next_choice()             # :75
+        _auto_binning = auto_binning = gd.get_next_boolean()      # :76
         n_min, n_max = 0.0, 0.0                                   # :77
         n_bins = _n_bins
         if not auto_binning:                                      # :78
-            n_bins = int(gd.get_next_number())                    # :79
-            n_min, n_max, _text = parse_range(gd.get_next_string())           # :80-87
+            _n_bins = n_bins = int(gd.get_next_number())          # :79
+            n_min, n_max, _range = parse_range(gd.get_next_string())          # :80-87
         index = rt.get_column_index(parameter)                    # :90
         data = None
         if index != COLUMN_NOT_FOUND:                             # :91
@@ -411,13 +430,72 @@ class Distribution:
             return                                                # :95
         pars = stats(data)                                        # :99
         if auto_binning:                                          # :100
-            n_bins = bin_count(count, pars)                       # :103-105
+            # `:104` assigns the **static** too, so a click on *Automatic binning* leaves
+            # the next dialog's *or specify bins:* field showing the count Scott's rule
+            # chose. That is the only one of the four write-backs whose value the user
+            # never typed.
+            _n_bins = n_bins = bin_count(count, pars)             # :103-105
         self.pending = (parameter, auto_binning, n_bins, n_min, n_max,
                         pars, n_bins_field, range_field, checkbox,
                         default_n_bins, default_range)
-        # The raise is here rather than behind a `_refuse` helper; `ij1/scale_dialog.py`
-        # carries the reason, which `tools/mechanism_reach.py` supplied by going red.
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")   # :108-127
+        return self.plot(parameter, data, count, n_bins, n_min, n_max)            # :108-127
+
+    @staticmethod
+    def plot(parameter, data, count, n_bins, n_min, n_max):
+        """`run(ResultsTable):108-127` — the window, and the two properties hung off it.
+
+            ImageProcessor ip = new FloatProcessor(count, 1, data, null);
+            ImagePlus imp = new ImagePlus("", ip);
+            ImageStatistics stats = new StackStatistics(imp, nBins, nMin, nMax);
+            …
+            stats.histYMax = maxCount;
+            HistogramWindow hw = new HistogramWindow(parameter+" Distribution", imp, stats);
+
+        **The image this row measures is one pixel high and `count` wide**, and it is never
+        shown — `new ImagePlus("", ip)` is a carrier for `StackStatistics`, which takes an
+        `ImagePlus` and not a processor. So every term of this row's cell except the colour
+        bar is a function of the *column*, which is why `command-effects.tsv:350` is
+        byte-identical on a 64x64x17 8-bit specimen and a 96x64x16 16-bit one.
+
+        **`:111-116` is the statement that switches the mode-clipping heuristic off.**
+        `drawHistogram:269-270` redraws a histogram whose tallest bin is more than twice
+        the runner-up at 1.5x the *runner-up*, and `:273` takes `yMax` in preference to it —
+        so by walking the histogram for its true maximum and assigning it to `histYMax`,
+        this plugin guarantees the clip never happens. `ij.plugin.Histogram` reaches the
+        same field on one of its two arms and leaves it 0 on the other, which is why the
+        two rows of this class are drawn by two different scales.
+
+        Split off `run_table` because Python has no `new` and the reading above belongs to
+        these six statements rather than to the forty above them; `scale_dialog.pending` is
+        the arrangement that used to hold them.
+        """
+        import numpy as np
+
+        from pyfiji.ij1 import histogram_window, image_statistics
+        from pyfiji.ij1.image_plus import GRAY32, ImagePlus
+
+        plane = np.asarray(data, dtype=np.float32).reshape(1, int(count))         # :108
+        imp = ImagePlus("", plane, GRAY32)                        # :109
+        st = image_statistics.stack_statistics(imp, n_bins, n_min, n_max)         # :110
+        max_count = 0                                             # :111
+        for value in st.histogram:                                # :112-115
+            if int(value) > max_count:
+                max_count = int(value)
+        st.hist_y_max = max_count                                 # :116
+        hw = histogram_window.open_stats_window(                  # :117
+            parameter + " Distribution", imp, st)
+        try:                                                      # :118
+            rt2 = hw.get_results_table()                          # :119
+            col = rt2.get_column_index("bin start")               # :120
+            xvalues = rt2.get_column(col)                         # :121
+            col = rt2.get_column_index("count")                   # :122
+            yvalues = rt2.get_column(col)                         # :123
+            img = hw.get_image_plus()                             # :124
+            img.set_property("XValues", xvalues)                  # :125
+            img.set_property("YValues", yvalues)                  # :126
+        except Exception:                                         # :127
+            pass
+        return hw
 
     @staticmethod
     def index_of(strings) -> int:
@@ -443,11 +521,24 @@ class Distribution:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**: `_register_module` reads that as a module which
-#: registers a refusal and no command. The class above is transcribed to the statement below
-#: the last one that runs, which is further than any other row of this ticket gets — see the
-#: module docstring for why *one constructor short* is a different report from *one dialog
-#: short of starting*.
-MENU_GAPS = {
-    "Distribution...": NOT_TRANSCRIBED_SENTENCE,      # Menus.java:213
+#: The one row, and it **runs** as of
+#: [#598](https://github.com/aseeber/PyFiji/issues/598).
+#:
+#: ~~*"No `MENU_ROWS` and no `MENU_COMMAND`: `_register_module` reads that as a module which
+#: registers a refusal and no command"*~~ — it registers a command now, and `MENU_GAPS` and
+#: `NOT_TRANSCRIBED_SENTENCE` are gone with it. The struck sentence is kept because it is
+#: the shape every module in this port takes on the way here, and because this one spent
+#: four tickets in it: #301 wrote the refusal, #569 built the class it named, and #598
+#: discovered the sentence had been naming the wrong half of the fork the whole time.
+#:
+#: **Not an `IJ_Props.txt` row.** `Menus.java:213` is a hard-coded `addPlugInItem`, so the
+#: argument is the empty string by the call and not by a parse — `ij1/scale_dialog.py`'s
+#: docstring is where the `Analyze` menu's own items are accounted for.
+#:
+#: **No `BUILT_LABELS`** — `executer.is_built`'s `built is None` fallthrough, for a module
+#: that registers one label.
+MENU_ROWS = {
+    "Distribution...": "",                            # Menus.java:213
 }
+
+MENU_COMMAND = Distribution

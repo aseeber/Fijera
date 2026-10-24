@@ -722,7 +722,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # class, a window constructor, a decoder, and a row of a data table — and the last is
     # the furthest this assertion can get from a `PlugInFrame`, because the thing that moved
     # the count was not code. *A window and not a path*, twelve landings running.
-    assert len(cs.MECHANISM_NAMES) == 21
+    #
+    # **21 -> 20 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, a
+    # **thirteenth** consecutive landing with these three rows static, and the departing
+    # name is `ij.gui.HistogramWindow` — a *window*, which is the thing this assertion is
+    # about, and the first departure that was paid by **two tickets through two different
+    # constructors of the same class**. Twenty-nine tickets separate them and neither
+    # needed the other's door. So the claim survives the vocabulary losing a window it had
+    # already half-lost, which is as close as this count has come to a near miss and is
+    # still not one: a window is not a path.
+    assert len(cs.MECHANISM_NAMES) == 20
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -58,8 +58,9 @@ sys.path.insert(0, str(ROOT / "src"))
 import histogram_survey as sv  # noqa: E402
 import surface_plotter_survey as sp  # noqa: E402
 
-from pyfiji.ij1 import (executer, histogram, histogram_plot,  # noqa: E402
-                        histogram_window, image_plus, macro, shortfall)
+from pyfiji.ij1 import (distribution, executer, histogram,  # noqa: E402
+                        histogram_plot, histogram_window, image_plus, macro,
+                        shortfall)
 from pyfiji.ij1 import ij as ij_module  # noqa: E402
 from pyfiji.ij1.ij import IJ  # noqa: E402
 
@@ -438,12 +439,16 @@ def test_the_row_is_a_mechanism_gap_and_menus_adds_it(reference):
     assert histogram.MENU_COMMAND is histogram.Histogram
     assert LABEL not in executer.MECHANISM_GAPS
     assert executer.COMMANDS[LABEL][0] is histogram.Histogram
-    # The mechanism this row used to wait on is **still a live name** — `Distribution...`
-    # sits on it — so the right assertion is that this row is no longer one of them.
-    assert MECHANISM in dict(cs.MECHANISM_NAMES)
-    assert "Distribution..." in executer.MECHANISM_GAPS
-    assert cs.mechanism_named(
-        executer.MECHANISM_GAPS["Distribution..."]) == MECHANISM
+    # **The mechanism this row used to wait on is not a name any more.**
+    # `Analyze > Distribution...` was the second and last label on
+    # `ij.gui.HistogramWindow`, and [#598](https://github.com/aseeber/PyFiji/issues/598)
+    # built the constructor it took — so the entry left `MECHANISM_NAMES` with it, and
+    # this assertion flipped from `in` to `not in` rather than being deleted. A row that
+    # has no mechanism and a mechanism that has no rows are two different facts and this
+    # file is where both are checked.
+    assert MECHANISM not in dict(cs.MECHANISM_NAMES)
+    assert "Distribution..." not in executer.MECHANISM_GAPS
+    assert executer.COMMANDS["Distribution..."][0] is distribution.Distribution
     # **One registry entry for a row ij1 adds two ways.** `Menus.java:220-224` is the one
     # platform fork in `addPlugInItems`: macOS gets keycode 0 plus a hand-written `shortcuts`
     # entry, everywhere else gets `KeyEvent.VK_H` on the item. The label and the class are
@@ -1012,7 +1017,7 @@ def test_the_button_row_is_decided_by_the_source_image(app, specimen, labels, ga
     plot.draw(imp, 256, 0.0, 0.0, 0)
     assert histogram_window.button_labels(histogram.is_rgb(imp), False) == labels
     assert histogram_window.button_gap(histogram.is_rgb(imp)) == gap
-    window = QtHistogramWindow(None, plot, imp)
+    window = QtHistogramWindow(None, histogram_window.HistogramWindow.of_plot(plot, imp))
     try:
         assert [b.text() for b in window.buttons] == labels
         assert window.window.gap == gap
@@ -1044,7 +1049,7 @@ def test_a_stack_histogram_loses_two_buttons_and_the_derivation_says_which(app):
 
 
 def test_the_list_button_runs_and_the_other_four_raise_by_their_own_names(app):
-    """`actionPerformed:436-466`, and the one that runs is the one `claim_audit` found.
+    """`actionPerformed:566-582`, and the one that runs is the one `claim_audit` found.
 
     The first draft refused `List` by naming `ij.text.TextWindow`; that class is
     transcribed and `ResultsTable.show` is [#493](https://github.com/aseeber/PyFiji/issues/493)'s,
@@ -1061,7 +1066,7 @@ def test_the_list_button_runs_and_the_other_four_raise_by_their_own_names(app):
     imp = sv._image("rgb")
     plot = histogram_plot.HistogramPlot()
     plot.draw(imp, 256, 0.0, 0.0, 0)
-    window = histogram_window.HistogramWindow(plot, imp)
+    window = histogram_window.HistogramWindow.of_plot(plot, imp)
 
     shown = []
     built = []
@@ -1100,5 +1105,9 @@ def test_the_list_button_runs_and_the_other_four_raise_by_their_own_names(app):
         seen.add(str(exc.value))
     assert len(seen) == 4, "four buttons, four sentences"
     assert "list" not in histogram_window.NOT_TRANSCRIBED
-    assert set(histogram_window.NOT_TRANSCRIBED) == {
-        "show_histogram", "copy", "log", "live", "rgb"}
+    # **Four, not five**: `show_histogram` left at
+    # [#598](https://github.com/aseeber/PyFiji/issues/598) when the constructor it named
+    # was built. Two sentences have now gone from this dict for two different reasons —
+    # `list` because it had never been true and this one because what it named now runs —
+    # and only the second kind leaves a row behind it.
+    assert set(histogram_window.NOT_TRANSCRIBED) == {"copy", "log", "live", "rgb"}

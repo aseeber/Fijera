@@ -1988,6 +1988,22 @@ class Ij:
         """
         return False
 
+    def shift_key_down(self):
+        """IJ.shiftKeyDown, IJ.java:1089-1091 — `return shiftDown`.
+
+        `alt_key_down` above is the same statement over a different one of the four flags
+        `IJ.java:68` declares together, and everything that method says applies here word for
+        word: `ImageJ.keyPressed:1111` and `setKeyDown:1161` are the only writers, PyFiji has
+        no gesture that reaches either, and so this is false for every command.
+
+        **Its one reader in this port is a guard ij1 wrote for a key nobody can press here**:
+        `HistogramWindow.drawHistogram:271` is `if (logScale || IJ.shiftKeyDown() && !liveMode())`,
+        which draws the grey log plot under the linear one when the row is clicked with shift
+        held. Transcribed as the read rather than inlined as `False` for `alt_key_down`'s
+        reason — so that the day `ui/` reports modifiers there is one place to fill in.
+        """
+        return False
+
     # -- IJ.setMinAndMax, IJ.java:1395-1414 -------------------------------
     def set_min_and_max(self, imp, lo, hi, channels=7):
         """IJ.setMinAndMax, the private four-argument form at IJ.java:1405-1414.

@@ -3424,14 +3424,20 @@ SELECTION_ROWS_314_RUN = (len(roi_enlarger.MENU_ROWS)
 #: **`Calibrate...` joined it at [#562](https://github.com/aseeber/PyFiji/issues/562)** and
 #: broke this term's last bare `len(…MENU_GAPS)`, which is the point of the `getattr` idiom
 #: the other two already used: a file that stops registering a gap should move the term's
-#: *verdict* split and not its total, and only the two-table spelling does that. Four rows,
+#: *verdict* split and not its total, and only the two-table spelling does that. ~~Four rows,
 #: four files, three verdicts: one `NeedsMechanism` (`Distribution...`), one unbuilt arm
-#: (`Analyze Particles...`) and **two** that run.
+#: (`Analyze Particles...`) and **two** that run.~~
+#:
+#: **Two verdicts as of [#598](https://github.com/aseeber/PyFiji/issues/598)**, which built
+#: `Distribution...` — one unbuilt arm (`Analyze Particles...`) and **three** that run. The
+#: last bare `len(…MENU_GAPS)` in this term lost its table with it, so all eight `len()`s
+#: are `getattr` now and the total is unchanged at four, which is what the idiom was for.
 ANALYZE_ROWS_301 = (len(getattr(particle_analyzer, "MENU_GAPS", {}))
                     + len(getattr(particle_analyzer, "MENU_ROWS", {}))
                     + len(getattr(calibrator, "MENU_GAPS", {}))
                     + len(getattr(calibrator, "MENU_ROWS", {}))
-                    + len(distribution.MENU_GAPS)
+                    + len(getattr(distribution, "MENU_GAPS", {}))
+                    + len(getattr(distribution, "MENU_ROWS", {}))
                     + len(getattr(scale_dialog, "MENU_GAPS", {}))
                     + len(getattr(scale_dialog, "MENU_ROWS", {})))
 
@@ -3442,15 +3448,27 @@ ANALYZE_ROWS_301 = (len(getattr(particle_analyzer, "MENU_GAPS", {}))
 #: A `len()` over the tables rather than the literal `2`, which is `SELECTION_ROWS_314_RUN`'s
 #: arrangement and its reason: the term and the subtraction above read the same dicts, so
 #: a label moving between them moves both sides and neither has to be re-counted by hand.
+#: **That is exactly what [#598](https://github.com/aseeber/PyFiji/issues/598) did**:
+#: `Distribution...` left `MENU_GAPS` for `MENU_ROWS` in one file, `ANALYZE_ROWS_301` did
+#: not move, and the split below it went 3/1 to 4/0 with nothing re-counted.
 #:
 #: **#564's addend is the one that shows what the arrangement buys.** `Analyze Particles...`
 #: has been in `particle_analyzer.MENU_ROWS` since #502 without running, so adding the term
 #: here is the *whole* of what that landing writes into this arithmetic — no new term beside
 #: `convolver`'s, and `UNBUILT_ARMS` falling by one on the other side. A literal `2 -> 3`
 #: would have said the same number and none of that.
+#:
+#: ~~three~~ **four** as of [#598](https://github.com/aseeber/PyFiji/issues/598), which is
+#: all of them — and the addend it brings is `distribution.MENU_ROWS`, the table that
+#: replaced the last bare `len(…MENU_GAPS)` in the term above. **So this is the first of
+#: this file's submenu terms to reach its own ceiling**: `ANALYZE_ROWS_301_RUN` and
+#: `ANALYZE_ROWS_301` now read the same four dicts, which is what *4 of 4* has to look
+#: like when both sides are derivations. `ADJUST_ROWS_316` got there two years of tickets
+#: earlier by a different route, because its term never counted a gap table at all.
 ANALYZE_ROWS_301_RUN = (len(getattr(scale_dialog, "MENU_ROWS", {}))
                         + len(getattr(calibrator, "MENU_ROWS", {}))
-                        + len(getattr(particle_analyzer, "MENU_ROWS", {})))
+                        + len(getattr(particle_analyzer, "MENU_ROWS", {}))
+                        + len(getattr(distribution, "MENU_ROWS", {})))
 
 #: `Image ▸ Adjust`'s four remaining rows,
 #: [#316](https://github.com/aseeber/PyFiji/issues/316) — the **sixth** submenu term, and it
@@ -9916,7 +9934,16 @@ BACKLOG_GROUPS = 27
 #: row is worth six residual pairs to the rival rule and nothing at all to the chosen one.
 #: **77 -> 76 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, one row off
 #: one landing, the ordinary shape.
-BACKLOG_ROWS = 76
+#:
+#: **76 -> 75 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, one row —
+#: `Analyze > Distribution...` — and `BACKLOG_GROUPS` does **not** fall with it, because
+#: `Analyze @ invariant` still has rows under it. The seventh one-row landing in eight,
+#: and the first whose row leaves a submenu with **nothing refusing left in it at all**:
+#: `Analyze`'s own four rows are now four that run (`analyze-rows.md` §0a), so the group
+#: key survives on rows of other submenus under the same tier rather than on anything of
+#: this one's. A group key is (submenu, tier) and a *menu* emptying is invisible to it,
+#: which is the same insensitivity #596 recorded from the other side.
+BACKLOG_ROWS = 75
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -928,7 +928,17 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # left because somebody ran `tools/roi_bounds_survey.py --measure`. Still none of them
     # this row's, for the twentieth time -- and `java.awt.Robot` is now the only entry left
     # whose absence is a *capability of this desktop* rather than a line somebody could add.
-    assert len(cs.MECHANISM_NAMES) == 21
+    #
+    # **21 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, the fifteenth entry
+    # and a **fourth consecutive** one-and-one -- and the first whose denominator was
+    # **two** and whose two labels were paid twenty-nine tickets apart through two different
+    # constructors of the same class. Four in a row is a longer run than the three above
+    # and the fourth is the one that shows what the little table cannot: a name can be
+    # half-paid for twenty-nine tickets and the count stays where it is, because the count
+    # is of names and a name has no field for how much of it is left. Still none of them
+    # this row's, for the twenty-first time -- and `java.awt.Robot` is still the only entry
+    # whose absence is a *capability of this desktop* rather than a line somebody could add.
+    assert len(cs.MECHANISM_NAMES) == 20
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

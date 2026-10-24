@@ -633,7 +633,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # denominator of labels cannot show that and neither can this numerator: the queue fell
     # by one, and the two labels it did not free got cheaper on the same commit.
     # 37 -> 36 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
-    assert len(live) == 36, (
+    #
+    # **36 -> 35 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, a
+    # one-and-one, and a **fifth** thing the denominator does not measure: not the label
+    # count, not the work behind the labels, not how much of a row is below the named
+    # statement — but **how much of the named thing there is**. `ij.gui.HistogramWindow`'s
+    # sentence said the drawing behind its constructor differs from the one already here
+    # *"in three statements"*. It differs in seven sites across five methods. The fourth
+    # entry above is about what a name cannot carry; this one is about what a sentence
+    # carried and got wrong, and nothing in this tree could have checked it, because it is
+    # a claim about ij1.
+    assert len(live) == 35, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -651,8 +661,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 38 after #589's one-and-one -- the first entry this queue has lost to an "
         "instrument being run rather than to code being written, "
         "and 37 after #596's one of five with the name kept, the first landing to leave "
-        "two surviving labels on its own name measurably cheaper than it found them")
-    assert len(cs.MECHANISM_NAMES) == 21, (
+        "two surviving labels on its own name measurably cheaper than it found them, "
+        "and 36 after #597's one-and-one, "
+        "and 35 after #598's one-and-one -- the first entry this queue has lost to a "
+        "SECOND ticket paying a SECOND constructor of the same class, twenty-nine apart")
+    assert len(cs.MECHANISM_NAMES) == 20, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -684,7 +697,13 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "freed -- and the FIRST entry this vocabulary has lost to an instrument "
         "being RUN rather than to code being written: `an unmeasured Java2D "
         "advance` was one row of src/pyfiji/ij1/font_advances.txt, and what "
-        "retired it was adding 45 to a grid and re-measuring)")
+        "retired it was adding 45 to a grid and re-measuring), "
+        "and 20 after #598 (one retired, none declared, its ONE remaining label "
+        "freed -- and the FIRST entry this vocabulary has lost to TWO tickets paying "
+        "TWO different constructors of the same class: ij.gui.HistogramWindow held "
+        "Analyze > Histogram, which left at #569 through the one constructor that "
+        "draws nothing, and Analyze > Distribution..., which leaves here through the "
+        "one that draws everything)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

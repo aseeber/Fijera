@@ -236,7 +236,15 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # running `tools/roi_bounds_survey.py --measure`. #581 was the cleanest of the
     # eleven because a TIFF transport has no surface a window row could care about; this
     # is cleaner still, because **no code was written that a window row could read**.
-    assert len(names) == 21
+    #
+    # **21 since [#598](https://github.com/aseeber/PyFiji/issues/598)** retired
+    # `ij.gui.HistogramWindow` -- a **thirteenth**, and the first departure of a class this
+    # port had **already half built**: #569 transcribed the constructor one of its two
+    # labels takes and left the other door named; #598 built that door. A window row's
+    # nineteen are untouched by either half, which is the claim surviving a shape the
+    # ledger above had no entry for -- not a class paid whole or in half, but a class paid
+    # in two halves by two tickets twenty-nine apart.
+    assert len(names) == 20
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

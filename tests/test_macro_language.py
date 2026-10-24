@@ -1364,8 +1364,10 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # 23 when #586 landed, 22 after #587 retired `ij.gui.Plot` and 21 after #589 retired
     # `an unmeasured Java2D advance` -- landings in other modules that this count could not
     # see coming, which is why the membership above carries this test's claim and the total
-    # only records where the vocabulary stands.
-    assert len(names) == 21
+    # only records where the vocabulary stands. 20 after #598 retired
+    # `ij.gui.HistogramWindow`, which is a third such landing and the first whose entry was
+    # paid by two tickets through two constructors of the same class.
+    assert len(names) == 20
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_not_the_class():

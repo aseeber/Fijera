@@ -1706,19 +1706,27 @@ class MainWindow(QWidget):
             display(w)
         return w
 
-    def _open_histogram_window(self, plot, src_imp):
-        """`histogram_window.show_listener` — `HistogramPlot.show:371`'s constructor.
+    def _open_histogram_window(self, window):
+        """`histogram_window.show_listener` — `HistogramPlot.show:371`'s constructor, and
+        `Distribution.java:117`'s.
 
         The same emit-and-wait as `_show_image`, because it **is** `_show_image`: ij1's
         `HistogramWindow` constructor reaches `WindowManager.addWindow` through
         `ImageWindow`'s, so the registration this needs is the registration every image
-        window needs. What the factory carries is the one thing `open_image` could not
-        derive — the source image, which `setup:194` reads to decide the button row.
+        window needs.
+
+        **The argument is the finished `ij1` window** as of
+        [#598](https://github.com/aseeber/PyFiji/issues/598), where it used to be the plot
+        and the source image. That is not a simplification: the class has two constructors
+        with callers and only one of them has a plot, so the seam had to be widened to the
+        one thing both produce. What the factory carried before — the source image, which
+        `setup:194` reads to decide the button row — is now on the object, because `setup`
+        has already run inside the constructor.
         """
         from pyfiji.ui.histogram_window import HistogramWindow
 
         return self._show_image(
-            plot, lambda app, imp: HistogramWindow(app, imp, src_imp))
+            window.imp, lambda app, imp: HistogramWindow(app, window))
 
     # -- ImagePlus.show's two halves ---------------------------------------
     def _show_image(self, imp, factory=None):
