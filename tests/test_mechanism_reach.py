@@ -245,9 +245,24 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     # running, and went when the second label's constructor was built. So the tuple's
     # departure ledger now has two causes and they are opposite: *the membership was wrong*
     # and *the membership was right and the debt is gone*.
+    #
+    # **~~`java.awt.Robot`~~ left with
+    # [#599](https://github.com/aseeber/PyFiji/issues/599)**, the second departure by being
+    # paid and the one that bears on this clause rather than on the tuple. It is the member
+    # whose arrival *raised* `NARROW_REACH` from 2 to 3 — the docstring above records that,
+    # and the raise is what this clause caught — so its departure is the first time the
+    # threshold has outlived the member it was moved for.
+    #
+    # `NARROW_REACH` is **left at 3** and #599's issue comment argues it. No survivor reaches
+    # three rows, so lowering it would pass this pin in both directions; what it would cost
+    # is the reading the constant exists to make, since the argument for admitting a
+    # three-row mechanism is already written in `NARROW_REACH`'s own docstring and a bound
+    # that tracks the largest surviving member measures the members rather than the property.
+    # `tests/test_screen_grabber_rows.py` asserts both halves — the constant, and the fact
+    # that nothing left in the tuple reaches three — so a later lowering is a disagreement in
+    # writing rather than a quiet tightening.
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
                          "java.awt.print.PrinterJob",
-                         "java.awt.Robot",
                          # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s eight**,
                          # and they are the largest arrival this tuple has had by a factor of
                          # four. One ticket paid `ij.io.SaveDialog` and the ten

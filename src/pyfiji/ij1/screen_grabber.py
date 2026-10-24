@@ -1,288 +1,250 @@
-"""TRANSCRIPTION — ij/plugin/ScreenGrabber.java, the whole class and none of its three rows.
+"""TRANSCRIPTION — ij/plugin/ScreenGrabber.java, the whole class and all three of its rows.
 
-89 lines, three arguments, and **all three rows stop at one mechanism PyFiji has not got** —
-so [#380](https://github.com/aseeber/PyFiji/issues/380) moves three rows out of `NotBuilt` and
-costs `command_survey.MECHANISM_NAMES` exactly one name:
+89 lines, three arguments, and all three rows ran at
+[#599](https://github.com/aseeber/PyFiji/issues/599), which retires the
+`java.awt.Robot` entry of `command_survey.MECHANISM_NAMES` — the only entry that table
+ever held whose absence was a **capability of this desktop** rather than a line somebody
+could add:
 
-    arg      row                                stops at                    mechanism
-    (none)   Plugins > Utilities > Capture       :48 new Robot()            java.awt.Robot
-             Screen
-    delay    Plugins > Utilities > Capture       :48, ten seconds later     java.awt.Robot
-             Delayed...
-    image    Plugins > Utilities > Capture       :78 new Robot()            java.awt.Robot
-             Image
+    arg      row                                 what it captures          cell
+    (none)   Plugins > Utilities > Capture       GUI.getScreenBounds       command-effects.tsv:395
+             Screen                              (the whole monitor)
+    delay    Plugins > Utilities > Capture       the same, ten seconds     :396
+             Delayed...                          later
+    image    Plugins > Utilities > Capture       the active window's       :397
+             Image                               canvas rectangle
 
 Findings: `docs/wayfinder/screen-grabber-rows.md`.
 
-**No Fiji was launched, no `jjs` was run and no reference was taken**: every figure here comes
-off `docs/wayfinder/command-effects.tsv`, the pinned 1.54p tree under `build/ij1src/`, and this
-package's own arithmetic.
+**No Fiji was launched, no screen was captured by any test, and no reference was taken**:
+every figure here comes off `docs/wayfinder/command-effects.tsv`, the pinned 1.54p tree
+under `build/ij1src/`, and this package's own arithmetic. `docs/agents/measuring.md`'s
+`desktop` lock was never taken, which is the whole reason the grading below is of *the
+call and the bounds it is given* rather than of a picture.
 
-THE FINDING: ONE CLASS, ONE DOOR, AND THE ORDER OF TWO STATEMENTS DECIDES WHAT CAN BE ASSERTED
-==============================================================================================
+THE ROW IS GRADED BY ITS ARGUMENT, AND THE REFERENCE SAID SO FIRST
+==================================================================
 `docs/wayfinder/sampled-cells.tsv:18` discharged `Capture Screen`'s coin-flip tier with a
-standing instruction for whoever transcribed the class:
+standing instruction for whoever built the class:
 
-> assert the `Robot.createScreenCapture` call and the bounds it is given, not `img.px`: the row
-> digests whatever was on the screen.
+> assert the `Robot.createScreenCapture` call and the bounds it is given, not `img.px`: the
+> row digests whatever was on the screen.
 
-**That instruction is satisfiable on one of the three rows and on neither of the other two, and
-the reason is two statements in the wrong order.** `captureScreen` constructs the Robot
-**first** (`:48`) and computes the rectangle **second** (`:49`), so on the two rows that reach it
-there is nothing above the refusal to assert — the bounds do not exist yet. `captureImage`
-computes the rectangle **first** (`:67-72`) and constructs the Robot **last** (`:78`), so the
-whole of its argument is available and `capture_image_bounds` below is the seam that publishes
-it. One class, one door, two orders, and the discharge instruction was written against the arm
-that cannot honour it.
+That instruction is now honoured on all three rows and it is honoured by **two different
+seams**, which is the shape #380 could not see from in front of the refusal:
 
-WHY THIS IS A MECHANISM AND NOT A RULING
-========================================
-`java.awt.Robot` is named by **exactly one class in the pinned tree**, and it is this one:
+* `captureImage`'s rectangle is arithmetic this package already did — the window's origin
+  plus the canvas's origin inside it, at the canvas's drawn size — and `capture_image_bounds`
+  below has published it since #380.
+* `captureScreen`'s rectangle is a **screen measurement**, `GUI.getScreenBounds(Component)`,
+  and nothing in `ij1/` could take one. `gui.screen_bounds` is the seam #599 built for it,
+  beside the `max_window_bounds` that has been there since #326.
 
-    grep -rnE "new Robot|java[.]awt[.]Robot" build/ij1src/ImageJ-1.54p/ij --include=*.java
+So the two arms of one class needed a rectangle each and only one of the two was ever a
+question about PyFiji's own geometry. #380's module docstring read the asymmetry off the
+*order of two statements* — `captureScreen` constructs the Robot at `:48` before it reads
+its rectangle at `:49`, and `captureImage` reads its rectangle at `:67-72` before it
+constructs one at `:78` — and concluded that the discharge was satisfiable on one arm only.
+That reading was right about the refusal and wrong about the work: what made the screen arm
+unassertable was not the statement order but the **absent rectangle**, and the statement
+order is why nobody could tell the two apart while the row refused.
 
-answers `ij/plugin/ScreenGrabber.java:48` and `:78` over 352 files and nothing else — which is
-`docs/wayfinder/the-scope-floor.md` §2's grep re-run for a third door, and the same shape
-`java.awt.print.PrinterJob` has one entry over in `ij1/printer.py`. `tools/cause_bounds.py`
-already committed that population from the other side: its `the desktop` cause is
-*"the pinned tree: the classes reaching java.awt.Robot.createScreenCapture"*, three candidates,
-`keeps 3`, `drops 0`, *"There is no non-capturing arm, and the predicate drops nothing"*
-(`docs/wayfinder/cause-bounds.tsv:3`).
+TWO RECTANGLES OF ONE MONITOR, AND THE 48 PIXELS BETWEEN THEM ARE IN THE PICTURE
+================================================================================
+`GUI.getScreenBounds(Component)` and `GUI.getMaxWindowBounds(Component)` are **one method
+in ij1** — `getScreenBounds(component, accountForInsets)` with the flag false and true
+(`GUI.java:80-88`, `:94-96`, `:106-108`) — and two seams here, because Qt spells them as
+two calls (`QScreen.geometry()` and `QScreen.availableGeometry()`) rather than as one call
+with a flag. On ADR 0001's desktop they answer `0,0 2560x1440` and `0,0 2560x1392`; the 48
+px between them is the Windows taskbar.
 
-So this is `NeedsMechanism`'s and not `NO_FAITHFUL_FORM`'s, for `printer.py`'s reason read
-across: the row is **buildable** — Qt reads the screen, `tools/capture.py` does it three ways —
-and what is absent is a screen read inside `src/pyfiji`, where there is not one of any kind.
-`src/pyfiji/painter.py:38` is the standing statement of that absence from the other direction:
-the geometry seam exists so that a window is asserted *"with no window and no screenshot"*.
-[ADR 0001](../../docs/adr/0001-fidelity-target.md):52 rules screenshot diffing out as the
-**fidelity test** and rules nothing about a row whose product is a screenshot; this file is the
-first row-side reading of that boundary.
+`command-effects.tsv:395` records the screenshot as `img.w=2560 img.h=1440`, so the taskbar
+is **inside** the captured picture, and a row built on the work area PyFiji already held
+would have cropped it off and been wrong by exactly one taskbar. `ij1/gui.py`'s own
+`NOT TRANSCRIBED` list named *"the `getScreenBounds` family"* from the day that module was
+written; this is the ticket that took one overload of it, and the list lost the line rather
+than a clause because the four overloads it does not hold are still absent —
+`ij1/image_info.py`'s entry for `ImageInfo.java:378` carries what that costs the one other
+caller in this tree, which passes the **image** window where `:49` passes the main one.
 
-WHAT PyFiji ALREADY DERIVES OF THESE THREE CELLS, AND WHAT IT CANNOT
-====================================================================
-Every term of all three committed cells except `img.px` is either specimen arithmetic this
-package already does or a constant of the image the capture becomes. Derived here rather than
-asserted, and `tests/test_screen_grabber_rows.py` §3 re-derives each:
+WHAT THE CELLS RECORD THAT THIS PORT DERIVES, AND THE ONE TERM IT WILL NOT ASSERT
+=================================================================================
+Every term of all three committed cells except `img.px` is specimen arithmetic this package
+already does or a constant of the image the capture becomes. `tests/test_screen_grabber_rows.py`
+§3 re-derives each rather than restating it:
 
     Capture Image        img.title=s-1.tif    window_manager.get_unique_name("s.tif"), the
                                               one-argument form (WindowManager.java:357-359)
-                         img.win=…,154,124    image_window.frame_size(64,64,1.0) on specimen a
+                         img.win=...,154,124  image_window.frame_size(64,64,1.0) on specimen a
                                               **and** frame_size(96,64,1.0) on b — the two
                                               agree because both images are under MIN_WIDTH
     Capture Screen       img.mag=0.75         image_window.initial_mag(2560,1440,2560,1392)
-    Capture Delayed...   img.win=…,1946,1140  image_window.frame_size(2560,1440,0.75)
+    Capture Delayed...   img.win=...,1946,1140 image_window.frame_size(2560,1440,0.75)
+    all three            img.bd=24            awt_image.from_screen_capture's TYPE_INT_RGB,
+                         img.lut=direct       through ImagePlus.from_awt_image's :657-661
 
-The last two are the finding's other half. `2560x1440` is `GUI.getScreenBounds`, the whole
-screen; `2560x1392` is `GUI.getMaxWindowBounds`, the work area with the 48 px taskbar deducted,
-and it is the rectangle `ij1/gui.py` already holds. **The two absences in `captureScreen` are two
-different rectangles of the same monitor**, and PyFiji has the second and not the first —
-`ij1/gui.py`'s own `NOT TRANSCRIBED` list names *"the `getScreenBounds` family"* and this is the
-first backlog row to reach it. The family has **six call sites** in the pinned tree
-(`IJ.java:2449`, `ImageInfo.java:378`, `JavaProperties.java:118` and `:119`, `Prefs.java:657`,
-and `:49` here) and this is the only one that hands the result to a Robot.
-
-`img.px` is the one term no arithmetic reaches, and it is graded already:
+`img.px` stays unasserted, and that is a ruling rather than a gap:
 `docs/wayfinder/cell-reproducibility.tsv:395-397` records `Capture Screen` and
 `Capture Delayed...` as `reproduces=no` under the class of difference `the desktop`, and
-`Capture Image` as `reproduces=yes`. That split is not a property of the mechanism — all three
-construct a Robot — it is a property of the **rectangle**: two of them digest a whole monitor
-whose contents no specimen sets, and the third digests the canvas of the image the specimen
-opened. `cause_bounds` records exactly that asymmetry as a miss rather than hiding it:
-`missed_labels=Capture Image`, a candidate the Robot predicate keeps and the reference
-reproduces anyway.
+`Capture Image` as `reproduces=yes`. That split is not a property of the mechanism — all
+three construct a Robot — it is a property of the **rectangle**: two of them digest a whole
+monitor whose contents no specimen sets, and the third digests the canvas of the image the
+specimen opened. `tools/cause_bounds.py` records exactly that asymmetry as a miss rather
+than hiding it (`missed_labels=Capture Image`), and it is still a miss: a predicate over
+the class keeps a row the reference reproduces.
+
+THE PARAMETER PyFiji ADDED IS RETIRED BY THE PAYMENT, WHICH IS WHAT A REFUSAL COSTS
+===================================================================================
+#380's `capture_screen` took **one PyFiji-only parameter**, `arg`, and it existed for one
+reason: two rows stop at `:48` and were owed two *different* refusal sentences, because
+what each did on the way there — nothing, or ten seconds — is the difference between them.
+ij1's `captureScreen()` takes no argument, so a literal transcription would have given
+`Capture Delayed...` the undelayed row's sentence.
+
+With the mechanism paid there are no sentences, and the divergence goes with them: the
+signature below is ij1's again. **That is the first divergence in this tree whose whole
+cause was a refusal**, and it is worth saying out loud, because it is an argument about
+what a refusal costs that nothing could have made while the refusal stood — a `NotTranscribed`
+is not free even when it is honest, and here it bought a parameter in a public signature
+that outlived nothing.
+
+THE ZOOM INDICATOR IS NO LONGER *NOT TRANSCRIBED*, AND ij1's OWN EARLY RETURN IS WHY
+=====================================================================================
+`:75` and `:81` hide the canvas's zoom indicator and restore it, and #380 named the pair in
+its `NOT TRANSCRIBED` list and called neither. That was right while the row stopped between
+them; it is wrong now, because `:81` is the **restore** and a row that took the first half
+without the second would strand a canvas hiding its indicator for ever.
+
+`image_canvas.ImageCanvas.hide_zoom_indicator` is the transcription and both sites below
+call it. What makes it possible in a module whose docstring says *"nothing here paints"* is
+ij1's own guard: `ImageCanvas.java:1778-1779` returns before touching anything unless the
+source rectangle is **smaller** than the image, which is to say unless the canvas is zoomed
+in. Both committed cells of `Capture Image` are `mag=1` on a canvas showing the whole image,
+so on the measured arm those two statements are a pair of no-ops in ij1 too.
+
+What is still absent is one statement further down and is named there rather than here —
+`ImageCanvas.setPaintPending` and the 500 ms spin that follows it, which that method declines
+on the arm a zoomed canvas reaches. No cell in this reference records a zoomed canvas.
+
+ij1'S TWO `catch(Exception e) {}` BLOCKS ARE TRANSCRIBED AND LET PyFiji's OWN THROUGH
+=====================================================================================
+`:47-52` and `:77-80` swallow **every** exception. A JVM that refuses a Robot — headless,
+or a policy without `createRobot` — leaves `imp` null at `:53`, `imp2` null at `:86`, and
+`run`'s `if (imp2!=null)` at `:22` then does nothing at all: no dialog, no log, no status
+line. So ij1's own answer to a machine that cannot read the screen is **silence**, on all
+three rows.
+
+Both blocks are transcribed below, and both re-raise **two** exception types before they
+reach ij1's `except`:
+
+* `NotTranscribed`, which is ADR 0018 §3's divergence kept for the reason it was taken — a
+  `NotTranscribed` caught here would reproduce ij1's silence exactly and would be the one
+  kind of fidelity this project does not want, a row that is enabled, clickable and
+  completely silent.
+* `RuntimeError`, which is the harder one to see and is why it is written down rather than
+  left to the first `except`. **Both seams this method touches signal *the application was
+  never wired up* with a `RuntimeError` and not with a shortfall**: `gui.screen_bounds`
+  raises one when `ui/main_window` has not installed a listener (`max_window_bounds`'
+  arrangement, and its wording), and `ui/screen_grabber._wait` raises one when a `Marshal`
+  emit reached nobody. Neither is a thing ij1 has an opinion about, and swallowing either
+  would turn a misconfigured session — or a test that forgot a fixture — into a row that
+  silently does nothing, which is the exact failure ij1's own `catch` is being transcribed
+  *despite* rather than because of.
+
+Every *other* exception is swallowed as ij1 swallows it, which is what keeps a Qt screen
+read that fails on a real machine from being louder than an AWT one that fails.
 
 A STATIC NOTHING WRITES, AND IT IS A SHADOW
 ===========================================
 `:12` is `private static int delay = 10;` and `:32` is `int delay = (int)gd.getNextNumber();`
 — a **local** declaration inside `captureDelayed`, shadowing the field for the rest of the
 method. So the field is read once (`:28`, the dialog's default) and written **never**: ij1's
-delayed capture does not remember the delay you typed, and the next click offers 10 again. Not
-in `docs/wayfinder/static-writers.tsv`, which is a table of statics a row *writes*; this one is
-the opposite case and had no row to appear under until this file.
+delayed capture does not remember the delay you typed, and the next click offers 10 again.
+Not in `docs/wayfinder/static-writers.tsv`, which is a table of statics a row *writes*; this
+one is the opposite case and had no row to appear under until #380's file.
 
 `_delay` below is transcribed as the field ij1 declares, with `reset()` beside it for
 `compiler.reset`'s reason, and the local at `:32` is transcribed as a local. A tidied
-transcription that assigned the field would make the second click of this row differ from ij1's,
-which is `CONTEXT.md`'s standing rule about a transcription that improves its target.
-
-THE DIALOG LAYS OUT, AND IT IS THE `zero` MEASURER THAT REFUSES IT
-==================================================================
-`capture_delayed` reaches `show_dialog` at `:29`, nineteen statements above its refusal, so the
-dialog is not below the raise and has to work. Measured under the three measurers
-`tests/test_printer.py` established:
-
-    measurer                        verdict
-    ij1's own advances, Dialog 12   lays out
-    7 px per character              lays out
-    0 px for every string           **refuses** — a Panel spanning 2 columns needs 43 px
-                                    where they give 38
-
-which is `ij1/printer.py`'s finding inverted. There the two real measurers refused and the zero
-one rescued the dialog; here the zero one is the only one that refuses, because this dialog's two
-columns are *made of* strings — a sixteen-character label and a numeric field — so zeroing every
-string leaves the button row measured against the insets alone. **The verdict depends on the
-measurer on this dialog too, and it depends on it in the other direction.** The arm the reference
-drove is ij1's own advances (`docs/wayfinder/the-macro-fork.md`), so the row reaches `:48` and
-the mechanism it waits on is the Robot rather than the growth pass; `MENU_GAPS`' sentence for
-`delay` therefore does not spell `column-growth pass`, which is `printer.NOT_TRANSCRIBED`'s rule
-about a sentence matching two patterns.
-
-THE CLICK REFUSES AT ONCE AND THE CLASS DOES NOT, WHICH IS TWO DIFFERENT SENTENCES
-==================================================================================
-A `MENU_GAPS` label registers `executer.NeedsMechanism`, so **a click never enters this module
-at all** — it is answered before the class is constructed, the way `ij1/printer.py`'s two rows
-are. Everything below is therefore what the row will do on the day `java.awt.Robot` lands and
-what `IJ.runPlugIn("ij.plugin.ScreenGrabber", "delay")` does today, and it is not what
-`Plugins ▸ Utilities ▸ Capture Delayed...` costs a user now.
-
-Said out loud because the reference priced the *other* sentence, and two of the three rows do
-real work before they stop:
-
-* `delay` spends **ten seconds** — a dialog, ten one-second waits with a status line each
-  (`:36-37`), and a beep at `i==8` (`:38`). `command-effects.tsv:396` records `ms_a=10216` and
-  `ms_b=10231` against `ms_a=122` for the undelayed row, so the ten seconds are measured and
-  not inferred. The beep's guard is `delay>4 && i==delay-2`, which at the default is the
-  **ninth** of ten iterations — one second before the capture, not two.
-* `image` raises the active window (`:65`) and waits 750 ms in two goes (`:66`, `:76`);
-  `ms_a=803` and `ms_b=808` are those two waits and nothing else.
-
-Both are transcribed and both run, because a refusal that skipped them would be a row that
-refuses faster than ij1 refuses — and `docs/wayfinder/the-sixth-door.tsv:37` already files the
-raise at `:65` as `the raise is incidental`, a statement about this row that is only true if the
-raise happens.
+transcription that assigned the field would make the second click of this row differ from
+ij1's, which is `CONTEXT.md`'s standing rule about a transcription that improves its target.
 
 NOT TRANSCRIBED, and each because the thing named is absent rather than skipped:
 
-* **`ImageCanvas.hideZoomIndicator`** (`:75`, `:81`; `ImageCanvas.java:1776-1787`). Its body is
-  a repaint and a spin: `setPaintPending(true)`, `repaint()`, then up to 500 ms of `IJ.wait(10)`
-  polling the paint queue. `ij1/image_canvas.py`'s own docstring rules that out in as many
-  words — *"Nothing here imports a toolkit and nothing here paints: `repaint()` is the caller's"*
-  — and the class has no `paintPending` at all. **The arm PyFiji takes instead is ij1's own early
-  return**: `:1778-1779` returns before touching anything when the whole image is visible, and
-  both committed cells are `mag=1` on an unzoomed canvas, so on the measured arm the call is a
-  no-op in ij1 too. It is also the only statement between `:72` and `:78` that changes state, and
-  it is restored at `:81` after a `catch(Exception e) {}` that a `NotTranscribed` must not enter —
-  so leaving it out is what keeps the refusal from stranding a hidden indicator. Its only caller
-  in the pinned tree outside `ImageCanvas` is `:75` below, which is three statements above a
-  refusal, so transcribing it would be a method no door reaches.
-* **`GUI.getScreenBounds(Component)`** (`:49`), above. Below the refusal on this arm — `:48`
-  raises first — and declared out of scope by `ij1/gui.py` for the whole family.
-* **`java.awt.Robot.createScreenCapture`** (`:50`, `:79`) and `new ImagePlus(String, Image)`
-  (`:51`, `:84`). The second is **built** — `image_plus.ImagePlus.from_awt_image` is
-  `ImagePlus.java:622-672` — and is named here rather than called because the only argument it
-  could be given is the Robot's return value. `awt_image.AwtImage` is decoder output
-  ([ADR 0015](../../docs/adr/0015-evidence-for-another-implementation.md)) and has no
-  constructor for a raw screen raster, which is the second half of the same absence and is why
-  the mechanism is named for the Robot and not for the conversion.
-* **`ImagePlus.show`** (`:23`). Built, and unreachable: `imp2` is `None` on every path, because
-  each of the three arms either raises above it or — `captureImage` with no image open —
-  returns null at `:61`.
-
-ij1'S TWO `catch(Exception e) {}` BLOCKS MAKE BOTH ARMS SILENT, AND THAT IS ij1's ANSWER
-========================================================================================
-`:47-52` and `:77-80` swallow **every** exception. A JVM that refuses a Robot — headless, or a
-policy without `createRobot` — leaves `imp` null at `:53`, `imp2` null at `:86`, and `run`'s
-`if (imp2!=null)` at `:22` then does nothing at all: no dialog, no log, no status line. So ij1's
-own answer to a machine that cannot read the screen is **silence**, on all three rows. PyFiji's
-is a refusal with a named mechanism, which is ADR 0018 §3's divergence taken for the reason it
-was taken there: a row that is enabled, clickable and completely silent is worse than a row that
-is not there.
-
-The raises below therefore sit **outside** the transcribed `try`, not inside it. A
-`NotTranscribed` caught by a transcription of `:52` would reproduce ij1's silence exactly and
-would be the one kind of fidelity this project does not want.
-
-ONE STATEMENT, TWO SENTENCES, AND `captureScreen` TAKES AN ARGUMENT ij1's DOES NOT
-==================================================================================
-Two rows stop at `:48` and they are owed **different** sentences, because what each did on the
-way there is the difference between a row that costs nothing and a row that costs ten seconds.
-ij1's `captureScreen()` takes no argument and `captureDelayed` reaches it by a plain call at
-`:40`, so a faithful transcription would give both rows the undelayed sentence — and
-`_refuse`'s whole contract is that the class door and the row door say the same thing.
-
-`capture_screen` therefore takes **one PyFiji-only parameter**, `arg`, defaulting to `""` so
-that `captureScreen()`'s own signature still works from outside. It changes no behaviour and
-carries no state: `capture_delayed` passes `"delay"` at `:40` and the row's refusal says what
-the row did. Declared here rather than hidden, because a transcription that adds a parameter has
-diverged whatever its reason.
+* **`ImageCanvas.setPaintPending` and its 500 ms spin** (`ImageCanvas.java:1781-1786`),
+  declined inside `image_canvas.hide_zoom_indicator` rather than here — which is where the
+  absence is, and is `clipboard.MENU_GAPS`' rule about declining a mechanism inside the
+  method that needs it rather than in front of the row.
+* **The four `GUI.getScreenBounds` overloads this package does not hold** — the two that
+  take a `Point` and the two that shrink by insets. `ij1/gui.py` carries that list.
 """
 
 from __future__ import annotations
 
+from pyfiji.ij1 import gui
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
-
-# `ij.WindowManager` is **not** imported, and the absence is the point: `getUniqueName` at `:83`
-# is below `captureImage`'s refusal, so this module reaches it on no path. The test derives the
-# name this row would take through `window_manager` directly, which is where an import that
-# nothing calls would have read as a reach that does not exist.
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `:12` — `private static int delay = 10`, the dialog's default. Read at `:28` and written
 #: nowhere: `:32` declares a **local** of the same name. See the module docstring.
 _delay = 10
 
+#: The `java.awt.Robot` `:48` and `:78` construct, or `None`. `ui/screen_grabber.install`
+#: fills it in; `ij1/clipboard.system_clipboard` is the arrangement and its paragraph applies
+#: here unchanged — `ij1/` may name no Qt class (ADR 0002), so the *decision* to read the
+#: screen stays here and the read itself is `ui/`'s.
+#:
+#: **An object with one method rather than a callable**, which is `clipboard._Board`'s shape
+#: and for its reason: a test installs one of its own by assignment, and what the tests of
+#: this module install is a recorder of the rectangles it was asked for. No test here reads
+#: the real screen (`docs/agents/measuring.md`); `tests/test_screen_grabber_rows.py` says so
+#: in as many words and asserts it.
+robot = None
+
 
 def reset():
     """Not ij1's — one static with no reset in a JVM that restarts, and tests need one.
 
-    `compiler.reset`'s contract. It restores the one thing a click could in principle move, so
-    that a test which asserts the dialog's default cannot be reading a previous test's value —
-    and the finding above is precisely that no click moves it, which is a claim a reset makes
-    falsifiable rather than one it hides.
+    `compiler.reset`'s contract. It restores the one thing a click could in principle move,
+    so that a test which asserts the dialog's default cannot be reading a previous test's
+    value — and #380's finding is precisely that no click moves it, which is a claim a reset
+    makes falsifiable rather than one it hides.
     """
     global _delay
     _delay = 10
 
 
-#: One entry per argument, and all three name the same mechanism. Written out per arm rather
-#: than shared, because what each row does *before* it gets there is the difference between
-#: them and a reader who clicks one of the three wants that difference.
-#:
-#: **None of the three spells `column-growth pass`**, for `printer.NOT_TRANSCRIBED`'s rule:
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one entry of `command_survey.MECHANISM_NAMES` to match each live refusal,
-#: and `delay`'s dialog does reach that raise under a measurer the reference did not use.
-NOT_TRANSCRIBED = {
-    "": "java.awt.Robot, which ScreenGrabber.captureScreen:48 constructs before it computes "
-        "anything at all — the rectangle is read one statement later at :49 and the capture "
-        "taken at :50, so the whole of this arm is one screen read with nothing above it. "
-        "docs/wayfinder/sampled-cells.tsv:18 discharges the row by asking for the call and the "
-        "bounds it is given, and on this arm the bounds do not exist until after the refusal; "
-        "they are GUI.getScreenBounds(IJ.getInstance()), a family ij1/gui.py declares out of "
-        "scope and a different rectangle from the work area PyFiji does hold",
-    "delay": "java.awt.Robot, which ScreenGrabber.captureScreen:48 constructs — and this arm "
-             "reaches it ten seconds late, through a Delayed Capture dialog at :27-29, ten "
-             "one-second waits with a status line each at :36-37 and a beep at the ninth "
-             ":38. Everything above the refusal runs, which is why the reference timed this "
-             "row at 10216 ms and 10231 ms against 122 ms for the same capture undelayed",
-    "image": "java.awt.Robot, which ScreenGrabber.captureImage:78 constructs after it has "
-             "raised the active image window at :65, waited 750 ms at :66 and :76 and computed "
-             "the canvas rectangle at :67-72 — so this is the one arm of the three whose "
-             "argument exists before the refusal, which is what makes "
-             "docs/wayfinder/sampled-cells.tsv:18's discharge satisfiable here and nowhere "
-             "else in the class; screen_grabber.capture_image_bounds is the seam that "
-             "publishes it",
-}
+def new_robot():
+    """`new Robot()` — ScreenGrabber.java:48 and :78, the only two in the pinned tree.
 
+    `grep -rnE "new Robot|java[.]awt[.]Robot" build/ij1src/ImageJ-1.54p/ij --include=*.java`
+    answers those two lines over 352 files and nothing else, which is why `java.awt.Robot`
+    could be declared a mechanism with its whole reach known in advance and why it could be
+    retired by one ticket. `tests/test_screen_grabber_rows.py` re-greps rather than quoting.
 
-def _refuse(arg: str):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `printer._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value to
-    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside a method body is how the two drift.
+    Returns the object `ui/screen_grabber` installed. Raises where nobody installed one,
+    which is a session with no toolkit — a test that wants no screen simply never installs,
+    and `ij1/clipboard.setup` is the same door with the same answer.
     """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[arg]} yet")
+    if robot is None:                                           # :48
+        raise NotTranscribed(
+            "a screen read: java.awt.Robot is ScreenGrabber.java:48's and :78's, and "
+            "screen_grabber.robot is the seam ui/screen_grabber fills in -- the same "
+            "arrangement clipboard.system_clipboard has, because ij1/ may name no Qt class")
+    return robot
 
 
 def capture_image_bounds(imp):
     """`captureImage`'s rectangle, ScreenGrabber.java:67-72 — the argument the Robot is given.
 
-    **A function of its own where ij1 has six statements inside one method**, and it is
-    `printer.page_setup_dialog`'s seam for `printer.page_setup_dialog`'s reason: the thing this
-    ticket can assert is an argument computed two statements above a raise, and an argument
-    inside a method that raises cannot be read from outside it.
+    **A function of its own where ij1 has six statements inside one method**, and #380 split
+    it out so that the argument could be read from outside a method that then raised. The
+    raise has gone and the seam has not, because what it publishes is what
+    `docs/wayfinder/sampled-cells.tsv:18` grades this row by — the bounds, not the picture —
+    and a test that drove the whole method would be asserting them through a screen read it
+    is not allowed to take.
 
     Returns `(x, y, width, height)` in screen coordinates, or `None` when the image has no
     window — `:64`'s early return, which is the caller's to take and is returned rather than
@@ -330,11 +292,17 @@ class ScreenGrabber:
         **Four arguments reach three arms**: `"image"` and `"flatten"` share `captureImage`
         (`:16`), and `"flatten"` is not a menu row — `docs/wayfinder/command-inventory.tsv`
         has three `ij.plugin.ScreenGrabber` entries and none of them carries it. It is reachable
-        from `IJ.run("Capture Image")`'s sibling door only, which is why `LABELS` below has
+        from `IJ.run("Capture Image")`'s sibling door only, which is why `MENU_ROWS` below has
         three keys and this fork has four.
 
         The `else` at `:20` is what makes the empty argument the screen arm: `Capture Screen`'s
         props entry is a bare class name (`IJ_Props.txt:409`), so `Executer` hands it `""`.
+
+        **`:22`'s guard is live on three paths and #380 could reach none of them**, which is
+        what a row running changes about a transcribed `if`: `captureImage` returns null with
+        no image open and with a window-less image, `captureDelayed` returns null on cancel
+        and on a negative delay, and either arm returns null when ij1's `catch` swallowed the
+        screen read. All five leave the click silent and none of them raises.
         """
         imp2 = None                                                 # :15
         if arg in ("image", "flatten"):                             # :16
@@ -343,18 +311,15 @@ class ScreenGrabber:
             imp2 = self.capture_delayed()                           # :19
         else:                                                       # :20
             imp2 = self.capture_screen()                            # :21
-        # `:22-23` — `if (imp2!=null) imp2.show()`. Unreachable: each arm above either raises
-        # or returns null, and `captureImage` with no image open is the one that returns.
         if imp2 is not None:                                        # :22
             imp2.show()                                             # :23
 
     def capture_delayed(self):
         """captureDelayed, ScreenGrabber.java:26-41 — a dialog, a countdown and a beep.
 
-        Everything here runs; the refusal is the `capture_screen()` at `:40`. The two clamps
-        are ij1's and are transcribed as ij1 spells them: a negative delay abandons the row
-        (`:33`) and anything over a minute is cut to 60 (`:34`), so the loop is bounded by the
-        clamp and not by the widget — `addNumericField` accepts any number.
+        The two clamps are ij1's and are transcribed as ij1 spells them: a negative delay
+        abandons the row (`:33`) and anything over a minute is cut to 60 (`:34`), so the loop
+        is bounded by the clamp and not by the widget — `addNumericField` accepts any number.
 
         `delay` here is `:32`'s **local**, which shadows the module's `_delay` for the rest of
         the method. See the module docstring: the field is never written, so a second click
@@ -363,12 +328,18 @@ class ScreenGrabber:
         `IJ.showStatus` at `:37` counts from **1** (`i+1`) while the beep at `:38` counts from
         0, so the status line and the beep's guard are one apart — at the default the line
         reads `Delayed capture: 9/10` on the iteration that beeps.
+
+        **The ten seconds are real and are the row**: `command-effects.tsv:396` times this at
+        `ms_a=10216` and `ms_b=10231` against `122` for the same capture undelayed, and
+        `IJ.wait` here is the sleeping one. A suite that proved the countdown by waiting ten
+        seconds per assertion would be measuring the clock, so the tests replace `IJ.wait`
+        with its own recording half rather than shortening the loop.
         """
         gd = GenericDialog("Delayed Capture")                       # :27
         gd.add_numeric_field("Delay (seconds):", _delay, 0)         # :28
         gd.show_dialog()                                            # :29
         if gd.was_canceled:                                         # :30
-            return None                                            # :31
+            return None                                             # :31
         delay = int(gd.get_next_number())                           # :32
         if delay < 0:                                               # :33
             return None
@@ -379,55 +350,59 @@ class ScreenGrabber:
             IJ.show_status(f"Delayed capture: {i + 1}/{delay}")     # :37
             if delay > 4 and i == delay - 2:                        # :38
                 IJ.beep()
-        # `:40` is `return captureScreen()`, and the argument below is **PyFiji's, not ij1's**
-        # — see the module docstring's last section. Two rows stop at one statement and are
-        # owed two sentences, and this is how the one that cost ten seconds says so. No bare
-        # `# :40` on the statement itself, because `tools/line_citations.py` would then be
-        # asked to find `delay` on that line of ij1's file, where it is not: it caught exactly
-        # that on the first run of this module, which is the tool working.
-        return self.capture_screen("delay")
+        return self.capture_screen()                                # :40
 
-    def capture_screen(self, arg=""):
-        """captureScreen, ScreenGrabber.java:45-54 — the whole method is the mechanism.
-
-        `:46` declares the result null and `:48` is the first statement inside the try, so
-        there is no arm of this method that does not construct a Robot. That is what
-        `cause_bounds`' predicate says from the other side — *"There is no non-capturing arm,
-        and the predicate drops nothing"* — and it is why this refusal is the whole body
-        rather than a statement inside one.
+    def capture_screen(self):
+        """captureScreen, ScreenGrabber.java:45-54 — one screen read and a 2560x1440 image.
 
         `:49`'s rectangle is the **screen** containing the ImageJ window, not the work area:
         the committed cells record a 2560x1440 capture on a desktop whose
         `GUI.getMaxWindowBounds` is 2560x1392, so the 48 px taskbar is inside the picture. The
-        two rows that reach here would then make a 2560x1440 RGB image, which
+        resulting image is 24-bit RGB (`awt_image.from_screen_capture`), which
         `image_window.initial_mag` fits at 0.75 into a 1946x1140 frame — both figures the
-        cells carry, and both derivable here without a Robot. `tests/test_screen_grabber_rows.py`
-        §3 does the derivation; this method cannot, because it has nothing to derive them from
-        until `:49` runs.
+        cells carry and both derivable with no screen read at all.
 
-        **`arg` is PyFiji's and ij1's signature is empty**, which the module docstring's last
-        section states as a divergence rather than leaving implicit. It selects which of the two
-        sentences this one statement raises and does nothing else; the default is the undelayed
-        row's, so `ScreenGrabber().capture_screen()` — ij1's own public spelling — is unchanged.
+        **`arg` is gone and the signature is ij1's again.** #380 gave this method one
+        PyFiji-only parameter so that the two rows stopping at `:48` could be owed two
+        different refusal sentences; with the mechanism paid there are no sentences. See the
+        module docstring — it is the one divergence in this tree whose whole cause was a
+        refusal.
+
+        The two re-raises above ij1's `catch` are PyFiji's and the module docstring argues
+        them: ij1 answers a refused Robot with silence and this port answers it by name.
         """
-        _refuse(arg)                                                # :48
+        imp = None                                                  # :46
+        try:                                                        # :47
+            device = new_robot()                                    # :48
+            r = gui.screen_bounds()                                 # :49
+            img = device.create_screen_capture(r)                   # :50
+            if img is not None:                                     # :51
+                imp = ImagePlus.from_awt_image("Screenshot", img)
+        except (NotTranscribed, RuntimeError):
+            raise
+        except Exception:                                           # :52
+            pass
+        return imp                                                  # :53
 
     def capture_image(self):
-        """captureImage, ScreenGrabber.java:57-87 — the arm whose argument exists first.
-
-        Runs `:58-72`, then raises at `:78`. The five statements between the rectangle and the
-        Robot are `:73-76`: two null declarations, the `hideZoomIndicator` the module docstring
-        names, and the second wait. The wait is transcribed and the hide is not, which is the
-        only place in this class where the two halves of a statement pair come apart —
-        `ic.hideZoomIndicator(wasHidden)` at `:81` is the restore, and a refusal that took the
-        first half without the second would leave a canvas hiding its indicator for ever.
+        """captureImage, ScreenGrabber.java:57-87 — the active window's canvas, as a picture.
 
         **`IJ.get_image()` is PyFiji's declared divergence and it is load-bearing here.** ij1's
         `:58` ends the JVM when there is no image and no ImageJ instance (`IJ.java:1806-1816`);
         PyFiji returns `None` and this method takes `:59-61`'s arm, which is `IJ.noImage()` and
-        a null return — so the no-image click shows `There are no images open` and never reaches
-        the mechanism. That is the one state in which a row of this class answers without
-        refusing, and `ij1/ij.py`'s `get_image` docstring is where the divergence is argued.
+        a null return — so the no-image click shows `There are no images open` and never reads
+        the screen. `ij1/ij.py`'s `get_image` docstring is where the divergence is argued.
+
+        `:75` and `:81` are the zoom indicator's hide and restore, and they are a *pair*: the
+        restore is given `wasHidden`, the flag's previous value, so a canvas that was already
+        hiding its indicator keeps hiding it. `image_canvas.hide_zoom_indicator` transcribes
+        ij1's early return and declines the repaint-and-spin, which is reachable only from a
+        zoomed canvas — see the module docstring.
+
+        `:83`'s `getUniqueName` is the **one-argument** form, which passes null for the image
+        and therefore always strips a trailing `-N` (`WindowManager.java:357-359`). On the
+        specimen's `s.tif` it answers `s-1.tif`, which is what both committed cells record as
+        `img.title`.
         """
         imp = IJ.get_image()                                        # :58
         if imp is None:                                             # :59
@@ -440,16 +415,28 @@ class ScreenGrabber:
             return None
         win.to_front()                                              # :65
         IJ.wait(500)                                                # :66
-        # `:67-72` — the rectangle, in `capture_image_bounds` above so a test can read it.
-        capture_image_bounds(imp)
-        # `:73-74` are `imp2` and `img`, both null, and both are the Robot's product.
-        # `:75` is `ic.hideZoomIndicator(true)` — named in the module docstring, not called.
+        # `:67-72` — the rectangle, in `capture_image_bounds` above so a test can read it
+        # without taking a screen read it is not allowed to take.
+        r = capture_image_bounds(imp)
+        imp2 = None                                                 # :73
+        img = None                                                  # :74
+        ic = win.get_canvas()
+        was_hidden = ic.hide_zoom_indicator(True)                   # :75
         IJ.wait(250)                                                # :76
-        _refuse("image")                                            # :78
-        # `:79-86` — the capture, `:81`'s restore, `WindowManager.getUniqueName(imp.getTitle())`
-        # at `:83` and the `ImagePlus` at `:84`. The unique name is the one term of this cell
-        # PyFiji can produce with no Robot at all: `window_manager.get_unique_name("s.tif")`
-        # answers `s-1.tif`, which is what both committed cells record as `img.title`.
+        try:                                                        # :77
+            device = new_robot()                                    # :78
+            img = device.create_screen_capture(r)                   # :79
+        except (NotTranscribed, RuntimeError):
+            raise
+        except Exception:                                           # :80
+            pass
+        ic.hide_zoom_indicator(was_hidden)                          # :81
+        if img is not None:                                         # :82
+            # `:83` — `imp.getTitle()` is a property here (`ImagePlus.title`), which is
+            # ADR 0007's spelling for an ij1 getter over a plain field.
+            title = WindowManager.get_unique_name(imp.title)        # :83
+            imp2 = ImagePlus.from_awt_image(title, img)             # :84
+        return imp2                                                 # :86
 
 
 # ---------------------------------------------------------------------------
@@ -465,16 +452,34 @@ class ScreenGrabber:
 #: (`docs/wayfinder/command-inventory.md:402-406`), answered by `macro_installer` through the
 #: interpreter gap; claiming it here would take a row off a module that already refuses it.
 #:
-#: **Not `MENU_ROWS`**, and there is no `MENU_COMMAND` either: `MENU_ROWS` is the table of
-#: labels a click *runs*, and none of these does. `printer.py` and `profiler.py` are the
-#: precedents for a class whose unbuilt rows are `MENU_GAPS` and absent from `MENU_ROWS`
-#: entirely.
-LABELS = {
+#: **`MENU_ROWS` since [#599](https://github.com/aseeber/PyFiji/issues/599)**, where #380 had
+#: `LABELS` and no `MENU_ROWS` at all: the table of labels a click *runs* was empty while the
+#: whole class refused, and `printer.py` and `profiler.py` are still the precedents for that
+#: shape. All three moved at once because all three stop at one mechanism.
+MENU_ROWS = {
     "Capture Screen": "",               # IJ_Props.txt:409 utilities08, with the [G] shortcut
     "Capture Delayed...": "delay",      # IJ_Props.txt:410 utilities09
     "Capture Image": "image",           # IJ_Props.txt:411 utilities10
 }
 
-#: All three rows, and one mechanism. Derived from `NOT_TRANSCRIBED` through `LABELS` rather
-#: than typed again, so a sentence edited in one place cannot be stale in the other.
-MENU_GAPS = {label: NOT_TRANSCRIBED[arg] for label, arg in LABELS.items()}
+MENU_COMMAND = ScreenGrabber
+
+#: All three of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph.
+#:
+#: Equal to `MENU_ROWS` for `gel_analyzer.BUILT_LABELS`' reason — *what puts a label here is
+#: that the click the reference recorded completes* — and trivially so, since `MENU_GAPS`
+#: below is empty and this tuple has nothing to exclude.
+#:
+#: **All three carry a refusal inside them and all three are built**, which is that same
+#: declaration's second rule read three times over. Two of the refusals are states no
+#: committed cell records: a session with no toolkit (`new_robot`) and a zoomed canvas
+#: (`image_canvas.hide_zoom_indicator`). Both are reachable, both are counted by
+#: `port_barrier` as refusing defs, and neither is on the arm the reference drove.
+BUILT_LABELS = ("Capture Screen", "Capture Delayed...", "Capture Image")
+
+#: **Empty since [#599](https://github.com/aseeber/PyFiji/issues/599)**, and kept rather than
+#: deleted for `clipboard.MENU_GAPS`' reason: `executer.ROW_DECLARATIONS` reads the name off
+#: every command module, and an absent table and an empty one say different things to a
+#: reader — the first that nobody has asked, the second that somebody asked and the answer is
+#: none. All three entries left together, because all three named `java.awt.Robot`.
+MENU_GAPS = {}

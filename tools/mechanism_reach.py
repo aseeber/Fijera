@@ -1068,7 +1068,34 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the class without constructing one. So the entry retires having spent its
 #: whole life demonstrating the inequality #193's third ground truth states: a correct
 #: boundary flattens these readings, and here four of them were already flat.
-DIGEST = "d6c5bd90e58246509eb8bdf2fc77a2954fed5b63fbf20ef9c1cc8183d1fda0bc"
+#:
+#: **[#599](https://github.com/aseeber/PyFiji/issues/599) is `0 6` a SIXTH time — 20
+#: mechanisms to 19, `java.awt.Robot` out, and no surviving row rewritten.** A sixth
+#: consecutive reading of the same two numbers, and the first to arrive from an entry with
+#: **three** labels rather than one or two: the shape survives the group size, which none of
+#: the five before it could show. The entry above called `0 6` *"a property of the asset
+#: rather than a run"* on the strength of five distinct causes; what this adds is that it is
+#: not a property of *small* entries either.
+#:
+#: Its last six readings, for the record this file keeps of what a paid entry looked like:
+#: `name` 3/419, `class` 422/0, `method` 3/419, `guarded` 3/419, `partial` 3/419 and
+#: `sealed` 3/419 of 422. **Five of the six readings agreed on 3 and the mechanism had three
+#: labels** — the same five-of-six shape #598's entry recorded one number lower, and with
+#: the agreement arriving for a different reason. There the five agreed because the boundary
+#: was correct; here they agree because `ij.plugin.ScreenGrabber` is a **leaf**, so every
+#: reading that asks *which rows can reach these two methods* answers *this class's own
+#: three* and there is nothing downstream to disagree about. `class` at 422 is the control
+#: that says so: the class-level reading rules out nothing, because a class reading is a
+#: reading of the strongly-connected component and every site in this table is inside it.
+#:
+#: And `name` disagreeing at 3 rather than above it is the detail worth keeping, because it
+#: is the opposite of #598's: there the word was commoner than the call (nine files naming
+#: `HistogramWindow`, two constructing one), and here the word appears in exactly the file
+#: that makes the call. `java.awt.Robot` is spelled nowhere in the pinned tree —
+#: `ScreenGrabber.java:5` is `import java.awt.*` — so `name` is matching `Robot` in the two
+#: `new Robot()` lines and nowhere else. A name reading agreed with a call reading because
+#: the name was *rarer* than usual, not because it was more accurate.
+DIGEST = "69883c4c55a1e1a576ac0178454fd90af04bacb20c3441f837aa248b54adc630"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2141,25 +2168,34 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # graph answers *can this row reach that site* and nothing about how wide the site is —
     # #570's reading, and this is the first retirement where the width was not merely
     # unstated but wrong.
-    # `Plugins > Utilities`' three capture rows, [#380](https://github.com/aseeber/PyFiji/issues/380).
-    # **The third site set in this table whose mechanism is not an ij1 class**, after the growth
-    # pass and `java.awt.print.PrinterJob`, and it is resolved the way `PrinterJob` is: the sites
-    # are the ij1 methods whose bodies *are* the subsystem. `java.awt.Robot` has no node in the
-    # pinned tree, which is #290's measured failure mode for a name a walk cannot find.
     #
-    # **Two methods rather than one, and the class's own fork is why.** `run`'s three arms send
-    # `""` and `delay` to `captureScreen` and `image` to `captureImage` (`ScreenGrabber.java:16-21`),
-    # so a single site would leave one of the three rows unreached by a walk that is asked whether
-    # the mechanism was hit. That is `PrinterJob`'s two-arm case with the two arms in *different*
-    # methods instead of two overloads of one name, so the walk sees two nodes here and one there.
+    # **`"java.awt.Robot"` was an entry here from
+    # [#380](https://github.com/aseeber/PyFiji/issues/380) to
+    # [#599](https://github.com/aseeber/PyFiji/issues/599)**, and it retires with its
+    # `command_survey.MECHANISM_NAMES` entry on the commit that built all three of its rows:
     #
-    # Narrow by grep and not by reading: `new Robot`/`java.awt.Robot` has no other class in the
-    # 352 files `outside_jvm.SCANNED_FILES` counts, so the reach of this name is bounded by one
-    # file. Whether it lands in `NARROW` below is the calibration's to say, not this comment's.
-    "java.awt.Robot": frozenset({
-        ("ij.plugin.ScreenGrabber", "captureScreen"),         # ScreenGrabber.java:48
-        ("ij.plugin.ScreenGrabber", "captureImage"),          # ScreenGrabber.java:78
-    }),
+    #     "java.awt.Robot": frozenset({
+    #         ("ij.plugin.ScreenGrabber", "captureScreen"),     # ScreenGrabber.java:48
+    #         ("ij.plugin.ScreenGrabber", "captureImage"),      # ScreenGrabber.java:78
+    #     }),
+    #
+    # It was the third site set here whose mechanism is not an ij1 class, after the growth pass
+    # and `java.awt.print.PrinterJob`, and it was resolved the way `PrinterJob` is: the sites
+    # are the ij1 methods whose bodies *are* the subsystem, because `java.awt` has no node in
+    # the pinned tree (#290's failure mode for a name a walk cannot find).
+    #
+    # **The two-method seed is what is worth keeping, and it is the mirror of
+    # `ij.gui.HistogramWindow`'s `<init>` seed two paragraphs up.** That one collapsed seven
+    # constructors into one node and stayed correct across two tickets twenty-nine apart; this
+    # one deliberately did *not* collapse, because `run`'s three arms send `""` and `delay` to
+    # `captureScreen` and `image` to `captureImage` (`ScreenGrabber.java:16-21`), and a single
+    # seed would have left one of the three rows unreached by a walk asked whether the
+    # mechanism was hit. Both seeds were chosen for the same question — *which node does every
+    # row that needs this pass through* — and the answers went opposite ways on two classes one
+    # directory apart. The seed is a reading of the **fork**, not of the class.
+    #
+    # It paid out **three of three**, the first entry in this table to free its whole group on
+    # one ticket from a group larger than two.
     # `Help > About ImageJ...`, [#315](https://github.com/aseeber/PyFiji/issues/315).
     # **Both methods, and the second is the first's only caller** -- `updateBounds` is where the
     # measurement is asked for and `stringWidth` is where it is taken, and neither is reachable
@@ -2351,20 +2387,24 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # bounds arms and not rows — is what kept the member in place through the event it
           # named.
           "java.awt.print.PrinterJob",
-          # [#380](https://github.com/aseeber/PyFiji/issues/380)'s, and the seventh. **The
-          # second member that arrived as a finding on the commit that created the mechanism**,
-          # after `ij.gui.HistogramWindow`, and the first whose narrowness was known before the
-          # walk ran: `new Robot`/`java.awt.Robot` has exactly one class in the 352 files
-          # `outside_jvm.SCANNED_FILES` counts, so no row outside `ij.plugin.ScreenGrabber` can
-          # reach either site and `guarded` rules out every row but its own.
           #
-          # It is also the first member that reaches **three** rows, which is worth saying
-          # beside `NARROW_REACH = 2`: that constant bounds the arms and not the rows, and this
-          # mechanism has two arms — `captureScreen`, which `""` and `delay` share, and
-          # `captureImage` — with three menu rows hung off them. `Hotkeys`' two labels on one
-          # branch is the same distinction seen at the other end, and the reading it produces
-          # is the same: `partial == guarded` exactly, so the completions buy nothing here.
-          "java.awt.Robot",
+          # **`"java.awt.Robot"` was the seventh member, from
+          # [#380](https://github.com/aseeber/PyFiji/issues/380) to
+          # [#599](https://github.com/aseeber/PyFiji/issues/599)**, and it is the member that
+          # made `NARROW_REACH` what it is: it reached **three** rows where every other member
+          # reached one or two, and the constant was raised from 2 to 3 to admit it. The
+          # argument for the raise is in `NARROW_REACH`'s own docstring and it stands —
+          # `of_rows - guarded` is a row count standing in for an arm count, and ij1 decides
+          # how many labels hang off an arm — so the constant is **left at 3** now the member
+          # has gone.
+          #
+          # That is a deliberate choice and not an oversight. Lowering it to 2 would pass
+          # today: no surviving member reaches three rows, and the pin below is against the
+          # derived set in both directions, so the suite would stay green either way. What it
+          # would cost is the one reading this constant exists to make — the next three-row
+          # mechanism would be excluded by a threshold nobody re-argued, and the argument for
+          # admitting one is already written above it. A bound that tracks the largest member
+          # is a bound that measures the members rather than the property.
           # [#482](https://github.com/aseeber/PyFiji/issues/482)'s **eight**, and they are the
           # first arrivals here that say more about this tuple than about themselves.
           #

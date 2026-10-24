@@ -300,12 +300,20 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # not freed, because what was missing was a *row of a data table* and not a method.
     # #578's arrival was a name whose class the port transcribes; this is the same shape
     # leaving, and it leaves because somebody ran an instrument.
-    assert len(held) == 10, held
-    # 8 -> 9 with #578's arrival, and 9 -> 8 with #589's departure. The pair of counts
-    # keeps saying what it is for: ten `(name, class, method)` triples over eight
-    # distinct names, so two names hold two defs each and the rest hold one. #589 took
-    # a name that held **two** defs, which is why both numbers moved by one.
-    assert len({name for name, _c, _m in held}) == 8, held
+    # **10 -> 8 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, and the
+    # departure is `java.awt.Robot`, held here by `ScreenGrabber.captureScreen` and
+    # `ScreenGrabber.captureImage`. It is the **largest single fall** this set has had and
+    # the first where a name holding two defs left because **both** of them were built --
+    # #589's two left because a data file gained a row, so those defs were transcribed the
+    # whole time. The set has now lost a two-def name twice, by the two opposite causes the
+    # paragraph above separates.
+    assert len(held) == 8, held
+    # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
+    # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
+    # over seven distinct names, so one name holds two defs and the rest hold one. #589 and
+    # #599 each took a name that held **two**, which is why both numbers moved together
+    # twice -- and the one two-def name left is what keeps the pair from being a tautology.
+    assert len({name for name, _c, _m in held}) == 7, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

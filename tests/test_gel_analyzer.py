@@ -1204,7 +1204,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # started running, and its cell's only key is `wins`, which this instrument cannot
     # check. So a row joining this count is a row that LANDED -- the count rises when the
     # port gets better, which is this file's own reading of what `unanswerable` measures.
-    assert len(unanswerable) == 113, "built rows with an unanswerable key in their cell"
+    # 113 -> 114 with [#599](https://github.com/aseeber/PyFiji/issues/599), and **three
+    # rows landed to move it by one**, which is the entry above read at a larger size.
+    # `Capture Screen`, `Capture Delayed...` and `Capture Image` all started running; only
+    # one of the three joins this count, because the other two cells carry terms this
+    # instrument can check. So the count is of *cells with an unanswerable key* and not of
+    # rows that landed, and the first landing of more than one row at a time is what makes
+    # that legible -- the same distinction `silent_arms.ROW_EXPOSURE` drew on the same
+    # commit from the other side, where three rows moved a pin by three.
+    assert len(unanswerable) == 114, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

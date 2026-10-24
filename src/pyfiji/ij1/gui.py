@@ -81,8 +81,17 @@ one's own docstring.
 NOT TRANSCRIBED, and each for its own reason: `scale`/`scalePopupMenu` (a
 `Prefs.getGuiScale()` of 1 on this install makes every one of them an early
 return), `fixScrollbar` (Windows-8 workaround), `showCompositeAdvisory` (needs
-composite images), `createBlankImage` (marked *Obsolete* in ij1 itself) and the
-`getScreenBounds` family (the composite above).
+composite images) and `createBlankImage` (marked *Obsolete* in ij1 itself).
+
+**The `getScreenBounds` family was on that list until
+[#599](https://github.com/aseeber/PyFiji/issues/599)**, which needed the one
+overload `ScreenGrabber.java:49` calls — `getScreenBounds(Component)`, the
+*un*-shrunk rectangle — and built `screen_bounds` below beside
+`max_window_bounds`. The family is six overloads and this package now holds the
+reduction of exactly one of them, which is why the list above lost a line rather
+than a clause: the two that take a `Point` and the two that shrink by insets are
+still absent, and `ij1/image_info.py`'s entry for `:378` says what that costs the
+one other caller in this tree.
 
 **The reason beside the one-argument overload used to read *"whose five callers
 are all tool-options dialogs PyFiji has no tools for"*, and it was wrong in both
@@ -319,3 +328,46 @@ def max_window_bounds():
             "gui.max_window_bounds_listener is unset. Install ui/main_window "
             "or a test double before asking ij1/ for a screen rectangle")
     return max_window_bounds_listener()
+
+
+#: `GUI.getScreenBounds(Component)`'s answer for **the main window's screen**, supplied by
+#: whoever owns a toolkit. `ui/main_window` installs it; `None` until it does, which is
+#: `max_window_bounds_listener`'s arrangement above and its reason.
+screen_bounds_listener = None
+
+
+def screen_bounds():
+    """`GUI.getScreenBounds(IJ.getInstance())`, GUI.java:80-88,94-96 — the whole screen.
+
+    **The same composite as `max_window_bounds` with `accountForInsets` false**, which in
+    ij1 is literally the same method: `getScreenBounds(Component)` is
+    `getScreenBounds(component, false)` (`:94-96`) and `getMaxWindowBounds(Component)` is
+    `getScreenBounds(component, true)` (`:106-108`), one body, one boolean, and
+    `shrinkByInsets` returning its argument unchanged when the insets are null (`:116`).
+    So the pair here is two seams where ij1 has one method, and the reason is that the
+    *caller's* toolkit is what supplies each rectangle (`max_window_bounds`' docstring):
+    Qt spells the two as `QScreen.geometry()` and `QScreen.availableGeometry()`, two calls
+    rather than one call with a flag, so the flag has nowhere to live on this side.
+
+    **The difference is a taskbar and it is the whole of what this row buys.** On ADR
+    0001's desktop the two answer `0,0 2560x1440` and `0,0 2560x1392`; the 48 px between
+    them is the Windows taskbar, and `command-effects.tsv:395` records the screenshot as
+    `img.w=2560 img.h=1440` — so `Plugins ▸ Utilities ▸ Capture Screen` photographs the
+    taskbar and a row built on the work area would have cropped it off.
+
+    **No argument, where ij1 has one**, for `max_window_bounds`' reason exactly and with
+    one more caller to say it about. Two call sites in this tree pass a component:
+    `ScreenGrabber.java:49` passes `IJ.getInstance()`, which is what this seam answers
+    for, and `ImageInfo.java:378` passes the *image* window, which it does not —
+    `ij1/image_info.py`'s `ABSENT_ABOVE_THE_WINDOW` entry carries that residue, and it is
+    a narrower absence since #599 than the whole family it used to name.
+
+    Built for [#599](https://github.com/aseeber/PyFiji/issues/599).
+
+    Returns `(x, y, w, h)`, the same tuple `max_window_bounds` returns and `center` takes.
+    """
+    if screen_bounds_listener is None:
+        raise RuntimeError(
+            "gui.screen_bounds_listener is unset. Install ui/main_window "
+            "or a test double before asking ij1/ for a screen rectangle")
+    return screen_bounds_listener()

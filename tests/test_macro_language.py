@@ -1366,8 +1366,11 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # see coming, which is why the membership above carries this test's claim and the total
     # only records where the vocabulary stands. 20 after #598 retired
     # `ij.gui.HistogramWindow`, which is a third such landing and the first whose entry was
-    # paid by two tickets through two constructors of the same class.
-    assert len(names) == 20
+    # paid by two tickets through two constructors of the same class. 19 after #599
+    # retired `java.awt.Robot`, a fourth such landing and the first whose entry was paid
+    # by **building a seam this port had never had any version of** -- a screen read --
+    # rather than by transcribing more of a class it already held.
+    assert len(names) == 19
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_not_the_class():

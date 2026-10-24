@@ -1372,7 +1372,16 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # under it carried a measured-sounding number about ij1 (*"differs in three
     # statements"*) that was wrong by four sites. Five readings above about what a queue
     # cannot show, and this one about what it can show **falsely**.
-    assert len(live) == 35
+    # 35 -> 32 with [#599](https://github.com/aseeber/PyFiji/issues/599), `Capture Screen`,
+    # `Capture Delayed...` and `Capture Image` together — a **seventh** failure mode, and
+    # the one this list had been circling: the entry was accurate, the sentence beneath it
+    # was accurate, and *neither could show that paying it took two seams rather than one*.
+    # `java.awt.Robot` named the statement all three rows stop at; two of the three then
+    # want `GUI.getScreenBounds` one statement further down, and `ij1/` had no way to
+    # measure a screen. The sixth mode is a sentence that says something false about ij1;
+    # this one is a name that says nothing at all about what is behind it, which is the
+    # queue working exactly as specified and still not answering the question a ticket asks.
+    assert len(live) == 32
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1587,7 +1596,15 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # position and not an extent*, and this one is *a sentence that volunteers an extent is
     # a claim about ij1 that no instrument in this tree reads*. Both are about what a
     # sentence can carry; only this one is about it being wrong.
-    assert len(declared) == 20
+    #
+    # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, a SEVENTH
+    # reading: `java.awt.Robot` paid in full with **three** labels leaving, the first
+    # three-of-three this vocabulary has recorded. Every reading above is about what a
+    # sentence can and cannot carry; this one is about what a *name* cannot — the entry was
+    # right about the wall and silent about the second seam behind it, which is the same
+    # finding one level up from #589's and #598's and the first that cannot be blamed on
+    # any word anybody chose.
+    assert len(declared) == 19
 
 
 # ===========================================================================
@@ -1782,7 +1799,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # entry above happened not to separate — a landing can add a file here and move
     # `claim_audit.transcribed_classes` by nothing at all.
     # 297 -> 298 with #597, for `src/pyfiji/ui/recorder.py`.
-    assert port_barrier.MODULES == 298
+    assert port_barrier.MODULES == 299
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2031,7 +2048,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # one is `distribution.run_table`'s, which ran thirty-eight statements above itself. So
     # `WHOLE_BODY_REFUSALS` holds at 82 without a cancellation — nothing on either side was
     # a door.
-    assert port_barrier.REFUSING_DEFS == 324
+    assert port_barrier.REFUSING_DEFS == 326
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2220,7 +2237,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # entry above (*a door is paid and a library's worth of branches arrives*) is answered
     # by its mirror: a **door arrives** and so do three branches, and what separates the two
     # pins is still the same question of whether a `def`'s whole body is the refusal.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 82
+    assert port_barrier.WHOLE_BODY_REFUSALS == 81
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2525,7 +2542,7 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # say both halves of one rule — a module acquires declarations when somebody builds
     # enough of it to see what is missing, and acquires none when the thing built had
     # already been named.
-    assert silent_arms.ROW_EXPOSURE == 204
+    assert silent_arms.ROW_EXPOSURE == 207
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
