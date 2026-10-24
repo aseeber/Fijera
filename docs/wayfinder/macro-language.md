@@ -479,10 +479,12 @@ which is what makes the two-way test one loop over the whole symbol table.
 ## 21. The three sentences left are derived from the jar
 
 `Display LUTs`, `Measure Stack...` and `Search...` each name the built-ins their macro wants
-and this port has not. That list is a count of `BUILT_IDS`, so it goes stale on any ticket
-that lands a built-in — and the ticket that lands one has no reason to open
-`ij1/simple_commands.py`. `tests/test_macro_language.py` therefore tokenizes each
-`macros/*.txt` out of `ij-1.54p.jar`, partitions its function symbols against `BUILT_IDS`,
+and this port has not. (**One, not three, since #596 paid `Measure Stack...`'s bill and #604
+paid `Search...`'s** — see §27 and §28. The paragraph is left in its original tense because
+what it is about is the derivation and not the count.) That list is a count of `BUILT_IDS`,
+so it goes stale on any ticket that lands a built-in — and the ticket that lands one has no
+reason to open `ij1/simple_commands.py`. `tests/test_macro_language.py` therefore tokenizes
+each `macros/*.txt` out of `ij-1.54p.jar`, partitions its function symbols against `BUILT_IDS`,
 and asserts each sentence names exactly the difference and nothing extra.
 
 Fifteen, ten and fourteen, against this row's zero. **That is why this row was the landing
@@ -671,3 +673,131 @@ paid**, either — and that one cannot be added, because it is not a property of
   other built-ins call and this class does not keep; and **`IJ.setKeyUp(IJ.ALL_KEYS)`** with
   `shiftKeyDown`/`altKeyDown`, whose only writer is the refused `setKeyDown` — a field no door
   can make non-default cannot need clearing.
+
+## 28. The fourth slice: one bill paid whole, and a name is a global resource
+
+[#604](https://github.com/aseeber/PyFiji/issues/604) built `macros/Search.txt`'s twelve
+built-ins and `Plugins ▸ Utilities ▸ Search...` runs. `ij.macro.Interpreter` is down to
+three labels, and the one macro row left on it is `Display LUTs`.
+
+**The row's committed cell records nothing at all, two different arms produce it, and
+the `ms` belongs to neither.** `command-effects.tsv:392` is `-` on both specimens with
+`ms` of 2087 and 3273, against this class's median of about 170.
+`docs/wayfinder/simple-commands.md` read that as *work done inside a subsystem the
+instrument does not observe* and called it an instrument gap. It is not that, and it is
+also not the obvious alternative.
+
+`Search.txt:33` is `Dialog.show()`, and what that does depends on whether the caller set
+macro options. [#502](https://github.com/aseeber/PyFiji/issues/502)'s §0 — in
+`column-growth-rows.md` — established that `tools/command_effects.js:2334` drives **every**
+row through `IJ.run(label, options)`, so `showDialog` takes `GenericDialog.java:1509-1512`,
+`dispose(); return;`, and the macro runs **on**. It then stops four lines later, by one
+character: `addStringField("_", …)` saves the empty label, so `Macro.getValue` searches the
+options string for a bare `=`; `path=<tmp>/o.tif` has one; `Macro.java:121-124` requires
+that a key not be preceded by a letter, `h` is one, no second `=` exists, and the default
+comes back. `str` is `""` and `:38-39` is `exit("Search string is empty")`. Had that guard
+not been there, this row would have walked the whole macros and plugins tree looking for a
+path — which is the reading the `ms` would support, and the only one that does.
+
+On the other arm — a click, no options — the dialog is shown and a cancel throws
+`MACRO_CANCELED` at `:33`. **Both arms leave every watched key alone, which is why the cell
+cannot tell them apart**, and both are driven here. The timing is left as an open reading:
+`:39` does not account for two to three seconds, a dismissed dialog would, and #502's
+ruling says there was no dialog. Settling it needs the reference re-driven.
+
+So the row is built on three graders: the cell as a difference of two 29-key snapshots on
+**each** arm, the dialog's seven cells and four insets, and a drive of the OK path over a
+scratch folder that nothing in the reference can see.
+
+**And a click reaches none of them.** This dialog's two-line `addMessage` spans both
+columns and wants more width than they give, so `generic_dialog.arrange_grid` refuses with
+`GridBagLayout`'s column-growth pass — the wall #502 found seven labels behind and gating
+**none** of them, because it stands in front of a click and every committed cell is a
+macro-arm cell. `Search...` is a further label in that position and a **sharper** one than
+the seven: for `FFT Options...` or `Reduce Dimensionality...` the dialog is a step on the
+way to work, and here the dialog is the whole row. The ruling is #502's and is not
+reopened; what this ticket adds is that it now covers a row whose click yields a refusal
+and nothing else, and `tests/test_search_row.py` asserts that refusal directly so the fact
+is checked rather than implied.
+
+**Four `setInsets` calls land where a statement order puts them.**
+`GenericDialog.addRadioButtonGroup:712` reads `getInsets(5, 10, 0, 0)` — which consumes a
+pending `setInsets` — *before* its label arm, and `:717` then issues a `setInsets` of its
+own for the label it is about to add. Read `:712` after the `addMessage` instead, which is
+the natural way to write it, and the label and the group swap top insets and the group
+moves ten pixels left. `Search.txt:26`'s `Dialog.setInsets(2,20,0)` is the call that makes
+it observable. A labelled radio group also adds **two** cells and not one.
+
+**One number could not be measured and is named rather than guessed.**
+`docs/wayfinder/awt-peer-metrics.tsv` sweeps `new Checkbox(label)`; ij1's radio buttons are
+`new Checkbox(label, cg, state)`, which the Windows peer draws round. Whether the two
+preferred sizes agree is unknown here, `generic_dialog.radio_button_size` assumes they do
+and says so, and nothing in this tree grades it — this row's cell carries no geometry. One
+`sweep:CheckboxGrouped` row in `tools/awt_dialog_peers.js`, re-run under `jjs` (neither
+lock), settles it; `tests/test_search_row.py` fails the day somebody adds that row, so the
+assumption cannot be retired quietly.
+
+**The slice is fifteen ids and the bill was twelve.** `startsWith`, `getDir` and `write`
+each share an ij1 `case` with a billed name (`Functions.java:225`, `:263`, `:105`), so
+building the billed one builds them and leaving them out would invent a distinction ij1
+does not make. A slice is never the size of the bill it pays, and the gap is a property of
+ij1's `switch`.
+
+**And the two remaining bills had no name in common.** §27 found `Search`'s and
+`ShowAllLuts`' bills shrinking together because four names were on both lists. They are now
+disjoint: `Search`'s twelve were the file built-ins and `ShowAllLuts`' twelve are the
+drawing, so this slice paid twelve of one and **none** of the other and `Display LUTs` is
+still at twelve. §27's correction — *there is no field for how much of a mechanism another
+row already paid* — gets its control here: the overlap between two macros' bills is a
+property of the macros, and a reader predicting the next payment from the last one has no
+rule to use.
+
+**The port's variable scoping is ij1's, and `Search.txt` depends on the half that looks
+wrong.** `Interpreter.lookupVariable():1900-1917` scans the **whole** stack for a read,
+where `lookupLocalVariable:1823-1841` stops at `startOfLocals` for a write. So a function
+reads an outer local and writes a new one of its own, which is why `searchName` can read
+`find`'s `dir` parameter and why `showMessageInHeader`'s `firstLine = false` does not stick.
+`macro-reference.tsv`'s `pgm scope` row measured the write half; the read half is this
+port's two transcribed lookups agreeing with ij1's two.
+
+**A name is a global resource in `port_barrier`'s resolver.** This landing flipped **25**
+methods `built` -> `refuses` — the largest flip that census has recorded, against #597's
+four — and not one of them is a new refusal in the product. `IJ.showStatus(s)` parses as
+`attr:loose`, `_by_name` answers every `def show_status` in the package, and
+`Functions.show_status` is now one of them. Six of the fifteen new names already existed
+over 23 earlier definitions (`get_directory` 8, `show_progress` 7, `split` 3,
+`open_as_string` 2, `show_status` 2, `parse_int` 1), and dropping the fifteen new defs out
+of `by_name` restores all 25. The names are ij1's and are not negotiable, so **transcribing
+a class whose methods are generic verbs re-colours unrelated callers**, by an amount that
+is a property of how common the verb is.
+
+**Two prose counts disagreed with green pins, in two files, found by reading rather than
+by any ratchet.** `ij1/simple_commands.py` said *seven* `MENU_GAPS` entries over a table of
+six, stale since #598; `tools/command_survey.py`'s mechanism pane said *one of these sits
+at two paths* when `tests/test_roi_defaults.py` has asserted that set empty since #539, 65
+tickets. In both cases the pin went red on the landing that moved the number, was moved,
+and the sentence beside it was not. The lesson is narrower than *derive it*: **a prose
+number that cites its oracle is still not checked by it**, and the repair is either to
+stop stating the number or to make a test read the sentence.
+
+## What is declared and not paid
+
+* **`Display LUTs`' twelve** — `drawString`, `getList`, `makeRectangle`, `newImage`,
+  `rename`, `selectWindow`, `setBackgroundColor`, `setBatchMode`, `setColor`, `setFont`,
+  `setForegroundColor`, `setJustification` — re-derived and unchanged by this slice.
+  Its cell (`:174`) wants a 1032x600 RGB montage at `img.px=98180154`, a clipboard digest
+  and a window position, so it also wants `Copy`, `Paste`, `Add Slice`, `Clear`,
+  `Canvas Size...` and `Make Montage...` to be right.
+* **`Functions.showProgress`'s `showInBatchMode` flag.** Both ij1 arms call
+  `progressBar.show(x, true)` and `IJ.showProgress` passes `false`; this port has no door
+  that carries the flag, so the two agree except under `setBatchMode(true)` —
+  which `Search.txt` never sets and `ShowAllLuts.txt:6` does.
+* **`IJ.protectStatusBar` and `statusBarThread`**, so `showStatus("!...")` refuses by name.
+* **`Dialog`'s other sixteen members** and **`File`'s other thirty**, named in
+  `Functions.DIALOG_MEMBERS_ABSENT`, `FILE_MEMBERS_ABSENT`, `FILE_PREFIXES_ABSENT` and
+  `FILE_MEMBERS_ABSENT2`, each graded against `Functions.java` itself.
+* **`print("[Title]", s)`** (`printToWindow`, `:3694-3730`) and **`print("~0~", s)`**
+  (the `File.open` writer), which are two of `print`'s four arms and reach different ij1
+  code from the Log arm.
+* **`IJ.openAsString`'s empty-path chooser** (`IJ.java:2224-2229`), unreachable from any
+  caller in this tree.

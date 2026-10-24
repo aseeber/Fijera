@@ -131,9 +131,28 @@ turns out to hold five distinct causes — which is the fact a single per-ticket
    reference sampled before the new thread registered a window. The instrument *can* see
    non-image windows — `Table...` and `Interactive Interpreter...` both record one appearing in
    `wins` — so this is the race, not blindness. **An instrument gap.**
-5. **`Search...` — work inside an unwatched subsystem.** 1755 ms and 1885 ms, by far the slowest
-   of the 24, and nothing any watched key can see. **A second instrument gap, with a different
-   cause from the fourth.**
+5. ~~**`Search...` — work inside an unwatched subsystem.** 1755 ms and 1885 ms, by far the
+   slowest of the 24, and nothing any watched key can see. **A second instrument gap, with a
+   different cause from the fourth.**~~ — **false in both halves, and
+   [#604](https://github.com/aseeber/PyFiji/issues/604) found it by building the row.**
+   The figures are the only ones on this page that do not match
+   `command-effects.tsv:392`, which records **2087 and 3273**. And the diagnosis is a
+   guess dressed as a finding: `macros/Search.txt:33` is `Dialog.show()`, and under the
+   macro options `tools/command_effects.js:2334` sets for **every** row
+   (`column-growth-rows.md` §0) it shows nothing, runs on, and exits four lines later at
+   `:38-39` with *Search string is empty* — because `addStringField("_", …)` saves an
+   empty label and `Macro.java:121-124` refuses to match the `=` inside `path=`. **Not an
+   instrument gap**: the cell is exact and this port reproduces it on that arm and on the
+   cancel arm both.
+
+   What is still unexplained is the **time**. `:39` does not account for two to three
+   seconds; a dismissed modal dialog would, and #502's ruling says there was no dialog.
+   Left open rather than resolved, because resolving it needs the reference re-driven —
+   and recorded here because the sentence above shows what happens when a timing is
+   explained rather than measured. See `macro-language.md` §28.
+
+   Which leaves reason 4 as the only instrument gap of the five, and makes the sentence
+   below — *reasons 4 and 5 are the fifteenth caution exactly* — half true.
 
 Reasons 1–3 are #144's fork arriving from the other direction: an invariant cell is one arm of
 two, and here the arm it proves is the *identity*. Reasons 4 and 5 are the fifteenth caution

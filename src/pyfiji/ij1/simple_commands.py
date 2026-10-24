@@ -194,17 +194,32 @@ NOT_TRANSCRIBED = {
     # why they are now **derived**: `tests/test_macro_language.py` tokenizes each
     # `macros/*.txt` out of `ij-1.54p.jar`, partitions its function symbols against
     # `functions.BUILT_IDS`, and asserts each sentence names exactly the difference.
-    "search": ("ij.macro.Interpreter's built-in library. "
-               "IJ.runMacroFile('ij.jar:Search') (SimpleCommands.java:116) reaches "
-               "Macro_Runner.runMacroFromIJJar, which is built -- and then "
-               "macros/Search.txt's 139 lines call twelve built-ins ij.macro.Functions "
-               "does not have here: File, endsWith, getArgument, "
-               "getDirectory, getFileList, getString, indexOf, parseInt, print, "
-               "showProgress, showStatus and split. Fourteen when #586 wrote this and "
-               "twelve now, both figures derived: #596's slice paid two of them without "
-               "opening this module. The core -- the tokenizer, the "
-               "program, the expression grammar and the sixteen math functions -- is "
-               "built, and so are this macro's four others"),
+    # **`search` is gone**, removed by
+    # [#604](https://github.com/aseeber/PyFiji/issues/604), which built all twelve. Its
+    # sentence was
+    #
+    #     ij.macro.Interpreter's built-in library. IJ.runMacroFile('ij.jar:Search')
+    #     (SimpleCommands.java:116) reaches Macro_Runner.runMacroFromIJJar, which is
+    #     built -- and then macros/Search.txt's 139 lines call twelve built-ins
+    #     ij.macro.Functions does not have here: File, endsWith, getArgument,
+    #     getDirectory, getFileList, getString, indexOf, parseInt, print, showProgress,
+    #     showStatus and split. Fourteen when #586 wrote this and twelve now, both
+    #     figures derived: #596's slice paid two of them without opening this module.
+    #     The core -- the tokenizer, the program, the expression grammar and the sixteen
+    #     math functions -- is built, and so are this macro's four others
+    #
+    # and it counted down correctly over three tickets -- sixteen, fourteen, twelve -- with
+    # every figure derived by `tests/test_macro_language.py` from the jar's own bytes.
+    # **No clause of it was ever found false**, which is what a derived count buys: four of
+    # the sentences this table has retired (`about`, `install`, `installation`, `itor`)
+    # went stale first and were each a hand-written claim about a class.
+    #
+    # The twelfth name was `getString`, and no statement of the macro reaches it:
+    # `macros/Search.txt:34` is `Dialog.getString()`, the **member**, and the bill lists
+    # the top-level built-in because the tokenizer resolves the same symbol for both. Built
+    # regardless -- paying eleven and naming the twelfth would have left this sentence true
+    # and the row running at the same time, which is the one combination no instrument here
+    # can report.
     # **`import` and `table` are gone**, removed by
     # [#516](https://github.com/aseeber/PyFiji/issues/516), which built both statics into
     # `ij1/opener.py`. Their sentences were
@@ -1164,12 +1179,52 @@ class SimpleCommands:
         search box reopens with the previous term. Nothing else is owed: with an interpreter
         this arm is complete.
 
-        Its cell is empty and its `ms` is 1755 and 1885 — by far the slowest of the 24 — so
-        the macro ran, took nearly two seconds, and left nothing any watched key can see.
+        Its cell is empty and its `ms` is 2087 and 3273 — by far the slowest of the 24 — so
+        the macro ran, took two to three seconds, and left nothing any watched key can see.
         A third shape for #148: not an identity arm and not a sampling race, but work done
         entirely inside a subsystem the instrument does not observe.
+
+        **TWO ARMS REACH THAT CELL AND THE `ms` BELONGS TO NEITHER OF THEM.**
+        `macros/Search.txt:33` is `Dialog.show()`, and what it does depends on whether the
+        caller set macro options. `docs/wayfinder/column-growth-rows.md` section 0 is
+        [#502](https://github.com/aseeber/PyFiji/issues/502)'s ruling that
+        `tools/command_effects.js:2334` drives **every** row through `IJ.run(label,
+        options)`, so `showDialog` takes `GenericDialog.java:1509-1512` -- `dispose();
+        return;` -- and the macro runs **on**. It then stops four lines later:
+        `addStringField("_", ...)` saves the empty label, `Macro.getValue` searches the
+        options for a bare `=`, `Macro.java:121-124` rejects the one in `path=` because a
+        letter precedes it, the default comes back, and `:38-39` is `exit("Search string
+        is empty")`. On the other arm -- a click, with no options -- the dialog is shown
+        and a cancel runs `finishUp` and throws `MACRO_CANCELED` at `:33`.
+
+        **Both arms leave every watched key alone, which is why the cell cannot tell them
+        apart, and [#604](https://github.com/aseeber/PyFiji/issues/604) drives both.** What
+        neither explains is the `ms`: 2087 and 3273 against this class's median of about
+        170. Dismissing a dialog would account for it and `:39` would not, and #502's
+        ruling says there was no dialog. That is left as an open reading rather than
+        resolved, because resolving it needs the reference re-driven and this port's two
+        arms already agree with the cell. See `macro-language.md` section 28.
+
+        **And a click does not reach either arm here.** This dialog's two-line
+        `addMessage` spans both columns and wants more width than they give, so
+        `generic_dialog.arrange_grid` refuses with `GridBagLayout`'s column-growth pass --
+        the wall #502 found seven labels behind and gating none of them, for exactly this
+        reason. `tests/test_search_row.py` asserts that refusal directly.
+
+        **`search_arg` comes back as the literal `"[aborted]"` and not as `None`**, which
+        is `Macro_Runner.runMacro:173`'s answer for a `MACRO_CANCELED` and is the same
+        string `:176` gives for any other throw. The macro's own `return` at
+        `Search.txt:72` is below the dialog and never runs. So the static this line exists
+        to feed is seeded with a word on the first cancel, and `Search.txt:11`'s
+        `if (arg!="")` is then **true** on the next click — the macro splits `"[aborted]"`
+        on `|`, gets one element, and `:13`'s `args.length==4` is false, so every field
+        keeps its default. ij1 reopens the box unchanged by that route rather than by the
+        argument being empty, which is a thing only running it says. No committed cell
+        reaches a second invocation.
         """
-        self.refuse("search")                                       # :116
+        global search_arg
+
+        search_arg = IJ.run_macro_file("ij.jar:Search", search_arg)  # :116
 
 
 #: `aboutPluginsHelp`'s caption, `SimpleCommands.java:131` — ij1 writes the quotes into the
@@ -1273,15 +1328,22 @@ MENU_ROWS = {
     # stack in front of it, so `command-effects.tsv:190` grades seventeen measurements and
     # their digest rather than a window.
     "Measure Stack...": "measure",            # IJ_Props.txt stacks13
+    # [#604](https://github.com/aseeber/PyFiji/issues/604) -- the third, and the first
+    # whose committed cell records **nothing at all**: `command-effects.tsv:392` is `-` on
+    # both specimens, because `macros/Search.txt:33` is a modal `Dialog.show()` the
+    # reference dismissed. So this row is graded by the dialog it lays out and by the arm a
+    # cancel takes, not by an effect -- which is also why its `ms` is the largest in the
+    # class and means a person rather than work. One row of the four is left.
+    "Search...": "search",                    # IJ_Props.txt utilities04
 }
 
 MENU_COMMAND = SimpleCommands
 
-#: All eighteen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: All nineteen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
-#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The seven labels
+#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The five labels
 #: this class does not run are not in `MENU_ROWS` at all — they are `MENU_GAPS`, registered
 #: as `NeedsMechanism` by `executer.register_menu_rows` — so this tuple has nothing to
 #: exclude. Which is the shape #141 wanted: the split between running and refusing is drawn
@@ -1299,12 +1361,22 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp",
                 "About This Submenu...",
                 "Results... ", "Table... ", "Image to Results", "Results to Image",
-                "Invert LUTs", "Measure Stack...")
+                "Invert LUTs", "Measure Stack...", "Search...")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
 #:
-#: **Twenty at once when #147 wrote this, seven now**, against one before that ticket.
+#: **Twenty at once when #147 wrote this, five now**, against one before that ticket.
+#: Both of these counts **said seven while the table held six**, from #598 until
+#: [#604](https://github.com/aseeber/PyFiji/issues/604) read them. The pin that *is*
+#: checked — `tests/test_simple_commands.py`'s `(len(MENU_ROWS), len(MENU_GAPS))` — was
+#: moved to `(18, 6)` on the same landing that left these two at seven, because that test
+#: went red and these sentences could not. A running total in prose beside the table it
+#: counts is the shape `CLAUDE.md`'s own `--check` sentence has spent its history being
+#: wrong in, and the lesson here is narrower than *derive it*: a pin and a sentence about
+#: the same number went out of step for six tickets **in the same repository that already
+#: had the pin**, so what a prose count needs is not an oracle somewhere but a citation to
+#: the oracle. These two now carry one.
 #: `MECHANISM_GAPS` held a single entry (`writer.py`'s `Tiff...`), so #147 was the first ticket
 #: to use the table at the scale ADR 0014 predicted for it — and the twenty carried **fourteen
 #: distinct sentences**, which is the prediction's other half: *"the queue behind a mechanism
@@ -1334,14 +1406,23 @@ MENU_GAPS = {
     # (The class is deliberately not spelled in this comment: `claim_audit` reads the
     # form and not the tense, so a line that named it beside a verb like *want* would be
     # a finding against a module that transcribes it.)
-    # The macro language, **two** rows in two submenus since
-    # [#596](https://github.com/aseeber/PyFiji/issues/596) moved `Measure Stack...` to
-    # `MENU_ROWS`. Both bills re-read **shorter than the ticket that raised them read
-    # them**, and by the same four names: `run`, `exit`, `saveSettings` and
-    # `restoreSettings` were on `MeasureStack`'s list and are on both of theirs, so the
-    # third slice paid part of a fourth and a fifth without touching either row.
+    # The macro language, **one** row in one submenu since
+    # [#604](https://github.com/aseeber/PyFiji/issues/604) moved `Search...` to `MENU_ROWS`
+    # and [#596](https://github.com/aseeber/PyFiji/issues/596) moved `Measure Stack...`
+    # before it. Both bills re-read **shorter than the ticket that raised them read them**,
+    # and by the same four names: `run`, `exit`, `saveSettings` and `restoreSettings` were
+    # on `MeasureStack`'s list and were on both of theirs, so the third slice paid part of
+    # a fourth and a fifth without touching either row.
+    #
+    # **AND THE TWO BILLS SHARED NOTHING**, which is why `Display LUTs` is still at twelve
+    # after a ticket paid twelve: `Search.txt`'s were the file built-ins and
+    # `ShowAllLuts.txt`'s are the drawing, and the two lists have no name in common.
+    # #596 paid three of this one's and two of the other's from a third macro; #604 paid
+    # twelve of one and none of the other. So the overlap between two macros' bills is a
+    # property of the macros and not of the slices, and a reader predicting the next
+    # payment from the last one has no rule to use. The number below is
+    # `tests/test_macro_language.py`'s and not this comment's.
     "Display LUTs": NOT_TRANSCRIBED["display"],
-    "Search...": NOT_TRANSCRIBED["search"],
     # **A live ResultsTable and its window held four rows here and holds none**, emptied by
     # [#516](https://github.com/aseeber/PyFiji/issues/516) — `Results... `, `Table... `,
     # `Image to Results` and `Results to Image`. It is the **third** line of this table to

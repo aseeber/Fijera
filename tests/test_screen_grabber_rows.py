@@ -1085,7 +1085,10 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     a coincidental total.
     """
     assert len(cs.MECHANISM_NAMES) == 19
-    assert len(cs.live_refusals()) == 32
+    # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
+    # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
+    # about `ij.plugin.ScreenGrabber`'s three rows changed.
+    assert len(cs.live_refusals()) == 31
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

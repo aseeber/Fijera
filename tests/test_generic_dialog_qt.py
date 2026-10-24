@@ -19,7 +19,8 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QEventLoop, Qt, QTimer                    # noqa: E402
 from PySide6.QtGui import QFontInfo, QFontMetrics                    # noqa: E402
 from PySide6.QtWidgets import (QApplication, QComboBox, QLabel,      # noqa: E402
-                               QLineEdit, QPlainTextEdit, QPushButton, QWidget)
+                               QLineEdit, QPlainTextEdit, QPushButton,
+                               QRadioButton, QWidget)
 
 from pyfiji.ij1 import generic_dialog as gd                          # noqa: E402
 from pyfiji.ij1 import macro                                         # noqa: E402
@@ -1075,3 +1076,99 @@ def test_the_browse_panels_two_children_are_the_field_and_the_button_on_screen(
     assert (panel.w, panel.h) == (255, 23)
     assert (field.x, field.y, field.w, field.h) == (0, 0, 199, 23)
     assert (panel.children[-1].x, panel.children[-1].w) == (199, 56)
+
+
+# ------------------------------------------------- the radio group, #604
+
+def radio_group_dialog():
+    """`macros/Search.txt:23-32` minus the two cells that make it unlayoutable.
+
+    This file's own standing rule, stated by `text_area_dialog` above: a new
+    `_widget_for` arm that no test lays out is a **false green**, built and unreachable.
+    `"RadioButton"` is that arm as of
+    [#604](https://github.com/aseeber/PyFiji/issues/604), and this is the dialog that
+    reaches it.
+
+    **`Plugins > Utilities > Search...`'s own dialog cannot be used here, and that is a
+    finding rather than an inconvenience.** Its `addMessage` is two lines spanning both
+    columns and wider than they are, so it reaches `arrange_grid`'s column-growth
+    refusal -- `docs/wayfinder/column-growth-rows.md`, the pass
+    [#502](https://github.com/aseeber/PyFiji/issues/502) found seven labels sitting behind
+    and gating none of them, because the wall is in front of a **click** and every
+    committed cell is a macro-arm cell. `tests/test_search_row.py` asserts that refusal
+    directly, so the fact is checked rather than merely avoided; what is dropped here is
+    the message and the string field, which leaves the radio group exactly as the macro
+    builds it.
+    """
+    d = gd.GenericDialog("Search", gdui.measurer())
+    # One single-span row, for `arrange_grid`'s sake: with nothing but `REMAINDER` cells
+    # both columns are zero wide and even the group's own 76 px label overflows them.
+    # `Search.txt:24`'s field is 20 columns and its label is one space; this one is the
+    # same field with a label long enough to make the two columns wider than the group.
+    d.add_string_field("A rather long label for the first column:", "", 20)
+    d.set_insets(2, 20, 0)
+    d.add_radio_button_group(
+        "Search:", ["Macros", "Scripts", "Java", "ImageJ folder", "Choose..."],
+        5, 1, "Macros")
+    d.set_insets(0, 20, 0)
+    d.add_checkbox("Search_contents", True)
+    d.add_checkbox("Ignore case", False)
+    d._add_buttons()
+    d.layout()
+    return d
+
+
+def test_a_radio_group_becomes_five_exclusive_radio_buttons_and_not_five_checkboxes(
+        app, real_arial):
+    """ADR 0002 splitting what AWT fuses.
+
+    ij1 builds `new Checkbox(item, cg, state)` — **the same class** as an ordinary
+    checkbox, drawn round because it has a `CheckboxGroup` — so a port that reused the
+    `"Checkbox"` cell kind would lay the group out correctly and draw the wrong widget.
+    The two kinds exist to keep `QRadioButton` and `QCheckBox` apart, and this is the
+    assertion that says the split reached Qt.
+
+    **Exclusivity is asked for and not inherited.** AWT's `CheckboxGroup` enforces it;
+    Qt's `QRadioButton` is auto-exclusive among *siblings with the same parent*, and the
+    parent here is the `QWidget` built for the `Panel` cell — the same scope, because
+    `addRadioButtonGroup` builds one panel per group and puts nothing else in it. That
+    equivalence is the whole of the mapping and it is driven below rather than asserted
+    from the documentation.
+    """
+    d = radio_group_dialog()
+    dlg = gdui.Ij1Dialog(d)
+    radios = dlg.findChildren(QRadioButton)
+    assert [r.text() for r in radios] == [
+        "Macros", "Scripts", "Java", "ImageJ folder", "Choose..."]
+    assert [r.isChecked() for r in radios] == [True, False, False, False, False]
+    # The two real checkboxes are a different widget class, which is the point.
+    boxes = [c for c in dlg.findChildren(gdui.QCheckBox)]
+    assert sorted(b.text() for b in boxes) == ["Ignore case", "Search contents"]
+    assert not any(isinstance(b, QRadioButton) for b in boxes)
+
+    # One parent for the five, so Qt's auto-exclusivity has the group's scope.
+    assert len({r.parent() for r in radios}) == 1
+    radios[3].setChecked(True)
+    assert [r.isChecked() for r in radios] == [False, False, False, True, False]
+    dlg.deleteLater()
+
+
+def test_clicking_a_radio_button_reaches_get_next_radio_button(app, real_arial):
+    """The read-back, which is what `macros/Search.txt:37` asks for.
+
+    `ui/generic_dialog._read_back` copies **every** button's state onto its cell, and
+    that is what keeps `GenericDialog._selected_radio`'s invariant true: Qt has already
+    unchecked the siblings, so the exclusivity arrives with the copy rather than having
+    to be re-derived. A read-back that only wrote the checked one would leave the
+    previous selection set and `_selected_radio` would answer the first of two.
+    """
+    d = radio_group_dialog()
+    dlg = gdui.Ij1Dialog(d)
+    for r in dlg.findChildren(QRadioButton):
+        if r.text() == "ImageJ folder":
+            r.setChecked(True)
+    dlg._read_back()
+    assert d.get_next_radio_button() == "ImageJ folder"
+    panel = next(c for c in d.cells if c.kind == "Panel" and c.children)
+    assert [c.state for c in panel.children] == [False, False, False, True, False]
+    dlg.deleteLater()

@@ -101,9 +101,17 @@ KEYWORD_IDS = (MACRO, VAR, IF, ELSE, WHILE, DO, FOR, FUNCTION,
 #: added the five `macros/InvertAllLuts.txt` calls.
 #: [#596](https://github.com/aseeber/PyFiji/issues/596) added the seven
 #: `macros/MeasureStack.txt` calls that live in this band.
+#: [#604](https://github.com/aseeber/PyFiji/issues/604) added the three
+#: `macros/Search.txt` calls that live in it -- `print`, `showStatus` and `showProgress`.
 RUN = 300
+PRINT = 307
+#: `:34`. Named only because ij1 writes `case PRINT: case WRITE:` as one arm (`:105`) and a
+#: port that collapsed the two would be claiming a choice ij1 does not make.
+WRITE = 308
 REQUIRES = 322
 UPDATE_DISPLAY = 324
+SHOW_STATUS = 328
+SHOW_PROGRESS = 329
 EXIT = 340
 GET_VOXEL_SIZE = 344
 GET_LUT = 348
@@ -169,6 +177,7 @@ LAST_INDEX_OF = 1031
 STARTS_WITH = 1034
 ENDS_WITH = 1035
 ATAN2 = 1036
+PARSE_INT = 1039
 ASIN = 1046
 ACOS = 1047
 IS = 1050
@@ -195,7 +204,10 @@ NUMERIC_FUNCTIONS = (
 
 # `:110-115` — the string functions this port names.
 D2S = 2000
+GET_STRING = 2004
 SUBSTRING = 2005
+GET_DIRECTORY = 2008
+GET_ARGUMENT = 2009
 TO_LOWER_CASE = 2011
 TO_UPPER_CASE = 2012
 REPLACE = 2016
@@ -206,6 +218,7 @@ STRING = 2024
 EXT = 2025
 LIST = 2027
 IJ_CALL = 2029
+GET_DIR = 2031
 TRIM = 2032
 CHARAT = 2033
 
@@ -226,6 +239,7 @@ STRING_FUNCTIONS = (
 GET_PROFILE = 3000
 NEW_ARRAY = 3001
 SPLIT = 3002
+GET_FILE_LIST = 3003
 ARRAY_FUNC = 3007
 
 #: `:133-136`.

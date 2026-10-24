@@ -4162,6 +4162,13 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     now has a member whose label a ticket of this campaign put in the table, which is exactly
     the case `PRE_TABLE`'s exclusion exists for and the first time it has had one.
 
+    **Six became seven with [#604](https://github.com/aseeber/PyFiji/issues/604)**, and
+    `Search...` arrives the same way `Record...` did — by its menu-bar row being built,
+    `Plugins ▸ Utilities ▸ Search...`, with `IJ_Props.txt`'s popup carrying the same label.
+    Two in a row from that cause, where the five before them were already built when the
+    list was written, so the list's composition has flipped: it is now as much a record of
+    what this campaign has landed as of what Fiji's popup happens to name.
+
     Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
     this an offline reading of `command-inventory.tsv` and not a claim about a machine.
     """
@@ -4171,7 +4178,8 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     built_popup = [l for l in popup_labels
                    if l in commands and command_survey.is_built(commands[l][0], l)]
     assert sorted(built_popup) == ["Duplicate...", "Find Commands...", "Original Scale",
-                                   "Paste Control...", "Record...", "Rename..."], built_popup
+                                   "Paste Control...", "Record...", "Rename...",
+                                   "Search..."], built_popup
     assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
         "no install, so the twelve are absent and the residue below is the whole of it")
 
@@ -8618,6 +8626,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: So one landing shows both halves of the rule at once: a submenu with two tiers lost one
 #: of them. That is what #597's flat reading and #598's flat reading were each half of, and
 #: neither could show on its own.
+#:
+#: **FLAT at 26 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, and the flat
+#: reading has a cause the entries above have not had: `Plugins > Utilities @ invariant`
+#: keeps `Fonts...`, `Control Panel...`, `Monitor Memory...` and the rest, so one class
+#: finishing in a group that four other classes still key moves nothing here at all.
+#: Two landings apart, the same submenu has now shown both outcomes — #599 emptied its
+#: `specimen-dependent` line and this one does not touch its `invariant` line — which is
+#: the sharpest version available of what this key measures: **a group is a property of a
+#: submenu's whole membership and never of the class that happens to be leaving it.**
 BACKLOG_GROUPS = 26
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
@@ -10003,7 +10020,12 @@ BACKLOG_GROUPS = 26
 #: only landing that moves it is one whose rows are the last of their submenu **at their
 #: own tier**. `Plugins > Utilities @ invariant` is still here with other rows under it,
 #: which is the control sitting in the same submenu.
-BACKLOG_ROWS = 72
+#: **72 -> 71 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, one row:
+#: `Plugins ▸ Utilities ▸ Search...`. Its `<popup>` twin leaves this population at the same
+#: time and is the asymmetry this entry has recorded five times now — see the collision
+#: ledger in `test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog`,
+#: which falls 4 -> 3 on the same row.
+BACKLOG_ROWS = 71
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10334,7 +10356,14 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # **5 -> 4 with [#597](https://github.com/aseeber/PyFiji/issues/597)**, and the
     # departure is the ordinary one this docstring predicts: the pair that collided through
     # the `<popup>` twin of `Record...` left the backlog when that row ran.
-    assert len(collided) == 4, [p for p, _, _ in collided]
+    # **4 -> 3 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, the same
+    # departure a second time running and through the same door: `<popup> > Search...`
+    # is `Plugins ▸ Utilities ▸ Search...`'s twin and left when the bar row ran. Two
+    # consecutive landings have now shrunk this list by building a popup label's
+    # menu-bar row, which is worth saying because the three that are left are the three
+    # whose bar rows are `a non-image top-level window` — so this count will not move
+    # again until that mechanism does, and it will then move by three.
+    assert len(collided) == 3, [p for p, _, _ in collided]
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
@@ -10351,7 +10380,13 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # `Record...` is the first of the four whose twin is a **bare props label**
     # (`IJ_Props.txt:20`, `popup09`) rather than a class-backed row, which is why
     # `command-inventory.tsv:1273` had to borrow the menu bar's `props_key` for it.
-    assert len(twins) == 4, twins
+    # **4 -> 3 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, the same shape a
+    # fifth time and the second in consecutive landings. With the non-popup half already
+    # empty, `twins` and `collided` are now the same list and have been since #495 — so
+    # these two assertions have stopped being a split and are one number read twice. Kept
+    # as two anyway, because the sentence below is what a sixth non-popup collision would
+    # fail against, and that is the half with no members rather than the half with three.
+    assert len(twins) == 3, twins
     four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
     # **The four are gone with [#495](https://github.com/aseeber/PyFiji/issues/495)**, which
     # built `ij.plugin.frame.Editor` and ran all four rows out of the backlog. They were the
@@ -10461,7 +10496,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # specimen-dependent` still holds `Orthogonal Views` — a row of a *different* class. So
     # the group leaves this hub's set and stays in the backlog's, which is the cleanest
     # instance this test has had of its own two numbers moving independently.
-    assert len(groups) == 6, "14 before #147; #185 put one back via URLOpener"
+    # **6 -> 5 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, and it is
+    # #586's outcome and #596's read on one landing. `Search...` was this hub's only
+    # `Plugins > Utilities @ invariant` row, so the key leaves the hub (as #596's did)
+    # and `BACKLOG_GROUPS` does not move (as #586's did not), because four other
+    # classes still hold that group. Three landings, three combinations of the two
+    # numbers, and the five keys that are left are each this hub's alone in its
+    # submenu — so every further `SimpleCommands` row will take its group with it and
+    # this test's distinction has no instances left to find.
+    assert len(groups) == 5, "14 before #147; #185 put one back via URLOpener"
     # The hub is still the hub and by a wider margin than the fall suggests: seven groups
     # against `ij.plugin.Selection`'s 24 rows in fewer. Asserted above by name for that reason.
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
@@ -10494,7 +10537,12 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # the row left for a mechanism paid for another row of the same class, which is #586's
     # case repeated rather than a new one: `Invert LUTs` and `Measure Stack...` are both
     # `ij.jar:` macro rows of this hub, and the slice that freed the first named the second.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 6 == len(simple_commands.MENU_GAPS)
+    # **6 -> 5 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, one row, and
+    # the **eleventh** consecutive landing to make the hub narrower. `Search...` is the
+    # third of the eleven to leave on a mechanism this class's own slice paid — and the
+    # first whose slice was raised against the macro language rather than against the
+    # class, so the identity on the right held without anybody checking it was going to.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 5 == len(simple_commands.MENU_GAPS)
     # The other eighteen are registered and running, which is the half the backlog cannot
     # show -- asserted here so the pair of numbers above is a partition of the 24 and not a
     # shrinkage. Twelve of them predate #516; the identity has held through every one of the
@@ -13224,7 +13272,25 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # evidence the two schemes agree about anything. The entry four up says the gap needs a
     # class with more than one row; this one adds that it also needs the class to **share** a
     # group, which `SimpleCommands` did and this does not.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (26, 26)
+        #
+    # **(26, 26) -> (26, 21) with [#604](https://github.com/aseeber/PyFiji/issues/604)**,
+    # which is the entry above **exactly inverted** and arrives two landings after it.
+    # There the rival's line count fell and its pairs held; here the pairs fall by five
+    # and the line count holds. One row left — `Plugins ▸ Utilities ▸ Search...`, the
+    # only `Plugins > Utilities @ invariant` row `ij.plugin.SimpleCommands` had — so the
+    # hub drops from six keys to five, every pair that key was in goes with it
+    # (6 choose 2 is 15, 5 choose 2 is 10), and no other class contributed those five.
+    # The group survives because four other classes key there.
+    #
+    # So the two readings this rival can give have now been seen back to back on the
+    # same submenu, and **the chosen rule is flat across both**: `TICKETS` did not move
+    # here, because `SimpleCommands` is a class key and still has five backlog rows. A
+    # scheme whose score swings by five on a landing the chosen rule scores at zero is
+    # not measuring tickets; it is measuring how many *other* places the departing row's
+    # class happens to have rows, which is the quantity #147 rejected `(submenu, tier)`
+    # for in the first place. Nine divergences now, and this is the only one where the
+    # rival moves and the chosen rule does not move at all.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (26, 21)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

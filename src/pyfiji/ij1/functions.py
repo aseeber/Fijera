@@ -147,13 +147,16 @@ _STRING_MEMBERS = {
 #: `docs/agents/testing-instruments.md` asks a declaration to have.
 BUILT_IDS = frozenset(
     (mc.GET_PIXEL,) + tuple(_MATH1) + tuple(_MATH2)
-    + (mc.IS, mc.STACK, mc.NSLICES,
+    + (mc.IS, mc.STACK, mc.NSLICES, mc.INDEX_OF, mc.STARTS_WITH, mc.ENDS_WITH,
+       mc.PARSE_INT,
        mc.D2S, mc.SUBSTRING, mc.TO_LOWER_CASE, mc.TO_UPPER_CASE, mc.DIALOG,
-       mc.NEW_ARRAY,
+       mc.GET_STRING, mc.GET_DIRECTORY, mc.GET_DIR, mc.GET_ARGUMENT, mc.FILE,
+       mc.NEW_ARRAY, mc.SPLIT, mc.GET_FILE_LIST,
        mc.PROPERTY, mc.TABLE,
        mc.REQUIRES, mc.UPDATE_DISPLAY, mc.GET_LUT, mc.SET_LUT, mc.GET_DIMENSIONS,
        mc.RUN, mc.EXIT, mc.GET_VOXEL_SIZE, mc.SAVE_SETTINGS, mc.RESTORE_SETTINGS,
-       mc.SET_SLICE, mc.SET_OPTION))
+       mc.SET_SLICE, mc.SET_OPTION,
+       mc.PRINT, mc.WRITE, mc.SHOW_STATUS, mc.SHOW_PROGRESS))
 
 
 class Functions:
@@ -201,6 +204,18 @@ class Functions:
             return self.do_stack()
         if identifier == mc.NSLICES:
             return self.get_stack_size()                          # :214
+        if identifier == mc.INDEX_OF:
+            # **`indexOf(null)` and not `indexOf()`** (`:221`): the `null` is the *string
+            # to search*, and passing it is what tells `index_of` to read its own first
+            # argument out of the parentheses rather than take the receiver of a
+            # `s.indexOf(t)` member call. The method has had both callers since #578 and
+            # only the member one was reachable; this is the top-level spelling, which is
+            # the one `macros/Search.txt:86` uses.
+            return self.index_of(None)                            # :221
+        if identifier in (mc.STARTS_WITH, mc.ENDS_WITH):
+            return self.starts_with_ends_with(identifier)         # :225
+        if identifier == mc.PARSE_INT:
+            return self.parse_int()                               # :229
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
@@ -220,6 +235,21 @@ class Functions:
             return _to_upper_us(self.get_string_arg())
         if identifier == mc.DIALOG:
             return self.do_dialog()                               # :271
+        if identifier == mc.GET_STRING:
+            return self.get_string_dialog()                       # :258
+        if identifier in (mc.GET_DIRECTORY, mc.GET_DIR):
+            # One arm for two names (`:263`), which is the whole of `getDir`: it is a
+            # second spelling of `getDirectory` and not a second function.
+            return self.get_directory()                           # :263
+        if identifier == mc.GET_ARGUMENT:
+            # `:264` is the entire built-in — three statements on one line, and the
+            # `null`-to-`""` is ij1's, not a convenience. `macros/Search.txt:10` reads it
+            # into `arg` and `:11` compares against `""`, so a `None` here would make that
+            # comparison false on the very call that has no argument.
+            self.interp.get_parens()                              # :264
+            return self.interp.argument if self.interp.argument is not None else ""
+        if identifier == mc.FILE:
+            return self.do_file()                                 # :273
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -227,6 +257,10 @@ class Functions:
         """`getArrayFunction` — the `ARRAY_FUNCTION` band."""
         if identifier == mc.NEW_ARRAY:
             return self.new_array()
+        if identifier == mc.SPLIT:
+            return self.split()                                   # :298
+        if identifier == mc.GET_FILE_LIST:
+            return self.get_file_list()                           # :299
         self._refuse(identifier, "an array built-in")
         return []
 
@@ -298,6 +332,17 @@ class Functions:
             self.set_slice()                                      # :163
         elif identifier == mc.SET_OPTION:
             self.set_option()                                     # :182
+        elif identifier in (mc.PRINT, mc.WRITE):
+            # `case PRINT: case WRITE: print(); break;` (`:105`) — **one arm and two
+            # names.** `write` is the 1.x spelling and ij1 never separated them, so both
+            # are in `BUILT_IDS` and neither has an arm of its own. No macro in `ij.jar`
+            # calls `write`, which is why this costs nothing and is also why it could not
+            # be left out without inventing a distinction.
+            self.print_()                                         # :105
+        elif identifier == mc.SHOW_STATUS:
+            self.show_status()                                    # :128
+        elif identifier == mc.SHOW_PROGRESS:
+            self.show_progress()                                  # :129
         else:
             self._refuse(identifier, "a built-in statement")
 
@@ -1024,6 +1069,498 @@ class Functions:
             self.interp.error(str(e))
             return s1
 
+    # -- #604, `macros/Search.txt`'s twelve ------------------------------------------------
+    #
+    # The macro's own shape is why these twelve are one slice: `Search.txt` is a search box
+    # and a directory walk, so the group is the **file** built-ins plus the string arithmetic
+    # a walk needs. `Display LUTs`' twelve are disjoint from it and are the drawing — the two
+    # lists never shared a name, which is what let #596's slice pay three out of one and two
+    # out of the other without touching either row.
+
+    def starts_with_ends_with(self, identifier: int) -> float:
+        """`startsWithEndsWith`, `:2803-2810` — two names, one body, one comparison.
+
+        ij1's return type is `int` and the caller stores it in a `double` (`:225`), which is
+        the one thing a reader should not take for a narrowing: the band is numeric and the
+        language has no integers.
+        """
+        s1 = self.get_first_string()                              # :2804
+        s2 = self.get_last_string()                               # :2805
+        if identifier == mc.STARTS_WITH:                          # :2806-2807
+            return 1.0 if s1.startswith(s2) else 0.0
+        return 1.0 if s1.endswith(s2) else 0.0                    # :2808-2809
+
+    def parse_int(self) -> float:
+        """`parseInt`, `:3641-3661` — **and the base-10 arm does not parse an int.**
+
+        `:3652-3653` is `n = parseDouble(s); if (!Double.isNaN(n)) n = Math.round(n)`, so
+        `parseInt("3.7")` is **4** and not 3, and `parseInt("1e3")` is 1000. Only the
+        explicit-radix arm (`:3655`) is `Integer.parseInt`, and that one rejects a decimal
+        point. `macros/Search.txt:15-16` passes no radix and feeds it `"1"`/`"0"` out of its
+        own recorded argument, where the two arms agree.
+
+        **An out-of-range radix is silently 10** (`:3650`), not an error — so
+        `parseInt("ff", 99)` reads as decimal and comes back NaN rather than complaining
+        about the base.
+
+        `Math.round` is Java's, which is floor(x+0.5) and not Python's banker's rounding:
+        `round(2.5)` is 2 in Python and 3 in Java. `_jfloor(n + 0.5)` is the pair this
+        module already uses for `mc.ROUND` (`:415`), reused here for the same reason.
+
+        Both failure modes are NaN by way of `NumberFormatException` (`:3658-3660`):
+        `Tools.parseDouble` already answers NaN for unparseable text, and
+        `Integer.parseInt` throws. One `except` for both, as ij1 has one `catch`.
+        """
+        s = self.get_first_string()                               # :3642
+        radix = 10                                                # :3643
+        if self.interp.next_token() == ord(','):                  # :3644-3649
+            self.interp.get_comma()
+            radix = java_math.cast_int(self.interp.get_expression())
+            if radix < 2 or radix > 36:                           # :3648
+                radix = 10
+        self.interp.get_right_paren()                             # :3650
+        try:
+            if radix == 10:                                       # :3653-3655
+                n = _parse_double(s)
+                if not math.isnan(n):
+                    n = _jfloor(n + 0.5)                          # :3654, Math.round
+            else:
+                n = float(int(s, radix))                          # :3656
+        except (ValueError, OverflowError):                       # :3658-3659
+            n = float("nan")
+        return n
+
+    def get_string_dialog(self) -> str:
+        """`getStringDialog`, `:1418-1437` — `getString(prompt, default)`, a whole dialog.
+
+        **The title is the macro's name with `" Options"` trimmed off** (`:1425-1427`), not
+        the prompt and not `"ImageJ"` — so a built-in that looks like an input box is
+        actually ij1's convention for a plugin's own options dialog reached from a macro.
+        `interp.macroName` is `None` for a macro run from the jar with no name set, which
+        makes the title the empty string; that is ij1's answer too (`:1425`'s ternary).
+
+        **A cancel sets `interp.done` rather than throwing** (`:1431-1432`), which is the
+        quieter of the two ways this language stops: `Dialog.show`'s cancel runs `finishUp`
+        and raises `MACRO_CANCELED` (`do_dialog`), and this one lets the statement finish,
+        return `""`, and the interpreter notice at the top of the next one. Two cancels,
+        two shapes, and `macros/Search.txt` uses the loud one.
+
+        Unreached by any committed cell: `Search.txt:34` is `Dialog.getString()`, the
+        *member*, which this port routes through `do_dialog` and not through here. It is
+        built because `getString` is one of the twelve names that macro's symbols put in
+        the bill, and a bill paid by building eleven and naming the twelfth would be the
+        shape #596 found wrong.
+        """
+        from pyfiji.ij1.generic_dialog import GenericDialog
+
+        self.interp.get_left_paren()                              # :1419
+        prompt = self.get_string()                                # :1420
+        self.interp.get_comma()                                   # :1421
+        default_str = self.get_string()                           # :1422
+        self.interp.get_right_paren()                             # :1423
+        title = self.interp.macroName if self.interp.macroName is not None else ""
+        if title.endswith(" Options"):                            # :1426-1427
+            title = title[:-8]
+        gd = GenericDialog(title)                                 # :1428
+        gd.add_string_field(prompt, default_str, 20)              # :1429
+        gd.show_dialog()                                          # :1430
+        s = ""                                                    # :1431
+        if gd.was_canceled:                                       # :1432-1433
+            self.interp.done = True
+        else:
+            s = gd.get_next_string()                              # :1435
+        return s
+
+    def get_directory(self) -> str:
+        """`getDirectory`, `:1796-1800` — `IJ.getDirectory` with the null folded to `""`.
+
+        Four statements, and all the work is in `ij1/ij.get_directory`, which #500 built
+        whole: fourteen named titles plus a chooser for anything else. The fold matters
+        because `macros/Search.txt:44-63` compares the result against `""` to decide
+        whether to walk a directory at all, so a `None` leaking through would be truthy
+        and the macro would walk a path spelled `None`.
+        """
+        from pyfiji.ij1 import ij as ij_module
+
+        d = ij_module.get_directory(self.get_string_arg())        # :1797
+        if d is None:                                             # :1798
+            d = ""
+        return d
+
+    def split(self):
+        """`split`, `:1519-1540` — **three different splitters behind one name.**
+
+        The delimiter string is not a delimiter *set* in every case, and which of the three
+        rules applies is decided by the string's own shape:
+
+        * a lone `","` or `";"` (`:1528-1529`) is `String.split(s2, -1)`, a **regex** with
+          empty trailing fields kept — so `split("a,,b", ",")` is three elements and the
+          last one can be empty;
+        * a parenthesised delimiter of three characters or more (`:1530-1533`) has its
+          brackets stripped and the inside used as a **regex**, which is how a macro asks
+          for one explicitly;
+        * anything else (`:1534-1535`) goes to `ij.util.Tools.split`, a
+          `StringTokenizer` over the *characters* of the string, which produces no empty
+          fields at all — and the absent second argument means whitespace.
+
+        So `split(s, ",")` and `split(s, ",;")` are not the same kind of operation, and the
+        difference is observable on consecutive delimiters. `macros/Search.txt:12` passes
+        `"|"` — one character, not a comma or a semicolon, not parenthesised — so it takes
+        the **third** rule and `"a||b"` gives two fields. Had it taken the first, `"|"`
+        would have been a regex alternation and split every character apart.
+
+        `:92`'s `split(s, "\\n")` also takes the third rule, where `Tools.split`'s own first
+        statement forks again into `splitLines` — see `ij1/duplicator.split_lines`.
+
+        **A `null` first argument returns `null`** (`:1526-1527`), which the language turns
+        into an unassignable array. Unreachable from a macro that passes a literal or a
+        string variable; transcribed because `getFirstString` can answer `None` for a
+        numeric variable and the arm is two lines.
+
+        `-1` as Java's limit keeps trailing empties; Python's `str.split` keeps them
+        always, so the limit has no counterpart and the regex arm is `re.split` with no
+        `maxsplit`. The one place they differ is a *zero*-limit split, which ij1 never asks
+        for.
+        """
+        from pyfiji.ij1.duplicator import split as tools_split
+
+        s1 = self.get_first_string()                              # :1520
+        s2 = None                                                 # :1521
+        if self.interp.next_token() == ord(')'):                  # :1522-1523
+            self.interp.get_right_paren()
+        else:
+            s2 = self.get_last_string()                           # :1525
+        if s1 is None:                                            # :1526-1527
+            return None
+        if len(s1) > 0 and s2 is not None and s2 in (",", ";"):   # :1528-1529
+            strings = re.split(s2, s1)
+        elif (len(s1) > 0 and s2 is not None and len(s2) >= 3     # :1530-1533
+                and s2.startswith("(") and s2.endswith(")")):
+            strings = re.split(s2[1:-1], s1)
+        elif s2 is None or s2 == "":                              # :1534-1535
+            strings = tools_split(s1, " \t\n\r")                  # Tools.java:244-246
+        else:
+            strings = tools_split(s1, s2)
+        return [Variable(0, 0.0, t) for t in strings]             # :1536-1539
+
+    def get_file_list(self):
+        """`getFileList`, `:1542-1577` — the directory listing, **with ij1's four edits.**
+
+        What comes back is not `File.list()`:
+
+        1. **A directory gets a trailing `/`** (`:1560-1562`), which is how a macro tells
+           the two apart with no `File.isDirectory` call — `macros/Search.txt:79`'s
+           `endsWith(list[i], "/")` is the recursion test and nothing else in that macro
+           asks what a name is.
+        2. **Dot-files and `Thumbs.db` are dropped** (`:1555-1557`), by name, on every
+           platform. So the array is shorter than the folder and a macro cannot see them.
+        3. **No sort on Windows** (`:1552`) — `Arrays.sort` is guarded by `!IJ.isWindows()`,
+           because NTFS hands them back in its own order and ij1 takes it. ADR 0001 pins
+           Windows, so this port does not sort either, and `os.listdir` is the order the
+           OS gives exactly as `File.list()` is.
+        4. **A missing path, a file, or an unreadable directory is an empty array**
+           (`:1544-1550`), never an error. A macro gets no way to tell "no such folder"
+           from "empty folder", which is ij1's choice and is why `Search.txt` can hand it
+           `dir3 = IJdir+"scripts/"` without checking that it exists.
+
+        `File.list()` answering null (`:1549-1550`) is the unreadable-directory case;
+        `os.listdir` raises there instead, so the `except OSError` is that arm.
+        """
+        import os
+
+        d = self.get_string_arg()                                 # :1543
+        if not os.path.isdir(d):                                  # :1545-1546
+            return []
+        try:
+            listing = os.listdir(d)                               # :1548
+        except OSError:                                           # :1549-1550
+            return []
+        out = []
+        for name in listing:                                      # :1555-1563
+            if name.startswith(".") or name == "Thumbs.db":       # :1555-1557
+                continue
+            if os.path.isdir(os.path.join(d, name)):              # :1560-1561
+                name = name + "/"
+            out.append(name)
+        return [Variable(0, 0.0, n) for n in out]                 # :1573-1575
+
+    #: `doFile`'s members this slice answers (`:4350-4351`, `:4425-4426`) — one from each
+    #: side of the `new File(getStringArg())` fold, which is why they are not interchangeable
+    #: to a reader: the first consumes its own parentheses and the second does not.
+    FILE_MEMBERS = ("openAsString", "exists")
+
+    #: The fifteen arms **above** `:4406`, matched by `equals`, minus the one built. These
+    #: parse their own arguments, so an arm that refuses here has not yet read anything.
+    FILE_MEMBERS_ABSENT = (
+        "open", "openAsRawString", "openUrlAsString", "openDialog", "close", "separator",
+        "directory", "name", "nameWithoutExtension", "rename", "copy", "append",
+        "saveString", "openSequence")
+
+    #: The two arms above `:4406` that are `startsWith` and not `equals` (`:4395`, `:4398`),
+    #: so `File.setDefaultDirectory` and `File.setDefaultDir` are one member — the same
+    #: reason `TABLE_PREFIXES_ABSENT` is separate from `TABLE_MEMBERS_ABSENT`, and the test
+    #: that grades these against `Functions.java` greps for the literal ij1 writes.
+    FILE_PREFIXES_ABSENT = ("setDefaultDir", "getDefaultDir")
+
+    #: The fourteen arms **below** `:4406`, minus the one built. Separate from the tuple
+    #: above because the fold is a statement that runs between them: a member here has
+    #: already had `getStringArg()` called on its behalf, so its refusal must come after
+    #: that read or the parser is left mid-expression.
+    FILE_MEMBERS_ABSENT2 = (
+        "getLength", "length", "getNameWithoutExtension", "getName", "getDirectory",
+        "getAbsolutePath", "getParent", "isDirectory", "isFile", "makeDirectory", "mkdir",
+        "lastModified", "dateLastModified", "delete")
+
+    #: Empty, and declared rather than omitted: `:4407-4439` has **no** `startsWith` arm,
+    #: and a reader comparing the two halves should find that stated. `str.startswith(())`
+    #: is `False`, so the call site needs no guard.
+    FILE_PREFIXES_ABSENT2 = ()
+
+    #: Derived, so that building a member moves the number in both refusal sentences and a
+    #: reader cannot find a word that outlived its tuple. ij1 has 32 member names across the
+    #: two halves and this port answers two of them.
+    FILE_ABSENT_COUNT = (len(FILE_MEMBERS_ABSENT) + len(FILE_PREFIXES_ABSENT)
+                         + len(FILE_MEMBERS_ABSENT2) + len(FILE_PREFIXES_ABSENT2))
+
+    def do_file(self) -> str | None:
+        """`doFile`, `:4340-4441` — `File.<member>`, over thirty-two member names.
+
+        The fourth namespace built-in in this module and the first whose members are not
+        all equals-comparisons: `setDefaultDir` and `getDefaultDir` are `startsWith`
+        (`:4395`, `:4398`), so `File.setDefaultDirectory` and `File.setDefaultDir` are the
+        same member — `FILE_PREFIXES_ABSENT` carries them for `TABLE_PREFIXES_ABSENT`'s
+        reason.
+
+        **The dispatch is in two halves and the fold between them is a statement that
+        runs.** `:4406` is `File f = new File(getStringArg())`, *below* the first sixteen
+        arms and *above* the rest — so every member from `getLength` down shares one
+        argument read, and a member in the first half that does not consume its parentheses
+        would leave them for that line. Transcribed as two blocks for that reason rather
+        than as one chain.
+
+        **`exists` answers the string `"1"` or `"0"` and not a number** (`:4425-4426`),
+        because the whole namespace is in the `STRING_FUNCTION` band; the language coerces
+        it where a macro uses it as a condition, which is what `macros/Search.txt:41` does.
+
+        Two members are built, and both are `Search.txt`'s: `exists` (`:41`) and
+        `openAsString` (`:82`). The other thirty refuse by name — they want
+        `java.io.File`'s mutators (`rename`, `delete`, `mkdir`, `copy`, `append`), the four
+        `OpenDialog` statics, a URL reader, and `FolderOpener`. Naming rather than
+        building, by this module's standing rule: a member nothing reaches and nothing
+        grades is a claim about coverage.
+
+        The counts in both refusal sentences are `len()` of the tuples above rather than
+        words, so adding a member moves them.
+        """
+        import os
+
+        self.interp.get_token()                                   # :4341
+        if self.interp.token != ord('.'):
+            self.interp.error("'.' expected")
+        self.interp.get_token()                                   # :4344
+        if self.interp.token not in (mc.WORD, mc.STRING_FUNCTION, mc.NUMERIC_FUNCTION,
+                                     mc.PREDEFINED_FUNCTION):     # :4345-4346
+            self.interp.error("Function name expected: ")
+        name = self.interp.tokenString                            # :4347
+        if name == "openAsString":                                # :4350-4351
+            return self.open_as_string()
+        if (name in Functions.FILE_MEMBERS_ABSENT                 # :4348-4404
+                or name.startswith(Functions.FILE_PREFIXES_ABSENT)):
+            raise NotTranscribed(
+                f"File.{name} is one of the {Functions.FILE_ABSENT_COUNT} members of "
+                f"Functions.doFile (Functions.java:4348-4440) this port does not have -- "
+                f"java.io.File's mutators, OpenDialog's four statics, IJ.openUrlAsString "
+                f"and FolderOpener. It is one of the "
+                f"{len(Functions.FILE_MEMBERS_ABSENT) + len(Functions.FILE_PREFIXES_ABSENT)}"
+                f" above :4406's `new File(getStringArg())`, so its argument is unread. "
+                f"The two in Functions.FILE_MEMBERS are built")
+        # `:4406` — the fold. Every member below here shares this one argument read.
+        path = self.get_string_arg()                              # :4406
+        if name == "exists":                                      # :4425-4426
+            return "1" if os.path.exists(path) else "0"
+        if (name in Functions.FILE_MEMBERS_ABSENT2                # :4407-4439
+                or name.startswith(Functions.FILE_PREFIXES_ABSENT2)):
+            raise NotTranscribed(
+                f"File.{name} is one of the {Functions.FILE_ABSENT_COUNT} members of "
+                f"Functions.doFile (Functions.java:4348-4440) this port does not have. It "
+                f"is one of the {len(Functions.FILE_MEMBERS_ABSENT2)} below :4406's "
+                f"`new File(getStringArg())`, so it has already consumed its argument. "
+                f"The two in Functions.FILE_MEMBERS are built")
+        self.interp.error(f"Unrecognized File function {name}")   # :4440
+        return None
+
+    def open_as_string(self) -> str:
+        """`openAsString`, `:4538-4546` — and **it reads `IJ.openAsString`'s three answers.**
+
+        A `null` sets `interp.done`, an `"Error: "` prefix is an `interp.error`, and
+        anything else is the file. See `ij1/ij.IJ.open_as_string` for why one slot carries
+        three meanings; this is the method that untangles it, and the port cannot collapse
+        the pair into an exception without deleting this one.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        path = self.get_string_arg()                              # :4539
+        s = IJ.open_as_string(path)                               # :4540
+        if s is None:                                             # :4541-4542
+            self.interp.done = True
+        elif s.startswith("Error: "):                             # :4543-4544
+            self.interp.error(s)
+        return s
+
+    def print_(self) -> None:
+        """`print`, `:3663-3692` — **and three of its four arms are not printing.**
+
+        The first argument decides what the statement is:
+
+        * `"[Title]"` with a second argument is `printToWindow` (`:3667-3669`) — the text
+          goes to the named window and not to the Log;
+        * `"~0~"` is the open `PrintWriter` from `File.open` (`:3670-3680`), with its own
+          `println`/`print` fork on a trailing newline;
+        * otherwise the arguments are joined with **single spaces** (`:3681-3686`) and
+          logged.
+
+        So `print("[Log]", s)` and `print(s)` reach different code, and a port that only
+        joined-and-logged would silently redirect the first. Both special arms refuse by
+        name: the first wants `WindowManager.getFrame(title)` and an `Editor`/`TextPanel`
+        behind it, the second wants `File.open`'s writer, which `do_file` does not build.
+        `macros/Search.txt:90-91`, `:99` and `:136` take the plain arm every time — `:136`'s
+        `"\\\\Heading: …"` is a *Log* command and not a window one, and it reaches
+        `interp.log` like any other string.
+
+        **`interp.inPrint` is set around the whole body** (`:3664`, `:3690`) and cleared on
+        the `~0~` early return as well (`:3678`) — but **not** on the `printToWindow` one
+        (`:3668-3669`), which returns with the flag still set. ij1's own asymmetry, and the
+        arm it is on refuses here. It is read by `Interpreter.get_string_term`
+        to let a bare array name print as its elements, so a port that dropped it would
+        change what `print(array)` says rather than whether it says anything.
+        """
+        self.interp.inPrint = True                                # :3664
+        s = self.get_first_string()                               # :3665
+        if self.interp.next_token() == ord(','):                  # :3666
+            if s.startswith("[") and s.endswith("]"):             # :3667-3669
+                raise NotTranscribed(
+                    "print(\"[Title]\", s) is Functions.printToWindow "
+                    "(Functions.java:3694-3730): it finds a Frame by title through "
+                    "WindowManager and writes into an Editor or a TextPanel. PyFiji's "
+                    "text windows do not expose either, and the Log arm at :3689 is what "
+                    "this port builds")
+            if s == "~0~":                                        # :3670-3680
+                raise NotTranscribed(
+                    'print("~0~", s) writes to the PrintWriter File.open left in '
+                    "Functions.writer (Functions.java:3671-3679); File.open is one of "
+                    "Functions.FILE_MEMBERS_ABSENT, so there is never a writer here")
+            parts = [s]                                           # :3681
+            while True:                                           # :3682
+                parts.append(self.get_next_string())              # :3684
+                if self.interp.next_token() != ord(','):          # :3685
+                    break
+            s = " ".join(parts)                                   # :3683, :3686
+        self.interp.get_right_paren()                             # :3688
+        self.interp.log(s)                                        # :3689
+        self.interp.inPrint = False                               # :3690
+
+    def show_status(self) -> None:
+        """`showStatus`, `:2878-2897` — and the `!` prefix is a **mode**, not a decoration.
+
+        A message beginning with `!` suppresses every later `showStatus` from the same
+        thread until something clears the flag (`IJ.java:452-462`). ij1 spells that here as
+        three calls around the show: `protectStatusBar(false)`, then the show, then
+        `protectStatusBar(withSign)`.
+
+        **PyFiji has no `protectStatusBar`, and the first of those three calls is why that
+        is not a gap for the built arm.** `IJ.protectStatusBar(false)` clears the flag
+        immediately before the show, so on the no-`!` path ij1's flag is provably false by
+        the time `IJ.showStatus` reads it and the guard at `IJ.java:462` is taken. A port
+        with no flag at all takes the same branch for the same input. What it cannot
+        reproduce is the `!` path, which *sets* the flag and must change what the **next**
+        call does — so that arm raises in place rather than silently showing.
+
+        `macros/Search.txt:109` and `:111` pass a plain count, so the built arm is ij1's
+        statement for statement.
+
+        **`interp.statusUpdated` (`:2896`) is written here and read nowhere in 1.54p** —
+        one assignment in `Functions.java` and one declaration at `Interpreter.java:29`,
+        and `grep -rn` over `build/ij1src/ImageJ-1.54p/ij/` finds nothing else. Set anyway,
+        because it is a statement of the method; `interpreter.py:191` is where that is
+        written down. Its neighbour `showingProgress` is the one with a reader.
+
+        The two-argument overload (`:2881-2885`, `IJ.showStatus(s, options)`) is a named
+        absence: `IJ.showStatus(String,String)` is the flashing/coloured bar and
+        `ij1/ij.py` has the one-argument door alone.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        self.interp.get_left_paren()
+        s = self.get_string()                                     # :2880
+        if self.interp.next_token() == ord(','):                  # :2881-2885
+            raise NotTranscribed(
+                "showStatus(s, options) is IJ.showStatus(String,String) "
+                "(Functions.java:2884), the two-argument bar with its flash and colour "
+                "options; ij1/ij.py has the one-argument IJ.showStatus alone")
+        self.interp.get_right_paren()                             # :2886
+        with_sign = s.startswith("!")                             # :2887
+        if with_sign:                                             # :2888-2889
+            raise NotTranscribed(
+                'showStatus("!...") asks IJ.protectStatusBar(true) '
+                "(Functions.java:2894) to suppress every later showStatus from this "
+                "thread (IJ.java:452-462). PyFiji has no protectStatusBar flag and no "
+                "statusBarThread, so the suppression cannot be honoured -- and the "
+                "unprefixed arm is exact, because :2890's protectStatusBar(false) clears "
+                "the flag in front of it")
+        IJ.show_status(s)                                         # :2893
+        self.interp.statusUpdated = True                          # :2896
+
+    def show_progress(self) -> None:
+        """`showProgress`, `:2899-2912` — **two arities and two different fractions.**
+
+        One argument is a fraction already (`:2908`); two are `(arg1+1.0)/arg2` (`:2906`),
+        the same `+1` `IJ.showProgress(int,int)` applies and for the same reason — a
+        zero-based loop index must reach 1.0 on its last pass. `macros/Search.txt:78` is
+        `showProgress(i, list.length)`, the two-argument form.
+
+        **Both ij1 arms call `progressBar.show(x, true)` and not `IJ.showProgress(x)`**,
+        and the `true` is `showInBatchMode` (`ProgressBar.java:103`), which
+        `IJ.showProgress` passes as `false`. So ij1 draws a macro's progress even inside
+        `setBatchMode(true)` and draws a plugin's only outside it.
+
+        **This port cannot carry that flag and says so rather than inventing a door.**
+        `ij.getProgressBar()` has no counterpart here: `IJ.showProgress` records the
+        fraction and notifies a listener (`ij1/ij.py:860-872`), `ui/command_thread.py:172`
+        holds the `ProgressBar` state, and the seam between them passes a float. Adding a
+        second parameter to `IJ.showProgress` would put a flag in a signature ij1 does not
+        have one in. The two arms therefore agree with ij1 except under batch mode, where
+        ij1 would draw and this records without drawing — unobservable in
+        `macros/Search.txt`, which never calls `setBatchMode`, and the one thing a future
+        `Display LUTs` (which calls it at `ShowAllLuts.txt:6`) would have to settle.
+
+        `ij==null` leaves `progressBar` null and both shows are skipped (`:2900-2901`,
+        `:2906`, `:2908`) — a headless macro reports no progress and still parses its
+        arguments, because the parse is outside the guard. `IJ.show_progress` has no such
+        guard and is always safe to call, so the arrangement is kept by calling it
+        unconditionally: a headless PyFiji appends to a list nobody reads, which is the
+        same observable as ij1's skip.
+
+        `interp.showingProgress` (`:2911`) is what `finishUp:2080-2081` reads to erase the
+        bar on the way out — the live twin of `statusUpdated`, which nothing reads.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        self.interp.get_left_paren()                              # :2902
+        arg1 = self.interp.get_expression()                       # :2903
+        if self.interp.next_token() == ord(','):                  # :2904-2907
+            self.interp.get_comma()
+            arg2 = self.interp.get_expression()
+            IJ.show_progress((arg1 + 1.0) / arg2)                 # :2906
+        else:
+            IJ.show_progress(arg1)                                # :2908
+        self.interp.get_right_paren()                             # :2909
+        self.interp.showingProgress = True                        # :2911
+
+    def get_next_string(self) -> str:
+        """`getNextString`, `:493-496` — a comma and a string, for `print`'s join loop."""
+        self.interp.get_comma()
+        return self.get_string()
+
     # -- #596, `macros/MeasureStack.txt`'s ten ---------------------------------------------
 
     def do_run(self) -> None:
@@ -1387,17 +1924,21 @@ class Functions:
 
     #: `doDialog`'s members this slice answers (`:4007`, `:4086`, `:4110`, `:4141`, `:4154`,
     #: `:4157`), in ij1's own order — `macros/MeasureStack.txt:29-39`'s six and no more.
-    DIALOG_MEMBERS = ("create", "addCheckbox", "addChoice", "show", "getCheckbox",
-                      "getChoice")
+    DIALOG_MEMBERS = ("create", "addString", "addCheckbox", "addChoice",
+                      "addRadioButtonGroup", "addMessage", "setInsets", "show",
+                      "getString", "getCheckbox", "getChoice", "getRadioButton")
 
-    #: The other twenty-two, as data, for `STACK_MEMBERS_ABSENT`'s reason: a member ij1 has
+    #: The other sixteen, as data, for `STACK_MEMBERS_ABSENT`'s reason: a member ij1 has
     #: and this port does not must not read as *there is no such thing*.
+    #: [#604](https://github.com/aseeber/PyFiji/issues/604) moved six of the twenty-two
+    #: across — `macros/Search.txt:23-37` is a dialog with a string field, a radio group, two
+    #: checkboxes, a message and two custom insets, and it reads three of them back.
     DIALOG_MEMBERS_ABSENT = (
-        "createNonBlocking", "addString", "addDirectory", "addImageChoice", "addFile",
-        "addNumber", "addSlider", "addCheckboxGroup", "addRadioButtonGroup", "addMessage",
-        "addHelp", "setInsets", "addImage", "addToSameRow", "enableYesNoCancel",
-        "setLocation", "getLocation", "getString", "getNumber", "getImageChoice",
-        "getRadioButton", "getYesNoCancel")
+        "createNonBlocking", "addDirectory", "addImageChoice", "addFile",
+        "addNumber", "addSlider", "addCheckboxGroup",
+        "addHelp", "addImage", "addToSameRow", "enableYesNoCancel",
+        "setLocation", "getLocation", "getNumber", "getImageChoice",
+        "getYesNoCancel")
 
     def do_dialog(self) -> str | None:
         """`doDialog`, `:3998-4181` — `Dialog.<member>`, over one `GenericDialog`.
@@ -1438,8 +1979,43 @@ class Functions:
             if self.gd is None:                                   # :4014-4016
                 self.interp.error("No dialog created with Dialog.create()")
                 return None
-            if name == "addCheckbox":                             # :4086-4087
+            if name == "addString":                               # :4018-4025
+                label = self.get_first_string()
+                default_str = self.get_next_string()
+                columns = 8                                       # :4020
+                if self.interp.next_token() == ord(','):          # :4021-4022
+                    columns = java_math.cast_int(self.get_next_arg())
+                self.interp.get_right_paren()
+                self.gd.add_string_field(label, default_str, columns)
+            elif name == "addCheckbox":                           # :4086-4087
                 self.gd.add_checkbox(self.get_first_string(), self.get_last_arg() == 1)
+            elif name == "addRadioButtonGroup":                   # :4090-4091
+                self.add_radio_button_group(self.gd)
+            elif name == "addMessage":                            # :4092-4107
+                msg = self.get_first_string()
+                font = None                                       # :4094
+                color = None                                      # :4095
+                if self.interp.next_token() == ord(','):          # :4096-4105
+                    raise NotTranscribed(
+                        "Dialog.addMessage(msg, size) and (msg, size, color) build a "
+                        "SansSerif PLAIN font at :4104 and decode a colour name through "
+                        "ij.plugin.Colors.decode at :4102; PyFiji has neither Colors nor "
+                        "a measured peer metric for a message in a size other than the "
+                        "dialog's own, and GenericDialog.add_message takes both as "
+                        "arguments. The one-argument form at :4107 is what this port "
+                        "builds, and it is what macros/Search.txt:32 calls")
+                self.interp.get_right_paren()                     # :4106
+                self.gd.add_message(msg, font, color)             # :4107
+            elif name == "setInsets":                             # :4122-4123
+                self.gd.set_insets(java_math.cast_int(self.get_first_arg()),
+                                   java_math.cast_int(self.get_next_arg()),
+                                   java_math.cast_int(self.get_last_arg()))
+            elif name == "getString":                             # :4148-4150
+                self.interp.get_parens()
+                return self.gd.get_next_string()
+            elif name == "getRadioButton":                        # :4170-4172
+                self.interp.get_parens()
+                return self.gd.get_next_radio_button()
             elif name == "addChoice":                             # :4110-4121
                 prompt = self.get_first_string()
                 self.interp.get_comma()
@@ -1470,15 +2046,34 @@ class Functions:
                 return self.gd.get_next_choice()
             elif name in Functions.DIALOG_MEMBERS_ABSENT:         # :4010-4175
                 raise NotTranscribed(
-                    f"Dialog.{name} is one of the twenty-two members of Functions.doDialog "
-                    f"(Functions.java:4010-4175) this port does not have -- the field "
-                    f"builders, the layout calls and the four other getters. The six in "
+                    f"Dialog.{name} is one of the "
+                    f"{len(Functions.DIALOG_MEMBERS_ABSENT)} members of "
+                    f"Functions.doDialog (Functions.java:4010-4175) this port does not "
+                    f"have -- the remaining field builders, the layout calls and the four "
+                    f"other getters. The {len(Functions.DIALOG_MEMBERS)} in "
                     f"Functions.DIALOG_MEMBERS are built")
             else:
                 self.interp.error(f"Unrecognized Dialog function {name}")   # :4176
         except IndexError:                                        # :4177-4178
             self.interp.error("Dialog error")
         return None
+
+    def add_radio_button_group(self, gd) -> None:
+        """`addRadioButtonGroup(GenericDialog)`, `:4198-4206` — six arguments, in order.
+
+        A method of its own in ij1 rather than an inline arm, because the argument list is
+        `(String, String[], int, int, String)` and `getStringArray` has to sit between two
+        scalar readers. The explicit `getComma` at `:4200` is there for the same reason the
+        `addChoice` arm has one: `getStringArray` reads an array *term* and not an
+        argument, so the comma in front of it is nobody else's.
+        """
+        label = self.get_first_string()                           # :4199
+        self.interp.get_comma()                                   # :4200
+        items = self.get_string_array()                           # :4201
+        rows = java_math.cast_int(self.get_next_arg())            # :4202
+        columns = java_math.cast_int(self.get_next_arg())         # :4203
+        default_item = self.get_last_string()                     # :4204
+        gd.add_radio_button_group(label, items, rows, columns, default_item)   # :4205
 
     #: `doTable`'s members this slice answers (`:7232`, `:7262`, `:7264`, `:7248`).
     TABLE_MEMBERS = ("size", "title", "headings", "update")
@@ -1876,6 +2471,34 @@ def _jbyte(v: float) -> int:
     because `Variable(byte[])` hands it back that way (`Variable.java:38-42`).
     """
     return java_math.cast_int(v) & 0xFF
+
+
+def _parse_double(s) -> float:
+    """`Functions.parseDouble(String)`, `:3634-3639` — **and it truncates at a space.**
+
+    Four statements, and the third is the one a reader would not predict: `if
+    (s.indexOf(' ')!=-1) s = s.substring(0, s.indexOf(' '))`, so `parseInt("12 34")` is 12
+    and not NaN. ij1 reads the first word of a string that may carry units.
+
+    **`null` is 0.0 here and NaN in `Tools.parseDouble`** (`:3635`), which is the second
+    surprise: the two functions this close together disagree about the empty case, and
+    this is the one `parseInt` calls.
+
+    `histogram.parse_double` is `ij.util.Tools.parseDouble(String, double)`, which this
+    delegates to with ij1's own NaN default (`Tools.java:203-205`). Its divergence from
+    `Double.parseDouble` is Python's underscore grouping — `float("1_0")` is 10.0 and
+    `Double.parseDouble("1_0")` throws — which no caller of `parseInt` in `ij.jar`'s
+    macros can produce and which is named here rather than guarded, because the guard
+    would be a line nothing executes.
+    """
+    if s is None:                                                 # :3635
+        return 0.0
+    from pyfiji.ij1.histogram import parse_double as tools_parse_double
+
+    s = s.strip()                                                 # :3636
+    if ' ' in s:                                                  # :3637
+        s = s[:s.index(' ')]
+    return tools_parse_double(s)                                  # :3638
 
 
 def _jfloor(v: float) -> float:

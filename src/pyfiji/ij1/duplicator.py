@@ -206,10 +206,12 @@ def split(s, delimiters):
     until #447. The two-argument `split` is at `:250` and the one-argument delegator at
     `:244-246`.
 
-    **The first statement of the real one is not here and cannot be reached**: `:251-252` is
-    `if (delim.equals("\\n")) return splitLines(str)`, and no caller in this tree passes a
-    newline — `" -"` here, `","` from `ij1/grid.py`. Named rather than transcribed, because a
-    branch with no caller transcribed as a branch is a claim about coverage.
+    **The first statement of the real one was named as unreachable and is now built**:
+    `:251-252` is `if (delim.equals("\\n")) return splitLines(str)`. This docstring said *no
+    caller in this tree passes a newline — `" -"` here, `","` from `ij1/grid.py`* and that
+    was true from #367 until [#604](https://github.com/aseeber/PyFiji/issues/604), whose
+    `macros/Search.txt:92` passes exactly one. See `split_lines` below for what the branch
+    is and why it is a different function rather than a different delimiter set.
 
         StringTokenizer t = new StringTokenizer(str, delim);
         int n = t.countTokens();
@@ -226,6 +228,8 @@ def split(s, delimiters):
     This one has three (`:511`, `:633`, `:644`, `:655`) plus `ImagePlus.crop(String)`'s, which
     imports it from here.
     """
+    if delimiters == "\n":                                          # :251-252
+        return split_lines(s)
     out, current = [], []
     for ch in s:
         if ch in delimiters:
@@ -237,6 +241,41 @@ def split(s, delimiters):
     if current:
         out.append("".join(current))
     return out
+
+
+def split_lines(s):
+    """`ij.util.Tools.splitLines(String)`, Tools.java:265-280 — a `BufferedReader`.
+
+    **The branch `split` above named as unreachable, built.** That docstring said
+    *"no caller in this tree passes a newline"* and
+    [#604](https://github.com/aseeber/PyFiji/issues/604) is the ticket that brought one:
+    `macros/Search.txt:92` is `split(s, "\\n")`, so `Tools.split`'s first statement
+    (`:251-252`) now forks and the other side of it is this. A named absence that named
+    its own caller as hypothetical, paid by a caller arriving — and the sentence had been
+    true for 237 tickets.
+
+    **It is `readLine` and not a `split` on the delimiter, which is the whole point of the
+    special case.** `BufferedReader.readLine` ends a line on `\\n`, on `\\r`, *or* on
+    `\\r\\n`, and it drops the terminator — so a CRLF file split this way gives lines with
+    no stray `\\r`, where `"a\\r\\nb".split("\\n")` gives `["a\\r", "b"]`. That is why ij1
+    routes a newline delimiter away from the `StringTokenizer` and why this is the
+    function a macro searching source files needs. `str.splitlines()` is Python's
+    `readLine` loop, and it agrees on all three terminators.
+
+    **A trailing terminator produces no empty final element** in either, because
+    `readLine` answers null at the end rather than `""` — `"a\\nb\\n"` is two lines in
+    both. The `StringTokenizer` the other branch uses would also drop it, so the two
+    branches agree there and disagree on `"a\\n\\nb"`: this gives three lines and the
+    tokenizer gives two.
+
+    `splitlines()` additionally ends a line on the five Unicode separators Java's
+    `readLine` does not (`\\x0b`, `\\x0c`, `\\x1c`-`\\x1e`, `\\x85`, `\\u2028`, `\\u2029`).
+    Declared rather than worked around: none can appear in the one caller's input without
+    the file already being something `IJ.openAsString` decoded wrongly, and the repair is
+    a hand-rolled scanner whose own correctness would then need the grading this one does
+    not have.
+    """
+    return s.splitlines()
 
 
 def _parse_double(s):
