@@ -2165,7 +2165,28 @@ POPULATION_FLOOR = 412
 #: overloads this port does not hold — and neither is on the arm any committed cell
 #: records. That is the blind spot working as advertised: it is an **upper bound**, and a
 #: row entering it is a row somebody should look at, not a row that broke.
-ROW_EXPOSURE = 207
+#: **[#604](https://github.com/aseeber/PyFiji/issues/604): 207 -> 208, a TENTH consecutive
+#: landing whose arriving row is the row the landing made run.** `Search...` was answered
+#: by `MECHANISM_GAPS` and is answered by `simple_commands.py` now, and that module names
+#: absences — so the row crossed into the blind spot by *running*, which is the ninth and
+#: tenth repetitions of a shape this pin has recorded since #569 and the reason its
+#: direction note has to be read with the word *bound* in it.
+#:
+#: The corpus moved **556 -> 557 over 176 files, flat** — one site added to a file that
+#: already had several, and the site is worth naming because of what it is:
+#: `duplicator.split_lines:253`, a sentence recording that `Tools.split`'s newline branch
+#: *had been* one of these until `macros/Search.txt:92` arrived as its first caller.
+#: So this landing **retired** an entry by building it and the corpus went **up**,
+#: because the prose that explains a retirement is itself a site. That is not a defect in
+#: the sweep — the sentence does name an absence and does say which arm the code now
+#: takes — but it is the clearest demonstration available that this number counts
+#: *sentences about* absences and not absences, and a reader taking it as a debt figure
+#: will read a payment as a loan.
+#:
+#: Which also makes the numerator and denominator loosely coupled in a fourth way: rows
+#: alone (#596-#598), rows with a module whose declarations shrank (#599), and here a row
+#: and a site that arrived for opposite reasons on one commit.
+ROW_EXPOSURE = 208
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

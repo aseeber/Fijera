@@ -967,7 +967,17 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # size where the count could say it and still cannot: `Search...` and `Display LUTs`
     # want twelve built-ins each out of a class that exists, and the batch pair wants
     # `Interpreter.runBatchMacro`, a method of the language itself.
-    assert ranked["ij.macro.Interpreter"] == 4
+    # **4 -> 3 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, a fourth
+    # consecutive landing off this entry and the second of exactly one:
+    # `Plugins ▸ Utilities ▸ Search...` runs on twelve built-ins. The paragraph above said
+    # the four were **two mechanisms** and predicted nothing about which half would go
+    # first; it was the jar-macro half, and the half that is left is now one of each —
+    # `Display LUTs`' twelve built-ins and the batch pair's `runBatchMacro`. So the entry
+    # has reached the size at which the count finally *can* say what #578's paragraph
+    # claimed, because three labels over two mechanisms cannot be read as one thing.
+    # And the two jar-macro bills shared **no name**, so this landing paid twelve and moved
+    # `Display LUTs` by zero: the split is real and not a matter of ordering.
+    assert ranked["ij.macro.Interpreter"] == 3
 
 
 def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
@@ -1381,7 +1391,17 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # measure a screen. The sixth mode is a sentence that says something false about ij1;
     # this one is a name that says nothing at all about what is behind it, which is the
     # queue working exactly as specified and still not answering the question a ticket asks.
-    assert len(live) == 32
+    # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), `Search...`, one
+    # label with the name **kept** — and the **eighth** failure mode, which is the fifth
+    # read from the other end. #596 found a queue cannot see a bill *fall*; this one found
+    # it cannot see a bill *paid in full* either, because the entry that loses this label
+    # keeps two whose bills have nothing in common with the one just paid. A reader
+    # watching `ij.macro.Interpreter` go 4 -> 3 would price the next label at a third of
+    # the work; the real figure is zero of it, since `Search.txt`'s twelve and
+    # `ShowAllLuts.txt`'s twelve share no name. The queue ranks by labels, the work is in
+    # the bills, and the only instrument that reads a bill is
+    # `tests/test_macro_language.py` re-tokenizing the jar.
+    assert len(live) == 31
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2047,8 +2067,21 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `imp==null` arm and the composite arm of the window's own drawing) and the departing
     # one is `distribution.run_table`'s, which ran thirty-eight statements above itself. So
     # `WHOLE_BODY_REFUSALS` holds at 82 without a cancellation — nothing on either side was
-    # a door.
-    assert port_barrier.REFUSING_DEFS == 326
+    # a door. 324 -> 326 with #599, over `ScreenGrabber.capture_screen`'s two seams, while
+    # `WHOLE_BODY_REFUSALS` fell 82 -> 81 — the door/tail distinction a fourth time.
+    #
+    # **326 -> 330 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, +4 over an
+    # arrival of four and a departure of **none**, and it is #596's reading at the largest
+    # scale this pin has seen: a landing that built **fifteen** built-ins raises it, because
+    # every built-in brings the members it does not have with it. The four arriving are
+    # `Functions.do_file` (29 `File` members in two blocks either side of ij1's
+    # `new File(getStringArg())` fold), `Functions.print_` (the two arms that are not the
+    # Log), `Functions.show_status` (the `!` prefix, which wants `IJ.protectStatusBar`) and
+    # `IJ.open_as_string` (the empty-path chooser nothing reaches). `WHOLE_BODY_REFUSALS`
+    # holds at **81** over eight `raise` sites and **zero** doors, which is the widest this
+    # pair has ever been apart in one landing — four defs, none of them a door, every one a
+    # complete transcription with a named arm refused in place.
+    assert port_barrier.REFUSING_DEFS == 330
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2541,8 +2574,19 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # missing, it rewrote three declarations that were already there. The eight entries now
     # say both halves of one rule — a module acquires declarations when somebody builds
     # enough of it to see what is missing, and acquires none when the thing built had
-    # already been named.
-    assert silent_arms.ROW_EXPOSURE == 207
+    # already been named. 204 -> 207 with #599, three rows at once.
+    #
+    # **207 -> 208 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, a TENTH
+    # consecutive landing whose arriving row is the row the landing made run, over a corpus
+    # 556 -> **557** across 176 files. The one arriving *site* is what makes this entry
+    # worth the paragraph: it is `duplicator.split_lines:253`, a sentence recording that
+    # `Tools.split`'s newline branch **had been** a named absence until `macros/Search.txt`
+    # arrived as its first caller. So a landing retired an entry by building it and the
+    # corpus went **up**, because the prose that explains a retirement is itself a site.
+    # The #596 reading above says a module names more as more of it is built; this says the
+    # same thing one step further — a module names more as more of it stops being absent,
+    # and nothing in the count separates a debt from its receipt.
+    assert silent_arms.ROW_EXPOSURE == 208
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

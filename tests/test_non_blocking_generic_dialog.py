@@ -259,7 +259,13 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     # this test is about are *not* among those two: `runBatchMacro` is a method nothing in
     # this landing went near, so their sentence is unchanged and their price is unchanged.
     # Four labels, three different distances from running, and the count says 4.
-    assert counts["ij.macro.Interpreter"] == 4
+    # **4 -> 3 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, which built
+    # `macros/Search.txt`'s twelve built-ins. The two labels this file is about are
+    # untouched, and that is the point of asserting the count here: they want
+    # `Interpreter.runBatchMacro` (`:195-205`) and not the built-in library, so a slice
+    # that pays the library moves this number without moving them. Three landings on one
+    # mechanism name have now left these two exactly where they were.
+    assert counts["ij.macro.Interpreter"] == 3
     assert "GenericDialog.addTextAreas" not in counts, "retired by being built at #562"
     assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"

@@ -189,6 +189,17 @@ class Interpreter:
         self.returnValue: str | None = None
         self.calledMacro = False
         self.inPrint = False
+        #: `:29` — **written once in all of 1.54p and read nowhere.**
+        #: `Functions.showStatus:2896` is the only assignment and `grep -rn statusUpdated
+        #: build/ij1src/ImageJ-1.54p/ij/` finds no other mention, so the field is dead in
+        #: ij1 itself. Carried anyway, because the assignment is a statement of a built-in
+        #: this port transcribes and deleting it would make `show_status` shorter than
+        #: `Functions.showStatus` for a reason that is about ij1's maintenance rather than
+        #: about the language. [#604](https://github.com/aseeber/PyFiji/issues/604).
+        self.statusUpdated = False                                # :29
+        #: `:30` — the live twin of the one above: `Functions.showProgress:2911` sets it
+        #: and `finishUp:2080-2081` reads it to erase the bar a macro left on screen.
+        self.showingProgress = False                              # :30
         self.wasErrorFlag = False                                 # :60 `wasError`
         self.inLoop = False
         self.loopDepth = 0
@@ -2138,18 +2149,30 @@ class Interpreter:
     def finish_up(self) -> None:
         """`:2064-2099`, of which three statements are built.
 
-        `batchMacro`'s image capture, `func.updateDisplay`, the plot, the progress bar, the
-        key-up trio, the RGB weights, the writer, the roi manager and the two tables are
-        each a built-in's cleanup and are named absent in the module docstring. What is
-        here is the pair that decides *state*: the static `instance` is cleared and, for a
-        top-level macro, batch mode and the temp current image with it.
+        `batchMacro`'s image capture, `func.updateDisplay`, the plot, the key-up trio, the
+        RGB weights, the writer, the roi manager and the two tables are each a built-in's
+        cleanup and are named absent in the module docstring. What is here is the pair that
+        decides *state* — the static `instance` is cleared and, for a top-level macro,
+        batch mode and the temp current image with it — and, since
+        [#604](https://github.com/aseeber/PyFiji/issues/604), `:2080-2081`.
+
+        **`:2080-2081` arrived with the built-in that sets its flag, which is the shape a
+        teardown statement has to arrive in.** It was in the list above while nothing could
+        set `showingProgress`; a macro that calls `showProgress` leaves the bar part-full,
+        and `IJ.showProgress(0, 0)` is the two-argument overload whose `finalIndex==0`
+        reports -1 and *erases* it (`ij1/ij.show_progress_index`). So the statement is not
+        "reset a counter": it is the only thing that takes a progress bar off the screen
+        after a macro, and building `showProgress` without it would have left one there.
         """
+        from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.window_manager import WindowManager
 
         Interpreter.instance = None
         if not self.calledMacro:
             Interpreter.batchMode = False
             WindowManager.set_temp_current_image(None)
+        if self.showingProgress:                                  # :2080-2081
+            IJ.show_progress_index(0, 0)
 
     def set_variable(self, name: str, value) -> None:
         """`:2359-2379` — **the two overloads, and the scan is bottom-up.**

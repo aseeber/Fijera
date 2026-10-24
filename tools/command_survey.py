@@ -2501,14 +2501,31 @@ def report_mechanism_queue(report):
             per[name] += 1
     table([(n, name) for name, n in per.most_common()], [6, 40])
     report.note()
+    # **THIS NOTE SAID *one of these sits at two paths* AND THE SET HAD BEEN EMPTY FOR 65
+    # TICKETS**, found by [#604](https://github.com/aseeber/PyFiji/issues/604). #508 built
+    # `Measure` and took the count from two to one; #539 built `Roi Defaults...` and took it
+    # to zero, and `tests/test_roi_defaults.py` asserts `multi == set()` and has been
+    # **green** across every one of those 65 landings. So this sentence and the pin it cites
+    # disagreed, the pin was right, and the pin's own docstring says *"the set is now
+    # empty"* three lines above the assertion.
+    #
+    # That is the second sentence this ticket caught in exactly that shape — the other is
+    # `ij1/simple_commands.py`'s two counts of `MENU_GAPS`, which read *seven* over a table
+    # of six while `tests/test_simple_commands.py` pinned `(18, 6)` and stayed green. Two
+    # independent instances, two files, two different authors of the drift, one cause: **a
+    # prose number that cites its oracle is still not checked by it.** A test going red
+    # moves the pin and leaves the sentence; nothing reads the sentence until somebody has a
+    # reason to. The repair here is to stop stating the number — the set is derived three
+    # lines down and the note now points at it rather than repeating it.
     report.note("one label here is one label that runs the day that mechanism lands, which "
                 "is not the same as the rows it gates -- see this function's docstring and "
                 "ADR 0014's #150 addendum for the three ways those differ. And a label is "
-                "not always one row: one of these sits at two paths, so the partition's "
-                "NeedsMechanism bucket is larger than this total by exactly one "
-                "(tests/test_roi_defaults.py pins which). It was two until #508 built "
-                "Measure, which was the other, and that set has now shrunk for the first "
-                "time.")
+                "not always one row: a label sitting at two paths makes the partition's "
+                "NeedsMechanism bucket larger than this total, and "
+                "tests/test_roi_defaults.py derives the set that does. It held `Measure` "
+                "and `Roi Defaults...`, #508 and #539 built them, and it has been empty "
+                "since -- so the bucket and this total agree today, which is a property of "
+                "today's queue and not of the derivation.")
     if unknown:
         report.fail(f"{len(unknown)} refusal(s) name a mechanism `MECHANISM_NAMES` does not",
                     "; ".join(f"{label}: {sentence[:60]}" for label, sentence

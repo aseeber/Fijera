@@ -337,19 +337,27 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     a test that names the thing it expects to be missing is a test with a shelf life, and
     the shelf life is one ticket in the band the campaign is working through. `getProfile`
     (an array built-in), `Roi` (a `VARIABLE_FUNCTION` family) and `print` (the
-    statement every macro reaches for first) are the replacements, chosen for being in the
+    statement every macro reaches for first) were the replacements, chosen for being in the
     three different dispatchers rather than for being obscure —
     `test_built_ids_and_the_five_dispatchers_agree_in_both_directions` is the one that
     cannot go stale, because it loops the whole symbol table.
+
+    **And the shelf life ran out again at
+    [#604](https://github.com/aseeber/PyFiji/issues/604), on the exemplar #596 had just
+    chosen**, which is the prediction above coming true on its own replacement two tickets
+    later: `print` is built. `drawString` takes its place in the statement band — one of
+    the twelve `macros/ShowAllLuts.txt` still waits on, so it is absent for as long as
+    `Display LUTs` refuses and no longer. That is the honest shelf life of any exemplar
+    here, and the reason this test's value is the *message shape* and not the coverage.
     """
     from pyfiji.ij1.functions import Functions
 
     func = Functions(Interpreter(), program_module.Program())
     for identifier, spelling in ((mc.GET_PROFILE, "getProfile"),
                                  (4001, "Roi"),
-                                 (307, "print")):
+                                 (325, "drawString")):
         with pytest.raises(NotTranscribed) as caught:
-            if identifier == 307:
+            if identifier == 325:
                 func.do_function(identifier)
             elif identifier == 4001:
                 func.get_variable_function(identifier)
@@ -367,10 +375,11 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
 def test_the_remaining_interpreter_labels_in_simple_commands_want_a_macro_file():
     """Acceptance criterion 2, for the labels that re-read and did not move.
 
-    **Four when #578 wrote this, three at #586 and two now**, because
-    [#586](https://github.com/aseeber/PyFiji/issues/586) built `invert`'s whole bill and
-    [#596](https://github.com/aseeber/PyFiji/issues/596) built `measure`'s. The other two
-    are still one statement each — `IJ.runMacroFile("ij.jar:Name")` — and what they wait on
+    **Four when #578 wrote this, three at #586, two at #596 and one now**, because
+    [#586](https://github.com/aseeber/PyFiji/issues/586) built `invert`'s whole bill,
+    [#596](https://github.com/aseeber/PyFiji/issues/596) built `measure`'s and
+    [#604](https://github.com/aseeber/PyFiji/issues/604) built `search`'s. The one left
+    is still one statement — `IJ.runMacroFile("ij.jar:Name")` — and what it waits on
     is no longer `Macro_Runner.runMacroFromIJJar`, which is built, but the built-ins their
     macro file uses. `test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls`
     derives those from the jar rather than trusting the sentence's list.
@@ -383,7 +392,7 @@ def test_the_remaining_interpreter_labels_in_simple_commands_want_a_macro_file()
     from pyfiji.ij1 import simple_commands
 
     left = {key for key in JAR_MACROS.values() if key is not None}
-    assert left == {"search", "display"}
+    assert left == {"display"}
     assert left <= set(simple_commands.NOT_TRANSCRIBED)
     for paid in ("invert", "measure"):
         assert paid not in simple_commands.NOT_TRANSCRIBED, (
@@ -403,13 +412,18 @@ IJ_JAR = pathlib.Path("C:/Utility/Fiji.app/jars/ij-1.54p.jar")
 #: The four macros `ij.jar` ships that back a menu row, and the `NOT_TRANSCRIBED` key each
 #: one's label refuses under — `None` where the row runs. Derived against the jar below.
 #:
-#: **Two `None`s now**, since [#596](https://github.com/aseeber/PyFiji/issues/596) paid
-#: `MeasureStack`'s bill in full — which makes the `None` arm below a two-row control
-#: rather than a one-row one, and the two rows are not the same shape: `InvertAllLuts`
-#: needs twelve built-ins and no family member, `MeasureStack` thirteen including
-#: `Dialog` and `Table`, whose members are refused one by one behind a built id.
+#: **Three `None`s now**, since [#604](https://github.com/aseeber/PyFiji/issues/604) paid
+#: `Search`'s bill in full and [#596](https://github.com/aseeber/PyFiji/issues/596) paid
+#: `MeasureStack`'s before it — which makes the `None` arm below a three-row control and
+#: leaves the refusing arm with one. No two of the three are the same shape:
+#: `InvertAllLuts` needs twelve built-ins and no family member, `MeasureStack` thirteen
+#: including `Dialog` and `Table`, and `Search` twelve including `File` and six further
+#: `Dialog` members. Those members are refused one by one behind a **built** id, so a
+#: `None` here says the macro's *symbols* are all built and says nothing about the
+#: members — and `Search` is the first `None` whose macro still reaches a member
+#: refusal, on arms no committed cell takes (`File.open`, `print("[Title]", s)`).
 JAR_MACROS = {"InvertAllLuts": None, "ShowAllLuts": "display",
-              "MeasureStack": None, "Search": "search"}
+              "MeasureStack": None, "Search": None}
 
 
 def _jar_macro(name):
@@ -561,9 +575,13 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
             if not refused:
                 seen.add(identifier)
     assert seen == set(BUILT_IDS)
-    # 16 at #578, 30 at #586 and 40 now — #596's ten, which is the largest single slice so
-    # far and the first whose landing row needed every one of them.
-    assert len(BUILT_IDS) == 40
+    # 16 at #578, 30 at #586, 40 at #596 and 55 now — #604's fifteen, which is the largest
+    # single slice so far by half again. **Twelve of the fifteen are the bill and three are
+    # not**: `startsWith`, `getDir` and `write` each share an ij1 `case` with a billed name
+    # (`:225`, `:263`, `:105`), so building the billed one builds them. A slice is therefore
+    # never the size of the bill it pays, and the gap is a property of ij1's switch rather
+    # than of the ticket.
+    assert len(BUILT_IDS) == 55
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -1349,14 +1367,17 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     for label, sentence in live.items():
         by_name.setdefault(cs.mechanism_named(sentence), []).append(label)
     assert None not in by_name, "every refusal still names a declared mechanism"
-    # **Five at #586 and four now**: `Measure Stack...` left with
-    # [#596](https://github.com/aseeber/PyFiji/issues/596), which is the first of this
-    # name's labels to go by *the built-ins being built* rather than by the sentence having
-    # been wrong. The four that are left are two macro files and the two `Process ▸ Batch`
-    # rows, and those two want `runBatchMacro` and not this slice — see the test below.
+    # **Five at #586, four at #596 and three now**: `Measure Stack...` left with
+    # [#596](https://github.com/aseeber/PyFiji/issues/596) and `Search...` with
+    # [#604](https://github.com/aseeber/PyFiji/issues/604), both of them by *the built-ins
+    # being built* rather than by the sentence having been wrong — which is, after two
+    # of them, the only way a label has ever left this name. The three that are left are
+    # one macro file and the two `Process ▸ Batch` rows, and those two want
+    # `runBatchMacro` and not this slice — see the test below.
     assert "Measure Stack..." not in live
+    assert "Search..." not in live
     assert set(by_name["ij.macro.Interpreter"]) == {
-        "Macro... ", "Virtual Stack...", "Display LUTs", "Search..."}
+        "Macro... ", "Virtual Stack...", "Display LUTs"}
     assert "Interactive Interpreter..." in by_name["a non-image top-level window"]
     names = {n for n, _ in cs.MECHANISM_NAMES}
     assert "ij.macro.Interpreter" in names, (

@@ -1634,7 +1634,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # beside the two entries above, that is a third way this column resists being read as
     # work done -- #597's fell because a class arrived, #598's rose because work was taken
     # out of a method, and here it barely moved across a landing that made three rows run.
-    assert census["refuses"] == 1133, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1133 -> 1172 with [#604](https://github.com/aseeber/PyFiji/issues/604), and 25 of
+    # the 39 are a NAME COLLISION rather than a refusal.** That landing added fifteen macro
+    # built-ins whose ij1 names include `showStatus`, `showProgress`, `split`,
+    # `getDirectory`, `openAsString` and `parseInt`, all six of which this package already
+    # defined elsewhere; `Graph._by_name` answers every definition of a loose attribute
+    # name, so every caller of the older six now also reaches `Functions`. See
+    # `port_barrier.MODULES`' docstring for the proof and `--strict` for the narrow number.
+    # This running total is therefore **not** a monotone record of refusals arriving, and
+    # has not been since that commit.
+    assert census["refuses"] == 1172, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2022,7 +2031,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # now reads: a class arriving can lower this column (#597) and a refactor removing
     # three lines can raise it, which is as plainly as reachability can state that it is
     # not a measure of work done.
-    assert census["built"] == 881, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **881 -> 858 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, and the
+    # 23 that left are the same name collision the `refuses` pin above records from the
+    # other side: not one of them stopped being a transcription, and dropping that
+    # landing's fifteen new `Functions` defs out of `Graph.by_name` restores all 23. So
+    # this column can be lowered by **adding a method whose name already existed**, which
+    # is a third way for it to move that has nothing to do with the class being measured —
+    # after #597's class-arriving and #598's refactor. Three causes, none of them work.
+    assert census["built"] == 858, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2598,7 +2614,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # bigger, which is the paragraph above read in reverse -- there a built class tightened
     # the boundary, here a built class opened it, and the difference is whether what arrived
     # was a method's body or a method's call.
-    assert by[MECHANISM]["sealed"] == (377, 45)
+    # **(377, 45) -> (382, 40) with [#604](https://github.com/aseeber/PyFiji/issues/604)**,
+    # the same direction as #597's and by the same rule one scale up: fifteen built-ins
+    # arrived in `ij1/functions.py` and every method that calls one stopped being
+    # *complete*, so five more rows reach this mechanism. Fourteen of the asset's nineteen
+    # entries moved by exactly +5 on that commit and none of them has anything to do with
+    # the macro language — see `mechanism_reach.DIGEST`'s docstring, where the uniformity
+    # is the evidence that this column reports the graph and not the subject.
+    assert by[MECHANISM]["sealed"] == (382, 40)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

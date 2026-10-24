@@ -177,7 +177,14 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     matters past this class, because it is the metric #150 ranked all 38 mechanisms by.
     """
     gaps = simple_commands.MENU_GAPS
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (18, 6)
+    # **(18, 6) until [#604](https://github.com/aseeber/PyFiji/issues/604) moved
+    # `Search...` across**, and this pair is why that ticket found two prose counts in
+    # `simple_commands.py` reading *seven* over a table of six: #598 moved
+    # `Distribution...` out, corrected the pin here because this test went red, and left
+    # the two sentences beside the table saying what they had said before. A pin a test
+    # holds moves on the landing that breaks it; a number in a docstring moves when
+    # somebody reads it. The two sentences now cite this line.
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (19, 5)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -202,7 +209,14 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     #: Nothing in the prediction arithmetic above covers that case — a row can leave this
     #: table because the ticket that filed it read one line wrong, and no upper bound on
     #: *paying* a mechanism can price that.
-    assert len(gaps) == 6
+    # **Six -> five with [#604](https://github.com/aseeber/PyFiji/issues/604)**, which
+    # built `Search.txt`'s twelve built-ins. Its shape is the fifth one below repeated on
+    # the same mechanism three tickets later — a macro-file row freed by its own bill
+    # being paid — so this count has now moved for six distinct reasons and the second
+    # and sixth are the same reason twice. The derived-count paragraph below is what
+    # makes that legible: with every sentence carrying its own bill, an ordering of these
+    # rows by cost exists, and the cheapest has left three times running.
+    assert len(gaps) == 5
     assert not any("showMessage" in m for m in gaps.values())
     #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
     #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)

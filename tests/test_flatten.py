@@ -653,7 +653,18 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # was wrong about an extent; this one is a name that was right about everything it
     # claimed and silent about the bill, which is the harder of the two to notice because
     # there is nothing in it to contradict.
-    assert len(live) == 32, (
+    #
+    # **32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, one label out
+    # of four with the name **kept**: `Plugins ▸ Utilities ▸ Search...` leaves
+    # `ij.macro.Interpreter` with three. A **seventh** thing the denominator does not
+    # measure, and it is the #596 entry above read in reverse: that one recorded a landing
+    # making its *surviving* labels cheaper by paying names they shared. This one paid a
+    # whole bill and made the survivors cheaper by **nothing**, because `Search.txt`'s
+    # twelve built-ins and `ShowAllLuts.txt`'s twelve have no name in common. So the
+    # overlap between two labels on one name is a property of the *bills* and not of the
+    # name they share — a reader pricing the next label off the last payment has no rule to
+    # use, and the queue's falling by one says the same thing in both cases.
+    assert len(live) == 31, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -674,7 +685,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "two surviving labels on its own name measurably cheaper than it found them, "
         "and 36 after #597's one-and-one, "
         "and 35 after #598's one-and-one -- the first entry this queue has lost to a "
-        "SECOND ticket paying a SECOND constructor of the same class, twenty-nine apart")
+        "SECOND ticket paying a SECOND constructor of the same class, twenty-nine apart, "
+        "and 32 after #599's three-of-three, "
+        "and 31 after #604's one of four with the name kept, which paid a bill in full and "
+        "made the survivors cheaper by nothing")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a

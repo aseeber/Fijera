@@ -535,6 +535,38 @@ def checkbox_size(text, measure, font=None):
     return (advance(text, measure, font) + PEER_CHECKBOX_PAD, peer_row_height(font))
 
 
+def radio_button_size(text, measure, font=None):
+    """A `java.awt.Checkbox` **in a `CheckboxGroup`** — the same class, drawn round.
+
+    **THIS NUMBER IS ASSUMED AND NOT MEASURED, and it is the one figure
+    [#604](https://github.com/aseeber/PyFiji/issues/604) could not pay.**
+    `docs/wayfinder/awt-peer-metrics.tsv` sweeps `sweep:Checkbox` and every one of its
+    rows built the box with `new Checkbox(label)` — the *ungrouped* constructor
+    (`tools/awt_dialog_peers.js:225`). `GenericDialog.addRadioButtonGroup:705` builds
+    `new Checkbox(items[i], cg, …)` instead, and on Windows that peer draws a round
+    radio button rather than a square box. Whether the two preferred sizes agree is a
+    question about the native peer, and this function assumes they do.
+
+    **What would overturn it**: one `sweep:CheckboxGrouped` row added to
+    `tools/awt_dialog_peers.js` beside `:225` and re-run under `jjs`, which takes neither
+    the `fiji-session` nor the `desktop` lock (`tools/fiji_locks.py --census`). If the
+    grouped peer is wider, `PEER_CHECKBOX_PAD` grows a sibling and this function stops
+    delegating.
+
+    **What it is graded by today: nothing.** The one row that builds a radio group is
+    `Plugins ▸ Utilities ▸ Search...`, whose committed cell
+    (`docs/wayfinder/command-effects.tsv:392`) is `-` — the reference dismissed the dialog
+    and recorded no geometry at all. So the assumption is ungraded rather than
+    contradicted, which is why it is written down here rather than raised: a wrong width
+    here moves no asserted figure in this tree, and a reader who later grades a radio
+    dialog must read this first.
+
+    It is a function of its own rather than a `checkbox_size` call at the use site so that
+    the assumption has a name a sweep can find, and so that paying it is one edit.
+    """
+    return checkbox_size(text, measure, font)
+
+
 def scrollbar_size(horizontal=True):
     """`java.awt.Scrollbar`'s, which depends on nothing — `#545`.
 
@@ -1038,6 +1070,12 @@ class Cell:
             return choice_size(self.items, measure, self.font)
         if self.kind == "Checkbox":
             return checkbox_size(self.text, measure, self.font)
+        # One AWT class and two kinds here — see `radio_button_size`. The split is `ui/`'s
+        # as much as the metric's: ADR 0002 maps the grouped `Checkbox` onto `QRadioButton`
+        # and the ungrouped one onto `QCheckBox`, and a renderer cannot tell them apart
+        # from a `CheckboxGroup` field this class does not keep.
+        if self.kind == "RadioButton":
+            return radio_button_size(self.text, measure, self.font)
         if self.kind == "Scrollbar":
             return scrollbar_size()
         if self.kind == "TextArea":
@@ -1581,6 +1619,16 @@ class GenericDialog:
         self.slider_digits = []                                      # :951
         self.default_strings = []
         self.default_choice_indexes = []
+        #: `radioButtonGroups` (`:51`), built lazily in ij1 (`:709-710`) and eagerly here
+        #: for `slider`'s reason one block up. **What it holds is the `CheckboxGroup` and
+        #: not the panel**, which is what makes `getNextRadioButton` a read of the group
+        #: rather than a walk of the buttons: ij1 asks `cg.getSelectedCheckbox()` and a
+        #: `CheckboxGroup` has at most one. Qt has no object in that place — a
+        #: `QButtonGroup` is the nearest and it is a `ui/` concern — so the element here is
+        #: the `Panel` `Cell` whose children are the buttons, and `_selected_radio` is the
+        #: `getSelectedCheckbox` that an AWT group answers for itself.
+        #: [#604](https://github.com/aseeber/PyFiji/issues/604).
+        self.radio_button_groups = []                                # :51
         self.labels = {}                # :62, keyed by component
         self.cells = []
 
@@ -1588,6 +1636,9 @@ class GenericDialog:
         self.sf_index = 0
         self.cb_index = 0
         self.choice_index = 0
+        #: `radioButtonIndex` (`:57`), the read-back counter for the vector above, and
+        #: `resetCounters`' sixth reset (`:1604`).
+        self.radio_button_index = 0                                  # :57
         #: `textAreaIndex` (`:56`) — the sixth of ij1's six read-back counters, and the
         #: only one whose vector is two named fields rather than a `Vector`
         #: ([#562](https://github.com/aseeber/PyFiji/issues/562)). `getNextText` is the
@@ -2207,6 +2258,87 @@ class GenericDialog:
             grid=(rows, columns, 6, 0),                              # :635
             children=panel_children))
         return self.cells[-1]
+
+    def add_radio_button_group(self, label, items, rows, columns, default_item):
+        """addRadioButtonGroup, GenericDialog.java:698-729.
+
+        A `java.awt.Panel` under `GridLayout(rows, columns, 0, 0)` (`:702`) holding one
+        `Checkbox` per item, all of them in one `CheckboxGroup` (`:703-708`) — which is
+        what makes them *radio buttons* rather than checkboxes. AWT has no separate class:
+        the third constructor argument is the group, and the Windows peer draws a round
+        button for a `Checkbox` that has one. ADR 0002 maps the pair onto Qt's
+        `QRadioButton` and `QButtonGroup`, and `ui/generic_dialog.py` is where that lands.
+        Built for [#604](https://github.com/aseeber/PyFiji/issues/604)'s
+        `Plugins ▸ Utilities ▸ Search...`, whose five-row group (`macros/Search.txt:27`) is
+        the only use of it in the rows this project shows.
+
+        **The gaps are `0,0` where `addCheckboxGroup`'s are `6,0`**, so the two grid panels
+        this class builds are not the same panel with a different label list, and
+        `Cell.grid` carries the pair rather than a constant.
+
+        **THE LABEL ARM IS TWO ROWS AND NOT ONE.** `:713-721` is the whole of the
+        difference between a named group and an anonymous one, and the named arm calls
+        `addMessage(label)` (`:718`) — so a group with a label adds **two** cells to the
+        dialog, a `Label` and then the `Panel`, with `setInsets(10, insets.left, 0)` in
+        front of the first (`:717`) and `insets.top = 2`, `insets.left += 10` for the
+        second (`:719-720`). The anonymous arm adds one cell and invents the macro key
+        `rbg<n>` (`:714`) off the vector's *post-append* size, so the first anonymous group
+        is `rbg1` and not `rbg0`.
+
+        **`getInsets(5, 10, 0, 0)` is read before either arm** (`:712`) and therefore
+        consumes a pending `setInsets` *once*, for the row the caller meant — which is why
+        `macros/Search.txt:26`'s `Dialog.setInsets(2,20,0)` lands on the label's row and
+        not on the panel's. Transcribed in ij1's order for that: reading it after the
+        `addMessage` would give the panel the custom value and the label the default.
+
+        An item's label is **not** underscore-expanded here, unlike `addCheckboxGroup`'s
+        (`:665-666`) — so `Search.txt:25`'s plain items pass through and a radio item
+        written with an underscore would keep it on screen. ij1's asymmetry, kept.
+        """
+        self.same_row = False                                        # :699
+        panel_children = []
+        for item in items:                                           # :704-708
+            cb = Cell("RadioButton", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
+                      insets=(0, 0, 0, 0), text=item,
+                      state=item == default_item)                    # :705
+            panel_children.append(cb)
+        panel = Cell("Panel", gridx=0, gridy=0, gridwidth=REMAINDER,  # :722-723
+                     anchor=WEST,                                    # :724
+                     insets=(0, 0, 0, 0),
+                     grid=(rows, columns, 0, 0),                     # :702
+                     children=panel_children)
+        self.radio_button_groups.append(panel)                       # :711
+        top, left, _bottom, _right = self._insets(5, 10, 0, 0)       # :712
+        if label is None or label == "":                             # :713-715
+            label = f"rbg{len(self.radio_button_groups)}"            # :714
+            top += 5                                                 # :715
+        else:
+            self.set_insets(10, left, 0)                             # :717
+            self.add_message(label)                                  # :718
+            top = 2                                                  # :719
+            left += 10                                               # :720
+        self._gridy += 1                                             # :722
+        panel.gridy = self._gridy
+        panel.insets = (top, left, 0, 0)                             # :725
+        self._insets_now = panel.insets
+        self.cells.append(panel)                                     # :726
+        self._save_label(panel, label)                               # :727-728
+        return panel
+
+    @staticmethod
+    def _selected_radio(panel):
+        """`CheckboxGroup.getSelectedCheckbox` — the one `Cell` whose `state` is set.
+
+        Not an ij1 method: AWT's group holds the invariant itself, and this port's group
+        is a `Panel` of independent `Cell`s, so the invariant has to be read. Answers
+        `None` for a group with nothing selected, which `addRadioButtonGroup` produces
+        whenever `defaultItem` matches no item — `getNextRadioButton` turns that into the
+        literal `"null"` exactly as ij1 does.
+        """
+        for cb in panel.children:
+            if cb.state:
+                return cb
+        return None
 
     def set_ok_label(self, label):
         """setOKLabel, GenericDialog.java:1101-1103 — `okay.setLabel(label)`, and that is all.
@@ -3296,6 +3428,7 @@ class GenericDialog:
         self.cb_index = 0
         self.choice_index = 0
         self.ta_index = 0                                            # :1603
+        self.radio_button_index = 0                                  # :1604
         self.invalid_number = False
 
     def dispose(self):
@@ -3622,6 +3755,37 @@ class GenericDialog:
             # two readers answer different questions about the same drive.
             self._record_option(ch, item)
         self.choice_index += 1
+        return item
+
+    def get_next_radio_button(self):
+        """getNextRadioButton, GenericDialog.java:1439-1455 — the selected item's label.
+
+        **The empty-vector arm answers `None` and not `""`** (`:1440-1441`), which is the
+        odd one out among the six read-backs: `getNextChoice` returns `""` and
+        `getNextChoiceIndex` returns `-1`. Transcribed, because `Functions.doDialog`'s
+        `getRadioButton` arm returns whatever this gives straight into the macro
+        (`Functions.java:4170-4172`) and a `null` there is the language's `null` string.
+
+        **A group with nothing selected answers the four-character string `"null"`**
+        (`:1445`), not an empty one and not a `null` — ij1 initialises the local to that
+        literal and only overwrites it when `getSelectedCheckbox` found something. A
+        `defaultItem` matching no item is how a caller gets there, and
+        `macros/Search.txt:27` cannot: its default comes from `:8`'s `"Macros"`, which is
+        `:25`'s first item.
+        """
+        if not self.radio_button_groups:                             # :1440-1441
+            return None
+        cg = self.radio_button_groups[self.radio_button_index]       # :1442
+        self.radio_button_index += 1                                 # :1443
+        checkbox = self._selected_radio(cg)                          # :1444
+        item = "null"                                                # :1445
+        if checkbox is not None:                                     # :1446-1447
+            item = checkbox.text
+        if self.macro:                                               # :1448-1451
+            label = self.labels.get(id(cg))
+            item = macro.get_value(self.macro_options, label, item)
+        if self.recorder_on:                                         # :1452-1453
+            self._record_option(cg, item)
         return item
 
     def get_next_choice_index(self):
