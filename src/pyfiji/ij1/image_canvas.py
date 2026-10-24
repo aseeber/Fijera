@@ -28,6 +28,7 @@ canvas.
 import numpy as np
 
 from pyfiji.ij1 import menus, roi, toolbar
+from pyfiji.ij1.shortfall import NotTranscribed
 
 # ImageCanvas.java:811-814 — the ladder, exactly 23 entries. Not a formula: a
 # literal array. Zooming only ever lands on one of these values.
@@ -216,6 +217,12 @@ class ImageCanvas:
         #: the `flatten` statement that reads it is a transcribed statement with no live
         #: source rather than a skipped one.
         self.show_all_list = None
+        #: `hideZoomIndicator` (`:45`) — whether the magnification badge in the canvas's
+        #: top-left is suppressed. **Renamed with a leading underscore**, because ij1
+        #: spells the field and its setter the same and Python would have the assignment
+        #: shadow the method; `hide_zoom_indicator` below is the method and #597's
+        #: `Recorder` pairs are the rule.
+        self._hide_zoom_indicator = False
 
     # -- the plain accessors ----------------------------------------------
     def get_magnification(self):
@@ -328,6 +335,59 @@ class ImageCanvas:
     def set_scale_to_fit(self, scale_to_fit):
         """setScaleToFit, ImageCanvas.java:1768-1770."""
         self.scale_to_fit = scale_to_fit
+
+    def hide_zoom_indicator(self, hide):
+        """hideZoomIndicator, ImageCanvas.java:1776-1787 — **the guard, not the repaint**.
+
+            boolean hidden = this.hideZoomIndicator;
+            if (!(srcRect.width<imageWidth||srcRect.height<imageHeight))
+                return hidden;                                       // :1778-1779
+            this.hideZoomIndicator = hide;
+            setPaintPending(true);
+            repaint();
+            long t0 = System.currentTimeMillis();
+            while(getPaintPending() && (System.currentTimeMillis()-t0)<500L)
+                IJ.wait(10);
+            return hidden;
+
+        **ij1's own early return is the arm every measured click takes**, and that is why
+        this method can exist in a module whose docstring says *"nothing here paints"*.
+        The zoom indicator is only drawn when the source rectangle is smaller than the
+        image — a zoomed-in canvas — so on an unzoomed one `:1778`'s test fails and the
+        method returns the flag without touching anything. Both committed cells of
+        `Plugins ▸ Utilities ▸ Capture Image` are `mag=1` on a canvas showing the whole
+        image (`command-effects.tsv:397`), so `ScreenGrabber.java:75` and `:81` are a pair
+        of no-ops in ij1 too on the arm the reference drove.
+
+        The other arm raises, and what it names is a **paint queue**: `setPaintPending`
+        and the 500 ms spin on `getPaintPending` are a handshake with AWT's repaint
+        manager, and this class has no `paintPending` field because `repaint()` is the
+        caller's (see the module docstring). A transcription that set the flag and skipped
+        the spin would return before the indicator was off the screen, which is the one
+        thing the 500 ms exists to prevent — so the arm refuses rather than being
+        approximated.
+
+        **The field is renamed and the method keeps ij1's name**, which is #597's rule for
+        a Java pair Python cannot carry: `hideZoomIndicator` is a field *and* a method on
+        `ImageCanvas`, and an attribute assignment of that name would shadow the method on
+        the instance. `Recorder`'s three pairs are the precedent;
+        `tests/test_screen_grabber_rows.py` derives this one from the pinned source so a
+        fourth cannot arrive unnamed.
+
+        Returns the flag's **previous** value, which is what `:81`'s restore is given.
+
+        [#599](https://github.com/aseeber/PyFiji/issues/599).
+        """
+        hidden = self._hide_zoom_indicator                           # :1777
+        if not (self.src_rect[2] < self.image_width                  # :1778
+                or self.src_rect[3] < self.image_height):
+            return hidden                                            # :1779
+        raise NotTranscribed(
+            "ImageCanvas.setPaintPending and the 500 ms spin on getPaintPending "
+            "(ImageCanvas.java:1781-1786), the handshake that keeps hideZoomIndicator "
+            "from returning before the indicator is off the screen. This class has no "
+            "paint queue -- repaint() is the caller's -- and the arm is only reachable on "
+            "a zoomed canvas, which neither committed cell of Capture Image is")
 
     def get_cursor_loc(self):
         """getCursorLoc, ImageCanvas.java:594-597 — **image** coordinates."""

@@ -643,7 +643,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # entry above is about what a name cannot carry; this one is about what a sentence
     # carried and got wrong, and nothing in this tree could have checked it, because it is
     # a claim about ij1.
-    assert len(live) == 35, (
+    #
+    # **35 -> 32 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, a
+    # three-of-three and the largest fall this denominator has had outside #494's, and a
+    # **sixth** thing it does not measure: **how many seams paying the named thing takes**.
+    # `java.awt.Robot` named the statement all three `ScreenGrabber` rows stop at, exactly
+    # right; two of the three then want `GUI.getScreenBounds` one statement further down,
+    # and `ij1/` had no way to measure a screen. The fifth entry above is a sentence that
+    # was wrong about an extent; this one is a name that was right about everything it
+    # claimed and silent about the bill, which is the harder of the two to notice because
+    # there is nothing in it to contradict.
+    assert len(live) == 32, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -665,7 +675,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 36 after #597's one-and-one, "
         "and 35 after #598's one-and-one -- the first entry this queue has lost to a "
         "SECOND ticket paying a SECOND constructor of the same class, twenty-nine apart")
-    assert len(cs.MECHANISM_NAMES) == 20, (
+    # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
+    # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
+    # landing that freed three at once, and the only one it ever held whose absence was a
+    # *capability of this desktop* rather than a line somebody could add: `java.awt.Robot`,
+    # whose three `ij.plugin.ScreenGrabber` rows stopped at two `new Robot()` statements and
+    # now read the screen through `ui/screen_grabber`'s `QScreen.grabWindow` seam. The
+    # framing turned out to be the wrong one -- Qt had a screen read the whole time and
+    # nobody had written the seam -- so what distinguished this entry was not difficulty but
+    # that it was the furthest thing in the vocabulary from an ij1 class)
+    assert len(cs.MECHANISM_NAMES) == 19, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "

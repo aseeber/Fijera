@@ -202,7 +202,17 @@ def _absent_probes():
         "Roi.getTypeAsString": lambda: not hasattr(roi.Roi, "get_type_as_string"),
         "ij.gui.RotatedRectRoi": lambda: not any(
             hasattr(roi, n) for n in ("RotatedRectRoi", "EllipseRoi", "PointRoi", "Line")),
-        "GUI.getScreenBounds": lambda: not hasattr(gui, "get_screen_bounds"),
+        # **Narrowed by [#599](https://github.com/aseeber/PyFiji/issues/599)**, and the probe
+        # had to move with it or it would have gone on passing by a naming accident. That
+        # ticket built `gui.screen_bounds`, so `not hasattr(gui, "get_screen_bounds")` — this
+        # probe's old body — would still be true and would be saying nothing: PyFiji spells
+        # the seam without the `get`, the way `max_window_bounds` is spelled. What is actually
+        # absent is the **argument**: `ImageInfo.java:378` asks for the screen the *image*
+        # window is on and the seam answers for the main window, taking no component. So the
+        # probe is on the signature, which is the thing the entry's reason now names.
+        "GUI.getScreenBounds": lambda: (
+            not hasattr(gui, "get_screen_bounds")
+            and list(inspect.signature(gui.screen_bounds).parameters) == []),
         "Interpreter.getInstance": lambda: not hasattr(macro, "Interpreter"),
         # Probed through the module that *already* refuses on the same `getExifData`, so this
         # entry is checked against a live refusal rather than against the absence of a name in

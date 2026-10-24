@@ -2165,12 +2165,30 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # it works*), when the absence is paid — and now when the absence is real, unpaid,
             # and was never on the arm anything measured. The residue tracks **rulings**, and a
             # ruling can be withdrawn without its subject changing at all.
-            # **#380's two, and they are one class's two refusing methods** -- `captureScreen`
-            # for `Capture Screen` and `Capture Delayed...`, `captureImage` for `Capture Image`.
-            # Spelled in halves like every name above, for the reason this whole literal is:
-            # this file is inside `claim_audit`'s own corpus, so a name written whole here is
-            # indistinguishable from a refusal sentence naming the same class.
-            "Screen" + "Grabber.captureScreen", "Screen" + "Grabber.captureImage",
+            # **~~#380's two~~ LEFT with [#599](https://github.com/aseeber/PyFiji/issues/599)**,
+            # and they are this set's largest single departure since #493's apart from #598's
+            # four:
+            #
+            #     ~~`Screen` + `Grabber.captureScreen`~~   `Capture Screen` and
+            #                                              `Capture Delayed...` run
+            #     ~~`Screen` + `Grabber.captureImage`~~    `Capture Image` runs
+            #
+            # They were the **fourth** shape -- the refusing class's own name, appearing only
+            # inside a citation that says *where* the row stops -- and they leave by the
+            # second cause rather than the first: **the absence was paid**, not revealed to
+            # have been on an arm nothing measured. That matters because the two entries were
+            # admitted together to make a point about #340's naming rule holding *inside* one
+            # class, and the point survives their departure: three rows named one mechanism
+            # and the method was the only thing telling them apart, right up to the commit
+            # that made all three run.
+            #
+            # **A pair that arrived together and left together, which this set has now seen
+            # twice** -- #495's `ij.plugin.frame.Editor`/`Editor.saveAs` below is the other,
+            # and the two are not the same shape. Those were one class under two spellings,
+            # so one of them had to go when the other did. These were two *different*
+            # methods, and they left together only because one ticket paid one mechanism that
+            # both of them cited. So a pair leaving together says nothing about the pair; it
+            # says the sentences were about the same wall.
             # **#495's two, and they are one class arriving under both of its spellings.**
             # `ij.plugin.frame.Editor` is built, and `ij.plugin.TextWriter`'s refusal names it
             # twice: the dotted form for `saveText:22`'s `instanceof` and `Editor.saveAs` for

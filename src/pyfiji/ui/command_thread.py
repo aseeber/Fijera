@@ -110,6 +110,17 @@ class Marshal(QObject):
     #: is eager and the read is not (#304).
     clipboard_write = Signal(object)
     clipboard_read = Signal(object)
+    #: `(box)` — the screen read `ij.plugin.ScreenGrabber`'s two `new Robot()` sites make
+    #: ([#599](https://github.com/aseeber/PyFiji/issues/599)). `QScreen` is a `QGuiApplication`
+    #: object like `QClipboard` and `grabWindow` composites what the compositor currently has,
+    #: so it is thread-affine for the same reason and hops the same way.
+    #:
+    #: **The one signal here whose far end can raise**, and the box carries the exception back
+    #: rather than letting it die on the GUI thread: a DPI-scaled display hands back a pixmap
+    #: that is not the size that was asked for, and `ui/screen_grabber` declines that rather
+    #: than silently producing an image whose dimensions no cell records. `clipboard_write`'s
+    #: `finally` sets the event and swallows nothing because nothing there can fail.
+    screen_capture = Signal(object)
     #: `(QWidget)` — `java.awt.Window.toFront()`, for
     #: [#326](https://github.com/aseeber/PyFiji/issues/326)'s four `Window` rows.
     #:

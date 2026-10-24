@@ -2130,7 +2130,42 @@ POPULATION_FLOOR = 412
 #: reading they built from that (*a module acquires declarations when somebody builds
 #: enough of it to see what is missing*) predicts this case too: nothing new became
 #: visible here, because everything this landing built had already been named.
-ROW_EXPOSURE = 204
+#:
+#: **204 -> 207 with [#599](https://github.com/aseeber/PyFiji/issues/599), a NINTH
+#: consecutive landing whose arriving rows are the rows the landing made run — and the
+#: first that arrives with THREE at once**, over a corpus **flat at 556 across 176 files**
+#: for the second landing running. The three are `Capture Screen`, `Capture Delayed...` and
+#: `Capture Image`, all of `ij.plugin.ScreenGrabber`, which stopped at one mechanism and
+#: left it together.
+#:
+#: **The jump of three is what makes this entry worth more than the eight before it**,
+#: because it separates two things the one-at-a-time readings could not. This pin counts
+#: *rows on a module that still names an absence and has no `MECHANISM_GAPS` entry*, and
+#: the eight entries above each moved it by one, which is consistent with *a landing adds
+#: a row to the blind spot* and equally consistent with *a landing adds an absence*. Here
+#: one module's declarations shrank — `screen_grabber.py`'s own block went from four items
+#: to two, and the corpus total did not move because `ui/screen_grabber.py` arrived with
+#: two declarations of its own — and the pin still rose by **three**, one per row. So the
+#: unit is the row and never the declaration, which is what this pin has always said it was
+#: and had not until now been made to demonstrate.
+#:
+#: (**Fifth** consecutive landing to have to be written around both markers' own values,
+#: and the first to walk into *both* of them. The draft of the paragraph above spelled the
+#: block marker while describing a block shrinking, and the repair spelled the inline one
+#: while describing the same thing one noun over; `tests/test_silent_arms.py` failed on this
+#: file twice running. The note four entries up predicted exactly that and named the cause —
+#: the paragraph whose subject is a marker is where a writer reaches for it — so the
+#: prediction is five for five, and what this landing adds is that the *repair* is subject
+#: to it too.)
+#:
+#: And it rose on a landing where nothing got worse, which is the honest reading of this
+#: pin's direction note (*"rising is a row that joined the blind spot"*). Three rows that
+#: were answered by the registry are now answered by a module that declines two statements
+#: by name — `ImageCanvas.setPaintPending`'s paint queue and the four `GUI.getScreenBounds`
+#: overloads this port does not hold — and neither is on the arm any committed cell
+#: records. That is the blind spot working as advertised: it is an **upper bound**, and a
+#: row entering it is a row somebody should look at, not a row that broke.
+ROW_EXPOSURE = 207
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

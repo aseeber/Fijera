@@ -731,7 +731,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # needed the other's door. So the claim survives the vocabulary losing a window it had
     # already half-lost, which is as close as this count has come to a near miss and is
     # still not one: a window is not a path.
-    assert len(cs.MECHANISM_NAMES) == 20
+    #
+    # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, a
+    # **fourteenth** consecutive landing with these three rows static, and the departing
+    # name is `java.awt.Robot` -- a *subsystem* rather than a window, which is the pairing
+    # #380's entry above recorded when it arrived: that ticket moved the vocabulary and not
+    # this entry, and this one moves the vocabulary and not this entry again. So the one
+    # name whose arrival and departure both left these three rows untouched is the one
+    # furthest from what they want, and the assertion's two halves have now parted in both
+    # directions over the same name.
+    assert len(cs.MECHANISM_NAMES) == 19
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

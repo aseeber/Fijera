@@ -596,6 +596,38 @@ def read(path) -> AwtImage:
                              "specimen here measures")
 
 
+def from_screen_capture(rgb: np.ndarray) -> AwtImage:
+    """`Robot.createScreenCapture(Rectangle)`'s return, as the four facts `setImage` reads.
+
+    **The first `AwtImage` in this package that no decoder produced**, and it is named
+    rather than constructed at the call site for that reason: every other one comes out of
+    `read` or `create_image` with a file behind it, and ADR 0015 is about what a decoder
+    may be trusted to report. A screen read has no file and no decoder, so the four facts
+    are asserted here, once, against the JDK method that supplies them.
+
+    `Robot.createScreenCapture` builds its result as
+    `new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)` and fills it from the
+    peer's raster, so:
+
+        pixels      the (h, w, 3) uint8 raster the caller read
+        palette     None -- a `DirectColorModel`, so `LookUpTable.getMapSize()` is 0
+        transparent -1, which only ever accompanies a palette
+        bi_type     TYPE_INT_RGB, which is in `RGB_TYPES`
+
+    Those four send `ImagePlus.from_awt_image` down `:657-661`'s `ColorProcessor` arm —
+    not `:632`'s multi-band split, because `TYPE_INT_RGB` is an RGB type — which is what
+    makes the captured image 24-bit with a `direct` LUT. `command-effects.tsv:395-397`
+    records `img.bd=24` and `img.lut=direct` on all three capture rows, and those two terms
+    are this function's whole observable consequence.
+
+    [#599](https://github.com/aseeber/PyFiji/issues/599).
+    """
+    if rgb.ndim != 3 or rgb.shape[2] != 3 or rgb.dtype != np.uint8:
+        raise ValueError(
+            f"a screen capture is an (h, w, 3) uint8 raster, not {rgb.shape} {rgb.dtype}")
+    return AwtImage(pixels=rgb, palette=None, transparent=-1, bi_type=TYPE_INT_RGB)
+
+
 def composite_onto_white(awt: AwtImage) -> AwtImage:
     """`Opener.java:762-768` — fill white, draw over it, keep the ARGB result.
 

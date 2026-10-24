@@ -1,39 +1,50 @@
-"""`ij.plugin.ScreenGrabber`'s three rows — [#380](https://github.com/aseeber/PyFiji/issues/380).
+"""`ij.plugin.ScreenGrabber`'s three rows, built — [#599](https://github.com/aseeber/PyFiji/issues/599).
 
-    label               arg      bucket           mechanism        stops at
-    Capture Screen      (none)   NeedsMechanism   java.awt.Robot   ScreenGrabber.java:48
-    Capture Delayed...  delay    NeedsMechanism   java.awt.Robot   :48, ten seconds late
-    Capture Image       image    NeedsMechanism   java.awt.Robot   :78
+    label               arg      bucket   captures                        cell
+    Capture Screen      (none)   runs     gui.screen_bounds()             command-effects.tsv:395
+    Capture Delayed...  delay    runs     the same, ten seconds later     :396
+    Capture Image       image    runs     capture_image_bounds(imp)       :397
 
-WHAT THIS FILE GRADES, AND WHAT IT CANNOT
-=========================================
-It grades the registry, the three arms' behaviour up to their refusal, and the terms of the
-three committed cells that PyFiji's own arithmetic reaches. It **cannot** grade `img.px` on any
-of the three, and that is a ruling rather than a gap: `docs/wayfinder/sampled-cells.tsv:18`
-discharged these rows by asking for *"the `Robot.createScreenCapture` call and the bounds it is
-given, not `img.px`"*, and `docs/wayfinder/cell-reproducibility.tsv:395-397` records two of the
-three as not reproducing at all, under the class of difference `the desktop`.
+WHAT THIS FILE GRADES, AND THE ONE THING IT WILL NOT
+====================================================
+**It grades the call and the bounds it is given, and never a pixel of the screen.**
+`docs/wayfinder/sampled-cells.tsv:18` ruled the tier of these cells *a coin* and discharged
+them with a standing instruction — *"assert the `Robot.createScreenCapture` call and the
+bounds it is given, not `img.px`: the row digests whatever was on the screen"* — and
+`docs/wayfinder/cell-reproducibility.tsv:395-397` records two of the three as not reproducing
+at all, under the class of difference `the desktop`.
+
+**No test here reads the real screen, and that is a rule rather than an accident.**
+`docs/agents/measuring.md` keeps the screen behind the `desktop` lock; every test below
+installs `_Recorder` as `ij1/screen_grabber.robot`, which writes down the rectangle it was
+asked for and hands back a blank raster of that size. `ui/screen_grabber` — the module that
+would really call `QScreen.grabWindow` — is reached by exactly one test in this file and only
+to construct `QImage`s by hand. `conftest._no_leaked_screen_door` is the mechanism that keeps
+a leaked `MainWindow` from making that false, and §6 asserts the rule directly.
 
 **No Fiji was launched and no reference was taken.** Every figure below comes off
 `docs/wayfinder/command-effects.tsv`, the pinned tree under `build/ij1src/`, and this package.
 
-The readings that are **derived here rather than restated**, so `docs/wayfinder/screen-grabber-rows.md`
-cannot rot in place:
+The readings that are **derived here rather than restated**, so
+`docs/wayfinder/screen-grabber-rows.md` cannot rot in place:
 
 1. `Capture Image`'s `img.title` — `window_manager.get_unique_name` over the specimen's own
    title, not the literal `s-1.tif`.
-2. `Capture Image`'s `img.win` width and height — `image_window.frame_size`, on both specimens,
-   including *why the two agree* when the images do not.
+2. `Capture Image`'s `img.win` width and height — `image_window.frame_size`, on both
+   specimens, including *why the two agree* when the images do not.
 3. The screen rows' `img.mag` and `img.win` — `image_window.initial_mag` and `frame_size` over
    the captured 2560x1440, against the 2560x1392 work area PyFiji holds.
-4. The `java.awt.Robot` population — re-grepped out of the pinned tree, not read off
+4. `img.bd` and `img.lut` on all three — driven, off the `ImagePlus` the row actually makes.
+5. The `java.awt.Robot` population — re-grepped out of the pinned tree, not read off
    `cause-bounds.tsv`.
-5. The static nobody writes — read off `ScreenGrabber.java` itself.
-6. Which of the three text measurers lays the `Delayed Capture` dialog out.
+6. The static nobody writes, and the method/field pair Python cannot carry — read off
+   `ScreenGrabber.java` and `ImageCanvas.java` themselves.
+7. Which of the three text measurers lays the `Delayed Capture` dialog out.
 """
 
 from __future__ import annotations
 
+import inspect
 import io
 import pathlib
 import re
@@ -47,8 +58,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                          # noqa: E402
 import mechanism_reach                                              # noqa: E402
 
-from pyfiji.ij1 import (executer, fonts, generic_dialog, image_canvas,  # noqa: E402
-                        image_plus, image_window, macro, prefs, screen_grabber)
+from pyfiji.ij1 import (awt_image, executer, fonts, generic_dialog,  # noqa: E402
+                        gui, image_canvas, image_plus, image_window, macro, prefs,
+                        screen_grabber)
 from pyfiji.ij1.generic_dialog import GenericDialog                 # noqa: E402
 from pyfiji.ij1.ij import IJ                                        # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
@@ -69,14 +81,17 @@ OWNED_PATHS = ("Plugins > Utilities > Capture Delayed...",
 
 OURS = ("Capture Screen", "Capture Delayed...", "Capture Image")
 
-MECHANISM = "java.awt.Robot"
+#: The name this class refused under from #380 to #599. Kept as a string so §7 can assert it
+#: is **gone** from the vocabulary rather than merely absent from a list somebody retyped.
+RETIRED_MECHANISM = "java.awt.Robot"
 
 ROWS = {r["label"]: r for r in cs.effects() if r["klass"] == "ij.plugin.ScreenGrabber"}
 
 
 #: The monitor the reference ran on, as the two committed cells report it: `img.w`/`img.h` of
-#: the screenshot. Read out of the cell rather than typed, in `test_the_capture_is_the_whole
-#: _screen_and_not_the_work_area` below.
+#: the screenshot, and the work area under it. `GUI.getScreenBounds` answers the first and
+#: `GUI.getMaxWindowBounds` the second, and the 48 px between them is the taskbar.
+SCREEN = (0, 0, 2560, 1440)
 WORK_AREA = (0, 0, 2560, 1392)
 
 #: `test_binner.ORIGIN` — the window origin `command_effects.js`'s `wpos=reset` leaves.
@@ -103,23 +118,85 @@ def zero(_text):
 MEASURERS = (("real", real), ("crude", crude), ("zero", zero))
 
 
-def cell(label, key, specimen="a"):
-    """The `key=value` one row's `after_<specimen>` recorded, or `None`."""
-    for part in ROWS[label][f"after_{specimen}"].split("; "):
-        name, _, value = part.partition("=")
-        if name == key:
-            return value
-    return None
+class _Recorder:
+    """`ij1/screen_grabber.robot`'s protocol, as a notebook — and this file's whole safety rule.
+
+    It records every rectangle it was handed and answers a **blank** raster of that size. So
+    what §2 and §3 assert is the argument at the boundary, which is exactly the discharge
+    `docs/wayfinder/sampled-cells.tsv:18` wrote for these rows, and the pixels are known to be
+    zeros rather than unknown to be anybody's desktop.
+
+    `ui/screen_grabber._Robot` is the real one and no test here installs it.
+    """
+
+    def __init__(self):
+        self.rects = []
+
+    def create_screen_capture(self, rect):
+        self.rects.append(rect)
+        _x, _y, w, h = rect
+        return awt_image.from_screen_capture(np.zeros((h, w, 3), dtype=np.uint8))
 
 
-def observable(label, key, specimen="a"):
-    """The `before>after` one row's `obs_<specimen>` recorded for a key, or `None` when the
-    key is absent — which is the harness saying the term **did not move**."""
-    for part in ROWS[label][f"obs_{specimen}"].split("; "):
-        name, _, value = part.partition("=")
-        if name == key:
-            return value
-    return None
+@pytest.fixture
+def robot():
+    """A `_Recorder` installed as the seam, taken out again by `conftest`.
+
+    Installed by assignment rather than by `monkeypatch`, because
+    `conftest._no_leaked_screen_door` is what removes it and that fixture is the one this
+    file's §6 asserts the existence of. Using `monkeypatch` here would restore the global by a
+    route the rest of the suite does not have, and the leak this file cares about is the
+    suite's.
+    """
+    recorder = _Recorder()
+    screen_grabber.robot = recorder
+    return recorder
+
+
+@pytest.fixture
+def screen():
+    """`gui.screen_bounds` answering the monitor the reference ran on.
+
+    `monkeypatch` is not used for the same reason `robot` above does not, and the teardown is
+    `conftest._no_leaked_screen_door`'s. The value is `SCREEN`, which §3 derives from the
+    cells rather than asserting.
+    """
+    gui.screen_bounds_listener = lambda: SCREEN
+
+
+@pytest.fixture
+def shown():
+    """`image_plus.show_listener` as a list of what was shown, with a window on each.
+
+    `:23`'s `imp2.show()` is reachable on every path that captures, so a file that did not
+    install one would be driving `run` into a `RuntimeError` naming an uninstalled seam and
+    calling that a pass. The window handed back is a real `image_window.ImageWindow`, because
+    §3 reads `img.mag` and `img.win` off it.
+    """
+    opened = []
+
+    def show(imp):
+        mag = image_window.initial_mag(imp.width, imp.height, WORK_AREA[2], WORK_AREA[3])
+        # **No selector bar**, and it is derived rather than assumed: a capture is one slice
+        # (`img.n=1` on all three cells), so `ImageWindow` is the plain one and not a
+        # `StackWindow`. Handing it `SELECTORS` would add 22 px and make `img.win` 1162 where
+        # the cells record 1140 — which is how this fixture caught itself.
+        selectors = SELECTORS if imp.stack_size() > 1 else ()
+        win = image_window.ImageWindow(imp, ORIGIN, WORK_AREA, selectors, mag)
+        # The canvas is `ui/image_window`'s in the application and `specimen`'s here: an
+        # `ij1/` window holds no widget, so a test that wants `img.mag` off the window has to
+        # put one there. `ImageWindow.canvas` is the attribute `command_survey._Window`
+        # fills the same way.
+        canvas = image_canvas.ImageCanvas(imp, win, int(imp.width * mag),
+                                          int(imp.height * mag))
+        canvas.magnification = mag
+        win.canvas = canvas
+        opened.append(imp)
+        return win
+
+    image_plus.show_listener = show
+    yield opened
+    image_plus.show_listener = None
 
 
 @pytest.fixture(autouse=True)
@@ -150,7 +227,8 @@ def specimen(which="a"):
     `command_survey.precondition` installs `command_survey._Window`, a stand-in whose `bounds`
     is an **attribute** where #295's window protocol has a method, and `captureImage` reads the
     protocol. That stand-in's own docstring names `Image ▸ Zoom` as the rows driven against
-    `image_window.ImageWindow` instead; `Plugins ▸ Utilities`' capture rows are the second set.
+    `image_window.ImageWindow` instead; `Plugins ▸ Utilities`' capture rows are the second set,
+    and since #599 they are the set that reads a *canvas* off the window too.
     """
     w, h, n, dtype = SPECIMENS[which]
     imp = image_plus.ImagePlus("s.tif", np.zeros((n, h, w), dtype=dtype))
@@ -198,7 +276,7 @@ def macro_door(monkeypatch):
     """
     threading.current_thread().name = "Run$_test_screen_grabber"
     macro.set_options("pyfiji-suppresses-the-dialog")
-    generic_dialog.measurer = real
+    generic_dialog.measurer = lambda: real
     monkeypatch.setattr(IJ, "wait", lambda ms: IJ.waits.append(ms))
     IJ.waits.clear()
     IJ.statuses.clear()
@@ -208,82 +286,91 @@ def macro_door(monkeypatch):
     macro.set_options(None)
 
 
+def cell(label, key, specimen="a"):
+    """The `key=value` one row's `after_<specimen>` recorded, or `None`."""
+    for part in ROWS[label][f"after_{specimen}"].split("; "):
+        name, _, value = part.partition("=")
+        if name == key:
+            return value
+    return None
+
+
+def observable(label, key, specimen="a"):
+    """The `before>after` one row's `obs_<specimen>` recorded for a key, or `None` when the
+    key is absent — which is the harness saying the term **did not move**."""
+    for part in ROWS[label][f"obs_{specimen}"].split("; "):
+        name, _, value = part.partition("=")
+        if name == key:
+            return value
+    return None
+
+
 # ===========================================================================
-# 1. The registry: three labels, one mechanism, and a fourth label that is not ours
+# 1. The registry: three labels that run, and a fourth that is not ours
 # ===========================================================================
 
-def test_all_three_rows_are_menu_gaps_and_none_of_them_is_a_menu_row():
-    """`MENU_GAPS` and no `MENU_ROWS`, which is `printer.py`'s split and for its reason.
+def test_all_three_rows_are_menu_rows_and_none_of_them_is_a_menu_gap():
+    """`MENU_ROWS` and an **empty** `MENU_GAPS`, which is the inverse of #380's split.
 
-    A label in `MENU_ROWS` is one a click *runs*; none of these does, on any argument. The
-    negative half matters more than the positive: a `MENU_ROWS` entry outside `BUILT_LABELS`
-    classifies as `an unbuilt arm`, which `destination_check` counts as **undischarged**, so
-    the difference between the two tables is the difference between this ticket being done and
-    not.
+    The negative half matters more than the positive: a `MENU_ROWS` entry outside
+    `BUILT_LABELS` classifies as `an unbuilt arm`, which `destination_check` counts as
+    undischarged, so the difference between the two tables is the difference between this
+    ticket being done and not. `MENU_GAPS` is kept rather than deleted for
+    `clipboard.MENU_GAPS`' reason — an absent table says nobody asked and an empty one says
+    the answer is none.
     """
-    assert set(screen_grabber.MENU_GAPS) == set(OURS)
-    assert not hasattr(screen_grabber, "MENU_ROWS")
-    assert not hasattr(screen_grabber, "MENU_COMMAND")
-    assert not hasattr(screen_grabber, "BUILT_LABELS")
+    assert set(screen_grabber.MENU_ROWS) == set(OURS)
+    assert set(screen_grabber.BUILT_LABELS) == set(OURS)
+    assert screen_grabber.MENU_GAPS == {}
+    assert screen_grabber.MENU_COMMAND is screen_grabber.ScreenGrabber
+    assert not hasattr(screen_grabber, "LABELS"), (
+        "#380's table, renamed to MENU_ROWS when the rows started running")
 
 
-def test_every_one_of_the_three_names_exactly_one_declared_mechanism():
-    """One name for three rows, and each sentence matches one pattern and no other.
+def test_a_click_on_each_row_reaches_the_class_and_captures(macro_door, robot, screen, shown):
+    """The click, through the registry — and it goes all the way to a picture now.
 
-    The disjointness is checked tree-wide by
-    `tests/test_command_registry.py::test_the_patterns_are_disjoint_over_every_live_refusal`;
-    it is checked again here because this class's `delay` arm builds a dialog that reaches
-    `GridBagLayout's column-growth pass` under a measurer the reference did not use, so a
-    sentence describing that dialog could match two patterns without anybody noticing.
+    `executer.COMMANDS` is where #380's `NeedsMechanism` sat; what is there instead is the
+    class, and `cs.is_built` is the predicate `classify_row` asks. Each click ends with one
+    rectangle in the recorder and one image shown, which is the whole of what a capture row
+    does.
+
+    `macro_door` for the one arm of the three that has a dialog in it, and for the reason that
+    fixture gives: the reference drove every row that way, and the ten seconds `Capture
+    Delayed...` really spends are recorded rather than waited out.
     """
     for label in OURS:
-        sentence = screen_grabber.MENU_GAPS[label]
-        hits = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, sentence)]
-        assert hits == [MECHANISM], f"{label} matches {hits}"
-    assert len({screen_grabber.MENU_GAPS[label] for label in OURS}) == 3, (
-        "one mechanism, three sentences: what each row does before it gets there differs")
-
-
-def test_a_click_on_each_row_refuses_before_the_class_is_reached():
-    """The click, through the registry rather than through the class — and that is the finding.
-
-    `executer.NeedsMechanism` is what `MENU_GAPS` registers, so a click is answered *before*
-    `ScreenGrabber` is constructed. The ten seconds section 2 measures are what the class does
-    and not what the row costs: `ij1/printer.py`'s two rows have the same shape and this one
-    has a stopwatch on it, which is why the difference is asserted here rather than assumed.
-    """
-    for label in OURS:
-        factory, argument = executer.COMMANDS[label]
-        assert factory is executer.NeedsMechanism
-        assert not cs.is_built(factory, label)
+        specimen("a")
+        robot.rects.clear()
+        shown.clear()
         IJ.waits.clear()
-        with pytest.raises(NotTranscribed) as excinfo:
-            executer.run(label)
-        assert MECHANISM in str(excinfo.value)
-        assert argument == screen_grabber.MENU_GAPS[label]
-        assert IJ.waits == [], f"{label}: the registry answered, the class did not run"
+        factory, argument = executer.COMMANDS[label]
+        assert factory is screen_grabber.ScreenGrabber
+        assert cs.is_built(factory, label)
+        assert argument == screen_grabber.MENU_ROWS[label]
+        executer.run(label)
+        assert len(robot.rects) == 1, f"{label}: one screen read per click"
+        assert len(shown) == 1, f"{label}: :22-23 showed the capture"
 
 
-def test_the_three_rows_are_discharged_and_the_backlog_still_holds_them():
-    """`NeedsMechanism` is discharged *in place*: answered, and still somebody's to build.
+def test_the_three_rows_run_and_the_backlog_no_longer_holds_them():
+    """`classify_row` says `runs` and `backlog_rows` says nothing, which is #150's landing rule.
 
-    `.claude/ralph/destination_check.py`'s `DISCHARGED_IN_PLACE` is the rule, and the second
-    half of this assertion is what keeps it honest — a row that left the backlog would be one
-    that **runs**, and none of these does.
+    The second half is the one that cannot be faked by a registry edit: a row that is
+    classified `runs` and still sits in the backlog would be a row somebody declared done.
     """
     # `prefs.reset()` first, and it is `conftest._fresh_menu_bar`'s own call rather than a
     # convenience: `command_survey.pyfiji_tree` loads the preference file before importing the
-    # modules that read one, and this file's imports have already read thirteen keys from their
-    # defaults by the time a test runs. A fresh JVM is what the reset models, and it is what
-    # the walk needs to be standing in.
+    # modules that read one, and this file's imports have already read keys from their
+    # defaults by the time a test runs. A fresh JVM is what the reset models.
     prefs.reset()
     ours, commands = cs.pyfiji_rows()
-    shown = {r["path"]: r for r in ours}
+    shown_rows = {r["path"]: r for r in ours}
     for path in OWNED_PATHS:
-        assert path in shown, f"{path} is no longer a row PyFiji shows"
-        assert cs.classify_row(shown[path], commands) == "NeedsMechanism"
+        assert path in shown_rows, f"{path} is no longer a row PyFiji shows"
+        assert cs.classify_row(shown_rows[path], commands) == "runs"
     backlog = {r["path"] for r in cs.backlog_rows(ours, commands)}
-    assert set(OWNED_PATHS) <= backlog
+    assert not (set(OWNED_PATHS) & backlog)
 
 
 def test_the_popup_row_with_the_trailing_space_is_not_this_modules():
@@ -292,34 +379,91 @@ def test_the_popup_row_with_the_trailing_space_is_not_this_modules():
     The macro file's own trailing space makes it a label with no command-table entry
     (`docs/wayfinder/command-inventory.md:402-406`), answered through `macro_installer`'s
     interpreter gap. A module keying on the visible text would take a row off a module that
-    already refuses it — and `executer._claim` would then raise `MisdeclaredRows`, so the cost
-    of getting this wrong is loud. Asserted anyway, because the loudness is `executer`'s and
-    this is the claim.
+    already refuses it — and this landing did not move it: the three labels that started
+    running are the three with command-table entries, and `executer.answers` is still false
+    for the fourth.
+
+    **What this row waits on is not restated here**, which is `tools/claim_audit.py`'s rule
+    and this test is where it fired: the first draft named the mechanism in the sentence and
+    the audit read it as a live claim about a module that has been built since #578. A second
+    copy of `executer.MECHANISM_GAPS` is the thing that goes stale; the assertion below is a
+    question asked of the registry instead.
     """
-    assert "Capture Screen " not in screen_grabber.MENU_GAPS
+    assert "Capture Screen " not in screen_grabber.MENU_ROWS
     assert not executer.answers("Capture Screen ")
 
 
+@needs_tree
+def test_flatten_is_a_fourth_argument_and_not_a_fourth_row():
+    """`:16` is `arg.equals("image") || arg.equals("flatten")`, and only three labels exist.
+
+    Four arguments, three arms, three rows. `flatten` reaches `captureImage` from
+    `IJ.run`'s door and from nowhere on the menu, so `MENU_ROWS` has three keys where the fork
+    has four — a shape a transcription keyed on the fork rather than on the command table would
+    have got wrong in the direction ADR 0018 cares about, by inventing a row.
+    """
+    source = io.open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    assert 'arg.equals("image") || arg.equals("flatten")' in source
+    assert len(screen_grabber.MENU_ROWS) == 3
+    assert sorted(screen_grabber.MENU_ROWS.values()) == ["", "delay", "image"]
+    assert not any(r["klass"] == "ij.plugin.ScreenGrabber" and r["arg"] == "flatten"
+                   for r in cs.effects())
+
+
+def test_the_fourth_argument_still_reaches_the_image_arm(robot, screen, shown):
+    """And it is driven, because `:16`'s disjunction is a statement and not a comment.
+
+    The test above reads the fork out of ij1's source; this one asserts PyFiji takes it. The
+    two together are what keeps `flatten` from being a key somebody deleted as unused — it is
+    reachable from `IJ.run("Capture Image")`'s sibling door, which is the door a macro uses.
+    """
+    imp, _win, _canvas = specimen("a")
+    screen_grabber.ScreenGrabber().run("flatten")
+    assert robot.rects == [screen_grabber.capture_image_bounds(imp)]
+    assert len(shown) == 1
+
+
 # ===========================================================================
-# 2. The three arms, and what each of them does before it stops
+# 2. The three arms, driven — the call, and the bounds it is given
 # ===========================================================================
 
-def test_the_screen_arm_refuses_on_its_first_statement(macro_door):
-    """`captureScreen` is a whole-body refusal: `:48` is the first statement inside the try.
+def test_the_screen_arm_captures_exactly_what_getscreenbounds_answered(robot, screen, shown):
+    """`:49-51` — one rectangle, and it is the seam's, untouched.
 
-    So the undelayed row does nothing at all before it stops — no dialog, no wait, no status
-    line — and `command-effects.tsv:395`'s `ms_a=122` against the delayed row's `10216` is the
-    reference agreeing.
+    The discharge instruction asks for *the call and the bounds it is given*, and on this arm
+    the bounds are a **screen measurement** rather than arithmetic: `GUI.getScreenBounds`, a
+    seam this package did not have until #599. So what is asserted is identity — whatever
+    `gui.screen_bounds` answers is what reaches the capture, with nothing added, clipped or
+    shrunk on the way.
+
+    The title is ij1's literal `"Screenshot"` at `:51`, which both committed cells record.
     """
     specimen("a")
-    with pytest.raises(NotTranscribed, match=MECHANISM):
-        screen_grabber.ScreenGrabber().run("")
-    assert IJ.waits == []
-    assert IJ.statuses == []
-    assert IJ.beeps == 0
+    screen_grabber.ScreenGrabber().run("")
+    assert robot.rects == [SCREEN]
+    assert [imp.title for imp in shown] == ["Screenshot"]
+    assert cell("Capture Screen", "img.title") == "Screenshot"
 
 
-def test_the_delayed_arm_spends_ten_seconds_and_one_beep_before_it_refuses(macro_door):
+def test_the_screen_arm_takes_the_monitor_and_not_the_work_area(robot, shown):
+    """The two rectangles are 48 px apart and the row takes the **taller** one.
+
+    `GUI.getScreenBounds` and `GUI.getMaxWindowBounds` are one ij1 method under two names and
+    two seams here. Driven with both installed and answering different rectangles, so a
+    transcription that reached for the work area — the one PyFiji has had since #326 — would
+    capture 2560x1392 and fail on the height. The cells record 1440.
+    """
+    gui.screen_bounds_listener = lambda: SCREEN
+    gui.max_window_bounds_listener = lambda: WORK_AREA
+    specimen("a")
+    screen_grabber.ScreenGrabber().run("")
+    assert robot.rects == [SCREEN]
+    assert robot.rects[0][3] - WORK_AREA[3] == 48, "the taskbar is inside the picture"
+    assert (cell("Capture Screen", "img.w"), cell("Capture Screen", "img.h")) == ("2560", "1440")
+
+
+def test_the_delayed_arm_spends_ten_seconds_and_one_beep_before_it_captures(
+        macro_door, robot, screen, shown):
     """`:35-39`, the whole countdown, and the beep is on the **ninth** of ten iterations.
 
     `delay>4 && i==delay-2` at the default 10 is `i==8`, which is the ninth pass, so the beep
@@ -329,46 +473,56 @@ def test_the_delayed_arm_spends_ten_seconds_and_one_beep_before_it_refuses(macro
     Ten waits of a second each is what `ms_a=10216` and `ms_b=10231` are: `command_effects.js`
     timed this row through the macro door, where the dialog returns its default at once, so the
     216 ms and 231 ms above ten seconds are the whole of the rest of the row.
+
+    And the countdown is **above** the capture, which the recorder is what proves: the
+    rectangle arrives after ten waits and not before.
     """
     specimen("a")
-    with pytest.raises(NotTranscribed) as excinfo:
-        screen_grabber.ScreenGrabber().run("delay")
-    assert MECHANISM in str(excinfo.value)
+    screen_grabber.ScreenGrabber().run("delay")
     assert IJ.waits == [1000] * 10
     assert IJ.beeps == 1
-    assert IJ.statuses[-1] == "Delayed capture: 10/10"
+    # The countdown's own ten lines, by index: `show()` at `:23` writes a status line of its
+    # own after them, so the last line of the row is not the last line of the loop.
+    assert IJ.statuses[:10] == [f"Delayed capture: {i + 1}/10" for i in range(10)]
     assert IJ.statuses[8] == "Delayed capture: 9/10", "the beep rides on the ninth line"
+    assert robot.rects == [SCREEN]
+    assert [imp.title for imp in shown] == ["Screenshot"]
     assert int(ROWS["Capture Delayed..."]["ms_a"]) > 10_000
     assert int(ROWS["Capture Screen"]["ms_a"]) < 1_000
 
 
-def test_each_arm_raises_its_own_rows_sentence_and_not_its_neighbours(macro_door):
-    """Two rows stop at `:48` and are owed two sentences — the class door and the row door.
+def test_the_screen_arm_is_the_delayed_arms_and_the_signature_is_ij1s_again():
+    """`:40` is `return captureScreen()` and **it takes no argument any more**.
 
-    `_refuse`'s contract is that they say the same thing, and ij1's `captureScreen()` takes no
-    argument, so a literal transcription would have given `Capture Delayed...` the undelayed
-    row's sentence at the statement they share. `capture_screen(arg="")` is the one PyFiji-only
-    parameter in this module and this is what it buys: the mechanism is the same on both and
-    the ten seconds are only claimed by the row that spent them.
+    #380 gave `capture_screen` one PyFiji-only parameter so that the two rows stopping at `:48`
+    could be owed two different refusal sentences — `capture_screen(arg="")`, declared as a
+    divergence in that module's last section. With the mechanism paid there are no sentences
+    and the parameter is gone, which makes it the one divergence in this tree whose whole cause
+    was a refusal.
+
+    Asserted off the signature rather than argued, so re-adding a parameter for some other
+    reason means saying so here first.
     """
-    specimen("a")
-    raised = {}
-    for arg, label in (("", "Capture Screen"), ("delay", "Capture Delayed..."),
-                       ("image", "Capture Image")):
-        with pytest.raises(NotTranscribed) as excinfo:
-            screen_grabber.ScreenGrabber().run(arg)
-        raised[label] = str(excinfo.value)
-        assert screen_grabber.MENU_GAPS[label] in raised[label]
-    assert "10216 ms" in raised["Capture Delayed..."]
-    assert "10216 ms" not in raised["Capture Screen"]
-    assert len(set(raised.values())) == 3
-    # And ij1's own spelling still works, with the undelayed sentence.
-    with pytest.raises(NotTranscribed) as excinfo:
-        screen_grabber.ScreenGrabber().capture_screen()
-    assert str(excinfo.value) == raised["Capture Screen"]
+    params = list(inspect.signature(screen_grabber.ScreenGrabber.capture_screen).parameters)
+    assert params == ["self"], "ij1's captureScreen() takes no argument"
+    source = inspect.getsource(screen_grabber.ScreenGrabber.capture_delayed)
+    assert "self.capture_screen()" in source
 
 
-def test_the_delay_the_dialog_offers_is_the_static_and_the_static_never_moves(macro_door):
+@needs_tree
+def test_ij1s_own_capturescreen_takes_no_argument_either():
+    """The other half of the claim above, read off the pinned tree rather than remembered.
+
+    A signature assertion on PyFiji's side only says the two agree if somebody checked what
+    ij1's is; this is that check, and it is what would fire if a version bump gave
+    `captureScreen` an argument of its own.
+    """
+    source = io.open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    assert "public ImagePlus captureScreen() {" in source
+
+
+def test_the_delay_the_dialog_offers_is_the_static_and_the_static_never_moves(
+        macro_door, robot, screen, shown):
     """`:12` is written once and `:32` is a **local** that shadows it.
 
     So a second click offers 10 again whatever the first one answered — ij1's, and a defect
@@ -378,67 +532,114 @@ def test_the_delay_the_dialog_offers_is_the_static_and_the_static_never_moves(ma
     """
     specimen("a")
     assert screen_grabber._delay == 10
-    with pytest.raises(NotTranscribed):
-        screen_grabber.ScreenGrabber().run("delay")
+    screen_grabber.ScreenGrabber().run("delay")
     assert screen_grabber._delay == 10
 
 
-def test_the_image_arm_raises_the_window_and_waits_750ms_before_it_refuses(macro_door):
-    """`:65-66` and `:76`, which is `ms_a=803` with the 53 ms of the rest of the row on top.
+def test_a_cancelled_dialog_captures_nothing_and_shows_nothing(robot, screen, shown):
+    """`:30-31` — and with the row built, this is a path through `run` that is silent.
+
+    `captureDelayed` returns null, `run`'s `:22` guard skips the show, and nothing reaches the
+    screen read at all. #380 could not reach this: its refusal was below the dialog, so every
+    drive of this arm ended in a raise and the cancel arm was a transcribed `if` with no way to
+    take it.
+
+    Driven on the **click** arm — the macro fork never cancels — so the dialog is really laid
+    out, with ij1's own measured advances.
+    """
+    specimen("a")
+    generic_dialog.measurer = lambda: real
+    generic_dialog.show_listener = lambda gd: setattr(gd, "was_canceled", True)
+    assert screen_grabber.ScreenGrabber().capture_delayed() is None
+    screen_grabber.ScreenGrabber().run("delay")
+    assert robot.rects == []
+    assert shown == []
+
+
+@pytest.mark.parametrize("typed,waits", ((-1, 0), (61, 60), (0, 0), (3, 3)))
+def test_the_two_clamps_bound_the_loop_rather_than_the_widget(typed, waits, robot, screen,
+                                                              shown, monkeypatch):
+    """`:33` and `:34`, driven through the macro door with four answers.
+
+    `addNumericField` accepts any number, so the guard is the plugin's: a negative delay
+    returns null before the loop (`:33`) and anything over a minute is cut to 60 (`:34`) rather
+    than slept through. 61 is the one that matters — the clamp is why this row cannot be made
+    to wait an hour by typing one — and 3 is the control that shows the loop is otherwise the
+    number typed.
+
+    The answers arrive through `Macro.setOptions`, keyed on the field's own label, which is the
+    mechanism `GenericDialog.show_dialog`'s macro branch uses and not a poke at an internal.
+    """
+    threading.current_thread().name = "Run$_test_screen_grabber_clamp"
+    macro.set_options(f"delay={typed}")
+    monkeypatch.setattr(IJ, "wait", lambda ms: IJ.waits.append(ms))
+    IJ.waits.clear()
+    specimen("a")
+    screen_grabber.ScreenGrabber().run("delay")
+    assert IJ.waits == [1000] * waits
+    assert robot.rects == ([] if typed < 0 else [SCREEN])
+    assert len(shown) == (0 if typed < 0 else 1)
+
+
+def test_the_image_arm_raises_the_window_waits_750ms_and_captures_the_canvas(
+        macro_door, robot, screen, shown):
+    """`:65-72` and `:76-79`, which is `ms_a=803` with the 53 ms of the rest of the row on top.
 
     The raise is the one PyFiji records rather than performs (`image_window.ImageWindow.to_front`
     counts), and `docs/wayfinder/the-sixth-door.tsv:37` files it as *"the raise is incidental"* —
-    a verdict that is only true of a row that actually raises, so a refusal placed above `:65`
-    would have quietly falsified another committed asset.
+    a verdict that is only true of a row that actually raises.
+
+    The rectangle is `capture_image_bounds`', which §4 derives from the window's own geometry;
+    here it is asserted to be *the one that reached the capture*, which is the half #380 could
+    not drive.
     """
-    _imp, win, _canvas = specimen("a")
+    imp, win, _canvas = specimen("a")
     before = win.fronted
-    with pytest.raises(NotTranscribed) as excinfo:
-        screen_grabber.ScreenGrabber().run("image")
-    assert MECHANISM in str(excinfo.value)
+    screen_grabber.ScreenGrabber().run("image")
     assert win.fronted == before + 1
     assert IJ.waits == [500, 250]
+    assert robot.rects == [screen_grabber.capture_image_bounds(imp)]
     assert 750 < int(ROWS["Capture Image"]["ms_a"]) < 1_000
 
 
-def test_with_no_image_open_the_image_arm_answers_without_refusing(macro_door):
-    """`:58-61` — the one state in which an arm of this class does not reach the mechanism.
+def test_with_no_image_open_the_image_arm_answers_without_capturing(robot, screen, shown):
+    """`:58-61` — the one state in which an arm of this class reads no screen at all.
 
     `IJ.get_image()` is PyFiji's declared divergence: ij1 ends the JVM here and PyFiji returns
     `None` after showing the same dialog. Either way `captureImage` takes `:59-61`'s early
     return, `run`'s `imp2` is null and `:22`'s guard skips the show — so what happens is
-    `There are no images open` and not a refusal, which makes this the only path through the
-    class that neither captures nor raises.
+    `There are no images open` and nothing else.
     """
     assert WindowManager.current_image is None
     IJ.logs.clear()
     assert screen_grabber.ScreenGrabber().capture_image() is None
     assert any("There are no images open" in str(entry) for entry in IJ.logs)
     screen_grabber.ScreenGrabber().run("image")   # and `run` swallows the None at `:22`
+    assert robot.rects == []
+    assert shown == []
 
 
-@needs_tree
-def test_flatten_is_a_fourth_argument_and_not_a_fourth_row():
-    """`:16` is `arg.equals("image") || arg.equals("flatten")`, and only three labels exist.
+def test_an_image_with_no_window_returns_before_the_capture(robot, screen, shown):
+    """`:63-64` — the second null path, and it is not the same as the first.
 
-    Four arguments, three arms, three rows. `flatten` reaches `captureImage` from
-    `IJ.run`'s door and from nowhere on the menu, so `LABELS` has three keys where the fork has
-    four — a shape a transcription keyed on the fork rather than on the command table would
-    have got wrong in the direction ADR 0018 cares about, by inventing a row.
+    An `ImagePlus` that was never shown has no window, so there is no rectangle to compute and
+    `captureImage` returns before `:65`'s raise. `IJ.noImage()` is **not** shown here, which is
+    what separates this arm from the one above: ij1 is silent on it.
     """
-    source = io.open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
-    assert 'arg.equals("image") || arg.equals("flatten")' in source
-    assert len(screen_grabber.LABELS) == 3
-    assert sorted(screen_grabber.LABELS.values()) == ["", "delay", "image"]
-    assert not any(r["klass"] == "ij.plugin.ScreenGrabber" and r["arg"] == "flatten"
-                   for r in cs.effects())
+    imp = image_plus.ImagePlus("hidden.tif", np.zeros((1, 8, 8), dtype=np.uint8))
+    WindowManager.set_current_image(imp)
+    IJ.logs.clear()
+    assert screen_grabber.ScreenGrabber().capture_image() is None
+    assert IJ.logs == []
+    assert robot.rects == []
 
 
 # ===========================================================================
-# 3. The committed cells, re-derived — everything but `img.px`
+# 3. The committed cells, driven and derived — everything but `img.px`
 # ===========================================================================
 
-def test_the_captured_image_takes_a_unique_name_and_pyfiji_derives_which_one(staged):
+def test_the_captured_image_takes_a_unique_name_and_the_row_derives_which_one(
+        staged, robot, screen, shown):
     """`:83` — `WindowManager.getUniqueName(imp.getTitle())`, the **one-argument** form.
 
     Derived rather than restated: the specimen's own title goes through
@@ -448,11 +649,15 @@ def test_the_captured_image_takes_a_unique_name_and_pyfiji_derives_which_one(sta
     here — `s.tif`'s last dot is four from the end, so `.tif` is an extension and the suffix
     goes before it.
 
-    This is the one term of `Capture Image`'s cell that needs no Robot at all.
+    And it is **driven**: #380 could derive this term and could not watch the row produce it,
+    because `:83` is five statements below where that port stopped.
     """
     assert cell("Capture Image", "img.title") == "s-1.tif"
     assert staged.title == "s.tif"
     assert WindowManager.get_unique_name(staged.title) == "s-1.tif"
+    _imp, _win, _canvas = specimen("a")
+    screen_grabber.ScreenGrabber().run("image")
+    assert [imp.title for imp in shown] == ["s-1.tif"]
 
 
 @pytest.mark.parametrize("which,width", (("a", 64), ("b", 96)))
@@ -471,34 +676,68 @@ def test_the_captured_window_is_the_same_size_on_two_different_specimens(which, 
     assert observable("Capture Image", "img.h", which) is None
 
 
-def test_the_screenshots_window_geometry_is_pyfijis_own_arithmetic():
+def test_the_screenshots_window_geometry_is_pyfijis_own_arithmetic(robot, screen, shown):
     """`img.mag=0.75` and `img.win=...,1946,1140`, both derived from the captured size.
 
     A 2560x1440 RGB image on a 2560x1392 work area fits at 0.75 and packs into a 1946x1140
-    frame, and `image_window` answers both without a screen. So of the two rows that capture a
-    whole monitor, every term of the cell but `img.px` is arithmetic PyFiji already does — the
-    mechanism buys the picture and nothing else about the window it arrives in.
+    frame, and `image_window` answers both without a screen. The driven half is new: the window
+    the row's own `show()` opens carries that magnification, so the arithmetic and the row now
+    agree rather than merely matching the cell separately.
     """
     assert image_window.initial_mag(2560, 1440, WORK_AREA[2], WORK_AREA[3]) == 0.75
     assert image_window.frame_size(2560, 1440, 0.75) == (1946, 1140)
     for label in ("Capture Screen", "Capture Delayed..."):
         assert cell(label, "img.mag") == "0.75"
         assert cell(label, "img.win").endswith(",1946,1140")
+    specimen("a")
+    gui.screen_bounds_listener = lambda: SCREEN
+    screen_grabber.ScreenGrabber().run("")
+    assert shown[0].win.canvas.magnification == 0.75
+    assert tuple(shown[0].win.bounds())[2:] == (1946, 1140)
 
 
-def test_the_capture_is_the_whole_screen_and_not_the_work_area():
-    """`GUI.getScreenBounds` and `GUI.getMaxWindowBounds` are two rectangles, and `:49` takes
-    the first.
+def test_the_capture_is_twenty_four_bit_rgb_with_a_direct_lut_on_all_three_rows(
+        macro_door, robot, screen, shown):
+    """`img.bd=24` and `img.lut=direct`, off the `ImagePlus` the row actually built.
 
-    The cells record a 2560x**1440** capture; the work area PyFiji holds is 2560x**1392**, the
-    48 px difference being the taskbar. So the absence at `:49` is not the one `ij1/gui.py`
-    already answers — `max_window_bounds` is the wrong rectangle by exactly one taskbar, and
-    the screenshot has the taskbar in it.
+    This is the term `awt_image.from_screen_capture` decides and it decides it by one fact:
+    `Robot.createScreenCapture` returns a `TYPE_INT_RGB` `BufferedImage`, which is in
+    `RGB_TYPES`, so `ImagePlus.from_awt_image` skips `:632`'s multi-band split and takes
+    `:657-661`'s `ColorProcessor` arm. A `bi_type` of `None` — a Toolkit image — would come out
+    the same way here and a `TYPE_BYTE_GRAY` would come out 8-bit, so the constant is load
+    bearing and is asserted against ij1's own method rather than chosen.
     """
-    for label in ("Capture Screen", "Capture Delayed..."):
-        assert (cell(label, "img.w"), cell(label, "img.h")) == ("2560", "1440")
-    assert WORK_AREA[3] == 1392
-    assert 1440 - WORK_AREA[3] == 48
+    for label, arg in (("Capture Screen", ""), ("Capture Delayed...", "delay"),
+                       ("Capture Image", "image")):
+        specimen("a")
+        shown.clear()
+        screen_grabber.ScreenGrabber().run(arg)
+        made = shown[0]
+        assert made.bit_depth() == 24, label
+        assert cs.lut_string(made) == "direct", label
+        assert cell(label, "img.bd") == "24"
+        assert cell(label, "img.lut") == "direct"
+
+
+def test_from_screen_capture_states_the_four_facts_and_refuses_anything_else():
+    """`awt_image.from_screen_capture` — the first `AwtImage` here no decoder produced.
+
+    The four facts are `Robot.createScreenCapture`'s and they are asserted rather than
+    inferred: a three-band uint8 raster, no palette, no transparent index, and
+    `TYPE_INT_RGB`. The guard is the other half — an array of some other shape or dtype is a
+    programming error on this side of the seam, not a decoder's report, so it raises rather
+    than making an `AwtImage` that lies about what produced it.
+    """
+    awt = awt_image.from_screen_capture(np.zeros((3, 5, 3), dtype=np.uint8))
+    assert awt.palette is None
+    assert awt.transparent == -1
+    assert awt.bi_type == awt_image.TYPE_INT_RGB
+    assert awt.bi_type in awt_image.RGB_TYPES, "so :632's multi-band split is not taken"
+    assert awt.n_bands == 3
+    for bad in (np.zeros((3, 5), dtype=np.uint8), np.zeros((3, 5, 4), dtype=np.uint8),
+                np.zeros((3, 5, 3), dtype=np.uint16)):
+        with pytest.raises(ValueError):
+            awt_image.from_screen_capture(bad)
 
 
 def test_every_term_of_the_three_cells_but_one_is_the_same_on_both_specimens():
@@ -520,14 +759,14 @@ def test_every_term_of_the_three_cells_but_one_is_the_same_on_both_specimens():
     assert len(digests) == 6, "six readings of a screen, six different pictures"
 
 
-def test_the_reproducibility_census_splits_this_class_two_to_one():
+def test_the_reproducibility_census_splits_this_class_two_to_one_and_still_does():
     """Two rows do not reproduce and one does, and the split is the **rectangle**, not the door.
 
-    All three construct a Robot, so a census keyed on the mechanism would grade all three the
-    same — and `tools/cause_bounds.py` records exactly that overshoot rather than hiding it:
-    `keeps 3`, `caught 2`, `missed_labels=Capture Image`. What separates them is what the
-    rectangle covers: a whole monitor nothing in the harness sets, or the canvas of the image
-    the specimen opened.
+    All three construct a Robot, so a census keyed on the mechanism grades all three the same —
+    and `tools/cause_bounds.py` records that overshoot rather than hiding it: `keeps 3`,
+    `missed_labels=Capture Image`. Building the rows changes none of it, which is the point of
+    asserting it after the landing: `img.px` is unassertable here for a reason about the
+    *desktop*, and a port that can now take the picture has not made the picture predictable.
     """
     census = {r["label"]: r for r in cs.read_tsv("cell-reproducibility.tsv")}
     assert census["Capture Screen"]["reproduces"] == "no"
@@ -541,18 +780,16 @@ def test_the_reproducibility_census_splits_this_class_two_to_one():
 
 
 # ===========================================================================
-# 4. The discharge `sampled-cells.tsv` asked for, and the arm it cannot be asked of
+# 4. The bounds each arm computes
 # ===========================================================================
 
 @pytest.mark.parametrize("which", ("a", "b"))
-def test_the_bounds_the_robot_would_be_given_are_derivable_on_the_image_arm(which):
-    """`:67-72`, through `screen_grabber.capture_image_bounds` — *the call and the bounds it is
-    given*, which is the discharge this row was left with.
+def test_the_bounds_the_image_arm_computes_are_the_canvas_rectangle(which):
+    """`:67-72` — the window origin plus the canvas's origin inside it, at the drawn size.
 
-    The rectangle is the canvas's screen rectangle: the window origin plus the canvas's origin
-    inside the frame, at the canvas's drawn size. Both halves are readings PyFiji already makes
-    — `ImageWindow.bounds` and `ImageWindow.canvas_location`, the latter being
-    `ImageLayout.moveComponents`' own `(insets.left+HGAP, insets.top+VGAP)`.
+    Both halves are readings PyFiji already makes — `ImageWindow.bounds` and
+    `ImageWindow.canvas_location`, the latter being `ImageLayout.moveComponents`' own
+    `(insets.left+HGAP, insets.top+VGAP)`.
 
     And its size is the **image's** size, which is what makes `img.w` absent from the cell's
     observable: a capture of the canvas at magnification 1 is the picture over again.
@@ -560,29 +797,319 @@ def test_the_bounds_the_robot_would_be_given_are_derivable_on_the_image_arm(whic
     imp, win, _canvas = specimen(which)
     x, y, _w, _h = win.bounds()
     cx, cy = win.canvas_location()
-    assert screen_grabber.capture_image_bounds(imp) == (
-        x + cx, y + cy, imp.width, imp.height)
+    assert screen_grabber.capture_image_bounds(imp) == (x + cx, y + cy, imp.width, imp.height)
 
 
-def test_there_is_no_such_seam_on_the_screen_arm_and_two_statements_are_why(macro_door):
-    """`captureScreen` constructs the Robot at `:48` and reads its rectangle at `:49`.
+def test_the_image_arms_bounds_seam_survived_the_landing_and_the_screen_arms_never_existed():
+    """#380 read this asymmetry off the order of two statements, and half of it was wrong.
 
-    So the discharge instruction — assert the call **and the bounds it is given** — is
-    satisfiable on `Capture Image` and on neither of the other two, because on those two the
-    argument does not exist until after the refusal. One class, one door, two orders. The
-    assertion is the absence of a bounds function plus the fact that the row stops having done
-    nothing, which together are the whole of the claim.
+    `captureScreen` constructs the Robot at `:48` and reads its rectangle at `:49`, so #380
+    concluded the discharge — *the call and the bounds it is given* — was satisfiable on
+    `Capture Image` and on neither of the other two. What was actually missing on the screen
+    arm was the **rectangle**: `GUI.getScreenBounds`, which nothing in `ij1/` could take. The
+    statement order is why the two arms looked different from in front of the refusal; the
+    seam count is what they cost.
+
+    So there is still no `capture_screen_bounds` and there does not need to be: the screen
+    arm's bounds are `gui.screen_bounds`'s, a module over, and asking this module for them
+    would be a second name for one seam.
     """
-    specimen("a")
     assert not hasattr(screen_grabber, "capture_screen_bounds")
+    assert callable(screen_grabber.capture_image_bounds)
+    assert callable(gui.screen_bounds)
+    assert callable(gui.max_window_bounds)
+
+
+def test_the_two_screen_rectangles_are_one_ij1_method_and_two_seams_here():
+    """`getScreenBounds(c)` is `getScreenBounds(c,false)` and `getMaxWindowBounds(c)` is `true`.
+
+    One body, one boolean, and `shrinkByInsets` returning its argument unchanged when the
+    insets are null. Two seams here because Qt spells them as two calls rather than as one call
+    with a flag, and both refuse by name when nobody installed a toolkit — which is the state a
+    test is in unless it asks, and is `conftest._no_leaked_screen_door`'s doing.
+    """
+    gui.screen_bounds_listener = None
+    gui.max_window_bounds_listener = None
+    for seam in (gui.screen_bounds, gui.max_window_bounds):
+        with pytest.raises(RuntimeError, match="ui/main_window"):
+            seam()
+
+
+@needs_tree
+def test_the_two_overloads_are_the_same_body_in_ij1():
+    """Read out of `GUI.java` rather than argued, so a version bump that split them fires here.
+
+    The claim the paragraph above rests on is that ij1 has *one* composite under two names. If
+    a later ij1 gave `getScreenBounds(Component)` a body of its own, PyFiji's two seams would
+    still agree with each other and would quietly stop agreeing with ij1.
+    """
+    source = io.open(IJ1 / "gui" / "GUI.java", encoding="utf-8").read()
+    assert "return getScreenBounds(component, false);" in source
+    assert "return getScreenBounds(component, true);" in source
+    assert re.search(r"if \(insets == null\) return shrunk;", source)
+
+
+# ===========================================================================
+# 5. The zoom indicator: a pair of statements, and a refusal inside a built row
+# ===========================================================================
+
+def test_the_zoom_indicator_is_hidden_and_restored_around_the_capture(robot, screen, shown):
+    """`:75` and `:81` are a **pair**, and the restore is given `wasHidden`.
+
+    #380 left both out and was right to while the row stopped between them; a row that runs and
+    takes only the first half would strand a canvas hiding its indicator for ever. Driven here
+    by watching the flag across the whole call: it is false before and false after, and the
+    value handed to the restore is the one the hide returned.
+    """
+    imp, _win, canvas = specimen("a")
+    assert canvas._hide_zoom_indicator is False
+    seen = []
+    original = canvas.hide_zoom_indicator
+    canvas.hide_zoom_indicator = lambda hide: (seen.append(hide), original(hide))[1]
+    screen_grabber.ScreenGrabber().run("image")
+    assert seen == [True, False], "hide with true, restore with what the hide returned"
+    assert canvas._hide_zoom_indicator is False
+    assert robot.rects == [screen_grabber.capture_image_bounds(imp)]
+
+
+def test_an_unzoomed_canvas_takes_ij1s_own_early_return():
+    """`ImageCanvas.java:1778-1779` — the guard that lets this live in a module that cannot paint.
+
+    The indicator is only drawn when the source rectangle is smaller than the image, so an
+    unzoomed canvas returns the flag without touching anything. Both committed cells of
+    `Capture Image` are `mag=1` on a canvas showing the whole image, so `:75` and `:81` are
+    no-ops in ij1 too on the arm the reference drove.
+    """
+    _imp, _win, canvas = specimen("a")
+    assert canvas.src_rect[2] == canvas.image_width
+    assert canvas.src_rect[3] == canvas.image_height
+    assert canvas.hide_zoom_indicator(True) is False
+    assert canvas._hide_zoom_indicator is False, "the early return wrote nothing"
+    assert cell("Capture Image", "img.win", "a").endswith(",154,124")
+
+
+def test_a_zoomed_canvas_reaches_the_paint_queue_and_that_arm_refuses():
+    """The other arm, which is a refusal **inside** a built row.
+
+    `setPaintPending` and the 500 ms spin on `getPaintPending` are a handshake with AWT's
+    repaint manager; this class has no paint queue because `repaint()` is the caller's. A
+    transcription that set the flag and skipped the spin would return before the indicator was
+    off the screen, which is the one thing the 500 ms exists to prevent.
+
+    `clipboard.BUILT_LABELS`' second rule is what keeps the row built anyway — what puts a
+    label there is that the click the reference recorded completes, and no cell here records a
+    zoomed canvas.
+    """
+    _imp, _win, canvas = specimen("a")
+    canvas.src_rect = [0, 0, canvas.image_width // 2, canvas.image_height]
+    with pytest.raises(NotTranscribed, match="getPaintPending"):
+        canvas.hide_zoom_indicator(True)
+
+
+@needs_tree
+def test_the_field_and_the_method_are_one_name_in_java_and_two_here():
+    """#597's rule, applied a fourth time — and derived from the source, not remembered.
+
+    `hideZoomIndicator` is a **field** and a **method** on `ImageCanvas`. Python has one
+    namespace for both, so an attribute assignment of that name would shadow the method on the
+    instance. `Recorder`'s three pairs (`record`, `recordPath`, `scriptMode`) are the
+    precedent: the method keeps ij1's name and the field is renamed.
+
+    The pin is on the *pair existing in ij1*, so a version bump that renamed either side turns
+    this red rather than leaving the rename unexplained.
+    """
+    source = io.open(IJ1 / "gui" / "ImageCanvas.java", encoding="utf-8").read()
+    assert re.search(r"boolean\s+hideZoomIndicator\s*;", source), "the field"
+    assert "public boolean hideZoomIndicator(boolean hide) {" in source, "the method"
+    assert hasattr(image_canvas.ImageCanvas, "hide_zoom_indicator")
+    canvas = image_canvas.ImageCanvas(
+        image_plus.ImagePlus("x.tif", np.zeros((1, 4, 4), dtype=np.uint8)), None, 4, 4)
+    assert canvas._hide_zoom_indicator is False
+    assert callable(canvas.hide_zoom_indicator)
+
+
+# ===========================================================================
+# 6. The seam, the silence, and the rule that no test reads the screen
+# ===========================================================================
+
+def test_with_no_toolkit_installed_the_class_refuses_by_name():
+    """`new_robot` is the door and `None` is a session with no toolkit.
+
+    `ij1/clipboard.setup` is the same door with the same answer, and the reason it is a refusal
+    rather than a crash is that a test which wants no screen simply never installs one. That is
+    also this file's safety rule expressed as a default: the seam is `None` until somebody
+    says otherwise, so the failure mode of forgetting is a refusal and not a photograph.
+    """
+    screen_grabber.robot = None
+    gui.screen_bounds_listener = lambda: SCREEN
+    specimen("a")
+    for arg in ("", "image"):
+        with pytest.raises(NotTranscribed, match="ui/screen_grabber"):
+            screen_grabber.ScreenGrabber().run(arg)
+
+
+def test_pyfijis_refusal_is_not_swallowed_by_ij1s_catch(robot, screen, shown):
+    """`:52` and `:80` swallow **every** exception and PyFiji's own goes through them.
+
+    ij1's answer to a machine that cannot read the screen is silence on all three rows: `imp`
+    stays null, `run`'s `if (imp2!=null)` skips the show, and the click produces nothing at
+    all. ADR 0018 §3 says a row that is enabled, clickable and completely silent is worse than
+    a row that is not there, so the `except NotTranscribed: raise` sits above ij1's catch.
+
+    The control is the other half: an ordinary exception from the seam **is** swallowed, and
+    the row goes quiet exactly as ij1 goes quiet. Both arms are driven, because a transcription
+    that re-raised everything would pass the first assertion and fail fidelity.
+    """
+    class Refuses:
+        def create_screen_capture(self, rect):
+            raise NotTranscribed("a thing this port does not have")
+
+    class Breaks:
+        def create_screen_capture(self, rect):
+            raise ValueError("the compositor said no")
+
+    specimen("a")
+    screen_grabber.robot = Refuses()
     with pytest.raises(NotTranscribed):
-        screen_grabber.ScreenGrabber().capture_screen()
-    assert IJ.waits == [] and IJ.statuses == []
+        screen_grabber.ScreenGrabber().run("")
+    screen_grabber.robot = Breaks()
+    screen_grabber.ScreenGrabber().run("")
+    assert shown == [], "ij1's silence, reproduced on the arm ADR 0018 leaves alone"
+
+
+def test_an_unwired_seam_is_not_swallowed_either_and_that_is_the_harder_half(robot, shown):
+    """`RuntimeError` goes through ij1's `catch` too, and this is why it had to.
+
+    The two seams `captureScreen` touches signal *the application was never wired up* with a
+    `RuntimeError` rather than with a shortfall: `gui.screen_bounds` raises one when
+    `ui/main_window` installed no listener, and `ui/screen_grabber._wait` raises one when a
+    `Marshal` emit reached nobody. Neither is a thing ij1 has an opinion about.
+
+    A first draft of this module re-raised `NotTranscribed` alone, and the consequence is the
+    one asserted here: with the robot installed and the rectangle seam not, the row would have
+    swallowed the `RuntimeError`, returned null, skipped `:22`'s show and **done nothing at
+    all** — a misconfigured session, or a test that forgot a fixture, reported as ij1's
+    silence. The whole reason this module diverges from `:52` is to not do that.
+    """
+    gui.screen_bounds_listener = None
+    specimen("a")
+    with pytest.raises(RuntimeError, match="ui/main_window"):
+        screen_grabber.ScreenGrabber().run("")
+    assert robot.rects == [] and shown == []
+
+
+@needs_tree
+def test_both_robot_sites_sit_inside_a_catch_that_swallows_everything():
+    """`:52` and `:80` are `catch(Exception e) {}`, read off the source.
+
+    The claim the test above rests on is ij1's and not PyFiji's, so it is checked against the
+    pinned tree: two empty catches, no more and no fewer.
+    """
+    source = io.open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    assert len(re.findall(r"catch\s*\(\s*Exception\s+e\s*\)\s*\{\s*\}", source)) == 2
+
+
+def test_no_test_in_this_tree_installs_the_real_screen_reader():
+    """**The rule, as a sweep**: `ui/screen_grabber.install` has one caller and it is not a test.
+
+    `docs/agents/measuring.md` keeps the screen behind the `desktop` lock and this ticket was
+    resolved without taking it. A test that installed the real `_Robot` would photograph
+    whoever ran the suite, so the claim is asserted rather than trusted — over `tests/`, by
+    reading the files rather than by importing them, because a module that installs on import
+    has already done it by the time an assertion could run.
+
+    The term is spelled in halves so that this file is not its own first hit, which is
+    `tools/redaction_sweep`'s rule and the way #241 and #235 were each caught by their own
+    corpus.
+    """
+    needle = "ui.screen_grabber" + ".install"
+    dotted = "ui/screen_grabber" + ".install"
+    offenders = []
+    for path in sorted((ROOT / "tests").glob("*.py")):
+        text = io.open(path, encoding="utf-8").read()
+        for number, line in enumerate(text.splitlines(), 1):
+            if needle in line or (dotted in line and "install()" in line):
+                offenders.append(f"{path.name}:{number}")
+    assert offenders == [], f"a test installs the real screen reader: {offenders}"
+
+
+def test_the_leaked_door_fixture_exists_and_shuts_both_globals():
+    """`conftest._no_leaked_screen_door` is the mechanism, and the sweep above is the claim.
+
+    `docs/agents/measuring.md` says a hazard you have written down is not a hazard you have
+    prevented. The fixture is autouse, so by the time this test runs the previous test's seam
+    is already `None` — which is what is asserted, and it is a stronger statement than reading
+    the fixture's source: the globals are observed shut at the start of a test that installed
+    nothing.
+    """
+    assert screen_grabber.robot is None
+    assert gui.screen_bounds_listener is None
+    assert screen_grabber._delay == 10
 
 
 # ===========================================================================
-# 5. The pinned tree: one class, two sites, and two silent catches
+# 7. The vocabulary this ticket retired, and the two-way pins behind it
 # ===========================================================================
+
+def test_the_retired_name_is_gone_from_both_tables_and_no_row_names_it():
+    """A name with no refused row behind it is dead vocabulary, in both directions.
+
+    `command_survey --check` and `mechanism_reach --check` are the ratchets; this asserts the
+    two halves together on the commit that retires the name, which is the one commit on which
+    neither ratchet has a prior state to compare against — the mirror of #380's reason for
+    asserting them here when the name was created.
+    """
+    assert RETIRED_MECHANISM not in [name for name, _ in cs.MECHANISM_NAMES]
+    assert RETIRED_MECHANISM not in mechanism_reach.SITES
+    assert RETIRED_MECHANISM not in mechanism_reach.NARROW
+    queue = cs.live_refusals()
+    assert not [label for label, sentence in queue.items()
+                if cs.mechanism_named(sentence) == RETIRED_MECHANISM]
+    assert not (set(OURS) & set(queue))
+
+
+def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
+    """20 -> 19 names and 35 -> 32 labels, a **three-of-three** and the first of its size.
+
+    The little table `tools/command_survey.MECHANISM_NAMES` keeps of what each retirement paid
+    out reads none, two-of-two, one-of-one, one-of-one, three-of-five, one-of-one, two-of-two,
+    one-of-four, two-of-four, two-of-four, one-of-two, one-of-one, one-of-one, one-of-one,
+    one-of-two — and this is the first entry to free a group of three in one ticket. The rule
+    those entries were assembling is #545's bound: the payout is at most the entry's own group
+    size, and it is exact when the name was the whole wall. Here it was, because the second
+    absence on two of the three rows (`GUI.getScreenBounds`) sits **below** the named one and
+    was paid on the same commit.
+
+    Both figures are a second pin on numbers other files own, kept for #380's stated reason:
+    on the commit that moves a name, a second name moving with it would otherwise hide inside
+    a coincidental total.
+    """
+    assert len(cs.MECHANISM_NAMES) == 19
+    assert len(cs.live_refusals()) == 32
+
+
+def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
+    """`NARROW_REACH` stays 3, and that is a decision rather than an omission.
+
+    #380 raised it from 2 to 3 to admit `java.awt.Robot`, which reached three rows where every
+    other member reached one or two. With that member gone, lowering it would pass — no
+    survivor reaches three — and `mechanism_reach.NARROW` is pinned against the derived set in
+    both directions, so the suite would stay green either way.
+
+    What lowering would cost is the reading the constant exists to make: the argument for
+    admitting a three-row mechanism is written in `NARROW_REACH`'s own docstring, and a bound
+    that tracks the largest surviving member measures the members rather than the property.
+    Asserted so that lowering it means disagreeing in writing.
+    """
+    assert mechanism_reach.NARROW_REACH == 3
+    reaches = {name: len([label for label, sentence in cs.live_refusals().items()
+                          if cs.mechanism_named(sentence) == name])
+               for name in mechanism_reach.NARROW}
+    assert max(reaches.values()) <= mechanism_reach.NARROW_REACH
+    assert 3 not in set(reaches.values()), (
+        "no surviving NARROW member reaches three rows, which is what makes the constant's "
+        "value a choice rather than a derivation")
+
 
 @needs_tree
 def test_java_awt_robot_names_exactly_one_class_in_the_whole_tree():
@@ -590,9 +1117,9 @@ def test_java_awt_robot_names_exactly_one_class_in_the_whole_tree():
 
     `tools/outside_jvm.py` counts 352 `.java` files under `ij/` and knows five doors; a Robot is
     none of them, so the query that asks *"which rows hand their work to the machine"* cannot
-    see this class at all. What makes the gap cheap to state is that the population is one file:
-    the narrowest door in the tree, and the reason `java.awt.Robot` could be declared a
-    mechanism with its whole reach known in advance.
+    see this class at all. What made the gap cheap to state is that the population is one file:
+    the narrowest door in the tree, and the reason the name could be declared with its whole
+    reach known in advance — and retired by one ticket.
     """
     hits = {}
     files = 0
@@ -607,6 +1134,21 @@ def test_java_awt_robot_names_exactly_one_class_in_the_whole_tree():
                 hits.setdefault(path.name, []).append(number)
     assert files == 352, "the same tree tools/outside_jvm.SCANNED_FILES counts"
     assert hits == {"ScreenGrabber.java": [48, 78]}
+
+
+@needs_tree
+def test_the_fully_qualified_name_appears_nowhere_and_that_is_why_name_agreed():
+    """`:5` is `import java.awt.*`, so `java.awt.Robot` is spelled nowhere in the tree.
+
+    `mechanism-reach.tsv`'s last reading of this entry had `name` at 3 of 422 — agreeing with
+    `method`, `guarded`, `partial` and `sealed` — and the reason is this import rather than any
+    accuracy in the `name` reading: it was matching `Robot` in two `new Robot()` lines. #598's
+    retirement had the opposite shape, nine files naming `HistogramWindow` and two constructing
+    one, which is the comparison `mechanism_reach.DIGEST`'s ledger paragraph keeps.
+    """
+    source = io.open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    assert "import java.awt.*;" in source
+    assert "java.awt.Robot" not in source
 
 
 @needs_tree
@@ -627,23 +1169,8 @@ def test_the_static_is_declared_once_and_shadowed_by_a_local():
     assert assigns == [12, 32, 34], "the initialiser, the local, and the local's clamp"
 
 
-@needs_tree
-def test_both_robot_sites_sit_inside_a_catch_that_swallows_everything():
-    """`:52` and `:80` are `catch(Exception e) {}` — so ij1's answer to a refused Robot is
-    silence.
-
-    `imp` stays null, `run`'s `if (imp2!=null)` skips the show, and the click produces nothing
-    at all: no dialog, no log line, no status. PyFiji diverges and says so, which is ADR 0018
-    §3's argument applied to two more rows — and it is why `_refuse` is called **outside** the
-    transcribed try rather than inside it. A `NotTranscribed` caught here would reproduce the
-    silence exactly.
-    """
-    source = io.open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
-    assert len(re.findall(r"catch\s*\(\s*Exception\s+e\s*\)\s*\{\s*\}", source)) == 2
-
-
 # ===========================================================================
-# 6. The dialog the delayed arm has to get past
+# 8. The dialog the delayed arm has to get past
 # ===========================================================================
 
 @pytest.mark.parametrize("name,measure", MEASURERS)
@@ -669,295 +1196,124 @@ def test_which_measurer_lays_the_delayed_capture_dialog_out_on_the_click_arm(nam
         assert gd.get_next_number() == 10.0
 
 
-def test_the_arm_the_reference_drove_never_lays_the_dialog_out_at_all(macro_door):
+def test_the_arm_the_reference_drove_never_lays_the_dialog_out_at_all(
+        macro_door, robot, screen, shown):
     """`show_dialog` returns on the macro fork **before** `layout()`, so no measurer is asked.
 
-    Which is why `Capture Delayed...`'s mechanism is `java.awt.Robot` and not the growth pass,
+    Which is why `Capture Delayed...`'s wall was `java.awt.Robot` and not the growth pass,
     whatever the test above says about a zero measurer: the reference drove every row through
     `Macro.setOptions` (`docs/wayfinder/the-macro-fork.md`), the dialog answered 10 without
-    being placed, and the row went on to `:40`. The refusal sentence must therefore not spell
-    the growth pass's pattern, and `test_every_one_of_the_three_names_exactly_one_declared_
-    mechanism` is what holds it to that.
-
-    Driven with the **zero** measurer installed, which is the sharp form of the claim: the one
-    measurer that refuses this dialog is installed, and the row still reaches the Robot.
+    being placed, and the row went on to `:40`. Driven with the **zero** measurer installed,
+    which is the sharp form of the claim — the one measurer that refuses this dialog is
+    installed, and the row still captures.
     """
     specimen("a")
     generic_dialog.measurer = zero
-    with pytest.raises(NotTranscribed, match=MECHANISM):
-        screen_grabber.ScreenGrabber().run("delay")
+    screen_grabber.ScreenGrabber().run("delay")
     assert IJ.waits == [1000] * 10, "the countdown ran, so the dialog was answered"
+    assert robot.rects == [SCREEN]
 
 
 # ===========================================================================
-# 7. The vocabulary this ticket bought, and the two-way pins behind it
+# 9. The Qt half, with no screen read in it
 # ===========================================================================
 
-def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
-    """A name here with no refused row behind it is dead vocabulary; a name with no
-    `mechanism_reach` site is a mechanism that walk is blind to.
+def test_the_grab_is_converted_to_an_rgb_raster_with_the_stride_sliced_off(app):
+    """`ui/screen_grabber._to_rgb`, driven on `QImage`s built by hand.
 
-    Both directions are already ratchets — `command_survey --check` and
-    `mechanism_reach --check` — and both are asserted here because this is the commit that
-    creates the name, which is the one commit on which neither ratchet has a prior state to
-    compare against.
+    Qt pads every scanline to a 32-bit boundary, so a `Format_RGB888` image of width 3 has
+    `bytesPerLine` 12 rather than 9 and a plain reshape would shear it by one pixel per row.
+    The odd width is the specimen that makes the stride visible; the even one is the control.
+
+    **No screen is read**: the `QImage`s here are filled in Python. That is the whole reason
+    this half can be tested at all under `docs/agents/measuring.md`'s lock.
     """
-    assert [name for name, _ in cs.MECHANISM_NAMES].count(MECHANISM) == 1
-    # 36 when this landed; 35 once #352 landed behind it, because that ticket paid
-    # `ij.process.FHT` and a name with no row refusing on it leaves the vocabulary.
-    # The count is the other ticket's to move and is asserted here only so that a
-    # duplicate declaration of this name cannot hide inside a coincidental total.
-    # **36 -> 37 with [#315](https://github.com/aseeber/PyFiji/issues/315)**, which declared
-    # `an unmeasured Java2D advance`. The total is a *second* pin on a number
-    # `tests/test_analyze_tools_rows.py` already owns, and it is kept rather than deferred to
-    # because what this line asserts is the sentence above it: on the commit that creates a
-    # name, neither ratchet has a prior state to compare against, so the count arriving here
-    # too is how a second name sneaking in on that commit would have shown up. It costs every
-    # later mechanism ticket one edit, which is the price of the one commit it guards.
-    # **36 -> 37 with [#318](https://github.com/aseeber/PyFiji/issues/318)**, which declared
-    # `an overlay's label properties` for `Image > Overlay > Labels...`. That is the edit this
-    # line's own comment predicted it would cost, arriving from a ticket with nothing to do
-    # with a screen grab — which is the point: the pin is on the *vocabulary*, not on this
-    # row's half of it, and the assertion directly above it is what makes this row's half
-    # checkable at all.
-    # **37 -> 38 with [#367](https://github.com/aseeber/PyFiji/issues/367)**, which declared
-    # `ij.gui.ShapeRoi` for `Analyze > Tools > Grid...` — the third edit this line's own
-    # comment predicted, and the first from a ticket whose mechanism is a **selection class**
-    # rather than a window or a widget. Same reading as #318's entry above: the pin is on the
-    # vocabulary and the line above it is what keeps this row's half of it checkable.
-    # **38 -> 46 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, the fourth edit
-    # this line's own comment predicted and the only one so far that is a *net* of two
-    # movements: one name retired and nine declared, because `ij.io.SaveDialog` was built and
-    # the ten `File ▸ Save As` rows behind it came out on nine encoder names. Same reading as
-    # #318's and #367's entries above — the pin is on the vocabulary and the line above it
-    # keeps this row's half checkable — with one addition this commit makes visible for the
-    # first time: **the vocabulary can shrink**, so a pin that only ever went up was recording
-    # a habit rather than a rule.
-    # **46 -> 44 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, the **first
-    # time this line has gone down on its own** and the edit its own comment did not predict.
-    # The entry above is the nearest and it is not the same: #482 retired a name and declared
-    # nine, so the shrink was arithmetic inside a net gain. This one retires two and declares
-    # nothing. `ij.plugin.ScaleBar`'s dialog is a 3x2 checkbox grid and a `Remove Scale Bar`
-    # button, so building that row built `GenericDialog.addCheckboxGroup` and
-    # `GenericDialog.enableYesNoCancel` and `test_no_declared_mechanism_is_dead_vocabulary`
-    # retired both. The comment above says the pin is on the *vocabulary* rather than on this
-    # row's half of it; a vocabulary that could only ever go up would have made that claim
-    # untestable in one direction, and this is the landing that exercised the other.
-    #
-    # **44 -> 48 with [#493](https://github.com/aseeber/PyFiji/issues/493)**, which moved it in
-    # *both* directions on one commit: one name retired because it was built and five declared
-    # because the rows behind it turned out to be waiting on five different things. So the
-    # figure above is not a running total of arrivals and never was, and this is the first
-    # landing that makes that legible in a single delta.
-    #
-    # **48 -> 43 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, five retired and
-    # none declared — the **largest fall** this line has had, and the exact mirror of #482's
-    # entry four paragraphs up. That ticket declared nine encoder names by building the
-    # chooser in front of them; this one retires five of the nine by building the encoders,
-    # and the two are the same eighteen labels seen from opposite ends. Between them the pair
-    # is the strongest evidence this pin has that the figure is a *vocabulary* and not a
-    # ledger: the same work made it rise and then fall, and neither movement was a count of
-    # anything a reader could have predicted from the number of rows involved.
-    #
-    # Five names for six labels, because `ij.io.ImageWriter` carried `Raw Data...` and
-    # `LUT...` both — the only many-to-one that table ever held, and it goes with them.
-    #
-    # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, one retired and two
-    # declared, and it is the first movement of this line where the two directions
-    # happen inside one ticket for *different* reasons. `IJ.getDirectory's unbuilt
-    # arms` left because it was paid; `ij.io.DirectoryChooser` arrived because one of
-    # its seven labels had never belonged to it, and `the JVM's own property table`
-    # because the old sentence was never the sharpest truth about its row. So a net
-    # +1 covers a retirement, a re-filing and a sharpening -- which is the paragraph
-    # above's point made a third way: the figure is a vocabulary and not a ledger.
-    #
-    # **44 -> 46 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, one retired and
-    # **three** declared, and it is the fourth shape this line has carried: all four
-    # movements inside one ticket are consequences of a single *re-measurement*, with nothing
-    # built and nothing paid. `ij.gui.MultiLineLabel`'s four labels were driven on the arm
-    # their cells were taken on and stop in three different places, so the figure grows by
-    # two while the queue falls by one. The paragraph above says the figure is a vocabulary
-    # and not a ledger; this is the clearest case of that, because a ledger cannot grow when
-    # work is discharged and a vocabulary can.
-    # **46 -> 47 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, the fifth shape
-    # and the first where the figure grows because a mechanism **landed**: one name retired by
-    # being built, two declared for the two labels that turned out not to be behind it. The
-    # queue fell by one and the vocabulary rose by one on the same commit, which is the
-    # paragraph above with the signs it predicted.
-    # **47 -> 42 with [#516](https://github.com/aseeber/PyFiji/issues/516)**: four names
-    # built and one refuted. None of them this row's, for the second time.
-    # **42 -> 39 with [#517](https://github.com/aseeber/PyFiji/issues/517)**, the sixth shape
-    # and the first that is purely negative: one name built, two **re-filed** onto a name the
-    # table already held. None of them this row's, for the third time. A re-filing is the one
-    # movement this figure has that the queue cannot see at all -- the vocabulary fell by two
-    # while not one row left -- which is the strongest form of the paragraph above's point
-    # that this is a vocabulary and not a ledger.
-    # **39 -> 37 with [#519](https://github.com/aseeber/PyFiji/issues/519)**: two names built,
-    # nothing declared and nothing re-filed, which is the seventh shape and the simplest one
-    # the line has -- a vocabulary falling by exactly the number of things that were paid.
-    # None of them this row's, for the fourth time, and this is the fourth consecutive ticket
-    # to move the figure without touching `java.awt.Robot`, which is as strong as the
-    # independence claim here can get.
-    # **37 -> 35 with [#518](https://github.com/aseeber/PyFiji/issues/518)**: one name built
-    # (`ImageStatistics.getCentroid`) and one **refuted** (`a processor-level threshold`,
-    # whose row needed nothing -- `ImageMath.java:179` latches the threshold read, so ij1
-    # takes it from the image's own processor too). That second one is an eighth shape for
-    # this line and the first subtraction that is neither a payment nor a re-filing: a
-    # vocabulary can also fall because a word was wrong. None of them this row's, for the
-    # fifth time, and the fifth consecutive ticket to move the figure without touching
-    # `java.awt.Robot`.
-    # **35 -> 34 with [#525](https://github.com/aseeber/PyFiji/issues/525)**: one name built
-    # (`GenericDialog.addToSameRow`, two labels at once), which is the simplest shape again --
-    # but a *ninth* reading, because what made it payable was a re-read of its own refusal
-    # sentence rather than new work: #314 had priced ten statements of `GridBagConstraints`
-    # inside `ij.gui.GenericDialog` as an unmeasured layout. So a vocabulary can fall because
-    # a word was wrong (the eighth shape) **or** because a word was right about the gap and
-    # wrong about which side of the seam it was on. None of them this row's, for the sixth
-    # time, and the sixth consecutive ticket to move the figure without touching
-    # `java.awt.Robot`.
-    # **35 with [#526](https://github.com/aseeber/PyFiji/issues/526)**, which is the first
-    # landing to move this count by paying a name and leaving the queue **bigger in
-    # vocabulary than it found it**: `ImagePlus.flatten` retired by being built, and two
-    # arrived for the three labels it gated that did not run — `Java2D's antialiased
-    # coverage` and `an ImageIO encoder`. One out, two in.
-    # **35 -> 34 with [#536](https://github.com/aseeber/PyFiji/issues/536)**, a **tenth**
-    # reading and the first where a name is paid in full and **no label leaves the queue**:
-    # `ij.gui.NonBlockingGenericDialog`'s two rows were waiting on it *and* on
-    # `GenericDialog.addPanel` one statement behind it, so they re-file and the queue holds.
-    # None of them this row's, for the seventh time, and the seventh consecutive ticket to
-    # move the figure without touching `java.awt.Robot` — which is now a longer streak than
-    # the vocabulary has ever gone between touching any single entry.
-    # **34 -> 33 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, an **eleventh**
-    # reading and the mirror of the tenth: `ij.plugin.frame.RoiManager` paid in full and
-    # **three** labels leave where #536's paid-in-full name freed none. None of them this
-    # row's, for the eighth time, and the eighth consecutive ticket to move the figure
-    # without touching `java.awt.Robot`.
-    # **33 -> 32 with [#539](https://github.com/aseeber/PyFiji/issues/539)**, a **twelfth**
-    # reading and the one that completes the pair the tenth and eleventh opened:
-    # `Toolbar.repaintTool` paid in full with **one** label leaving, where #536's freed
-    # none of its two and #537's freed both of its own (the queue fell by three there,
-    # because the third row was filed under a different entry). None, two of two and
-    # one of one: the payout is the entry's own group size when the name is paid and
-    # the rows run, and zero when they re-file.
-    # None of them this row's, for the ninth time, and the ninth consecutive ticket to
-    # move the figure without touching `java.awt.Robot`.
-    # **32 -> 31 with [#548](https://github.com/aseeber/PyFiji/issues/548)**, a
-    # **thirteenth** reading and the twelfth's shape repeated: `ij.gui.ShapeRoi` paid in full
-    # with **one** label leaving. Two consecutive one-of-one payouts put the little table this
-    # comment keeps at none, two-of-two, one-of-one, one-of-one -- so the rule it was
-    # assembling (the payout is the entry's own group size when the name is paid and the rows
-    # run, zero when they re-file) has now been tested four times and held every time.
-    # None of them this row's, for the tenth time, and the tenth consecutive ticket to
-    # move the figure without touching `java.awt.Robot`.
-    # **32 after [#545](https://github.com/aseeber/PyFiji/issues/545)** — one retired, two
-    # declared, the first rise this figure has had — and **31 again with
-    # [#546](https://github.com/aseeber/PyFiji/issues/546)**, a fifteenth reading and a third
-    # consecutive one-of-one: `FileSaver.saveAsZip's ZipOutputStream wrap` paid in full with
-    # one label leaving. The little table this comment keeps now reads none, two-of-two,
-    # one-of-one, one-of-one, three-of-five, one-of-one — and #545's three-of-five is the
-    # entry that corrected the rule from an equality to a **bound**, which three one-of-ones
-    # had made it easy to stop treating it as.
-    # None of them this row's, for the twelfth time.
-    # **29 since [#556](https://github.com/aseeber/PyFiji/issues/556)**, two-of-two on one
-    # commit, which is the little table's seventh entry and its first *two*-of-two. It is
-    # also the entry that turns #545's three-of-five from an anomaly into an arithmetic:
-    # the remaining two of that five landed here, so the bound five was exact over the pair
-    # of commits and over neither alone. None of them this row's, for the thirteenth time.
-    # **28 with [#553](https://github.com/aseeber/PyFiji/issues/553)**, the eighth entry and
-    # the first **one-of-four**: `GenericDialog.addPanel` paid in full with one label
-    # leaving and three re-filing onto `ij.io.DirectoryChooser`. So the little table reads
-    # none, two-of-two, one-of-one, one-of-one, three-of-five, one-of-one, two-of-two,
-    # one-of-four -- and #545's bound has its widest gap here, three labels whose real
-    # obstacle was one call below the name rather than one ticket later. Still none of them
-    # this row's, for the fourteenth time.
-    # **27 with [#561](https://github.com/aseeber/PyFiji/issues/561)**, the ninth entry and
-    # the first **two-of-four**: `ij.io.DirectoryChooser` paid in full with two labels
-    # leaving and two re-filing onto `GenericDialog.addTextAreas`. The little table now reads
-    # none, two-of-two, one-of-one, one-of-one, three-of-five, one-of-one, two-of-two,
-    # one-of-four, two-of-four — and the last two entries are the **same submenu twice**,
-    # each time with the obstacle one call below the name the ticket before it had used. So
-    # #545's bound has a second shape beside *exact eventually*: a name can be wrong about
-    # the same rows twice running, and each correction moves the wall by exactly the
-    # statement the previous one was wrong about. Still none of them this row's, for the
-    # fifteenth time.
-    # **26 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, the tenth entry and
-    # the second consecutive **two-of-four**: `GenericDialog.addTextAreas` paid in full with
-    # two labels leaving and two re-filing onto `ij.macro.Interpreter`. The little table now
-    # reads none, two-of-two, one-of-one, one-of-one, three-of-five, one-of-one, two-of-two,
-    # one-of-four, two-of-four, two-of-four — and the last **three** entries are the same
-    # two rows, re-filed three times without moving a statement. So the shape the entry
-    # above found (*a name can be wrong about the same rows twice running*) is not a bound
-    # either: it can be wrong three times, and each correction still moves the wall by
-    # exactly the statement the previous one was wrong about. Still none of them this row's,
-    # for the sixteenth time.
-    # **25 with [#570](https://github.com/aseeber/PyFiji/issues/570)**, the eleventh entry
-    # and a **one-and-one**: `ij.gui.ProfilePlot` paid in half, one label leaving and one
-    # re-filing onto `ij.gui.Plot`. The little table now reads none, two-of-two, one-of-one,
-    # one-of-one, three-of-five, one-of-one, two-of-two, one-of-four, two-of-four,
-    # two-of-four, one-of-two -- and the new entry is the first where the correction moved
-    # the wall **down the same class's own file** rather than onto somebody else's: what
-    # stops `Plot XY Profile` is `StackPlotter.run:77`, one statement past the loop its old
-    # sentence named. Still none of them this row's, for the seventeenth time.
-    # **24 with [#580](https://github.com/aseeber/PyFiji/issues/580)**, the twelfth entry and
-    # a **one-and-one** with the smallest possible denominator: `ij.gui.ImageWindow's
-    # replacing constructor` had exactly one label from the day it was coined (#501) to the
-    # day it was paid. The little table gains a `one-of-one` that is unlike the three already
-    # in it -- those were names that had gated more labels earlier and were down to their
-    # last; this one never gated anything else. Still none of them this row's, for the
-    # eighteenth time.
-    # **23 with [#581](https://github.com/aseeber/PyFiji/issues/581)**, the thirteenth entry and a **second consecutive**
-    # one-and-one with the smallest possible denominator -- `TiffDecoder.getTiffInfo` had
-    # exactly one label from #510 to #581. Two one-of-ones in a row is what the little table
-    # has never had, and the pair differ in which direction the name was wrong: #580's
-    # entry was coined for one row and was exactly right about it; this one was coined for
-    # one row and named roughly a fifth of what that row needed. Still none of them this
-    # row's, for the nineteenth time.
-    # **22 with [#587](https://github.com/aseeber/PyFiji/issues/587)**, the fourteenth entry
-    # and a **third consecutive** one-and-one -- but *not* a one-of-one: `ij.gui.Plot` had
-    # three labels over three tickets and this landing took the last. So the little table
-    # gets the reading the two one-of-ones above cannot supply, which is what a name looks
-    # like when it was right about every label and wrong about every price -- 1,565 lines,
-    # four statements and about fifteen, under one unchanged entry. Still none of them this
-    # row's, for the twentieth time.
-    #
-    # **22 with [#589](https://github.com/aseeber/PyFiji/issues/589)**, the fourteenth entry
-    # and a **third consecutive** one-and-one with the smallest possible denominator --
-    # `an unmeasured Java2D advance` had exactly one label from #315 to #589. Three in a row
-    # is a run this little table has never had, and the third differs from the other two in
-    # what ended it: #580's and #581's names left because somebody wrote code, and this one
-    # left because somebody ran `tools/roi_bounds_survey.py --measure`. Still none of them
-    # this row's, for the twentieth time -- and `java.awt.Robot` is now the only entry left
-    # whose absence is a *capability of this desktop* rather than a line somebody could add.
-    #
-    # **21 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, the fifteenth entry
-    # and a **fourth consecutive** one-and-one -- and the first whose denominator was
-    # **two** and whose two labels were paid twenty-nine tickets apart through two different
-    # constructors of the same class. Four in a row is a longer run than the three above
-    # and the fourth is the one that shows what the little table cannot: a name can be
-    # half-paid for twenty-nine tickets and the count stays where it is, because the count
-    # is of names and a name has no field for how much of it is left. Still none of them
-    # this row's, for the twenty-first time -- and `java.awt.Robot` is still the only entry
-    # whose absence is a *capability of this desktop* rather than a line somebody could add.
-    assert len(cs.MECHANISM_NAMES) == 20
-    assert mechanism_reach.SITES[MECHANISM] == frozenset({
-        ("ij.plugin.ScreenGrabber", "captureScreen"),
-        ("ij.plugin.ScreenGrabber", "captureImage"),
-    })
-    assert MECHANISM in mechanism_reach.NARROW
-    queue = cs.live_refusals()
-    assert sorted(label for label, sentence in queue.items()
-                  if cs.mechanism_named(sentence) == MECHANISM) == sorted(OURS)
+    from PySide6.QtGui import QImage
+
+    from pyfiji.ui import screen_grabber as screen_grabber_ui
+
+    for width in (3, 4):
+        image = QImage(width, 2, QImage.Format_RGB888)
+        for y in range(2):
+            for x in range(width):
+                image.setPixel(x, y, (10 * x + y) << 16 | (x + 1) << 8 | (y + 7))
+        rgb = screen_grabber_ui._to_rgb(image)
+        assert rgb.shape == (2, width, 3) and rgb.dtype == np.uint8
+        for y in range(2):
+            for x in range(width):
+                assert tuple(rgb[y, x]) == (10 * x + y, x + 1, y + 7), (width, x, y)
 
 
-def test_the_narrow_threshold_moved_and_the_reason_is_three_rows_on_two_arms():
-    """`NARROW_REACH` 2 -> 3, and the guard that makes raising it safe is the two-way pin.
+def test_a_grab_that_comes_back_the_wrong_size_is_declined_rather_than_rescaled(app):
+    """The DPI arm, driven through `_do_capture`'s box without a `QScreen`.
 
-    The constant bounds **rows** while the property it stands for is about **arms**: this
-    mechanism has two arms and three rows, because `run` sends two of its three arguments to the
-    same method. Raising the threshold swept in nothing else, which is what `NARROW` being
-    pinned against the derived set says on this commit — and the stronger claim the membership
-    buys is `partial == guarded`, not an exemption from it.
+    `Robot.createScreenCapture` is specified in user space — the returned image is exactly the
+    requested rectangle's size whatever the display's scale factor — and Qt's `grabWindow`
+    returns a pixmap carrying a `devicePixelRatio`. Which of the two a Fiji on a scaled display
+    produces is unmeasured here, so the mismatch refuses by name rather than resampling inside
+    a row that is graded on its bounds. ADR 0001's target reports a ratio of 1, which is
+    `command-effects.tsv:395`'s `img.w=2560 img.h=1440` agreeing.
+
+    The exception is asserted to come back **in the box**: a raise on the GUI thread would
+    leave the command thread waiting on an `Event` nobody sets, which is the failure mode
+    `conftest._no_leaked_file_chooser_door`'s docstring says must never happen.
     """
-    assert mechanism_reach.NARROW_REACH == 3
-    arms = {method for _klass, method in mechanism_reach.SITES[MECHANISM]}
-    assert len(arms) == 2 and len(OURS) == 3
+    from PySide6.QtGui import QImage
+
+    from pyfiji.ui import screen_grabber as screen_grabber_ui
+
+    box = {"done": threading.Event(), "rect": (0, 0, 4, 2), "image": None, "error": None}
+
+    class _Screen:
+        def geometry(self):
+            from PySide6.QtCore import QRect
+            return QRect(0, 0, 100, 100)
+
+        def grabWindow(self, _wid, _x, _y, _w, _h):
+            from PySide6.QtGui import QPixmap
+            return QPixmap.fromImage(QImage(8, 4, QImage.Format_RGB888))
+
+    with pytest.MonkeyPatch.context() as mp:
+        from PySide6.QtGui import QGuiApplication
+        mp.setattr(QGuiApplication, "screenAt", staticmethod(lambda _p: _Screen()))
+        screen_grabber_ui._do_capture(box)
+    assert box["done"].is_set()
+    assert box["image"] is None
+    assert isinstance(box["error"], NotTranscribed)
+    assert "8x4" in str(box["error"]) and "4x2" in str(box["error"])
+
+
+def test_the_rectangle_is_translated_into_the_screens_own_coordinates(app):
+    """One subtraction, and it is the whole of what this side owes AWT's coordinate space.
+
+    `ij1/screen_grabber` hands over a rectangle in the virtual desktop's coordinates, which is
+    where `Robot.createScreenCapture` takes its argument and where both of ij1's callers
+    compute one. Qt's `grabWindow(0, x, y, w, h)` adds the `QScreen`'s own origin on the
+    Windows backend, so a rectangle at `(2600, 50)` on a second monitor whose geometry starts
+    at `x=2560` must arrive as `(40, 50)`. `ij1/gui.py` records that this desktop's second
+    monitor sits at exactly that offset.
+
+    Driven against a stand-in screen, so the arithmetic is asserted and nothing is grabbed.
+    """
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QGuiApplication, QImage, QPixmap
+
+    from pyfiji.ui import screen_grabber as screen_grabber_ui
+
+    asked = []
+
+    class _Screen:
+        def geometry(self):
+            return QRect(2560, 0, 2560, 1440)
+
+        def grabWindow(self, wid, x, y, w, h):
+            asked.append((wid, x, y, w, h))
+            return QPixmap.fromImage(QImage(w, h, QImage.Format_RGB888))
+
+    box = {"done": threading.Event(), "rect": (2600, 50, 4, 2), "image": None, "error": None}
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(QGuiApplication, "screenAt", staticmethod(lambda _p: _Screen()))
+        screen_grabber_ui._do_capture(box)
+    assert box["error"] is None
+    assert asked == [(0, 40, 50, 4, 2)]
+    assert box["image"].pixels.shape == (2, 4, 3)

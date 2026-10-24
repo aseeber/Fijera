@@ -302,6 +302,36 @@ def _no_leaked_file_chooser_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_screen_door():
+    """Shut the **screen**'s process-wide door after every test
+    ([#599](https://github.com/aseeber/PyFiji/issues/599)).
+
+    `_no_leaked_dialog_door`'s caution again, and this is the one seam where what leaks is not
+    a hang or a dialog but a **photograph of the operator's desktop**. Any module that builds a
+    `MainWindow` leaves `ij1/screen_grabber.robot` pointing at `ui/screen_grabber._Robot` and
+    `gui.screen_bounds_listener` pointing at the window; the next test that drives
+    `Plugins ▸ Utilities ▸ Capture Screen` — `tests/test_menus.py` walks the menu, and any
+    later sweep over `BUILT_LABELS` reaches all three — would then grab 2560x1440 of whatever
+    is on screen and put it in an `ImagePlus`.
+
+    `docs/agents/measuring.md` keeps the screen behind the `desktop` lock and
+    `tests/test_screen_grabber_rows.py` asserts that no test in this tree reads it. Neither of
+    those is a mechanism; this fixture is. With both globals `None`, `new_robot` and
+    `gui.screen_bounds` refuse by name and say which installer has not run, which is a test
+    failure a reader can act on.
+
+    After rather than before, like the fixtures around it, so a test that installed a recorder
+    can still inspect what it captured.
+    """
+    from pyfiji.ij1 import gui, screen_grabber
+
+    yield
+    screen_grabber.robot = None
+    screen_grabber.reset()
+    gui.screen_bounds_listener = None
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_finder_door():
     """Shut `command_finder`'s two process-wide doors after every test.
 

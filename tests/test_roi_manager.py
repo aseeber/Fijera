@@ -244,7 +244,16 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # nineteen are untouched by either half, which is the claim surviving a shape the
     # ledger above had no entry for -- not a class paid whole or in half, but a class paid
     # in two halves by two tickets twenty-nine apart.
-    assert len(names) == 20
+    #
+    # **19 since [#599](https://github.com/aseeber/PyFiji/issues/599)** retired
+    # `java.awt.Robot` -- a **fourteenth**, and the first departure of a name that was never
+    # an ij1 type at all. Every one of the thirteen above is a class or a method on one;
+    # this is a JDK subsystem `mechanism_reach` could only seed by naming the two ij1
+    # methods whose bodies *are* it. A window row's nineteen are untouched, which is the
+    # claim surviving the one kind of entry that could not have overlapped it by
+    # construction -- so the near miss this ledger keeps watching for is further away than
+    # ever, and that is worth one line rather than three.
+    assert len(names) == 19
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):
