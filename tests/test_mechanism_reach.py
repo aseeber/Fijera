@@ -237,8 +237,15 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     and its note has the measurement. A membership that survives only because the walk cannot
     see the door is not a narrowness, and this is the first time this tuple has recorded one.
     """
+    # **~~`ij.gui.HistogramWindow`~~ left this tuple with
+    # [#598](https://github.com/aseeber/PyFiji/issues/598)**, and it is the first member to
+    # leave by being **paid** rather than by a widening. Both losses above were the second
+    # direction firing on a name that turned out to be broader than its grep; this one was
+    # narrow, stayed narrow for twenty-nine tickets with one of its two labels already
+    # running, and went when the second label's constructor was built. So the tuple's
+    # departure ledger now has two causes and they are opposite: *the membership was wrong*
+    # and *the membership was right and the debt is gone*.
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
-                         "ij.gui.HistogramWindow",
                          "java.awt.print.PrinterJob",
                          "java.awt.Robot",
                          # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s eight**,
@@ -1250,7 +1257,16 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
     # of one shape and one of another. Named rather than exempted, as the paragraph above
     # asks: a **second** mechanism gaining on this landing's cause would be a finding, and
     # so would this one gaining for its own.
-    assert gained_narrow == {"ij.gui." + "HistogramWindow"}, (
+    #
+    # **Back to zero with [#598](https://github.com/aseeber/PyFiji/issues/598)**, which
+    # retired `ij.gui.HistogramWindow` outright. It is the fifth departure from this set
+    # and the **first by payment rather than by discharge**: the three `TextEncoder`-shaped
+    # ones left when the method their row refused below got built, which moves the row
+    # across the boundary and leaves the mechanism in `SITES`; this one left because the
+    # mechanism itself is gone, so there is no row to gain or lose. The distinction matters
+    # to what the equality is worth — with the set empty again, anything appearing is a
+    # finding, and the four causes on record now cover both ways a member can go.
+    assert gained_narrow == set(), (
         "a NARROW mechanism gained a row, so it is not pinned to a single one any more")
     assert all(row["lost"] == [] for row in moved), \
         "a row stopped reaching a mechanism, which a strict subset of the old boundary cannot do"

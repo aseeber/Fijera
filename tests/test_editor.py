@@ -1366,7 +1366,13 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # labels (the fourth), and cannot see a bill *fall* at all — the only thing in the tree
     # that can is `tests/test_macro_language.py` re-tokenizing the jar on every run.
     # 37 -> 36 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
-    assert len(live) == 36
+    # 36 -> 35 with [#598](https://github.com/aseeber/PyFiji/issues/598),
+    # `Distribution...`, and the name goes with it — a **sixth** failure mode, and the
+    # first that is not about the count at all: the entry was accurate and the *sentence*
+    # under it carried a measured-sounding number about ij1 (*"differs in three
+    # statements"*) that was wrong by four sites. Five readings above about what a queue
+    # cannot show, and this one about what it can show **falsely**.
+    assert len(live) == 35
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1571,7 +1577,17 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # one is about what a **sentence** can carry, which is a position in a method and not
     # an extent. It is also the only retirement in this ledger that no diff of `src/`
     # explains -- what discharged it was `tools/roi_bounds_survey.py --measure`.
-    assert len(declared) == 21
+    #
+    # **21 -> 20 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, a SIXTH
+    # reading, and it is the fifth one's mirror: `ij.gui.HistogramWindow` was paid in full,
+    # was the whole debt at the statement it named, and the **sentence beside it overstated
+    # nothing and understated the work by four sites** — it said the drawing behind the
+    # constructor differed from the one already here *"in three statements"*, and the
+    # measurement is seven across five methods. So #589's reading was *a sentence carries a
+    # position and not an extent*, and this one is *a sentence that volunteers an extent is
+    # a claim about ij1 that no instrument in this tree reads*. Both are about what a
+    # sentence can carry; only this one is about it being wrong.
+    assert len(declared) == 20
 
 
 # ===========================================================================
@@ -2007,7 +2023,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `_refuse_option` is a door and the other three are branches, which is the
     # door/tail distinction above read in the arriving direction for the first time.
     # 319 -> 322 with #597: four arriving `raise` sites against one departing.
-    assert port_barrier.REFUSING_DEFS == 322
+    # **322 -> 324 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, +2 over an
+    # arrival of three and a departure of one, and it is the door/tail distinction with
+    # **all four instances on the tail side** for the first time: the three arriving are
+    # branches of methods that run other statements first (the `getLutUpdateMode` test, the
+    # `imp==null` arm and the composite arm of the window's own drawing) and the departing
+    # one is `distribution.run_table`'s, which ran thirty-eight statements above itself. So
+    # `WHOLE_BODY_REFUSALS` holds at 82 without a cancellation — nothing on either side was
+    # a door.
+    assert port_barrier.REFUSING_DEFS == 324
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2494,7 +2518,14 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # transcribe, the more of it you can name as still missing**, and nothing in the count
     # separates that from prose going stale.
     # 202 -> 203 with #597, whose arriving row is `Record...` -- a seventh in a row.
-    assert silent_arms.ROW_EXPOSURE == 203
+    # **203 -> 204 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, an EIGHTH
+    # in a row, over a corpus **flat at 556 across 176 files** — and the flat denominator is
+    # the finding, because the reading above predicts it: this landing named nothing new as
+    # missing, it rewrote three declarations that were already there. The eight entries now
+    # say both halves of one rule — a module acquires declarations when somebody builds
+    # enough of it to see what is missing, and acquires none when the thing built had
+    # already been named.
+    assert silent_arms.ROW_EXPOSURE == 204
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

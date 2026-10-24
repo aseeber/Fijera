@@ -2111,7 +2111,26 @@ POPULATION_FLOOR = 412
 #: time and the reason is the same every time: the paragraph whose subject is the marker is
 #: where a writer reaches for it. `pytest tests/test_silent_arms.py` is what says so, and
 #: `--check` is not, which is why the note above says to run both.)
-ROW_EXPOSURE = 203
+#:
+#: **203 -> 204 with [#598](https://github.com/aseeber/PyFiji/issues/598), an EIGHTH
+#: consecutive landing whose arriving row is the row the landing made run**, over a corpus
+#: **flat at 556 across 176 files**. Derived and not inferred, by the same method as the
+#: two entries above: the tree was measured, `src/pyfiji` was stashed, the tool was run
+#: again, and the difference is exactly one row — `Distribution...`, in
+#: `ij1/distribution.py` — with nothing leaving.
+#:
+#: **This is the first of the eight whose module's declarations were *rewritten* by the
+#: landing rather than added to, and the denominator says so by not moving.** Three sites
+#: in that module and its two neighbours changed text and none changed count:
+#: `distribution.py`'s block went from naming `HistogramWindow` to naming nothing of the
+#: class, `histogram_window.py`'s went from one row reaching it to two, and
+#: `ui/histogram_window.py`'s corrected a line citation. So a landing can move the
+#: numerator by one and leave 556 and 176 exactly where it found them — which is worth a
+#: sentence because the five landings before #597 each moved the denominator, and the
+#: reading they built from that (*a module acquires declarations when somebody builds
+#: enough of it to see what is missing*) predicts this case too: nothing new became
+#: visible here, because everything this landing built had already been named.
+ROW_EXPOSURE = 204
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

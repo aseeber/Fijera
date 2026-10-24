@@ -1616,7 +1616,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `ij1/recorder.py`, which has four `raise` sites in it, so methods that were
     # barriers because they had nothing to call stopped being barriers. See
     # `tools/port_barrier.py`'s ledger for why that number falls when the port grows.
-    assert census["refuses"] == 1118, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1118 -> 1132 with [#598](https://github.com/aseeber/PyFiji/issues/598), over 1996 ->
+    # 2014 methods: eighteen arrived, none left, and **one flipped the other way** —
+    # `HistogramWindow.__init__` became ij1's `super(<an ImagePlus>)` and nothing else when
+    # the two constructors with callers moved into named classmethods, so it lost the edges
+    # that made it reach a refusal and *gained* barrier status by having work removed from
+    # it. Read beside the #597 entry above, which is the same mechanism in the other
+    # direction. Fifteen of the eighteen arrivals read `refuses` and every one of them is a
+    # **complete transcription**: `drawPlot` has no absence in it at all and reaches one
+    # through `image_processor.draw_string`.
+    assert census["refuses"] == 1132, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1629,8 +1638,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 834 at #564, 845 at #569 "
                                       "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
                                       "1051 at #581, 1052 at #579, 1082 at #586, "
-                                      "1086 at #587, 1094 at #588, 1095 at #589 "
-                                      "and 1111 at #596")
+                                      "1086 at #587, 1094 at #588, 1095 at #589, "
+                                      "1111 at #596 and 1118 at #597")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -1994,7 +2003,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # stopped being barriers because they gained a call into a module with absences in
     # it; this column is reachability and not work done, which is the reading
     # `tools/port_barrier.py`'s ledger has carried since #596 and this is its sharpest case.
-    assert census["built"] == 877, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **877 -> 881 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, +4 over
+    # three arrivals and **one flip in from `refuses`** — the opposite direction to the
+    # entry above, and by the opposite means. `HistogramWindow.__init__` became ij1's
+    # `super(<an ImagePlus>)` and nothing else when the two constructors with callers moved
+    # into named classmethods, so it lost the calls that reached a refusal and became a
+    # barrier *by having work taken out of it*. The three arrivals are `live_mode` (a
+    # constant `False`), `get_image_plus` (`return imp`) and `_d2s`. So the pair of entries
+    # now reads: a class arriving can lower this column (#597) and a refactor removing
+    # three lines can raise it, which is as plainly as reachability can state that it is
+    # not a measure of work done.
+    assert census["built"] == 881, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2005,7 +2024,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 795 at #564, 801 at #569, "
                                     "797 again at #572, 824 at #570, 849 at #578, 850 at #580, "
                                     "859 at #581, 857 at #586, 861 at #587 "
-                                    "880 at #588 and 881 at #596")
+                                    "880 at #588, 881 at #596 and 877 at #597")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2273,7 +2292,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # was never a method: it was one row of `src/pyfiji/ij1/font_advances.txt`, and no
     # walk of ij1's class graph can see a data table. Four zeroes, four causes, and the
     # fourth is a property of what the seed was *about*.
-    assert len(by) == 21, ("44 at #378, 48 at #493 (one retired, five declared), "
+    #
+    # **A FIFTH `0 6` with [#598](https://github.com/aseeber/PyFiji/issues/598)**, and this
+    # one is the **ordinary** case arriving last: `ij.gui.HistogramWindow` was seeded on
+    # `<init>`, which is #580's property of a seed — a constructor is reachable from almost
+    # everything, so it sealed nothing it was not already sealing and could unseal nothing
+    # by leaving. Five zeroes, and the fifth repeats the third's cause rather than adding a
+    # sixth, which is what makes `0 6` a property of this asset rather than a run of
+    # coincidences.
+    #
+    # **It is also the first departure in this list paid by TWO tickets.**
+    # `transcribes("ij.gui.HistogramWindow", "<init>")` has been true since
+    # [#569](https://github.com/aseeber/PyFiji/issues/569), which built the constructor one
+    # of the entry's two labels takes — so the tree could see what paid *half* of it for
+    # twenty-nine tickets while the entry correctly stayed. A class-level `<init>` seed
+    # collapses all seven constructors, and that is why: the seed was right about the
+    # mechanism and silent about which door, which is the only shape that could survive a
+    # half-payment.
+    assert len(by) == 20, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2318,7 +2354,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "rather than a user-interface thing, 22 at #587 (one retired by landing, "
                            "ij.gui.Plot, its last label running), and 21 at #589 (one "
                            "retired by MEASUREMENT, its ONE label running), the only "
-                           "entry in this list no diff of src/ explains")
+                           "entry in this list no diff of src/ explains, "
+                           "and 20 at #598 (one retired by landing, its ONE remaining "
+                           "label running), the first paid by TWO tickets through TWO "
+                           "constructors of the same class, twenty-nine apart")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -2423,7 +2462,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # evidence about the port. A reader of this number alone cannot tell them apart,
         # which is the strongest argument in this ledger for why the asset is re-derived
         # and diffed rather than described.
-    assert len(flat) == 7, "sealed still discriminates on 22 of the 29"
+        #
+        # **7 -> 6 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, and it is
+        # `ij.gui.HistogramWindow` leaving a **third** time — this time by retiring, with
+        # `Analyze > Distribution...` running and the entry gone from `SITES` altogether.
+        # So one name has now been taken out of this set by a row starting to run (#569),
+        # put back by an instrument's resolver widening (#578), and taken out by the
+        # mechanism being paid in full. **Three departures and arrivals on one name, two of
+        # which are not evidence about the port at all**, which is the paragraph above at
+        # its sharpest: a reader of this number cannot tell the three apart, and the third
+        # is the only one that means the thing the number looks like it means.
+        #
+        # And this one *is* the rule the #556 entry built — *a member of this set is a
+        # member whose departure this asset cannot feel*. `git diff --numstat` reads
+        # `0 6`: six rows out, nothing else rewritten.
+    assert len(flat) == 6, "sealed still discriminates on 14 of the 20"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six

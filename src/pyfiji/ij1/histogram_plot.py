@@ -282,7 +282,7 @@ class HistogramPlot(ImagePlus):
         self.cal = imp.calibration                            # :95
         # `:96` — `boolean limitToThreshold = …`, assigned and never read.
         # `:97` — `imp.getMask()`, for the side effect on the processor's mask.
-        self.histogram = _long_histogram(stats)               # :98
+        self.histogram = long_histogram(stats)                # :98
         self.plot_lut = _deferred()[2].create_lut(imp)        # :99
         image_type = imp.image_type                           # :100
         fixed_range = image_type in (GRAY8, COLOR_256) or _is_rgb(imp)            # :101
@@ -302,8 +302,17 @@ class HistogramPlot(ImagePlus):
 
         The third parameter is `fixedRange` at the call site and `unused` in the signature,
         which is ij1's own name for it — `HistogramWindow.drawHistogram:252` takes the same
-        argument and *does* read it (`drawText:369`). One method, forked between two
+        argument and *does* read it (`drawText:445`). One method, forked between two
         classes, and the fork is a parameter one of them forgot.
+
+        **`setTitle` at `:114` is the first of the three statements that fork the two
+        bodies**, and it is the one that has no counterpart at all: `HistogramWindow` takes
+        its title from the canvas `NewImage.createRGBImage` is given, which is why
+        `Analyze ▸ Distribution...` can be called `X Distribution` and this is always
+        `Histogram of <short title>`. The other two are `:133`'s `logScale` test, which the
+        window widens with `IJ.shiftKeyDown() && !liveMode()`, and `:144`'s two-argument
+        `drawText`. `ij1/histogram_window.py`'s own docstring is where the rest of the fork —
+        which is **below** this method and is four more sites — is set out.
         """
         self.set_title("Histogram of " + imp.short_title())   # :114
         # `:119-120` are `ip.setColor(Color.black)` and `ip.setLineWidth(1)`, two writes
@@ -727,7 +736,7 @@ def _is_threshold(imp) -> bool:
     return getattr(imp, "min_threshold", None) is not None
 
 
-def _long_histogram(stats):
+def long_histogram(stats):
     """`ImageStatistics.getHistogram()`, `ImageStatistics.java:308-317`.
 
         if (longHistogram!=null) return longHistogram;
@@ -737,6 +746,15 @@ def _long_histogram(stats):
     the two can differ: `StackStatistics` fills `longHistogram` with `nBins` entries and
     `ShortStatistics` fills `histogram` with `nBins` while leaving `histogram16` at 65536.
     A copy, because `drawHistogram:123` writes into it and `:136` writes back.
+
+    **Public, and with two callers in two modules as of
+    [#598](https://github.com/aseeber/PyFiji/issues/598)**: `HistogramWindow.showHistogram:165`
+    makes the same call for the same reason, and ij1 shares `ImageStatistics.getHistogram`
+    between the two classes rather than duplicating it the way it duplicates everything below
+    `drawHistogram`. Named here rather than moved to `ij1/image_statistics.py` because that
+    module already has a `get_histogram(plane, …)` which is `ImageProcessor`'s and not
+    `ImageStatistics`', and two functions of that name one file apart would be the trap this
+    one is written to avoid.
     """
     if stats.long_histogram is not None:
         return np.array(stats.long_histogram, dtype=np.int64)

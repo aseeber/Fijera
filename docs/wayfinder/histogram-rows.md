@@ -372,9 +372,111 @@ four `getPixelValue` overrides, so the scan is depth-independent.
 
 ### What is still owed
 
-`Analyze ▸ Distribution...`, which takes `HistogramWindow`'s `:103` constructor rather than
+~~`Analyze ▸ Distribution...`, which takes `HistogramWindow`'s `:103` constructor rather than
 `:57-71`'s, and therefore wants the window's **own copy** of the drawing
-(`:252-434`, about 250 lines) plus `getImagePlus()`. The five live controls — `List`, `Copy`,
-`Log`, `Live`, `RGB` — are built and not wired, each refusing by its own name. The four
-single-channel RGB histogram modes are the *RGB* button's and nothing else reaches them.
-`cal8`'s calibration arm is `image_statistics`'s and is older than this row.
+(`:252-434`, about 250 lines) plus `getImagePlus()`.~~ — **built at
+[#598](https://github.com/aseeber/PyFiji/issues/598)**; §11 is that landing and the two
+numbers in the struck sentence are both wrong there. The five live controls — `List`, `Copy`,
+`Log`, `Live`, `RGB` — are built and not wired, each refusing by its own name; `List` runs.
+The four single-channel RGB histogram modes are the *RGB* button's and nothing else reaches
+them. `cal8`'s calibration arm is `image_statistics`'s and is older than this row.
+
+## 11. The second copy of the drawing is seven sites apart from the first, not three
+
+[#598](https://github.com/aseeber/PyFiji/issues/598). `Analyze ▸ Distribution...` runs and
+`command-effects.tsv:350`'s `img.px=b274536f` comes back out of this port on both ADR 0014
+specimens, with `img.w=300`, `img.h=246`, `img.bd=24`, `img.title=X Distribution`,
+`img.labels=35b210c7` and `img.prop=2:03bf2225`. `tests/test_distribution.py` §1 is the
+grading.
+
+**The row is one of two on one class, and the two take different constructors.**
+`HistogramPlot.show:371` takes `:57-72`, which draws nothing; `Distribution.java:117` takes
+`:103-107`, which makes its own white canvas and redraws everything. So `ij.gui.HistogramWindow`
+is the only mechanism this project has retired by two tickets twenty-nine apart, each paying
+for a door the other did not need — and it leaves `MECHANISM_NAMES` here, the tenth entry
+retired for being paid in full.
+
+### What every account of this fork said, and what it is
+
+§10's *What is still owed* above, `ij1/histogram_window.py`'s docstring,
+`ij1/distribution.py`'s, `docs/wayfinder/analyze-rows.md` §3a and #598's own ticket body all
+said the second copy *"differs from it in three statements"*. **That is true of one method
+and false of the drawing.** `drawHistogram:252-284` is `HistogramPlot.java:113-146` at a
+constant offset of 138 and three statements apart:
+
+| | `HistogramWindow` | `HistogramPlot` |
+|---|---|---|
+| `:114` | — | `setTitle("Histogram of "+imp.getShortTitle())` |
+| `:271` / `:133` | `logScale \|\| IJ.shiftKeyDown() && !liveMode()` | `logScale` |
+| `:282` / `:144` | `drawText(ip, x, y, fixedRange)` | `drawText(ip, x, y)` |
+
+Below it, two of the four methods it calls are **byte-identical** — `drawLogPlot`
+(`:381-419` against `:245-283`) and `drawAlignedColorBar` (`:286-331` against `:148-193`) —
+and the other two fork again, in four more places:
+
+| Site | `HistogramWindow` | `HistogramPlot` | Moves pixels |
+|---|---|---|---|
+| `drawPlot:346` / `:240-242` | frame drawn **first**, in the inherited black | frame drawn **last**, in `frameColor` `(30,60,120)` | yes |
+| `drawText:445` / `:312` | `showBins = binWidth!=1.0 \|\| !fixedRange` | `showBins = binWidth!=1.0` | yes |
+| `drawText:456-461` / `:323-330` | the multi-modal `*` loop has no `break` | it has one | no |
+| `drawText:474` | `drawValueAndCount(ip, NaN, -1)` | — | yes |
+
+**Three more differences that move pixels, in the two methods nobody had diffed, and this
+row takes all three.** `Distribution.java:108` measures a one-row `FloatProcessor`, so
+`fixedRange` is false on every click and the `showBins` disjunct is live on every click. A
+port that had shared the code and parameterised only the three named statements would have
+drawn this row with a **blue** frame, the six statistics captions eight pixels lower and no
+*Value:*/*Count:* row, and `b274536f` would not have come out of it.
+`tests/test_distribution.py` §2 measures all of that by drawing the same `ImageStatistics`
+through both copies and comparing the canvases — which is the only form a claim about two
+copies of a drawing can take.
+
+The frame is the one a reader is least likely to predict, because **neither method mentions a
+colour**. The window's is black only because `drawHistogram:257` set the pen black and
+`drawPlot` never changes it; the plot's is blue because `HistogramPlot.drawPlot:240` sets
+`frameColor` for one statement and puts it back.
+
+### The ruling: transcribed twice, as ij1 has it
+
+Two copies of the drawing in `ij1/`, not one behind flags.
+
+- **Against**: ~250 lines of near-duplicate, and ij1's own duplication is a defect rather
+  than a design.
+- **For**, and it is what decided it: the fork is **seven sites across five methods**, not
+  three in one, and a shared body would need four parameters threaded through three methods
+  — of which ij1 itself passes exactly one (`fixedRange`). Every line citation in a shared
+  body would have to name two line numbers or neither, and both copies would stop being
+  readable against their own source. The repo's standing arrangement is a transcription that
+  reads against ij1 line for line; a shared body is a different artifact with a worse
+  property, and the two bodies have **already drifted** in ij1 — `drawValueAndCount` is a
+  live readout one class has and the other does not, and it was added to one of them.
+- ij1 duplicates `d2s` and `getWidth` between the two classes as well, and those are
+  transcribed twice here for the same reason.
+
+**What would overturn it**: a measurement showing the two bodies agree everywhere that
+matters — i.e. the four callee differences above coming back empty on a re-diff of a later
+ij1. `tests/test_distribution.py::test_draw_histogram_itself_really_is_three_statements_from_the_plots`
+and `::test_the_two_methods_the_fork_left_alone_are_byte_identical` are where that would be
+read: both diff the pinned source directly, so a version bump that merged the copies turns
+them red rather than leaving the ruling standing on a stale reading.
+
+### Two things the landing found that no sweep could have
+
+**`gd.was_canceled()` had parentheses on it since #301.** `GenericDialog.was_canceled` is a
+property, and `distribution.py:72` called it — a `TypeError` that nothing could reach,
+because the refusal thirty statements below it was the only thing any test drove. *A row that
+refuses past a defect is a row whose statements above the refusal are unchecked*, and this is
+the sharpest instance this project has: the module's own docstring said *"everything above
+`:117` is transcribed and runs"*, and the second statement after the dialog raised.
+
+**The four statics at `Distribution.java:19-22` were write-only.** `:75`, `:76`, `:79`, `:86`
+and `:104` all assign the **fields**, and the port assigned locals — so the dialog opened on
+*Area* however many times it had been used, and `nBins` never remembered what Scott's rule
+chose. `distribution.reset()` is new with the fix, for `histogram.reset`'s reason.
+
+### Four citations in `NOT_TRANSCRIBED` were 130 lines wrong
+
+`actionPerformed` is at `:566-582`, not `:436-466` — which is the middle of `drawText`. Every
+one of the four button sentences and both docstrings that named it carried a line number
+inside the wrong method, from the day the file was written. Corrected here, and the
+replacements are each read off the pinned source rather than off each other.

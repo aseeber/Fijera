@@ -1957,23 +1957,35 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # edit, one string, three names out and the fourth untouched.
         # `"ij.gui." + "Image" + "Window"` stood here and left with #580 — see the block
         # above, which is where all four of that departure are recorded together.
-        "Distri" + "bution",
-        # **#569's three**, all from `ij.plugin.Distribution`'s rewritten ruling and all
-        # three names the tree transcribes as of the same commit. They are three different
-        # shapes of what the ruling owes:
+        # ~~`"Distri" + "bution"`~~ and ~~#569's three~~ **all four left together with
+        # [#598](https://github.com/aseeber/PyFiji/issues/598)**, and it is this set's
+        # largest single departure after #502's five — with the opposite cause. #502's five
+        # went because six sentences turned out to be filed under a gate no cell measures;
+        # these four go because the one sentence that carried all four was **deleted**, the
+        # row runs and `ij.plugin.Distribution` has no `MENU_GAPS` entry at all.
         #
-        #   * `Histo` + `gram` is a **row label and a class name at once** — the sentence
-        #     says `Analyze > Histogram` takes a different constructor, and the bare word
-        #     is `ij.plugin.Histogram`. A set keyed on the class cannot tell which was
-        #     meant, which is #171's hole exactly.
-        #   * `ij.gui.` + `Histogram` + `Window` is the **mechanism's own name**, now a
-        #     class PyFiji has — so the entry says *the row waits on part of a class that
-        #     exists*, which is the state this derivation was built to surface and the
-        #     first time it has.
-        #   * `HistogramPlot` + `.show` is `IJ.getDirectory`'s shape, the class/arm gap:
-        #     the sentence names the method to say which door the row does **not** take.
-        "Histo" + "gram", "ij.gui." + "Histogram" + "Window",
-        "Histogram" + "Plot" + ".show",
+        # Their arrival notes are kept below because each named a different shape and three
+        # of the four are now answered rather than merely gone:
+        #
+        #   * `Distri` + `bution` was the fourth shape — the refusing class's own name as
+        #     the subject of *"everything Distribution computes below :107"* — and it
+        #     **stayed** through #569's rewrite, which took the other three out of the same
+        #     string. One edit, one string, three names out and the fourth untouched; and
+        #     this edit takes the fourth, which is what a paid row does that a re-aimed one
+        #     cannot.
+        #   * `Histo` + `gram` was a **row label and a class name at once** — the sentence
+        #     said `Analyze > Histogram` takes a different constructor, and the bare word is
+        #     `ij.plugin.Histogram`. A set keyed on the class could not tell which was
+        #     meant, which is #171's hole exactly, and the hole closes here by the sentence
+        #     going rather than by the ambiguity being resolved.
+        #   * `ij.gui.` + `Histogram` + `Window` was the **mechanism's own name**, a class
+        #     PyFiji partly had — *the row waits on part of a class that exists*, the state
+        #     this derivation was built to surface. It surfaced it for twenty-nine tickets
+        #     and the part was then built, which is the entry doing its whole job.
+        #   * `Histogram` + `Plot` + `.show` was `IJ.getDirectory`'s shape, the class/arm
+        #     gap: the sentence named the method to say which door the row does **not**
+        #     take. That reading survives in `ij1/histogram_window.py`'s docstring, where it
+        #     is prose and owes nothing — this set reads refusal sentences and not prose.
         # #329's two -- see the docstring. Neither comes from a sentence that ticket wrote
         # about a thing it is short of: one is another module's ruling joining because the
         # class became transcribed, and one is lifted out of ij1's window title rather than

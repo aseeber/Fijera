@@ -346,6 +346,25 @@ def test_the_options_accumulate_without_a_window_and_only_the_sink_needs_one(app
 #:   twenty-nine classes, and they are the five rows here.
 #: * `recordPath` — `SaveDialog.getFileName` putting the chosen path into the options
 #:   (`SaveDialog.java:253-254`, named absent in `ij1/save_dialog.py` since #43).
+#:
+#: **A FOURTH CAUSE ARRIVED WITH [#598](https://github.com/aseeber/PyFiji/issues/598), and
+#: it is the first that is about the harness rather than about the `Recorder`.**
+#: `Analyze ▸ Distribution...` started running on that commit and records
+#: `run("Distribution...");` where ij1 recorded
+#: `run("Distribution...", "parameter=X automatic or=10 and=0-0");` — and the whole of the
+#: difference is that `command_survey.precondition` does not seed a `Results` table.
+#: `command_effects.js:2234-2237` seeds two rows (`rt=2` in both of the reference's
+#: preconditions) and `Distribution.run(String):29` returns at `rt.size()==0` with an
+#: `IJ.error`, so this port's row never opens the dialog that writes those four keys. The
+#: recorder is right and the row is right; the specimen is short one term.
+#:
+#: **It is the one term `precondition` has always been short**, and the reason it gives is
+#: now false: *"`rt=2` needs a `ResultsTable` and PyFiji has none"* was written before
+#: [#327](https://github.com/aseeber/PyFiji/issues/327) built the class and
+#: [#493](https://github.com/aseeber/PyFiji/issues/493) built its window. Closing it is a
+#: harness change with a reach no row-level ticket should take on its own — every sweep
+#: that calls `precondition` would be measuring a different specimen — so #598 names it
+#: here and leaves it, and this entry is what a reader greps for when they decide to.
 DIFFERS = {
     # setSmartRecording
     "Properties...": "ImageProperties.java:171,183,185 — gd.setSmartRecording(interval==0)",
@@ -363,6 +382,10 @@ DIFFERS = {
     "Image Calculator...": "ImageCalculator writes imageCalculator(...) and clears the name",
     # recordPath
     "Save XY Coordinates...": "SaveDialog.java:253-254 — Recorder.recordPath(key, path)",
+    # the precondition's one missing term
+    "Distribution...": ("command_survey.precondition seeds no Results table, so "
+                        "Distribution.run:29 returns at rt.size()==0 and the dialog "
+                        "that records parameter/automatic/or/and never opens"),
 }
 
 #: The labels that raise before they can record, each for a reason that has nothing to do
@@ -374,7 +397,7 @@ RAISES = (
 
 #: Measured, not chosen: `test_this_ports_recorder_reproduces_ij1s_own_recorded_text` derives
 #: the three sets and asserts this partition of the built labels.
-AGREEING, BUILT = 55, 75
+AGREEING, BUILT = 55, 76
 
 
 def _work_dir(root, label):
@@ -552,12 +575,20 @@ def test_this_ports_recorder_reproduces_ij1s_own_recorded_text(swept):
     pass. Nothing here launches anything: the measurement is committed and the comparison is
     arithmetic, which is what made the grading this ticket asked for affordable.
 
-    **55 of the 75 agree exactly**, including every shape `saveCommand` can write that this
+    **55 of the 76 agree exactly**, including every shape `saveCommand` can write that this
     port can reach — `run("Label")`, `run("Label", "options")`, `run("Label", " ")`,
     `newImage(...)` out of `appendNewImage`, the commented `//run("Brightness/Contrast...")`
     and the `setOption("BlackBackground", true)` line `save_command` writes for itself. The
-    other twenty are named in `DIFFERS` and `RAISES` with the ij1 statement each is waiting
-    for, and the partition is asserted so a row cannot leave one set without entering another.
+    other twenty-one are named in `DIFFERS` and `RAISES` with the ij1 statement each is
+    waiting for, and the partition is asserted so a row cannot leave one set without
+    entering another.
+
+    **75 -> 76 with [#598](https://github.com/aseeber/PyFiji/issues/598)**, which made
+    `Analyze ▸ Distribution...` run — and the arrival went straight to `DIFFERS` under a
+    **fourth** cause that has nothing to do with the recorder: the sweep's precondition
+    seeds no `Results` table, so the row returns at its empty-table guard. `AGREEING` is
+    flat at 55, which is the partition doing its job: a row joining the population is
+    visible as a row joining one of the three sets and not as a number moving by itself.
     """
     agree, differ, raised, _second = swept
     assert len(agree) + len(differ) + len(raised) == BUILT

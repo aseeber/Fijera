@@ -71,12 +71,6 @@ an overlay's label properties	method	422	0	422
 an overlay's label properties	guarded	421	1	422
 an overlay's label properties	partial	398	24	422
 an overlay's label properties	sealed	371	51	422
-ij.gui.HistogramWindow	name	3	419	422
-ij.gui.HistogramWindow	class	422	0	422
-ij.gui.HistogramWindow	method	2	420	422
-ij.gui.HistogramWindow	guarded	2	420	422
-ij.gui.HistogramWindow	partial	2	420	422
-ij.gui.HistogramWindow	sealed	2	420	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422

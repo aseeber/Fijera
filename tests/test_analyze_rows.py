@@ -103,8 +103,18 @@ def test_all_four_rows_are_registered_and_every_one_of_them_refuses():
             assert label not in MECHANISM_GAPS
             assert executer.is_built(COMMANDS[label][0], label) is True
         else:
-            assert COMMANDS[label][0] is NeedsMechanism, label
-            assert label in MECHANISM_GAPS, label
+            # **And `Distribution...` runs as of
+            # [#598](https://github.com/aseeber/PyFiji/issues/598)**, which built
+            # `ij.gui.HistogramWindow`'s second constructor and the copy of the drawing
+            # behind it. **So the `else` arm is empty of refusals and this test's name is
+            # false of every one of its four labels** — four tickets over 297 took them one
+            # at a time, and the name is kept for the fourth time for the reason the first
+            # arm gives. `tests/test_distribution.py` is where this one's cell is asserted,
+            # as `tests/test_particle_analyzer.py` is for `Analyze Particles...`.
+            assert COMMANDS[label][0] is distribution.Distribution, label
+            assert label not in MECHANISM_GAPS, label
+            assert executer.is_built(COMMANDS[label][0], label) is True
+            assert NeedsMechanism is not COMMANDS[label][0]
 
 
 def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
@@ -147,11 +157,17 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # row that runs. So the property this test was written for is retired rather than
     # falsified: four rows, and the only two sentences left are not comparable to each other
     # because one is a queue entry and one is a module's own.
-    named = {"Distribution...": MECHANISM_GAPS["Distribution..."]}
-    named["Calibrate..."] = calibrator.GLOBAL_CALIBRATION_ABSENT
+    # **And [#598](https://github.com/aseeber/PyFiji/issues/598) took the first out**, which
+    # empties the table: `Distribution...` runs, `MECHANISM_GAPS` holds none of #301's four,
+    # and the only sentence left anywhere in the ticket is `Calibrate...`' module-level one
+    # and `ParticleAnalyzer`'s ten — neither of them a queue entry. So *four rows, four
+    # different stopping points* is now **four rows and no stopping point that is a queue
+    # entry**, which is the end state a submenu ticket is supposed to reach and the first
+    # time one in this file has.
+    named = {"Calibrate...": calibrator.GLOBAL_CALIBRATION_ABSENT}
     assert "ImagePlus.setGlobalCalibration" in named["Calibrate..."]
-    assert "ij.gui.HistogramWindow" in named["Distribution..."]
-    assert len(set(named.values())) == 2
+    assert "Distribution..." not in MECHANISM_GAPS
+    assert len(set(named.values())) == 1
     assert "Set Scale..." not in MECHANISM_GAPS
     assert "Calibrate..." not in MECHANISM_GAPS
     assert "Analyze Particles..." not in MECHANISM_GAPS
@@ -190,8 +206,13 @@ def test_a_refusal_sentence_never_quotes_another_refusals_name():
     # is the property the rule is for, over all ten at once — `mechanism_named` must find
     # nothing in any of them, so no arm inside a running row can be mistaken for a queue
     # entry by the survey's first-match-wins pattern.
-    others = {"Calibrate...": ("addCheckboxGroup", "HistogramWindow"),
-              "Distribution...": ("addCheckboxGroup", "setGlobalCalibration")}
+    # `Distribution...` left this loop with
+    # [#598](https://github.com/aseeber/PyFiji/issues/598), and it left the way `Set
+    # Scale...` did: it has no refusal sentence to be answerable for. `HistogramWindow` also
+    # stops being a forbidden term on the one that remains, for the reason `addPanel` and
+    # `addTextAreas` each did — a retired name cannot be quoted from a vocabulary it is no
+    # longer in, and `ij.gui.HistogramWindow` left `MECHANISM_NAMES` on the same commit.
+    others = {"Calibrate...": ("addCheckboxGroup",)}
     for label, forbidden in others.items():
         # `Calibrate...` stopped being a gap entry at #562, so its sentence is not
         # answerable to the disjointness rule at all -- `live_refusals` never sees it. It is
@@ -200,6 +221,7 @@ def test_a_refusal_sentence_never_quotes_another_refusals_name():
             label) or MECHANISM_GAPS[label]
         for name in forbidden:
             assert name not in sentence, (label, name)
+        assert cs.mechanism_named(sentence) is None, label
     for arm, sentence in particle_analyzer.NOT_TRANSCRIBED.items():
         assert cs.mechanism_named(sentence) is None, arm
 
