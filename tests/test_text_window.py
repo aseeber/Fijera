@@ -1625,7 +1625,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # direction. Fifteen of the eighteen arrivals read `refuses` and every one of them is a
     # **complete transcription**: `drawPlot` has no absence in it at all and reaches one
     # through `image_processor.draw_string`.
-    assert census["refuses"] == 1132, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1132 -> 1133 with [#599](https://github.com/aseeber/PyFiji/issues/599), over 2014 ->
+    # 2015 methods: **one arrived, none left and none flipped**, the quietest movement this
+    # ledger has. The arrival is `ImageCanvas.hide_zoom_indicator`. What the number hides is
+    # the method that did *not* move: `ScreenGrabber.capture_screen` went from a whole-body
+    # refusal to a complete transcription of all eight of ij1's statements and still reads
+    # `refuses`, because it calls a **seam** that refuses when `ui/` installed nothing. Read
+    # beside the two entries above, that is a third way this column resists being read as
+    # work done -- #597's fell because a class arrived, #598's rose because work was taken
+    # out of a method, and here it barely moved across a landing that made three rows run.
+    assert census["refuses"] == 1133, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2309,7 +2318,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # collapses all seven constructors, and that is why: the seed was right about the
     # mechanism and silent about which door, which is the only shape that could survive a
     # half-payment.
-    assert len(by) == 20, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # 19 at #599 (one retired by landing, its THREE labels running), the first in this list
+    # to free three at once and the first whose entry is not an ij1 type at all --
+    # `java.awt.Robot` is a JDK subsystem, so its seed had to be the two ij1 methods whose
+    # bodies *are* it, and those two left with it. It is also the mirror of #580's entry
+    # above on seeds: that one was the only entry seeded on a constructor, this one is the
+    # only entry deliberately seeded on **two** methods rather than collapsed, because
+    # `ScreenGrabber.run` forks two ways and one seed would have left a row unreached.
+    assert len(by) == 19, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2476,7 +2492,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # And this one *is* the rule the #556 entry built — *a member of this set is a
         # member whose departure this asset cannot feel*. `git diff --numstat` reads
         # `0 6`: six rows out, nothing else rewritten.
-    assert len(flat) == 6, "sealed still discriminates on 14 of the 20"
+        #
+        # **6 -> 5 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, and it is
+        # `java.awt.Robot` leaving by being paid in full -- the same cause as the entry
+        # above and the second consecutive departure of that kind, which this set has not
+        # had before. Its six readings were `name 3`, `class 422` and 3 on the other four,
+        # so it was flat on every reading but `class` and was the flattest member here.
+        #
+        # **The reason it was flat is not the reason the entries above were**, and that is
+        # the finding this departure leaves. `ij.plugin.ScreenGrabber` is a **leaf**:
+        # nothing in ij1 calls it, so every reading that asks *which rows reach these two
+        # methods* answers *this class's own three* and there is nothing downstream to
+        # disagree about. A member can therefore be flat because the boundary is correct
+        # (#598's) or because the site has no graph around it (this one), and this number
+        # cannot tell those apart either -- which is the paragraph above's argument
+        # arriving one level down, about flatness rather than about membership.
+    assert len(flat) == 5, "sealed still discriminates on 14 of the 19"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six

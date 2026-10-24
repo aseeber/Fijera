@@ -5229,7 +5229,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # mirror of the pair above. All three are
                                   # `ij.plugin.ScreenGrabber` at three arguments, so the
                                   # class is the unit here where the submenu was there.
-                                  - len(screen_grabber.MENU_GAPS)
+                                  #
+                                  # **It spells `MENU_ROWS` as of
+                                  # [#599](https://github.com/aseeber/PyFiji/issues/599)**,
+                                  # which built the `QScreen.grabWindow` seam and moved all
+                                  # three to `runs`. The term stays a subtraction of the same
+                                  # size and the three rows are added back under `runs`
+                                  # below, which is `image_properties.MENU_ROWS` two terms up
+                                  # arriving a second time — and the first time it has
+                                  # arrived on a *whole module at once*. `screen_grabber
+                                  # .MENU_GAPS` is empty rather than deleted
+                                  # (`clipboard.MENU_GAPS`' rule), so a term written against
+                                  # it would subtract nothing and read as a row that left the
+                                  # menu.
+                                  - len(screen_grabber.MENU_ROWS)
                                   # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s
                                   # two, and they are two modules of one row each** — #319's
                                   # shape, one submenu over. `Process ▸ FFT ▸ FD Math...` is
@@ -8003,6 +8016,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # exist on its own terms. A deletion is the harder of the two
                                # to follow and this expression is where it shows.
                                + len(z_axis_profiler.MENU_ROWS)
+                               # **`+ len(screen_grabber.MENU_ROWS)` as of
+                               # [#599](https://github.com/aseeber/PyFiji/issues/599)**,
+                               # three rows at once — `Capture Screen`,
+                               # `Capture Delayed...` and `Capture Image` — and it is the
+                               # **third** term on this list whose rows are read out of the
+                               # same dict on both sides of the expression, after
+                               # `histogram`'s and `z_axis_profiler`'s above.
+                               #
+                               # It is the third of three and the only one that is a *whole
+                               # module*, which is the easiest of the three to follow: the
+                               # subtraction four screens up was already written against
+                               # this module, and #599 re-pointed it from `MENU_GAPS` to
+                               # `MENU_ROWS` without changing its size. `MENU_GAPS` is kept
+                               # and empty rather than deleted (`clipboard.MENU_GAPS`' rule),
+                               # so the rename is the rename `histogram` had and not the
+                               # deletion `z_axis_profiler` had — and the dict that stayed
+                               # behind is what makes a reader following either site land on
+                               # a name that still exists.
+                               + len(screen_grabber.MENU_ROWS)
                                # **[#564](https://github.com/aseeber/PyFiji/issues/564) adds
                                # no term here and that is the finding this expression's
                                # grouped terms exist to produce.** `Analyze Particles...`
@@ -8574,7 +8606,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: the submenu — `Plugins @ Macros` has rows at more than one tier, and emptying one of them
 #: leaves the others. So a submenu going entirely green moves this count by however many
 #: tiers it had, which can be zero, and the count below is the one that says a *row* left.
-BACKLOG_GROUPS = 27
+#:
+#: **27 -> 26 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, and it is the
+#: positive control the entry above has been owed since #597. That entry predicted a fall
+#: that did not come and explained why: a key is (submenu, tier), and a submenu going green
+#: moves this count by however many tiers it had. Here `ij.plugin.ScreenGrabber`'s three
+#: rows are the whole of `Plugins > Utilities @ specimen-dependent` and the key dies —
+#: while `Plugins > Utilities @ invariant` survives, in the same submenu, with other
+#: classes' rows under it.
+#:
+#: So one landing shows both halves of the rule at once: a submenu with two tiers lost one
+#: of them. That is what #597's flat reading and #598's flat reading were each half of, and
+#: neither could show on its own.
+BACKLOG_GROUPS = 26
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9943,7 +9987,23 @@ BACKLOG_GROUPS = 27
 #: key survives on rows of other submenus under the same tier rather than on anything of
 #: this one's. A group key is (submenu, tier) and a *menu* emptying is invisible to it,
 #: which is the same insensitivity #596 recorded from the other side.
-BACKLOG_ROWS = 75
+#:
+#: **75 -> 72 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, and it is the
+#: first landing in nine to take more than one row out: `Capture Screen`,
+#: `Capture Delayed...` and `Capture Image`, all of `ij.plugin.ScreenGrabber`, which stopped
+#: at one mechanism and left together. `BACKLOG_GROUPS` **does** fall with it this time —
+#: 27 -> 26 — because the three were the whole of
+#: `Plugins > Utilities @ specimen-dependent` and nothing else keys there.
+#:
+#: Read beside the two entries above, the three landings make the group key's sensitivity
+#: legible for the first time. #596 took a row out of a group another class still held and
+#: the key survived; #598 emptied a whole *menu* and the key survived, because a key is
+#: (submenu, tier) and a menu spans tiers; this empties one (submenu, tier) exactly and the
+#: key dies. So the key does not track rows, menus or classes — it tracks the pair, and the
+#: only landing that moves it is one whose rows are the last of their submenu **at their
+#: own tier**. `Plugins > Utilities @ invariant` is still here with other rows under it,
+#: which is the control sitting in the same submenu.
+BACKLOG_ROWS = 72
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11406,8 +11466,23 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: never fires. A class in neither set never had a class key, and a one-row class only kills
 #: a class key when it has one. Two consecutive landings on one-row `PlugInFrame` classes
 #: have now produced this shape, which is what makes it the rule rather than #593's accident.
-TICKETS = 22
-TICKETS_BY_CLASS = 10
+#:
+#: **22 -> 21 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, off the **class**
+#: half (10 -> 9) with the submenu half flat at 12 — which is the exact inverse of the two
+#: landings above, and the first time in four that this count has moved on the other side.
+#: `ij.plugin.ScreenGrabber` backs three rows and its cell is `specimen-dependent`, so the
+#: `measuring` clause fires and the class had a key of its own; all three of its rows left on
+#: one commit, so the key went with them. The submenu half is flat because
+#: `Plugins > Utilities @ invariant` still has rows, which is the same submenu the
+#: `BACKLOG_GROUPS` entry above watches a *different* tier die in.
+#:
+#: Read together, the two halves say what the chosen rule is for: a multi-row class that
+#: measures is one ticket, it falls when the last of its rows lands, and the submenu it
+#: happens to sit in is nobody's ticket. The two one-row `PlugInFrame` landings above moved
+#: the submenu half with the class half flat for the mirror-image reason — a class with no
+#: class key cannot lose one.
+TICKETS = 21
+TICKETS_BY_CLASS = 9
 TICKETS_BY_SUBMENU = 12
 
 
@@ -12256,7 +12331,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # moves at all. It moves for the dullest available reason -- `Plugins > Macros` had one
     # backlog row and that row ran -- so the clause is a no-op again: both rules lose the
     # same single key and the rule #142 chose beats this rival by the margin it already had.
-    assert len(span_only) == 21
+    #
+    # **21 -> 20 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, the FIFTEENTH
+    # reading, one key for **three** rows — and the clause buys nothing a fifteenth time, by
+    # a route this ledger has not had. `ij.plugin.ScreenGrabber` is not in `spanning` (three
+    # rows, one submenu), so `span_only` keys all three by
+    # `Plugins > Utilities @ specimen-dependent`; the chosen rule keys them by class,
+    # because `measuring` fires on a specimen-dependent cell. Two different keys, and they
+    # die together because the class is the whole of that group.
+    #
+    # So this is the first no-op in fifteen on a **multi-row** class, which matters because
+    # every entry above explains the no-ops by the backlog losing one-row classes — the case
+    # where every keying scheme collapses onto the same partition. Three rows did not
+    # separate the schemes either, and the reason is sharper than the count: what separates
+    # them is a class **sharing** a group, not a class having rows. `SimpleCommands` shares
+    # seven; this one shares none.
+    assert len(span_only) == 20
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -13119,7 +13209,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # by six and holds its group count. **The largest single-landing divergence this
     # comparison has recorded**, and it is the first that is not about a one-row class — it
     # is about the one class that is the opposite of a one-row class.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (27, 26)
+    #
+    # **(27, 26) -> (26, 26) with [#599](https://github.com/aseeber/PyFiji/issues/599)**, and
+    # it is the first landing in this comment where the rival's *line* count falls while its
+    # residual pairs do not move at all. `ij.plugin.ScreenGrabber`'s three rows are the whole
+    # of `Plugins > Utilities @ specimen-dependent`, so the plain `(submenu, tier)` rule
+    # loses that line — and the three rows were never in a pair with anything, because no
+    # other class keys there. The chosen rule pays one too, off its class half.
+    #
+    # So this is the case the six divergences above do not cover: a multi-row class whose
+    # rows are the *whole* of one group. Both schemes fall by one, for different reasons —
+    # the rival because the group emptied, the chosen rule because the class finished — and
+    # the agreement is a coincidence of this class sitting alone at its tier rather than
+    # evidence the two schemes agree about anything. The entry four up says the gap needs a
+    # class with more than one row; this one adds that it also needs the class to **share** a
+    # group, which `SimpleCommands` did and this does not.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (26, 26)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -13508,7 +13613,23 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # Every agreement above this line was arithmetic; this one is identity, which is the
     # degenerate case the pair census was built to be able to tell from the others and the
     # first time it has had one.
-                 else (r["submenu"], r["tier"])) == (24, 3)
+    #
+    # **(24, 3) -> (23, 3) with [#599](https://github.com/aseeber/PyFiji/issues/599)**, one
+    # key and **no pair**, and the rival agrees with the chosen rule again — by the entry
+    # above's identity route, on a class with **three** backlog rows rather than one.
+    # `ij.plugin.ScreenGrabber` is not in `spanning` (three rows, one submenu), so this
+    # rival keys all three by `Plugins > Utilities @ specimen-dependent`, and they were the
+    # whole of that key. The chosen rule keys them by class and loses `(class,
+    # ScreenGrabber)`, so this is #570's arithmetic route and not #597's identity after all
+    # — two keys, one count each, both dying.
+    #
+    # The pair count does not move because the key was **unshared**: no other backlog class
+    # sits at that submenu and tier, so it was in no pair to lose. That is the control the
+    # #596 entry four up asked for from the other side — there a hub's key emptying cost
+    # this rival one pair and the first rival six, and here a non-hub's key emptying costs
+    # neither anything. A pair census measures sharing, and three rows of one class alone
+    # in a group share nothing.
+                 else (r["submenu"], r["tier"])) == (23, 3)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

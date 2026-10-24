@@ -1494,7 +1494,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # measures how much of the tree has to know this class exists, and building it made that
     # larger rather than smaller. The paragraph above calls the pair a reading of the tree;
     # this is the reading that shows what the tree it reads is.
-    assert (recorder_hits, total) == (77, 298)
+    # **77/298 -> 78/299 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, and
+    # both halves move for a reason that has nothing to do with recording: the landing added
+    # `src/pyfiji/ui/screen_grabber.py`, and the hit is `ui/main_window.py` gaining an
+    # install line beside the clipboard's. The entry above says this pair measures how much
+    # of the tree has to know this class exists; this says the denominator moves whenever
+    # *any* module arrives, so the ratio is the reading and neither number is one on its own.
+    assert (recorder_hits, total) == (78, 299)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -2044,7 +2050,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # note about how a reference was measured, and this one in a plain refusal inside a
     # module whose row **runs**. The entry above's warning still has not come due, and the
     # reason it has not is that nothing since #578 has built any part of `ij.macro`.
-    assert (before, before_interp) == (64, 50)
+    # **(64, 50) -> (65, 50) with [#599](https://github.com/aseeber/PyFiji/issues/599)**,
+    # the *recorder* half alone for the first time since #580, and the gap widens from 14
+    # back to 15. The module is `src/pyfiji/ui/screen_grabber.py` and the cause is a fourth
+    # one: it spells neither word about itself at all. The hit is the **denominator moving**
+    # -- a new module arrived, `ui/main_window.py` gained an install line beside the
+    # clipboard's, and this half counts modules rather than mentions.
+    #
+    # Four consecutive readings and four different relationships between the word and the
+    # work, which is as strong a statement as this pin can make about what it is not: it
+    # has never counted a use, it has counted a correction, a measurement note, a plain
+    # refusal and now a module arriving. The entry above's warning still has not come due,
+    # and the reason is unchanged -- nothing since #578 has built any part of `ij.macro`.
+    assert (before, before_interp) == (65, 50)
     assert recorder_hits > interpreter_hits
 
 

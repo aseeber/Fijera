@@ -29,6 +29,7 @@ from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui import open_dialog as open_dialog_ui
 from pyfiji.ui import save_dialog as save_dialog_ui
+from pyfiji.ui import screen_grabber as screen_grabber_ui
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
@@ -297,6 +298,13 @@ class MainWindow(QWidget):
         # both against a `QClipboard` that belongs to the GUI one. #304; the eagerness this
         # preserves is #211's ruling.
         clipboard_ui.install()
+        # The **eighth** backwards seam and the second that opens no window: the screen
+        # itself, which `ij1/screen_grabber.new_robot` names and cannot reach for
+        # `clipboard`'s reason. `Plugins ▸ Utilities`' three capture rows are its only
+        # callers, all three from a command's own thread and all three against a `QScreen`
+        # that belongs to the GUI one. #599; the rectangle each row hands it is graded by
+        # `docs/wayfinder/sampled-cells.tsv:18`'s rule rather than by its pixels.
+        screen_grabber_ui.install()
         # The second backwards seam, and the first one a *command* needs to open a
         # window with: `ImagePlus.show`. Emit-and-wait like the dialog's, because
         # ij1's `show()` is synchronous and leaves the new image current on the next
@@ -319,6 +327,10 @@ class MainWindow(QWidget):
         # need the work area before they have a window to ask for it; every earlier reader
         # had one. `ij1/gui.max_window_bounds` says why the seam takes no component.
         gui.max_window_bounds_listener = self._max_window_bounds
+        # `GUI.getScreenBounds(IJ.getInstance())` — the same rectangle *without* the taskbar
+        # deducted, which `ScreenGrabber.java:49` hands its Robot. The 48 px between the two
+        # are in `Capture Screen`'s picture (#599).
+        gui.screen_bounds_listener = self._screen_bounds
         # The seventh seam, and the first that opens a window which is **not** an image:
         # `ij.plugin.CommandFinder`'s `frame = new JFrame("Command Finder")`
         # (`CommandFinder.java:476-481`), which `Plugins ▸ Utilities ▸ Find Commands...`
@@ -1623,6 +1635,27 @@ class MainWindow(QWidget):
         """
         scr = self.screen() or QApplication.primaryScreen()
         g = scr.availableGeometry()
+        return g.x(), g.y(), g.width(), g.height()
+
+    def _screen_bounds(self):
+        """`gui.screen_bounds_listener`'s far end — this window's screen, taskbar and all.
+
+        `QScreen.geometry()` where `_max_window_bounds` above takes `availableGeometry()`,
+        which is ij1's one method under its two names: `getScreenBounds(Component)` is
+        `getScreenBounds(component, false)` and `getMaxWindowBounds(Component)` is the same
+        body with the flag true (`GUI.java:94-96`, `:106-108`). On ADR 0001's desktop the
+        two answer `0,0 2560x1440` and `0,0 2560x1392`.
+
+        Read live and off `screen()` for `_max_window_bounds`' reasons, both of which apply
+        here unchanged — a command's thread is already what asks, and the value moves only
+        when the window is dragged to another monitor, which is
+        `GUI.getScreenBounds`'s own per-component answer arriving by a different route.
+
+        [#599](https://github.com/aseeber/PyFiji/issues/599), for
+        `Plugins ▸ Utilities ▸ Capture Screen` and `Capture Delayed...`.
+        """
+        scr = self.screen() or QApplication.primaryScreen()
+        g = scr.geometry()
         return g.x(), g.y(), g.width(), g.height()
 
     def show_startup_status(self):

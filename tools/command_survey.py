@@ -2183,7 +2183,38 @@ MECHANISM_NAMES = (
     # the two ij1 methods whose bodies *are* the subsystem, `captureScreen` and `captureImage`.
     # `java.awt` has no node in the pinned tree, which #290 measured as the failure mode of
     # naming a mechanism a class-graph walk cannot find.
-    ("java.awt.Robot", r"java\.awt\.Robot"),
+    #
+    # ~~`("java.awt.Robot", r"java\.awt\.Robot")`~~ IS RETIRED BY
+    # [#599](https://github.com/aseeber/PyFiji/issues/599), which built all three rows at
+    # once -- `ui/screen_grabber` is the `QScreen.grabWindow` seam and `ij1/gui.screen_bounds`
+    # is the rectangle two of the three hand it.
+    #
+    # **It is the only entry this table ever held whose absence was a capability of this
+    # desktop rather than a line somebody could add**, which `tests/test_screen_grabber_rows.py`
+    # had been saying since #589 left it alone as the last of its kind. That reading was true
+    # of the *vocabulary* and false about the work: what was missing was a screen read inside
+    # `src/pyfiji`, and Qt had one the whole time. So the thing that distinguished this entry
+    # was not that it was harder, it was that nobody had written the seam -- which is the
+    # weakest form a mechanism can take and the hardest to see from in front of it.
+    #
+    # **Three labels, one ticket, and the payout is the entry's own group size**, which is the
+    # little table `tests/test_screen_grabber_rows.py` keeps: three-of-three, and the first
+    # three-of-three it has had. The reason is the one the comment above gave for naming the
+    # Robot rather than `GUI.getScreenBounds` -- order decides where a row stops, and once the
+    # Robot is there the rectangle below it is reachable on both arms, so no row re-filed.
+    #
+    # The two sentences the comment above got wrong, kept because the corrections are the
+    # finding:
+    #
+    #   * *"Named for the Robot and not for `GUI.getScreenBounds`"* was right about where the
+    #     rows stopped and wrong about what paying them cost. `getScreenBounds` is below `:48`
+    #     and was still work -- a second seam, in a second module -- so a name that is correct
+    #     about the wall can be silent about half the bill.
+    #   * *"paying `ImageCanvas.hideZoomIndicator` turns no row green"* was right, and the
+    #     converse is what #599 found: turning the row green made paying it compulsory,
+    #     because `:81` is a restore and a row that took `:75` without it would strand a
+    #     canvas hiding its indicator. `image_canvas.hide_zoom_indicator` transcribes ij1's
+    #     own early return and declines the repaint, which is a refusal inside a built row.
     # ~~`an unmeasured Java2D advance`~~ IS RETIRED BY
     # [#589](https://github.com/aseeber/PyFiji/issues/589), **by being measured**:
     #

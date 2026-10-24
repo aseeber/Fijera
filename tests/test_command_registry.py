@@ -2209,7 +2209,26 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # finding (*a refusal names where a row stops and has no field for what is beneath it*)
     # arriving in the one form that is worse than silence: a **number** beneath the name
     # that nothing in this tree could check, because it is a claim about ij1.
-    assert sum(counts) == len(live) == 35, (
+    #
+    # **35 -> 32 with [#599](https://github.com/aseeber/PyFiji/issues/599)**, and it is the
+    # **seventh** shape and the largest single fall this line has had outside #494's five:
+    # the name was accurate, it was the whole of what three rows needed — and *it was not
+    # the whole of what the ticket cost*. `java.awt.Robot` named the statement all three
+    # rows of `ij.plugin.ScreenGrabber` stop at, and paying it took **two** seams, because
+    # two of the three then need `GUI.getScreenBounds` one statement further down
+    # (`ScreenGrabber.java:49`) and nothing in `ij1/` could take a screen measurement.
+    # `command_survey.MECHANISM_NAMES`' own retired-entry block records that its argument
+    # for naming the Robot rather than the rectangle — *order decides it, the rectangle is
+    # below the refusal* — was right about where the rows stopped and silent about half the
+    # bill.
+    #
+    # So the sixth shape and the seventh are the same defect at two scales. There the prose
+    # beneath a name was wrong about how wide the named thing is; here the name itself is
+    # exactly right and says nothing about what is behind it, which is the fourth entry's
+    # finding (*a refusal names where a row stops and has no field for what is beneath it*)
+    # with no false sentence to blame it on. A queue cannot be ranked by cost, and this is
+    # the clearest instance of that it has: three rows, one name, two seams, one ticket.
+    assert sum(counts) == len(live) == 32, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

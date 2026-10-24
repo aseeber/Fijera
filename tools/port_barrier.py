@@ -3349,9 +3349,51 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `draw_histogram` and the composite arm of `draw_aligned_color_bar` — and the one leaving
 #: is `distribution.run_table`'s, which ran thirty-eight statements above itself. That is
 #: #581's distinction with all four of its instances on one side for the first time.
-MODULES = 298               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 324         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+#: A WHOLE-BODY REFUSAL BECAME A COMPLETE TRANSCRIPTION AND THE VERDICT DID NOT MOVE
+#: ---------------------------------------------------------------------------------
+#: [#599](https://github.com/aseeber/PyFiji/issues/599): **881/1132/1 -> 881/1133/1 over
+#: 2014 -> 2015 methods. ONE arrived, none left, and NONE flipped** — derived against a
+#: detached worktree at the base commit, the way the three entries above were.
+#:
+#: The arrival is `ImageCanvas.hide_zoom_indicator` and it reads `refuses`, which is
+#: expected. **What is worth the paragraph is the method that did not move.**
+#: `ScreenGrabber.capture_screen` was a *whole-body* refusal before this landing — `:48` is
+#: the first statement inside ij1's try, so there was no arm of it that did not stop — and it
+#: is now a complete transcription of all eight of ij1's statements, with a screen read, an
+#: `ImagePlus` and three menu rows behind it. It still reads `refuses`.
+#:
+#: That is correct and it is this census's standing caveat at its sharpest. The method calls
+#: `screen_grabber.new_robot`, which refuses when `ui/screen_grabber` has not installed a
+#: seam — a session with no toolkit — so a refusal *is* reachable from its body and `refuses`
+#: is the honest verdict of the question this column asks. But the row runs in the
+#: application, where the seam is always filled: the refusal is reachable in the call graph
+#: and unreachable in the product.
+#:
+#: **So the three readings this block has accumulated now have a fourth.** #596 watched one
+#: method put every refusal in the tree behind the macro language; #597 watched four lose
+#: barrier status to a class arriving; #598 watched one gain it by having work taken out of
+#: it. This watches one keep `refuses` across a landing that turned it from a door into a
+#: transcription — because a **seam** is a call into something that may be absent, and every
+#: backwards seam in `ui/` installs this same shape. `ij1/clipboard.setup` has had it since
+#: #304 and nobody had cause to say so, because that class's rows arrived already built.
+#:
+#: `MODULES` 298 -> 299 for `ui/screen_grabber.py`. **`REFUSING_DEFS` 324 -> 326 with
+#: `WHOLE_BODY_REFUSALS` 82 -> 81**, which is the first time in five landings that the second
+#: column has moved at all, and it moves **down** while the first moves up. Three `raise`
+#: sites arrived and one left:
+#:
+#:     +  screen_grabber.new_robot              a seam's door, guarded by `robot is None`
+#:     +  image_canvas.hide_zoom_indicator      the arm past ij1's own early return
+#:     +  ui/screen_grabber._do_capture         a display whose device pixel ratio is not 1
+#:     -  screen_grabber._refuse                deleted with the three sentences it raised
+#:
+#: and **none of the three arrivals is a whole-body door**, while the one that left was not
+#: either. The fall of one is `ScreenGrabber.capture_screen` itself: the paragraph above is
+#: why, and it is the cleanest available demonstration that these two columns count different
+#: things. A method can stop being a door and go on refusing.
+MODULES = 299               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 326         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

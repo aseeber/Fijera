@@ -174,11 +174,19 @@ ABSENT_ABOVE_THE_WINDOW = (
      "and EllipseRoi, PointRoi and ij.gui.Line, the four subclasses this block branches on. "
      "ADR 0007 keeps the selection's shape as a type field on one Roi class, so there is "
      "nothing for an instanceof to answer"),
+    # **Narrowed by [#599](https://github.com/aseeber/PyFiji/issues/599)**, which built
+    # `gui.screen_bounds` for `ScreenGrabber.java:49` and so retired the half of this entry's
+    # old reason that said the whole family was out of scope. What is left is the *argument*:
+    # `:49` passes `IJ.getInstance()` and `:378` passes the **image** window, and the seam
+    # takes no component at all (`gui.screen_bounds`' docstring argues that reduction, which
+    # is `max_window_bounds`' and has one more caller to be about since #599). So this is no
+    # longer an absent family, it is a per-component answer PyFiji cannot give.
     ("GUI.getScreenBounds",
      ((378, "GUI.getScreenBounds"),), "ij1/gui.py:71",
-     "the screen the window is on, which the Screen location line subtracts to get a "
-     "device-relative position. ij1/gui.py declares the getScreenBounds family out of scope "
-     "-- the composite is the caller's own toolkit's -- and builds max_window_bounds instead"),
+     "the screen *this window* is on, which the Screen location line subtracts to get a "
+     "device-relative position. ij1/gui.py holds one overload of the getScreenBounds family "
+     "since #599 and it answers for the main window only -- the composite is the caller's own "
+     "toolkit's, and a per-component rectangle is the half of :80-88 that did not come with it"),
     ("Interpreter.getInstance",
      ((409, "Interpreter.getInstance"),), None,
      "whether a macro is running, which adds one line. ij1/macro.py ports batchMode alone"),

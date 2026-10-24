@@ -95,12 +95,6 @@ java.awt.Graphics2D's own rasterisation	method	422	0	422
 java.awt.Graphics2D's own rasterisation	guarded	421	1	422
 java.awt.Graphics2D's own rasterisation	partial	397	25	422
 java.awt.Graphics2D's own rasterisation	sealed	372	50	422
-java.awt.Robot	name	3	419	422
-java.awt.Robot	class	422	0	422
-java.awt.Robot	method	3	419	422
-java.awt.Robot	guarded	3	419	422
-java.awt.Robot	partial	3	419	422
-java.awt.Robot	sealed	3	419	422
 java.awt.print.PrinterJob	name	7	415	422
 java.awt.print.PrinterJob	class	422	0	422
 java.awt.print.PrinterJob	method	2	420	422

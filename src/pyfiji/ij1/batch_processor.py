@@ -237,11 +237,22 @@ def _refuse_processing():
 
 
 #: `:133`. Named because `TEXT_AREA_ROWS` above is otherwise a number with no provenance.
+#:
+#: **The last clause of the old sentence expired at
+#: [#599](https://github.com/aseeber/PyFiji/issues/599)** and is replaced rather than
+#: trimmed. It read *"the reading would have to arrive through a listener as the work area's
+#: does"*, which is now a description of a listener that exists: `gui.screen_bounds` is the
+#: un-shrunk rectangle, built for `ScreenGrabber.java:49`. What is still absent is two things
+#: and neither is a toolkit read — the method on `IJ`, and the fact that `:2449` calls the
+#: **no-argument** overload, which answers for the default screen device where this port's
+#: seam answers for the main window's. On a one-monitor desktop those agree and on this one
+#: they need not: `ij1/gui.py` records a second monitor at x=2560.
 SCREEN_SIZE_ABSENT = (
     "IJ.getScreenSize() (IJ.java:2448-2451), which returns GUI.getScreenBounds()'s width and "
     "height -- the physical display rather than the work area gui.get_max_window_bounds "
-    "answers for. Nothing in ij1/ may name a Qt class (ADR 0002), so the reading would have "
-    "to arrive through a listener as the work area's does, and no row needs it: the one "
+    "answers for. PyFiji has held that rectangle since #599 for the main window's screen and "
+    "this call takes the no-argument overload, which is the *default* screen device, so what "
+    "is absent is the method and the component it does not pass. No row needs it: the one "
     "caller in this tree is :134's ternary, below a refusal")
 
 
