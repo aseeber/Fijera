@@ -2228,7 +2228,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # finding (*a refusal names where a row stops and has no field for what is beneath it*)
     # with no false sentence to blame it on. A queue cannot be ranked by cost, and this is
     # the clearest instance of that it has: three rows, one name, two seams, one ticket.
-    assert sum(counts) == len(live) == 32, (
+    # **32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, one label:
+    # `Plugins > Utilities > Search...`, off `ij.macro.Interpreter`, which goes four to
+    # three. A one-and-none — the vocabulary holds at 19, because `Display LUTs` and the two
+    # `Process > Batch` rows keep the name alive, and the two batch rows want
+    # `runBatchMacro` rather than the built-in library this ticket paid. So the eighth shape
+    # for this entry is the **plainest** one it has recorded: a name with four labels lost
+    # one of them to a ticket raised against exactly that name, with no re-filing, no false
+    # sentence, and nothing underneath the one that left.
+    assert sum(counts) == len(live) == 31, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

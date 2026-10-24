@@ -996,7 +996,14 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # widening: what retires this assertion is not a landing on this entry at all but
     # twelve on the other one.
     # (12, 4) -> (11, 4) with #597, `Record...`; the runner-up entry is unmoved.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (11, 4)
+    # **(11, 4) -> (11, 3) with [#604](https://github.com/aseeber/PyFiji/issues/604)**,
+    # the runner-up alone a second time and by the same door as #596: one label paid on
+    # `ij.macro.Interpreter` (`Search...`), nothing transferred, the leader untouched, and
+    # the margin out to eight. The entry above said the only motion this pair had not seen
+    # was the one that would overturn the claim, and it still has not: the gap has widened
+    # on four of the last five landings, and what retires this assertion is eleven landings
+    # on the *other* entry rather than any number of these.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (11, 3)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

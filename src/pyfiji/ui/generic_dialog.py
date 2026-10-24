@@ -99,7 +99,8 @@ import threading
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPalette
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabel,
-                               QLineEdit, QPlainTextEdit, QPushButton, QWidget)
+                               QLineEdit, QPlainTextEdit, QPushButton, QRadioButton,
+                               QWidget)
 
 from pyfiji.ij1 import browser_launcher, generic_dialog, gui, open_dialog
 from pyfiji.ij1.ij import IJ
@@ -269,6 +270,18 @@ class Ij1Dialog(QDialog):
             cb = QCheckBox(cell.text, parent)
             cb.setChecked(cell.state)
             return cb
+        if cell.kind == "RadioButton":
+            # `new Checkbox(item, cg, state)` (`GenericDialog.java:705`) — the *same* AWT
+            # class as the line above, drawn round because it has a `CheckboxGroup`. ADR
+            # 0002 splits what AWT fuses: `QRadioButton` for the picture, and the
+            # exclusivity that AWT's `CheckboxGroup` enforces for itself has to be asked
+            # for here. The group is the parent `QWidget` built for the `Panel` cell, and
+            # Qt makes radio buttons under one parent auto-exclusive — which is the same
+            # scope as the `CheckboxGroup`, because `addRadioButtonGroup` builds exactly
+            # one panel per group and puts nothing else in it.
+            rb = QRadioButton(cell.text, parent)
+            rb.setChecked(cell.state)
+            return rb
         if cell.kind == "TextArea":
             # `java.awt.TextArea` (`GenericDialog.java:841`, `:847`), and
             # `QPlainTextEdit` rather than `QTextEdit` because the AWT widget holds plain
@@ -376,7 +389,7 @@ class Ij1Dialog(QDialog):
                 w.setPlainText(cell.text)
             elif cell.kind == "Choice":
                 w.setCurrentIndex(cell.selected)
-            elif cell.kind == "Checkbox":
+            elif cell.kind in ("Checkbox", "RadioButton"):
                 w.setChecked(cell.state)
 
     # -- BrowseButtonListener, GenericDialog.java:2019-2060 -------------------
@@ -539,7 +552,11 @@ class Ij1Dialog(QDialog):
                 cell.text = w.toPlainText()
             elif cell.kind == "Choice":
                 cell.selected = w.currentIndex()
-            elif cell.kind == "Checkbox":
+            elif cell.kind in ("Checkbox", "RadioButton"):
+                # One read for both, and for a radio group it is the read that keeps
+                # `GenericDialog._selected_radio`'s invariant true: Qt has already
+                # unchecked the siblings, so copying every button's state back copies
+                # the exclusivity with it.
                 cell.state = w.isChecked()
 
     def keyPressEvent(self, e):

@@ -3391,8 +3391,62 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: either. The fall of one is `ScreenGrabber.capture_screen` itself: the paragraph above is
 #: why, and it is the cleanest available demonstration that these two columns count different
 #: things. A method can stop being a door and go on refusing.
+#: **A NAME IS A GLOBAL RESOURCE IN THIS RESOLVER, AND
+#: [#604](https://github.com/aseeber/PyFiji/issues/604) IS WHERE THAT BECAME THE WHOLE
+#: READING.** That landing added fifteen macro built-ins to `ij1/functions.py` and flipped
+#: **25** methods `built` -> `refuses`, the largest flip this census has recorded — against
+#: #597's four, which held the record. Not one of the 25 is a new refusal in the product.
+#: They are `_by_name`'s documented over-approximation firing at scale: `IJ.showStatus(s)`
+#: parses as `attr:loose`, `_by_name` answers *every* `def show_status` in the package, and
+#: `Functions.show_status` is now one of them and refuses. `--method ImagePlus.show` names
+#: it as the nearest of 312.
+#:
+#: **Six of the fifteen new names already existed here**, over 23 earlier definitions:
+#:
+#:     get_directory    8   DirectoryChooser, FileInfoVirtualStack, NextImageOpener,
+#:                          OpenDialog, SaveDialog, VirtualStack and two module-level
+#:     show_progress    7   BackgroundSubtracter, Benchmark, Convolver, GaussianBlur,
+#:                          Ij, Projector, RankFilters
+#:     split            3   three module-level
+#:     open_as_string   2   Ij and one module-level
+#:     show_status      2   FFT and Ij
+#:     parse_int        1   one module-level
+#:
+#: and the 25 are exactly the methods that call one of those six. Proved rather than
+#: argued: dropping the fifteen new `Functions` defs out of `by_name` and nothing else
+#: restores all 25 to `built`, 25 of 25.
+#:
+#: **The names are not negotiable and that is the point.** ij1's `Functions` really does
+#: spell these `showStatus`, `showProgress`, `split`, `getDirectory`, `openAsString` and
+#: `parseInt`, and this port keeps ij1's names. So a class transcribed out of ij1 whose
+#: methods are *generic verbs* re-colours unrelated callers the moment it lands, and the
+#: size of the re-colouring is a property of how common the verb is — not of the ticket,
+#: not of the code, and not of anything a reader of the 25 lines would guess. `--strict`
+#: is the mode that refuses `_by_name` altogether and is what a reader who wants the
+#: narrow number should run; the equivalent-mutant note at `resolve`'s `self:method` arm
+#: already said the base-class walk buys precision and not verdicts, and this says the
+#: same thing about the loose arm from the other side and much louder.
+#:
+#: 881/1133/1 -> 858/1172/1 over 2015 -> 2031 methods: **sixteen arrived, none left, 25
+#: flipped**. Fifteen of the sixteen arrivals read `refuses` for the usual reason — a
+#: `Functions` method touches `interp.get_expression`, and the interpreter's graph has
+#: refusals in it — and the sixteenth, `GenericDialog._selected_radio`, is `built` because
+#: it is a loop over a list.
+#:
+#: `MODULES` **flat at 299**, the second landing in eight to run without a new file.
+#: `REFUSING_DEFS` 326 -> 330 with `WHOLE_BODY_REFUSALS` **flat at 81** over four arriving
+#: defs and none leaving:
+#:
+#:     +  Functions.do_file          29 File members, in two blocks either side of :4406
+#:     +  Functions.print_           the two arms that are not printing to the Log
+#:     +  Functions.show_status      the `!` prefix, which needs IJ.protectStatusBar
+#:     +  IJ.open_as_string          the empty-path OpenDialog arm, which nothing reaches
+#:
+#: and **not one of the four is a whole-body door**, which is what holds the second column
+#: still: each is a complete transcription with a named arm refused in place. Four defs,
+#: eight `raise` sites, zero doors — the widest that gap has been.
 MODULES = 299               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 326         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 330         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

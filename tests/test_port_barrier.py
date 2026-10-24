@@ -299,20 +299,51 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     out as the literal `"PyFiji has no  yet"` with its constant gone.
 
     So the witness still denies the barrier — `barrier()` is asserted and is what
-    `mechanism_reach.SEALED_KEEPS` depends on — and the *second* reading has nothing to say
-    about why. That is pinned as an empty set rather than dropped, for the reason the
+    `mechanism_reach.SEALED_KEEPS` depends on — and the *second* reading had nothing to say
+    about why. That was pinned as an empty set rather than dropped, for the reason the
     paragraph above gives: a reading that is blind in a known way is worth pinning as blind,
-    and this one is now blind for two separable reasons instead of one. Either fix would move
-    it: give the ten format arms their own `raise` (the consolidation
+    and it was blind for two separable reasons instead of one. Either fix would move it:
+    give the ten format arms their own `raise` (the consolidation
     [#449](https://github.com/aseeber/PyFiji/issues/449) made on purpose), or spell
     `MAC_FILE_DIALOG_ABSENT` inside its `raise` instead of behind an f-string.
+
+    **IT MOVED, AND NEITHER FIX IS WHAT MOVED IT.**
+    [#604](https://github.com/aseeber/PyFiji/issues/604) built fifteen macro built-ins into
+    `ij1/functions.py` and this set went from empty to **seven**. The two blindnesses the
+    paragraph above names are both still there, untouched; what changed is the *reachable
+    set*, through `Graph._by_name`. Six of the fifteen new names already existed in this
+    package — `get_directory`, `show_progress`, `split`, `open_as_string`, `show_status`,
+    `parse_int` — and `_by_name` answers **every** definition of a loose attribute name, so
+    a call `FileSaver.saveAsRaw` already made now also lands on `Functions.get_directory`,
+    and from there on `Functions.do_run`, `ij1/executer.py`, and the refusal sentence of
+    every menu row in the tree. Proved rather than argued: dropping the fifteen new defs out
+    of `by_name` and changing nothing else returns this set to empty, exactly.
+
+    So the seven below are **not** mechanisms behind `saveAsRaw` in any sense a reader would
+    mean. They are the macro language's, reached by a name collision, and the fact that the
+    set is no longer empty is the opposite of progress: the reading has stopped being blind
+    and started being wrong, and this is the pin that says which. `port_barrier --strict` is
+    the mode that refuses `_by_name` and returns the narrow answer; the docstring on
+    `MODULES` carries the same finding from the barrier census's side, where it flipped 25
+    verdicts on the same commit for the same reason.
+
+    Pinned as the seven rather than loosened to *non-empty*, because the next landing that
+    widens or narrows a name collision should have to come here and say so.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
     behind = pb.mechanisms_behind(cls, method)
-    assert behind == set(), (
-        "a refusal behind this witness has begun naming a mechanism in a literal, so this "
-        "reading has stopped being blind — read the docstring before repinning")
+    assert behind == {
+        "IJ.selectWindow",
+        "IJ.setAutoThreshold",
+        "a modal message box",
+        "a non-image top-level window",
+        "ij.gui.RoiProperties",
+        "ij.macro.Interpreter",
+        "java.awt.Graphics2D's own rasterisation",
+    }, ("the set of mechanisms this reading can see behind the witness has moved — read "
+        "the docstring before repinning, and check whether a NAME collision moved it "
+        "rather than a refusal")
 
 
 # ---------------------------------------------- 3. the third answer, counted rather than silent

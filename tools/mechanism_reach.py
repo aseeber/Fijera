@@ -1095,7 +1095,42 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `ScreenGrabber.java:5` is `import java.awt.*` — so `name` is matching `Robot` in the two
 #: `new Robot()` lines and nowhere else. A name reading agreed with a call reading because
 #: the name was *rarer* than usual, not because it was more accurate.
-DIGEST = "69883c4c55a1e1a576ac0178454fd90af04bacb20c3441f837aa248b54adc630"
+#: **[#604](https://github.com/aseeber/PyFiji/issues/604) IS THE FIRST RE-DERIVATION WITH
+#: NO MECHANISM LEAVING, AND IT MOVED ONE READING IN FIFTEEN OF THE NINETEEN ENTRIES.**
+#: `Plugins ▸ Utilities ▸ Search...` ran, which took `ij.macro.Interpreter` from four
+#: labels to three and left the **vocabulary flat at 19** — so for once the `0 6` streak
+#: above has nothing to report, because nothing retired. What moved instead is `sealed`,
+#: in **14 of the 19** entries — by +5 in thirteen of them and by +4 in the fourteenth
+#: (`java.awt.Graphics2D's own rasterisation`, 372 -> 376, which was four short of the
+#: 369 the other thirteen started from and so ran out of openings one early). No other
+#: reading moved anywhere: `name`, `class`, `method`, `guarded` and `partial` are
+#: byte-identical across all nineteen.
+#:
+#: That is #193's *`sealed`'s apparent discrimination was a measure of its own
+#: incompleteness* read forwards for the **second** time, after #597's 345 -> 369, and the
+#: second reading is what makes the first one a rule: `sealed` stops where a method is
+#: built *and complete*, so a call out of a complete method is an opening, and a landing
+#: that adds fifteen built-ins to `ij1/functions.py` adds calls to every graph that can
+#: reach the macro language. The column that ought to tighten as the port grows has now
+#: loosened on two consecutive landings that grew it, and neither was a defect.
+#:
+#: **+5 in fifteen entries at once also says what `sealed` is not measuring.** These
+#: fifteen mechanisms have nothing to do with each other or with the macro language —
+#: `java.awt.print.PrinterJob`, `an overlay's label properties`, `AVI_Reader's RIFF
+#: demuxer` — and all of them moved by the same five. A reading that moves identically
+#: across unrelated subjects is reporting a property of the *graph* and not of the
+#: subjects, which is the honest frame for every `sealed` number in this file: it is a
+#: measure of how sealed **PyFiji** is, published once per mechanism.
+#:
+#: **The five that did not move are the control, and they are the five whose `sealed` is
+#: already 1 or 2**: `ImageJ.quit`, `Menus.uninstallPlugin`, `ij.plugin.GifWriter` and
+#: `the JVM's own property table` at 1 of 422, and `java.awt.print.PrinterJob` at 2. Their
+#: boundary is the mechanism's own and not the port's, so five more openings upstream
+#: cannot reach them — where the boundary is tight, this column stops reporting the graph
+#: and starts reporting the subject, which is the only state in which a `sealed` number
+#: means what its name suggests. Fourteen entries reporting the graph and five reporting
+#: themselves, in one asset, is the clearest statement of that split this file has had.
+DIGEST = "9e94d68236ce23953aeef9ae40211173c03b04828980b3023e33d8e876c35fef"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

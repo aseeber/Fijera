@@ -2306,6 +2306,65 @@ class Ij:
         self._macro_running = False                                        # :2383
         return imp
 
+    def open_as_string(self, path):
+        """`IJ.openAsString(String)`, IJ.java:2223-2252 — a text file, **line by line.**
+
+        Built for [#604](https://github.com/aseeber/PyFiji/issues/604), whose
+        `macros/Search.txt:82` reads every candidate file through
+        `File.openAsString(dir+list[i])`.
+
+        **THE RETURN VALUE IS THREE DIFFERENT THINGS AND ONLY ONE OF THEM IS THE FILE.**
+        `null` for a cancelled chooser (`:2228`), the literal `"Error: file not found"`
+        for a missing path (`:2232-2233`), and `"Error: "+e.getMessage()` for anything the
+        read throws (`:2248-2250`) — all three in the method's one `String` slot.
+        `Functions.openAsString:4538-4546` is the caller that untangles them: a `null` sets
+        `interp.done`, an `"Error: "` prefix is `interp.error`, and everything else is the
+        text. So the prefix is a protocol between two methods and not a message, and a
+        port that raised here instead would take both of that caller's arms away.
+
+        **`r.readLine()` + `"\\n"` is not the file's bytes** (`:2239-2243`): every line
+        separator becomes a single `\\n`, so a CRLF file comes back shorter than it is on
+        disk, and the result **always ends in a newline** even when the file does not.
+        `newline=None` is Python's universal-newlines read, which is `readLine`'s first
+        half; the second half is the `splitlines`/`join` below, which supplies the
+        trailing one. Spelled that way rather than as `read()` because `read()` keeps a
+        missing final newline and `readLine` cannot.
+
+        **`new FileReader(file)` is the platform charset** — `Charset.defaultCharset()`,
+        which is `windows-1252` on ADR 0001's target (`docs/agents/measuring.md`) — so that
+        is what this decodes with, and a byte no `cp1252` mapping covers is the one case
+        where ij1's `catch (Exception)` fires and this returns an `"Error: "` string.
+        `ij1/macro_runner.py:169-179` went the other way for the four jar macros and says
+        why; the difference is that those are four known files and this is any file the
+        user points at, so reproducing the target's decoder is the fidelity answer and
+        `utf-8` would be a guess about somebody else's disk.
+
+        The empty-path arm (`:2224-2229`) is **named and not built**: it opens an
+        `OpenDialog("Open Text File", "")`, and no caller in this tree reaches it —
+        `Functions.openAsString` passes `getStringArg()` straight through and
+        `macros/Search.txt:82` always concatenates a directory onto a name. A chooser
+        built behind an unreachable guard is a chooser nothing can grade.
+        """
+        import io
+        import os
+
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if path is None or path == "":                              # :2224-2229
+            raise NotTranscribed(
+                "IJ.openAsString with an empty path opens an OpenDialog "
+                '("Open Text File", "") at IJ.java:2225 and returns null if it is '
+                "cancelled; PyFiji has the chooser (ij1/open_dialog.py) and no caller that "
+                "reaches this arm, so the arm is named rather than built")
+        if not os.path.exists(path):                                # :2231-2233
+            return "Error: file not found"
+        try:                                                        # :2235-2247
+            with io.open(path, encoding="cp1252", newline=None) as fh:
+                lines = fh.read().splitlines()                      # :2239-2241
+            return "".join(line + "\n" for line in lines)           # :2242
+        except Exception as e:                                      # :2248-2250
+            return f"Error: {e}"
+
     def open_image(self, path):
         """`IJ.openImage(String)`, IJ.java:1982-1987 — `Opener.openImage` inside the bracket.
 

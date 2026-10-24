@@ -4,19 +4,19 @@ AVI_Reader's RIFF demuxer	class	422	0	422
 AVI_Reader's RIFF demuxer	method	422	0	422
 AVI_Reader's RIFF demuxer	guarded	421	1	422
 AVI_Reader's RIFF demuxer	partial	397	25	422
-AVI_Reader's RIFF demuxer	sealed	369	53	422
+AVI_Reader's RIFF demuxer	sealed	374	48	422
 IJ.selectWindow	name	405	17	422
 IJ.selectWindow	class	422	0	422
 IJ.selectWindow	method	422	0	422
 IJ.selectWindow	guarded	421	1	422
 IJ.selectWindow	partial	397	25	422
-IJ.selectWindow	sealed	369	53	422
+IJ.selectWindow	sealed	374	48	422
 IJ.setAutoThreshold	name	405	17	422
 IJ.setAutoThreshold	class	422	0	422
 IJ.setAutoThreshold	method	422	0	422
 IJ.setAutoThreshold	guarded	421	1	422
 IJ.setAutoThreshold	partial	397	25	422
-IJ.setAutoThreshold	sealed	369	53	422
+IJ.setAutoThreshold	sealed	374	48	422
 ImageJ.quit	name	174	248	422
 ImageJ.quit	class	422	0	422
 ImageJ.quit	method	10	412	422
@@ -28,7 +28,7 @@ Java2D's antialiased coverage	class	422	0	422
 Java2D's antialiased coverage	method	422	0	422
 Java2D's antialiased coverage	guarded	421	1	422
 Java2D's antialiased coverage	partial	397	25	422
-Java2D's antialiased coverage	sealed	369	53	422
+Java2D's antialiased coverage	sealed	374	48	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422
@@ -40,49 +40,49 @@ a listener registry	class	422	0	422
 a listener registry	method	422	0	422
 a listener registry	guarded	421	1	422
 a listener registry	partial	397	25	422
-a listener registry	sealed	375	47	422
+a listener registry	sealed	380	42	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
 a modal message box	method	422	0	422
 a modal message box	guarded	421	1	422
 a modal message box	partial	404	18	422
-a modal message box	sealed	370	52	422
+a modal message box	sealed	375	47	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
-a non-image top-level window	sealed	377	45	422
+a non-image top-level window	sealed	382	40	422
 a plugins directory PyFiji may write into	name	83	339	422
 a plugins directory PyFiji may write into	class	422	0	422
 a plugins directory PyFiji may write into	method	422	0	422
 a plugins directory PyFiji may write into	guarded	421	1	422
 a plugins directory PyFiji may write into	partial	400	22	422
-a plugins directory PyFiji may write into	sealed	369	53	422
+a plugins directory PyFiji may write into	sealed	374	48	422
 an ImageIO encoder	name	12	410	422
 an ImageIO encoder	class	422	0	422
 an ImageIO encoder	method	422	0	422
 an ImageIO encoder	guarded	421	1	422
 an ImageIO encoder	partial	397	25	422
-an ImageIO encoder	sealed	369	53	422
+an ImageIO encoder	sealed	374	48	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422
 an overlay's label properties	guarded	421	1	422
 an overlay's label properties	partial	398	24	422
-an overlay's label properties	sealed	371	51	422
+an overlay's label properties	sealed	376	46	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	397	25	422
-ij.gui.RoiProperties	sealed	369	53	422
+ij.gui.RoiProperties	sealed	374	48	422
 ij.macro.Interpreter	name	416	6	422
 ij.macro.Interpreter	class	422	0	422
 ij.macro.Interpreter	method	422	0	422
 ij.macro.Interpreter	guarded	421	1	422
 ij.macro.Interpreter	partial	397	25	422
-ij.macro.Interpreter	sealed	369	53	422
+ij.macro.Interpreter	sealed	374	48	422
 ij.plugin.GifWriter	name	30	392	422
 ij.plugin.GifWriter	class	422	0	422
 ij.plugin.GifWriter	method	11	411	422
@@ -94,7 +94,7 @@ java.awt.Graphics2D's own rasterisation	class	422	0	422
 java.awt.Graphics2D's own rasterisation	method	422	0	422
 java.awt.Graphics2D's own rasterisation	guarded	421	1	422
 java.awt.Graphics2D's own rasterisation	partial	397	25	422
-java.awt.Graphics2D's own rasterisation	sealed	372	50	422
+java.awt.Graphics2D's own rasterisation	sealed	376	46	422
 java.awt.print.PrinterJob	name	7	415	422
 java.awt.print.PrinterJob	class	422	0	422
 java.awt.print.PrinterJob	method	2	420	422
@@ -112,4 +112,4 @@ the toolbar's macro-tool slots	class	422	0	422
 the toolbar's macro-tool slots	method	422	0	422
 the toolbar's macro-tool slots	guarded	421	1	422
 the toolbar's macro-tool slots	partial	397	25	422
-the toolbar's macro-tool slots	sealed	369	53	422
+the toolbar's macro-tool slots	sealed	374	48	422
