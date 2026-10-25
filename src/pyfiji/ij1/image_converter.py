@@ -71,7 +71,7 @@ import numpy as np
 from pyfiji.ij1 import calibration, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, COLOR_256, COLOR_RGB
-from pyfiji.ij1.lut import grayscale, inverting
+from pyfiji.ij1.lut import Lut, grayscale, inverting
 # The general refusal, raised by four of the branches below. It lived *here* until
 # [#118](https://github.com/aseeber/PyFiji/issues/118), for the reason `shortfall.py`
 # gives: `Converter` was PyFiji's first command, so a conversion PyFiji had not built
@@ -1095,15 +1095,37 @@ class ImageConverter:
         32x32x32 histogram, and `setTypeToColor256` is the type assignment that makes the
         result `COLOR_256` rather than `GRAY8` — the ambiguity `set_processor`'s explicit
         type parameter exists for.
+
+        **The quantiser arrived at [#606](https://github.com/aseeber/PyFiji/issues/606)**,
+        built because `GifWriter.java:91` calls this method once per slice of an 8-bit stack
+        with an overlay — so `command-effects.tsv:71`'s first digest is this method's output
+        run through ij1's own LZW. `ij1/median_cut.py` is the transcription, and the palette
+        it hands back is **`ncubes` entries long and not 256**: a quantisation that ran out
+        of cubes to split stops early, and `GifWriter.Process8bitCLT:423` reads exactly that
+        length off `getMapSize()`.
+
+        `imp.setProcessor(null, ip2)` installs a *fresh* `ByteProcessor`, whose `min`/`max`
+        fields are 0 and 255 (`ByteProcessor.java:19`) — so the display window the RGB image
+        was carrying does not survive, and the LUT is replaced here rather than ramped.
         """
+        from pyfiji.ij1 import median_cut as median_cut_mod
+
+        imp = self.imp
         if self.type != COLOR_RGB:                                   # :360-361
             raise UnsupportedConversion("Image must be RGB")
         n_colors = max(2, min(256, int(n_colors)))                   # :362-363
-        raise NotTranscribed(
-            f"ij.process.MedianCut.convertToByte({n_colors}) (527 lines, untranscribed) — "
-            "Heckbert median-cut quantisation over a 32x32x32 histogram, then "
-            "ImagePlus.setTypeToColor256 at ImageConverter.java:380. Reached only by an RGB "
-            "image, single-plane or stacked")
+        width = imp.width                                            # :368
+        height = imp.height                                          # :369
+        pixels = imp.plane()                                         # :372, after :371's
+        # `ip.snapshot()` at `:371` fills a buffer that `trimProcessor()` drops two lines
+        # later; PyFiji's undo is `ij1/undo.py`'s, so the pair is a comment.
+        imp.trim_processor()                                         # :373
+        mc = median_cut_mod.MedianCut(pixels, width, height)         # :377
+        pixels8, cm = mc.convert_to_byte(n_colors)                   # :378
+        imp.set_processor(None, pixels8, GRAY8)                      # :379
+        imp.luts = [Lut(cm.palette)]
+        imp.color_model = Lut(cm.palette)
+        imp.set_type_to_color256()                                   # :380
 
 
 def _reset_byte_range(imp):

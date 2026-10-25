@@ -261,6 +261,13 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     # `tests/test_screen_grabber_rows.py` asserts both halves — the constant, and the fact
     # that nothing left in the tuple reaches three — so a later lowering is a disagreement in
     # writing rather than a quiet tightening.
+    # **`ij.plugin.GifWriter` left at
+    # [#606](https://github.com/aseeber/PyFiji/issues/606)**, built, which empties the
+    # eight-member block below to nothing and leaves this tuple at the three names it
+    # opened with. Every one of the five exits this tuple has recorded was at the far
+    # end — the mechanism re-read, re-filed or built — and not one was a change in how
+    # many callers the member had, which is `tools/mechanism_reach.py`'s own reading of
+    # the same departure.
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
                          "java.awt.print.PrinterJob",
                          # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s eight**,
@@ -313,7 +320,17 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          # runs, which is the only exit of the five where the row leaves the
                          # queue with the name. The durability sentence holds a third time
                          # and has now been tested against every exit this tuple has.
-                         "ij.plugin.GifWriter",
+                         #
+                         # **And the fifth way a second time at
+                         # [#606](https://github.com/aseeber/PyFiji/issues/606)**, which
+                         # built `ij.plugin.GifWriter` and took the last member this
+                         # block ever had: #482's eight are now zero, through four of
+                         # the five exits. The durability sentence holds a fourth time
+                         # and the block it was written about has nothing left to be
+                         # durable about, which is the cleanest end a positive control
+                         # can have -- the three members this tuple opened with are the
+                         # three it is back to, and every one of #482's eight left at
+                         # the *far* end.
                          # **[#493](https://github.com/aseeber/PyFiji/issues/493)'s three**,
                          # and they are the entry above happening a second time with a
                          # different thing in front. There the broad name was a *dialog*;
@@ -497,9 +514,21 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     # every row anyway, so the two agree to within a factor of ten and neither is wrong.
     assert reaches[("ij.macro.Interpreter", "guarded")] < reaches[
         ("ij.macro.Interpreter", "name")] * SKETCH_GAP
-    # And the walk under-reporting, at the one kind of edge it cannot follow.
-    assert reaches[("ij.plugin.GifWriter", "name")] > reaches[
-        ("ij.plugin.GifWriter", "guarded")] * SKETCH_GAP
+    # And the inequality the other way round, which until
+    # [#606](https://github.com/aseeber/PyFiji/issues/606) was `ij.plugin.GifWriter` at
+    # `name 30` against `guarded 1` — the walk reaching a string-dispatch substitute from
+    # one row while thirty rows' sources spelled the name.
+    #
+    # **That cause has no survivor and the inequality does**, which is worth separating.
+    # `an ImageIO encoder` is the only substitute node left and it is the *over*-reporting
+    # case (`guarded 421`), because `FileSaver.saveAsJpeg` is reachable from nearly every
+    # row. So the specimen below is a narrow mechanism rather than an unfollowable edge:
+    # `Menus.uninstallPlugin` is walked from one row and spelled in eighty-three, and
+    # what it demonstrates is the **scan** being loose rather than the walk being blind.
+    # Two different reasons for one inequality, and the asset cannot tell them apart —
+    # which is the honest statement of what this pin covers now.
+    assert reaches[("Menus.uninstallPlugin", "name")] > reaches[
+        ("Menus.uninstallPlugin", "guarded")] * SKETCH_GAP
 
 
 def test_check_is_green_and_says_what_it_will_not_assert():
@@ -1164,8 +1193,17 @@ def test_the_sealed_keeps_clause_fires_when_the_row_reaches_the_mechanism_on_no_
     exactly one row and every other row of the 422 — `Quit` included — reaches it on no arm.
     The plant that used to need finding is now the common case, which is a fact about the
     substitute rather than about `Quit`.
+
+    **And it moved again at [#606](https://github.com/aseeber/PyFiji/issues/606)**, which
+    built that class — so this plant has now been spent twice, by two different landings,
+    for two different reasons. The property it needs is only *reached from one row and from
+    no other*, which `mechanism-reach.tsv` answers directly: three entries read `guarded 1`
+    and `Menus.uninstallPlugin` is one of them, so `Quit` reaches it on no arm. The lesson
+    is the one `tests/test_claim_audit.py` drew twice over in the same week — a control
+    naming a live mechanism is a bet on nobody paying it — and the reading below is why
+    this one is cheap to re-point: the asset states the property.
     """
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Quit", "ij.plugin." + "GifWriter"))
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Quit", "Menus." + "uninstallPlugin"))
     found = mr.findings(tree)[0]
     assert _tags(found) == {"sealed-keeps"}, found
     assert any("even unsealed" in line for line in found), found

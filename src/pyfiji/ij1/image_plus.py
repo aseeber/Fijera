@@ -4743,6 +4743,35 @@ class ImagePlus:
         if self.win is not None and dimensions_changed:      # :862, :879-880
             self.win.update_image(self)
 
+    def set_type_to_color256(self):
+        """ImagePlus.setTypeToColor256, ImagePlus.java:1422-1430.
+
+            if (imageType==ImagePlus.GRAY8) {
+                ImageProcessor ip2 = getProcessor();
+                if (ip2!=null && !ip2.isThreshold() && ip2.isColorLut() && !ip2.isPseudoColorLut()) {
+                    imageType = COLOR_256;
+                    typeSet = true;
+                }
+            }
+
+        **The only way an image becomes `COLOR_256` after construction**, and the four-term
+        guard is why `ImageConverter.convertRGBtoIndexedColor` can leave a quantised image at
+        `GRAY8`: a median cut that happened to produce a grey palette, or one applied to an
+        image carrying a threshold, does not get the type. `setProcessor2:794-795` answers
+        `GRAY8` for every `ByteProcessor` whatever its palette, so without this call the
+        distinction would not exist at all — `png_writer`'s header has the same collapse
+        read from the other side, where `Duplicator` *declines* to make this call and a
+        duplicate of a `COLOR_256` image comes back `GRAY8`.
+
+        `ip2!=null` is ij1's "no processor yet" guard, which an `ImagePlus` here never has.
+        Built by [#606](https://github.com/aseeber/PyFiji/issues/606), whose
+        `GifWriter.java:91` reaches it once per slice.
+        """
+        if self.image_type == GRAY8:                             # :1423
+            if (not self.is_threshold() and self.is_color_lut()   # :1425
+                    and not self.is_pseudo_color_lut()):
+                self.image_type = COLOR_256                       # :1426
+
     def _set_type(self, image_type):
         """ImagePlus.setType, ImagePlus.java:1409-1420 — the type, the calibration, the LUTs.
 

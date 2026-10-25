@@ -253,7 +253,15 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # claim surviving the one kind of entry that could not have overlapped it by
     # construction -- so the near miss this ledger keeps watching for is further away than
     # ever, and that is worth one line rather than three.
-    assert len(names) == 19
+    #
+    # **18 since [#606](https://github.com/aseeber/PyFiji/issues/606)** retired
+    # `ij.plugin.GifWriter` -- a **fifteenth**, and the first departure of a name that was
+    # never missing in the sense this vocabulary means. Every one of the fourteen above was
+    # a thing nobody had written: a class, a method, a JDK subsystem, a capability of the
+    # desktop. This one was 2,057 lines of ij1 sitting unread in `build/ij1src`, and the
+    # queue has no column for the difference. A window row's nineteen are untouched again,
+    # by the entry least likely to have overlapped them -- an encoder has no window.
+    assert len(names) == 18
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

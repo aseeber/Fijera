@@ -502,8 +502,15 @@ def test_where_all_eighteen_went():
     # before a single line was written. Read now, the eighteen settle as
     # **fourteen, one, two and one**, and `encoders` is down to `Gif...` and `Jpeg...` —
     # the two whose encoder is not `zlib` with four choices around it.
+    # **`Gif...` crossed at [#606](https://github.com/aseeber/PyFiji/issues/606)** and
+    # the pair above becomes a trio with a third kind of payment: `ZIP...`'s reference
+    # existed, `PNG...`'s had to be designed, and `Gif...`'s was **not needed** — the
+    # encoder was ij1's own 1,900 lines and the committed cell was the oracle. Read now,
+    # the eighteen settle as **fifteen, one, one and one**, and `encoders` is down to
+    # `Jpeg...` alone: the only one of the four whose codec is lossy, which is the one
+    # property of #494's word that every re-reading has left standing.
     already_declared = {"Install... "}
-    assert len(runs) == 14 and len(encoders) == 2
+    assert len(runs) == 15 and len(encoders) == 1
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:
@@ -516,7 +523,7 @@ def test_where_all_eighteen_went():
     # `encoders` by one too: **three** labels on **two** names, the row that left being the
     # one that had a name to itself. A landing frees as many names as it frees labels only
     # when no two of the remaining labels share one.
-    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 2
+    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 1
     for label in already_declared:
         assert cs.mechanism_named(executer.MECHANISM_GAPS[label]) is not None
 

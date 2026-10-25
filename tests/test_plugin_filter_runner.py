@@ -805,7 +805,12 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # say together is sharper: **the distance between a row being in this census and not is
     # uncorrelated with the size of the class the census is about.** `ImageMath` is 516 lines
     # and its last row cost four times that, in a package it does not live in.
-    assert len(filters) == 101
+    # **101 -> 102 with [#606](https://github.com/aseeber/PyFiji/issues/606)**,
+    # `Gif...`, a **tenth** consecutive entry of that shape -- and the tenth cause is
+    # 2,500 lines of encoder under a row whose own `run(ip)` arm is one statement,
+    # which is #578's reading at a different scale and in the same direction. Ten
+    # readings, ten causes, and not one of them about a `PlugInFilter`.
+    assert len(filters) == 102
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545

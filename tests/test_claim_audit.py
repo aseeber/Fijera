@@ -32,6 +32,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import claim_audit as ca                                          # noqa: E402
+import command_survey as cs                                       # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -215,6 +216,26 @@ def _an_absent_class():
 #: The measured false positives, each with the reason it is not a defect. Every one was
 #: read in the tree before it was written down here — a rule tuned against invented prose
 #: is a rule tuned against nothing.
+def _a_live_mechanism():
+    """A sentence naming a mechanism the queue still holds, chosen against the live queue.
+
+    `_an_absent_class`' discipline for the other direction. The entry below has to *spell*
+    a refusal the tool must not flag, and a literal spelling is a bet on nobody paying it —
+    a bet lost twice now, at #482 and at #606. `live_refusals` is the same derivation
+    `report_mechanism_queue` partitions, so a mechanism it still lists is one `claim_audit`
+    must by construction exempt; the label is taken with it so the sentence is about a row
+    that really is waiting.
+    """
+    live = cs.live_refusals()
+    for label in sorted(live):
+        name = cs.mechanism_named(live[label])
+        if name:
+            return f"`{label}` waits on `{name}` and nothing else."
+    raise AssertionError(
+        "the mechanism queue is empty, so there is no live refusal left to write a control "
+        "about -- which is the campaign finishing rather than this fixture breaking")
+
+
 LEGITIMATE = {
     "attribution": "This is #90's sharper form, and #46's own documented consequence.",
     "past tense": f"The two survivors waited on `Text{'Roi'}.updateBounds` re-measuring.",
@@ -231,7 +252,16 @@ LEGITIMATE = {
     # landed and the row ran. A tool whose corpus is `git ls-files` cannot tell a fixture
     # from a document, and the fix is the one `redaction_sweep` states: defer the spelling to
     # run time so the file cannot be its own hit.
-    "a live mechanism": f"`Gif...` waits on `ij.plugin.{'Gif' + 'Writer'}` and nothing else.",
+    #
+    # **And it was spent a second time by
+    # [#606](https://github.com/aseeber/PyFiji/issues/606)**, which built the replacement
+    # #482 chose. Halves were never the problem here: the entry needs a mechanism that is
+    # still **live**, and no literal can promise that any more than one could promise an
+    # absent class — which is the lesson `_an_absent_class` already drew two entries down,
+    # for the same reason, after the same two-of-two. So this is derived the same way, off
+    # the live queue, and the next landing that pays whatever it picks finds the control
+    # already pointing somewhere else.
+    "a live mechanism": _a_live_mechanism,
     # **Spelled in halves as of [#335](https://github.com/aseeber/PyFiji/issues/335) and
     # *derived* as of [#317](https://github.com/aseeber/PyFiji/issues/317)**, which is the
     # file's own idiom arriving here the hard way twice. This entry read `ChannelSplitter.split`
@@ -267,7 +297,13 @@ def test_the_dominant_idioms_are_not_flagged(tmp_path, idiom):
     quiet and wrong suppresses a real finding and nobody ever learns.
     """
     planted = tmp_path / "planted.py"
-    planted.write_text(f'"""{LEGITIMATE[idiom]}"""\n', encoding="utf-8")
+    # **A value may be a callable**, which is `_a_live_mechanism`'s doing: the live queue
+    # reads preferences and `prefs.load()` refuses to arrive after anything has been served
+    # from a default, so a derivation that touches it cannot run at import time. Resolved
+    # here instead, which is where every other fixture in this dict is already a string by.
+    sentence = LEGITIMATE[idiom]
+    sentence = sentence() if callable(sentence) else sentence
+    planted.write_text(f'"""{sentence}"""\n', encoding="utf-8")
     result = ca.audit([planted])
     assert not result.findings, f"{idiom} was flagged: {result.findings}"
     assert not result.triage, f"{idiom} was triaged: {result.triage}"
@@ -2423,7 +2459,19 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # and in both cases what the residue had recorded was a ruling naming a class
             # PyFiji has. Two of this family are left and they are the two whose sentences
             # name something the port genuinely lacks — ij1's own LZW and a lossy codec.
-            "FileSaver." + "saveAsGif", "FileSaver." + "saveAsJpeg",
+            #
+            # **Two became one with [#606](https://github.com/aseeber/PyFiji/issues/606)**,
+            # and the sentence above is the one this set has been most comprehensively
+            # wrong about. *ij1's own LZW* was offered as a thing *the port genuinely
+            # lacks*, in a clause whose whole point was to separate it from the two that
+            # had left by a build — and it was the easiest of the four, because ij1's own
+            # LZW is ij1's own **source**: `GifWriter.java:957-1273`, in `build/ij1src`,
+            # needing a reading and no reference at all. `saveAs` + `Gif` therefore leaves
+            # by a **third** route: not a stand-in for a JDK class and not a container
+            # around one, but a transcription of the thing itself. One of this family is
+            # left and it is the only one of the four whose codec was ever the JDK's on
+            # the arm its row takes.
+            "FileSaver." + "saveAsJpeg",
             # **#339's one, and it arrived by a route this set has not had: a sentence that
             # was *deleted* and a `def` that was *added*, on one commit.**
             # `Plugin` + `Installer.install` has been named in a refusal since #43 —

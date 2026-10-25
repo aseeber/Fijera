@@ -389,15 +389,22 @@ def test_the_gif_row_takes_the_arm_that_is_ij1s_own_code_and_not_the_jdks():
         assert shape and int(shape.group(3)) > 1, (
             "a one-slice specimen would take the ImageIO arm and this reading would be wrong")
 
-    assert cs.mechanism_named(writer.NOT_TRANSCRIBED["gif"]) == writer.PATH_ARMS["gif"][0]
-    # The contrast used to be with `png`, which has run since
-    # [#572](https://github.com/aseeber/PyFiji/issues/572); it is with `jpeg` now, and it is
-    # the same claim about the same two kinds of thing. `Gif...` keeps a **class** name
+    # ~~The contrast used to be with `png`, which has run since
+    # [#572](https://github.com/aseeber/PyFiji/issues/572); it is with `jpeg` now, and it
+    # is the same claim about the same two kinds of thing. `Gif...` keeps a **class** name
     # because the code it waits on is ij1's own, and `Jpeg...` keeps a **subsystem** name
-    # because the code it waits on is the JDK's. That is still the only distinction this
-    # table draws, and the row that left took neither side of it with it.
-    assert writer.PATH_ARMS["gif"][0] != writer.PATH_ARMS["jpeg"][0]
-    assert writer.PATH_ARMS["gif"][0].startswith("ij.plugin.")
+    # because the code it waits on is the JDK's.~~
+    #
+    # **`Gif...` left at [#606](https://github.com/aseeber/PyFiji/issues/606) and the
+    # distinction it was half of turned out to be a prediction.** A name that is an ij1
+    # class is a *reading*; a name that is a JDK subsystem is a *measurement*. The two
+    # sides of that pair have now been paid one landing apart and by opposite means —
+    # `png` under `jjs` over 115 designed cases, `gif` out of `build/ij1src` with no JVM
+    # at all — so the only thing left on this side of the table is the half that was
+    # always going to cost a measurement.
+    assert "gif" not in writer.PATH_ARMS and "gif" in writer.BUILT_ARMS
+    assert set(writer.PATH_ARMS) == {"jpeg"}
+    assert not writer.PATH_ARMS["jpeg"][0].startswith("ij.")
 
 
 # ----------------------------------------------------------- 6. what the ZIP cell can grade

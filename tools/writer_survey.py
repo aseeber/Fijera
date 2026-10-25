@@ -220,6 +220,17 @@ SECOND_WRITE = "<ij1's second write>"
 #: `CLOCK` — a digest over bytes ij1 does not reproduce either. Admitted only where the
 #: reference's own `diff` cell for that case names offsets, which is ij1 saying so.
 CLOCK = "<a clock reading>"
+#: `OTHER_ARM` — **a fourth, and the first that is about an arm rather than a format**
+#: ([#606](https://github.com/aseeber/PyFiji/issues/606)). `gif` is in `BUILT_ARMS` and five
+#: of this group's six specimens are single-slice, where `GifWriter.java:46`'s `nSlices==1`
+#: sends the write to `javax.imageio` instead of to `AnimatedGifEncoder2`. So one case in
+#: this group is **partly** built, which no sentinel above could say: `NO_ENCODER` is pinned
+#: against `PATH_ARMS` by `tests/test_writer.py` and would be red the moment the arm moved
+#: tables, and leaving the cells uncompared with no sentinel at all would have hidden the
+#: split. The condition is read off the refusal itself — `gif_writer.SINGLE_SLICE_ABSENT` —
+#: rather than off the specimen's shape, so a port that started refusing a *stack* could not
+#: wear this sentinel.
+OTHER_ARM = "<ij1's single-slice arm>"
 
 #: The bytes of a ZIP archive that are **not** a function of the image: the four-byte DOS
 #: date-and-time word, at `LOC+10` in the local header and at `CEN+12` in the central record.
@@ -374,15 +385,35 @@ def _bytes_answer(row) -> dict[str, str]:
     container. So the two fields are set here, by hand, and the path arm is called directly.
 
     Three of the five cases have no encoder in this port; they raise and the cells say which
-    sentinel and why.
+    sentinel and why. **Two, since [#606](https://github.com/aseeber/PyFiji/issues/606).**
+
+    **`gif` is the one case in this group whose bytes are not a function of the image**, and
+    it is the reason the two lines below exist. `GifWriter.java:69-73` reads
+    `Animator.getFrameRate()` when the image has no calibrated rate, and that is a `static`
+    seeded from the **preference file** (`Animator.java:12`). The reference's JVM was the
+    team's Fiji, whose file says `fps=60.0` against ij1's 7.0 default — one of five
+    behaviour keys that file moves, and the only one that is a rate (`prefs.FPS`'s note).
+    So the delay in `g8stack`'s graphic control extensions is 2 hundredths, and a PyFiji
+    side run with the preferences unloaded writes 14 instead: **same length, different
+    digest**, because the delay is two bytes inside a fixed-width block. Measured, not
+    reasoned — that cell was the only one of 210 that disagreed.
+
+    `prefs.reset()` then `load()` is `command_survey.precondition`'s own pair and is the
+    honest reproduction of the state the reference was taken in; `animator.reset()` is here
+    because this port memoises where ij1 initialises a static once per JVM, and a survey run
+    after anything else has asked for the rate would otherwise carry that answer in.
     """
     import hashlib
     import tempfile
-    from pyfiji.ij1 import writer
+    from pyfiji.ij1 import animator, gif_writer, prefs, writer
     from pyfiji.ij1.file_saver import FileSaver
     from pyfiji.ij1.shortfall import NotTranscribed
 
     case = row["case"]
+    if case == "gif":
+        prefs.reset()
+        prefs.load()
+        animator.reset()
     tmp = Path(tempfile.mkdtemp(prefix="pyfiji-writer-bytes-"))
     saver = FileSaver(build(row["specimen"]))
     saver.name = "out.dat"
@@ -390,9 +421,13 @@ def _bytes_answer(row) -> dict[str, str]:
     second = {"size2": SECOND_WRITE, "md52": SECOND_WRITE, "diff": SECOND_WRITE}
     try:
         getattr(saver, writer.ARGUMENTS[case])(str(tmp / "out.dat"))
-    except NotTranscribed:
-        return dict(second, name=NO_ENCODER, size=NO_ENCODER, md5=NO_ENCODER,
-                    hex=NO_ENCODER)
+    except NotTranscribed as absent:
+        # **Which sentinel is read off the refusal and never off the case.** `gif` is
+        # built, and its single-slice arm is not; the other two have no encoder at all.
+        sentinel = (OTHER_ARM if str(absent) == gif_writer.SINGLE_SLICE_ABSENT
+                    else NO_ENCODER)
+        return dict(second, name=sentinel, size=sentinel, md5=sentinel,
+                    hex=sentinel)
     names = sorted(p.name for p in tmp.iterdir())
     written = (tmp / names[0]).read_bytes() if names else b""
     # **`CLOCK` is a claim this side makes and the reference checks**, not a cell excused by
@@ -467,7 +502,7 @@ def _bytes_agrees(row, got, clock) -> bool:
     field, want = row["field"], unescape(row["value"])
     if got == SECOND_WRITE:
         return field in ("size2", "md52", "diff")
-    if got == NO_ENCODER:
+    if got in (NO_ENCODER, OTHER_ARM):
         return True
     if field == "hex" and clock not in (None, "none", "-"):
         mine, theirs = bytes.fromhex(got), bytes.fromhex(want)
@@ -538,7 +573,8 @@ def compare() -> int:
     # reference is worth needs the first number, not the total.
     answers = [case_answers(r).get(r["field"]) for r in rows]
     beyond = sum(1 for a in answers if a == REFUSED)
-    sentinel = sum(1 for a in answers if a in (NO_ENCODER, SECOND_WRITE, CLOCK))
+    sentinel = sum(1 for a in answers
+                   if a in (NO_ENCODER, SECOND_WRITE, CLOCK, OTHER_ARM))
     print(f"{len(rows)} cells, {len(counts)} groups: "
           + ", ".join(f"{g} {n}" for g, n in sorted(counts.items())))
     print(f"  {len(rows) - beyond - sentinel} compared cell for cell, {beyond} recorded "

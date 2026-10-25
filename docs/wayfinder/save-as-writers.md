@@ -639,3 +639,184 @@ The general form is about the loop rather than about PNG: **a cut-off iteration'
 written from what it had run so far**, and the gap between *green individually* and *green* is
 exactly the set of pins a landing moves in files it never opened. A resumed branch's first job
 is the full suite.
+
+## 8. [#606](https://github.com/aseeber/PyFiji/issues/606): `Gif...` runs, and the encoder was never the JDK's
+
+§7.5 re-read this row one landing before this one and answered *no, it did not get cheaper*.
+That was right about the work and wrong about the kind of work. The sentence it left --
+*"nothing learned here is about ij1's LZW or about a median cut"* -- reads as though the row
+were waiting on a measurement; it was waiting on a **reading**, and the reading was 2,057
+lines of `GifWriter.java` plus 527 of `MedianCut.java` sitting in `build/ij1src` the whole
+time.
+
+Both committed digests come back on the first comparison: `command-effects.tsv:71` is
+`o.tif:29000:9e65e54b` on specimen a and `o.tif:41683:2c5e134b` on specimen b, and this port
+reproduces both, byte for byte. **No Fiji was launched, no `jjs` was run, no capture was
+taken and no lock was held.**
+
+### 8.1 One cell, two digests, and the fork is a bit depth read after the image changed
+
+§3 found that ADR 0014's precondition gives every specimen `ovl=1:4,4,8,8`, so every measured
+cell here is on a flattening arm. What it did not go on to read is what the flatten does to
+the *dispatch*. `GifWriter.java:84-92`, once per slice:
+
+```java
+if (overlay!=null) {
+    Overlay overlay2 = overlay.duplicate();
+    overlay2.crop(i, i);
+    if (overlay2.size()>0) {
+        tmp.setOverlay(overlay2);
+        tmp = tmp.flatten();                                   // :89  -> RGB
+        if (imp.getBitDepth()==8)
+            new ImageConverter(tmp).convertRGBtoIndexedColor(256);   // :91
+    }
+}
+```
+
+`Overlay.crop(i,i)` keeps an unpositioned ROI on every slice, so `overlay2.size()>0` is true
+17 times for a and 16 for b and **neither specimen is ever encoded from its own pixels**.
+Both are RGB by `:89`. Then `:90` reads `imp.getBitDepth()` -- the **original** image's, not
+`tmp`'s, and `tmp` stopped being `imp`'s type one statement earlier -- so:
+
+| specimen | after `:89` | `:90` | quantiser | palette |
+|---|---|---|---|---|
+| a, 8-bit  | RGB | true  | `ij.process.MedianCut`, Heckbert over a 32x32x32 histogram | 33 entries, padded to 768 |
+| b, 16-bit | RGB | false | `NeuQuant`, a 256-neuron Kohonen net in BGR | 256 entries, exactly 768 |
+
+A transcription that had dispatched on `tmp.getType()` -- the obvious reading, and the one the
+method's shape invites -- would have found RGB on both and sent specimen a through `NeuQuant`.
+It would have produced a valid animated GIF of about the right size with the wrong palette,
+and the only thing in this tree that says so is the digest.
+
+### 8.2 `javax.imageio` is on the arm, and it is the arm nobody reaches
+
+`run:46` is `if (nSlices==1)`, and the single-slice branch is the only place this class names
+`ImageIO`. Both committed specimens are stacks. So the name `ij.plugin.GifWriter` carried a
+JDK encoder in its file and never in its row -- which the entry's own paragraph in
+`command_survey.MECHANISM_NAMES` had already said in its last three sentences. What it could
+not say is the consequence: **a mechanism whose body is ij1's source costs a reading, and one
+whose body is the JDK's costs a measurement**, and nothing in the queue distinguishes the
+two. `PNG...` (#572) and `ZIP...` (#546) each bought their answer from a running JVM; this
+bought nothing from one.
+
+`ij1/gif_writer.SINGLE_SLICE_ABSENT` is that arm, refused by name, with the guard above it
+transcribed as a live statement with a false condition.
+
+### 8.3 Two divisions by the same quantity, three dozen lines apart
+
+`MedianCut` is Heckbert's algorithm with Michael Schmid's 2023-11-26 refinement on top, and
+the refinement is where the care is. Each 15-bit histogram bin accumulates the sum of its
+pixels' offsets *inside* the 8x8x8 box, so a colour is the exact mean of the pixels that made
+it rather than the box's origin. That mean is computed twice:
+
+```java
+:314   double rBin = red(i) + sumOffsetR[i]/hist[i];                      // long / int
+:388   rLUT[k] = (byte)Math.round(red(h) + sumOffsetR[h]*(1./hist[h]));   // double
+```
+
+`:314`'s divisor is an `int` and its dividend a `long`, so Java truncates **before** the sum
+is promoted, and the distance search sees `+4` where the colour assignment sees `+4.75`. No
+comment in ij1 marks it and no reading of the surrounding prose would predict it.
+`tests/test_gif_writer.py::test_median_cut_divides_by_hist_twice_and_does_it_differently_each_time`
+reads both lines out of the pinned source, so a version that unified them turns red.
+
+Beside it: `Math.round(double)` is `floor(x+0.5)` and Python's `round` is banker's, at five
+sites that narrow a channel mean to a byte. A port using `round` would be wrong on exactly
+the halves -- which is where a two-colour bin lands most often.
+
+### 8.4 A dangling `if` that is not one, and a dialog that asks nothing
+
+Two readings of `AnimatedGifEncoder2` that only a parse gets right:
+
+* **`addFrame:267-275`.** `if(gctused)` has no braces, so `writeLSDgct();` alone is its
+  consequent and the `if (GCTloadedExternal)` under it -- indented as though nested -- runs
+  unconditionally. Both flags are false on every path this row reaches, so the arm is inert;
+  it is inert because of the flags and not because of the brace structure, and a
+  transcription that honoured the indentation would have been right for the wrong reason.
+* **`setoptions:340-403`.** It builds four `String[]` menus of choices, computes a `gctType`
+  and a `setTrans` from flags, **clears the flags it just read**, switches on the cleared
+  value, clears three more and returns `true`. It declares no `GenericDialog` and shows
+  nothing; every local it assigns is dead. The one statement with an effect is `setRepeat(0)`
+  at `:361`, which is the whole reason every file this class writes carries a NETSCAPE loop
+  extension. `run:67-68` tests the return value and would write nothing had it been false.
+
+### 8.5 The frame delay loses ten frames a second in two different units
+
+`:69-73` and `setDelay:573` are three operations and the order matters. `Calibration.fps` is
+0 on both specimens, so the rate is `Animator.getFrameRate()`, which ADR 0014's preference
+file has at **60** -- exactly the value `:72`'s `fps>60.0` clamp does not catch. Then
+`(int)((1.0/60.0)*1000.0)` truncates 16.666... to 16 **milliseconds**, and
+`Math.round(16/10.0f)` rounds 1.6 to 2 **hundredths**. The file plays at 50 frames a second
+and not at 60, and the ten are lost to two truncations in different units.
+
+### 8.6 What moved
+
+Every figure read off the tool that derives it.
+
+| instrument | before | after | the reading |
+|---|---|---|---|
+| mechanism queue | 28 labels / 19 names | **27 / 18** | a one-and-one. `ij.plugin.GifWriter` had one label and it was the only label on that name. |
+| `mechanism-reach.tsv` | 19 x 6 | **18 x 6**, `0 6` | a **seventh** consecutive `0 6`, and the first whose cause is a transcription rather than a re-filing: the landing added no ij1 node, so not one surviving reading moved. |
+| `port_barrier` | 859/1179/1 over 2039 | **869/1187/1 over 2057** | eighteen arrived, none left, **none flipped** -- 10 `built` to 8 `refuses`, and the 10 are the two encoders' leaf methods, which call nothing that can refuse. |
+| `MODULES` | 299 | **301** | `ij1/gif_writer.py` and `ij1/median_cut.py`, breaking a three-landing run of flat readings. |
+| `REFUSING_DEFS` / `WHOLE_BODY_REFUSALS` | 332 / 82 | **335 / 82** | five arriving raisers, seven `raise` sites, **zero doors** -- every one a complete transcription with a named arm refused in place. |
+| `silent_arms` | 554 sites / 176 files / `ROW_EXPOSURE` 211 | **565 / 178 / 211** | the corpus rises by eleven and **`ROW_EXPOSURE` does not move**, which breaks a twelve-landing streak -- see 8.7. |
+| `silent_arms.GATED["subject"]` | 10 | **11** | the gate's plainest specimen: an item leading with the transparency setters and then *explaining* that `Prefs.getTransparentIndex()` supplies `-1`, which is a live call. The lead has the subject; the live call is the condition. |
+| `claim_audit` | residue carries `GifWriter` | **gone** | `ij1/prefs.py` said *"`ij1/writer.py` keeps `gif` refusing"* -- true for one landing, and the tool printed it inside the session that falsified it. |
+| `check_sweep` | 60 | **60** | no tool added. Both new files are under `src/pyfiji/ij1/`, not `tools/`. |
+
+### 8.7 The row that ran did not join `silent_arms`' blind spot, and that is a finding
+
+Twelve consecutive landings have raised `ROW_EXPOSURE` by exactly the rows they made run, and
+[#607](https://github.com/aseeber/PyFiji/issues/607)'s entry in that tool stated it as a
+rule: *every row this project makes run joins this blind spot on the commit that frees it,
+because a module honest enough to have run a row is a module that wrote down what it
+skipped.*
+
+`Gif...` does not. The corpus rises by eleven sites across two new files and the pin sits
+still at 211, because **the module that names the absences is not the module that backs the
+row**. `Gif...`'s class is `ij.plugin.filter.Writer`, which is `ij1/writer.py`; the eleven
+sentences are in `ij1/gif_writer.py` and `ij1/median_cut.py`, and `--rows` puts both of those
+in its *backing no row* list. The encoder is one hop below the registry class.
+
+So the rule holds for every row whose class is its own worker, and fails for a row that
+dispatches -- and `File > Save As` is eleven rows of dispatch. The pin is a property of the
+module a row is answered by, which is what #607 said in the sentence *after* the rule; this
+is the first landing on which the two halves of that paragraph disagree about one commit.
+
+### 8.8 `Jpeg...`, accounted for: the optional measurement was not attempted
+
+The ticket offered an optional `jjs` round -- whether libjpeg's `islow` DCT with the JDK's
+tables at `FileSaver.getJpegQuality()` reproduces the JDK's bytes, and what
+`JpegWriter.java:83-123`'s chroma-subsampling arm changes. **It was not run**, and the label
+keeps `an ImageIO encoder`.
+
+The reason is scope rather than difficulty: the GIF arm was a 2,500-line transcription, and a
+JPEG round would have been a second landing with its own reference asset, its own survey tool
+and its own `--check`. 7.5's reading of why that row is harder is unchanged and nothing here
+touches it. What 8.2 adds is the *category*: `an ImageIO encoder` is, as of this landing, the
+only entry left in `MECHANISM_NAMES` whose body is genuinely a JDK encoder on the arm its row
+takes -- so the next reader pricing it should expect a measurement, and should expect the
+reading to be cheap and the asset to be the whole cost.
+
+### 8.9 Declared and not paid
+
+* **`writeImage`/`writeImageWithTransparency` (`:109-136`)** -- the single-slice
+  `javax.imageio` arm. No committed cell reaches it.
+* **`AnimatedGifEncoder2`'s global-colour-table half** -- `loadGCT8bit`, `extractGCTrgb`,
+  `loadGCTrgb`, `setGCT`, `GlobalColorTableused`, `writeLSDgct`'s body and the `gctused` arms
+  of three methods. Nothing in 1.54p sets the flag; the `if`s that read it are transcribed
+  and false.
+* **The transparency override** -- `TransparentIndex:322-335`, `findClosest:798-815` and
+  `Process8bitCLT`'s `autotransparent` arm. Reachable only through a
+  `Prefs.getTransparentIndex()` in `0..255`, which `Edit > Options > Input/Output` would
+  write and which is not built.
+* **An 8-bit display window that is not `0..255` in `Process8bitCLT`** -- ij1 keeps that
+  window *inside* the processor's `IndexColorModel` and ADR 0007 keeps it beside an unramped
+  palette, so the two stores disagree exactly there. Refused by name; paying it is composing
+  `byte_processor.ramp` onto the palette.
+* **`:96-102`'s `catch(Exception e)`**, which would write a truncated GIF and report success.
+* **`MedianCut.convert(int)`, `getColorCount`, `getModalColor` and `Cube.toString`** -- four
+  methods with no caller in the pinned tree.
+* **`LZWEncoder` (`:1741-2056`)**, byte-identical to `LZWEncoder2` and constructed by
+  nothing. The port transcribes the one with a caller and names the other.

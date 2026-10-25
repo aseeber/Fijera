@@ -104,8 +104,9 @@ import os
 import numpy as np
 
 from pyfiji.ij1 import (analyzer, bmp_writer, composite_image, file_info as fi_mod,
-                        fits_writer, image_writer, lut as lut_mod, png_writer, pnm_writer,
-                        prefs, roi_encoder, text_encoder, tiff_encoder, zip_output_stream)
+                        fits_writer, gif_writer, image_writer, lut as lut_mod, png_writer,
+                        pnm_writer, prefs, roi_encoder, text_encoder, tiff_encoder,
+                        zip_output_stream)
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
@@ -524,12 +525,24 @@ class FileSaver:
         row. The static is transcribed anyway, as `ok_for_gif` below — it is public API and
         a caller may ask it — and the reference grades both, which is how the disagreement
         between them became a cell rather than a reading.
+
+        `:361` is `IJ.runPlugIn(imp, "ij.plugin.GifWriter", path)` and `:363` is
+        `return true` **whatever the writer did** — `GifWriter.save` has an `error` field
+        and this arm reads neither it nor the plugin's return. So a GIF that failed to write
+        is reported as a success here, which is `saveAsPng`'s shape too
+        ([#572](https://github.com/aseeber/PyFiji/issues/572)).
+
+        `updateImp(fi, FileInfo.GIF_OR_JPG)` at `:362` is what renames the window to the
+        file's name and clears `changes` — `command-effects.tsv:71`'s `img.title`, `img.chg`
+        and `img.fi` terms are all that one call.
         """
         if path is None:                                           # :350
             path = self.get_path("GIF", ".gif")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_gif")
+        gif_writer.GifWriter().run_plugin(path, self.imp)          # :361
+        self._update_imp(self.fi, fi_mod.GIF_OR_JPG)               # :362
+        return True                                                # :363
 
     def save_as_jpeg(self, path=None) -> bool:
         """FileSaver.saveAsJpeg, the dialog arm at `:375-382`, path arm at `:388-392`.
@@ -1222,8 +1235,17 @@ class FileSaver:
 #: and `:62-76` additionally spends a **quality** on its `ImageWriteParam` — a lossy
 #: parameter PNG has no counterpart for. So the pair shared a package and never shared a
 #: difficulty, and `save_as_png` above is the method that replaced this entry.
+#:
+#: **And `Gif...` left at [#606](https://github.com/aseeber/PyFiji/issues/606), which makes
+#: the sentence above half right a second time.** That entry named `ij.plugin.GifWriter`, and
+#: the class turned out to hold no JDK encoder on the arm this row takes at all: both
+#: committed specimens are stacks, `GifWriter.java:46`'s `nSlices==1` is false, and
+#: `javax.imageio` sits on the branch nobody reaches. What was missing was 1,900 lines of
+#: ij1's own `AnimatedGifEncoder2`, `LZWEncoder2` and `NeuQuant` plus `ij.process.MedianCut`
+#: in front of them — a transcription, not a measurement. So of the three entries this table
+#: has had since #494, one was a JDK subsystem that yielded to `jjs` (#572), one was ij1's
+#: own code all along, and the one left is the only true JDK encoder among them.
 _OTHER_FORMATS = {
-    "save_as_gif": ("saveAsGif", ":359-363", "ij.plugin.GifWriter"),
     "save_as_jpeg": ("saveAsJpeg", ":388-393",
                      "an ImageIO encoder, which JpegWriter.saveAsJpeg reaches at "
                      "JpegWriter.java:62-76 through getImageWritersByFormatName(\"jpeg\") "

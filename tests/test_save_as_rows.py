@@ -410,10 +410,16 @@ def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
     # along. What is left behind it is `Gif...`, which is ij1's own LZW, and `Jpeg...`,
     # which is lossy — and a lossy codec is the only one of the four that #494's word was
     # ever exactly right about.
+    # **And `Gif...` crossed at [#606](https://github.com/aseeber/PyFiji/issues/606)**,
+    # which makes the sentence above exactly right about `Jpeg...` and wrong about the
+    # other half of its own clause: *ij1's own LZW* was never a wall, because ij1's own
+    # source is in `build/ij1src` and reading it needs no reference at all. Lossy is the
+    # one property of the four #494 named that has survived every re-reading.
     assert set(writer.MENU_ROWS) == {"Tiff...", "Raw Data...", "LUT...", "Text Image...",
-                                     "BMP...", "PGM...", "FITS...", "ZIP...", "PNG..."}
-    assert len(writer.MENU_GAPS) == 2 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
-    assert set(writer.MENU_GAPS) == {"Gif...", "Jpeg..."}
+                                     "BMP...", "PGM...", "FITS...", "ZIP...", "PNG...",
+                                     "Gif..."}
+    assert len(writer.MENU_GAPS) == 1 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
+    assert set(writer.MENU_GAPS) == {"Jpeg..."}
 
 
 # ------------------------------- 5. nothing else in 1.54p reaches either class, and what follows
