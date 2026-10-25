@@ -54,6 +54,7 @@ import locale
 import os
 import pathlib
 
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QTextCursor
 from PySide6.QtWidgets import QPlainTextEdit, QVBoxLayout
 
@@ -133,6 +134,20 @@ class Editor(PlugInFrame):
         #: `:98` — the index into `ij1/editor.SIZES`, the preference read ruled in that
         #: module. An instance field in ij1, where `TextWindow`'s is a static.
         self.font_size_index = editor.DEFAULT_FONT_SIZE_INDEX
+        #: `:117` — set by `enter_interactive_mode` and read by `key_released:1135`, which is
+        #: the whole of the switch between *a window with text in it* and *a window that runs
+        #: what you type*. `create:346` is the only thing in this port that turns it on.
+        self.interactive_mode = False
+        #: `:118-119` — the two evaluators `run_macro:1146-1156` builds lazily, one per
+        #: language, each clearing the other. `interpreter` is an `ij1.interpreter.Interpreter`
+        #: and `evaluator` stays `None` for ever here, because `ij.plugin.JavaScriptEvaluator`
+        #: is `ij1/editor.NOT_TRANSCRIBED["javascript"]`.
+        self.interpreter = None
+        self.evaluator = None
+        #: `:120` — how many times this window has entered interactive mode. `:1240` shows the
+        #: *Type "help" for info.* tail only on the first two, and it is an **instance** field,
+        #: so a second window starts the count again. Load-bearing for the banner a test reads.
+        self.message_count = 0
         #: Not ij1's, and not a widget: which of `ij1/editor.MENU_CENSUS`' seven menus this
         #: window got. `addMenuBar` gives four unconditionally and `create` adds one or two
         #: more on the name, so the set **is** an observable of `create` and is the only way a
@@ -161,9 +176,19 @@ class Editor(PlugInFrame):
         self.ta = QPlainTextEdit(self)
         self.ta.setFont(ij_font(editor.SIZES[self.font_size_index]))
         outer.addWidget(self.ta)                                  # :167, add(ta)
-        # `:162-163` ta.addTextListener(this) / ta.addKeyListener(this) — `textValueChanged`
-        # sets `changes` and `keyPressed` runs macros; neither is built, and Qt's equivalent
-        # would be `textChanged` and `keyPressEvent`.
+        # `:162` ta.addTextListener(this) — `textValueChanged:1061` sets `changes`. Not built.
+        #
+        # `:163` **`ta.addKeyListener(this)`, and this is the statement the row needed.** An
+        # `Editor` implements `KeyListener`, so the text area reports every key to the frame;
+        # `key_released` below is `keyReleased:1126-1137` and it is the door the Interactive
+        # Interpreter runs through. Qt has no listener list to join, so the frame installs
+        # itself as the widget's **event filter**, which is the same arrangement: a second
+        # object seeing the widget's events after the widget has handled them.
+        #
+        # This comment used to say *"`keyPressed` runs macros; neither is built"*. Both halves
+        # were wrong and [#607](https://github.com/aseeber/PyFiji/issues/607) found it by
+        # reading the two methods — see `key_released`.
+        self.ta.installEventFilter(self)                          # :163
         # `:164` if (IJ.isLinux()) ta.setBackground(Color.white) — ADR 0001 pins Windows.
         # `:165-166` addKeyListener(ij) / ta.addMouseListener(this) — AWT routing a key press
         # to the application and a click to `showLinePos:1101`, the line-number status line.
@@ -178,7 +203,24 @@ class Editor(PlugInFrame):
         # over a preference neither of which this port reads; `ij1/java_properties.py`'s
         # ruling, applied to a static `ij1/editor.py` declares as its default.
 
-    # -- the title, and the one inherited method that had to be overridden ---
+    # -- the title, the size, and the one inherited method that had to be overridden ---
+    def set_size(self, width, height):
+        """`java.awt.Component.setSize(int,int)` — inherited in ij1, written here.
+
+        `SimpleCommands.java:216` is the one caller in this install: `ed.setSize(600, 500)`
+        between `new Editor()` and `create`, and it is the only row of this class that asks
+        for a size at all. Qt's spelling is `resize`, which is the same contract — the window
+        is sized, not the layout's preference changed.
+
+        **Later than ij1's, by one statement that moved.** `ui/main_window._build_plug_in_frame`
+        shows the window in the constructor's place (see the module docstring), so by the time
+        this runs the frame is already on screen where ij1's is not shown until `create:351`.
+        The resulting geometry is the same; what differs is that a watcher would see the
+        window at its default size for one event loop turn. Nothing in a committed cell can
+        see that, and it is written down rather than left to be rediscovered.
+        """
+        self.resize(int(width), int(height))
+
     def get_title(self):
         """`java.awt.Frame.getTitle()` — Qt's window title, which `set_window_title` moves.
 
@@ -228,10 +270,20 @@ class Editor(PlugInFrame):
         if a caller does reach it, because silently skipping the install would make the window
         claim an outcome it did not produce.
 
-        **`:346-350`'s interactive arm is likewise unreachable from a row**: `INTERACTIVE_NAME`
-        is `"Interactive Interpreter"` and Fiji answers that label from its own Script Editor,
-        which is a different class (`new_plugin.py`'s table). The refusal names the
-        interpreter, which is the mechanism, rather than this method.
+        **`:346-350`'s interactive arm is the one row of this install that this class answers
+        on its own**, and this paragraph said the opposite for 112 tickets. It read
+        *"likewise unreachable from a row: `INTERACTIVE_NAME` is `"Interactive Interpreter"`
+        and Fiji answers that label from its own Script Editor, which is a different class
+        (`new_plugin.py`'s table)"*, and every clause of it is wrong about this tree:
+        `docs/wayfinder/command-inventory.tsv:723` is
+        `Plugins ▸ Macros ▸ Interactive Interpreter...`, backed by
+        `ij.plugin.SimpleCommands("interactive")`, whose `:214-218` is three statements ending
+        in `create(Editor.INTERACTIVE_NAME, "")`. There is **no**
+        `Plugins ▸ Scripting ▸ Interactive Interpreter...` in this install at all — the
+        `Scripting` submenu's one scripting console is `Script Interpreter`
+        (`:1127`, `org.scijava.ui.swing.script.ScriptInterpreterPlugin`), a different label
+        backed by a different class — so the diverted-to-Fiji reading had nothing under it.
+        [#607](https://github.com/aseeber/PyFiji/issues/607) built the arm.
 
         `:340-341`'s `show()` is `ui/main_window`'s — see the module docstring — and
         `:342-345`'s `dispose()` beside it is the `dontShowWindow` arm that only
@@ -263,9 +315,16 @@ class Editor(PlugInFrame):
                          if self.run_bar else None)
         if text.startswith("//@AutoInstall") and name.endswith((".ijm", ".txt")):   # :334
             editor.refuse("installer")                           # :336
-        # `:340-345` — show(), the dontShowWindow dispose, and the interactive arm.
+        # `:340-345` — show() and the dontShowWindow dispose. See the module docstring.
         if name == editor.INTERACTIVE_NAME:                       # :346
-            editor.refuse("interpreter")                         # :347
+            self.enter_interactive_mode()                         # :347
+            txt = self.ta.toPlainText()                           # :348
+            # `:349` — setCaretPosition(txt.length()). The banner `:347` just appended is the
+            # whole of `txt` for this row, so the caret lands after it and the first Enter a
+            # user presses has a line above it that `run_macro:1212` skips by prefix.
+            cursor = self.ta.textCursor()
+            cursor.setPosition(len(txt))
+            self.ta.setTextCursor(cursor)
         WindowManager.set_window(self)                            # :351
         #: `:354` — `checkForCurlyQuotes = true`, read by `textValueChanged:1063` and by
         #: nothing else. The listener is not built, so this is a flag with no reader; kept
@@ -379,10 +438,13 @@ class Editor(PlugInFrame):
         it is pushed right. Both are ij1's and both are easy to lose: a transcription that wrote
         `insert(text, start)` would look right and would produce different text.
 
-        `ij.plugin.frame.Functions` is the caller — it inserts a macro function's signature —
-        and it is a named absence, so nothing here reaches this. Transcribed for
-        `new_plugin.plugin_source`'s reason: a computation below a refusal is invisible unless
-        something can call it without the refusal.
+        **It has a live caller now.** This docstring used to end *"`ij.plugin.frame.Functions`
+        is the caller … and it is a named absence, so nothing here reaches this"*, which was
+        true of #495's tree and stopped being true at
+        [#607](https://github.com/aseeber/PyFiji/issues/607): `run_macro:1215` inserts every
+        answer the Interactive Interpreter computes through this method, so the two spaces and
+        the newline are now *the output format of a running row* rather than a shape nothing
+        reads. `FunctionFinder` is still absent and is still the other caller.
         """
         if self.ta is None:                                       # :1247
             return
@@ -391,6 +453,238 @@ class Editor(PlugInFrame):
         cursor.setPosition(start)
         cursor.insertText("  " + text + "\n")                     # :1249
         self.ta.setTextCursor(cursor)
+
+    # -- interactive mode, :1126-1245 ---------------------------------------
+    #
+    # `Plugins ▸ Macros ▸ Interactive Interpreter...` is the one row of this install that
+    # reaches this block, and it reaches all of it: `SimpleCommands.java:214-218` opens an
+    # `Editor` under the name `create:346` tests for, which turns `interactive_mode` on, and
+    # from then on every Enter the text area reports runs a line of macro code.
+    def eventFilter(self, watched, event):
+        """Qt's half of `:163`'s `ta.addKeyListener(this)` — see the constructor.
+
+        **Qt's name, not ij1's**, which is why it is spelled in camel case: it is an override
+        of `QObject.eventFilter` and Qt calls it by that name. Everything it decides is
+        delegated to `key_released`, which is ij1's method under ij1's name, so the only thing
+        this adds is the routing AWT did with a listener list.
+
+        `False` is returned unconditionally — *do not consume* — because an AWT `keyReleased`
+        cannot swallow the event either: the `TextArea` has already handled the key by the time
+        its listeners run, and that ordering is exactly what `run_macro`'s caret arithmetic
+        depends on. See `key_released`.
+        """
+        if watched is self.ta and event.type() == QEvent.KeyRelease:
+            self.key_released(event)
+        return False
+
+    def key_released(self, e):
+        """keyReleased(KeyEvent), Editor.java:1126-1137 — **`keyReleased`, and four documents said `keyPressed`.**
+
+            if (interactiveMode && e.getKeyChar()=='\\n')
+                runMacro(e);
+
+        `Editor.keyPressed` is `:1086-1088` and **its entire body is a commented-out line**:
+
+            public void keyPressed(KeyEvent e) {
+                //IJ.setKeyDown(e.getKeyCode());
+            }
+
+        Four sentences in this port named `keyPressed:1135` as the door the Interactive
+        Interpreter runs through — `ij1/simple_commands.NOT_TRANSCRIBED["interactive"]`, this
+        file's constructor comment, and two in `ij1/editor.py` — and `:1135` is thirty lines
+        inside `keyReleased`. #607 found it by reading both methods to build one of them.
+
+        **The distinction is load-bearing and not a citation slip.** AWT delivers
+        `keyReleased` *after* the `TextArea` has inserted the character, so when this runs the
+        newline is already in the document and the caret is already past it. `run_macro`'s
+        first arithmetic is `pos2 = ta.getCaretPosition()-2`, which steps back over that
+        newline to land on the last character of the line just typed. On `keyPressed` the
+        newline would not be there yet, `pos2` would point one character earlier, and every
+        line evaluated would have lost its final character. A port that had wired the name the
+        prose gave would have run `log(2` for `log(2)`.
+
+        **`e.getKeyChar()=='\\n'` is asked of the key and not of the text here.** AWT gives
+        `VK_ENTER` the key char `'\\n'`; Qt's `QKeyEvent.text()` for `Qt.Key_Return` is
+        `'\\r'` on this platform, so testing the text would be false for every Enter ever
+        pressed. The key code is the faithful question — `Key_Enter` is the keypad's and
+        AWT reports the same `'\\n'` for it.
+
+        `:1127-1134`'s caret read and `insertSpaces`/`VK_TAB` arm is **not** built: `insert_spaces` is one of
+        the six preferences `ij1/editor.py`'s docstring rules read-as-default, its default is
+        `False`, and `detab` is a named absence. Named here rather than silently dropped,
+        because a reader of `:1129` will look for it.
+        """
+        # `:1127-1134` — the caret read and the insertSpaces/TAB arm, above.
+        if self.interactive_mode and e.key() in (Qt.Key_Return, Qt.Key_Enter):   # :1135
+            self.run_macro(e)                                     # :1136
+
+    def run_macro(self, e):
+        """runMacro(KeyEvent), Editor.java:1139-1217 — one line of the text area, evaluated.
+
+        Nine arms over the text between the previous newline and the caret, and the whole
+        method is below `ij.macro.Interpreter`, which this port has had since
+        [#578](https://github.com/aseeber/PyFiji/issues/578) and could not reach until #607
+        built `Interpreter.eval`.
+
+        **The parameter is dead.** ij1 declares `KeyEvent e` and the body never reads it — the
+        key that got here was already tested by `key_released`. Kept because it is the
+        signature, and because a reader looking for what `e` decides is owed the answer
+        *nothing*.
+
+        **The line is found backwards from the caret, not forwards from a line number**
+        (`:1142-1150`): `pos2` is the caret minus two, which is the last character *before*
+        the newline the Enter just inserted, and `pos1` walks back to the previous `'\\n'` or
+        to 0. So `code` is `text[pos1:pos2+1]` and it begins with a newline for every line but
+        the first — ij1's own slice, kept, because `code.equals("\\n")` at `:1163` is a guard
+        that only makes sense if it can happen. That is also why a caret parked in the *middle*
+        of an old line re-runs that whole line: ij1's own help says *"Move cursor to end of
+        line and press 'enter' to repeat"*.
+
+        **Two of the nine arms refuse, both are the same absence, and the first of the two is
+        above every arm rather than among them.** `is_script` is `getTitle().endsWith(".js")`,
+        false for `Interactive Interpreter` and true the moment the `js` command below renames
+        the window — and `:1151-1155` builds the evaluator *before* `code` is even sliced. So
+        a `js` typed into this window makes every later Enter reach
+        `ij1/editor.NOT_TRANSCRIBED["javascript"]`, including a blank one, including `help`,
+        including the `macro` command that would switch back. Four of the nine arms are
+        therefore unreachable here (`examples`, `help`'s script tail, the `.js` evaluation,
+        and `macro` once you are in `.js` mode) and all four are below one absence, not four.
+        The refusal is raised rather than skipped: a window that silently did nothing for a
+        `.js` line would be reporting a shortfall as an ij1 outcome (ADR 0018 §1).
+
+        `:1212`'s last guard — `!code.startsWith("[Macro ") && !code.contains("waitForUser")`
+        — is what keeps the interpreter off its own banner: re-running a line whose text is
+        `[Macro interactive mode...]` would be a syntax error, and ij1 skips it by prefix.
+        """
+        from pyfiji.ij1.interpreter import Interpreter
+
+        is_script = self.get_title().endswith(".js")              # :1140
+        text = self.ta.toPlainText()                              # :1141
+        pos2 = self.ta.textCursor().position() - 2                # :1142
+        if pos2 < 0:                                              # :1143
+            pos2 = 0
+        pos1 = 0                                                  # :1144
+        for i in range(pos2, -1, -1):                             # :1145-1150
+            if i == 0 or text[i] == "\n":
+                pos1 = i
+                break
+        if is_script:                                             # :1151
+            if self.evaluator is None:                            # :1152
+                self.interpreter = None                           # :1153
+                editor.refuse("javascript")                       # :1154
+        else:                                                     # :1156
+            if self.interpreter is None:                          # :1157
+                self.evaluator = None                             # :1158
+                self.interpreter = Interpreter()                  # :1159
+        code = text[pos1:pos2 + 1]                                # :1162
+        if len(code) == 0 or code == "\n":                        # :1163-1164
+            return
+        elif len(code) <= 6 and "help" in code:                   # :1165
+            # `:1166-1170` — five lines always, then two more on the language. ij1 spells
+            # `cmd` on macOS and `ctrl` everywhere else; ADR 0001 pins the target at Windows,
+            # so `IJ.isMacOSX()` is false at both sites and `ctrl` is what is written.
+            self.append("  Type a statement (e.g., \"run('Invert')\") to run it.\n")
+            self.append("  Enter an expression (e.g., \"x/2\" or \"log(2)\") to evaluate it.\n")
+            self.append("  Move cursor to end of line and press 'enter' to repeat.\n")
+            self.append("  \"quit\" - exit interactive mode\n")
+            self.append("  ctrl+M - enter interactive mode\n")
+            if is_script:                                         # :1171-1173
+                self.append("  \"macro\" - switch language to macro\n")
+                self.append("  \"examples\" - show JavaScript examples\n")
+            else:                                                 # :1174-1176
+                self.append("  ctrl+shift+F - open Function Finder\n")
+                self.append("  \"js\" - switch language to JavaScript\n")
+        elif is_script and len(code) == 9 and "examples" in code:  # :1178
+            self.append(editor.JS_EXAMPLES)                       # :1179
+        elif len(code) <= 3 and "js" in code:                     # :1180
+            self.interactive_mode = False                         # :1181
+            self.interpreter = None                               # :1182
+            self.evaluator = None                                 # :1183
+            self.change_extension(".js")                          # :1184
+            self.enter_interactive_mode()                         # :1185
+        elif len(code) <= 6 and "macro" in code:                  # :1186
+            self.interactive_mode = False                         # :1187
+            self.interpreter = None                               # :1188
+            self.evaluator = None                                 # :1189
+            self.change_extension(".txt")                         # :1190
+            self.enter_interactive_mode()                         # :1191
+        elif len(code) <= 6 and "quit" in code:                   # :1192
+            self.interactive_mode = False                         # :1193
+            self.interpreter = None                               # :1194
+            self.evaluator = None                                 # :1195
+            self.append("[Exiting interactive mode.]\n")          # :1196
+        elif is_script:                                           # :1197-1211
+            # The `.js` evaluation itself: `load("nashorn:mozilla_compat.js")` prepended to
+            # `JavaScriptIncludes` prepended to the code, then `evaluator.eval(code)`, then an
+            # `updateAndDraw` on the current image when the line mentioned `ip.`. Unreachable
+            # today only because the `is_script` arm at `:1154` already refused above; written
+            # as a refusal rather than left out so that building the evaluator leaves one site
+            # to change.
+            editor.refuse("javascript")
+        elif not code.startswith("[Macro ") and "waitForUser" not in code:   # :1212
+            rtn = self.interpreter.eval(code)                     # :1213
+            if rtn is not None:                                   # :1214
+                self.insert_text(rtn)                             # :1215
+
+    def change_extension(self, ext):
+        """changeExtension(String), Editor.java:1219-1225 — the title up to its first dot, plus `ext`.
+
+        **`setTitle` and not `setWindowTitle`**, so `:280`'s `Menus.updateWindowMenuItem` does
+        not run and the application's `Window` menu keeps the old name. ij1's asymmetry, and
+        it is visible: `wins=` reads `getTitle()` and follows, while the menu entry does not.
+
+        `indexOf(".")` is the **first** dot and not the last, so a title with a dot in the
+        middle loses everything after it. `Interactive Interpreter` has none, which is why the
+        `js` command makes `Interactive Interpreter.js` rather than replacing an extension.
+        """
+        title = self.get_title()                                  # :1220
+        index = title.find(".")                                   # :1221
+        if index > -1:                                            # :1222
+            title = title[:index]                                 # :1223
+        self.setWindowTitle(title + ext)                          # :1224
+
+    def enter_interactive_mode(self):
+        """enterInteractiveMode(), Editor.java:1227-1244 — a guard, a dialog, a banner, a flag.
+
+        **It builds no interpreter**, which is what #578 found when it went to re-point this
+        port's sentence at the thing that does: `:1228-1243` is an early return, a
+        `GenericDialog` on long text, a message and two assignments. The interpreter arrives
+        on the *Enter* key, in `run_macro`.
+
+        **`:1231`'s dialog is unreachable from this row and is built anyway.** It fires only
+        when the text area already holds more than 400 characters *and* the title starts with
+        neither `Untitled` nor `Interactive Interpreter` — and the row opens an empty window
+        under exactly that second name, so the guard is false twice over on the way in. It is
+        reachable the other way: the `js` and `macro` commands re-enter this method on a window
+        that has been typed into, and `change_extension` has by then renamed it to
+        `Interactive Interpreter.js`, which still starts with `INTERACTIVE_NAME`. So the arm
+        needs a window renamed by something else to fire, and `display:435` is the one method
+        that does that — transcribed for `insert_text`'s reason, and asserted by a test that
+        reaches it without a row.
+
+        `:1241`'s `messageCount<=2` is why the *Type "help" for info.* tail appears on the
+        first two entries of a window's life and not afterwards.
+        """
+        from pyfiji.ij1.generic_dialog import GenericDialog
+
+        if self.interactive_mode:                                 # :1228-1229
+            return
+        title = self.get_title()                                  # :1230
+        if (self.ta is not None and len(self.ta.toPlainText()) > 400    # :1231
+                and not (title.startswith("Untitled")
+                         or title.startswith(editor.INTERACTIVE_NAME))):
+            gd = GenericDialog("Enter Interactive Mode")          # :1232
+            gd.add_message("Enter mode that supports interactive\n"
+                           "editing and running of macros and scripts?")   # :1233
+            gd.set_ok_label("Enter")                              # :1234
+            gd.show_dialog()                                      # :1235
+            if gd.was_canceled:                                   # :1236-1237
+                return
+        language = "JavaScript " if title.endswith(".js") else "Macro "   # :1239
+        self.message_count += 1                                   # :1240
+        help_tail = " Type \"help\" for info." if self.message_count <= 2 else ""   # :1241
+        self.append("[" + language + "interactive mode." + help_tail + "]\n")   # :1242
+        self.interactive_mode = True                              # :1243
 
     # -- the file, :442-470, :1315-1344 and :1361-1375 ----------------------
     def save(self):

@@ -71,13 +71,23 @@ WHAT IS NOT HERE, AND EVERY ITEM IS BELOW A STATEMENT NO COMMITTED CELL REACHES
 The block `tools/silent_arms.py` counts as this class's exposure. `NOT_TRANSCRIBED` below is
 the machine-readable half; this is the reading.
 
-* **`ij.macro.Interpreter`** — `runMacro:1139-1218`, `evaluateMacro:551-557`,
-  `enterInteractiveMode:1227-1245` and the whole `Debugger` interface (`debug:1706-1776`).
-  #495's own body rules it: *"Running a macro from the editor goes through
-  `ij.macro.Interpreter`, which is its own named mechanism; refuse it by that name rather
-  than building an interpreter here."* It is already a `MECHANISM_NAMES` entry and this class
-  adds no label to it, because no row of this class runs a macro — `create` builds the
-  **Macros** menu and a click on one of its items is what would.
+* **`ij.macro.Interpreter`'s menu and debugger arms** — `evaluateMacro:551-557`,
+  `evaluateLine:633-652` and the whole `Debugger` interface (`debug:1706-1776`), each reached
+  from an item of the **Macros** or **Debug** menu `create:291-321` builds. #495's own body
+  ruled it: *"Running a macro from the editor goes through `ij.macro.Interpreter`, which is
+  its own named mechanism; refuse it by that name rather than building an interpreter here."*
+  The mechanism arrived at #578 and `Editor`'s own door to it opened at
+  [#607](https://github.com/aseeber/PyFiji/issues/607), so **`runMacro:1139-1217` is built**
+  and what is left here is the menu items, which no committed cell clicks.
+
+  Three details of the old entry were wrong and are corrected rather than dropped. It cited
+  `runMacro:1139-**1218**`, which is one past the method (`:1218` is blank and `:1219` is
+  `changeExtension`). It cited `enterInteractiveMode:1227-**1245**`, one past that method
+  too, and listed it as an Interpreter caller when #578 had already established it builds no
+  interpreter at all — a correction made in `simple_commands.py` and not copied here. And
+  every account of the door named `keyPressed:1135`; `keyPressed` is `:1086-1088` and its
+  body is a commented-out line, while `:1135` is inside **`keyReleased:1126-1137`**. See
+  `ui/editor.Editor.key_released` for why the two are not interchangeable.
 * **`ij.plugin.JavaScriptEvaluator`** (`evaluateJavaScript:558-591`) and the BeanShell and
   Jython arms behind `evaluateScript:592-625`, which end in `Macro_Runner.downloadJar` —
   a network fetch of a jar, which is `Update ImageJ...`' shape and ADR 0018's named absence
@@ -142,10 +152,57 @@ INSTALL_BUTTON = 8
 #: so that the two cannot part company here the way they can there.
 MACROS_MENU_ITEMS = 15
 
-#: `:64` — the title `create:349` tests for before entering interactive mode. `Fiji`'s
-#: `Plugins ▸ Scripting ▸ Interactive Interpreter...` does **not** reach it: that label is one
-#: of the four the mechanism queue files under Fiji's Script Editor.
+#: `:64` — the title `create:346` tests for before entering interactive mode, and the window
+#: title `command-effects.tsv:379` grades the row on.
+#:
+#: This read *"`Fiji`'s `Plugins ▸ Scripting ▸ Interactive Interpreter...` does **not** reach
+#: it: that label is one of the four the mechanism queue files under Fiji's Script Editor"*,
+#: and **there is no such label**. `command-inventory.tsv` has exactly one row whose name is
+#: `Interactive Interpreter...` — `:723`, `Plugins ▸ Macros`, `Ctrl+J`, backed by
+#: `ij.plugin.SimpleCommands("interactive")` — and `Plugins ▸ Scripting`'s console is
+#: `Script Interpreter` (`:1127`), a SciJava command with no ij1 class behind it. The
+#: sentence was true of a menu nobody has, and it kept
+#: [#607](https://github.com/aseeber/PyFiji/issues/607)'s row looking unreachable from two
+#: files at once; `ui/editor.Editor.create`'s docstring carried the same claim.
 INTERACTIVE_NAME = "Interactive Interpreter"
+
+#: `:45-58` — the twelve-line crib `run_macro:1179` prints for the `examples` command, byte
+#: for byte including the two lines of parenthetical instruction at the end and the trailing
+#: newline every one of them carries.
+#:
+#: **Below the JavaScript refusal, and the reason is a statement order that is easy to read
+#: the wrong way round.** `:1178`'s guard is `isScript && ...`, and `isScript` is
+#: `getTitle().endsWith(".js")`, which the Interactive Interpreter window is not — until the
+#: `js` command at `:1180-1185` renames it to `Interactive Interpreter.js`. That looks like
+#: two keystrokes to this string, and it is not: `:1151-1155` constructs the
+#: `JavaScriptEvaluator` **before** any of the nine arms is tested, so in `.js` mode *every*
+#: Enter — `examples`, `help`, a blank line — reaches `NOT_TRANSCRIBED["javascript"]` first.
+#: A `js` typed into this window makes it refuse on every subsequent keystroke, which is a
+#: named consequence of that absence rather than a second one.
+#:
+#: Shipped anyway, for `ui/editor.Editor.insert_text`'s stated reason — *a computation below
+#: a refusal is invisible unless something can reach it without the refusal* — and with the
+#: oracle that reason needs: `tests/test_interactive_interpreter.py` diffs this constant
+#: against `Editor.java:45-58` in the pinned tree, so a version bump that edits the crib
+#: turns it red rather than leaving it agreeing with nothing.
+#:
+#: `JavaScriptIncludes` (`:24-43`) is **not** here, because its one reader is `:1199`, deeper
+#: inside the same refused arm and with no literal anything can grade.
+JS_EXAMPLES = (
+    'img = IJ.openImage("http://imagej.net/images/blobs.gif")\n'
+    'img = IJ.createImage("Untitled", "16-bit ramp", 500, 500, 1)\n'
+    "img.show()\n"
+    "ip = img.getProcessor()\n"
+    "ip.getStats()\n"
+    'IJ.setAutoThreshold(img, "IsoData")\n'
+    'IJ.run(img, "Analyze Particles...", "show=Overlay display clear")\n'
+    "ip.invert()\n"
+    "ip.blurGaussian(5)\n"
+    "ip.get(10,10)\n"
+    "ip.set(10,10,222)\n"
+    "(To run, move cursor to end of a line and press 'enter'.\n"
+    "Visible images are automatically updated.)\n"
+)
 
 #: `:65-70` — the six preference names. Spelled because the module docstring's last section is
 #: about them and a reader needs the strings to grep `ij-prefs-fixture.txt` with; **not** read.
@@ -171,9 +228,11 @@ SIZES = (9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 36, 48, 60, 72)
 DEFAULT_FONT_SIZE_INDEX = 6
 
 #: `:114` — `tabInc = (int)Prefs.get(TAB_INC, 3)`, and `:115`'s `insertSpaces`. Read by
-#: `detab:1602-1648` and by `keyPressed`, neither of which is built. Here because the module
-#: docstring's ruling is about all six keys and a reader who finds four of them would look for
-#: the other two.
+#: `detab:1602-1648`, which is not built, and by **`keyReleased:1129-1133`**, which is — but
+#: that arm is not, because `insertSpaces` defaults to `False` and `detab` is behind it. This
+#: said `keyPressed`, with the rest of this file; `keyPressed:1086-1088` has an empty body and
+#: reads neither constant. Here because the module docstring's ruling is about all six keys
+#: and a reader who finds four of them would look for the other two.
 DEFAULT_TAB_INC = 3
 DEFAULT_INSERT_SPACES = False
 DEFAULT_CASE_SENSITIVE = True
@@ -561,11 +620,19 @@ def window_closed():
 #: rather than below a row. `tools/silent_arms.py`'s `ROW_EXPOSURE` is where that difference
 #: is counted.
 NOT_TRANSCRIBED = {
-    "interpreter": ("ij.macro.Interpreter, which Editor.runMacro:1139-1218 hands the text "
-                    "area's contents to and which evaluateMacro:551, evaluateLine:633 and "
-                    "enterInteractiveMode:1227 each reach by their own route. The Macros "
-                    "menu create:291-308 builds is thirteen items over it and the Debug menu "
-                    "at :311-321 is seven more over its Debugger interface (debug:1706-1776)"),
+    # The sentence under this key was rewritten by
+    # [#607](https://github.com/aseeber/PyFiji/issues/607) and it is **narrower**, not
+    # merely re-worded. It read *"ij.macro.Interpreter, which Editor.runMacro:1139-1218
+    # hands the text area's contents to and which evaluateMacro:551, evaluateLine:633 and
+    # enterInteractiveMode:1227 each reach by their own route"* -- and `runMacro` is now
+    # built, `enterInteractiveMode` reaches no interpreter (#578's finding, never copied
+    # here), and `:1218` was one line past the method. What is left is the menus.
+    "interpreter": ("ij.macro.Interpreter reached from a menu item: evaluateMacro:551 and "
+                    "evaluateLine:633 are two of the thirteen items the Macros menu "
+                    "create:291-308 builds, and the Debug menu at :311-321 is seven more "
+                    "over the Debugger interface (debug:1706-1776). Editor.runMacro:1139-1217 "
+                    "is built and keyReleased:1135 is its one caller, so the keystroke door "
+                    "is open and the menu is not"),
     "javascript": ("ij.plugin.JavaScriptEvaluator, which Editor.evaluateJavaScript:558-591 "
                    "builds by reflection and hands getJSPrefix(arg)+code to; the BeanShell "
                    "and Python arms behind evaluateScript:592-625 end in "

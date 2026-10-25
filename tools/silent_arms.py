@@ -2217,7 +2217,38 @@ POPULATION_FLOOR = 412
 #: a module has written down about itself, which moves with honesty in both directions
 #: and with the port's debt in neither. A reader who wants the debt wants
 #: `port_barrier.REFUSING_DEFS`, which went **up** on the same commit.
-ROW_EXPOSURE = 210
+#:
+#: **210 -> 211 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, a **twelfth**
+#: consecutive landing whose arriving row is the row the landing made run:
+#: `Plugins ▸ Macros ▸ Interactive Interpreter...` left `MECHANISM_GAPS` and is answered by
+#: `simple_commands.py`, which names four absences still. Twelve in a row, and the rule the
+#: entry above stated as a rule has now survived the landing least likely to obey it — a row
+#: whose module **lost** one of this tool's inline sites (`interactive`) on the very commit
+#: that made it run.
+#: The row joins the blind spot anyway, because the module still names four others, which is
+#: the sharpest form of what this pin counts: exposure is a property of the *module* a row
+#: is answered by and not of the row.
+#:
+#: **And the corpus ROSE, 552 -> 554 over 176 files, flat** — the opposite of the entry
+#: above on a landing of the same kind.
+#: `simple_commands.py` lost its longest inline site and gained prose recording why three
+#: tickets had been wrong about it; `ij1/editor.py` and `ui/editor.py` each gained sites for
+#: the arms that are still refused (`javascript`, the menu half of `ij.macro.Interpreter`)
+#: now that a running row reaches them. So a landing that *deleted* a mechanism sentence
+#: raised this count by two, and #605's paragraph above is confirmed from the third side:
+#: the number tracks how much a module has written down, and a module that has just learned
+#: something writes more.
+#:
+#: (The two paragraphs above spelled `INLINE_MARKER` out, twice, and
+#: `tests/test_silent_arms.py` went red on the commit that wrote them —
+#: **the same trap #605 fell into one entry up, one marker over**, and caught the same way.
+#: Recorded rather than quietly fixed, because that is now two consecutive landings in which
+#: the author of this ledger became its own hit while writing the ledger. The halves at
+#: `:183` and `:187` are the only reason either was visible; a file exempted from its own
+#: sweep would have shipped both. Note the subtlety that got the second one: `INLINE_MARKER`
+#: is singular, so the **plural** contains it, and the obvious workaround of pluralising is
+#: not one.)
+ROW_EXPOSURE = 211
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

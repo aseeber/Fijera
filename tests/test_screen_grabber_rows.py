@@ -1095,7 +1095,12 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # worth keeping — two landings in a row have moved the total and left the names
     # alone, so a file watching for a coincidental total has now seen the coincidence it
     # was written against twice and caught neither as a name.
-    assert len(cs.live_refusals()) == 29
+    # **29 -> 28 with [#607](https://github.com/aseeber/PyFiji/issues/607)**:
+    # `Plugins > Macros > Interactive Interpreter...` ran at [#607](https://github.com/aseeber/PyFiji/issues/607) on one statement,
+    # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
+    # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
+    # (`keyPressed` is `:1086-1088`, body a commented-out line).
+    assert len(cs.live_refusals()) == 28
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

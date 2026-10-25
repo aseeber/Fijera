@@ -10061,7 +10061,17 @@ BACKLOG_GROUPS = 25
 #: `ij.macro.Interpreter.runBatchMacro` is as absent as it was and the rows stopped
 #: waiting on it, which is a cause this pin has no column for and `test_batch_rows.py`
 #: §6 is where it is argued.
-BACKLOG_ROWS = 69
+#: **69 -> 68 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, one row:
+#: `Plugins ▸ Macros ▸ Interactive Interpreter...`. No `<popup>` twin, so the collision
+#: ledger holds — and this row is the **second** cause #605 named and the first clean
+#: instance of it. #605's two rows left without their mechanism being paid because a guard
+#: stood between the click and the absence; this one left because the absence had been paid
+#: 112 tickets earlier and four sentences described the remaining statement by the wrong
+#: method name (`keyPressed:1135`, which is inside `keyReleased:1126-1137`). So the column
+#: this pin has no room for now has two readings — *the row stopped waiting on it* and *the
+#: row never was waiting on it* — and nothing derived here can tell them apart, because both
+#: look like a label leaving a table.
+BACKLOG_ROWS = 68
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10490,8 +10500,32 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     spanned = collections.defaultdict(set)
     for row in backlog:
         spanned[row["klass"]].add((row["submenu"], row["tier"]))
-    hub, groups = max(spanned.items(), key=lambda kv: len(kv[1]))
-    assert hub == "ij.plugin.SimpleCommands"
+    widest = max(len(v) for v in spanned.values())
+    hubs = sorted(k for k, v in spanned.items() if len(v) == widest)
+    # **THE HUB IS NO LONGER ALONE, AS OF
+    # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and this test's own docstring
+    # says what that is: *"a class overtaking it is a finding about the backlog rather than
+    # a break here."* `Interactive Interpreter...` was `SimpleCommands`' only
+    # `Plugins > Macros @ invariant` row, so the hub falls to four groups and **ties** with
+    # `ij.plugin.Selection`, which has sat at four since #147 and has not moved at all.
+    #
+    # The assertion is rewritten rather than re-pointed, and that is the repair rather than
+    # the breakage: `max` over a tie answers whichever key the dict happened to insert
+    # first, so the line above was going to flip to `Selection` on a landing that moved
+    # nothing about `Selection`. A pin that reads an arbitrary tie-break is a pin that
+    # reports insertion order. The **set** of maximal classes is what the question was
+    # always about.
+    #
+    # And the tie is the shape of the queue rather than an accident of one row. The hub was
+    # at fourteen groups when #147 measured it and it got here by having its mechanisms paid
+    # one at a time; `Selection` got here by standing still. Two classes meet in the middle
+    # because one of them is being drained and the other is not, which is the clearest
+    # statement this test can make that *hub* was never a property of `SimpleCommands` — it
+    # was a property of how much of `SimpleCommands` was unbuilt.
+    hub = "ij.plugin.SimpleCommands"
+    assert hubs == ["ij.plugin.Selection", hub]
+    groups = spanned[hub]
+    assert len(spanned["ij.plugin.Selection"]) == widest == 4
     # 14 before #147, 12 after the four that run took two groups with them, and 13 since #185:
     # `URL...` went `invariant` -> `specimen-dependent` when `imagej.net` was briefly unreachable,
     # which gave `File > Import` a second tier and this hub a thirteenth group. A group earned by a
@@ -10540,9 +10574,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # numbers, and the five keys that are left are each this hub's alone in its
     # submenu — so every further `SimpleCommands` row will take its group with it and
     # this test's distinction has no instances left to find.
-    assert len(groups) == 5, "14 before #147; #185 put one back via URLOpener"
-    # The hub is still the hub and by a wider margin than the fall suggests: seven groups
-    # against `ij.plugin.Selection`'s 24 rows in fewer. Asserted above by name for that reason.
+    # **5 -> 4 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it is the
+    # fourth landing running to take a key off this hub without moving `BACKLOG_GROUPS` --
+    # `Plugins > Macros @ invariant` survives on `Startup Macros...`, which is
+    # `ij.plugin.Commands`'. That is #586's and #604's outcome a third time, and the entry
+    # above predicted the opposite: it said *"the five keys that are left are each this
+    # hub's alone in its submenu -- so every further `SimpleCommands` row will take its
+    # group with it and this test's distinction has no instances left to find."* The very
+    # next row to leave found one. The prediction was about the hub's keys being *sole* and
+    # it confused *this hub is the only class at this key* with *this hub is the only class
+    # in this submenu at this tier*; `Plugins > Macros @ invariant` held two classes and one
+    # of them was not counted because the other was the hub.
+    assert len(groups) == 4, "14 before #147; #185 put one back via URLOpener"
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
     # `MENU_GAPS` as the identity on the right says it must: the three
     # `File > Show Folder` rows left the gap table by running. The hub is still the
@@ -10578,11 +10621,20 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # third of the eleven to leave on a mechanism this class's own slice paid — and the
     # first whose slice was raised against the macro language rather than against the
     # class, so the identity on the right held without anybody checking it was going to.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 5 == len(simple_commands.MENU_GAPS)
-    # The other eighteen are registered and running, which is the half the backlog cannot
+    # **5 -> 4 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, one row, and
+    # the **twelfth** consecutive landing to make the hub narrower -- and the first of the
+    # twelve where the row left for no mechanism at all. The other eleven each name a
+    # mechanism that was paid, by this class's ticket or by somebody else's;
+    # `Interactive Interpreter...`'s was paid at #495, 112 tickets before the row ran. What
+    # kept it here was four sentences naming `keyPressed:1135` as its door, and
+    # `Editor.java:1086-1088` is `keyPressed`, whose body is a commented-out line. So the
+    # identity on the right holds for a twelfth time over a departure the left side of this
+    # file has no vocabulary for: a row leaves `MENU_GAPS` when somebody reads the method.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 4 == len(simple_commands.MENU_GAPS)
+    # The other twenty are registered and running, which is the half the backlog cannot
     # show -- asserted here so the pair of numbers above is a partition of the 24 and not a
     # shrinkage. Twelve of them predate #516; the identity has held through every one of the
-    # ten landings.
+    # twelve landings.
     assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)
             == 24)
     # And that the sharing is symmetric, which is what makes `shares_with` usable as a queue:
@@ -13360,7 +13412,24 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # there one class was the whole of a group, here one group was the whole of three
     # classes. Agreement in both directions on the extremes is what a scheme difference
     # that lives in the *middle* looks like, and the nine divergences are the middle.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (25, 21)
+    #
+    # **(25, 21) -> (25, 17) with [#607](https://github.com/aseeber/PyFiji/issues/607)**,
+    # and it is the **largest** single-row swing this rival has ever taken: its line count
+    # does not move at all and its pair count falls by **four**, where the chosen rule falls
+    # by zero. `Plugins > Macros @ invariant` keeps its line, because `Startup Macros...`
+    # is still there under `ij.plugin.Commands`; what goes is `SimpleCommands`' membership
+    # of that line, and a class that was in five lines and is now in four generates
+    # C(5,2)=10 pairs where it generated... six. Four pairs disappear from one row leaving.
+    #
+    # That is the quantity #147 rejected this rule for, in its purest form yet: the swing is
+    # a function of **how many other lines the departing row's class happens to occupy**,
+    # and it is four here for the same reason it was five at the entry nine up — nothing
+    # about this row, this submenu or this mechanism. The chosen rule scores the landing at
+    # zero because `SimpleCommands` is a class key with four backlog rows left. Ten
+    # divergences now, and this is the second where the rival moves and the chosen rule does
+    # not move at all — and the first where the rival's *two* numbers disagree with each
+    # other, one flat and one falling by four.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (25, 17)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

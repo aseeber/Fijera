@@ -179,7 +179,12 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # landings. Neither of this submenu's two rows moved again, which is what the test is
     # for.
     # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
-    assert len(still) == 11, (
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**:
+    # `Plugins > Macros > Interactive Interpreter...` ran at [#607](https://github.com/aseeber/PyFiji/issues/607) on one statement,
+    # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
+    # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
+    # (`keyPressed` is `:1086-1088`, body a commented-out line).
+    assert len(still) == 10, (
         "the entry keeps its name because twelve other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "

@@ -15,13 +15,24 @@ copied into every later one (`:27-43`). So the 226 built-in symbols occupy slots
 every program's table and a user's first word lands at 226 — `docs/wayfinder/macro-reference.tsv`'s
 `sysLoc` cell, 225 on all 29 cases, is that number measured rather than counted.
 
-**It is a cache that can grow.** `Interpreter.reuseSymbolTable:134-142` *replaces*
-`systemTable` with the current program's whole table, so after an `eval()` the next
-program's built-ins start at a higher index. Here `SYSTEM_TABLE` is rebuilt from
-`macro_constants.SYSTEM_TABLES` on first use and `reuseSymbolTable` is not built, which
-makes the addresses a function of the constants alone. That is a divergence in a direction
-nothing this port reaches can see — the one caller is `eval`, which is `NOT TRANSCRIBED` in
-`interpreter.py` — and it is written down because a later `eval` would have to restore it.
+**It is a cache that can grow, and as of
+[#607](https://github.com/aseeber/PyFiji/issues/607) it grows here too.**
+`Interpreter.reuseSymbolTable:134-142` *replaces* `systemTable` with the current program's
+whole table, so after an `eval()` the next program's built-ins start at a higher index.
+This paragraph used to end *"`reuseSymbolTable` is not built … it is written down because a
+later `eval` would have to restore it"*, and the later `eval` arrived with the Interactive
+Interpreter window: `set_system_table` below **is** the restoration that sentence asked for,
+and the divergence it described is retired rather than argued away.
+
+**What replaces it is the hazard, and the hazard is this port's process model.** ij1's
+static lives for the life of a JVM and #597 established that *a Python process is this
+port's JVM* — so a `SYSTEM_TABLE` grown by one pytest test is still grown in the next one,
+where ij1 would have had a fresh JVM per run. `sysLoc` in
+`docs/wayfinder/macro-reference.tsv` is 225 on all 29 cases, measured against an ij1 that
+had evaluated nothing, and `reset_system_table` is what a test calls so that figure stays
+the constants' and not the suite's. Nothing in the *application* calls it: a user who
+evaluates two statements in the Interactive Interpreter window moves the addresses, exactly
+as ij1 does.
 
 WHAT IS NOT HERE
 
@@ -69,6 +80,33 @@ def system_table() -> list[Symbol]:
                          for table in mc.SYSTEM_TABLES
                          for name, identifier in table]
     return _SYSTEM_TABLE
+
+
+def set_system_table(table) -> None:
+    """`Program.systemTable = table2`, the assignment at `Interpreter.java:141`.
+
+    A function rather than a bare module attribute because `_SYSTEM_TABLE` is also the
+    lazily-built cache above: a caller that wrote the global directly would race the
+    `is None` test and a reader of `Interpreter.reuse_symbol_table` would have to know that.
+    The copy is defensive for ij1's own reason — `:138-140` allocates a *new* `Symbol[]` and
+    fills it, so the interpreter's own table and the static are not the same object
+    afterwards and a later `add_symbol` on the program does not reach back into the static.
+    """
+    global _SYSTEM_TABLE
+    _SYSTEM_TABLE = list(table)
+
+
+def reset_system_table() -> None:
+    """Drop the cache so the next `system_table()` rebuilds it from `macro_constants`.
+
+    **Not ij1's** — there is no such method, because ij1 gets a fresh static with every JVM.
+    This port's JVM is a Python process (#597), so an `eval` that grew the table in one test
+    would still have it grown in the next; the module docstring is the whole argument. The
+    application never calls this and `tests/test_interactive_interpreter.py`'s fixture
+    always does.
+    """
+    global _SYSTEM_TABLE
+    _SYSTEM_TABLE = None
 
 
 class Program:
