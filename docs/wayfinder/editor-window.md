@@ -304,3 +304,89 @@ and a census of clickable things does not.
 * **The tenth seam is installed and `Marshal.plug_in_frame` now carries four users over three
   classes.** The slot's name has been wider than its one class since #330; with this class it
   is right about two of the four.
+
+## 10. The keystroke door, and the method name four documents got wrong — #607
+
+`Plugins ▸ Macros ▸ Interactive Interpreter...` is the one row of this install that
+`ij.plugin.frame.Editor` answers on its own, and it ran 112 tickets after the class was
+built. What stood between them was one statement and four sentences describing it by the
+wrong name.
+
+**The door is `keyReleased`.** `Editor.java:1135-1136` is
+
+    if (interactiveMode && e.getKeyChar()=='\n')
+        runMacro(e);
+
+and it sits inside `keyReleased:1126-1137`. `keyPressed` is `:1086-1088`:
+
+    public void keyPressed(KeyEvent e) {
+        //IJ.setKeyDown(e.getKeyCode());
+    }
+
+— an empty body. Every account in this port named `keyPressed:1135`: #578 wrote it,
+#586 carried it forward, and `ij1/simple_commands.py`, `ij1/editor.py` (twice) and
+`ui/editor.py` each held a copy.
+
+**It is not a citation slip.** AWT runs `keyReleased` *after* the `TextArea` has handled the
+key, so when `runMacro` reads `ta.getCaretPosition()-2` the newline the Enter inserted is
+already in the document and the caret is already past it. That `-2` steps back over the
+newline onto the last character of the line just typed. On `keyPressed` the newline would
+not be there, `pos2` would point one character earlier, and every line evaluated would have
+lost its last character — `log(2` for `log(2)`. A port that had wired the name the prose
+gave would have produced a window that looked right and answered wrong.
+
+**The label had also been declared unreachable twice, from a menu nobody has.**
+`ij1/editor.INTERACTIVE_NAME` said *"Fiji's `Plugins ▸ Scripting ▸ Interactive
+Interpreter...` does not reach it"* and `ui/editor.Editor.create` said the arm was
+*"likewise unreachable from a row"*. `command-inventory.tsv` has exactly one row named
+`Interactive Interpreter...` — `:723`, `Plugins ▸ Macros`, `ij.plugin.SimpleCommands("interactive")` —
+and `Plugins ▸ Scripting`'s console is `Script Interpreter` (`:1127`), a SciJava command.
+The claim was about a label that does not exist, and three files carried it in three
+wordings, so no sweep over spellings would have found it. The only instrument for it is
+opening the inventory, which `tests/test_editor.py` now does.
+
+### What `Interpreter.eval` cost, and what graded it
+
+`eval(String)` (`:114-132`) and `reuseSymbolTable` (`:134-142`) were `interpreter.py`'s
+first `NOT TRANSCRIBED` entry. #578 had already written **five** arms that only
+`evaluating` reaches — `log:366-367`, `doAssignment:840`, `doStatement:343-345`,
+`toString:1566`, `error:1372` — so the flag had readers and no writer for 29 tickets.
+
+**Two of the five were wrong and had never run.** `:345` and `:840` are `log(""+value)`,
+Java's `Double.toString`; both were transcribed with Python's `str()`, which agrees on
+`3.5` and disagrees on every NaN, infinity and exponent (`str(1e16)` is `1e+16` where Java
+writes `1.0E16`). Nothing could execute either arm before `eval` existed.
+
+The oracle is `docs/wayfinder/macro-reference.tsv`'s `expr` group, whose `d` field is each
+value rendered by `Double.toString` — the same rendering `doAssignment:840` produces under
+`evaluating`. So `eval(src)` must equal `d` for every single-statement `v=<expr>` case, and
+it does, 98 of 98. The exclusions are properties of the *question*: a case with a binding
+needs variables set between two `run` calls, and a case with a `;` is more than one
+statement, where `eval` returns what the **last** one printed rather than the value of `v`.
+
+### What is reachable from this window and still refuses
+
+`run_macro` has nine arms. `:1151-1155` builds the `JavaScriptEvaluator` **before** any arm
+is tested, so a `js` typed into this window makes every later Enter — including a blank
+one, including `help`, including the `macro` command that would switch back — reach
+`ij1/editor.NOT_TRANSCRIBED["javascript"]`. Four arms are therefore below one absence
+rather than four, and `JS_EXAMPLES` is shipped with a test diffing it against
+`Editor.java:45-58` because it is a literal nothing can reach and something can grade.
+
+### The other three windows of #607, each still refusing and each on a different one
+
+* **`Monitor Memory...`** — `ij.plugin.frame.MemoryMonitor`, whose constructor *is* its
+  `run` and whose last statement is a `while (!done)` loop the click never returns from
+  (`:63-69`). Its committed cell is `prefs=(+.memory.loc=1152,318)`, which is what `close`
+  saves; this port writes no preferences at all, and
+  `ui/plug_in_frame`'s note records `Prefs.saveLocation` as a named absence at seven sites.
+  So the row needs a second ruling — ADR 0007 §7 on preference writes — before its cell is
+  gradeable, not just a window.
+* **`Control Panel...`** — `ij.plugin.ControlPanel`'s `TreePanel`, a `javax.swing.JFrame`
+  with a `JTree`. Its cell is `-` on both specimens because `WindowManager` never hears of
+  it: the class's only `WindowManager` call is `setWindow(getFrame())` at `:953`, which
+  fills no list. Three of `load()`'s six statements already run.
+* **`Open as Panel`** — the same `TreePanel` through `IJ.run` (`SimpleCommands.java:191`),
+  and its cell is the panel geometry keyed by tree path, which is the preference writing
+  `Monitor Memory...` also needs. Two labels, one window, one unbuilt mechanism and one
+  unruled question.

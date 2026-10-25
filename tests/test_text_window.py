@@ -1649,7 +1649,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # paragraph above's point stands in a second way here: the seven arrivals are what a
     # landing that made two menu rows **run** added to this column, because every button
     # of a dialog that now lays out reaches an absence of its own.
-    assert census["refuses"] == 1179, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1179 -> 1180 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, one method: `ui/editor.Editor.run_macro`'s
+    # callers. The row runs end to end and adds **one** to `built` (`set_size`) while its
+    # four new interactive-mode methods read `refuses`, because `run_macro` reaches
+    # `editor.refuse("javascript")` -- four of its nine arms sit below that one absence.
+    assert census["refuses"] == 1180, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2050,7 +2054,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # refactor and #604's name collision — three ways to move this number that are not
     # work — this is the plain one, a `built` that arrived by somebody writing a built
     # method. It is worth recording for how rare it has become: one landing in four.
-    assert census["built"] == 859, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **859 -> 860 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, one method:
+    # `ui/editor.Editor.set_size`, a single `resize` call with nothing under it. The row that
+    # landed runs end to end, evaluates macro statements and prints ij1's own answers, and it
+    # moves this column by one — its four interactive-mode methods all read `refuses`,
+    # because `run_macro` reaches `editor.refuse("javascript")`.
+    assert census["built"] == 860, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

@@ -3476,6 +3476,31 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: it were seams in `ui/`; this is the first where the unreachable refusals are *widgets
 #: of a dialog the row shows*, which is a strictly shorter distance from a user than a
 #: backwards seam and still not a distance any click of the row crosses.
+#: **859/1179/1 -> 860/1180/1 over 2039 -> 2041 methods with
+#: [#607](https://github.com/aseeber/PyFiji/issues/607)**: two arrived, none left, **none
+#: flipped**, and the landing is the smallest this census has recorded against a row that
+#: started running. The two are `ui/editor.Editor.set_size` (`built` — one `resize` call and
+#: nothing under it) and `ui/editor.Editor.change_extension` (`built` for the same reason);
+#: the four methods the row actually needed — `key_released`, `run_macro`, `eventFilter`,
+#: `enter_interactive_mode` — are **not arrivals at all** in the sense this census counts,
+#: because `run_macro` reaches `editor.refuse` and therefore reads `refuses`, as does
+#: everything above it.
+#:
+#: So a row that runs end to end, evaluates macro statements and prints ij1's own answers
+#: adds **one** to `built`, and its own four methods land in the column named for shortfall.
+#: That is the sixth reading of this block's standing shape (#596-#599, #605) and the most
+#: literal one yet: `run_macro`'s refusal is `ij.plugin.JavaScriptEvaluator`, reachable only
+#: after a user types `js` into the window, which is reachable in the call graph and is
+#: four of nine arms behind one absence in the product. The column is measuring how many
+#: *doors* a method can reach, and a window with a text area in it can reach a lot of them.
+#:
+#: `MODULES` is **flat at 299** for a third consecutive landing, the longest such run this
+#: pin has had, and for a reason the two before it did not have: this ticket wrote no new
+#: module because every file it needed already existed, which is the same fact the queue
+#: recorded as a label waiting 112 tickets on one statement.
+#: `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` are **both flat** (332, 82) — a landing that
+#: deleted a `NOT_TRANSCRIBED` key and added no `raise` site, which is the first time this
+#: pair has sat still across a row starting to run.
 MODULES = 299               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 332         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees

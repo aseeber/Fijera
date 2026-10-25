@@ -11,19 +11,34 @@ Its own javadoc claims three commands (`:13-14`). It answers **twenty arguments*
 menu reaches all twenty-four rows: `arg.startsWith("showdir")` (`:55-56`) is one arm serving
 seven of them.
 
-SIXTEEN ROWS RUN AND EIGHT REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
-================================================================================
+TWENTY ROWS RUN AND FOUR REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
+===============================================================================
 Every arm here is short — the longest is 44 lines and most are under ten. What decides
-whether a row runs is not the arm; it is **what the arm reaches for**, and eight of the
-twenty arms reach straight out of this class into a mechanism ADR 0014 counts separately:
+whether a row runs is not the arm; it is **what the arm reaches for**, and four of the
+twenty arms still reach straight out of this class into a mechanism ADR 0014 counts
+separately:
 
     rows  reaches                                          arms
        5  nothing PyFiji lacks                              rename, set, remove, reset, about
        7  `Desktop.open` — `ij1/outside.py`, built by #158   every `showdir*`
        4  `IJ.runMacroFile` — the macro language             display, invert, search, measure
        4  four statics of two classes, built by #516         import, table, itor, rtoi
-       3  a non-image top-level window                       fonts, interactive, opencp
+       1  `ij.plugin.frame.Editor`, built by #495            interactive
+       2  a non-image top-level window                       fonts, opencp
        1  the toolbar's macro-tool slots                     magic
+
+**THE TWO NUMBERS IN THAT HEADING WERE WRONG BY THREE LANDINGS AND NOTHING COULD SEE IT.**
+It read *"SIXTEEN ROWS RUN AND EIGHT REFUSE"* over a table of nineteen and five, and the
+paragraph below it said *"`MENU_GAPS` below carries eight entries"* over the same five.
+`tests/test_simple_commands.py:187` has pinned `(len(MENU_ROWS), len(gaps))` exactly, and
+`tools/prose_pins.py` exists to catch a claim of the shape `` `SYMBOL` is <n> `` — **and
+neither reads a number spelled in words.** #604 found the first half of this and recorded
+the repair as *"either to stop stating the number or to make a test read the sentence"*;
+[#607](https://github.com/aseeber/PyFiji/issues/607) found the second half and the reason,
+which is one measured gate in that tool: its pattern takes digits, because the progression
+in its own docstring was measured on digits. A spelled-out count beside a symbol is a claim
+with an oracle and no reader, it is **not** fixed by this edit, and it is the kind of thing
+`prose_pins --unresolved` would own if anyone priced the sweep.
 
 **The `IJ.showMessage` line is gone too, and it went the other way from the one below it.**
 It held `about` alone and the three rows above it emptied a *queue*; this one emptied because
@@ -42,9 +57,13 @@ first time a line of this table has emptied rather than shrunk.
 **`opencp` moved onto the window line with
 [#321](https://github.com/aseeber/PyFiji/issues/321)**, which transcribed
 `ij.plugin.ControlPanel` and so made this row's old sentence — the dotted class name — ADR
-0018's lie. It waits on the same thing `fonts` and `interactive` do and now says so; the three
-sentences still differ, because the *window* differs, and `command_survey.MECHANISM_NAMES`
-files all three under one name.
+0018's lie. It waited on the same thing `fonts` and `interactive` did and said so; the three
+sentences still differed, because the *window* differed, and `command_survey.MECHANISM_NAMES`
+filed all three under one name. **`interactive` left that line at
+[#607](https://github.com/aseeber/PyFiji/issues/607) and the other two did not**, which is
+the clearest statement this file can make of what that mechanism name actually is: three
+labels sharing a sentence, not a dependency. `Editor` was built at #495 and this row stayed
+in the queue for 112 tickets on a reading of where the label stood, not on anything absent.
 
 **The seven `showdir` rows were one line of this table until
 [#158](https://github.com/aseeber/PyFiji/issues/158) built the door, were two for 342
@@ -58,9 +77,10 @@ where both have been paid.
 
 **Other mechanisms are refused, never built here** — ADR 0014's own projection separates
 *"~60 command tickets plus ~20 mechanisms"*, and #142's addendum makes a class ticket refuse
-by naming a mechanism ticket instead. So `MENU_GAPS` below carries eight entries and every
+by naming a mechanism ticket instead. So `MENU_GAPS` below carries four entries and every
 one of them names what a user is waiting on rather than the class they are looking at, which
-is `executer.NeedsMechanism`'s whole reason for existing.
+is `executer.NeedsMechanism`'s whole reason for existing. (This said *eight* over a table of
+five — see the heading above for why nothing caught it.)
 
 THE ROWS THAT RUN ARE THE ROWS WHOSE WHOLE BEHAVIOUR IS AN `ImagePlus`
 =====================================================================
@@ -319,49 +339,34 @@ NOT_TRANSCRIBED = {
                "(SimpleCommands.java:191)"),
     "magic": ("MacroInstaller.installFromIJJar and the toolbar's macro-tool slots "
               "(SimpleCommands.java:203-211)"),
-    # **Re-pointed by [#495](https://github.com/aseeber/PyFiji/issues/495)**, which built
-    # `ij.plugin.frame.Editor`, and it is the only row of this class to change mechanism on
-    # that landing. `openInteractiveModeEditor:214-218` is three statements and all three now
-    # run — `new Editor()`, `setSize(600,500)`, `create(INTERACTIVE_NAME, "")`. What stops the
-    # row is inside the third: `create:346-347` tests the name against `INTERACTIVE_NAME` and
-    # calls `enterInteractiveMode:1227`, which builds an `ij.macro.Interpreter`.
+    # ~~`"interactive"`~~ -- **removed by
+    # [#607](https://github.com/aseeber/PyFiji/issues/607)**, which built the row. The key
+    # had the longest history of any sentence in this file and every ticket that touched it
+    # found the one before it wrong about *where the wall was*, never about whether there was
+    # one:
     #
-    # So this label **left `a non-image top-level window` altogether** rather than moving
-    # inside it, which is the third of the three ways a label can leave a mechanism entry and
-    # the only one of the three that shrinks the entry without a row starting to run. The old
-    # sentence named a class this port now transcribes, and
-    # `test_no_sentence_this_module_raises_names_something_pyfiji_transcribes` is what said so.
-    # (It **came back** at #586, when the class it left for was built in turn — see the
-    # entry at the foot of this block.)
-    # ~~`which enterInteractiveMode (Editor.java:1227-1245) builds`~~ -- **false, and
-    # [#578](https://github.com/aseeber/PyFiji/issues/578) found it by reading the method
-    # to re-point it.** `enterInteractiveMode` builds no interpreter at all: `:1228-1243`
-    # is a guard, a `GenericDialog` on text over 400 characters, and two assignments. What
-    # builds one is `keyPressed:1135` -- `if (interactiveMode && e.getKeyChar()=='\n')
-    # runMacro(e)` -- so the interpreter arrives on the **Enter key** and not on the open.
+    # * #495 built `ij.plugin.frame.Editor` and moved the key off `a non-image top-level
+    #   window` on the reading that `create:346-347` called `enterInteractiveMode`, "which
+    #   builds an ij.macro.Interpreter".
+    # * #578 read that method and found it builds no interpreter at all -- `:1228-1243` is a
+    #   guard, a `GenericDialog` and two assignments -- so the interpreter arrives on the
+    #   **Enter key** and not on the open. Right about the key, wrong about the method name:
+    #   it wrote `keyPressed:1135`, and `keyPressed` is `:1086-1088` with a commented-out body.
+    # * #586 moved the key back to `a non-image top-level window`, because #578's own last
+    #   clause said the obstacle was *"a Qt text area that reports a keystroke ... and not the
+    #   language"* -- a sentence that had disagreed with the name it was filed under from the
+    #   day it was written, which `command_survey.mechanism_named` cannot see because it
+    #   matches the first pattern it finds and has no opinion about the rest of the paragraph.
+    # * #607 wired the text area and found that **all three of those readings were about a
+    #   wall that was one statement thick**. The final sentence read *"What is left is the
+    #   text area that reports the keystroke"*, and what that cost was
+    #   `self.ta.installEventFilter(self)` -- one line, against `ta.addKeyListener(this)` at
+    #   `Editor.java:163`, a statement the constructor's own comment had called "not built"
+    #   while naming the wrong method as its reason to exist.
     #
-    # The clause was wrong in the direction that matters: it said the row stops at an
-    # absent interpreter on the way *in*, and the row opens a window that then needs one
-    # per line typed. So this key was on the right mechanism entry for the wrong reason,
-    # which is a thing only re-reading the method could say — and the reason is what
-    # decided where it went next, two tickets later.
-    # **This key changed mechanism at
-    # [#586](https://github.com/aseeber/PyFiji/issues/586) without changing its verdict.**
-    # #578 wrote it naming `ij.macro.Interpreter` and then said, in its own last clause,
-    # that the obstacle was *"a Qt text area that reports a keystroke … and not the
-    # language"* -- so the sentence disagreed with the name it was filed under from the day
-    # it was written, and `command_survey.mechanism_named` could not tell, because that
-    # function matches the first pattern it finds and has no opinion about the rest of the
-    # paragraph. What made it visible was the ticket that built the class it named.
-    "interactive": ("a non-image top-level window: ij.plugin.frame.Editor, which "
-                    "SimpleCommands.java:214-218 opens under the name Interactive "
-                    "Interpreter. All three of those statements run -- the frame, its "
-                    "600x500 size and its create() call -- and Editor.java:346-347 is what "
-                    "puts the window in interactive mode; keyPressed:1135 is then the door, "
-                    "'if (interactiveMode && e.getKeyChar()==chr(10)) runMacro(e)', and "
-                    "Editor.runMacro (Editor.java:1139-1178) builds an interpreter this "
-                    "port now has. What is left is the text area that reports the "
-                    "keystroke, which is this module's 'wins' absence"),
+    # The sentence also mis-cited `runMacro` as `:1139-1178`; it is `:1139-1217`, and `:1178`
+    # is the middle of the `help` arm. Four tickets copied `keyPressed` forward and none of
+    # them opened `:1086`.
     # **`measure` is gone** as of [#596](https://github.com/aseeber/PyFiji/issues/596),
     # which built the ten built-ins it named and left the row running. It is the second of
     # this class's four `IJ.runMacroFile('ij.jar:...')` sentences to be paid and deleted,
@@ -988,8 +993,23 @@ class SimpleCommands:
         The cell records `wins=Results>Results|Interactive Interpreter`, so what a user is
         waiting on is a titled top-level window in `WindowManager`'s non-image registry —
         `wins` again, and `fonts` above wants the same thing.
+
+        **The three statements are each a different ticket's.** #495 built the `Editor` and
+        its `create`; [#607](https://github.com/aseeber/PyFiji/issues/607) built `set_size`
+        (one line, and the only `setSize` call in this install) and the interactive arm
+        `create:346-350` takes for this name alone. `ed` is discarded, exactly as ij1 discards
+        it: the window is in `WindowManager` from `:135` and nothing holds a second reference.
+
+        **`Editor.create` does not return**, so the whole of the window's behaviour after
+        this method is the text area's: `enter_interactive_mode` writes a banner and
+        `key_released` runs a line of macro per Enter. This method is three statements and
+        the row is the rest of the file.
         """
-        self.refuse("interactive")                                  # :215-217
+        from pyfiji.ij1 import editor
+
+        ed = editor.open_editor()                                   # :215, new Editor()
+        ed.set_size(600, 500)                                       # :216
+        ed.create(editor.INTERACTIVE_NAME, "")                      # :217
 
     def show_directory(self, arg):
         r"""showDirectory, SimpleCommands.java:220-264 — **all seven `File ▸ Show Folder`
@@ -1335,15 +1355,23 @@ MENU_ROWS = {
     # cancel takes, not by an effect -- which is also why its `ms` is the largest in the
     # class and means a person rather than work. One row of the four is left.
     "Search...": "search",                    # IJ_Props.txt utilities04
+    # [#607](https://github.com/aseeber/PyFiji/issues/607) -- the twenty-fourth row of this
+    # class to run and the one that was never short of anything but a reading. `Editor` has
+    # been here since #495; what this label waited on was `ta.addKeyListener(this)`
+    # (`Editor.java:163`), one statement, and four documents describing its listener by the
+    # wrong method name. The committed cell is `wins=Results>Results|Interactive Interpreter`
+    # -- a registered window answering to a title -- and the row's whole behaviour afterwards
+    # is `ui/editor.Editor.key_released`, which no cell of this reference can see.
+    "Interactive Interpreter...": "interactive",   # IJ_Props.txt macros05
 }
 
 MENU_COMMAND = SimpleCommands
 
-#: All nineteen of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: All twenty of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
-#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The five labels
+#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The four labels
 #: this class does not run are not in `MENU_ROWS` at all — they are `MENU_GAPS`, registered
 #: as `NeedsMechanism` by `executer.register_menu_rows` — so this tuple has nothing to
 #: exclude. Which is the shape #141 wanted: the split between running and refusing is drawn
@@ -1361,12 +1389,13 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp",
                 "About This Submenu...",
                 "Results... ", "Table... ", "Image to Results", "Results to Image",
-                "Invert LUTs", "Measure Stack...", "Search...")
+                "Invert LUTs", "Measure Stack...", "Search...",
+                "Interactive Interpreter...")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
 #:
-#: **Twenty at once when #147 wrote this, five now**, against one before that ticket.
+#: **Twenty at once when #147 wrote this, four now**, against one before that ticket.
 #: Both of these counts **said seven while the table held six**, from #598 until
 #: [#604](https://github.com/aseeber/PyFiji/issues/604) read them. The pin that *is*
 #: checked — `tests/test_simple_commands.py`'s `(len(MENU_ROWS), len(MENU_GAPS))` — was
@@ -1431,9 +1460,14 @@ MENU_GAPS = {
     # it was never one mechanism. It was four statics of two classes under one English
     # phrase, which is what a group keyed by *what a user is waiting for* looks like when
     # the wait turns out to have four causes.
-    # One non-image top-level window each.
+    # One non-image top-level window each — **two now, and they were three.**
+    # `Interactive Interpreter...` left for `MENU_ROWS` at
+    # [#607](https://github.com/aseeber/PyFiji/issues/607), and it is the first label of this
+    # group to leave by its *window being built* rather than by its sentence turning out to
+    # name the wrong thing. The two that remain want two different windows — `ij.plugin.Text`'s
+    # and `ControlPanel`'s `TreePanel` — which is why one English phrase covered three rows
+    # and covers two, and why emptying it needs two more tickets rather than one.
     "Fonts...": NOT_TRANSCRIBED["fonts"],
-    "Interactive Interpreter...": NOT_TRANSCRIBED["interactive"],
     # One each. `About This Submenu...` was the third entry of this group until
     # [#509](https://github.com/aseeber/PyFiji/issues/509) moved it to `MENU_ROWS`; it is the
     # second line of this table to empty rather than shrink, after `File ▸ Show Folder` above.
