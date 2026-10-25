@@ -10071,7 +10071,7 @@ BACKLOG_GROUPS = 25
 #: this pin has no room for now has two readings — *the row stopped waiting on it* and *the
 #: row never was waiting on it* — and nothing derived here can tell them apart, because both
 #: look like a label leaving a table.
-BACKLOG_ROWS = 68
+BACKLOG_ROWS = 67
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

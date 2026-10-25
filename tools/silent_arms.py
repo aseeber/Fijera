@@ -328,7 +328,17 @@ WINDOW = 4
 #: reading, so the drift it called *"one way and never back"* has gone the other way twice
 #: and the clause is unaffected either way: set above the larger part, it still sits above
 #: three quarters of the corpus.
-POPULATION_FLOOR = 412
+#:
+#: Set above 413 with the same headroom — about a sixth — for the eighth time, at
+#: [#606](https://github.com/aseeber/PyFiji/issues/606). The ratio across the nine readings
+#: is 103/43, 127/47, 144/50, 179/63, 215/70, 257/73, 302/87, 353/120 and now **413/152** —
+#: 2.40, 2.70, 2.88, 2.84, 3.07, 3.52, 3.47, 2.94 and now **2.72**, a second consecutive
+#: fall and the lowest reading since #320. Two files arrived with a block marker each and
+#: eleven items between them, which is the ordinary way this number moves; what is not
+#: ordinary is that the fall is now a trend rather than the reversal #330's entry was
+#: hedging about. The clause is unaffected either way: set above the larger part, it still
+#: sits above three quarters of the corpus.
+POPULATION_FLOOR = 482
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -2386,9 +2396,18 @@ ROW_EXPOSURE = 211
 #: absent, and the clause caught it inside the session that caused it — the third time that
 #: has happened (#538's was the second), and the only evidence this gate's number is anything
 #: but a tally.
+#: **`subject` went 10 -> 11 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, and
+#: the eleventh is the gate's plainest specimen yet: `ij1/gif_writer.py`'s item about the
+#: transparency setters leads with `setDispose`, `setFrameRate`, `setQuality` and
+#: `setTransparent`, and then *explains* why they are unreachable — *"`Prefs.getTransparentIndex()`
+#: supplies `-1`"*. `prefs.get_transparent_index` is a live call of that module (`GifWriter`
+#: reads it in its constructor), so the raw candidate fires on a method the sentence names
+#: only to say the absence is **conditional on it**. The lead has the subject; the live call
+#: is the condition. That is the whole distinction this gate encodes, arriving for once with
+#: no ambiguity about which of the two it is.
 GATED = {
     "bounded": 5,
-    "subject": 10,
+    "subject": 11,
     "corrected": 6,
     "arity": 0,
 }

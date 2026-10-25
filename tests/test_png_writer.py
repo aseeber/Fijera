@@ -492,7 +492,7 @@ def test_the_row_is_registered_as_built_and_keeps_no_refusal_sentence():
     assert "png" not in writer.PATH_ARMS
     assert writer.BUILT_ARMS["png"] == "pyfiji.ij1.png_writer"
     assert "PNG..." not in writer.MENU_GAPS
-    assert set(writer.MENU_GAPS) == {"Gif...", "Jpeg..."}
+    assert set(writer.MENU_GAPS) == {"Jpeg..."}
     assert "save_as_png" not in __import__(
         "pyfiji.ij1.file_saver", fromlist=["_OTHER_FORMATS"])._OTHER_FORMATS
 
@@ -507,7 +507,7 @@ def test_jpeg_keeps_the_name_the_two_rows_used_to_share():
     a seventh choice and a lossy one. So one row left and the other did not move.
     """
     assert writer.PATH_ARMS["jpeg"][0] == "an ImageIO encoder"
-    assert set(writer.PATH_ARMS) == {"gif", "jpeg"}
+    assert set(writer.PATH_ARMS) == {"jpeg"}
 
 
 # ------------------------------------------------------ 6. a property no reference states

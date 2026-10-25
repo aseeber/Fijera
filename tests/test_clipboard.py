@@ -307,13 +307,23 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # #589's two left because a data file gained a row, so those defs were transcribed the
     # whole time. The set has now lost a two-def name twice, by the two opposite causes the
     # paragraph above separates.
-    assert len(held) == 8, held
+    # **8 -> 7 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, and the
+    # departure is `ij.plugin.GifWriter`, held by one def -- `file_saver.save_as_gif`,
+    # which is now five statements of transcription where it was a chooser and a
+    # refusal. A one-def name leaving by its def being *built* is the ordinary cause
+    # and the ordinary size; what is worth the line is that the name left the queue on
+    # the same commit, which the two-def departures above did not do.
+    assert len(held) == 7, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and
     # #599 each took a name that held **two**, which is why both numbers moved together
     # twice -- and the one two-def name left is what keeps the pair from being a tautology.
-    assert len({name for name, _c, _m in held}) == 7, held
+    # **7 and 6 with [#606](https://github.com/aseeber/PyFiji/issues/606)**: a one-def name
+    # left, so this time the two numbers moved together for the *opposite* reason -- not a
+    # two-def name going whole, but a one-def name taking its single triple with it. The
+    # gap stays at one and the one two-def name is still what holds the pair apart.
+    assert len({name for name, _c, _m in held}) == 6, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

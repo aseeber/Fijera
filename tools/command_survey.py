@@ -794,15 +794,31 @@ MECHANISM_NAMES = (
     # names, not of its branches, and it priced two rows at a JDK encoder question neither
     # of them asks.
     #
-    # `ij.plugin.GifWriter` **stays, and its sentence is sharper for the same drive.** The
+    # ~~`ij.plugin.GifWriter` **stays, and its sentence is sharper for the same drive.** The
     # GIF row flattens too (`GifWriter.java:89`, once per slice), but behind the flatten is
     # ij1's own code rather than the JDK's: both committed specimens are stacks, so
     # `:45-46`'s `nSlices==1` is false, the row takes `AnimatedGifEncoder2` — ij1's LZW, in
     # the same file — with `ImageConverter.convertRGBtoIndexedColor(256)`'s median cut in
     # front of it, and `javax.imageio` is on the arm the row does *not* take. So this name
     # is the one of the four the old sentence was right about, and it is right about it for
-    # a reason the old sentence had backwards.
-    ("ij.plugin.GifWriter", r"ij\.plugin\.GifWriter"),
+    # a reason the old sentence had backwards.~~ — **retired by
+    # [#606](https://github.com/aseeber/PyFiji/issues/606), which transcribed it.**
+    #
+    # **The sentence was right about every clause and wrong about the price**, which is a
+    # failure mode this table has not recorded before. It said *ij1's own code rather than
+    # the JDK's*, and that was the finding; what it did not say is that a name whose body is
+    # ij1's source costs a reading and never a measurement. The two entries beside it in the
+    # same paragraph each needed a flatten that had to be *measured* against Java2D's
+    # rasteriser (#526), and `ZIP...` before them needed four records of header taken under
+    # `jjs` (#546) — so three consecutive retirements on this name's own paragraph each
+    # bought their answer from a running JVM, and this one bought nothing from one at all.
+    # `command-effects.tsv:71` is reproduced on both specimens, 29,000 bytes digesting
+    # `9e65e54b` and 41,683 digesting `2c5e134b`, with no Fiji launched and no `jjs` run.
+    #
+    # And the entry had **one** label where the paragraph above reads as though it had the
+    # four writers' worth: `Jpeg...` is a separate name (`an ImageIO encoder`) and stays,
+    # which is the only entry of the original four that is a JDK encoder in the arm its row
+    # takes.
     # ~~**The one of the nine that is not a class, and the only entry in this table named for
     # a JDK type.** `FileSaver.saveAsZip:295-337` wraps its own TIFF write in a
     # `java.util.zip.ZipOutputStream`; `java.util.zip` is not ij1, so `mechanism_reach.SITES`

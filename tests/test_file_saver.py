@@ -657,9 +657,18 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
     # the finding of the entry above; what the pair turned out to be measuring is the
     # *statement a refusal stops at*, which is a property of the row and not of the format, so
     # it survived exactly as long as both rows stopped in the same place.
-    needles = {"save_as_gif": "GifWriter", "save_as_jpeg": "flatten"}
+    # **And `save_as_gif`'s needle left with its method at
+    # [#606](https://github.com/aseeber/PyFiji/issues/606)**, the same route a third time —
+    # and this one empties the entry above of everything but its survivor. One needle over
+    # one sentence. What the three departures say together is that this list has never once
+    # been corrected by somebody reading it: #546, #572 and #606 each moved
+    # `_OTHER_FORMATS` and each was caught by the set equality below, which is the whole
+    # argument for pairing a hand-written dict against a derived one rather than trusting it.
+    needles = {"save_as_jpeg": "flatten"}
     assert "save_as_png" not in needles, (
         "paid at #572; the sentence it shared with save_as_jpeg went with it")
+    assert "save_as_gif" not in needles, (
+        "paid at #606; the encoder behind it was ij1's own and not the JDK's")
     assert set(needles) | {"serialize"} == set(file_saver._OTHER_FORMATS), (
         "_OTHER_FORMATS moved and this list did not")
     for method, needle in needles.items():

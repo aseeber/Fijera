@@ -224,8 +224,16 @@ DIALOG_ARMS = {
 #: arm does not have. **So `jpeg` keeps the name and is not thereby one ticket away**: the two
 #: rows shared a package and never shared a difficulty, and this table could not say so while
 #: the name was all either row had.
+#: **One since [#606](https://github.com/aseeber/PyFiji/issues/606)**, and `gif` left for a
+#: reason the sentence above could not have predicted from the package it named. `jpeg`'s
+#: encoder is a JDK class this machine has no source for; `gif`'s was *ij1's own* — 1,900 of
+#: `GifWriter.java`'s 2,057 lines, `AnimatedGifEncoder2` with `LZWEncoder2` and `NeuQuant`
+#: under it — and `javax.imageio` sits on the single-slice arm the row never takes, because
+#: both committed specimens are stacks. So the two rows never shared a package either: the
+#: pairing this table has recorded since #494 was between `ij.plugin.GifWriter` and
+#: `an ImageIO encoder`, and the first of those turned out to be a transcription and the
+#: second a measurement nobody has taken.
 PATH_ARMS = {
-    "gif": ("ij.plugin.GifWriter", ":359-363"),
     "jpeg": ("an ImageIO encoder", ":388-393"),
 }
 
@@ -253,6 +261,7 @@ BUILT_ARMS = {
     "fits": "pyfiji.ij1.fits_writer",
     "zip": "pyfiji.ij1.zip_output_stream",
     "png": "pyfiji.ij1.png_writer",
+    "gif": "pyfiji.ij1.gif_writer",
 }
 
 #: `argument -> the mechanism that arm stops on`, one sentence per arm, derived so that the

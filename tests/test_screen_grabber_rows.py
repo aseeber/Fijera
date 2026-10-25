@@ -1084,7 +1084,13 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     on the commit that moves a name, a second name moving with it would otherwise hide inside
     a coincidental total.
     """
-    assert len(cs.MECHANISM_NAMES) == 19
+    # **19 -> 18 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, a third
+    # consecutive bystander move for this file and the first of the three to move the
+    # *vocabulary*: `Gif...` left on `ij.plugin.GifWriter` and nothing about
+    # `ij.plugin.ScreenGrabber`'s three rows changed. So the pair below has now caught
+    # a landing of each kind — two that moved the total alone and one that moved both —
+    # which is what it was kept for.
+    assert len(cs.MECHANISM_NAMES) == 18
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1100,7 +1106,9 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
     # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
     # (`keyPressed` is `:1086-1088`, body a commented-out line).
-    assert len(cs.live_refusals()) == 28
+    # 28 -> 27 with [#606](https://github.com/aseeber/PyFiji/issues/606), the third
+    # consecutive bystander move and the one that moved both halves: `Gif...` ran.
+    assert len(cs.live_refusals()) == 27
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

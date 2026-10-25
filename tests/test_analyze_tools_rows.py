@@ -741,7 +741,7 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # name whose arrival and departure both left these three rows untouched is the one
     # furthest from what they want, and the assertion's two halves have now parted in both
     # directions over the same name.
-    assert len(cs.MECHANISM_NAMES) == 19
+    assert len(cs.MECHANISM_NAMES) == 18
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

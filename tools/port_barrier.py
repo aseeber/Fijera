@@ -3501,8 +3501,45 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` are **both flat** (332, 82) — a landing that
 #: deleted a `NOT_TRANSCRIBED` key and added no `raise` site, which is the first time this
 #: pair has sat still across a row starting to run.
-MODULES = 299               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 332         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **859/1179/1 -> 869/1187/1 over 2039 -> 2057 methods with
+#: [#606](https://github.com/aseeber/PyFiji/issues/606)**: eighteen arrived, none left,
+#: **none flipped** — and the split is 10 `built` to 8 `refuses` on a landing whose whole
+#: content is two new encoders. That ratio is this census's first clean reading of what a
+#: *leaf* transcription looks like: `LZWEncoder2`'s nine methods and `NeuQuant`'s nine call
+#: nothing of PyFiji's that can refuse, so they land `built` on the strength of being
+#: arithmetic. The eight that read `refuses` are the ones that touch an `ImagePlus`:
+#: `GifWriter.run`, `add_frame`, `process_8bit_clt`, `analyze_pixels` and the four above
+#: them, because `ImagePlus.flatten` reaches `raster_painter`'s refusals.
+#:
+#: So **a row whose two committed digests are both reproduced byte for byte moves `refuses`
+#: by eight**, and every one of the eight is a method that was green against a running
+#: Fiji's own file an hour before this count was taken. That is the seventh reading of this
+#: block's standing shape (#596-#599, #605, #607) and the sharpest: the four `flatten`
+#: refusals are `RasterPainter`'s diagonal-line and oval arms, and ADR 0014's precondition
+#: gives every specimen a **rectangle**, so the reachable-and-unreachable gap here is one
+#: ROI type wide and measured rather than argued.
+#:
+#: `MODULES` 299 -> **301**, breaking a three-landing run of flat readings with the largest
+#: single-landing rise since #572's pair — and the two files are a class each
+#: (`ij1/gif_writer.py`, `ij1/median_cut.py`) where #572's were a class and a *stand-in* for
+#: a JDK package. `REFUSING_DEFS` 332 -> **335** with `WHOLE_BODY_REFUSALS` **flat at 82**
+#: over five arriving raisers and two leaving:
+#:
+#:     +  GifWriter.run                 writeImage, the javax.imageio single-slice arm
+#:     +  AnimatedGifEncoder2.transparent_index   the three GCToveride arms
+#:     +  ...process_8bit_clt           a non-0..255 window, autotransparent, the gct seed
+#:     +  ...analyze_pixels             the gct seed and the linear nearest-colour search
+#:     -  FileSaver.save_as_gif         was the last statement of a transcribed method
+#:     -  ImageConverter.convert_rgb_to_indexed_color   same, and MedianCut is now here
+#:
+#: **Five defs, seven `raise` sites, zero doors** — the second-widest that gap has been
+#: after #604's four-and-eight, and for the same cause both times: a complete transcription
+#: with named arms refused in place. Not one of the seven is reachable from a click of the
+#: row, which is why the census's `refuses` column and the row's own cell disagree so
+#: loudly on this landing.
+MODULES = 301               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 335         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

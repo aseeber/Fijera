@@ -677,7 +677,12 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
     # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
     # (`keyPressed` is `:1086-1088`, body a commented-out line).
-    assert len(live) == 28, (
+    # **28 -> 27 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, a fourth
+    # relation between a count and the work under it: `Gif...` paid a bill of 2,500
+    # lines and took one label, where #607 one landing earlier paid one statement and
+    # also took one. Four landings, four relations, and the paragraph above was already
+    # right that none of them is a rule the next reader can use.
+    assert len(live) == 27, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -711,7 +716,12 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # framing turned out to be the wrong one -- Qt had a screen read the whole time and
     # nobody had written the seam -- so what distinguished this entry was not difficulty but
     # that it was the furthest thing in the vocabulary from an ij1 class)
-    assert len(cs.MECHANISM_NAMES) == 19, (
+    # **19 -> 18 with [#606](https://github.com/aseeber/PyFiji/issues/606)** (one
+    # retired, none declared, its one label freed: `ij.plugin.GifWriter`, which is the
+    # exact opposite of the entry above -- the *nearest* thing in the vocabulary to an
+    # ij1 class, a class whose whole body was in `build/ij1src` and needed reading
+    # rather than measuring. The two together bound what this vocabulary can hold.)
+    assert len(cs.MECHANISM_NAMES) == 18, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "

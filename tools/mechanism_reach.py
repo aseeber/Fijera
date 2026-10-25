@@ -1150,7 +1150,18 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: ij1; whether reaching it stops a row is authored in the mechanism's own ticket, which
 #: is `--check`'s own closing sentence and ADR 0014's #150 addendum — and this is the
 #: first landing where the gap between those two is the *whole* of what happened.
-DIGEST = "9e94d68236ce23953aeef9ae40211173c03b04828980b3023e33d8e876c35fef"
+#:
+#: **[#606](https://github.com/aseeber/PyFiji/issues/606) ends that at three**, and it ends
+#: it with the oldest shape this asset has: `0 6`, a **seventh** consecutive re-derivation
+#: in which a whole mechanism leaves and every surviving line is byte-identical. 19 entries
+#: fall to 18, six rows go with `ij.plugin.GifWriter`, and not one of the other eighteen
+#: entries moves a single reading. The pair with #597 and #604 is what makes it worth
+#: writing down: those two moved `sealed` in fifteen of nineteen entries **without** losing
+#: a mechanism, because they added ij1 *nodes*; this loses a mechanism and moves nothing,
+#: because it added none. A landing that transcribes an existing ij1 class changes PyFiji's
+#: side of the boundary and leaves ij1's graph exactly where it was — so the two kinds of
+#: motion this file can show are now separated by cause and not merely observed apart.
+DIGEST = "268eee42a360bb0f071410e51a67b4b87e470a425ed1d3c67db7bd84560b3f2f"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1211,9 +1222,14 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # the constructor is the reachable node and the write is not. `ij.io.ImageWriter` needs
     # none of this, which is why it is the one name of the nine with a node inside its own
     # class and two rows behind it.
-    "ij.plugin.GifWriter": frozenset({
-        ("ij.io.FileSaver", "saveAsGif"),                     # dispatch, FileSaver.java:361
-    }),
+    # ~~`ij.plugin.GifWriter` -> `("ij.io.FileSaver", "saveAsGif")`~~ — **left with
+    # [#606](https://github.com/aseeber/PyFiji/issues/606)**, which transcribed the class.
+    # It was the **last** of the six string-dispatched writer substitutes this paragraph was
+    # written for, and it leaves the paragraph standing with one member: `an ImageIO encoder`
+    # is `("ij.io.FileSaver", "saveAsJpeg")` and is reached by the same statement shape. So
+    # the reading the substitutes bought — *the honest node is the dispatching statement's
+    # own method* — has now survived every one of the rows it was invented for and has
+    # never once had to be revisited, which is as much as a substitute can be asked for.
     # **Five nodes left together with [#494](https://github.com/aseeber/PyFiji/issues/494)** —
     # `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer`, `ij.plugin.FITS_Writer`,
     # `ij.io.TextEncoder` and `ij.io.ImageWriter` — because the six labels they gated now run.
@@ -2525,7 +2541,15 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # that rests on a grep over a string nothing else spells has now survived a
           # landing, two re-filings and a widening, and has never once been decided by a
           # count of callers.
-          "ij.plugin.GifWriter",
+          #
+          # **And one fell to none at [#606](https://github.com/aseeber/PyFiji/issues/606)**,
+          # the same fifth way one landing later and leaving this half of the tuple empty:
+          # `ij.plugin.GifWriter` was built, so the name left `SITES` and its membership
+          # went with it. The sixth exit does not exist, and the pattern the five record is
+          # now complete enough to state as one sentence — **every member this tuple has
+          # ever lost, it lost at the far end**: the mechanism was re-read, re-filed or
+          # built, and not one departure was a change in how many callers the member had.
+          # A narrowness pin is a statement about `SITES`' membership, not about ij1's graph.
           # [#493](https://github.com/aseeber/PyFiji/issues/493)'s three, and they arrived the
           # way the entry above says a member should: the pin fired in the direction it exists
           # to fire in, on the commit that declared the mechanisms, and nobody typed them in
@@ -2686,10 +2710,17 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
     # **`Tiff...`/`ij.io.SaveDialog` stood here from #150 to
     # [#482](https://github.com/aseeber/PyFiji/issues/482)**, deriving through
     # `("ij.io.FileSaver", "getPath")`. The mechanism is built and the row runs, so the
-    # citation has nothing left to derive; `Gif...` inherits the slot because it is the same
+    # citation has nothing left to derive; ~~`Gif...` inherits the slot because it is the same
     # hop one method over — `FileSaver.saveAsGif` is where the eleven-armed `Writer` chain
-    # sends it, and what lies past it is the encoder rather than the chooser.
-    "Gif...": ("ij.plugin.GifWriter", ("ij.io.FileSaver", "saveAsGif")),
+    # sends it, and what lies past it is the encoder rather than the chooser.~~
+    #
+    # **`Gif...` left at [#606](https://github.com/aseeber/PyFiji/issues/606), and this slot
+    # is empty for the second time.** Both occupants were `File ▸ Save As` rows one method
+    # apart on the same chain, both were retired by a landing rather than by a re-filing, and
+    # the submenu has no third: `Jpeg...` is the one label left refusing there and its site is
+    # `("ij.io.FileSaver", "saveAsJpeg")` — the dispatcher, so its own witness would end *at*
+    # the barrier and derive nothing, which is `SEALED_KEEPS`' recorded reason for rejecting
+    # `Gif...` as a witness and is the same disqualification one column over.
     "Reset... ": ("a modal message box", ("ij.plugin.Options", "reset")),
     "Remove Shortcut...": ("a modal message box", ("ij.plugin.Hotkeys", "removeHotkey")),
     "Stack to Images": ("a modal message box", ("ij.plugin.StackEditor", "convertStackToImages")),
