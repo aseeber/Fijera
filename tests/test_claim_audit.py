@@ -2871,7 +2871,29 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # it measures: a name is in the residue because of where its sentence is
                 # *filed*, not because of what the sentence says or what the tree holds.
                 # Neither the sentence nor the tree moved on either occasion.
-                "Macro_" + "Runner.runMacro"})
+                "Macro_" + "Runner.runMacro",
+                # **~~`Inter` + `preter`~~ AND ~~`ij.plugin.frame.Editor`~~ BOTH LEAVE at
+                # [#607](https://github.com/aseeber/PyFiji/issues/607)**, the set's sixth
+                # and seventh departures and the **first pair to go on one commit**. Both
+                # were held by `simple_commands.NOT_TRANSCRIBED["interactive"]` and nothing
+                # else: the bare `Interpreter` by its clause *"builds an interpreter this
+                # port now has"* and the qualified class by *"ij.plugin.frame.Editor, which
+                # SimpleCommands.java:214-218 opens"*. The row runs, the key is deleted, and
+                # the two names go together by #596's plainest route.
+                #
+                # The pair is worth the paragraph for what it says about the **arrival**
+                # thirty lines up. `ij.plugin.frame.Editor` was one of #586's four, which
+                # arrived because *"a refusal that has to say which half is already paid
+                # must name the paid half"* — and the half it named was `Editor`, built at
+                # #495. So this name sat in the residue for 21 tickets advertising that the
+                # window was done, while the label it belonged to waited on **one statement
+                # of that same window** (`Editor.java:163`, `ta.addKeyListener(this)`). The
+                # residue was telling the truth about the class and the sentence was wrong
+                # about the method, and nothing that reads either can see the difference —
+                # which is this set's own rule (*it measures how rulings are phrased, not
+                # what the port is missing*) taken to the case where the phrasing is
+                # precise, honest and still points a reader at the wrong line.
+                "Inter" + "preter", "ij.plugin.frame." + "Editor"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

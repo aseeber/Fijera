@@ -461,13 +461,27 @@ def test_append_and_insert_text_do_not_add_a_paragraph_the_way_qt_would(app):
         window.close()
 
 
-def test_the_two_arms_of_create_that_refuse_name_mechanisms_and_not_this_method(app):
-    """`create:342-347` and `:349-352`, the two arms `ij1/editor.NOT_TRANSCRIBED` answers.
+def test_the_one_arm_of_create_that_refuses_names_a_mechanism_and_not_this_method(app):
+    """`create:334-339`, the `//@AutoInstall` arm — and it is the **one** that is left.
 
-    Both are unreachable from every row of `ij.plugin.NewPlugin` — measured, not assumed:
-    none of the four shipped templates starts `//@AutoInstall` and no label of this install
-    produces the name `Interactive Interpreter`. Asserted anyway, because a silent skip would
-    make the window claim an outcome it did not produce.
+    It is unreachable from every row of `ij.plugin.NewPlugin` — measured, not assumed: none
+    of the four shipped templates starts `//@AutoInstall`. Asserted anyway, because a silent
+    skip would make the window claim an outcome it did not produce.
+
+    **The second arm was this one's twin and it runs now.** This test was
+    `..._the_two_arms_...` and its docstring said *"no label of this install produces the
+    name `Interactive Interpreter`"* — which is false and was false when it was written.
+    `docs/wayfinder/command-inventory.tsv:723` is
+    `Plugins > Macros > Interactive Interpreter...`, backed by
+    `ij.plugin.SimpleCommands("interactive")`, whose `:214-218` ends in
+    `create(Editor.INTERACTIVE_NAME, "")`.
+    [#607](https://github.com/aseeber/PyFiji/issues/607) built `:346-350`, and
+    `tests/test_interactive_interpreter.py` is where that arm is now graded.
+
+    Worth the paragraph because of **how** the false clause survived: it is an assertion
+    about this install's menus written inside a test of a window class, and the only thing
+    that could have contradicted it is a lookup in the inventory, which no instrument here
+    does on behalf of a docstring. Three files carried the same claim in three wordings.
     """
     for text in (editor.template(name) for name in editor.MACRO_RESOURCES):
         assert not text.startswith("//@AutoInstall")
@@ -478,13 +492,22 @@ def test_the_two_arms_of_create_that_refuse_name_mechanisms_and_not_this_method(
         assert "MacroInstaller" in str(raised.value)
     finally:
         window.close()
-    window = Editor()
-    try:
-        with pytest.raises(NotTranscribed) as raised:
-            window.create(editor.INTERACTIVE_NAME, "")
-        assert "Interpreter" in str(raised.value)
-    finally:
-        window.close()
+    # The clause that was false, derived rather than restated: this install has exactly one
+    # label whose name begins `Interactive Interpreter` and it reaches `create` with
+    # `INTERACTIVE_NAME`.
+    reaching = [r for r in cs.read_tsv("command-inventory.tsv")
+                if r["label"].startswith("Interactive Interpreter")]
+    assert len(reaching) == 1
+    assert reaching[0]["path"] == "Plugins > Macros > Interactive Interpreter..."
+    assert reaching[0]["props_value"].startswith(
+        '"Interactive Interpreter...[j]",ij.plugin.SimpleCommands("interac')
+    # And the label the stale clause imagined — a `Plugins > Scripting` one — is a SciJava
+    # command under a different name, which is the whole of why the claim read plausibly.
+    scripting = [r for r in cs.read_tsv("command-inventory.tsv")
+                 if r["path"].startswith("Plugins > Scripting >")]
+    assert [r["label"] for r in scripting] == ["Script Interpreter"]
+    assert scripting[0]["klass"] == (
+        "command:org.scijava.ui.swing.script.ScriptInterpreterPlugin")
 
 
 def test_a_caller_with_no_door_says_so_rather_than_refusing(app):
@@ -812,13 +835,27 @@ def test_no_label_is_left_under_this_class_and_the_last_one_named_two():
     # Which makes §6's reading sharper rather than wrong. *"A sentence that names a class
     # is paid by building the class only when the class is where the row stops"* — and
     # where this row stops is a fact that moved twice without the row moving at all.
-    assert still == ["Interactive Interpreter..."]
+    #
+    # **And the group is empty again with
+    # [#607](https://github.com/aseeber/PyFiji/issues/607)**, by the fourth route and the
+    # one §6's rule has no term for. The three it names are *the row runs*, *the sentence is
+    # re-filed inside the entry* and *the sentence leaves the entry*. This is none of them:
+    # the row runs, but not because this class was built — this class was built at #495, and
+    # the label came back to it at #586 and sat here for 21 more tickets. What it was short
+    # of was `Editor.java:163`, `ta.addKeyListener(this)`, one statement that three
+    # successive sentences described as `keyPressed:1135` — a method whose body
+    # (`:1086-1088`) is a commented-out line.
+    #
+    # So the turn-taking the paragraph above records is real and its conclusion needs one
+    # more clause. *"Where this row stops is a fact that moved twice without the row moving
+    # at all"* — and the third time it moved, the row moved with it, and the fact had been
+    # wrong on all three occasions in the same way: every reading named a **method** that
+    # does not do what the sentence said. A sentence can name the right class, be filed
+    # under the right mechanism, and still be unpayable, because what it tells a reader to
+    # go and build is at a line number inside a different method.
+    assert still == []
     assert "Text..." not in live, "#528 — the writer behind each arm"
-    # The one that left the entry for another name and came back, asserted by where it is.
-    assert cs.mechanism_named(live["Interactive Interpreter..."]) \
-        == "a non-image top-level window"
-    assert KLASS in live["Interactive Interpreter..."]
-    assert "ij.macro.Interpreter" not in live["Interactive Interpreter..."]
+    assert "Interactive Interpreter..." not in live, "#607 — ta.addKeyListener(this)"
 
 
 # ===========================================================================
@@ -916,12 +953,28 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # `tests/test_analyze_tools_rows.py`'s refusing population. `ij.plugin.frame.Editor` is
     # still the entry's largest group and the entry is still the queue's largest at 12.
     # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
-    assert ranked[MECHANISM] == 11
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it is the
+    # **round trip closing**: `Interactive Interpreter...` is the label #586 put back here
+    # (the entry's only rise ever caused by a label *returning*), and it leaves by running.
+    # So the three ways this entry has gained labels now have a matching departure for the
+    # third, and the one that re-filed *back* is the only one of the three whose whole visit
+    # left the queue's size unchanged at both ends.
+    #
+    # The entry is still the queue's largest at 10 against `ij.macro.Interpreter`'s 1, which
+    # is the widest that margin has ever been and the least informative it has ever been:
+    # the runner-up has been drained to a single label by three other tickets, so *largest*
+    # now says more about the queue's shape than about this entry.
+    assert ranked[MECHANISM] == 10
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
-    assert 31 - ranked[MECHANISM] == 20, (
+    # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
+    # `Interactive Interpreter...` — which is #586's returning one leaving again, so the
+    # term list below keeps that entry and gains this one rather than cancelling it. The
+    # arithmetic is one term longer for the tenth time and 31 is still the figure that
+    # would move if somebody re-ran history.
+    assert 31 - ranked[MECHANISM] == 21, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
-        "#554's three, #555's one, #586's returning one and #588's one")
+        "#554's three, #555's one, #586's returning one, #588's one and #607's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -929,7 +982,13 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # **Nine of ten since [#586](https://github.com/aseeber/PyFiji/issues/586)** — the group
     # un-emptied, by the label §6 is about returning to it. The clause above that says the
     # fall was nine *of this ticket's doing* is untouched; what moved is the tenth, twice.
-    assert 10 - len(group) == 9, "the class's group, emptied by #528 and re-entered by #586"
+    # **Ten of ten again with [#607](https://github.com/aseeber/PyFiji/issues/607)**, which
+    # built the row that re-entered. The clause above that says the fall was nine *of this
+    # ticket's doing* is still untouched -- what has moved is the tenth, three times now,
+    # and the subtraction below is written against #528's ten rather than re-based for
+    # exactly that reason.
+    assert 10 - len(group) == 10, (
+        "the class's group, emptied by #528, re-entered by #586 and emptied again by #607")
     # The one that left the group without leaving the queue at all.
     #
     # **7 -> 9 with [#562](https://github.com/aseeber/PyFiji/issues/562)**, and the two that
@@ -1009,10 +1068,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
         assert label not in live, label
     assert "Edit..." not in live
     assert "Startup Macros..." in live
-    assert "Interactive Interpreter..." in live
-    # And it is back under this class's own name since
-    # [#586](https://github.com/aseeber/PyFiji/issues/586) — §6 has the account.
-    assert KLASS in live["Interactive Interpreter..."]
+    # **And the second survival stopped surviving with
+    # [#607](https://github.com/aseeber/PyFiji/issues/607).** The docstring above records
+    # `Interactive Interpreter...` as the one of #495's ten that left the *entry* and stayed
+    # in the *queue*; #586 brought it back to the entry and #607 took it out of both. So of
+    # the three populations this test counts, the only one this label is still in is the
+    # one it was never going to leave — `LANDED`, which is about rows that run, and it is
+    # now in it in spirit and not by name, because `LANDED` is #495's list and this row ran
+    # 112 tickets later.
+    assert "Interactive Interpreter..." not in live
     # **126 when this ticket landed and 119 since
     # [#494](https://github.com/aseeber/PyFiji/issues/494) and
     # [#499](https://github.com/aseeber/PyFiji/issues/499)**, which freed six `File ▸ Save As`
@@ -1417,7 +1481,20 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # (#596), cannot see one paid in full (#604), and cannot see a label leave with its
     # bill untouched — which is this landing, and is the only one of the three where
     # reading the count as work remaining is wrong in the *safe* direction.
-    assert len(live) == 29
+    #
+    # **29 -> 28 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, one label and
+    # a bill of **one statement**: `Interactive Interpreter...` wanted
+    # `ta.addKeyListener(this)` (`Editor.java:163`) and nothing else, 112 tickets after its
+    # class was built. That is the fourth thing this queue cannot see, and it is the one
+    # that makes the other three readable as a single failure: the count has no column for
+    # **how big a label's bill is**, so it cannot distinguish a label standing in front of
+    # 1,900 lines of encoder from one standing in front of a line somebody could have
+    # written in #495's own commit. Three successive tickets re-read this label's bill
+    # (#495, #578, #586), each corrected its predecessor, and all three named the same
+    # wrong method — so even the instrument that *does* read bills,
+    # `tests/test_macro_language.py` re-tokenizing the jar, could not have helped, because
+    # this bill was never in a jar. It was in a sentence.
+    assert len(live) == 28
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2621,7 +2698,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # site, because the prose explaining it is a site; here a landing removed five by
     # deleting prose that had stopped being true. Nothing in the count separates a debt
     # from its receipt, and nothing separates a receipt from a retraction either.
-    assert silent_arms.ROW_EXPOSURE == 210
+    # **210 -> 211 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, a twelfth consecutive landing whose
+    # arriving row is the row the landing made run -- and the first whose module
+    # *lost* one of `silent_arms`' sites on the same commit, because
+    # `simple_commands.NOT_TRANSCRIBED["interactive"]` was deleted. The row is exposed
+    # anyway, on the four sentences that module still carries, which is this pin saying
+    # plainly that it measures the module and not the row.
+    assert silent_arms.ROW_EXPOSURE == 211
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

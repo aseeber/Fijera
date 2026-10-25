@@ -933,7 +933,8 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # so the last obstacle in front of that label is gone rather than changed. The entry is
     # still the queue's largest.
     # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
-    assert by_mechanism["a non-image top-level window"] == 11
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`.
+    assert by_mechanism["a non-image top-level window"] == 10
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -1010,7 +1011,15 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # and the runner-up is now a single label — so the next landing on it retires this
     # pair by making `ranked[1]` someone else, which is the first time the assertion has
     # had a cheaper way out than the eleven it keeps predicting.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (11, 1)
+    # **(11, 1) -> (10, 1) with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and the runner-up does not move:
+    # `Plugins > Macros > Interactive Interpreter...` ran at [#607](https://github.com/aseeber/PyFiji/issues/607) on one statement,
+    # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
+    # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
+    # (`keyPressed` is `:1086-1088`, body a commented-out line).
+    # The margin is now 10 to 1, the widest this pair has recorded and the least
+    # informative -- the runner-up was drained to one label by three other tickets, so
+    # *largest* describes the queue's shape rather than this entry's size.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (10, 1)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

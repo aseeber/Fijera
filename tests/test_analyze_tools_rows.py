@@ -542,7 +542,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # parted it: a queue label leaves and the alphabet does not, because eleven other labels
     # still refuse under this name.
     # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
-    assert ranked[MECHANISM] == 11
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`.
+    assert ranked[MECHANISM] == 10
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

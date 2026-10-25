@@ -3,8 +3,23 @@
 2,537 lines in ij1; about half of them are here, and the half that is not is named below.
 What is built is **the language**: the statement forms, the expression grammar, the stack
 of `Variable`s, user functions and arrays. What is not is everything the language does to
-*ImageJ* — the debugger, batch mode's image table, the error dialog, the abort protocol and
-`eval`.
+*ImageJ* — the debugger, batch mode's image table, the error dialog and the abort protocol.
+
+`eval` WAS IN THAT LIST AND THE ELEVEN STATEMENTS IT NEEDED WERE ALREADY HERE
+==============================================================================
+#578 filed `eval(String)` under `NOT TRANSCRIBED` and transcribed **five arms that only
+`evaluating` reaches** in the same commit — `log:366-367`, `doAssignment:840`,
+`doStatement:343-345`, `toString:1566` and `error:1372` — so the flag had readers and no
+writer for 29 tickets. [#607](https://github.com/aseeber/PyFiji/issues/607) built the
+writer, which is `eval` and `reuseSymbolTable` and nothing else; every behaviour under it
+was already in this file. That is what a named absence is supposed to look like from the
+far side, and it is the reason the payment is small enough to read in one screen.
+
+The flag is **not** cosmetic. With it set, `v=round(0.5)` answers `"1.0"` — Java's own
+`Double.toString` — where the same statement in a macro prints `1`, because `toString:1566`
+takes the other arm. `docs/wayfinder/macro-reference.tsv`'s `d` field is that rendering,
+measured off a running ij1 for 132 expressions, and `tests/test_interactive_interpreter.py`
+grades `eval` against every one of them that needs no pre-bound variable.
 
 THE PRECEDENCE TABLE IS NOT C'S, AND ONE ROW OF IT IS THE SURPRISE
 ===================================================================
@@ -41,10 +56,14 @@ WHAT IS NOT HERE
 
 NOT TRANSCRIBED
 ---------------
-* **`eval(String)`** (`:114-132`) and `reuseSymbolTable` (`:134-142`) — the `eval()`
-  built-in and the Macro Interpreter window. `reuseSymbolTable` *replaces*
-  `Program.systemTable`, so building `eval` means making `program.system_table` a cache
-  again; `program.py`'s docstring is where that is recorded.
+* ~~**`eval(String)`** (`:114-132`) and `reuseSymbolTable` (`:134-142`)~~ — **both built by
+  [#607](https://github.com/aseeber/PyFiji/issues/607)**, which needed them for
+  `Plugins ▸ Macros ▸ Interactive Interpreter...`. The entry read *"the `eval()` built-in
+  and the Macro Interpreter window. `reuseSymbolTable` replaces `Program.systemTable`, so
+  building `eval` means making `program.system_table` a cache again"* — and the last clause
+  was a correct prediction: `program.set_system_table` and `program.reset_system_table` are
+  what that sentence asked for. The **`eval()` built-in** is still absent, because
+  `functions.py` has no `EVAL` case; what arrived is the method the built-in would call.
 * **`runMacro(Program,int,String)`** (`:175-192`) and **`runBatchMacro`** (`:195-204`) —
   the entry points for a named macro inside a macro *set* and for `Process ▸ Batch`. Both
   end in `Recorder.recordInMacros` or `WindowManager` bookkeeping.
@@ -274,6 +293,95 @@ class Interpreter:
         Interpreter.instance = save_instance
         return self.returnValue
 
+    def eval(self, code: str) -> str | None:
+        """`eval(String)`, `:114-132` — **the only entry point that returns what a statement printed.**
+
+        `run` and `run_with_argument` answer nothing a caller can read: a macro's output goes
+        to the Log window, to the status bar or to an image. This one sets `evaluating`, and
+        that flag re-points five statements of this class at a string field instead:
+
+            :366-367   log(s)                  -> evalOutput = s, where IJ.log(s) would be
+            :840       doAssignment's default  -> log(""+value) for an assignment that
+                                                  would otherwise print nothing at all
+            :343-345   doStatement's default   -> a bare `PI` is logged rather than refused
+            :1566      toString(double)        -> ""+x, Java's own rendering, where a macro
+                                                  gets IJ.d2s(x,4,9) with its zeros trimmed
+            :1372      error(String)           -> `instance` is left alone, because the
+                                                  caller is still holding this interpreter
+
+        All five were transcribed at [#578](https://github.com/aseeber/PyFiji/issues/578)
+        with no way to reach any of them, which is why building this is eleven statements
+        and not a subsystem: the arms were waiting and the door was not.
+
+        **`ignoreErrors` makes an error a return value.** `error:1359` sets `errorMessage`
+        and returns before anything else happens, so a bad line comes back as the message
+        ij1 would have put in a dialog and the window prints it where it would have printed
+        an answer. `:128-131` prefers `errorMessage` over `evalOutput`, so a statement that
+        printed *and then* failed reports the failure.
+
+        **`calledMacro = true` is not bookkeeping.** `run_program:150-153` reads it to decide
+        whether to clear `batchMode`, and `finish_up:2069` reads it to decide whether to drop
+        the static `instance`; setting it is what lets an `eval` run inside a macro without
+        tearing down the macro's own state. The `instance` save-and-restore around the call
+        is the other half of the same care.
+
+        Returns `None` when the statement printed nothing — `IJ.run("Invert")` is a whole
+        statement with no value, and ij1's `evalOutput` stays null. `ui/editor.Editor.run_macro`
+        is what that `None` means to: `:1215-1216` inserts the return only when it is not null.
+
+        The one caller in this tree is that method; the `eval()` **built-in**
+        (`Functions.java`'s `EVAL`) is a second caller ij1 has and this port does not.
+        """
+        save_instance = Interpreter.instance                      # :115
+        if self.pgm is not None:                                  # :116
+            self.reuse_symbol_table()                             # :117
+        pgm = Tokenizer().tokenize(code)                          # :118-119
+        if pgm.hasVars and pgm.hasFunctions:                      # :120-121
+            self.save_globals2(pgm)
+        self.evaluating = True                                    # :122
+        self.evalOutput = None                                    # :123
+        self.ignoreErrors = True                                  # :124
+        self.calledMacro = True                                   # :125
+        self.run_program(pgm)                                     # :126
+        Interpreter.instance = save_instance                      # :127
+        if self.errorMessage is not None:                         # :128-129
+            return self.errorMessage
+        return self.evalOutput                                    # :131
+
+    def reuse_symbol_table(self) -> None:
+        """`reuseSymbolTable()`, `:134-142` — **a cache replaced, and the only static this port grows.**
+
+        `Program.systemTable` is the 226 built-in symbols every program starts with, and ij1
+        builds it once per JVM. This method overwrites it with *this* program's whole table —
+        built-ins **and** every user word the last `eval` tokenized — so after
+        `eval("x=1"); eval("y=2")` the system table holds 227 entries and the next program's
+        first user word lands one slot higher.
+
+        That is observable, and `program.py`'s docstring has said so since
+        [#578](https://github.com/aseeber/PyFiji/issues/578) wrote *"it is written down
+        because a later `eval` would have to restore it"*. This is the later `eval`.
+        `docs/wayfinder/macro-reference.tsv`'s `sysLoc` cell is 225 on all 29 cases, measured
+        against an ij1 that had never evaluated anything, and it stays 225 here only while
+        nothing calls this. `program.reset_system_table` is how a test puts it back, and the
+        reason that function exists rather than a snapshot-and-restore in a fixture is #597's:
+        **a Python process is this port's JVM**, so a static that grows in one test is still
+        grown in the next one.
+
+        **The guard is the caller's, not this method's.** `eval:116` is
+        `if (pgm!=null) reuseSymbolTable()`, so a *first* `eval` on a fresh interpreter never
+        reaches here and the table only grows from the second statement a window evaluates on.
+        The `pgm==null` return at `:135-136` is ij1's belt-and-braces and is transcribed.
+        """
+        from pyfiji.ij1 import program
+
+        if self.pgm is None:                                      # :135-136
+            return
+        table1 = self.pgm.get_symbol_table()                      # :137
+        # `:138-141` — `new Symbol[pgm.stLoc+1]` and a copy loop. The slice is that loop;
+        # `stLoc` is an index and not a length, which is why the bound is `+1`.
+        table2 = list(table1[:self.pgm.stLoc + 1])                # :138-140
+        program.set_system_table(table2)                          # :141
+
     def run_program(self, pgm) -> None:
         """`run(Program)`, `:145-164`."""
         self.pgm = pgm
@@ -443,7 +551,12 @@ class Interpreter:
         else:
             if self.evaluating and token == mc.PI:
                 self.put_token_back()
-                self.log(str(self.get_expression()))
+                # `:345` is `log(""+getExpression())` — Java's `Double.toString`, **not**
+                # `toString(double)` two methods down and not Python's `str`. This read
+                # `str(...)` from #578 until #607 built `eval` and could run it: the two
+                # agree on 3.5 and disagree on every NaN, infinity and exponent
+                # (`str(1e16)` is `1e+16` where Java writes `1.0E16`).
+                self.log(java_math.double_string(self.get_expression()))
             else:
                 self.error("Statement cannot begin with '"
                            + self.pgm.decode_token(token, self.tokenAddress) + "'")
@@ -984,7 +1097,11 @@ class Interpreter:
             self.put_token_back()
             value = self.get_assignment_expression()
             if self.evaluating:
-                self.log(str(value))
+                # `:840` is `log(""+value)` — the same `Double.toString` as `:345` and the
+                # same correction, for the same reason. **This is the arm every `expr` case
+                # of `macro-reference.tsv` takes**, because each one is `v=<expression>`, so
+                # the committed `d` field is literally what this statement must produce.
+                self.log(java_math.double_string(value))
 
     def get_expression_type(self) -> int:
         """`:844-915` — the look-ahead the module docstring describes.

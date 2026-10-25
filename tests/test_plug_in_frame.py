@@ -610,7 +610,8 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # eleventh fall and the fifth consecutive body under a `PlugInFrame` subclass.
     # `Record...` stops at `Recorder.java:50`'s `super("Recorder")`, so this is the ordinary
     # motion: the label leaves and `WINDOW_CLASSES` keeps all six entries.
-    assert per_name[MECHANISM] == 11
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`.
+    assert per_name[MECHANISM] == 10
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -679,7 +680,18 @@ WINDOW_CLASSES = (
     # the window again. Two classes taking turns under one label, and the paragraph above
     # about a removed entry is now the paragraph that explains why this one reads `1`
     # rather than `0 -> 1 -> 0`: the table says what the live sentences say today.
-    ("ij.plugin.frame." + "Editor", 1),
+    # **1 -> 0 again with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and the
+    # entry is removed a **second** time for the reason the paragraph above gives — the
+    # table says what the live sentences say today, and there is no live sentence naming
+    # this class. `Interactive Interpreter...` ran, which is the third time the sign on
+    # that one label has flipped in this file.
+    #
+    # The round trip is worth the line. This group emptied at #528 because a sentence's
+    # *methods* were built, filled at #586 because a sentence's *other mechanism* was
+    # built, and empties now because a **row** ran — three different causes for one key
+    # going 0, 1, 0, and none of them a label arriving or leaving the backlog. #483's
+    # corrected rule bounds a group's fall by its size and says nothing about a group that
+    # can refill; this key is the only one of the seven that has.
     # **6 -> 5 with [#537](https://github.com/aseeber/PyFiji/issues/537)**, the first fall
     # this group has had since #406 built the class it is named for — and the one member it
     # loses is the one #406 singled out as unlike the rest. `ROI Manager...`'s sentence
@@ -937,9 +949,19 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # it came back. The assertion is kept with the sign flipped rather than deleted,
     # because what it pins is still the thing worth pinning — which of the two this label
     # is filed under, and that it moved for a reason rather than by a tie-break.
-    assert "Interactive Interpreter..." in still, (
-        "back on this entry since #586 built ij.macro.Interpreter -- its sentence names "
-        "ij.plugin.frame.Editor's window and had always said the obstacle was that")
+    # — **and false again from [#607](https://github.com/aseeber/PyFiji/issues/607)**, which
+    # built the row. So the sign has now flipped three times on one label and the paragraph
+    # above is right about *what* it pins and wrong about *why* it moved. The sentence did
+    # name two mechanisms and the label did sit under whichever was absent — but on the
+    # third move neither was absent: `ij.plugin.frame.Editor` was built at #495,
+    # `ij.macro.Interpreter` at #578, and what the row was short of between #586 and #607
+    # was `Editor.java:163`'s `ta.addKeyListener(this)`, one statement that three successive
+    # sentences described as `keyPressed:1135` when `:1135` is inside
+    # `keyReleased:1126-1137`. A label can be filed under the right mechanism, for the right
+    # reason, and still be waiting on something neither mechanism names.
+    assert "Interactive Interpreter..." not in still, (
+        "gone from this entry since #607 built the row; it was back on it from #586, when "
+        "its sentence named ij.plugin.frame.Editor's window")
     # 27 -> 28 with #338, a fifth `ij.text.TextWindow` -- and the six `PlugInFrame` labels
     # this test is about are unmoved, which is the claim: an entry that grows by a window
     # class it already holds frees nothing and blocks nothing here.
@@ -999,7 +1021,13 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # the click never returns from — so this entry's `PlugInFrame` group is now a single
     # label whose obstacle is *below* its constructor rather than at it, which is the first
     # time that has been true of this group.
-    assert len(still) == 11
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and the label that leaves is
+    # `Interactive Interpreter...` off `ij.plugin.frame.Editor`'s group, emptying it
+    # for the second time -- #528 emptied it and #586 put this label back. The
+    # `PlugInFrame` group's single remaining label is unmoved, which is this test's
+    # standing claim: a landing that empties another window class's group frees
+    # nothing here.
+    assert len(still) == 10
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
@@ -1081,7 +1109,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # 11 labels, 11 memberships -- the partition holds a seventh landing, and #597 is the
     # first where the surviving member of a group is one whose obstacle is not the thing the
     # group is named for: `Monitor Memory...` waits on a loop, not on a window.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 11
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and the class that loses the label is
+    # `ij.plugin.frame.Editor`, whose group empties for the **second** time -- #528
+    # emptied it, #586 put `Interactive Interpreter...` back, and [#607](https://github.com/aseeber/PyFiji/issues/607) empties it
+    # again. So `WINDOW_CLASSES` is seven classes over ten labels and one of the seven
+    # now contributes zero, which this sum has not had before.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 10
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 1, (
         "the frame this ticket built answered six of the entry until #537, #535, #547, "
         "#588 and #597 built five of their contents -- #406's body said most")

@@ -672,7 +672,12 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # sentence named a mechanism that stood one guard behind a click rather than in front
     # of one. Three landings, three relations between a count and the work under it, and
     # not one of them a rule the next reader can use.
-    assert len(live) == 29, (
+    # **29 -> 28 with [#607](https://github.com/aseeber/PyFiji/issues/607)**:
+    # `Plugins > Macros > Interactive Interpreter...` ran at [#607](https://github.com/aseeber/PyFiji/issues/607) on one statement,
+    # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
+    # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
+    # (`keyPressed` is `:1086-1088`, body a commented-out line).
+    assert len(live) == 28, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "

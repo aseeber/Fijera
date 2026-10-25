@@ -184,7 +184,16 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # the two sentences beside the table saying what they had said before. A pin a test
     # holds moves on the landing that breaks it; a number in a docstring moves when
     # somebody reads it. The two sentences now cite this line.
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (19, 5)
+    #
+    # **(19, 5) -> (20, 4) with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and
+    # the two sentences that cite this line were *still* wrong when it got here: the heading
+    # said *SIXTEEN ROWS RUN AND EIGHT REFUSE* over nineteen and five, and the paragraph
+    # below it said *eight entries* over the same five. #604's repair — *make the sentences
+    # cite the pin* — was made and did not work, and #607 found why: both numbers are
+    # spelled in **words**, and `tools/prose_pins.py` matches digits, because the measured
+    # progression in its own docstring was taken over digits. A citation is not an oracle.
+    # The number still has to be readable by the thing that checks it.
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (20, 4)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -216,7 +225,17 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # and sixth are the same reason twice. The derived-count paragraph below is what
     # makes that legible: with every sentence carrying its own bill, an ordering of these
     # rows by cost exists, and the cheapest has left three times running.
-    assert len(gaps) == 5
+    # **Five -> four with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it is
+    # a **seventh** shape, which is the one no ordering by cost can hold. The derived-bill
+    # paragraph above says these rows are rankable because each sentence carries its own
+    # bill; `interactive`'s bill was *"a text area that reports the keystroke"* and the
+    # thing it cost was one statement, `ta.installEventFilter(self)`. It sat at the top of
+    # that ordering for 112 tickets after its class was built, through three tickets that
+    # each re-read where it stood (#495, #578, #586) and none that opened
+    # `Editor.java:1086` to see that the method all three of them named has an empty body.
+    # A bill can be derived; a bill that is *wrong about which method it is a bill for*
+    # cannot be, and that is the gap between this count's sixth shape and its seventh.
+    assert len(gaps) == 4
     assert not any("showMessage" in m for m in gaps.values())
     #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
     #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)
@@ -950,7 +969,13 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # thing in its own words — *a claim naming one of them and no row is judged on the
         # class alone* — so this exemption and that residue entry are one fact written
         # down in two instruments, which `tests/test_claim_audit.py` pins.
-        "ij.macro.Interpreter", "ij.macro.Functions", "Interpreter",
+        # **A bare `Interpreter` was here until
+        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, carried by `interactive`'s
+        # sentence alone — the clause *"Editor.runMacro ... builds an interpreter this port
+        # now has"*. That row runs and the sentence is deleted, so the `==` below drops the
+        # name the same way #596 dropped a bare `Functions`. It is the second firing of that
+        # discipline and the first where the *whole key* went rather than one clause of it.
+        "ij.macro.Interpreter", "ij.macro.Functions",
         # **[#586](https://github.com/aseeber/PyFiji/issues/586)'s three**, and all three
         # arrive for the *same* reason as the five above and with the sign reversed: a
         # sentence that re-reads a paid mechanism has to name the thing PyFiji now has in
@@ -975,7 +1000,14 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # cannot outlive the claim it exempts, where an `in` loop would have left this name
         # sitting here indefinitely. Same discipline as the pin in the other direction ten
         # lines down, and this is the first time either has fired.
-        "IJ.runMacroFile", "ij.plugin.frame.Editor",
+        # **`ij.plugin.frame.Editor` left with
+        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, beside the bare
+        # `Interpreter` above and out of the same deleted sentence — so this landing drops
+        # **two** exemptions at once, which no earlier one has. The paragraph above said the
+        # name was not droppable because *"it says which half is already paid"*; what retired
+        # it is the other half being paid too, which is the only way a sentence of that shape
+        # can go. `IJ.runMacroFile` stays, on `display`'s sentence alone.
+        "IJ.runMacroFile",
     }
     import claim_audit as ca
 

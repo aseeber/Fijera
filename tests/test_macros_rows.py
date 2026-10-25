@@ -366,7 +366,10 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # ordinary motion a second consecutive time: `Record...` leaves because
     # `Recorder.java:50`'s `super("Recorder")` was built on #406's frame. The entry above
     # named this row as the one that had *not* left; it has now.
-    assert len(on_entry) == 11
+    # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`. It is the only one of the
+    # entry's labels this file's own submenu held, so `Plugins > Macros` now has
+    # `Startup Macros...` alone on this name.
+    assert len(on_entry) == 10
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.

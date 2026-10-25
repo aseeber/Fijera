@@ -1219,7 +1219,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # #599's three capture rows split 1/2 because two of them had checkable terms.
     # So the ratio is a property of the cells and nothing else, and the pair of entries
     # now brackets it: three rows moving it by one, and two moving it by two.
-    assert len(unanswerable) == 116, "built rows with an unanswerable key in their cell"
+    # **116 -> 117 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, and the arrival is this population's own rule
+    # working: a row that starts running joins the set of *built* rows, and
+    # `Interactive Interpreter...`' cell carries `wins=`, which this list counts as
+    # unanswerable because the reference's precondition has a `Results` window up that
+    # this port may not. The row's `wins=` term **is** asserted, as a delta, in
+    # `tests/test_interactive_interpreter.py` -- so the population grows on a landing
+    # that added an oracle, which is the clearest statement available that this count
+    # measures the *key* and not whether anybody checked it.
+    assert len(unanswerable) == 117, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1370,7 +1378,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # `dlg=` term from a headless PyFiji would be a report of a
                              # window ij1 would not have opened either.
                              "Insert...",
-                             "Install...", "Inverse FFT", "JavaScript",
+                             "Install...",
+                             # **[#607](https://github.com/aseeber/PyFiji/issues/607)'s one, and the purest instance of
+                             # `Line Width... `'s reason this list holds**: the cell
+                             # for this row is a single `wins=` term, so there is no
+                             # image for the serialiser to be blind about -- the row
+                             # is in this list because its cell names no image at all.
+                             "Interactive Interpreter...",
+                             "Inverse FFT", "JavaScript",
                              # **#494's two, and they are two of six** — the only two of the
                              # six plain-bytes `File ▸ Save As` rows that reach this list.
                              # All six are *unanswerable*, because every one of their cells
@@ -1636,7 +1651,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # one arrival, which is the first clean reading after three consecutive stale ones.
         # The arrival is `Curve Fitting...`, blind for `Line Width... `'s reason and not a
         # new one.
-        "and eighty-one with nothing answerable beside it")
+        # **Eighty-two as of [#607](https://github.com/aseeber/PyFiji/issues/607)**, retyped
+        # from `len(blind)` as the three entries above instruct — and **it had not drifted**
+        # for the second consecutive reading, which is the first time this literal has been
+        # found clean twice running after being stale three times. The arrival is
+        # `Interactive Interpreter...`, blind for the purest version of `Line Width... `'s
+        # reason: its committed cell is a single `wins=` term and nothing else, so there is
+        # no image for the serialiser to answer about at all.
+        "and eighty-two with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1805,7 +1827,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # whatever the window contains. The work here is a `Choice` over twenty-six fit
         # names, three buttons, a text area, a least-squares regression and an eleven-line
         # Log entry, and the shape is `("wins",)` exactly as `Commands...`'s is.
-        "Curve Fitting...", "Find Commands...", "JavaScript", "Line Width... ",
+        "Curve Fitting...", "Find Commands...",
+        # **[#607](https://github.com/aseeber/PyFiji/issues/607)'s one**, and it is the
+        # **seventh path to `ij.plugin.frame.Editor`** on this list — #495 put six here
+        # through `NewPlugin.createMacro`, and this one arrives through
+        # `SimpleCommands.openInteractiveModeEditor:214-218`, a second call site to the same
+        # constructor. So the entry above (*one path can add six labels*) gains its
+        # complement: a class already on this list adds a seventh label when a seventh path
+        # to it lands, 112 tickets later, with the class unchanged. `PRODUCED` still has no
+        # window in it, which is why the shape is `("wins",)` for a row whose whole
+        # behaviour afterwards is an interpreter.
+        "Interactive Interpreter...",
+        "JavaScript", "Line Width... ",
         "List Commands",
         # **[#519](https://github.com/aseeber/PyFiji/issues/519)'s one**, and it is the
         # *third* path to `ij.text.TextWindow` on this list, after `CommandLister.showList`

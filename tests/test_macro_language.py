@@ -1387,7 +1387,18 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     #: joined by *the refusal is behind a guard nobody had read*.
     assert "Macro... " not in live and "Virtual Stack..." not in live
     assert set(by_name["ij.macro.Interpreter"]) == {"Display LUTs"}
-    assert "Interactive Interpreter..." in by_name["a non-image top-level window"]
+    #: **And the label that moved *within* the vocabulary has now left it altogether**, with
+    #: [#607](https://github.com/aseeber/PyFiji/issues/607). The docstring above records
+    #: `Interactive Interpreter...` migrating from this name to `a non-image top-level
+    #: window` at #586 on the strength of its own last clause — *"the obstacle is not the
+    #: language"* — and that clause was right. What it was wrong about is in the same
+    #: sentence one phrase later: it named `keyPressed:1135` as the door, and `keyPressed`
+    #: (`Editor.java:1086-1088`) has a commented-out body, while `:1135` is inside
+    #: `keyReleased`. So this label's whole three-ticket history is a sequence of correct
+    #: findings about *which mechanism* paired with a wrong reading of *which method*, and
+    #: the migration this docstring records is the one part of it that survives.
+    assert "Interactive Interpreter..." not in live
+    assert "Interactive Interpreter..." not in by_name["a non-image top-level window"]
     names = {n for n, _ in cs.MECHANISM_NAMES}
     assert "ij.macro.Interpreter" in names, (
         "the name keeps its entry because one label is still behind it")

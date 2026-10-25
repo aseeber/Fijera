@@ -594,6 +594,18 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     `ij.plugin.frame.Editor`'s `INTERACTIVE_NAME` window"* and never the interpreter, and
     this test is what said so. The tie-break is still declared and still tested, one test
     down, against a sentence that really does name two.
+
+    **AND THE SPECIMEN IS GONE, AT
+    [#607](https://github.com/aseeber/PyFiji/issues/607), WHICH BUILT THE ROW.** The
+    three-ticket migration above is kept whole because it is the only evidence this queue
+    has for the rule it states, and the assertion that carried it has to be re-pointed: the
+    label has no sentence any more. `Fonts...` is the substitute and it is a **weaker**
+    specimen by exactly the property that made the original worth having — its sentence
+    names one mechanism and always has, so it tests that the mapping is total and not that
+    a two-named sentence resolves. That the stronger specimen was retired by the row
+    *running* is the right way to lose one, and saying which grip was lost is the point of
+    this paragraph: nothing in this file now exercises *migration*, only the tie-break one
+    test down and the one-name case here.
     """
     live = cs.live_refusals()
     ambiguous = {label: [name for name, pattern in cs.MECHANISM_NAMES
@@ -601,8 +613,8 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
                  for label, sentence in live.items()}
     assert all(len(names) == 1 for names in ambiguous.values()), \
         {k: v for k, v in ambiguous.items() if len(v) != 1}
-    assert cs.mechanism_named(live["Interactive Interpreter..."]) \
-        == "a non-image top-level window"
+    assert "Interactive Interpreter..." not in live
+    assert cs.mechanism_named(live["Fonts..."]) == "a non-image top-level window"
 
 
 def test_first_match_wins_when_two_patterns_do_compete():
@@ -2251,7 +2263,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # — is not the whole test, because something could execute this one and the thing
     # that could was a button nobody had built. A queue of mechanisms cannot see the
     # difference between an absence that blocks a row and an absence a row walks past.
-    assert sum(counts) == len(live) == 29, (
+    # **29 -> 28 with [#607](https://github.com/aseeber/PyFiji/issues/607)**, one label:
+    # `Plugins > Macros > Interactive Interpreter...`, off `a non-image top-level window`,
+    # which goes eleven to ten. A one-and-none — the vocabulary holds at 19, because ten
+    # labels keep that name — and the **tenth** shape for a departure from this queue is
+    # #605's read one notch further in. There the false clause was *which method calls the
+    # absence*; here it is **which method the absence is** . Four documents named
+    # `keyPressed:1135` as the statement that runs a line of the Interactive Interpreter,
+    # and `Editor.java:1086-1088` is `keyPressed`, whose whole body is a commented-out
+    # line; `:1135` is inside `keyReleased:1126-1137`. Nothing in this tree could have
+    # caught that, for the reason #605 gave about its own: every instrument here reads the
+    # *name* a sentence spells and none of them opens the Java method to see whether the
+    # name is where the line is.
+    #
+    # And the departure has a second half the nine before it did not. `ij.plugin.frame.Editor`
+    # was built at #495 and this label stayed in the queue for 112 tickets afterwards, on
+    # three successive readings of where it stood (#495, #578, #586), each of which found
+    # the one before it wrong about the wall and none of which found there was no wall. What
+    # it cost in the end was `ta.installEventFilter(self)` — `Editor.java:163`, one
+    # statement — so the entry held a label for 112 tickets over a line nobody had written
+    # and four sentences that said it could not be written yet.
+    assert sum(counts) == len(live) == 28, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2574,7 +2606,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "ImageCanvas.java",
                        "AVI_Reader.java",
-                       "Editor.java",
+                       # ~~`Editor.java`~~ **left with
+                       # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it took
+                       # a sentence of this ledger with it. The #528 paragraph below says
+                       # *"the file is here on `Startup Macros...` and
+                       # `Interactive Interpreter...`"* — **it was here on one of them.**
+                       # `Startup Macros...`' sentence cites `Opener.java:139-141` and
+                       # `Commands.java:167` and spells `new Editor(path)` without a line
+                       # number, so it never put this file in the set; when #607 built the
+                       # Interactive Interpreter the file went out on the standing rule
+                       # (*a file leaves when the last sentence citing it goes*) one
+                       # citation earlier than this ledger expected.
+                       #
+                       # So the #528 entry's reading survives and its arithmetic does not:
+                       # `Editor.java` really did outlive every sentence of its **own**
+                       # class, and it did so on a single borrowed citation rather than on
+                       # two. A count written beside a correct reading is still a count,
+                       # and this is the second one this landing found stale in prose that
+                       # names its own oracle (`ij1/simple_commands.py`'s heading is the
+                       # first).
                        # ~~`TextPanel.java`~~ and ~~`TextWindow.java`~~ **both left with
                        # [#528](https://github.com/aseeber/PyFiji/issues/528)**, and they are
                        # the first *pair* of files to leave this set on one commit for the
