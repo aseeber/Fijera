@@ -3445,9 +3445,40 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: and **not one of the four is a whole-body door**, which is what holds the second column
 #: still: each is a complete transcription with a named arm refused in place. Four defs,
 #: eight `raise` sites, zero doors — the widest that gap has been.
+#:
+#: `MODULES` **flat at 299** a second consecutive landing, the first such pair in this
+#: entry's history — [#605](https://github.com/aseeber/PyFiji/issues/605) made two menu
+#: rows run without a new file, by deleting a refusal from a method that already existed.
+#: `REFUSING_DEFS` 330 -> 332 with `WHOLE_BODY_REFUSALS` 81 -> **82**, over two arriving
+#: defs and one leaving:
+#:
+#:     +  BatchProcessor.save            IJ.saveString, behind ij1's own empty-text guard
+#:     +  BatchProcessor.item_state_changed  the snippet insert, behind the prompt entry
+#:     +  _refuse_save_string / _refuse_snippet   two doors, as this tree spells a raiser
+#:     -  BatchProcessor.add_buttons     was a whole-body door, is now fourteen statements
+#:
+#: **The second column moves for the first time in three landings and it moves by one
+#: while four doors change hands**, which is the arithmetic worth keeping: two raisers
+#: arrive as doors, one method stops being one, and `open` and `run_test` arrive refusing
+#: *without* being doors because each has transcribed statements above its refusal. So a
+#: landing that turned a whole-body refusal into a running row added two doors and
+#: subtracted one, and the net is +1 on a column that measures how much of this port is
+#: an address rather than a transcription.
+#:
+#: The barrier census goes 858/1172/1 -> **859/1179/1** over 2031 -> 2039 methods: eight
+#: arrived, none left, **none flipped**, and the single new `built` is
+#: `GenericDialog.get_choices`, a two-line accessor with no call in it. `add_buttons`
+#: itself still reads `refuses` with 313 refusals behind it — it is a complete
+#: transcription of fourteen ij1 statements and every one of the three buttons it binds
+#: reaches an absence, so the verdict is unchanged while the meaning of it is inverted.
+#: **That is the fifth reading of this block's standing shape** (#596, #597, #598, #599):
+#: a refusal reachable in the call graph and unreachable in the product. The four before
+#: it were seams in `ui/`; this is the first where the unreachable refusals are *widgets
+#: of a dialog the row shows*, which is a strictly shorter distance from a user than a
+#: backwards seam and still not a distance any click of the row crosses.
 MODULES = 299               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 330         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 332         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

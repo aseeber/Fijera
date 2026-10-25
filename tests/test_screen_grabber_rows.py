@@ -1088,7 +1088,14 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
-    assert len(cs.live_refusals()) == 31
+    # 31 -> 29 with [#605](https://github.com/aseeber/PyFiji/issues/605), a second
+    # consecutive bystander move for this file: the two `Process > Batch` rows left
+    # `ij.macro.Interpreter` and nothing about `ij.plugin.ScreenGrabber`'s three rows
+    # changed. The vocabulary held at 19 both times, which is what makes the pair above
+    # worth keeping — two landings in a row have moved the total and left the names
+    # alone, so a file watching for a coincidental total has now seen the coincidence it
+    # was written against twice and caught neither as a name.
+    assert len(cs.live_refusals()) == 29
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

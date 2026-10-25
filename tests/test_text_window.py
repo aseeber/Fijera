@@ -1643,7 +1643,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `port_barrier.MODULES`' docstring for the proof and `--strict` for the narrow number.
     # This running total is therefore **not** a monotone record of refusals arriving, and
     # has not been since that commit.
-    assert census["refuses"] == 1172, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1172 -> 1179 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, seven of
+    # the eight methods that arrived; the eighth is `GenericDialog.get_choices`, a two-line
+    # accessor with no call in it and so the landing's one new `built`. None flipped. The
+    # paragraph above's point stands in a second way here: the seven arrivals are what a
+    # landing that made two menu rows **run** added to this column, because every button
+    # of a dialog that now lays out reaches an absence of its own.
+    assert census["refuses"] == 1179, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2038,7 +2044,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # this column can be lowered by **adding a method whose name already existed**, which
     # is a third way for it to move that has nothing to do with the class being measured —
     # after #597's class-arriving and #598's refactor. Three causes, none of them work.
-    assert census["built"] == 858, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **858 -> 859 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, one
+    # method and a fourth cause for this column: `GenericDialog.get_choices`, a two-line
+    # accessor that arrives already complete. After #597's class-arriving, #598's
+    # refactor and #604's name collision — three ways to move this number that are not
+    # work — this is the plain one, a `built` that arrived by somebody writing a built
+    # method. It is worth recording for how rare it has become: one landing in four.
+    assert census["built"] == 859, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

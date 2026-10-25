@@ -2236,7 +2236,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # for this entry is the **plainest** one it has recorded: a name with four labels lost
     # one of them to a ticket raised against exactly that name, with no re-filing, no false
     # sentence, and nothing underneath the one that left.
-    assert sum(counts) == len(live) == 31, (
+    # **31 -> 29 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, two labels:
+    # `Process > Batch > Macro... ` and `Virtual Stack...`, off `ij.macro.Interpreter`,
+    # which goes three to one. A two-and-none — the vocabulary holds at 19 because
+    # `Display LUTs` keeps the name — and the **ninth** shape for this entry is the one
+    # the eight before it leave no room for: the name is right, nothing underneath it was
+    # paid, and the labels left anyway.
+    #
+    # Every earlier departure from this queue has been a mechanism being built or a
+    # sentence being found false about *which class* it named. This is a sentence found
+    # false about **where it stood**: `runBatchMacro` is still absent and still named,
+    # and it turned out to sit one guard behind a click rather than in front of one. So
+    # the queue's own invariant — *a refusal is in the queue if something can execute it*
+    # — is not the whole test, because something could execute this one and the thing
+    # that could was a button nobody had built. A queue of mechanisms cannot see the
+    # difference between an absence that blocks a row and an absence a row walks past.
+    assert sum(counts) == len(live) == 29, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2667,7 +2682,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # in the file cited: there the row re-filed onto a statement, here it
                        # re-filed onto a method of a class whose other methods it already
                        # reaches.
-                       "Interpreter.java",
+                       #
+                       # **~~`Interpreter.java`~~ LEAVES with
+                       # [#605](https://github.com/aseeber/PyFiji/issues/605)**, nineteen
+                       # tickets later, and the departure is the arrival's exact mirror.
+                       # It joined because a refusal got more precise without anything
+                       # being built in the file cited; it goes because the two rows
+                       # carrying that refusal **started running** without anything being
+                       # built in the file cited either. `batch_processor.PROCESSING_ABSENT`
+                       # still names `Interpreter.java:195-205`, word for word — it is
+                       # simply no longer in `MECHANISM_GAPS`, because the sentence turned
+                       # out to stand one guard behind a click rather than in front of one.
+                       #
+                       # So this set has now gained and lost one file for reasons that are
+                       # both about *phrasing and filing* and neither about ij1 or about
+                       # this port's coverage of it. That is the sharpest reading it has of
+                       # what it measures: the set is of files **cited by live refusals**,
+                       # and a file can leave it while every sentence naming it is still
+                       # true and still raised.
                        "FileSaver.java", "ImageJ.java",
                        # ~~`RankFilters.java`~~ **left with
                        # [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is

@@ -265,6 +265,13 @@ class Ij1Dialog(QDialog):
             box = QComboBox(parent)
             box.addItems(cell.items)
             box.setCurrentIndex(cell.selected)
+            if cell.item_listener is not None:
+                # `Choice.addItemListener` — `BatchProcessor.java:141`, the one caller.
+                # `currentIndexChanged` and not `activated`: AWT's `Choice` fires an
+                # `ItemEvent` for a programmatic `select()` as well as for a user's
+                # pick, and `activated` is the user-only half of Qt's pair.
+                box.currentIndexChanged.connect(
+                    lambda index: self._caller_item_state_changed(cell, index))
             return box
         if cell.kind == "Checkbox":
             cb = QCheckBox(cell.text, parent)
@@ -346,15 +353,75 @@ class Ij1Dialog(QDialog):
         not what they typed — and a user who typed into a field the listener does **not**
         write must keep it. Without the read-back the second half fails silently.
 
-        No exception handling. A listener that raises is a command that raises, and
+        ~~*"No exception handling. A listener that raises is a command that raises, and
         `Executer.run`'s `catch (Throwable)` is where ij1 puts that — but this is a click
         inside a modal dialog and there is no `Executer` frame under it, which is why
         `generic_dialog.new_button` refuses to build a button whose action is absent
-        rather than letting one be wired to a refusal. The three `addPanel` labels that
-        still refuse are the ones that would have needed that.
+        rather than letting one be wired to a refusal."*~~
+
+        **Both halves were true and the conclusion did not follow**
+        ([#605](https://github.com/aseeber/PyFiji/issues/605)). There is indeed no
+        `Executer` frame under this click — but there is none under an AWT one either,
+        and AWT does not let the exception out: `EventDispatchThread.processException`
+        catches every `Throwable` a listener throws, reports it, and pumps the next
+        event. The loop survives the listener. What this method was missing was that
+        catch, not a rule against the listener, and without it a refusal raised here
+        would have unwound into Qt's C++ event loop — which is a crash and not an
+        answer, and is the real thing the old paragraph was protecting against.
+
+        So the handler is AWT's, and the report is `report_shortfall` — the same two
+        sentences `Executer._run_reporting` writes, for
+        `report_shortfall`'s own stated reason: a second click path reaching a refusal
+        with no `Executer` in it is exactly what that function was split out for, and
+        this is the third such path after the image popup's.
+
+        **The command is `Executer.getCommand()` and not this dialog's title**, which
+        matters because `report_shortfall` branches on whether the name is a row. ij1's
+        `previousCommand` (`Executer.java:44`, `:256-258`) is set to the label being run
+        before the plugin is constructed, so for a button inside a plugin's dialog it is
+        the row the reader clicked — and `report_shortfall`'s third arm, *"reached
+        something not transcribed"*, is then the true sentence. The title would have
+        taken the second arm and said *"Not built yet: Batch Process"* about a row that
+        is built and about a name that is not a row at all.
+
+        **Only `NotTranscribed`.** A listener that raises anything else is a defect in
+        this port rather than a gap in it, and `ij1/screen_grabber.py`'s ruling applies:
+        swallowing it would report PyFiji's own wiring error as ij1's silence.
         """
+        from pyfiji.ij1.executer import get_command, report_shortfall
+        from pyfiji.ij1.shortfall import NotTranscribed
+
         self._read_back()
-        cell.action()
+        try:
+            cell.action()
+        except NotTranscribed as e:
+            report_shortfall(get_command(), e)
+        self._write_back()
+
+    # -- a caller's own ItemListener, Choice.addItemListener ------------------
+    def _caller_item_state_changed(self, cell, index):
+        """A `Choice` a command attached itself to — `Cell.item_listener`, #605.
+
+        `BatchProcessor.java:141` is the one caller, and the read-back/write-back
+        sandwich is `_caller_action`'s for the same reason: `itemStateChanged`
+        (`:341-345`) writes the dialog's text area, so the widget's state has to be
+        folded into the cells before the listener runs and pushed back out after.
+
+        **The selected index is written onto the cell before the call**, because ij1's
+        listener reads it off the event (`:310-311`, `getSource()` then
+        `getSelectedItem()`) and this one reads it off the cell. `_read_back` would do
+        it too; it is done here as well so the ordering does not depend on which kinds
+        that method happens to cover.
+        """
+        from pyfiji.ij1.executer import get_command, report_shortfall
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        self._read_back()
+        cell.selected = index
+        try:
+            cell.item_listener()
+        except NotTranscribed as e:
+            report_shortfall(get_command(), e)
         self._write_back()
 
     def _write_back(self):

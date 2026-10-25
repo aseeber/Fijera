@@ -977,7 +977,15 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # claimed, because three labels over two mechanisms cannot be read as one thing.
     # And the two jar-macro bills shared **no name**, so this landing paid twelve and moved
     # `Display LUTs` by zero: the split is real and not a matter of ordering.
-    assert ranked["ij.macro.Interpreter"] == 3
+    #
+    # **3 -> 1 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, and the entry
+    # has gone back below the size the paragraph above said it had just reached. The two
+    # `Process > Batch` rows left **without `runBatchMacro` being paid** — their sentence
+    # was right about the mechanism and wrong about whether a click reached it — so a
+    # reader pricing `Display LUTs` off this landing has a third unusable rule, after
+    # #596's shared bill and #604's disjoint one. What is left is one macro file, and it
+    # is the only label on this name whose price anything in this tree can read.
+    assert ranked["ij.macro.Interpreter"] == 1
 
 
 def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
@@ -1401,7 +1409,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `ShowAllLuts.txt`'s twelve share no name. The queue ranks by labels, the work is in
     # the bills, and the only instrument that reads a bill is
     # `tests/test_macro_language.py` re-tokenizing the jar.
-    assert len(live) == 31
+    #
+    # **31 -> 29 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, two labels
+    # and no bill at all: the two `Process > Batch` rows left because the refusal they
+    # named turned out to stand one guard *behind* a click rather than in front of one.
+    # So the paragraph above understates its own case. A queue cannot see a bill fall
+    # (#596), cannot see one paid in full (#604), and cannot see a label leave with its
+    # bill untouched — which is this landing, and is the only one of the three where
+    # reading the count as work remaining is wrong in the *safe* direction.
+    assert len(live) == 29
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2081,7 +2097,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # holds at **81** over eight `raise` sites and **zero** doors, which is the widest this
     # pair has ever been apart in one landing — four defs, none of them a door, every one a
     # complete transcription with a named arm refused in place.
-    assert port_barrier.REFUSING_DEFS == 330
+    # **330 -> 332 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, and
+    # `WHOLE_BODY_REFUSALS` 81 -> **82** — so the pair that was *widest apart* one landing
+    # ago moves together on the next, over four doors changing hands at once: two raisers
+    # arrive as doors, `BatchProcessor.add_buttons` stops being one, and `open` and
+    # `run_test` arrive refusing *without* being doors because each has transcribed
+    # statements above its refusal. Net +1 on a column that measures how much of this
+    # port is an address rather than a transcription.
+    assert port_barrier.REFUSING_DEFS == 332
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2270,7 +2293,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # entry above (*a door is paid and a library's worth of branches arrives*) is answered
     # by its mirror: a **door arrives** and so do three branches, and what separates the two
     # pins is still the same question of whether a `def`'s whole body is the refusal.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 81
+    # **81 -> 82 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, and it is
+    # the same question answered four times on one commit: two raisers arrive as doors,
+    # `BatchProcessor.add_buttons` **stops** being one, and `open` and `run_test` arrive
+    # refusing without being doors because each has transcribed statements above its
+    # refusal. Net +1, over the largest single-landing turnover of door status this pin
+    # has had — and the departing door is the one that had kept two menu rows refusing.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 82
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2586,7 +2615,13 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # The #596 reading above says a module names more as more of it is built; this says the
     # same thing one step further — a module names more as more of it stops being absent,
     # and nothing in the count separates a debt from its receipt.
-    assert silent_arms.ROW_EXPOSURE == 208
+    # **208 -> 210 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, and the
+    # corpus **fell** 557 -> 552 — the first fall this pin has recorded, and the exact
+    # counterpart of the reading above one landing later. There a retirement *added* a
+    # site, because the prose explaining it is a site; here a landing removed five by
+    # deleting prose that had stopped being true. Nothing in the count separates a debt
+    # from its receipt, and nothing separates a receipt from a retraction either.
+    assert silent_arms.ROW_EXPOSURE == 210
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
