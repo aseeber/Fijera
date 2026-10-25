@@ -83,12 +83,6 @@ ij.macro.Interpreter	method	422	0	422
 ij.macro.Interpreter	guarded	421	1	422
 ij.macro.Interpreter	partial	397	25	422
 ij.macro.Interpreter	sealed	374	48	422
-ij.plugin.GifWriter	name	30	392	422
-ij.plugin.GifWriter	class	422	0	422
-ij.plugin.GifWriter	method	11	411	422
-ij.plugin.GifWriter	guarded	1	421	422
-ij.plugin.GifWriter	partial	1	421	422
-ij.plugin.GifWriter	sealed	1	421	422
 java.awt.Graphics2D's own rasterisation	name	280	142	422
 java.awt.Graphics2D's own rasterisation	class	422	0	422
 java.awt.Graphics2D's own rasterisation	method	422	0	422

@@ -74,8 +74,8 @@ from pyfiji.ij1 import (converter, executer, generic_dialog,       # noqa: E402
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.image_converter import (ImageConverter,            # noqa: E402
                                         UnsupportedConversion)
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16,       # noqa: E402
-                                   GRAY32, ImagePlus)
+from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8,    # noqa: E402
+                                   GRAY16, GRAY32, ImagePlus)
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.stack_converter import StackConverter              # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
@@ -745,11 +745,18 @@ def test_the_single_image_rgb_arms_name_theirs_too():
             getattr(ImageConverter(rgb), name)()
         assert mechanism in str(raised.value), name
 
+    # **`convert_rgb_to_indexed_color` stopped refusing at
+    # [#606](https://github.com/aseeber/PyFiji/issues/606)**, which built
+    # `ij.process.MedianCut` because `GifWriter.java:91` calls this method once per slice of
+    # an 8-bit stack with an overlay. The type guard above it is the half that survives and
+    # is asserted here; the quantiser is graded in `tests/test_gif_writer.py`, against two
+    # committed digests rather than against a sentence.
     with pytest.raises(UnsupportedConversion):
         ImageConverter(grey).convert_rgb_to_indexed_color(256)
-    with pytest.raises(NotTranscribed) as median:
-        ImageConverter(rgb).convert_rgb_to_indexed_color(256)
-    assert "MedianCut" in str(median.value)
+    ImageConverter(rgb).convert_rgb_to_indexed_color(256)
+    assert rgb.image_type in (GRAY8, COLOR_256), (
+        "setTypeToColor256 decides which, on the palette the median cut happened to make")
+    assert rgb.bit_depth() == 8
 
 
 def test_the_four_reassembly_methods_refuse_a_stack_of_the_wrong_shape():

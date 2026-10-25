@@ -1227,7 +1227,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `tests/test_interactive_interpreter.py` -- so the population grows on a landing
     # that added an oracle, which is the clearest statement available that this count
     # measures the *key* and not whether anybody checked it.
-    assert len(unanswerable) == 117, "built rows with an unanswerable key in their cell"
+    # **117 -> 118 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, the same
+    # rule a second consecutive time and with the sharpest possible contrast: `Gif...`
+    # joins the *built* rows and its cell carries `files=`, which this list counts as
+    # unanswerable -- on the very landing that graded that term whole, length and digest,
+    # on both specimens. So a row whose `files=` is the strongest oracle in this tree
+    # enters the population named for keys nobody can check, because the population is
+    # keyed on `PRODUCED` and `files` has never been in it.
+    assert len(unanswerable) == 118, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

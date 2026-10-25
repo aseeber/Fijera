@@ -1653,7 +1653,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # callers. The row runs end to end and adds **one** to `built` (`set_size`) while its
     # four new interactive-mode methods read `refuses`, because `run_macro` reaches
     # `editor.refuse("javascript")` -- four of its nine arms sit below that one absence.
-    assert census["refuses"] == 1180, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1180 -> 1187 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, eight
+    # of the eighteen methods that arrived; the other ten are `built`, which is this
+    # column's first clean reading of a **leaf** transcription -- `LZWEncoder2` and
+    # `NeuQuant` are arithmetic and call nothing that can refuse. The eight are the ones
+    # that touch an `ImagePlus`, because `flatten` reaches `raster_painter`'s refusals;
+    # so a row with two byte-exact committed digests behind it moves this column by
+    # eight, and every one of the eight was green against a running Fiji's own file.
+    assert census["refuses"] == 1187, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2059,7 +2066,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # landed runs end to end, evaluates macro statements and prints ij1's own answers, and it
     # moves this column by one — its four interactive-mode methods all read `refuses`,
     # because `run_macro` reaches `editor.refuse("javascript")`.
-    assert census["built"] == 860, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **860 -> 869 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, nine
+    # methods at once and a fifth cause for this column: a **leaf** transcription.
+    # `LZWEncoder2` and `NeuQuant` are integer arithmetic over arrays and call nothing
+    # of PyFiji's that can refuse, so their methods land here on the strength of being
+    # arithmetic. That is the largest single rise this column has had since #570's and
+    # the first where every arrival is in a class with no `ImagePlus` in it.
+    assert census["built"] == 869, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2362,7 +2375,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # above on seeds: that one was the only entry seeded on a constructor, this one is the
     # only entry deliberately seeded on **two** methods rather than collapsed, because
     # `ScreenGrabber.run` forks two ways and one seed would have left a row unreached.
-    assert len(by) == 19, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 18, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2410,7 +2423,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "entry in this list no diff of src/ explains, "
                            "and 20 at #598 (one retired by landing, its ONE remaining "
                            "label running), the first paid by TWO tickets through TWO "
-                           "constructors of the same class, twenty-nine apart")
+                           "constructors of the same class, twenty-nine apart, "
+                           "and 19 at #599 (one retired by landing, its THREE labels "
+                           "running), and 18 at #606 (one retired by landing, its ONE "
+                           "label running), the first retired by a landing that drove "
+                           "NO JVM at all -- the mechanism was 2,057 lines of ij1 in "
+                           "build/ij1src and the payment was a reading")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -2544,7 +2562,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # (#598's) or because the site has no graph around it (this one), and this number
         # cannot tell those apart either -- which is the paragraph above's argument
         # arriving one level down, about flatness rather than about membership.
-    assert len(flat) == 5, "sealed still discriminates on 14 of the 19"
+        #
+        # **5 -> 4 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, and the
+        # departure is the third kind of flatness this set has held: `ij.plugin.GifWriter`
+        # read `guarded 1`, `partial 1`, `sealed 1` because its site was a **substitute** —
+        # the dispatching method `FileSaver.saveAsGif`, standing in for a string the call
+        # graph cannot follow. So it was flat not because the boundary was correct and not
+        # because the class is a leaf, but because the node was never the class at all. Three
+        # causes, one number, and the paragraph above's argument now has three legs instead
+        # of two: this set cannot distinguish a correct boundary from an absent graph from a
+        # node that is a stand-in.
+    assert len(flat) == 4, "sealed still discriminates on 14 of the 18"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six
@@ -2654,7 +2682,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # Twice is where a hand-written witness list stops being worth re-writing: the witnesses
     # are now **derived** from the flat set itself, with the one survivor named so that the
     # derivation cannot quietly become a tautology over an empty set.
-    assert "ij.plugin.GifWriter" in flat, "the one of the three still here"
+    #
+    # **And the survivor was removed in its turn, by
+    # [#606](https://github.com/aseeber/PyFiji/issues/606)** — a third landing in a row
+    # taking a named witness of this assertion, which is as clear a statement as a test can
+    # make that *any* name written here is a name the campaign is about to pay. The witness
+    # named below is `ImageJ.quit`, chosen because it is the one member of the flat set that
+    # cannot be retired by a transcription: it is flat because `ImageJ.quit` is reached from
+    # one row and reaches nothing, and the row behind it is `File > Quit`, whose refusal is a
+    # ruling about this port not owning the process rather than a class nobody has written.
+    assert "ImageJ.quit" in flat, "the member no transcription can retire"
     assert len(flat) >= 2, "a derived witness list needs something in it"
     for name in flat:
         assert by[name]["sealed"] == by[name]["guarded"], name

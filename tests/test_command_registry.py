@@ -2283,7 +2283,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # it cost in the end was `ta.installEventFilter(self)` — `Editor.java:163`, one
     # statement — so the entry held a label for 112 tickets over a line nobody had written
     # and four sentences that said it could not be written yet.
-    assert sum(counts) == len(live) == 28, (
+    assert sum(counts) == len(live) == 27, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

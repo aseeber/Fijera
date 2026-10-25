@@ -126,14 +126,29 @@ def test_the_bytes_group_has_no_pyfiji_side_for_exactly_the_arms_that_still_refu
     here"* — and it fired on the commit that made it true.
     """
     want = set(writer.PATH_ARMS) & set(survey.BYTE_ARGS)
-    assert want == {"gif", "jpeg"}
+    assert want == {"jpeg"}
     got = {row["case"] for row in survey.read_reference()
            if row["group"] == "bytes"
            and survey.case_answers(row).get(row["field"]) == survey.NO_ENCODER}
     assert got == want
-    assert set(survey.BYTE_ARGS) - want == {"tiff", "zip", "png"}
-    assert {"tiff"} | (set(writer.BUILT_ARMS) & set(survey.BYTE_ARGS)) == {"tiff", "zip",
-                                                                           "png"}
+    assert set(survey.BYTE_ARGS) - want == {"tiff", "zip", "png", "gif"}
+    assert {"tiff"} | (set(writer.BUILT_ARMS) & set(survey.BYTE_ARGS)) == {
+        "tiff", "zip", "png", "gif"}
+    # **And `gif` wears a sentinel of its own, which is the fourth and the first about
+    # an arm** ([#606](https://github.com/aseeber/PyFiji/issues/606)). The arm is built
+    # and five of the six specimens are single-slice, where `GifWriter.java:46` sends
+    # the write to `javax.imageio`. Asserted from both sides: the cases wearing
+    # `OTHER_ARM` are exactly `{"gif"}`, and the one specimen that is a stack is the one
+    # specimen compared byte for byte.
+    other = {row["case"] for row in survey.read_reference()
+             if row["group"] == "bytes"
+             and survey.case_answers(row).get(row["field"]) == survey.OTHER_ARM}
+    assert other == {"gif"}
+    compared = {row["specimen"] for row in survey.read_reference()
+                if row["group"] == "bytes" and row["case"] == "gif"
+                and row["field"] == "hex"
+                and survey.case_answers(row).get("hex") != survey.OTHER_ARM}
+    assert compared == {"g8stack"}
 
 
 def test_the_reference_is_the_shape_its_finding_claims():
@@ -266,11 +281,26 @@ def test_the_path_arms_split_into_four_that_refuse_and_seven_that_write(arg, tmp
         target = tmp_path / arg
         target.mkdir()
         path = target / f"x{arg}.dat"
-        assert getattr(FileSaver(survey.build("g8")), method)(str(path)) is True
+        # **`gif` is the ninth and the first built arm whose class still refuses on an
+        # arm** ([#606](https://github.com/aseeber/PyFiji/issues/606)):
+        # `GifWriter.java:46` sends a one-slice image to `javax.imageio` and a stack to
+        # `AnimatedGifEncoder2`, and only the second is transcribed. So the written half
+        # is driven with a stack, and the refusal the `g8` specimen would have got is
+        # asserted below rather than left as a hole — a built arm that silently refused
+        # the commonest image there is would otherwise read as green here.
+        specimen = "g8stack" if arg == "gif" else "g8"
+        assert getattr(FileSaver(survey.build(specimen)), method)(str(path)) is True
         written = sorted(target.iterdir())
         assert len(written) == 1, f"{arg} left {[p.name for p in written]}"
         assert written[0].stat().st_size > 0, f"{arg} returned true and wrote nothing"
         assert written[0].name == (f"x{arg}.dat.zip" if arg == "zip" else f"x{arg}.dat")
+        if arg == "gif":
+            from pyfiji.ij1 import gif_writer
+            with pytest.raises(NotTranscribed,
+                               match=re.escape("GifWriter.writeImage")):
+                getattr(FileSaver(survey.build("g8")), method)(
+                    str(target / "single.dat"))
+            assert gif_writer.SINGLE_SLICE_ABSENT.startswith("GifWriter.writeImage")
         return
     ij_name = file_saver._OTHER_FORMATS[method][0]
     with pytest.raises(NotTranscribed, match=re.escape(ij_name)):
@@ -471,13 +501,13 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     — an arm dropped from both — would satisfy the set equality and not the count.
     """
     assert len(writer.ARGUMENTS) == 11
-    assert len(writer.MENU_GAPS) == 2 and len(writer.MENU_ROWS) == 9
+    assert len(writer.MENU_GAPS) == 1 and len(writer.MENU_ROWS) == 10
     assert set(writer.MENU_GAPS) == {writer.LABELS[a] for a in writer.PATH_ARMS}
     assert set(writer.MENU_ROWS) == {writer.LABELS[a] for a in writer.BUILT_ARMS} | {
         writer.LABELS["tiff"]}
     assert set(writer.MENU_GAPS) | set(writer.MENU_ROWS) == set(writer.LABELS.values())
     assert not set(writer.MENU_GAPS) & set(writer.MENU_ROWS)
-    assert len(set(writer.MENU_GAPS.values())) == 2, "two distinct sentences"
+    assert len(set(writer.MENU_GAPS.values())) == 1, "one sentence left"
     named = set()
     for label, sentence in writer.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] is sentence
@@ -520,8 +550,8 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     # risk is named from the other side — `an ImageIO encoder` must still answer `Jpeg...` and
     # must no longer answer anything else. A `<=` would have passed silently on the day the
     # last gap left, and an `==` would read as though the two numbers were the same quantity.
-    assert len(named) == len(writer.MENU_GAPS) == 2
-    assert named == {"ij.plugin.GifWriter", "an ImageIO encoder"}
+    assert len(named) == len(writer.MENU_GAPS) == 1
+    assert named == {"an ImageIO encoder"}
     assert cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["jpeg"]]) == "an ImageIO encoder"
     assert "png" not in writer.PATH_ARMS, (
         "PNG... runs since #572; the encoder it was waiting on is ij1/png_image_writer.py "
@@ -563,7 +593,7 @@ def test_three_sentences_lead_with_the_encoder_and_the_eight_rows_have_none_at_a
         assert sentence.startswith(name), arg
         assert cs.mechanism_named(sentence) == name, arg
         assert " " in sentence
-    assert len(writer.PATH_ARMS) == 2
+    assert len(writer.PATH_ARMS) == 1
     assert not set(writer.PATH_ARMS) & set(writer.BUILT_ARMS)
     assert "tiff" not in writer.PATH_ARMS and "tiff" not in writer.BUILT_ARMS
 
@@ -608,7 +638,7 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_eight_of_them_run():
     assert len(ours) == 11
     assert {r["label"] for r in ours} == set(writer.LABELS.values())
     assert writer.MENU_COMMAND is writer.Writer
-    assert len(writer.BUILT_LABELS) == 9
+    assert len(writer.BUILT_LABELS) == 10
     assert set(writer.BUILT_LABELS) == set(writer.MENU_ROWS)
     for label in writer.BUILT_LABELS:
         factory, argument = executer.COMMANDS[label]

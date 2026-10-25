@@ -1111,11 +1111,19 @@ pad_edges: bool = False
 #: arm. Said plainly because a getter with one hard-coded answer would have been the easier
 #: thing to write and would have been a silence.
 #:
-#: `GifWriter.java:14` is the sharp difference from `pad_edges` and is **not** transcribed
-#: here: that class reads this field into a `static` of its own at class-initialisation time,
-#: so a `Gif...` in the same JVM answers with whatever the value was when the class first
-#: loaded and a later `Options...` does not reach it. `ij1/writer.py` keeps `gif` refusing on
-#: `ij.plugin.GifWriter`, so there is no second reader here to disagree with.
+#: `GifWriter.java:14` is the sharp difference from `pad_edges`: that class reads this field
+#: into a `static` of its own at class-initialisation time, so a `Gif...` in the same JVM
+#: answers with whatever the value was when the class first loaded and a later `Options...`
+#: does not reach it.
+#:
+#: **There is a second reader as of [#606](https://github.com/aseeber/PyFiji/issues/606)**,
+#: and it declines the `static`: `gif_writer.GifWriter.__init__` reads this *per instance*,
+#: with the divergence named at the field rather than implied. ij1's caching is unobservable
+#: from any committed cell — nothing in the reference writes this preference and then saves
+#: a GIF — and a port that cached it would be *less* observable than ij1 for a test that
+#: wanted to drive the transparent arm, which ADR 0018 does not allow when the difference
+#: cannot be measured. The sentence above about having no second reader was true for one
+#: landing and is the reason this paragraph exists rather than a bump.
 _transparent_index: int = -1
 
 

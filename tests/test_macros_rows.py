@@ -1503,7 +1503,7 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # install line beside the clipboard's. The entry above says this pair measures how much
     # of the tree has to know this class exists; this says the denominator moves whenever
     # *any* module arrives, so the ratio is the reading and neither number is one on its own.
-    assert (recorder_hits, total) == (78, 299)
+    assert (recorder_hits, total) == (78, 301)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

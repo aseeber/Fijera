@@ -1494,7 +1494,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # wrong method — so even the instrument that *does* read bills,
     # `tests/test_macro_language.py` re-tokenizing the jar, could not have helped, because
     # this bill was never in a jar. It was in a sentence.
-    assert len(live) == 28
+    #
+    # **28 -> 27 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, one
+    # label, and the bill really was the 1,900 lines of encoder this paragraph used as
+    # its own example of a bill the count cannot see. `File > Save As > Gif...` left on
+    # a transcription of `AnimatedGifEncoder2`, `LZWEncoder2`, `NeuQuant` and
+    # `ij.process.MedianCut` -- so the two extremes the sentence above named as the gap
+    # this count has no column for are now one landing apart and cost one label each.
+    assert len(live) == 27
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1717,7 +1724,7 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # right about the wall and silent about the second seam behind it, which is the same
     # finding one level up from #589's and #598's and the first that cannot be blamed on
     # any word anybody chose.
-    assert len(declared) == 19
+    assert len(declared) == 18
 
 
 # ===========================================================================
@@ -1912,7 +1919,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # entry above happened not to separate — a landing can add a file here and move
     # `claim_audit.transcribed_classes` by nothing at all.
     # 297 -> 298 with #597, for `src/pyfiji/ui/recorder.py`.
-    assert port_barrier.MODULES == 299
+    # **299 -> 301 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, two at
+    # once and both in `ij1/`: `gif_writer.py` and `median_cut.py`. It is the first
+    # arrival of a pair where the second file exists because the *first* one calls it --
+    # `GifWriter.java:91` is `new ImageConverter(tmp).convertRGBtoIndexedColor(256)` --
+    # rather than because the ticket named two mechanisms. The queue moved by one label.
+    assert port_barrier.MODULES == 301
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2181,7 +2193,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `run_test` arrive refusing *without* being doors because each has transcribed
     # statements above its refusal. Net +1 on a column that measures how much of this
     # port is an address rather than a transcription.
-    assert port_barrier.REFUSING_DEFS == 332
+    # **332 -> 335 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, with
+    # `WHOLE_BODY_REFUSALS` **flat at 82** — the #604 shape again and the second-widest
+    # this pair has been apart: five arriving raisers, seven `raise` sites, **zero**
+    # doors. Two leave (`FileSaver.save_as_gif` and
+    # `ImageConverter.convert_rgb_to_indexed_color`, both the last statement of a method
+    # that now runs) and five arrive, every one of the five a complete transcription
+    # with a named arm refused in place.
+    assert port_barrier.REFUSING_DEFS == 335
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
