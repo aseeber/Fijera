@@ -2186,7 +2186,38 @@ POPULATION_FLOOR = 412
 #: Which also makes the numerator and denominator loosely coupled in a fourth way: rows
 #: alone (#596-#598), rows with a module whose declarations shrank (#599), and here a row
 #: and a site that arrived for opposite reasons on one commit.
-ROW_EXPOSURE = 208
+#:
+#: **208 -> 210 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, an
+#: **eleventh** consecutive landing whose arriving rows are the rows the landing made
+#: run: `Process ▸ Batch ▸ Macro... ` and `Virtual Stack...` left `MECHANISM_GAPS` and
+#: are answered by `batch_processor.py`, which names absences. Eleven in a row is now
+#: long enough that the shape should be stated as the rule it is — **every row this
+#: project makes run joins this blind spot on the commit that frees it**, because a
+#: module honest enough to have run a row is a module that wrote down what it skipped.
+#: The pin rises on good news and that is not a defect; it is the cost of the bound.
+#:
+#: **And the corpus FELL for the first time in this pin's history: 557 -> 552 over 176
+#: files, flat.** Five sites left one module. `batch_processor`'s block lost
+#: `addButtons`, `actionPerformed`'s three arms, `setOKLabel` and `getNextText` — it
+#: gained four entries too, so the net is five — and the five that went are the five that
+#: were **false or paid**, including the two sentences this landing found wrong about
+#: which method the *Test* button calls.
+#:
+#: (The sentence above originally spelled `BLOCK_MARKER` out, and `tests/test_silent_arms.py`
+#: went red on the commit that wrote it — this tool reading its own ledger as a site, which
+#: is the property `BLOCK_MARKER`'s halves exist to make impossible and the one the two
+#: paragraphs at the top of this file promise. It is recorded rather than quietly fixed:
+#: the trap caught the tool's own author in its own docstring, which is the strongest
+#: evidence available that excluding a file from its sweep would have hidden it.)
+#:
+#: That is the exact counterpart of #604's reading, one landing later and in the other
+#: direction. There a retirement *added* a site, because the prose explaining it is a
+#: site; here a landing **removed** five by deleting prose that had stopped being true.
+#: Taken together the two say the thing neither could alone: this number tracks how much
+#: a module has written down about itself, which moves with honesty in both directions
+#: and with the port's debt in neither. A reader who wants the debt wants
+#: `port_barrier.REFUSING_DEFS`, which went **up** on the same commit.
+ROW_EXPOSURE = 210
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

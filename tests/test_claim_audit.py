@@ -2852,7 +2852,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # `ij.macro.Functions` stays, held by the three sentences that spell the
                 # package-qualified name; so the departure is of a **spelling** and not of
                 # a subject, which is `LUT`'s lesson at #563 read from the other end.
-                "Functions"})
+                "Functions",
+                # **~~`Macro_Runner.runMacro`~~ LEAVES at
+                # [#605](https://github.com/aseeber/PyFiji/issues/605)**, the set's fifth
+                # departure, by the route #596 opened — the sentence carrying it left the
+                # live table — and with the **twist back**, because this one did not get
+                # paid. `batch_processor.PROCESSING_ABSENT` is the sentence; it is
+                # unchanged, still declared, still raised, and still says
+                # *"Macro_Runner.runMacro and the built-ins under it are built"*. What
+                # left is `MECHANISM_GAPS`' two keys, because both rows now run, and
+                # `owed_by_a_prose_ruling` reads that table.
+                #
+                # So this is the exact inverse of `ij.Macro`'s **arrival** at the entry
+                # sixty lines up, which joined because a live table adopted a sentence
+                # that had not moved. Here a live table **released** one. Both halves of
+                # that pair are now on the record, three tickets of this file apart, and
+                # together they are the strongest statement this set can make about what
+                # it measures: a name is in the residue because of where its sentence is
+                # *filed*, not because of what the sentence says or what the tree holds.
+                # Neither the sentence nor the tree moved on either occasion.
+                "Macro_" + "Runner.runMacro"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

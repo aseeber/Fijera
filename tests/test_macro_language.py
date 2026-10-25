@@ -1376,12 +1376,21 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # `runBatchMacro` and not this slice — see the test below.
     assert "Measure Stack..." not in live
     assert "Search..." not in live
-    assert set(by_name["ij.macro.Interpreter"]) == {
-        "Macro... ", "Virtual Stack...", "Display LUTs"}
+    #: **And one at #605, which left by the third way and the first new one in five.**
+    #: `Macro... ` and `Virtual Stack...` did not leave because their built-ins were
+    #: built or because the name was the wrong class — the name was right, and
+    #: `runBatchMacro` is as absent as it was. They left because the *reach* was wrong:
+    #: the sentence said a button's listener ran `process` when it runs the `Runnable`
+    #: `run()`, which guards the interpreter behind a test the reference's own state
+    #: passes. So the only entry left on this name is one macro file, and the two ways a
+    #: label had ever left it — *the built-ins are built*, *the class is built* — are
+    #: joined by *the refusal is behind a guard nobody had read*.
+    assert "Macro... " not in live and "Virtual Stack..." not in live
+    assert set(by_name["ij.macro.Interpreter"]) == {"Display LUTs"}
     assert "Interactive Interpreter..." in by_name["a non-image top-level window"]
     names = {n for n, _ in cs.MECHANISM_NAMES}
     assert "ij.macro.Interpreter" in names, (
-        "the name keeps its entry because four labels are still behind it")
+        "the name keeps its entry because one label is still behind it")
     # 23 when #586 landed, 22 after #587 retired `ij.gui.Plot` and 21 after #589 retired
     # `an unmeasured Java2D advance` -- landings in other modules that this count could not
     # see coming, which is why the membership above carries this test's claim and the total
@@ -1394,7 +1403,7 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     assert len(names) == 19
 
 
-def test_the_two_batch_rows_name_the_entry_point_they_want_and_not_the_class():
+def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():
     """`BatchProcessor.runMacro:238-253` calls `Interpreter.runBatchMacro`, not `run`.
 
     Both batch rows said they wanted *"the macro engine"*, which this tree now has. What
@@ -1402,13 +1411,21 @@ def test_the_two_batch_rows_name_the_entry_point_they_want_and_not_the_class():
     `batchMacro`, which makes `finishUp:2065-2066` capture
     `WindowManager.getCurrentImage()` and return it as the macro's **output image** — the
     thing `processFolder:220` then saves. A different contract, not a longer one.
+
+    **All of that is still true and neither row waits on it**
+    ([#605](https://github.com/aseeber/PyFiji/issues/605)). The sentence named the right
+    method; what it got wrong was how far in front of a click it stood. Both rows run,
+    the sentence is reached by two of the dialog's buttons rather than by the row, and
+    `MENU_GAPS` is empty — so this test keeps the first claim and inverts the second,
+    which is the shape worth having: a refusal that survives its row running is the one
+    kind of refusal this project can be sure is honest.
     """
     from pyfiji.ij1 import batch_processor
 
     sentence = batch_processor.PROCESSING_ABSENT
     assert "runBatchMacro" in sentence
     assert "Macro_Runner.runMacro and the built-ins under it are built" in sentence
-    assert set(batch_processor.MENU_GAPS) == {"Macro... ", "Virtual Stack..."}
+    assert batch_processor.MENU_GAPS == {}
 
 
 def test_the_run_row_opens_a_chooser_and_runs_what_it_chose(tmp_path):

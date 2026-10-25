@@ -2340,10 +2340,26 @@ class Ij:
         `utf-8` would be a guess about somebody else's disk.
 
         The empty-path arm (`:2224-2229`) is **named and not built**: it opens an
-        `OpenDialog("Open Text File", "")`, and no caller in this tree reaches it —
-        `Functions.openAsString` passes `getStringArg()` straight through and
-        `macros/Search.txt:82` always concatenates a directory onto a name. A chooser
-        built behind an unreachable guard is a chooser nothing can grade.
+        `OpenDialog("Open Text File", "")`.
+        ~~*"and no caller in this tree reaches it — `Functions.openAsString` passes
+        `getStringArg()` straight through and `macros/Search.txt:82` always concatenates
+        a directory onto a name. A chooser built behind an unreachable guard is a chooser
+        nothing can grade."*~~
+
+        **One ticket later there is a caller**
+        ([#605](https://github.com/aseeber/PyFiji/issues/605)):
+        `BatchProcessor.open:390` is `IJ.openAsString("")` and nothing else, the
+        *Open...* button of the `Batch Process` dialog, and both of that dialog's rows
+        now run. The two clauses of the old sentence came apart in opposite directions —
+        the arm is reachable, so it *can* be graded, and it is still not built, so this
+        is now a declared debt rather than a reading. #604's own argument is what dates
+        it: an arm with no caller is an arm nobody has to price, and the moment a button
+        points at it the price is one `ij.io.OpenDialog` round.
+
+        It is left unpaid deliberately. `Process ▸ Batch`'s two committed cells are arms
+        of a dismissed dialog and reach no button, so paying this would turn no cell
+        green; what it would buy is one working button, and `batch_processor.open` names
+        this method rather than restating it so there is exactly one sentence to retire.
         """
         import io
         import os

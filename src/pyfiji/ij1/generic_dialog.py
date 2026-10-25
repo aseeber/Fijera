@@ -935,13 +935,13 @@ class Cell:
                  "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
                  "font", "color", "state", "hgap", "vgap", "align", "browse",
                  "drop_target", "enabled", "grid", "bag", "ipadx", "rows", "action",
-                 "x", "y", "w", "h", "screen_h")
+                 "item_listener", "x", "y", "w", "h", "screen_h")
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
                  text=None, items=None, columns=None, selected=0, children=(),
                  fill=NONE, font=None, color=None, state=False,
                  hgap=0, vgap=0, align=LEFT, browse=None, drop_target=False, grid=None,
-                 bag=False, ipadx=0, rows=None, action=None):
+                 bag=False, ipadx=0, rows=None, action=None, item_listener=None):
         self.kind = kind
         self.text = text
         self.items = list(items) if items is not None else None
@@ -1020,12 +1020,21 @@ class Cell:
         #: caller. `ij1/scale_dialog.SetScaleDialog.action_performed` is the first one
         #: built.
         #:
-        #: It is also the rule that keeps the other three `addPanel` labels refusing. A
-        #: `Button` cell whose `action` is `None` draws and does nothing when clicked,
-        #: which is a worse answer than a refusal under ADR 0018 §2 — so a caller whose
-        #: listener has no door here may not build the button, and
+        #: It is also the rule that keeps a `None` out. A `Button` cell whose `action`
+        #: is `None` draws and does nothing when clicked, which is a worse answer than a
+        #: refusal under ADR 0018 §2.
+        #:
+        #: ~~*"so a caller whose listener has no door here may not build the button, and
         #: `ij1/batch_converter.py` and `ij1/batch_processor.py` say so where their
-        #: `addPanels` would build theirs.
+        #: `addPanels` would build theirs"*~~ — **the rule forbids `None` and it never
+        #: forbade a refusal**, and [#605](https://github.com/aseeber/PyFiji/issues/605)
+        #: is where the difference mattered. A callable that raises `NotTranscribed` by
+        #: name is not a widget that does nothing: it is the same answer ADR 0018 §2 asks
+        #: for, one click later. What made the stronger reading look safe was
+        #: `ui/generic_dialog._caller_action`, which had no handler, so a refusing
+        #: listener would have unwound into Qt's event loop — and AWT does not do that
+        #: either (`EventDispatchThread.processException`). That handler now exists, so
+        #: the reason clause is gone and the rule is the one sentence above it.
         #:
         #: The four buttons `_add_buttons` makes carry `None` and are dispatched by
         #: their **label** in `ui/` instead (`_button_for`'s own docstring on why ij1
@@ -1034,6 +1043,23 @@ class Cell:
         #: field, because a listener this module can name is not the same thing as one a
         #: caller supplies and collapsing them would lose which is which.
         self.action = action
+        #: `Choice.addItemListener(…)` — the callable `ui/generic_dialog._choice_for`
+        #: connects a selection change to, or `None`. The `Choice` counterpart of
+        #: `action` above, and it arrives for one caller:
+        #: `BatchProcessor.java:137-141` fishes the **second** `Choice` out of
+        #: `getChoices()` and attaches `this` to it, which is the one place in ij1 where
+        #: a command listens to a widget `addChoice` built rather than to one it built
+        #: itself. So unlike `action`, which travels *into* the dialog on a cell the
+        #: caller made, this travels *out* — which is why it needs `get_choices` beside
+        #: it and why the two are one ticket.
+        #:
+        #: It takes no argument where ij1's `itemStateChanged` takes an `ItemEvent` and
+        #: reads `getSource()` and `getSelectedItem()` off it. The source is answered by
+        #: the binding, as `action`'s is; the *selected item* is not, so the one caller
+        #: reads it back off the cell it bound. That is the one place the two seams
+        #: differ, and it is ij1's own difference: an `ActionEvent` from a `Button`
+        #: carries nothing the binding does not, and an `ItemEvent` carries the choice.
+        self.item_listener = item_listener
         self.browse = browse
         #: `tf.setDropTarget(null); new DropTarget(tf, new TextDropTarget(tf))`
         #: (`:308-309`). True on every `addStringField` field and no other, which is
@@ -1107,9 +1133,16 @@ def new_button(label, action):
     The two statements ij1's six `Button`-panel builders write once per button, as one
     call. `action` is **required and may not be `None`**: every `Button`
     in ij1 that reaches `addPanel` has a listener attached in the statement after its
-    constructor, and a button with no listener is a widget that draws and does nothing,
-    which `Cell.action` records as the reason three of this mechanism's four labels keep
-    refusing.
+    constructor, and a button with no listener is a widget that draws and does nothing.
+
+    ~~*"which `Cell.action` records as the reason three of this mechanism's four labels
+    keep refusing"*~~ — **the rule is `None`, and a refusal is not `None`**
+    ([#605](https://github.com/aseeber/PyFiji/issues/605)). `BatchProcessor.addButtons`
+    read this paragraph as *a caller whose listener has no door may not build the
+    button* and refused a panel of three because one third of it was thought to have
+    none; the right reading is that a listener which raises `NotTranscribed` when
+    clicked is exactly the answer ADR 0018 §2 asks for, and the whole cost of the
+    stronger reading was two menu rows that did not run. See `Cell.action`.
 
     The listener takes no argument where ij1's takes an `ActionEvent`. ij1 needs the
     event to find out *which* button was pressed — every one of the six callers is a
@@ -3689,6 +3722,31 @@ class GenericDialog:
     def get_text_area2(self):
         """getTextArea2, GenericDialog.java:1643-1646. `Calibrator.open`/`save` only."""
         return self.text_area2                                       # :1645
+
+    def get_choices(self):
+        """getChoices, GenericDialog.java:1624-1626 — `return choice;` and nothing else.
+
+        The `Vector` `addChoice` appends to (`:3133` here), handed back whole. It is the
+        only one of ij1's five vector accessors this port has a caller for, and the
+        caller is `BatchProcessor.java:137-138`:
+
+            Vector choices = gd.getChoices();
+            Choice choice = (Choice)choices.elementAt(1);
+
+        — the **second** choice, *Add macro code:*, which that class then listens to. So
+        the accessor is an index into construction order, and construction order is what
+        `add_choice` appends in: the elements are `Cell`s and `elementAt(1)` is `[1]`.
+
+        **`addChoice` already returns the cell it made**, which is why this looked for a
+        long time like a method with no work to do. It is not the same question. A caller
+        that *built* a widget has it; this is for a caller that wants one it did not
+        build, or wants it by position rather than by reference — and `BatchProcessor`
+        wants the second of two it built in a method whose return value it discarded.
+        Transcribed rather than routed around, because the index is ij1's own and a port
+        that replaced it with the saved reference would silently keep working if ij1 ever
+        inserted a choice above it.
+        """
+        return self.choice                                           # :1625
 
     def get_next_boolean(self):
         """getNextBoolean, GenericDialog.java:1340-1352 — the odd one out.

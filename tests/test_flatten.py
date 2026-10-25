@@ -664,7 +664,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # overlap between two labels on one name is a property of the *bills* and not of the
     # name they share — a reader pricing the next label off the last payment has no rule to
     # use, and the queue's falling by one says the same thing in both cases.
-    assert len(live) == 31, (
+    #
+    # **31 -> 29 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, two labels
+    # and a third kind of answer to the same question. #596 paid names two labels shared
+    # and made a survivor cheaper; #604 paid a whole bill and made the survivors cheaper
+    # by nothing; this paid **nothing** and took two labels anyway, because their
+    # sentence named a mechanism that stood one guard behind a click rather than in front
+    # of one. Three landings, three relations between a count and the work under it, and
+    # not one of them a rule the next reader can use.
+    assert len(live) == 29, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
