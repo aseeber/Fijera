@@ -3343,14 +3343,28 @@ IMAGE_COLOR_ROWS_335_RUN = (len(channel_splitter.MENU_ROWS)
 #: two tickets' worth of mechanisms later than the submenu term it belongs to, which is the
 #: shape `IMAGE_COLOR_ROWS_335_RUN` has had since #499 and the reason that constant is
 #: spelled as `len()`s rather than as a number.
+#:
+#: **And the gap half went to zero at
+#: [#605](https://github.com/aseeber/PyFiji/issues/605)**, so the term is spelled over
+#: `batch_processor`'s `MENU_ROWS` as well — which is `profiler`'s *"the term is rows off
+#: `NotBuilt` and that is two whichever table holds them"* (#502) applied to a submenu
+#: constant rather than to a subtraction. The sum must stay at four whether a row's label
+#: sits in the gap table or the row table, and reading only one of the two made it
+#: sensitive to a bucket change it is not about. Both halves are now read in both places.
 BATCH_ROWS_340 = (len(batch_measure.MENU_ROWS)
                   + len(batch_converter.MENU_ROWS)
-                  + len(batch_processor.MENU_GAPS))
+                  + len(batch_processor.MENU_GAPS)
+                  + len(batch_processor.MENU_ROWS))
 
-#: The **two** of those four that run, spelled as the same two `len()`s so that a label
-#: moving out of a gap changes this and not `BATCH_ROWS_340`. Zero until #561.
+#: The **four** of those four that run, spelled as the same `len()`s so that a label
+#: moving out of a gap changes this and not `BATCH_ROWS_340`. Zero until #561, two until
+#: [#605](https://github.com/aseeber/PyFiji/issues/605) — and the submenu is the second
+#: in this file to reach its own ceiling, after `Analyze`'s four at #598. It got there by
+#: the opposite route: `Analyze` emptied one row at a time over 297 tickets, and this
+#: emptied in two landings 44 apart, each taking half the submenu.
 BATCH_ROWS_340_RUN = (len(batch_measure.MENU_ROWS)
-                      + len(batch_converter.MENU_ROWS))
+                      + len(batch_converter.MENU_ROWS)
+                      + len(batch_processor.MENU_ROWS))
 
 #: `Edit ▸ Selection`'s four remaining rows,
 #: [#314](https://github.com/aseeber/PyFiji/issues/314) — the **fifth** submenu term in this
@@ -8635,7 +8649,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: `specimen-dependent` line and this one does not touch its `invariant` line — which is
 #: the sharpest version available of what this key measures: **a group is a property of a
 #: submenu's whole membership and never of the class that happens to be leaving it.**
-BACKLOG_GROUPS = 26
+#:
+#: **26 -> 25 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, and it is the
+#: positive control for the sentence directly above, taken on a submenu rather than on a
+#: tier. `Process > Batch @ invariant` had four rows over three classes and all four now
+#: run, so the key dies — where #604's `Plugins > Utilities @ invariant` kept four other
+#: classes' rows and held. Same tier, same word, opposite outcome, and the difference is
+#: membership and nothing else.
+#:
+#: What makes this entry worth more than the usual: the four rows did not leave together.
+#: Two went at #561 and two here, 44 tickets apart, and this pin **did not move at #561**
+#: — because two of four is not a group emptying. A key that falls only on the landing
+#: that takes the last row of a (submenu, tier) is a key that credits the whole submenu
+#: to one ticket, which is the property #147 chose it for and the first time a submenu
+#: cleared in two halves has tested it.
+BACKLOG_GROUPS = 25
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10025,7 +10053,15 @@ BACKLOG_GROUPS = 26
 #: time and is the asymmetry this entry has recorded five times now — see the collision
 #: ledger in `test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog`,
 #: which falls 4 -> 3 on the same row.
-BACKLOG_ROWS = 71
+#: **71 -> 69 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, two rows:
+#: `Process ▸ Batch ▸ Macro... ` and `Virtual Stack...`. Neither has a `<popup>` twin, so
+#: the collision ledger does not move at all — the first two-row landing in some time
+#: where this population falls by exactly the rows and nothing shadows them. They are
+#: also the first rows to leave this population without their mechanism being paid:
+#: `ij.macro.Interpreter.runBatchMacro` is as absent as it was and the rows stopped
+#: waiting on it, which is a cause this pin has no column for and `test_batch_rows.py`
+#: §6 is where it is argued.
+BACKLOG_ROWS = 69
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11529,9 +11565,23 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: happens to sit in is nobody's ticket. The two one-row `PlugInFrame` landings above moved
 #: the submenu half with the class half flat for the mirror-image reason — a class with no
 #: class key cannot lose one.
-TICKETS = 21
+#:
+#: **21 -> 20 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, back onto the
+#: **submenu** half (12 -> 11) with the class half flat at 9 — so the two halves have now
+#: alternated across four consecutive landings, and each alternation had a cause rather
+#: than a coincidence. `ij.plugin.BatchProcessor` backs two rows, which is what earns a
+#: class key, and its cell is `invariant`, which is what the `measuring` clause asks for
+#: and it does not have — so it never had a class key to lose, and `Process > Batch`'s
+#: whole submenu key goes instead.
+#:
+#: That is the cleanest statement yet of why the rule needs both clauses: a two-row class
+#: at the invariant tier owes no purpose-built reference, so it is not a ticket of its
+#: own, and the four rows it shares a submenu with are. One landing took two of those four
+#: and moved nothing here; this took the other two and moved it by one. The unit is the
+#: work, and the work was the submenu.
+TICKETS = 20
 TICKETS_BY_CLASS = 9
-TICKETS_BY_SUBMENU = 12
+TICKETS_BY_SUBMENU = 11
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12394,7 +12444,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # separate the schemes either, and the reason is sharper than the count: what separates
     # them is a class **sharing** a group, not a class having rows. `SimpleCommands` shares
     # seven; this one shares none.
-    assert len(span_only) == 20
+    #
+    # **20 -> 19 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, the
+    # **first** move this ledger has had after fifteen consecutive no-ops — and it moves
+    # on exactly the case the paragraph above predicted it needed. `ij.plugin.BatchMeasure`,
+    # `BatchConverter` and `BatchProcessor` **shared** `Process > Batch @ invariant`, so
+    # the two keying schemes had genuinely different partitions over those rows, and the
+    # group emptying takes the key out of both. Fifteen no-ops explained by *the backlog
+    # loses one-row classes* and *a class sharing a group is what separates the schemes*,
+    # and the sixteenth landing is a group shared by three classes clearing whole.
+    assert len(span_only) == 19
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -13290,7 +13349,18 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # class happens to have rows, which is the quantity #147 rejected `(submenu, tier)`
     # for in the first place. Nine divergences now, and this is the only one where the
     # rival moves and the chosen rule does not move at all.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (26, 21)
+    #
+    # **(26, 21) -> (25, 21) with [#605](https://github.com/aseeber/PyFiji/issues/605)**,
+    # and it is the **agreement** entry: the rival's line count falls by one, its pairs
+    # hold, and the chosen rule falls by one too. `Process > Batch @ invariant` emptied
+    # whole, so the rival loses the line; the pairs hold because the three classes that
+    # keyed there — `BatchMeasure`, `BatchConverter`, `BatchProcessor` — key nowhere
+    # else, so no surviving pair was made of that line. The two schemes agree here for
+    # the same reason they agreed at the entry nine up and for the opposite configuration:
+    # there one class was the whole of a group, here one group was the whole of three
+    # classes. Agreement in both directions on the extremes is what a scheme difference
+    # that lives in the *middle* looks like, and the nine divergences are the middle.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (25, 21)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -13695,7 +13765,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # this rival one pair and the first rival six, and here a non-hub's key emptying costs
     # neither anything. A pair census measures sharing, and three rows of one class alone
     # in a group share nothing.
-                 else (r["submenu"], r["tier"])) == (23, 3)
+    #
+    # **(23, 3) -> (22, 3) with [#605](https://github.com/aseeber/PyFiji/issues/605)**,
+    # one key and **no pair** again, and the rival agrees with the chosen rule for the
+    # ninth consecutive landing — this time by the identity route the entry above thought
+    # it had taken and had not. None of `BatchMeasure`, `BatchConverter` or
+    # `BatchProcessor` is in `spanning`, so this rival keys all four rows by
+    # `Process > Batch @ invariant` and so does the chosen rule, which has no class key
+    # for an invariant class. One key, held jointly by three classes, dying once.
+    #
+    # And the pair count holds for the opposite reason to #599's: there the key was
+    # unshared and so in no pair; here it was shared by three classes and **all three**
+    # left with it, so again no surviving pair was made of it. A key can leave a pair
+    # census alone by having no company or by taking all of it, and this ledger has now
+    # recorded both — which is the sharpest statement available that a pair census
+    # measures *surviving* sharing and not sharing.
+                 else (r["submenu"], r["tier"])) == (22, 3)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

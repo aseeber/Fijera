@@ -197,8 +197,18 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     #: the wall. So the sequence ends where it began, and what the four wrong names have in
     #: common is that each was a guess about which absence the row meets first while the
     #: module's own sentence sat fifteen statements lower, out of reach of any walk.
+    #:
+    #: **And at [#605](https://github.com/aseeber/PyFiji/issues/605) they stopped
+    #: refusing at all**, on the fifth name and without it being paid. The sequence that
+    #: ends here is: four names that were each the wrong guess, a fifth that was the
+    #: right mechanism, and a landing that found the fifth standing behind a guard rather
+    #: than in front of a click. So these two rows have now outlived five names, and the
+    #: one that turned out to be true of the port is the one they are no longer filed
+    #: under — which is the sharpest form of this test's own sentence, *only the
+    #: statement a row stops at is a fact about the row*, because for three tickets this
+    #: row did not stop at a statement at all.
     for label in ("Macro... ", "Virtual Stack..."):
-        assert cs.mechanism_named(refusals[label]) == "ij.macro.Interpreter"
+        assert label not in refusals
     # `Fonts...` did not move: `ij.plugin.Text` is still untranscribed, so the row stops at
     # its window and never reaches `Text.java:55`'s slider.
     #
@@ -265,7 +275,15 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     # `Interpreter.runBatchMacro` (`:195-205`) and not the built-in library, so a slice
     # that pays the library moves this number without moving them. Three landings on one
     # mechanism name have now left these two exactly where they were.
-    assert counts["ij.macro.Interpreter"] == 3
+    #
+    # **3 -> 1 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, and this is
+    # the one landing on this name that *was* about these two labels — the fourth in a
+    # row, and the first whose cause is theirs. Every sentence above is about a count
+    # moving while these two sat still; this is the count moving *because* they moved,
+    # and it moved by two at once off a name neither of them was going to leave by it
+    # being paid. What is left is `Display LUTs`, one macro file, which the three
+    # landings before this one could not reach either.
+    assert counts["ij.macro.Interpreter"] == 1
     assert "GenericDialog.addTextAreas" not in counts, "retired by being built at #562"
     assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"
@@ -293,18 +311,30 @@ def test_the_batch_refusals_stopped_telling_their_two_rows_apart():
     stop one statement later, at `:135`'s `addButtons`, and they stop there for a reason
     neither row chose — the *Test* button's listener runs the batch, so a panel of three
     cannot be built around the two whose listeners have doors.
+
+    ~~That last clause~~ — **false, and it is what
+    [#605](https://github.com/aseeber/PyFiji/issues/605) found.** The *Test* button's
+    listener does not run the batch: it runs `BatchProcessor.run()`, the `Runnable` at
+    `:412-447`, whose first guard returns on an empty text area. The batch is two
+    statements below that. So the panel could always have been built, and the table this
+    test reads is now **empty** — the convergence it was written to watch ended by the
+    two sentences becoming no sentence at all.
+
+    The disjointness rule below is kept and asked of the surviving object rather than of
+    the table, because `PROCESSING_ABSENT` is still declared, still raised, and still has
+    to name exactly one mechanism: it is now reachable from two of this dialog's buttons,
+    which is a place `mechanism_named` never looks and `silent_arms` does.
     """
     gaps = batch_processor.MENU_GAPS
-    assert set(gaps) == {"Macro... ", "Virtual Stack..."}
-    assert gaps["Macro... "] is gaps["Virtual Stack..."]
-    assert gaps["Macro... "] is batch_processor.PROCESSING_ABSENT
+    assert gaps == {}
+    sentence = batch_processor.PROCESSING_ABSENT
     assert not hasattr(generic_dialog.GenericDialog, "TEXT_AREAS_ABSENT")
-    for sentence in gaps.values():
-        # The disjointness rule: a refusal may not name a *second* mechanism, or
-        # `mechanism_named`'s first-match-wins would file it under whichever came first.
-        assert "addPanel(" not in sentence
-        assert "NonBlocking" + "GenericDialog" not in sentence
-        assert "DirectoryChooser" not in sentence
+    # A refusal may not name a *second* mechanism, or `mechanism_named`'s
+    # first-match-wins would file it under whichever came first.
+    assert "addPanel(" not in sentence
+    assert "NonBlocking" + "GenericDialog" not in sentence
+    assert "DirectoryChooser" not in sentence
+    assert cs.mechanism_named(sentence) == "ij.macro.Interpreter"
 
 
 # ------------------------------------------------------------------ 3. the monitor

@@ -51,10 +51,16 @@ OWNED = {
     "Virtual Stack...": batch_processor,                          # batch04
 }
 
-#: The two that run, and the two that still refuse. Derived nowhere: this is the ticket's own
-#: claim, and every assertion below reads it off `executer` rather than restating it.
-RUNS = ("Measure...", "Convert...")
-REFUSES = ("Macro... ", "Virtual Stack...")
+#: The rows that run, and the rows that still refuse. Derived nowhere: this is the ticket's
+#: own claim, and every assertion below reads it off `executer` rather than restating it.
+#:
+#: ~~`RUNS = ("Measure...", "Convert...")`, `REFUSES = ("Macro... ", "Virtual Stack...")`~~ —
+#: **all four, as of [#605](https://github.com/aseeber/PyFiji/issues/605)**, 265 tickets
+#: after #340 measured all four refusing. `REFUSES` is kept as an empty tuple rather than
+#: deleted: four of this file's assertions iterate it, and a loop over nothing is a
+#: statement that there is nothing, where a deleted loop is a statement about nobody.
+RUNS = ("Measure...", "Convert...", "Macro... ", "Virtual Stack...")
+REFUSES = ()
 
 #: `IJ_Props.txt:343-346` — the argument each row's entry carries, which is the value
 #: `executer.COMMANDS` stores beside the factory. Only `batch04` has one, and it is the whole
@@ -192,10 +198,19 @@ def test_the_four_labels_and_their_arguments_are_the_props_files_own():
     #: is its sentence and a running row's is its argument. Both of the rows that run carry
     #: `""`, which is `run("")` being the live path rather than a placeholder — the thing the
     #: comment above says could only be read out of the props file while all four refused.
+    #:
+    #: **The left half of that pair is empty as of
+    #: [#605](https://github.com/aseeber/PyFiji/issues/605)**, and the right half is what
+    #: the comment above said could only be read out of the props file while a row
+    #: refused: `Virtual Stack...`'s `"stack"` is now in `executer.COMMANDS` as an
+    #: argument rather than displaced by a sentence. So the two sources agree directly
+    #: for the first time, and `ARGUMENTS` is graded against the registry instead of
+    #: against the file alone.
     for label in REFUSES:
         assert executer.COMMANDS[label][1] == executer.MECHANISM_GAPS[label], label
     for label in RUNS:
-        assert executer.COMMANDS[label][1] == ARGUMENTS[label] == "", label
+        assert executer.COMMANDS[label][1] == ARGUMENTS[label], label
+    assert {label: executer.COMMANDS[label][1] for label in OWNED} == ARGUMENTS
 
 
 def test_one_class_answers_two_rows_and_the_reference_agrees():
@@ -461,10 +476,19 @@ def test_the_two_surviving_refusals_name_one_mechanism_and_it_is_not_this_submen
     #: the mechanism did not move to the rows, the rows moved to a mechanism their own
     #: module had been carrying out of reach. A refusal is only in the queue if something
     #: can execute it.
-    assert named["Macro... "] == named["Virtual Stack..."] == "ij.macro.Interpreter"
-    assert (executer.MECHANISM_GAPS["Macro... "]
-            is batch_processor.PROCESSING_ABSENT), "the module's own, not borrowed"
+    #: **And the submenu is empty of them, as of
+    #: [#605](https://github.com/aseeber/PyFiji/issues/605).** `named` is `{}`, because
+    #: `REFUSES` is, and the four assertions that used to read it are replaced by the one
+    #: below that says why: `PROCESSING_ABSENT` is still declared, still names the same
+    #: method, and is no longer any row's wall — it sits behind two guards inside a row
+    #: that runs. The fifth and last name these two rows carried turned out to be the one
+    #: name that was right about the *mechanism* and wrong about the *reach*.
+    assert named == {}
     assert not (set(RUNS) & set(executer.MECHANISM_GAPS))
+    assert batch_processor.MENU_GAPS == {}
+    # The sentence survives its own retirement and is reachable by two buttons — the
+    # property `silent_arms.ROW_EXPOSURE` counts and the reason this is not a deletion.
+    assert "runBatchMacro" in batch_processor.PROCESSING_ABSENT
     # ~~*"Three of four on one name, one on another: **two** mechanisms over four rows where
     # the ticket's title says three."*~~ —
     # [#553](https://github.com/aseeber/PyFiji/issues/553) built `addPanel` and **all four**
@@ -477,7 +501,14 @@ def test_the_two_surviving_refusals_name_one_mechanism_and_it_is_not_this_submen
     # `Virtual Stack...`'s Output (which `addPanels:276` sends past the first panel), and
     # `BatchMeasure.java:12` for `Measure...`, which calls the chooser itself. A mechanism is
     # coarser than a statement, and this is now the sharpest instance of that in the tree.
-    assert len(set(named.values())) == 1
+    #
+    # **Three, two, one, zero** — #605 took the last one, and the sequence read forwards
+    # says what the paragraph above was circling: the vocabulary over this submenu fell
+    # every time somebody read it more carefully, and the rows moved exactly twice. A
+    # mechanism is coarser than a statement, and a mechanism *name* is coarser than a
+    # mechanism: four of the five this submenu carried were real absences that were not
+    # in the way.
+    assert len(set(named.values())) == 0
 
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items() if label not in OWNED}
@@ -489,7 +520,19 @@ def test_the_two_surviving_refusals_name_one_mechanism_and_it_is_not_this_submen
     #: entry. The property the paragraphs below spent four tickets tracking (*which of these
     #: names a row elsewhere also pays*) has gone none → **both**, which is the opposite of
     #: every step before it, and the assertion is therefore inverted rather than deleted.
+    #:
+    #: **And it inverts a second time at #605 by going vacuous**, which is the one
+    #: outcome none of the four readings allowed for. `named` is empty, so
+    #: `elsewhere >= set()` holds for any `elsewhere` at all, and the question *which of
+    #: these names a row elsewhere also pays* has stopped having a subject. It is kept
+    #: rather than deleted because the thing it watches is `elsewhere` — the rest of the
+    #: queue, which this landing must not have touched — and that is asserted next.
     assert elsewhere >= set(named.values())
+    #: The whole of the rest of the queue is `ij.macro.Interpreter`'s **one** remaining
+    #: label and eighteen other names, and this landing moved none of them. Read off
+    #: `cs.MECHANISM_NAMES` rather than counted here, so a name arriving or leaving
+    #: anywhere in the tree fails this rather than passing under it.
+    assert len(elsewhere) == len({name for name, _ in cs.MECHANISM_NAMES} & elsewhere)
     # The older name is one other rows already pay. The two this ticket declared were its
     # rows' alone when it landed, which is what `test_no_declared_mechanism_is_dead_
     # vocabulary` needs of a new name — and one of the two has since stopped being so:
@@ -610,29 +653,126 @@ def test_each_row_says_the_same_sentence_through_both_doors(label):
     assert executer.MECHANISM_GAPS[label] is module.MENU_GAPS[label]
 
 
-def test_the_class_door_refuses_where_the_source_says_it_does():
-    """The two refusing modules' own `run`, called directly.
+def test_the_class_door_builds_the_whole_dialog_where_it_used_to_refuse():
+    """~~*"The two refusing modules' own `run` … Both stop inside `showDialog`"*~~ —
+    **neither stops**, as of [#605](https://github.com/aseeber/PyFiji/issues/605).
 
-    Both stop inside `showDialog`, having run everything above it — nine statements for
-    `Macro... `, counting the dialog, both panels and the two `addChoice`s.
+    `show_dialog` runs all twenty-six of `BatchProcessor.java:122-148`'s statements and
+    answers a `bool`. Driven under macro options so nothing is shown: `GenericDialog`'s
+    macro arm disposes at `:1509-1512` and the `get_next_*` readers take their values out
+    of the options string, which is the arm every committed cell in this file was measured
+    on.
+
+    What is asserted is the **shape** rather than the geometry — the widgets `addPanels`,
+    the two `addChoice`s, `addStringField`, `addTextAreas` and `addButtons` left behind,
+    and the conditional that makes the stack row's dialog different from the macro row's.
+    §8 drives the click.
     """
-    processor = batch_processor.BatchProcessor()
-    with pytest.raises(NotTranscribed) as macro:
-        processor.run("")
-    assert batch_processor.MENU_GAPS["Macro... "] in str(macro.value)
-    # Everything above the dialog ran: the macro file was asked for and was not there, and
-    # both panels were built — which is what distinguishes this from the #553 shape, where
-    # the first widget of the first panel was the wall.
-    assert processor.macro == ""
-    assert processor.input_field is not None and processor.output_field is not None
+    macro.set_options(" ")
+    try:
+        processor = batch_processor.BatchProcessor()
+        assert processor.show_dialog() is True
+        # Everything above where the wall stood: the macro file was asked for and was not
+        # there, both panels were built, and the three buttons are bound.
+        assert processor.input_field is not None and processor.output_field is not None
+        for button in (processor.test, processor.open_button, processor.save_button):
+            assert button is not None and button.action is not None
+        # `:137-138` — the second `Choice` is the one the class listens to, and the
+        # listener is this object's own method rather than a stand-in.
+        assert processor.gd.get_choices()[1].item_listener == processor.item_state_changed
+        assert processor.gd.get_choices()[0].items == list(batch_processor.FORMATS)
+        assert processor.gd.get_choices()[1].items == list(batch_processor.CODE)
 
-    stack = batch_processor.BatchProcessor()
-    stack.virtual_stack = ImagePlus("s", np.zeros((3, 4, 4), np.uint8))
-    with pytest.raises(NotTranscribed):
-        stack.show_dialog()
-    # `:276`'s `virtualStack==null` skips the input panel entirely, which is the one thing
-    # the two rows' refusals used to differ about and is now a difference in the dialog.
-    assert stack.input_field is None and stack.output_field is not None
+        stack = batch_processor.BatchProcessor()
+        stack.virtual_stack = ImagePlus("s", np.zeros((3, 4, 4), np.uint8))
+        assert stack.show_dialog() is True
+        # `:276`'s `virtualStack==null` skips the input panel entirely, and `:130-131`
+        # skips the *File name contains:* field. Two statements, both conditional on the
+        # argument, and they are the whole of what makes one class two dialogs.
+        assert stack.input_field is None and stack.output_field is not None
+        assert stack.filter is None and processor.filter is not None
+    finally:
+        macro.set_options(None)
+
+
+def test_the_three_buttons_each_reach_their_own_absence_and_not_the_panels():
+    """#605's finding, asserted as four different sentences behind one panel.
+
+    The *Test* button's listener runs `run_test` — `BatchProcessor.java:412-447`, the
+    `Runnable` — and **not** `process`, which is `run(String)`'s tail. On an empty text
+    area it logs `NO_MACRO_CODE` and returns, reaching nothing; with a macro in it, it
+    reaches `runBatchMacro`. *Open...* refuses at its first statement and *Save...* at its
+    last, and the three sentences are three different objects.
+
+    The sentences are read off the module rather than spelled here — this file's own rule,
+    and the reason it can assert that they differ without saying what any of them is.
+    """
+    macro.set_options(" ")
+    try:
+        processor = batch_processor.BatchProcessor()
+        processor.show_dialog()
+
+        # *Test*, with the text area as the reference left it: ij1's own guard, logged.
+        processor.action_performed(processor.TEST_WORD)
+        assert logged() == [f"{batch_processor.ERROR_TITLE}: {batch_processor.NO_MACRO_CODE}"]
+
+        # *Test*, with a macro in it: two guards down, the interpreter.
+        processor.gd.get_text_area1().text = "print(1);"
+        with pytest.raises(NotTranscribed) as test:
+            processor.action_performed(processor.TEST_WORD)
+        assert batch_processor.PROCESSING_ABSENT in str(test.value)
+
+        # *Open...*, at `:390`, before anything it could write — and the sentence is
+        # `IJ.openAsString`'s, which this module calls rather than restating. The arm had
+        # no caller in this tree until #605 and `ij1/ij.py`'s clause says so.
+        with pytest.raises(NotTranscribed) as opened:
+            processor.action_performed(processor.OPEN_WORD)
+        assert "OpenDialog" in str(opened.value)
+        assert "openAsString" in str(opened.value)
+        assert not any(sentence in str(opened.value) for sentence in
+                       (batch_processor.PROCESSING_ABSENT,
+                        batch_processor.SAVE_STRING_ABSENT))
+
+        # *Save...*, at `:405` — and `:403` ran first, which is the side effect ij1 has.
+        with pytest.raises(NotTranscribed) as saved:
+            processor.action_performed(processor.SAVE_WORD)
+        assert batch_processor.SAVE_STRING_ABSENT in str(saved.value)
+        assert processor.macro == "print(1);"
+
+        # Three sentences in this module and a fourth in `ij1/ij.py`, four objects. A
+        # panel that refused as one used to say one thing, and the one it said named
+        # the mechanism that turned out to be furthest from the click of the four.
+        assert len({id(batch_processor.PROCESSING_ABSENT),
+                    id(batch_processor.SAVE_STRING_ABSENT),
+                    id(batch_processor.SNIPPET_ABSENT)}) == 3
+    finally:
+        macro.set_options(None)
+
+
+def test_the_snippet_listener_refuses_by_name_and_lets_the_prompt_through():
+    """`itemStateChanged` (`:309-346`), registered at `:141` and refusing at `:343`.
+
+    **`[Select from list]` is answered rather than refused**, because ij1 answers it:
+    `:312`'s `code` stays `null` for an item no arm matches and `:341` skips the insert.
+    So the prompt entry does nothing in both, and the fourteen that name a snippet say
+    which one they could not insert.
+    """
+    macro.set_options(" ")
+    try:
+        processor = batch_processor.BatchProcessor()
+        processor.show_dialog()
+        choice = processor.gd.get_choices()[1]
+
+        assert choice.items[choice.selected] == batch_processor.CODE[0]
+        assert processor.item_state_changed() is None
+
+        choice.selected = choice.items.index("Invert")
+        with pytest.raises(NotTranscribed) as picked:
+            processor.item_state_changed()
+        assert batch_processor.SNIPPET_ABSENT in str(picked.value)
+        assert "Invert" in str(picked.value)
+    finally:
+        macro.set_options(None)
 
 
 # ===========================================================================

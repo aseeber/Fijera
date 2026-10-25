@@ -1212,7 +1212,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # rows that landed, and the first landing of more than one row at a time is what makes
     # that legible -- the same distinction `silent_arms.ROW_EXPOSURE` drew on the same
     # commit from the other side, where three rows moved a pin by three.
-    assert len(unanswerable) == 114, "built rows with an unanswerable key in their cell"
+    # 114 -> 116 with [#605](https://github.com/aseeber/PyFiji/issues/605), and **two
+    # rows landed to move it by two** -- the clean counterexample to the entry above.
+    # `Macro... ` and `Virtual Stack...` both carry `log=` and `threw=`, which this
+    # instrument cannot check, and neither carries a second key that it can; where
+    # #599's three capture rows split 1/2 because two of them had checkable terms.
+    # So the ratio is a property of the cells and nothing else, and the pair of entries
+    # now brackets it: three rows moving it by one, and two moving it by two.
+    assert len(unanswerable) == 116, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1413,6 +1420,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # So the widened sentence above holds a second time: one class,
                              # three paths, three labels, and the class was built once.
                              "List Commands", "List Elements", "List Shortcuts",
+                             # **[#605](https://github.com/aseeber/PyFiji/issues/605)'s
+                             # two**, and they are the first pair on this list to arrive
+                             # from one class on one commit while being blind for the
+                             # *same* reason: each cell is `wins=Results|Log`, a `log=`
+                             # line and a `threw=`, so the only keys are the two this
+                             # instrument cannot answer and the window list, which it can
+                             # — and the window list is identical for both. Note the
+                             # trailing space on `Macro... `, which is `IJ_Props.txt`'s
+                             # `batch03` and sorts it before `Make Subset...`.
+                             "Macro... ",
                              "Make Subset...", "Make Substack...",
                              # **#508's one**, and it is the first row here whose three
                              # unanswerable keys name state the port *has*. Every other blind
@@ -1546,7 +1563,13 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Text File... ",
                              "Text Image...",
                              "Text Image... ", "Text Window...", "Text...",
-                             "Ultimate Points", "Voronoi", "Watershed",
+                             "Ultimate Points",
+                             # #605's second, and the other half of `ij.plugin.BatchProcessor`
+                             # — see the note beside `Macro... ` sixty rows up. One class,
+                             # two labels, two blind cells that differ only in the sentence
+                             # inside `log=`, which is the key neither of them can answer.
+                             "Virtual Stack...",
+                             "Voronoi", "Watershed",
                              "XY Coordinates...", "XY Coordinates... "], (
         # **Forty-eight, and this message said forty-six while the list held forty-seven** --
         # found by [#493](https://github.com/aseeber/PyFiji/issues/493) while adding the
@@ -1668,7 +1691,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # without touching it. That is exactly the drift the paragraph above predicts — *nothing
     # can check this number and whoever moves the list corrects it* — caught here only because
     # this ticket had to read the list to add to it, which is not a mechanism.
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 36, (
+    # **36 -> 38 with [#605](https://github.com/aseeber/PyFiji/issues/605)**, and both
+    # arrivals are this shape by the **first** route — the harness's own options string
+    # driving ij1 into an error arm. `Macro... ` reaches `:84` with an empty input field
+    # and `Virtual Stack...` reaches `:102` with an empty text area, and both are empty
+    # because the reference accepted a dialog whose fields had nothing to seed them with.
+    # So the commonest shape on this list gains two at once for the first time, and the
+    # numerator and denominator move together (36/114 -> 38/116) for the first time as
+    # well — every earlier landing moved one or the other.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 38, (
         # **The denominator is seventy-six as of #535 and the numerator did not move**: both of
         # that ticket's arrivals are `("wins",)` or `("dlg", "wins")`, neither of which is this
         # shape. So the ratio falls 35/74 to 35/76 on a landing that added two rows to the

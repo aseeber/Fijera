@@ -1130,6 +1130,26 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: and starts reporting the subject, which is the only state in which a `sealed` number
 #: means what its name suggests. Fourteen entries reporting the graph and five reporting
 #: themselves, in one asset, is the clearest statement of that split this file has had.
+#:
+#: **[#605](https://github.com/aseeber/PyFiji/issues/605) re-derived this asset and it
+#: came back BYTE-IDENTICAL — the first zero-move re-derivation in its history**, on a
+#: landing that took two labels off `ij.macro.Interpreter` and emptied a submenu. The
+#: digest below is unchanged and that is the finding rather than a non-event.
+#:
+#: Every column here is measured over **ij1's** call graph from a seed of ij1 nodes, and
+#: #605 added no ij1 node, removed none, and changed nothing about how far
+#: `Interpreter.<init>` and `Interpreter.run` reach into ij1's tree. What it changed was
+#: PyFiji's reading of where that reach *stood relative to a click* — the `Test` button's
+#: listener runs `BatchProcessor.run()` and not `run(String)`'s tail, so the mechanism
+#: sits one guard behind a click rather than in front of one. **That distinction has no
+#: column in this file and cannot have one**, because both methods are in ij1's graph and
+#: this tool does not know which of them PyFiji thought it was looking at.
+#:
+#: So the entry beside `ij.macro.Interpreter` is as true today as yesterday and two of
+#: the rows it was quoted about no longer refuse. A mechanism's reach is a fact about
+#: ij1; whether reaching it stops a row is authored in the mechanism's own ticket, which
+#: is `--check`'s own closing sentence and ADR 0014's #150 addendum — and this is the
+#: first landing where the gap between those two is the *whole* of what happened.
 DIGEST = "9e94d68236ce23953aeef9ae40211173c03b04828980b3023e33d8e876c35fef"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can

@@ -1003,7 +1003,14 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # was the one that would overturn the claim, and it still has not: the gap has widened
     # on four of the last five landings, and what retires this assertion is eleven landings
     # on the *other* entry rather than any number of these.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (11, 3)
+    # **(11, 3) -> (11, 1) with [#605](https://github.com/aseeber/PyFiji/issues/605)**,
+    # the runner-up alone a **third** consecutive time, and by a door neither of the
+    # other two used: two labels left `ij.macro.Interpreter` with nothing on that name
+    # paid at all. The margin is out to ten, the leader has not moved in three landings,
+    # and the runner-up is now a single label — so the next landing on it retires this
+    # pair by making `ranked[1]` someone else, which is the first time the assertion has
+    # had a cheaper way out than the eleven it keeps predicting.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (11, 1)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

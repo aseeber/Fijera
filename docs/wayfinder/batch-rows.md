@@ -387,3 +387,103 @@ by writing a row that calls the thing.
   only as their fourteen names (`batch_processor.CODE`). The bodies are behind two absences at
   once — the text area they are inserted into, and the `ItemListener` on a `Choice` — and a
   list of strings nothing can insert would be a store pretending to be a mechanism.
+  **Half of that is now wrong and the conclusion survives**
+  ([#605](https://github.com/aseeber/PyFiji/issues/605)): the `ItemListener` is built and
+  registered, and what is left is `TextArea.insert` and a caret position, which
+  `batch_processor.SNIPPET_ABSENT` names. One absence instead of two, and a list of
+  strings nothing can insert is still a store.
+
+## 9. All four rows run — [#605](https://github.com/aseeber/PyFiji/issues/605)
+
+`Macro... ` and `Virtual Stack...` reproduce `command-effects.tsv:343-344` through a
+click: *Batch Processor: Please choose an input folder* and *Batch Processor: There is no
+macro code in the text area*, both with `Macro.abort`, on both specimens. The submenu that
+#340 measured as four rows, three classes, three mechanisms and *not one of the four
+reaches the work it is named for* is four rows that run, 265 tickets later.
+
+> **The wall was never a mechanism. It was a sentence in `ij1/batch_processor.py` that
+> said the *Test* button's listener runs `process`.** It runs `BatchProcessor.run()` —
+> the `Runnable` at `:412-447` — which is a different method from `run(String)` whose
+> tail `process` is, and whose first guard returns on an empty text area. The batch is
+> two statements below that.
+
+### 9.1 Why two methods became one
+
+ij1 separates `run(String arg)` (`PlugIn`, `:65-120`) from `run()` (`Runnable`, `:412-447`)
+by arity. Python cannot, so this port has `run` and `run_test`, the second named off
+`:380`'s own thread name `"BatchTest"` — #597's rename rule a fifth time and its **second
+kind of collision**: the four before it were a field against a method, and this is a
+method against a method.
+
+And the two were easy to confuse for a reason that is ij1's rather than this port's:
+`:417` and `:102` call `error` with the **same string**. So the one observable either
+method had from outside was *Batch Processor: There is no macro code in the text area*,
+which is also one of the two committed cells. A port that fused them had no way to notice
+from its own tests.
+
+### 9.2 The rule that was quoted against the button says something else
+
+`generic_dialog.new_button` requires `action` not to be `None`, because a button that
+draws and does nothing is worse than a refusal under ADR 0018 §2. `addButtons` read that
+as *a caller whose listener has no door may not build the button* and refused a panel of
+three because one third of it was thought to have none. **A callable that raises
+`NotTranscribed` by name is the refusal that rule prefers**, not an exception to it.
+
+What made the strong reading look prudent was real and is now paid:
+`ui/generic_dialog._caller_action` had no handler, so a refusing listener would have
+unwound into Qt's C++ event loop. AWT does not allow that either —
+`EventDispatchThread.processException` catches every `Throwable` a listener throws and
+pumps the next event — so the handler is ij1's own behaviour and the report is
+`executer.report_shortfall`, the third click path that function was split out for.
+
+The command it names is `Executer.getCommand()` (`Executer.java:44`, `:256-258`) and not
+the dialog's title: `report_shortfall` branches on whether the name is a row, and
+*"Batch Process"* is not one.
+
+### 9.3 Four refusals inside a row that runs
+
+| widget | what a click says |
+| --- | --- |
+| *Process* | the row — both committed cells are arms of `process` |
+| *Test* | empty text area logs and returns; otherwise `PROCESSING_ABSENT` |
+| *Open...* | `IJ.openAsString`'s empty-path chooser — **`ij1/ij.py`'s sentence** |
+| *Save...* | reads the text area, then `SAVE_STRING_ABSENT` |
+| *Add macro code:* | `SNIPPET_ABSENT`, except `[Select from list]`, which ij1 ignores |
+
+#599's shape (`image_canvas.hide_zoom_indicator`) at four times the width, and none of
+them is a `MENU_GAPS` entry because no click of the row reaches any of them.
+
+**`Open...` is the one worth watching.** #604 built `IJ.open_as_string` and named its
+empty-path arm absent with the clause *"no caller in this tree reaches it"*. This button
+is that caller, so the clause was corrected in `ij.py` in the same commit rather than left
+to rot — and the arm is still unpaid, which makes it a declared debt where it used to be a
+reading. `batch_processor.open` calls the method instead of restating the absence, so
+there is exactly one sentence to retire when somebody pays it.
+
+### 9.4 What the instruments said, and what none of them could have said
+
+The queue falls 31 → 29 and `ij.macro.Interpreter` 3 → 1, with the vocabulary flat at 19:
+`Display LUTs` keeps the name. `BACKLOG_ROWS` 71 → 69, `BACKLOG_GROUPS` 26 → **25** —
+`Process > Batch @ invariant` is the key, and it did **not** move at #561 when two of the
+four rows ran, which is the first time a submenu clearing in two halves has tested that
+rule. `TICKETS` 21 → 20 off the submenu half (12 → 11) with the class half flat at 9,
+because a two-row class at the invariant tier owes no purpose-built reference and so never
+had a class key.
+
+`port_barrier` goes 858/1172/1 → 859/1179/1 over 2031 → 2039 methods — eight arrived, none
+left, none flipped — and `add_buttons` still reads `refuses` with 313 refusals behind it,
+which is the fifth reading of *reachable in the call graph, unreachable in the product*.
+`silent_arms.ROW_EXPOSURE` 208 → 210, an eleventh consecutive landing whose arriving rows
+are the rows it made run, over a corpus that **fell** 557 → 552 — the first fall this pin
+has recorded, and the five sites that went are the five that were false or paid.
+
+`mechanism-reach.tsv` re-derived **byte-identical**, the first zero-move re-derivation it
+has had. Every column there is measured over ij1's graph from ij1 seeds, and this landing
+added no ij1 node: what moved was PyFiji's reading of where the mechanism stood relative
+to a click, which that file has no column for and cannot have one.
+
+**And no instrument here could have caught the defect.** `claim_audit` reads a refusal
+sentence for a name that turns out to be built, and `runBatchMacro` is not built;
+`silent_arms` reads the named call and not the clause beside it; the mechanism queue asks
+what a sentence names and never where it stands. The false clause was *which method calls
+it*, and the only instrument for that is reading `BatchProcessor.java` twice.

@@ -181,13 +181,21 @@ def test_the_other_three_labels_re_filed_and_then_two_of_them_ran():
 
     Derived from the live refusal table rather than listed, which is why this assertion could
     be rewritten rather than deleted — three times now.
+
+    **A fourth, at [#605](https://github.com/aseeber/PyFiji/issues/605), and this one
+    empties it.** All four of `addPanel`'s re-filed labels run. So the entry was paid,
+    re-filed three times, and outlived by every row it ever held — and the last of the
+    three names it handed them off to failed in a way the first two did not:
+    `ij.io.DirectoryChooser` and `GenericDialog.addTextAreas` were each the wrong
+    *absence*, and `ij.macro.Interpreter` was the right absence in the wrong *position*,
+    one guard behind a click rather than in front of it.
     """
     live = cs.live_refusals()
     assert LABEL not in live
     assert "Convert..." not in live
-    named = {label: cs.mechanism_named(s) for label, s in live.items()}
     for label in ("Macro... ", "Virtual Stack..."):
-        assert named[label] == "ij.macro.Interpreter", label
+        assert label not in live, label
+    named = {label: cs.mechanism_named(s) for label, s in live.items()}
     assert "ij.io.DirectoryChooser" not in set(named.values())
     assert "GenericDialog.addPanel" not in set(named.values())
 
