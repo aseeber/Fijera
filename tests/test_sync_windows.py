@@ -143,13 +143,28 @@ def test_the_absence_this_landing_keeps_buys_no_vocabulary(app):
     """`MOUSE_SYNC_ABSENT` is a sentence at a site and **not** a mechanism entry.
 
     #535's rule is that a mechanism name is bought by a label, and no label rests on this one:
-    the row runs. So the sentence names `ij.gui.ImageCanvas`' registry in prose, nothing in
-    `MECHANISM_NAMES` matches it, and `command_survey`'s queue does not grow — which is what
-    makes it a divergence rather than a refusal.
+    the row runs. So nothing in `MECHANISM_NAMES` matches the sentence and `command_survey`'s
+    queue does not grow — which is what makes it a divergence rather than a refusal.
+
+    **The subject moved at [#614](https://github.com/aseeber/PyFiji/issues/614) and the
+    assertion moved with it.** It used to be `"ImageCanvas" in MOUSE_SYNC_ABSENT`, because
+    the sentence named `ij.gui.ImageCanvas`' mouse registry and said a `QWidget` had no
+    counterpart for it. That registry exists now — `ij1/awt_listener.ListenerRegistries`,
+    mixed into `ij1/image_canvas.ImageCanvas` — so `:830-831` is two calls this port can
+    make, and the sentence names what is actually left: `drawSyncCursor` writes a `ShapeRoi`
+    into an overlay `ui/canvas.py` does not paint. The module docstring's own measurement
+    said so before the registry landed; nothing but a landing on the other half came back to
+    read it.
     """
-    assert "ImageCanvas" in sync_windows.MOUSE_SYNC_ABSENT
+    assert "drawSyncCursor" in sync_windows.MOUSE_SYNC_ABSENT
+    assert "ImageCanvas" not in sync_windows.MOUSE_SYNC_ABSENT
     assert cs.mechanism_named(sync_windows.MOUSE_SYNC_ABSENT) is None
     assert LABEL not in cs.live_refusals()
+    # The two calls the old sentence said could not be made.
+    from pyfiji.ij1 import image_canvas
+
+    assert hasattr(image_canvas.ImageCanvas, "add_mouse_motion_listener")
+    assert hasattr(image_canvas.ImageCanvas, "add_mouse_listener")
 
 
 def test_a_second_click_raises_the_window_rather_than_opening_a_second(app, listening,

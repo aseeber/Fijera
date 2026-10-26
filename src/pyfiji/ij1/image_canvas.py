@@ -27,7 +27,7 @@ canvas.
 
 import numpy as np
 
-from pyfiji.ij1 import menus, roi, toolbar
+from pyfiji.ij1 import awt_listener, menus, roi, toolbar
 from pyfiji.ij1.shortfall import NotTranscribed
 
 # ImageCanvas.java:811-814 — the ladder, exactly 23 entries. Not a formula: a
@@ -145,7 +145,7 @@ MAX_MOUSEMOVE_ZOOM = 10
 NO_LAST_ZOOM = -9999999
 
 
-class ImageCanvas:
+class ImageCanvas(awt_listener.ListenerRegistries):
     """TRANSCRIPTION — ij/gui/ImageCanvas.java's zoom state and the methods over it.
 
     Holds what `ij.plugin.Zoom` reads and writes: the magnification, the source
@@ -169,6 +169,16 @@ class ImageCanvas:
     Every method carries its ij1 line. Nothing here imports a toolkit and nothing
     here paints: `repaint()` is the caller's, exactly as `long_click_outcome` above
     returns what to do rather than doing it.
+
+    **Three of `java.awt.Component`'s listener registries arrive with the class it
+    extends** ([#614](https://github.com/aseeber/PyFiji/issues/614)). `ImageCanvas extends
+    java.awt.Canvas`, so `addMouseListener`, `addMouseMotionListener` and `addKeyListener`
+    are the superclass's and `Orthogonal_Views.java:169-171` is the only caller in 1.54p
+    that registers all three on one. `awt_listener.ListenerRegistries` is that half of
+    `Component`, mixed in here rather than written out, and it does not break the sentence
+    above either: a registry is a list and a call chain, and `AWTEventMulticaster` imports
+    no toolkit to be one. What converts a `QMouseEvent` into something to dispatch is
+    `ui/awt_events.py`; what calls `dispatch` is `ui/canvas.py`.
 
     **`paint` is the one method that draws, and it does not break that sentence**
     ([#526](https://github.com/aseeber/PyFiji/issues/526)): it draws *through* a
@@ -223,8 +233,45 @@ class ImageCanvas:
         #: shadow the method; `hide_zoom_indicator` below is the method and #597's
         #: `Recorder` pairs are the rule.
         self._hide_zoom_indicator = False
+        #: `customRoi` (`:82`) — *"Allows plugins (e.g., Orthogonal_Views) to create a
+        #: custom ROI using a display list"*, which is ij1's own javadoc at `:1577` and
+        #: names the one class in 1.54p that sets it. Its whole effect is `:1161-1162`:
+        #: `if (customRoi && imp.getOverlay()!=null) return;` at the top of
+        #: `mousePressed`, so a press on a canvas whose overlay is being driven by a
+        #: plug-in starts no selection and the plug-in's own listener gets the drag.
+        #: `ui/canvas.py:mousePressEvent` is where that guard is, and `:1540`'s
+        #: `customRoi = false` — a reset `setOverlay(null)` performs — is in
+        #: `ImagePlus.set_overlay`'s caller rather than here, because the statement is
+        #: `ImageCanvas.setOverlay`'s and that method is not transcribed.
+        #:
+        #: Spelled plainly rather than with a leading underscore: unlike
+        #: `hideZoomIndicator` above, ij1's field and its setter have different names
+        #: (`customRoi` against `setCustomRoi`), so there is nothing to shadow.
+        self.custom_roi = False
 
     # -- the plain accessors ----------------------------------------------
+    def set_custom_roi(self, custom_roi):
+        """setCustomRoi, ImageCanvas.java:1578-1580 — one assignment.
+
+        Six callers in 1.54p and all six are `Orthogonal_Views`: `exec:766` and the four
+        arms of `updateViews:296`/`:300`/`:308`/`:312` set it true, and `dispose`'s three
+        (`:599`, `:610`, `:624`) set it false. There is no other writer in the tree, which
+        is what the javadoc at `:1577` says and is why this method and `get_custom_roi` are
+        transcribed together with the row that needs them rather than earlier.
+        """
+        self.custom_roi = custom_roi
+
+    def get_custom_roi(self):
+        """getCustomRoi, ImageCanvas.java:1582-1584.
+
+        **No caller in ij1 1.54p.** `grep -rn "getCustomRoi" ij/` over the pinned tree
+        answers with this declaration and nothing else; the field is read at `:1161` by
+        name. Transcribed because it is half of a public pair and because `ui/canvas.py`
+        reads the guard through a method rather than through the attribute, which is the
+        only thing that makes the two spellings cost the same.
+        """
+        return self.custom_roi
+
     def get_magnification(self):
         """getMagnification, ImageCanvas.java:725-727."""
         return self.magnification

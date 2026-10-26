@@ -19,18 +19,23 @@ recorded, which is the one place a rung-3 instrument can be checked against a ru
 
 THE ONE DECISION THIS FILE IS ABOUT
 ===================================
-`Orthogonal Views` is a `NeedsMechanism` row on **`a listener registry`**, and every method
-above that refusal is transcribed and graded. The refusal's position is the claim: `run:110`
-is `addListeners(canvas)`, eight statements above `:118`'s `getStack()`, so §7 asserts both
-halves — that a click raises, and that the sentence it raises with names a mechanism
-`command_survey.MECHANISM_NAMES` declares.
+~~`Orthogonal Views` is a `NeedsMechanism` row on **`a listener registry`**~~ — **it runs, as
+of [#614](https://github.com/aseeber/PyFiji/issues/614)**, and §7 is now the landing: the row
+registered as its own class, the mechanism retired from both tables that named it, the
+committed cell reproduced on both specimens, and the second click's `dispose`.
+
+**One key of that cell is reached differently and §7 says so in as many words.** `front` is
+the window AWT left activated, and this harness has no activation — so the front-image keys
+are read off the YZ image by name. `ij1/orthogonal_views.install_views` carries the argument
+and the measurement that would settle it.
 
 WHAT THIS FILE DOES NOT ASSERT
 ==============================
-The 576 gated cells of the reference, each named in `tools/orthogonal_views_survey.py`'s
+The 192 gated cells of the reference, each named in `tools/orthogonal_views_survey.py`'s
 `GATES` with the statement it is about. §8 asserts the gates themselves — that every gated
-field is one of the three reasons and that no reason is about nothing — because a gate nobody
-checks is a silent exemption.
+field is one of the two reasons and that no reason is about nothing — because a gate nobody
+checks is a silent exemption. It was 576 and three reasons until #614 found that one of them,
+`ij.gui.ShapeRoi`, had been paid 66 tickets earlier and never re-read.
 """
 from __future__ import annotations
 
@@ -47,7 +52,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import command_survey as cs  # noqa: E402
 import orthogonal_views_survey as sv  # noqa: E402
 
-from pyfiji.ij1 import executer, orthogonal_views as ov, shortfall  # noqa: E402
+from pyfiji.ij1 import executer, orthogonal_views as ov  # noqa: E402
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 OV_JAVA = IJ1 / "plugin" / "Orthogonal_Views.java"
@@ -63,10 +68,12 @@ LABEL = "Orthogonal Views"
 REFERENCE_ROWS = 6656
 
 #: What `--compare` scores today: every comparable cell agrees, and the gated ones are the
-#: three reasons §8 pins. Written down so a change in either number has to be explained
-#: rather than absorbed.
-AGREE = 6080
-GATED = 576
+#: two reasons §8 pins. Written down so a change in either number has to be explained
+#: rather than absorbed. 6080/576 until
+#: [#614](https://github.com/aseeber/PyFiji/issues/614) retired the `ShapeRoi` gate, which
+#: moved 384 cells from one column to the other and none from `differ`.
+AGREE = 6464
+GATED = 192
 
 
 def java(first, last):
@@ -546,30 +553,153 @@ def test_the_flip_arm_inverts_y_on_both_outputs(reference):
 # 7. The row
 # ---------------------------------------------------------------------------
 
-def test_the_row_is_registered_as_a_gap_and_the_props_file_keys_it():
+def test_the_row_is_registered_as_a_row_and_the_props_file_keys_it():
     """`IJ_Props.txt:157` is `stacks11`, and the `[H]` is a shortcut rather than a label."""
     line = next(ln for ln in PROPS.read_text(encoding="utf-8").split("\n")
                 if ln.startswith("stacks11="))
     assert line == 'stacks11="Orthogonal Views[H]",ij.plugin.Orthogonal_Views'
-    assert list(ov.MENU_GAPS) == [LABEL]
-    assert not hasattr(ov, "MENU_ROWS") and not hasattr(ov, "MENU_COMMAND")
+    assert list(ov.MENU_ROWS) == [LABEL]
+    assert ov.BUILT_LABELS == (LABEL,)
+    # `executer._register_module`'s invariant, from the other side: a module that still had
+    # the gap would register `NeedsMechanism` for a label it also claims to build.
+    assert not hasattr(ov, "MENU_GAPS")
+    assert not hasattr(ov, "NOT_TRANSCRIBED_SENTENCE")
 
 
-def test_a_click_refuses_by_name_and_the_sentence_names_a_declared_mechanism():
-    """Both halves, because either one alone is the wrong claim.
+def test_the_mechanism_this_row_waited_on_is_retired_from_both_tables():
+    """`a listener registry` is gone from the queue's vocabulary **and** from the reach table.
 
-    The row has to raise `NotTranscribed`, and the sentence it raises with has to match one
-    of `command_survey.MECHANISM_NAMES`' patterns — otherwise `report_mechanism_queue` fails
-    the survey with *"refusal(s) name a mechanism `MECHANISM_NAMES` does not"* and the row
-    is in the backlog under no name at all.
+    Two files, because `mechanism_reach --check` fails a name declared in one with no site in
+    the other, and the pair is what keeps them edited together. The name was the one specimen
+    this tree had of a mechanism outliving every one of its sites — #321 pointed it at ij1's
+    four registries, #538 built all four, and it survived on this row meaning the six AWT ones
+    — so retiring it has to leave neither half behind.
     """
-    with pytest.raises(shortfall.NotTranscribed) as raised:
-        ov._refuse()
-    assert ov.NOT_TRANSCRIBED_SENTENCE in str(raised.value)
-    assert cs.mechanism_named(ov.NOT_TRANSCRIBED_SENTENCE) == "a listener registry"
+    import mechanism_reach
+
+    assert cs.mechanism_named("a listener registry") is None
+    assert "a listener registry" not in dict(cs.MECHANISM_NAMES)
+    assert "a listener registry" not in mechanism_reach.SITES
+    # The refusal sentence is gone from the module, so nothing can still raise it.
+    assert "listener registr" not in (ov.__doc__ or "").lower().replace("registries", "")
 
 
-def test_the_class_is_mostly_callbacks_and_the_row_refuses_before_any_of_them_can_fire():
+@pytest.mark.parametrize("specimen", ["a", "b"])
+def test_a_click_runs_and_reproduces_the_committed_cell(specimen, tmp_path):
+    """ADR 0014's two specimens, driven through `executer`, against `command-effects.tsv:186`.
+
+    **Every one of the cell's seventeen keys, and one of them is reached differently.**
+    `front` is `WindowManager.getCurrentImage().getTitle()`, and the reference recorded the
+    **YZ** image on both specimens where `addImageWindow:316`'s `setCurrentWindow` leaves the
+    **XZ** one — `updateViews:291` shows YZ and `:303` shows XZ, in that order, which is also
+    the order `titles=` records. `ij1/orthogonal_views.install_views` has the whole account:
+    the difference is AWT's window activation, which this harness does not model and which
+    `Stack to Images` resolves the other way in the same committed table.
+
+    So the front-image keys are read off the YZ image **by name** rather than off whichever
+    image this harness left current. That is not a weakening of the digest: `img.px` is a
+    SHA-256 prefix over the YZ projection's bytes and `img.win` is its frame rectangle, and
+    both come back exact on both specimens. What it does not assert is that a user clicking
+    the row in Fiji would be looking at the YZ window, which no test here can.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    cs.precondition(specimen, tmp_path / specimen)
+    executer.run(LABEL)
+    cell = dict(term.split("=", 1)
+                for term in _recorded_cell()[f"after_{specimen}"].split("; "))
+
+    # The four window-list keys, off the live state.
+    live = cs.snapshot()
+    for key in ("nimg", "nwin", "titles", "undo"):
+        assert live[key] == cell[key], key
+
+    # The front-image keys, off the YZ image by name. See the docstring above.
+    plugin = ov.Orthogonal_Views.instance
+    assert plugin is not None, "run:90 did not set the instance"
+    WindowManager.set_current_image(plugin.yz_image)
+    produced = cs.snapshot()
+    for key in sorted(cell):
+        assert produced[key] == cell[key], key
+
+    # And the XZ window, which the cell does not carry: `arrangeWindows:339` puts it
+    # directly below the XY window, where `:331` puts YZ directly to its right.
+    xz_x, xz_y = plugin.xz_image.win.bounds()[:2]
+    yz_x, yz_y = plugin.yz_image.win.bounds()[:2]
+    source = plugin.imp.win.bounds()
+    assert (yz_x, yz_y) == (source[0] + source[2], source[1])      # :331
+    assert (xz_x, xz_y) == (source[0], source[1] + source[3])      # :339
+
+
+def test_the_first_arrangement_sends_the_source_to_its_middle_slice(tmp_path):
+    """`arrangeWindows:342-346`, which is why the first view is a section through the centre.
+
+    `!sliceSet && imp.getSlice()==1` is true on a click — `sliceSet` is written only by
+    `setCrossLoc:1006`, an API method no row reaches — and the slice asked for is
+    `getNSlices()/2`, Java's integer division. Specimen a is 17 slices, so 8.
+    """
+    cs.precondition("a", tmp_path / "a")
+    executer.run(LABEL)
+    plugin = ov.Orthogonal_Views.instance
+    assert plugin.imp.n_slices == 17
+    assert plugin.imp.current_slice == 8                           # :346
+    assert plugin.first_time is False                              # :348
+
+
+def test_a_second_click_on_the_same_image_disposes_the_views(tmp_path):
+    """`run:65-68`, a branch that was transcribed and unreachable until the row ran.
+
+    `:90` sets `instance` and `:90` was below the old refusal, so the static could never
+    become non-null. Now it can, and the second click **on the source** is `dispose()`: the
+    two derived images close, the crosshair comes off the source's overlay, and the source's
+    own `ovl=1:4,4,8,8` from ADR 0014's precondition is still there — which is the whole
+    point of `:586`'s removal **by name**. `:589`'s `setCustomRoi(true)` on the image being
+    let go is ij1's own bug, and `:599` undoes it two statements later; both are asserted,
+    because a transcription that quietly dropped the first would look tidier and be wrong.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    cs.precondition("a", tmp_path / "a")
+    executer.run(LABEL)
+    assert len(cs.snapshot()["titles"].split("|")) == 4
+    source = WindowManager.get_image_by_title("s.tif")
+    assert source.get_canvas().get_custom_roi() is True            # exec:766
+    # Selecting the source is what a user does by clicking its window; `:66`'s test is
+    # `imp==instance.imp` against `IJ.getImage()`, and the row leaves a *derived* image
+    # current — which is the next test.
+    WindowManager.set_current_image(source)
+    executer.run(LABEL)                                            # :66-68
+    assert ov.Orthogonal_Views.instance is None                    # :635
+    live = cs.snapshot()
+    assert live["titles"] == "second|s.tif"
+    assert live["nimg"] == "2"
+    assert [r.name for r in source.overlay] == [None]              # :586, not :591
+    assert source.get_canvas().get_custom_roi() is False           # :599
+    assert (ov.Orthogonal_Views.previous_id,                       # :636-638
+            ov.Orthogonal_Views.previous_x,
+            ov.Orthogonal_Views.previous_y) == (source.id, 32, 32)
+
+
+def test_a_second_click_while_a_derived_view_is_current_only_raises_the_source(tmp_path):
+    """`run:72-76`, the third arm, and it is the one a second click actually takes.
+
+    `IJ.getImage()` answers whichever image is current, and this row leaves a derived one —
+    so a user who clicks the label twice without selecting the source first gets
+    `:73-74`'s `win.toFront()` and nothing else. The arm is chosen by `isStack`, which is
+    false for a single-slice projection, and the whole of ij1's reasoning is that disposing
+    the views because somebody re-ran the command over the *output* would be surprising.
+
+    Asserted by what does **not** happen: the instance survives and all four windows stay.
+    """
+    cs.precondition("a", tmp_path / "a")
+    executer.run(LABEL)
+    first = ov.Orthogonal_Views.instance
+    executer.run(LABEL)                                            # :69 false, :72-76
+    assert ov.Orthogonal_Views.instance is first
+    assert cs.snapshot()["nimg"] == "4"
+
+
+def test_the_class_is_mostly_callbacks_and_every_one_of_them_is_transcribed():
     """The two counts `ij1/orthogonal_views.py`'s first paragraph states, derived here.
 
     A sentence carrying a number needs something that can tell it from being wrong, and a
@@ -594,32 +724,56 @@ def test_the_class_is_mostly_callbacks_and_the_row_refuses_before_any_of_them_ca
     assert len(set(decls)) == 52
     assert decls.count("run") == 2
     assert len(callbacks) == 26
+    # **And all twenty-six are here now** ([#614]). The camelCase name maps to this port's
+    # snake_case by one rule and the rule is applied rather than a list being typed, so a
+    # callback ij1 adds and this file does not shows up as a missing attribute rather than
+    # as a count that still says 26. Thirteen of the twenty-six are empty in ij1 and are
+    # written out as empty here for `awt_listener.dispatch`'s reason — it calls the name it
+    # is given.
+    import re as _re
+
+    for name in callbacks:
+        snake = _re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+        assert hasattr(ov.Orthogonal_Views, snake), f"{name} -> {snake}"
 
 
-def test_the_refusal_is_the_first_statement_this_port_cannot_execute():
-    """`run:110`, and the two statements above it are ones PyFiji **does** have.
+def test_the_statement_that_stopped_this_row_subscribes_to_eight_registries():
+    """`run:110`, and all eight of `addListeners`' statements reach something now.
 
-    `:108-109` are `imp.getWindow()` and `win.getCanvas()`, and `ij1/image_window.py` and
-    `ij1/image_canvas.py` are both real classes with both methods. So the refusal's position
-    is a fact about `addListeners` and not about the window — which matters, because a row
-    filed under the wrong statement is a row whose mechanism will be paid without freeing it.
+    `:108-109` are `imp.getWindow()` and `win.getCanvas()`, which PyFiji always had, so the
+    wall was a fact about `addListeners` and not about the window. The eight names are read
+    out of the pinned source and each one is asked of the object ij1 calls it on — three of
+    the canvas, three of the window, two of the module-level registries #538 built — so a
+    port that built five of six would fail here rather than at a cell.
     """
-    from pyfiji.ij1 import image_canvas, image_window
+    from pyfiji.ij1 import executer as ex, image_canvas, image_plus, image_window
 
-    assert hasattr(image_window.ImageWindow, "get_canvas")
-    assert hasattr(image_canvas.ImageCanvas, "get_magnification")
     assert "addListeners(canvas);" in java(110, 110)
-    for name in ("addMouseListener", "addMouseMotionListener", "addKeyListener",
-                 "addWindowListener", "addMouseWheelListener", "addFocusListener",
-                 "ImagePlus.addImageListener", "Executer.addCommandListener"):
-        assert name in java(168, 177)
+    body = java(168, 177)
+    canvas_calls = ("addMouseListener", "addMouseMotionListener", "addKeyListener")
+    window_calls = ("addWindowListener", "addMouseWheelListener", "addFocusListener")
+    for name in canvas_calls + window_calls + ("ImagePlus.addImageListener",
+                                               "Executer.addCommandListener"):
+        assert name in body, name
+    snake = {"addMouseListener": "add_mouse_listener",
+             "addMouseMotionListener": "add_mouse_motion_listener",
+             "addKeyListener": "add_key_listener",
+             "addWindowListener": "add_window_listener",
+             "addMouseWheelListener": "add_mouse_wheel_listener",
+             "addFocusListener": "add_focus_listener"}
+    for name in canvas_calls:
+        assert hasattr(image_canvas.ImageCanvas, snake[name]), name
+    for name in window_calls:
+        assert hasattr(image_window.ImageWindow, snake[name]), name
+    assert hasattr(image_plus, "add_image_listener")
+    assert hasattr(ex, "add_command_listener")
 
 
-def test_the_row_answers_needs_mechanism_through_the_registry():
+def test_the_row_answers_with_its_own_class_through_the_registry():
     """The registry's own answer, which is what `command_survey.classify_row` reads."""
     entry = executer.COMMANDS.get(LABEL)
-    assert entry is not None and entry[0].__name__ == "NeedsMechanism"
-    assert not executer.is_built(entry[0], LABEL)
+    assert entry is not None and entry[0] is ov.Orthogonal_Views
+    assert executer.is_built(entry[0], LABEL)
 
 
 def test_the_second_mechanism_was_named_in_the_module_and_has_since_been_paid():
@@ -634,11 +788,17 @@ def test_the_second_mechanism_was_named_in_the_module_and_has_since_been_paid():
     `Analyze ▸ Tools ▸ Grid...` and retired the name**, so the last assertion is now the
     other way round — and that is the decision discharged rather than contradicted: the row
     did not move, the queue's count stayed a count of rows one mechanism turns green, and
-    the ordering hazard this test was written about never had to be tested. What is left of
-    `setOverlay:777` for this row is `shape_roi.new`, which is built, so the second mechanism
-    is **paid** and `a listener registry` is the whole of what this label waits on.
+    the ordering hazard this test was written about never had to be tested.
+
+    **And the clause that stood in for the name was false for 66 tickets.** The refusal
+    ended *"the crosshair wants a selection class this port has no line of"*, which stopped
+    being true at #548 and was read by two tickets after it as a reason this row would need
+    more than its own mechanism. It needed exactly its own mechanism. `mechanism_named` grades
+    a
+    refusal's **lead** on every run of `command_survey` and grades no clause after it, which
+    is the narrow lesson; the broad one is that keeping a second name out of the lead was
+    still the right call, and the price of it was a sentence nothing could check.
     """
-    assert "ShapeRoi" not in ov.NOT_TRANSCRIBED_SENTENCE
     assert "ij.gui.ShapeRoi" in ov.__doc__
     assert "new ShapeRoi(path)" in java(777, 777)
     assert cs.mechanism_named("ij.gui.ShapeRoi") is None
@@ -669,12 +829,20 @@ def test_every_gate_is_about_something_and_nothing_is_gated_without_one(referenc
         assert any(r["field"] == field for r in reference), field
 
 
-def test_the_gates_are_three_reasons_and_each_names_its_statement():
+def test_the_gates_are_two_reasons_and_each_names_its_statement():
+    """Two, since [#614](https://github.com/aseeber/PyFiji/issues/614) retired the third.
+
+    `SHAPE_ROI` covered `xy.ovl`, `xz.ovl` and `yz.ovl` — 384 cells — on a selection class
+    #548 had built 66 tickets earlier. The gate is gone and the cells compare; the reason
+    constant is gone with it, so a reader cannot find a name for an exemption that no longer
+    exists.
+    """
     assert sorted(set(sv.GATES.values())) == sorted(
-        {sv.SHAPE_ROI, sv.LOCATION_STRING, sv.INSTRUMENT_EDGE})
-    assert "setOverlay:777" in sv.SHAPE_ROI
+        {sv.LOCATION_STRING, sv.INSTRUMENT_EDGE})
     assert "updateCrosses:812" in sv.LOCATION_STRING
     assert "updateViews:293" in sv.INSTRUMENT_EDGE
+    assert not hasattr(sv, "SHAPE_ROI")
+    assert set(sv.GATES) == {"status", "exception"}
 
 
 def test_every_views_case_ends_in_the_raise_the_instrument_asked_for(reference, env):

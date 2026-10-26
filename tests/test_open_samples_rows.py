@@ -361,7 +361,7 @@ def test_m51s_window_is_sixty_taller_because_it_has_no_slider_band(tmp_path):
     # And the row really takes the first branch, through the harness's own `show`.
     imp = _opened("M51 Galaxy (16-bits)", "a", tmp_path)
     assert imp.stack_size() == 1
-    assert imp.win.bounds == (1576, 153, 346, 570)
+    assert imp.win.bounds() == (1576, 153, 346, 570)
 
 
 @pytest.mark.parametrize("label", TEN)
@@ -379,9 +379,9 @@ def test_the_frame_closes_on_every_one_of_the_ten(label, tmp_path):
     """
     imp = _opened(label, "a", tmp_path)
     want = _cell(label)["img.win"]
-    assert ",".join(str(v) for v in imp.win.bounds) == want
+    assert ",".join(str(v) for v in imp.win.bounds()) == want
     band = (image_window.SELECTOR_HEIGHT,) if imp.stack_size() > 1 else ()
-    assert image_window.frame_size(imp.width, imp.height, 1.0, band) == imp.win.bounds[2:]
+    assert image_window.frame_size(imp.width, imp.height, 1.0, band) == imp.win.bounds()[2:]
 
 
 def test_only_a_narrow_image_gets_the_small_image_margin():

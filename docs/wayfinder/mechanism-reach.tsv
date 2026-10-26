@@ -35,12 +35,6 @@ Menus.uninstallPlugin	method	7	415	422
 Menus.uninstallPlugin	guarded	1	421	422
 Menus.uninstallPlugin	partial	1	421	422
 Menus.uninstallPlugin	sealed	1	421	422
-a listener registry	name	129	293	422
-a listener registry	class	422	0	422
-a listener registry	method	422	0	422
-a listener registry	guarded	421	1	422
-a listener registry	partial	397	25	422
-a listener registry	sealed	380	42	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
 a modal message box	method	422	0	422

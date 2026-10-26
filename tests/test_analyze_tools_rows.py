@@ -741,7 +741,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # name whose arrival and departure both left these three rows untouched is the one
     # furthest from what they want, and the assertion's two halves have now parted in both
     # directions over the same name.
-    assert len(cs.MECHANISM_NAMES) == 18
+    #
+    # **19 -> 18 with [#606](https://github.com/aseeber/PyFiji/issues/606)** and **18 -> 17
+    # with [#614](https://github.com/aseeber/PyFiji/issues/614)**, a sixteenth consecutive
+    # landing with these three rows static. The second of the two is the strongest version
+    # of the #599 entry above: `a listener registry` is not a window, not a class and not
+    # even ij1's — six `java.awt.Component` methods — and these three rows, which want
+    # `ij.gui.RoiProperties` and `an overlay's label properties`, moved by nothing again.
+    assert len(cs.MECHANISM_NAMES) == 17
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

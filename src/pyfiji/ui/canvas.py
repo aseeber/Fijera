@@ -38,9 +38,11 @@ from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from pyfiji.ij1 import image_canvas, image_plus, roi
+from pyfiji.ij1 import awt_listener, image_canvas, image_plus, roi
 from pyfiji.ij1 import toolbar as image_canvas_toolbar
 from pyfiji.ij1.ij import IJ
+from pyfiji.ui import awt_events
+from pyfiji.ui.awt_events import dispatch
 from pyfiji.ui.painter import QtPainter
 
 #: Which Qt buffer format each of ij1's two drawn colour models is.
@@ -230,6 +232,15 @@ class Canvas(QWidget):
             self.zoom(rot < 0, e.position().x(), e.position().y())
         else:
             self.pan(0, rot * max(self.ih // 200, 1))
+        # **The wheel registry is the WINDOW's, and the event is retargeted to it.** AWT
+        # has no wheel listener on an `ImageCanvas`: `Container.dispatchEventImpl` walks a
+        # `MOUSE_WHEEL` up to the first ancestor that has one and **rebuilds the event with
+        # that ancestor as its source**, which is what makes
+        # `Orthogonal_Views.mouseWheelMoved:927` able to ask `e.getSource().equals(
+        # xz_image.getWindow())` about a flick the pointer made over a canvas. Qt does not
+        # propagate a handled `wheelEvent`, so the walk is this one line and the source is
+        # named rather than inherited.
+        dispatch(self.win, "mouse_wheel_moved", awt_events.wheel_event(self.win, e))
 
     def selection(self):
         """`ImagePlus.getRoi()` — the selection as ij1's value object, or `None`.
@@ -294,6 +305,33 @@ class Canvas(QWidget):
         return None                       # BRUSH_TOOL, FINALISE_POLYGON — see above
 
     def mousePressEvent(self, e):
+        """`ImageCanvas.mousePressed`, and then `addMouseListener`'s chain.
+
+        **The canvas's own work runs first and the registry second**, which is AWT's order
+        rather than a choice ([#614](https://github.com/aseeber/PyFiji/issues/614)):
+        `ImageCanvas.<init>:105` registers `this` before any plug-in can register anything,
+        and `AWTEventMulticaster` walks left-first, so ij1's own handler is listener zero.
+        `Orthogonal_Views.mousePressed:653` reads `xyCanvas.getSrcRect()` into
+        `startingSrcRect` and would record a different rectangle on the other order. Every
+        one of the five handlers below has this shape, and `_pressed`'s three `return`s are
+        the reason it is a separate method: **each of them is a return out of
+        `ImageCanvas.mousePressed` alone**, and the multicaster calls the next listener
+        regardless — a `return` placed in this method would have swallowed the chain.
+        """
+        self._pressed(e)
+        dispatch(self.state, "mouse_pressed",
+                 awt_events.mouse_event(self.state, e, click_count=1))
+
+    def _pressed(self, e):
+        """The body of ij1's own `ImageCanvas.mousePressed`. See `mousePressEvent`."""
+        # `:1161-1162` — `if (customRoi && imp.getOverlay()!=null) return;`, and this is the
+        # whole effect of `setCustomRoi`. A press on a canvas whose overlay a plug-in is
+        # driving starts no selection, so the drag belongs to that plug-in's own
+        # `mouseDragged` and not to the rubber band below. **Above the tool branch**, which
+        # is where ij1 has it (`:1156-1162` precedes `:1164`), so a press on an orthogonal
+        # view reaches neither the popup nor the anchor.
+        if self.state.get_custom_roi() and self.imp.overlay:
+            return
         # `ImageCanvas.mousePressed`'s first branch, `:1127-1131`, and it **returns** — a
         # right click that raises the popup starts no ROI, which is why this is here rather
         # than after the drag anchor. `raises_popup_menu` is the rule; the tool comes from
@@ -353,6 +391,28 @@ class Canvas(QWidget):
             self.handle_popup_menu(self._press_click)
 
     def mouseMoveEvent(self, e):
+        """`ImageCanvas.mouseMoved`/`mouseDragged`, and **the split is this method's**.
+
+        Qt delivers one `mouseMoveEvent` whichever buttons are down; AWT delivers
+        `mouseDragged` while a button is held and `mouseMoved` otherwise, from two
+        different interfaces. `ui/awt_events.DISAGREEMENTS["move split"]` is the entry and
+        it is marked *changes an answer*, because `Orthogonal_Views` implements both and
+        its `mouseMoved:815-816` is empty while `mouseDragged:657-688` is the method that
+        moves the crosshair — a port that dispatched the wrong one would draw a view that
+        followed the pointer with no button held.
+
+        **The canvas's own body is first**, `mousePressEvent`'s reason, and ij1's own
+        `mouseMoved` is the three statements below plus the status line.
+        """
+        self._moved(e)
+        if e.buttons():
+            dispatch(self.state, "mouse_dragged",
+                     awt_events.mouse_event(self.state, e))
+        else:
+            dispatch(self.state, "mouse_moved", awt_events.mouse_event(self.state, e))
+
+    def _moved(self, e):
+        """The body of ij1's own `ImageCanvas.mouseMoved`. See `mouseMoveEvent`."""
         ox = image_canvas.off_screen_x(self.src[0], e.position().x(), self.mag)
         oy = image_canvas.off_screen_x(self.src[1], e.position().y(), self.mag)
         # `ImageCanvas.setCursor`'s first three lines, `:614-617`: written on every
@@ -371,6 +431,22 @@ class Canvas(QWidget):
             self.roi = (min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
             self.update()
 
+    def enterEvent(self, e):
+        """`ImageCanvas.mouseEntered`'s chain, and ij1's own body is a plug-in tool hook.
+
+        `ImageCanvas.mouseEntered:1352-1359` is `PlugInTool.mouseEntered` and then
+        `setCursor`; PyFiji has no plug-in tools and Qt sets the cursor from the widget's
+        own property, so there is nothing of ij1's to run before the dispatch and no
+        `_entered` to split out. The registry is the whole of what this method does, and it
+        exists because `MouseListener` declares five callbacks and a registry that
+        delivered four would be a registry with a hole in it.
+
+        `QEnterEvent` is a `QSinglePointEvent` and carries `position()`, so the
+        `mouse_event` conversion is the same one; `button()` answers `NoButton`, which
+        `BUTTON_FOR_QT.get` turns into AWT's `NOBUTTON` — the value AWT gives an enter too.
+        """
+        dispatch(self.state, "mouse_entered", awt_events.mouse_event(self.state, e))
+
     def leaveEvent(self, _):
         """`ImageCanvas.mouseExited`, ImageCanvas.java:1337-1348 — its last line.
 
@@ -378,11 +454,34 @@ class Canvas(QWidget):
         `setCursor(defaultCursor)` (Qt restores the parent's cursor on its own) and
         `IJ.showStatus("")`, which is transcribed because a stale `x=…, y=…` readout
         under a pointer that has left the image is a wrong reading, not a stale one.
+
+        **`QLeaveEvent` carries no position**, which is why this one builds its record from
+        the canvas's own last cursor rather than from the event, and why the parameter
+        stays unread. AWT's `mouseExited` does carry a point — the one just outside the
+        component — and `ui/awt_events.DISAGREEMENTS` records the bigger half of the same
+        entry, that Qt withholds this event entirely while a button is held.
         """
         IJ.show_status("")                                    # :1346
         self.state.mouse_exited = True                        # :1347
+        ox, oy = self.state.get_cursor_loc()
+        dispatch(self.state, "mouse_exited", awt_listener.MouseEvent(
+            source=self.state, x=self.state.screen_x(ox), y=self.state.screen_y(oy)))
 
-    def mouseReleaseEvent(self, _):
+    def mouseReleaseEvent(self, e):
+        """`ImageCanvas.mouseReleased`'s first statement, and then the chain.
+
+        `Orthogonal_Views.mouseReleased:690-722` is the listener that needs this: it
+        compares the XY canvas's source rectangle against the one its own `mousePressed`
+        saved and scrolls the two derived views by the same delta, so a port that
+        dispatched the press and not the release would pan the main image and leave the
+        other two where they were.
+        """
+        self._released()
+        dispatch(self.state, "mouse_released",
+                 awt_events.mouse_event(self.state, e, click_count=1))
+
+    def _released(self):
+        """The body of ij1's own `ImageCanvas.mouseReleased`. See `mouseReleaseEvent`."""
         # `mouseReleased`'s first statement, `:1600-1602`, and it is what makes the timer a
         # *long* click: without the cancel every press would raise a popup a second later.
         if self._press_timer is not None:

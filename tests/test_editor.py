@@ -1501,7 +1501,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # a transcription of `AnimatedGifEncoder2`, `LZWEncoder2`, `NeuQuant` and
     # `ij.process.MedianCut` -- so the two extremes the sentence above named as the gap
     # this count has no column for are now one landing apart and cost one label each.
-    assert len(live) == 27
+    #
+    # **27 -> 26 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, one label,
+    # and a third point on the same axis: `Orthogonal Views`' bill was **not in ij1 at
+    # all**. `addMouseListener` and its five siblings are `java.awt.Component`'s, so there
+    # was no jar to re-tokenize and no source to read — the bill was
+    # `AWTEventMulticaster.add`'s two lines and the five properties they imply, and what
+    # this count cannot see this time is a *specification*. One statement, 1,900 lines, and
+    # a contract, three landings apart, one label each.
+    assert len(live) == 26
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1724,7 +1732,19 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # right about the wall and silent about the second seam behind it, which is the same
     # finding one level up from #589's and #598's and the first that cannot be blamed on
     # any word anybody chose.
-    assert len(declared) == 18
+    #
+    # **19 -> 18 with [#606](https://github.com/aseeber/PyFiji/issues/606)**, one retired
+    # on its one label: `ij.plugin.GifWriter`.
+    # **18 -> 17 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, an EIGHTH
+    # reading, and the first about a name that could not have been right. `a listener
+    # registry` named six `java.awt.Component` methods; the two nodes
+    # `mechanism_reach.SITES` carried for it were `ImageCanvas.<init>` and
+    # `ImageWindow.<init>`, which only *call* them. So the entry's `sealed` reading of 380
+    # of 422 rows was measuring how many rows touch a window. Every reading above is about
+    # what a sentence or a name can carry; this one is about a vocabulary of **ij1
+    # mechanisms** being asked to hold something outside ij1, which it did by naming the
+    # nearest ij1 thing and reporting that thing's reach.
+    assert len(declared) == 17
 
 
 # ===========================================================================
@@ -1924,7 +1944,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # arrival of a pair where the second file exists because the *first* one calls it --
     # `GifWriter.java:91` is `new ImageConverter(tmp).convertRGBtoIndexedColor(256)` --
     # rather than because the ticket named two mechanisms. The queue moved by one label.
-    assert port_barrier.MODULES == 301
+    # **301 -> 303 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, two at once
+    # and **one in each layer**: `ij1/awt_listener.py` and `ui/awt_events.py`. It is the
+    # first pair here that straddles the boundary the pin's own note above is about, and
+    # the pair exists because the subject does: `java.awt.Component`'s registries are
+    # toolkit-free and belong in `ij1/`, and the conversion from a `QMouseEvent` to the
+    # record they dispatch cannot be. Neither file transcribes an ij1 class, so
+    # `claim_audit.transcribed_classes` moves by nothing — which is the exact case the
+    # `ui/fitter.py` entry above predicted and the first where it is true of *both* files.
+    assert port_barrier.MODULES == 303
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2395,7 +2423,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # refusing without being doors because each has transcribed statements above its
     # refusal. Net +1, over the largest single-landing turnover of door status this pin
     # has had — and the departing door is the one that had kept two menu rows refusing.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 82
+    # **82 -> 81 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, and it is the
+    # cleanest statement the pair has had of what separates them: `REFUSING_DEFS` is
+    # **flat** at 335 while this falls by one. `orthogonal_views._refuse` went — a
+    # whole-body door, deleted because the row runs — and `get_stack` arrived, which
+    # refuses on its hyperstack branch with ij1's own `else` transcribed above it. One out,
+    # one in, same total, and the difference is exactly the question of whether a `def`'s
+    # whole body is the refusal. A row that starts running takes a door off this count and
+    # leaves the other pin alone.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 81
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

@@ -32,6 +32,7 @@ always taken a plain array.
 from __future__ import annotations
 
 import collections
+import copy
 import decimal
 import math
 import threading
@@ -1141,6 +1142,22 @@ class ImagePlus:
         #: between `flatten`'s `:3220` and `:3237`, and on the throwaway carrier rather
         #: than on the image being flattened — `get_canvas` is the one reader.
         self.flattening_canvas = None
+        #: ImagePlus.java:102's `public boolean setIJMenuBar = Prefs.setIJMenuBar`.
+        #: **Renamed with a leading underscore** — ij1 spells the field and its setter the
+        #: same, and Python would have `setIJMenuBar(false)` shadow the method;
+        #: `image_canvas._hide_zoom_indicator` is the same pair for the same reason and
+        #: #597's `Recorder` rename is the rule. `set_ij_menu_bar` below is the method.
+        #:
+        #: **False**, and it is a platform reading rather than a preference:
+        #: `Prefs.java:170` is `public static boolean setIJMenuBar = IJ.isMacOSX();` — not
+        #: a key in the preferences file at all, so there is nothing for `ij1/prefs.py` to
+        #: load and nothing a user can change. ADR 0001's target is Windows, where it is
+        #: false, which means `show:533`'s `IJ.wait(25)` never fires in Fiji on this
+        #: desktop either and the line already named inert there is inert in ij1 too.
+        #: `Orthogonal_Views.calibrate:201`/`:210` therefore set to false a flag that was
+        #: already false — transcribed because the statement is there, measured because
+        #: the reference reads it back.
+        self._set_ij_menu_bar = False
 
     # -- classmethod --------------------------------------------------------
     @classmethod
@@ -3967,10 +3984,16 @@ class ImagePlus:
         every `Duplicator` caller follows it with, so it never produces the empty state,
         which is the only state `flatten` wants.
 
-        NOT TRANSCRIBED: the `FileInfo` clone at `:2658-2663`. `flatten` throws its
-        carrier away sixteen statements later and `imp3` is built from the raster, so
-        nothing can read it; `duplicator.create_image_plus` is where an output that
-        survives gets its file info.
+        ~~NOT TRANSCRIBED: the `FileInfo` clone at `:2658-2663`~~ — **it is, as of
+        [#614](https://github.com/aseeber/PyFiji/issues/614), and the reason the old
+        sentence gave is why it had to be.** That sentence was *"`flatten` throws its
+        carrier away sixteen statements later, so nothing can read it"*, which was a
+        statement about `flatten` being the only caller. `Orthogonal_Views.run:86`/`:89` is
+        the second, its two carriers become the row's two output windows, and
+        `command-effects.tsv:186` records `img.fi=s.tif|-` on the front one — the file name
+        kept and the directory nulled, which is exactly the three statements of the clone.
+        One cell, and it is the only evidence in this tree that `:2660-2661` null two
+        fields rather than one.
         """
         empty = np.zeros((1, 1, 1, 0, 0), dtype=DTYPE[self.image_type])
         imp2 = ImagePlus("", empty, self.image_type)           # :2650-2651
@@ -3979,6 +4002,17 @@ class ImagePlus:
         if info is not None:
             imp2.set_property("Info", info)
         imp2.set_properties(self.properties_as_array())        # :2656
+        fi = self.original_file_info()                         # :2657
+        if fi is not None:                                     # :2658
+            # `(FileInfo)fi.clone()` — a **shallow** field copy, which is what
+            # `Object.clone` gives and what `copy.copy` gives.
+            # `duplicator.create_image_plus` is the other transcription of these six
+            # lines and is character-identical; the two stay apart because that one is
+            # this call *plus* the `setStack` every `Duplicator` caller follows it with.
+            fi = copy.copy(fi)                                 # :2659
+            fi.directory = None                                # :2660
+            fi.url = None                                      # :2661
+            imp2.file_info = fi                                # :2662, `setFileInfo`
         return imp2
 
     def copy_scale(self, imp):
@@ -5167,6 +5201,31 @@ class ImagePlus:
             WindowManager.set_current_image(None)
         self.roi = None                                   # :480, `deleteRoi()`
         WindowManager.remove_image(self)                  # `removeBatchModeImage`'s reach
+
+    def set_ij_menu_bar(self, b):
+        """ImagePlus.setIJMenuBar, ImagePlus.java:3494-3496 — one assignment.
+
+        The field is `:102`'s `public boolean setIJMenuBar = Prefs.setIJMenuBar`, and its one
+        reader in 1.54p is `show:533`: `if (setIJMenuBar) IJ.wait(25);` — the pause that lets
+        a freshly-shown window install ImageJ's menu bar on itself, which is what macOS needs
+        and Windows does not. `show`'s own docstring already names `:533-534` as a
+        transcribed-but-inert line *"PyFiji's menu bar is not per-window"*, so writing this
+        field changes nothing anybody can see here.
+
+        **Transcribed because the caller is a statement of a row that runs**
+        ([#614](https://github.com/aseeber/PyFiji/issues/614)):
+        `Orthogonal_Views.calibrate:201` and `:210` set it false on each derived view, which
+        is a plug-in declining the pause for two windows it is about to move. Two of the
+        eighteen cells `docs/wayfinder/orthogonal-views-reference.tsv`'s `calibrate` group
+        measures are `yz.menuBar`/`xz.menuBar`, and they have been a **constant** on this
+        port's side of that comparison because there was no field to read — see
+        `orthogonal_views_survey._cal_cells`. Now there is.
+
+        The no-argument reader (`:3498-3500`) is `setIJMenuBar && Prefs.setIJMenuBar`, two
+        flags ANDed; it is not transcribed, because `show:533` is the only caller and that
+        line is already named as inert.
+        """
+        self._set_ij_menu_bar = b
 
     def hide(self):
         """ImagePlus.hide, ImagePlus.java:456-471 — **not `close`**, and the pair matters.

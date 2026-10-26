@@ -113,12 +113,18 @@ seven methods with one subscription behind them, `addWindows`' two statements at
     iw.getCanvas().addMouseMotionListener(this);
     iw.getCanvas().addMouseListener(this);
 
-`MOUSE_SYNC_ABSENT` below is the name, and it is `ij.gui.ImageCanvas`' own mouse registry
-rather than *a listener registry* at large — `ij1/orthogonal_views.py` waits on the AWT half of
-the same thing from the other end, and this one is narrower: a `java.awt.Component` lets any
-object ask to see the events that reach it, and a `QWidget` does not. `ui/canvas.py` handles
-`mousePressEvent`, `mouseMoveEvent`, `mouseReleaseEvent` and `leaveEvent` itself and offers
-nothing for a third party to join.
+`MOUSE_SYNC_ABSENT` below is the name, and **the registry half of it was paid at
+[#614](https://github.com/aseeber/PyFiji/issues/614)**. That sentence used to end *"a
+`java.awt.Component` lets any object ask to see the events that reach it, and a `QWidget`
+does not; `ui/canvas.py` handles `mousePressEvent`, `mouseMoveEvent`, `mouseReleaseEvent` and
+`leaveEvent` itself and offers nothing for a third party to join"* — and that is exactly what
+`ij1/awt_listener.ListenerRegistries` is now, mixed into `ij1/image_canvas.ImageCanvas`, with
+`ui/canvas.py` dispatching to it after each of its own handlers. `:830-831` is two calls this
+port has.
+
+What is left is the two paragraphs below, and the name is **narrowed rather than retired**:
+what `SyncWindows` cannot do here is not subscribe, it is draw. See the next paragraph for
+the measurement, which did not change.
 
 **And the measurement says building it would show the user nothing.** What the seven methods
 propagate is `drawSyncCursor` (`:883-900`) — a red, width-2, non-scalable `ij.gui.ShapeRoi`
@@ -239,19 +245,31 @@ location = None
 #: command list its `ij1/` half assembled.
 show_listener = None
 
-#: The one thing this class does that PyFiji does not, named at the registry rather than at
-#: the seven methods that would use it. See the module docstring for the measurement that
-#: says building it would be invisible, and `ij1/orthogonal_views.py` for the AWT half of the
-#: same absence read from the other end.
+#: The one thing this class does that PyFiji does not, and
+#: [#614](https://github.com/aseeber/PyFiji/issues/614) **moved it off the registry and onto
+#: the drawing**, which is what the module docstring's own measurement had said all along.
+#:
+#: The sentence used to be *"`ij.gui.ImageCanvas`' own mouse registry … which a `QWidget` has
+#: no counterpart for"*. `ij1/image_canvas.ImageCanvas` has that registry now, mixed in from
+#: `ij1/awt_listener.py`, so `:830-831` is two calls this port can make. What it still cannot
+#: do is the thing those seven handlers exist for: `drawSyncCursor:883-900` pushes a
+#: `ShapeRoi` into every synced image's overlay and `ui/canvas.py` paints no overlay, so the
+#: cursor would be invisible on every window it reached.
+#:
+#: **That is a sharper name for the same silence, arrived at by paying the other half**, and
+#: it is the shape #614 found in this row's neighbour: a refusal's lead is graded and its
+#: supporting clauses are not, so the clause about the `QWidget` outlived its truth by one
+#: landing rather than by sixty-six only because something came back to read it.
 #:
 #: **Not a `MENU_GAPS` sentence and not a `MECHANISM_NAMES` entry**: no label rests on it, the
 #: row runs, and #535's rule is that a mechanism name is bought by a label. It is a sentence
 #: at a site, which is what `silent_arms` counts.
 MOUSE_SYNC_ABSENT = (
-    "ij.gui.ImageCanvas' own mouse registry -- addMouseMotionListener and addMouseListener "
-    "at SyncWindows.java:830-831, which a QWidget has no counterpart for: ui/canvas.py "
-    "handles its own press, move, release and leave and offers nothing a third party can "
-    "join")
+    "the sync cursor's overlay -- SyncWindows.drawSyncCursor:883-900 pushes a red "
+    "width-2 ShapeRoi into every synced image's overlay through setCursor:902-924, and "
+    "ui/canvas.py paints no overlay at all, so the seven mouse handlers at :225-542 would "
+    "propagate a cross-hair nobody could see; their two subscriptions at "
+    "SyncWindows.java:830-831 are calls this port can now make")
 
 
 # ---------------------------------------------------------------------------

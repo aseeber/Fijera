@@ -2283,7 +2283,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # it cost in the end was `ta.installEventFilter(self)` — `Editor.java:163`, one
     # statement — so the entry held a label for 112 tickets over a line nobody had written
     # and four sentences that said it could not be written yet.
-    assert sum(counts) == len(live) == 27, (
+    # **28 -> 27 with [#611](https://github.com/aseeber/PyFiji/issues/611)**, one label:
+    # `File > Save As > Gif...`, and the whole of `ij.plugin.GifWriter` with it, so the
+    # vocabulary falls 19 -> 18. A one-and-one.
+    # **27 -> 26 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, one label:
+    # `Image > Stacks > Orthogonal Views`, and `a listener registry` with it — the
+    # vocabulary 18 -> 17, a second consecutive one-and-one.
+    #
+    # The **eleventh** shape, and it is the first departure whose mechanism had **no ij1
+    # source of its own**. `addMouseListener` and its five siblings are
+    # `java.awt.Component`'s; the two nodes `mechanism_reach.SITES` carried for that entry
+    # (`ImageCanvas.<init>`, `ImageWindow.<init>`) were only their first callers, so no walk
+    # of ij1's graph could reach the subject and the entry's `sealed` reading of 380 of 422
+    # rows was measuring *how many rows touch a window*. What paid it is one module of
+    # `AWTEventMulticaster`'s contract and no measurement at all.
+    #
+    # And it carries the tenth shape forward one notch. #607's false clause was *which
+    # method the absence is*; this one's was a clause that had simply **expired**: the
+    # refusal's tail said the crosshair wanted `ij.gui.ShapeRoi`, #548 built it 66 tickets
+    # earlier, and two tickets after that quoted the tail as a reason the row needed more
+    # than its own mechanism. `command_survey.mechanism_named` grades a refusal's **lead**
+    # on every run of that tool and grades nothing after it — so a queue entry's name is
+    # continuously checked and its explanation is not.
+    assert sum(counts) == len(live) == 26, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

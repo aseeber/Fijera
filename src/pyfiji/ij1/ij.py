@@ -1988,6 +1988,25 @@ class Ij:
         """
         return False
 
+    def space_bar_down(self):
+        """IJ.spaceBarDown, IJ.java:1074-1076 — `return spaceDown`.
+
+        The third of the four flags `IJ.java:68` declares together, and the two above it
+        say everything that applies: `ImageJ.keyPressed:1115` and `setKeyDown` are the
+        only writers, PyFiji has no gesture that reaches either, and so this is false for
+        every command.
+
+        **Its reader is the first statement of a listener body**
+        ([#614](https://github.com/aseeber/PyFiji/issues/614)):
+        `Orthogonal_Views.mouseDragged:658-659` returns at once while the space bar is
+        held, because in ij1 a held space bar turns every drag into a pan and a crosshair
+        that moved under one would fight the scroll. So the guard is live, reads false on
+        every drag this port can produce, and is transcribed as the read rather than
+        dropped — `alt_key_down`'s reason, and the one place to fill in on the day
+        `IJ.setKeyDown` arrives.
+        """
+        return False
+
     def shift_key_down(self):
         """IJ.shiftKeyDown, IJ.java:1089-1091 — `return shiftDown`.
 
