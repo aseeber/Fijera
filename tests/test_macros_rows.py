@@ -1503,7 +1503,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # install line beside the clipboard's. The entry above says this pair measures how much
     # of the tree has to know this class exists; this says the denominator moves whenever
     # *any* module arrives, so the ratio is the reading and neither number is one on its own.
-    assert (recorder_hits, total) == (78, 301)
+    # **78/301 -> 78/303 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, the
+    # denominator alone and by **two** — `ij1/awt_listener.py` and `ui/awt_events.py`. The
+    # entry above predicted exactly this shape and this is the largest instance of it: a
+    # landing that made a menu row run end to end, added two modules, and taught neither of
+    # them the word `Recorder`. Nothing about the numerator could have moved, because a
+    # listener registry is not something ij1 records a macro line about — `Recorder` appears
+    # nowhere in `Orthogonal_Views.java` either.
+    assert (recorder_hits, total) == (78, 303)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

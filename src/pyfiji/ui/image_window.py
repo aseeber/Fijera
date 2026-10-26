@@ -20,18 +20,19 @@ has no sliders to grey out and no selector to move, so *doing nothing* is the
 correct behaviour rather than an unimplemented one — and it means the marshalled
 connection can stay in one place.
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 
-from pyfiji.ij1 import fonts, image_plus, image_window
+from pyfiji.ij1 import awt_listener, fonts, image_plus, image_window
 from pyfiji.ij1.ij import IJ
+from pyfiji.ui import awt_events
 from pyfiji.ui.canvas import Canvas
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
 
-class ImageWindow(QWidget):
+class ImageWindow(QWidget, awt_listener.ListenerRegistries):
     #: `ImageWindow.java:114` — *"layout now unless components will be added later"*.
     #: ij1 writes it as a type test inside the base class,
     #: `!(this instanceof StackWindow || this instanceof PlotWindow)`, and this port
@@ -534,6 +535,17 @@ class ImageWindow(QWidget):
         """
         from pyfiji.ij1 import executer
 
+        # **The registry first here, and it is the one handler where that is right.**
+        # `ImageWindow.<init>:96` adds the window as its own `WindowListener` before any
+        # plug-in can, so by `AWTEventMulticaster`'s left-first walk ij1's body IS listener
+        # zero and the chain below it runs after — which is the order every other handler
+        # in this class has. It is inverted here because the body does not return: it runs
+        # `File ▸ Close`, which flushes the image and tears the window down, and a
+        # `windowClosing` listener called after that would be handed a window that no
+        # longer has one. `Orthogonal_Views.windowClosing:904-907` is the live case — it
+        # calls `dispose`, which closes the two derived images and unsubscribes from eight
+        # registries, all of which need this window's image still to be there.
+        awt_events.dispatch(self, "window_closing", awt_events.window_event(self))
         if self.closed:                                            # :620-621
             event.accept()
             return
@@ -668,11 +680,70 @@ class ImageWindow(QWidget):
             qp.drawRect(c.x() - 1, c.y() - 1, c.width() + 1, c.height() + 1)
 
     def keyPressEvent(self, e):
-        # ij1 forwards an image window's keys to the main window's handler —
-        # `ImageWindow.java:98` and `ImageCanvas.java:107` both `addKeyListener(ij)` —
-        # so Escape typed over an image reaches the same flag as Escape typed over
-        # the main window. Handled here rather than delegated because PyFiji's own
-        # zoom and pan keys below are this window's, not ij1's.
+        """The window's keys, ij1's forwarding, and **the canvas's key registry**.
+
+        `addKeyListener(ij)` at `ImageWindow.java:98` and `ImageCanvas.java:107` is why
+        the body below is here rather than delegated: Escape typed over an image reaches
+        the same flag as Escape typed over the main window, and PyFiji's own zoom and pan
+        keys are this window's.
+
+        **The chain dispatched is the CANVAS's, and that is a divergence with a cause**
+        ([#614](https://github.com/aseeber/PyFiji/issues/614)).
+        `Orthogonal_Views.java:171` registers its `KeyListener` on the canvas and
+        `dispose:598` removes it from the canvas, so in ij1 the keys only reach it while
+        the canvas has focus — which `focusGained:937`'s `canvas.requestFocus()` is there
+        to make true. `ui/canvas.Canvas` sets no focus policy and never takes focus, so in
+        this port a key over an image window arrives *here*. Dispatching to the canvas's
+        registry from the window's handler is what makes `:171` reachable at all; the
+        window's own key registry is dispatched too and is empty on every window in this
+        tree, because `addKeyListener(ij)` is the body above and not a subscription.
+        """
+        self._key_pressed(e)
+        awt_events.dispatch(self.canvas.state, "key_pressed",
+                            awt_events.key_event(self.canvas.state, e))
+        awt_events.dispatch(self, "key_pressed", awt_events.key_event(self, e))
+
+    def changeEvent(self, event):
+        """`windowActivated`/`windowDeactivated` and the two iconify callbacks.
+
+        **Qt's `ActivationChange` is AWT's window focus AND its window activation.** AWT
+        delivers `focusGained` to a `Window`'s `FocusListener` and `windowActivated` to its
+        `WindowListener` for the same gesture — a window coming to the front with the
+        keyboard — and `Orthogonal_Views` implements both and does the same thing in each
+        (`focusGained:935-939`, `windowActivated:897-899`, both `arrangeWindows(sticky)`).
+        So both registries are dispatched here, and `ui/awt_events.DISAGREEMENTS`
+        ["window focus"] records why it is this event and not `focusInEvent`: that one
+        fires for keyboard focus moving *within* an already-active window, which AWT
+        spells as `Component`'s focus and not as `Window`'s.
+
+        `WindowStateChange` carries the *old* state, so the test is on the window's state
+        now: AWT's `windowIconified` and `windowDeiconified` are the two edges of
+        `Frame.ICONIFIED`, and Qt's `Qt.WindowMinimized` is that bit.
+        """
+        super().changeEvent(event)
+        if event.type() == QEvent.ActivationChange:
+            if self.isActiveWindow():
+                awt_events.dispatch(self, "window_activated",
+                                    awt_events.window_event(self))
+                awt_events.dispatch(self, "focus_gained",
+                                    awt_events.focus_event(self))
+            else:
+                awt_events.dispatch(self, "window_deactivated",
+                                    awt_events.window_event(self))
+                awt_events.dispatch(self, "focus_lost",
+                                    awt_events.focus_event(self))
+        elif event.type() == QEvent.WindowStateChange:
+            was_minimised = bool(event.oldState() & Qt.WindowMinimized)
+            now_minimised = bool(self.windowState() & Qt.WindowMinimized)
+            if now_minimised and not was_minimised:
+                awt_events.dispatch(self, "window_iconified",
+                                    awt_events.window_event(self))
+            elif was_minimised and not now_minimised:
+                awt_events.dispatch(self, "window_deiconified",
+                                    awt_events.window_event(self))
+
+    def _key_pressed(self, e):
+        """ij1's own body. See `keyPressEvent`."""
         if e.key() == Qt.Key_Escape:
             IJ.set_escape_pressed()
             return

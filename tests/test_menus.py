@@ -6639,22 +6639,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `MENU_GAPS` term here, and the first whose mechanism
                                   # had only **one** label before it. `a listener registry`
                                   # was written for `Plugins ▸ Utilities ▸ Monitor Events`
-                                  # and has held a single row since; this makes it two, so
-                                  # the term costs the vocabulary nothing and the *queue* a
-                                  # name that had never been shared.
+                                  # and had held a single row since; that made it two.
+                                  #
+                                  # **`MENU_ROWS` as of
+                                  # [#614](https://github.com/aseeber/PyFiji/issues/614)**,
+                                  # which is `lut_editor`'s term two up read the other way
+                                  # round a second time: the row left `NeedsMechanism` for
+                                  # `runs`, so the declaration moved from the gap table to
+                                  # the row table and this subtraction is unchanged —
+                                  # whichever bucket a row lands in, it is not `NotBuilt`,
+                                  # which is the only thing this expression is about. The
+                                  # *queue* loses a name and the vocabulary loses one with
+                                  # it, neither of which this line can see.
                                   #
                                   # `run:110` is `addListeners(canvas)` and
                                   # `addListeners:168-177` is eight statements subscribing
-                                  # one object to seven registries. The row's javadoc opens
-                                  # *"projects **dynamically**"*, so the subscriptions are
-                                  # the feature rather than plumbing around it — and the
-                                  # sentence says in as many words that paying them is not
-                                  # enough, because `setOverlay:777` is
-                                  # `new ShapeRoi(path)` three times per redraw.
+                                  # one object to eight registries, six of which are
+                                  # `java.awt.Component`'s and `java.awt.Window`'s.
                                   #
                                   # `destination_check.py` reads 40 → 39 still somebody's
                                   # to build.
-                                  - len(orthogonal_views.MENU_GAPS)
+                                  - len(orthogonal_views.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -8068,6 +8073,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # with nothing written here at all — which is the warning two
                                # terms up read from the other side, and the first time it
                                # has been *obeyed* rather than caught.
+                               # **`+ len(orthogonal_views.MENU_ROWS)` as of
+                               # [#614](https://github.com/aseeber/PyFiji/issues/614)**, one
+                               # row, and it is the **fourth** term whose rows are read out
+                               # of the same dict on both sides of this expression — the
+                               # `NotBuilt` subtraction twenty screens up is written against
+                               # this module too, and #614 re-pointed it from `MENU_GAPS` to
+                               # `MENU_ROWS` without changing its size. Unlike
+                               # `screen_grabber`'s rename above, `MENU_GAPS` is **deleted**
+                               # rather than kept empty: `executer._register_module`'s
+                               # invariant is that no module declares a label in both, and
+                               # an empty dict beside a `MENU_ROWS` that now holds the same
+                               # label is a reader's trap rather than a landing point.
+                               + len(orthogonal_views.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8663,7 +8681,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: that takes the last row of a (submenu, tier) is a key that credits the whole submenu
 #: to one ticket, which is the property #147 chose it for and the first time a submenu
 #: cleared in two halves has tested it.
-BACKLOG_GROUPS = 25
+#:
+#: **25 -> 24 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, and it is the
+#: same control taken on a *one-row* group. `Image > Stacks @ specimen-dependent` had one
+#: row, `Orthogonal Views`, and it ran — so the key dies on the landing that takes it,
+#: which is trivially *the last row of the group*. The sentence above survives unchanged
+#: and loses nothing by it: a group is a property of a submenu's whole membership, and here
+#: the whole membership was one row.
+#:
+#: What the entry adds is the other half of `Image > Stacks`. That submenu's `invariant`
+#: tier emptied long ago and its `specimen-dependent` tier empties here, so the submenu
+#: `executer.NotBuilt` was invented for (#39, 26 of its 27 rows) now holds no backlog group
+#: at all — the second in this tree, after `Process > Batch`.
+BACKLOG_GROUPS = 24
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10071,7 +10101,21 @@ BACKLOG_GROUPS = 25
 #: this pin has no room for now has two readings — *the row stopped waiting on it* and *the
 #: row never was waiting on it* — and nothing derived here can tell them apart, because both
 #: look like a label leaving a table.
-BACKLOG_ROWS = 67
+#: **68 -> 67 with [#611](https://github.com/aseeber/PyFiji/issues/611)**, one row:
+#: `File ▸ Save As ▸ Gif...`, whose mechanism was paid in full by transcribing it.
+#: **67 -> 66 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, one row:
+#: `Image ▸ Stacks ▸ Orthogonal Views`. No `<popup>` twin, so the collision ledger holds —
+#: and this is a **third** reading for the column this pin has no room for. #605's rows left
+#: with the mechanism unpaid because a guard stood in the way; #607's left because the
+#: mechanism had been paid and misnamed; this one leaves because the mechanism was paid
+#: here, and the thing paid was **not an ij1 class** — six `java.awt.Component` methods with
+#: no ij1 body to transcribe. Three causes now, all of them *a label leaving a table*, and
+#: the pin still cannot tell any of them apart.
+#:
+#: It also empties `Image ▸ Stacks` of both backlog buckets, which is the submenu
+#: `executer.NotBuilt` was invented for (#39, 26 of its 27 rows) —
+#: `tests/test_zproject.py`'s own closing assertion is where that is pinned.
+BACKLOG_ROWS = 66
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11631,8 +11675,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: own, and the four rows it shares a submenu with are. One landing took two of those four
 #: and moved nothing here; this took the other two and moved it by one. The unit is the
 #: work, and the work was the submenu.
-TICKETS = 20
-TICKETS_BY_CLASS = 9
+#:
+#: **20 -> 19 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, onto the **class**
+#: half (9 -> 8) with the submenu half flat at 11. `ij.plugin.Orthogonal_Views` backs one
+#: row, so it should not have had a class key at all — and it did, because the `measuring`
+#: clause is what earns one and `command-effects.tsv:186` is `specimen-dependent`. A
+#: single-row class that measures owes a purpose-built reference, which is the whole of what
+#: that clause is for, and `docs/wayfinder/orthogonal-views-reference.tsv` is 6,656 cells of
+#: it. So this is the first landing to take a class key off a class with **one** row, and it
+#: is the `spanning` clause's complement: `BatchProcessor` had two rows and no class key
+#: because it does not measure; this had one row and a class key because it does.
+TICKETS = 19
+TICKETS_BY_CLASS = 8
 TICKETS_BY_SUBMENU = 11
 
 
@@ -12505,7 +12559,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # group emptying takes the key out of both. Fifteen no-ops explained by *the backlog
     # loses one-row classes* and *a class sharing a group is what separates the schemes*,
     # and the sixteenth landing is a group shared by three classes clearing whole.
-    assert len(span_only) == 19
+    #
+    # **19 -> 18 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, a second move
+    # in two landings after fifteen no-ops — and by the **opposite** case to #605's.
+    # `ij.plugin.Orthogonal_Views` does not span (one row, one submenu), so `span_only` keys
+    # it by `Image > Stacks @ specimen-dependent` and that group was *its alone*; the key
+    # dies either way. #605 moved this ledger because a group shared by three classes
+    # cleared whole; this moves it because a group with one class cleared at all. The
+    # fifteen no-ops were the middle case — a class leaving a group somebody else is still
+    # in — and the two ends have now both been seen.
+    assert len(span_only) == 18
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -13429,7 +13492,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # divergences now, and this is the second where the rival moves and the chosen rule does
     # not move at all — and the first where the rival's *two* numbers disagree with each
     # other, one flat and one falling by four.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (25, 17)
+    #
+    # **#614 moves the rival's line count and not its pair count** — `(25, 17)` to
+    # `(24, 17)` — while the chosen rule falls by one. `Image > Stacks @
+    # specimen-dependent` empties, and `ij.plugin.Orthogonal_Views` was that line's **only**
+    # class, so a line disappears and generates no pair to lose: C(1,2) is zero. That is the
+    # exact inverse of the entry above, where the line survived and four pairs went, and the
+    # two together are #147's rejection stated twice from opposite ends — this rival's two
+    # numbers measure *how many other classes the departing row shares a line with* and
+    # nothing about the work. Eleven divergences now.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (24, 17)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -13849,7 +13921,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # census alone by having no company or by taking all of it, and this ledger has now
     # recorded both — which is the sharpest statement available that a pair census
     # measures *surviving* sharing and not sharing.
-                 else (r["submenu"], r["tier"])) == (22, 3)
+    #
+    # **(22, 3) -> (21, 3) with [#614](https://github.com/aseeber/PyFiji/issues/614)**,
+    # one key and **no pair**, and the rival agrees with the chosen rule for the tenth
+    # consecutive landing — by #599's arithmetic route on a class with **one** row.
+    # `ij.plugin.Orthogonal_Views` is not in `spanning` (one row, one submenu), so this
+    # rival keys it `Image > Stacks @ specimen-dependent` and it was the whole of that key;
+    # the chosen rule keys it by class, because `measuring` fires on a specimen-dependent
+    # cell, and loses `(class, Orthogonal_Views)`. Two keys, one count each, both dying.
+    #
+    # The pair count holds for #599's reason: no other backlog class sat at that submenu
+    # and tier. Ten agreements, five distinct routes, and the one thing none of the ten has
+    # produced is a landing where the two rules disagree about the *count* — which is what
+    # the pair census is for and what it keeps declining to find.
+                 else (r["submenu"], r["tier"])) == (21, 3)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

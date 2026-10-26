@@ -35,7 +35,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import fiji_rows                                                     # noqa: E402
 import zproject_survey as zs                                         # noqa: E402
 
-from pyfiji.ij1 import executer, image_plus, macro, menus, prefs     # noqa: E402
+from pyfiji.ij1 import executer, image_plus, macro, menus            # noqa: E402
+from pyfiji.ij1 import orthogonal_views, prefs                       # noqa: E402
 from pyfiji.ij1 import z_projector as zp                             # noqa: E402
 from pyfiji.ij1.ij import IJ                                        # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
@@ -1334,12 +1335,17 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     not_built = sorted(label for label in menus.props_commands("Stacks")
                        if executer.COMMANDS[label][0].__name__ == "NotBuilt")
     assert not_built == [], not_built
-    # `Orthogonal Views` is where the last one went — the label with `[H]` taken off, which is
-    # what `props_commands` hands a click. `ij.plugin.Orthogonal_Views` is 1,033 lines whose
-    # product is windows rather than pixels: `:21-22` implements ten listener interfaces and
-    # `run:110` is the one statement that registers the object with all of them.
-    with pytest.raises(NotTranscribed, match=r"a listener registry"):
-        executer.Executer("Orthogonal Views").run()
+    # `Orthogonal Views` is where the last `NotBuilt` went, and **it stopped refusing at all
+    # at [#614](https://github.com/aseeber/PyFiji/issues/614)**. This used to assert that a
+    # click raised `NotTranscribed` matching `a listener registry`; the row runs now and the
+    # mechanism is retired, so the assertion is the other way round. The claim it was making
+    # — that the label answers a click with something other than its own class — is the one
+    # above (`not_built == []`), and what is added here is that this submenu's last
+    # `NeedsMechanism` left too: `ij.plugin.Orthogonal_Views` is 1,033 lines whose product is
+    # windows rather than pixels, and `run:110` registered the object with eight registries
+    # six of which were `java.awt`'s.
+    assert executer.COMMANDS["Orthogonal Views"][0] is orthogonal_views.Orthogonal_Views
+    assert executer.is_built(executer.COMMANDS["Orthogonal Views"][0], "Orthogonal Views")
     # And the row that stopped being the specimen, so the substitution is asserted rather
     # than only narrated: it answers a click too, with a mechanism and not with its class.
     #
@@ -1360,18 +1366,22 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     # distance, and a distance to the first refusing statement is one measurement per
     # ticket rather than a prediction.
     #
-    # **One row of this submenu is left in the queue**, as of
+    # ~~**One row of this submenu is left in the queue**~~, as of
     # [#596](https://github.com/aseeber/PyFiji/issues/596), which ran `Measure Stack...` off
-    # `ij.macro.Interpreter`. Five when #409 wrote the paragraph, two after #587, one now —
-    # and the one that is left is the one asserted three lines above by name, so this list
-    # and that `raises` are now two readings of the same single fact rather than a sample of
-    # a population. The clause to keep when it empties is the sorted comparison itself: a
-    # submenu with no refusing row must answer `[]` here, not go unasserted.
+    # `ij.macro.Interpreter`. Five when #409 wrote the paragraph, two after #587, one after
+    # #596 — and **none** as of [#614](https://github.com/aseeber/PyFiji/issues/614), which
+    # ran `Orthogonal Views`.
+    #
+    # The clause that paragraph said to keep when it emptied is the one left standing: *a
+    # submenu with no refusing row must answer `[]` here, not go unasserted.* So
+    # `Image ▸ Stacks` is the second submenu in this tree with nothing in either bucket —
+    # no `NotBuilt` and no `NeedsMechanism` — which is #39's own submenu, the one that
+    # bucket was invented for over 26 of its 27 rows.
     outcome, _detail = executer.COMMANDS["Plot Z-axis Profile"]
     assert outcome.__name__ not in ("NotBuilt", "NeedsMechanism")
     queued = sorted(label for label in menus.props_commands("Stacks")
                     if executer.COMMANDS[label][0] is executer.NeedsMechanism)
-    assert queued == ["Orthogonal Views"], queued
+    assert queued == [], queued
 
 
 def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():

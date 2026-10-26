@@ -1090,7 +1090,14 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # `ij.plugin.ScreenGrabber`'s three rows changed. So the pair below has now caught
     # a landing of each kind — two that moved the total alone and one that moved both —
     # which is what it was kept for.
-    assert len(cs.MECHANISM_NAMES) == 18
+    # **18 -> 17 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, a fourth
+    # consecutive bystander move and a second that moves the vocabulary: `Orthogonal Views`
+    # left on `a listener registry` and nothing about `ij.plugin.ScreenGrabber`'s three
+    # rows changed. The two vocabulary moves are worth reading together here, because this
+    # file's own entry is `java.awt.Robot`: #606's departing name was the *nearest* thing
+    # in the vocabulary to an ij1 class and #614's is neither near nor far — a contract in
+    # `java.awt`, which is the same directory `Robot` was in and a different kind of thing.
+    assert len(cs.MECHANISM_NAMES) == 17
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1108,7 +1115,12 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # (`keyPressed` is `:1086-1088`, body a commented-out line).
     # 28 -> 27 with [#606](https://github.com/aseeber/PyFiji/issues/606), the third
     # consecutive bystander move and the one that moved both halves: `Gif...` ran.
-    assert len(cs.live_refusals()) == 27
+    # 27 -> 26 with [#614](https://github.com/aseeber/PyFiji/issues/614), a fourth
+    # consecutive bystander move and the second to move both halves: `Orthogonal Views`
+    # ran. Two landings running have now moved both numbers, which is what this pair is
+    # for — the two earlier bystanders moved the total alone, so the file has seen the
+    # coincidence it was written against and the real thing twice each.
+    assert len(cs.live_refusals()) == 26
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

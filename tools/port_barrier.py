@@ -3538,9 +3538,48 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: with named arms refused in place. Not one of the seven is reachable from a click of the
 #: row, which is why the census's `refuses` column and the row's own cell disagree so
 #: loudly on this landing.
-MODULES = 301               # .py files under src/pyfiji that parse
+#: **876/1219/1 over 2039 -> 2096 methods with
+#: [#614](https://github.com/aseeber/PyFiji/issues/614)**: thirty-nine arrived, none left,
+#: and **nine flipped `built` -> `refuses`** — the second-largest flip this census has
+#: recorded after #604's twenty-five, and *two different causes in one landing*, which it has
+#: not had before.
+#:
+#: **Seven of the nine flipped through a registry, and that is new.** `ImagePlus
+#: .notifyListeners` is a bus #538 built with eleven firing sites and no subscriber that
+#: could refuse; `Orthogonal_Views.addListeners:175` is the first subscriber whose callbacks
+#: reach one, because `imageUpdated:858` calls `update()` and `exec:750` calls `getStack`,
+#: whose hyperstack arm refuses. So every method in the port that *fires* the bus became a
+#: method from which a refusal is reachable — `ImagePlus.flush`, `set_title`,
+#: `update_and_draw`, `notify_listeners` itself, `FileSaver._update_imp`,
+#: `update_image_plus` — none of which has anything to do with this row.
+#:
+#: That is #604's *a name is a global resource in the resolver* with the resource changed:
+#: here it is a **publish-subscribe edge**, and the blast radius is every publisher rather
+#: than every homonym. The two are worth telling apart because only one of them is fixable
+#: by `--strict`: a by-name collision is an artefact of this walk and a listener registry is
+#: a real edge in the running program. These seven are honest.
+#:
+#: **The other two are the homonym after all**, and they are the fifth reading of #604's
+#: rule: `PlugInDialog.changeEvent` and `PlugInFrame.changeEvent` were `built` until
+#: `ui/image_window.ImageWindow.changeEvent` arrived, and `Graph._by_name` answers every
+#: `def changeEvent` in the package. Qt's handler names are as generic as `IJ.showStatus`'s
+#: and for the same reason — they are an interface everybody implements — so expect this
+#: every time a widget grows one.
+#:
+#: The thirty-nine that arrived split **16 `built` to 23 `refuses`**, and the split is the
+#: inverse of #606's leaf reading for the inverse cause: twenty-six of the thirty-nine are
+#: `Orthogonal_Views`' listener callbacks, and thirteen of those are empty in ij1 and land
+#: `built` on having no body at all.
+#:
+#: `MODULES` 301 -> **303** (`ij1/awt_listener.py`, `ui/awt_events.py` — a transcription of
+#: two JDK classes and its Qt seam). `REFUSING_DEFS` **flat at 335** over a landing that
+#: deleted one raiser and added one, and `WHOLE_BODY_REFUSALS` 82 -> **81** because the one
+#: deleted was a whole-body `_refuse` and the one added (`get_stack`) refuses on a branch.
+#: A row that starts running takes a whole-body refusal off this count and leaves the total
+#: alone, which is the shape #603 recorded from the other direction.
+MODULES = 303               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 335         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

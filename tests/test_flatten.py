@@ -682,7 +682,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # lines and took one label, where #607 one landing earlier paid one statement and
     # also took one. Four landings, four relations, and the paragraph above was already
     # right that none of them is a rule the next reader can use.
-    assert len(live) == 27, (
+    # **27 -> 26 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, a fifth:
+    # `Orthogonal Views` took one label for a bill that is **not ij1's at all**. The six
+    # registries `addListeners:169-174` subscribes to are `java.awt.Component`'s and
+    # `java.awt.Window`'s, so the bill was `AWTEventMulticaster.add`'s two lines and the
+    # contract they imply, and the entry's own site set could only ever name the ij1
+    # constructors that happen to call them first. A reader pricing the next label off this
+    # one has, again, no rule to use — and what this landing adds to the four above is that
+    # the *unit of the bill* is not always an ij1 class.
+    assert len(live) == 26, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -721,7 +729,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # exact opposite of the entry above -- the *nearest* thing in the vocabulary to an
     # ij1 class, a class whose whole body was in `build/ij1src` and needed reading
     # rather than measuring. The two together bound what this vocabulary can hold.)
-    assert len(cs.MECHANISM_NAMES) == 18, (
+    # **18 -> 17 with [#614](https://github.com/aseeber/PyFiji/issues/614)** (one retired,
+    # none declared, its one label freed: `a listener registry` -- and it is **outside** the
+    # bound the pair above drew. `java.awt.Robot` was the furthest thing here from an ij1
+    # class and `ij.plugin.GifWriter` the nearest; this one is neither, because its subject
+    # is `java.awt.Component`'s six `add*Listener` methods, which have no body anybody has
+    # to read and no behaviour anybody has to measure -- a *contract*, paid by reading
+    # `AWTEventMulticaster.add`'s two lines and writing down the five properties they imply.
+    # So the vocabulary has now lost an entry to reading ij1, to measuring a toolkit, and to
+    # reading a specification, and the three do not sit on one axis.)
+    assert len(cs.MECHANISM_NAMES) == 17, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "

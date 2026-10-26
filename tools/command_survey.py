@@ -1896,35 +1896,39 @@ MECHANISM_NAMES = (
     # `java.awt.print.PrinterJob` there would have no node in the class graph, which #290
     # measured as a reading that goes red rather than quiet.
     ("java.awt.print.PrinterJob", r"java\.awt\.print\.PrinterJob"),
-    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s **one**, raised for
-    # `Monitor Events...` and **kept by a different row**, which is the entry's whole
-    # interest now.
+    # ~~`a listener registry`~~ IS RETIRED BY
+    # [#614](https://github.com/aseeber/PyFiji/issues/614), **by being built**, and it is the
+    # entry that spent longest being right about the wrong directory.
+    # [#321](https://github.com/aseeber/PyFiji/issues/321) raised it for
+    # `Monitor Events...` and pointed it at ij1's own four registries;
+    # [#538](https://github.com/aseeber/PyFiji/issues/538) built all four with eleven of
+    # ij1's thirty-eight firing sites, that row ran, and the name survived on
+    # `Orthogonal Views` alone — which meant the **six AWT** registries
+    # `Orthogonal_Views.addListeners:169-174` subscribes to, a disjoint set from the four
+    # that had just been paid. That made it the one specimen this table has had of **a name
+    # outliving every one of its sites**, and `mechanism_reach.SITES` moved by four nodes out
+    # and two in while this tuple did not move at all.
     #
-    # #321's argument was that the gap is the **registry** and not the four emitters: the
-    # four lists are three lines each, and building them without their publishers would give
-    # that row a click that registers four objects and hears nothing for ever -- #141's
-    # eleven-row defect, and worse than a refusal by ADR 0018 §2's own reading. It was not
-    # named for a class either, because `ij.IJEventListener`, `ij.CommandListener`,
-    # `ij.ImageListener` and `ij.gui.RoiListener` are **four** interfaces and that row waited
-    # on all four at once.
+    # The second set was never ij1's either, and that is the finding worth keeping.
+    # `addMouseListener` and its five siblings have **no ij1 source**: they are
+    # `java.awt.Component`'s and `java.awt.Window`'s, and `ImageCanvas.<init>:105-107` and
+    # `ImageWindow.<init>:95-101` — the two nodes `SITES` carried — are only the first
+    # callers. So a walk of ij1's classes could never have found the thing that was missing,
+    # and what paid it is `ij1/awt_listener.py`: `AWTEventMulticaster.add`'s two lines read
+    # carefully, six `add` methods, six `remove`s and one call chain. **The category this
+    # table was missing is a mechanism whose body is the JDK's**, which
+    # [#611](https://github.com/aseeber/PyFiji/issues/611) named from the other side
+    # (*"a mechanism whose body is ij1's source costs a reading and one whose body is the
+    # JDK's costs a measurement"*) — and this one cost neither a measurement nor a launch,
+    # because a listener list is a specification and not a rasteriser.
     #
-    # [#538](https://github.com/aseeber/PyFiji/issues/538) paid it on #321's own terms: four
-    # registries **and** eleven of ij1's thirty-eight firing sites, so the click hears
-    # something on each bus. `Monitor Events...` runs and the entry stays, because
-    # `Orthogonal Views` names it and means six registries the first row never touched --
-    # `Orthogonal_Views.addListeners:168-177` subscribes to eight, of which #538 supplied the
-    # two that are ij1's and six are `java.awt.Component`'s and `java.awt.Window`'s.
-    #
-    # **So this entry is the one specimen in this table of a name that outlived every one of
-    # its sites**, and `mechanism_reach.SITES` moved by four out and two in while this tuple
-    # did not move at all. That tool's `--check` fails a name declared here with no site
-    # there, in as many words -- *"so this reading is silently blind to it"* -- which is what
-    # forces the two files to be edited together; what it does **not** check is whether the
-    # sites are still things PyFiji lacks, and #538 is the ticket that found out it has to be
-    # asked by hand. The two nodes now are `ij.gui.ImageCanvas.<init>` and
-    # `ij.gui.ImageWindow.<init>`, the ij1 statements that install the six AWT registries,
-    # for `Show LUT`'s reason: no `addMouseListener` is an ij1 method and none can be a node.
-    ("a listener registry", r"listener registr"),
+    # **And the second mechanism its refusal gestured at had been paid 66 tickets earlier.**
+    # That sentence ended *"the crosshair wants a selection class this port has no line of"*,
+    # meaning `ij.gui.ShapeRoi`, which #548 built for `Grid...`. The clause was kept out of
+    # the *lead* on purpose — `mechanism_named` matches the lead, so burying a second name
+    # there would have misfiled the row — and the cost of that correct decision is that the
+    # clause was checked by nothing and stayed false for 66 tickets. The rule: a refusal's
+    # lead is graded on every run of this tool and every clause after it is prose.
     # [#335](https://github.com/aseeber/PyFiji/issues/335)'s **one**, over one of
     # `Image > Color`'s six rows -- and the reason it is only one is the ticket's finding:
     # two of those six end in a window that is not an image, which
@@ -5327,7 +5331,7 @@ def snapshot():
     s["img.fi"] = fi_string(imp.original_file_info())
     s["img.mag"] = "none" if imp.win is None else js_number(imp.win.mag)
     s["img.win"] = ("none" if imp.win is None
-                    else ",".join(str(v) for v in imp.win.bounds))
+                    else ",".join(str(v) for v in imp.win.bounds()))
     return s
 
 
@@ -5380,7 +5384,16 @@ MAIN_WINDOW_BOUNDS = (1552, 0, 625, 116)
 MAX_WINDOW = (0, 0, 2560, 1392)
 
 
-class _Window:
+# Imported at module level, which is safe where almost nothing in this tool's `pyfiji`
+# imports is: `ij1/awt_listener.py` imports `dataclasses` and nothing else, so it cannot
+# touch `prefs` and cannot disturb `precondition`'s `reset()`/`load()` ordering. A base
+# class has to be resolved when the `class` statement runs, so the lazy `on_path()` every
+# other importer here uses is not available.
+on_path()
+from pyfiji.ij1.awt_listener import ListenerRegistries as _ListenerRegistries  # noqa: E402
+
+
+class _Window(_ListenerRegistries):
     """What `image_plus.show_listener` hands back here: a frame rectangle, no widget.
 
     `ImagePlus.win` is held opaquely, and what #43's reference reads off a window is
@@ -5388,11 +5401,20 @@ class _Window:
 
     ~~`ij1/` never calls into it~~ — **it does, and it did before
     [#353](https://github.com/aseeber/PyFiji/issues/353) too.** `zoom.py:279` and `:294`
-    read `imp.win.bounds()`, which this class cannot answer at all: its `bounds` is an
-    attribute where the protocol's is a method. That is not a gap, it is why `Image ▸ Zoom`'s
-    eight rows are driven against `image_window.ImageWindow` in `tests/test_zoom.py` rather
-    than through this harness — the sentence was describing what *this* stand-in had been
-    asked for and stating it as a property of the tree.
+    read `imp.win.bounds()`, which ~~this class cannot answer at all: its `bounds` is an
+    attribute where the protocol's is a method~~ — **it answers it now**
+    ([#614](https://github.com/aseeber/PyFiji/issues/614)). The attribute moved to `_bounds`
+    and `bounds()` is the protocol's method, because `Orthogonal_Views.arrangeWindows:318-339`
+    reads the XY window's origin and size and moves two others by it, which is the first
+    caller to need the window's *rectangle* rather than its canvas. `Image ▸ Zoom`'s eight
+    rows are still driven against `image_window.ImageWindow` in `tests/test_zoom.py`, for a
+    reason that was never this one: they resize a window, and this stand-in has no screen.
+
+    **Six registries arrived with the rectangle** (#614), through
+    `awt_listener.ListenerRegistries`, because `addListeners:172-174` registers on
+    `imp.getWindow()` and that is this object on every row this harness drives. It is the
+    same move `get_canvas` (#527) and `close` (#501) each made once: a stand-in for a window
+    has to answer the protocol, and the protocol grew.
 
     What #353 adds is the first call it has to **answer**: `ImagePlus.set_stack` calls
     `win.update_image(self)` when the new slices are a different size
@@ -5413,7 +5435,9 @@ class _Window:
         #: `ImageWindow.imp`, ImageWindow.java:24 — held since #501, because `close()` is
         #: the first call on this protocol that has to reach back to the image.
         self.imp = imp
-        self.bounds = bounds
+        #: `bounds()` is the protocol's method and this is where it keeps its answer;
+        #: `set_location` is the one writer besides `update_image`.
+        self._bounds = bounds
         self.mag = mag
         #: `ImageWindow.closed`, ImageWindow.java:29.
         self.closed = False
@@ -5443,12 +5467,53 @@ class _Window:
         from pyfiji.ij1 import image_canvas
 
         fresh = self._place(imp)
-        self.bounds = tuple(self.bounds[:2]) + tuple(fresh.bounds[2:])
+        self._bounds = tuple(self._bounds[:2]) + tuple(fresh.bounds()[2:])
         self.mag = fresh.mag
         # `:488`'s `ic.updateImage(imp)`, which re-reads the image's size. A fresh canvas is
         # that plus `setSourceRect`'s reset, and the two agree here for `get_canvas`' reason.
         self.canvas = image_canvas.ImageCanvas(imp, self)
         self.canvas.magnification = fresh.mag
+
+    def bounds(self):
+        """The frame rectangle, `(x, y, w, h)` — the **fourth** call this stand-in has to
+        answer, and [#614](https://github.com/aseeber/PyFiji/issues/614)'s.
+
+        `Orthogonal_Views.arrangeWindows:318-339` reads `xyWin.getLocation()`,
+        `getWidth()` and `getHeight()` off the XY window and places the two derived ones
+        relative to all three, so it is the first caller through this harness that wants
+        the window's own rectangle. The two readers that were already there —
+        `image_canvas.can_enlarge:670` and `:924` — reach it from `Image ▸ Zoom`, which is
+        driven against the real `image_window.ImageWindow` instead.
+
+        A method rather than the attribute it was until #614, because that is what
+        `ij1/image_window.ImageWindow` and `ui/image_window.ImageWindow` both answer and
+        because an attribute could not have been one of three implementations of one
+        protocol while the other two were methods. `snapshot`'s `img.win` and
+        `tests/test_open_samples_rows.py`'s three reads moved with it.
+        """
+        return self._bounds
+
+    def set_location(self, x, y):
+        """`java.awt.Component.setLocation` — move, keep the size, #614's second arrival.
+
+        `arrangeWindows:331`/`:339` is the only caller through this harness, and the two
+        calls are what `command-effects.tsv:186`'s `img.win=1734,137,153,124` records: the
+        YZ window goes to the XY window's right edge at the XY window's own `y`. The size
+        is `place_window`'s and is not touched, which is `java.awt`'s own contract and
+        matches `image_window.ImageWindow.set_location`.
+        """
+        self._bounds = (x, y) + tuple(self._bounds[2:])
+
+    def to_front(self):
+        """`java.awt.Window.toFront` — nothing to raise, and that is the whole method.
+
+        This harness has no z-order: `WindowManager`'s image list is the only ordering
+        anything here can read, and `toFront` does not touch it (`ImageWindow.java` leaves
+        `setCurrentWindow` to the activation event AWT sends back). `arrangeWindows:341` and
+        `run:74` are the two callers, and both are raising a window that is already the
+        front image in this harness's sense. `ij1/image_window.ImageWindow.to_front` is the
+        implementation with the same shape and the same note.
+        """
 
     def get_canvas(self):
         """`ImageWindow.getCanvas`, ImageWindow.java:506-508 — the **third** call this
@@ -5488,9 +5553,10 @@ class _Window:
         `WindowManager`, `frontWindow` is nulled (`:403`, through `removeWindow`), and the
         image is flushed. What this class does not have is a `dispose` — the same absence
         `ij1/image_window.ImageWindow.close` names, for the same reason — and it does not
-        evaluate `save_location_reached`, because `bounds` here is an *attribute* rather than
-        the protocol's method (see the class docstring) and the predicate it feeds is false
-        for every macro-driven row anyway.
+        evaluate `save_location_reached`, ~~because `bounds` here is an *attribute* rather
+        than the protocol's method~~ — it is a method as of
+        [#614](https://github.com/aseeber/PyFiji/issues/614), so the remaining half of that
+        reason is the whole of it: the predicate is false for every macro-driven row.
 
         **`closed` is a field and not a no-op.** `snapshot` reads `imp.win` for `img.mag` and
         `img.win`, and `flush` nulls that field, so a cell taken after a close reads `none`
