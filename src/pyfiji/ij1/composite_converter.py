@@ -101,6 +101,7 @@ from pyfiji.ij1 import color_processor, composite_image, generic_dialog, image_s
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `:59` — the dialog's title, and it is the row's label without the verb. The `Choice`'s
 #: own label is `:60`'s `"Display Mode:"`.
@@ -296,15 +297,22 @@ class CompositeConverter:
             imp.changes = False                                     # :35
             if z * t == 1:                                          # :36
                 imp.hide()                                          # :37
-                # `:38`, `WindowManager.setCurrentWindow(imp2.getWindow())`, and it is a
-                # **no-op on every path that can reach it**. ij1's own method returns at
-                # its first statement for a null window (`WindowManager.java:31-33`), and
-                # `imp2` has one only if `imp` had one — which is the condition the raise at
-                # `:33` above already took. So the reachable argument is always null,
-                # and PyFiji has no `WindowManager.set_current_window` to call with it:
+                # `:38`, and it is a **no-op on every path that can reach it**. ij1's own
+                # method returns at its first statement for a null window
+                # (`WindowManager.java:31-33`), and `imp2` has one only if `imp` had one —
+                # which is the condition the raise at `:33` above already took. So the
+                # reachable argument is always null and the call does nothing; `imp2.show()`
+                # at `:34` has already made the image current, which is what the reference's
+                # `cur.same=false` records.
+                #
+                # ~~*"and PyFiji has no `WindowManager.set_current_window` to call with it:
                 # `set_current_image` is the nearest, and it would move the front image
-                # where ij1 returns without doing so. `imp2.show()` at `:34` has already
-                # made it current, which is what the reference's `cur.same=false` records.
+                # where ij1 returns without doing so"*~~ — built by
+                # [#613](https://github.com/aseeber/PyFiji/issues/613), so the line ij1
+                # writes is now the line here, and the guard that makes it inert is ij1's
+                # own rather than this comment's. The analysis above was right and the
+                # workaround it declined is no longer the only option.
+                WindowManager.set_current_window(imp2.get_window())  # :38
             else:
                 if arg is not None and arg == "color":              # :40
                     composite_image.set_mode(imp2, composite_image.COLOR)   # :41

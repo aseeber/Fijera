@@ -1509,7 +1509,16 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `AWTEventMulticaster.add`'s two lines and the five properties they imply, and what
     # this count cannot see this time is a *specification*. One statement, 1,900 lines, and
     # a contract, three landings apart, one label each.
-    assert len(live) == 26
+    #
+    # **26 -> 25 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, one label, and
+    # a fourth point that is not on the axis at all. The three above differ by *what kind of
+    # thing* the bill was — a statement, an encoder, a specification. `Put Behind [tab]`'s
+    # bill was four methods and two call sites, and what distinguishes it is that the
+    # entry's sentence was **accurate in every clause** and still mis-sized the row by an
+    # order of magnitude: its last clause stated a fact about storage and was read as an
+    # estimate of work. So the gap this count has no column for is not only *how big* the
+    # bill is — it is that a correct sentence carries no information about the size at all.
+    assert len(live) == 25
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1744,7 +1753,18 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # what a sentence or a name can carry; this one is about a vocabulary of **ij1
     # mechanisms** being asked to hold something outside ij1, which it did by naming the
     # nearest ij1 thing and reporting that thing's reach.
-    assert len(declared) == 17
+    # **17 -> 16 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, a NINTH
+    # reading, and the first about a name that was **right**. Every reading above is a way
+    # a name or a sentence could be wrong — too general, too specific, outside ij1,
+    # misattributed. `IJ.selectWindow` was an ij1 method, it was what the row reached, the
+    # sentence under it named the next call down and what that call does, and all of it
+    # checked out. What was wrong was the entry's **site set**: it seeded both overloads, so
+    # its `sealed` column counted every class that selects a window by title while the one
+    # row behind it reached the method by id, through `WindowManager.putBehind`, which
+    # nothing else in ij1 calls. #614's entry above had too few nodes to name its subject
+    # and this one had too many, and the two produce the same inflated reading — so the
+    # ninth reading is that a *name* being correct says nothing about the *seed* under it.
+    assert len(declared) == 16
 
 
 # ===========================================================================
@@ -2228,7 +2248,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `ImageConverter.convert_rgb_to_indexed_color`, both the last statement of a method
     # that now runs) and five arrive, every one of the five a complete transcription
     # with a named arm refused in place.
-    assert port_barrier.REFUSING_DEFS == 335
+    # **335 -> 334 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, with
+    # `WHOLE_BODY_REFUSALS` **flat at 81**: one raiser left and none arrived, and the one
+    # that left (`Ij.select_window`'s timeout arm) was a **branch** refusal rather than a
+    # door. So the pair moves by one and zero — the exact inverse of
+    # [#614](https://github.com/aseeber/PyFiji/issues/614), where a whole-body door left and
+    # a branch refusal arrived, holding the total still and moving the doors. The two
+    # landings read together are the cleanest statement of what separates these counts: the
+    # total is `raise` **sites** and the doors are **methods whose whole body is one**.
+    assert port_barrier.REFUSING_DEFS == 334
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2759,7 +2787,16 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # `simple_commands.NOT_TRANSCRIBED["interactive"]` was deleted. The row is exposed
     # anyway, on the four sentences that module still carries, which is this pin saying
     # plainly that it measures the module and not the row.
-    assert silent_arms.ROW_EXPOSURE == 211
+    # **211 -> 212 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, a
+    # thirteenth consecutive landing whose arriving row is the row the landing made run:
+    # `Window > Put Behind [tab]`, answered by `ij1/commands.py`. And it is the first time
+    # a module in this count has reached **all** of its rows — `--rows` prints
+    # `commands 10` — which is a property of `ij.plugin.Commands` rather than of the
+    # landing: eleven arguments, ten menu rows, and the two that still refuse are the two
+    # whose absences the module names. So the file keeps naming absences while having no
+    # row left outside the blind spot, and a module whose last gap lands cannot shrink this
+    # number, only stop growing it.
+    assert silent_arms.ROW_EXPOSURE == 212
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

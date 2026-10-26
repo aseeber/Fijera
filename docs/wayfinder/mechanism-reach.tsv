@@ -5,12 +5,6 @@ AVI_Reader's RIFF demuxer	method	422	0	422
 AVI_Reader's RIFF demuxer	guarded	421	1	422
 AVI_Reader's RIFF demuxer	partial	397	25	422
 AVI_Reader's RIFF demuxer	sealed	374	48	422
-IJ.selectWindow	name	405	17	422
-IJ.selectWindow	class	422	0	422
-IJ.selectWindow	method	422	0	422
-IJ.selectWindow	guarded	421	1	422
-IJ.selectWindow	partial	397	25	422
-IJ.selectWindow	sealed	374	48	422
 IJ.setAutoThreshold	name	405	17	422
 IJ.setAutoThreshold	class	422	0	422
 IJ.setAutoThreshold	method	422	0	422

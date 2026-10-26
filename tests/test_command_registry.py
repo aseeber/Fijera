@@ -2305,7 +2305,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # than its own mechanism. `command_survey.mechanism_named` grades a refusal's **lead**
     # on every run of that tool and grades nothing after it — so a queue entry's name is
     # continuously checked and its explanation is not.
-    assert sum(counts) == len(live) == 26, (
+    #
+    # **26 -> 25 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, one label:
+    # `Window > Put Behind [tab]`, and `IJ.selectWindow` with it — the vocabulary 17 -> 16,
+    # a **third** consecutive one-and-one, and the longest run of those this count has had.
+    #
+    # The **twelfth** shape, and it is the one the eleven above leave no room for: the
+    # refusal's sentence was **true in every clause**, lead and tail alike, and the row left
+    # anyway. #607's was false about which method the absence is; #614's had a tail that had
+    # expired; this one had nothing wrong with it at all. What was wrong was the *reading* of
+    # its last clause — *"ij1/window_manager holds that list's image half and no windows"*
+    # states a fact about storage and was read as an estimate of work, where the missing
+    # piece was a derivation over `ImagePlus.win` rather than a second list.
+    #
+    # So the eleven shapes before this were all about a sentence being wrong somewhere, and
+    # this one says a queue entry can be wholly accurate and still mis-size its row by an
+    # order of magnitude. Nothing derived anywhere in this tree can see that, because no
+    # instrument has a column for what paying a name costs.
+    assert sum(counts) == len(live) == 25, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2890,7 +2907,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # ~~`TextWindow.java`~~ — left with #528; see the paragraph beside
                        # `Editor.java` above, where both of this commit's departures are read
                        # together.
-                       "WindowManager.java",
+                       # ~~`WindowManager.java`~~ **left with
+                       # [#613](https://github.com/aseeber/PyFiji/issues/613)**, and it is
+                       # the exact undoing of #388's arrival three hundred lines up, which
+                       # is the only entry in this set to have had both ends recorded.
+                       # #388 brought it in by **correcting** a sentence — `Put Behind
+                       # [tab]` had named `IJ.selectWindow`, #388 built that, and the
+                       # sentence moved one call down to `setCurrentWindow` at `:31-55`
+                       # and cited the file for the first time. #613 built *that*, the row
+                       # runs, and the sentence is deleted rather than moved again, so the
+                       # file goes with it.
+                       #
+                       # **The pair is this set's cleanest statement of what #388 called
+                       # the stale-sentence shape**, and of its limit: a mechanism sentence
+                       # names the first thing missing, so building that thing moves the
+                       # sentence and its file rather than retiring the row — *until the
+                       # move runs out*, which it does when the next thing down is the last
+                       # thing. Two landings, one file in and one file out, and nothing
+                       # between them could have said which of the two it would be.
                        # ~~`AboutBox.java`~~ and ~~`TextRoi.java`~~ were #315's two,
                        # both `About ImageJ...`'s, and both left with #589 when that row
                        # ran -- see the paragraph above the assertion. `Refresh Menus`

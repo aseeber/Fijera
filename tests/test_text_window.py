@@ -1672,7 +1672,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # running program and `--strict` does not restore them. The other two are the homonym
     # after all: `PlugInDialog.changeEvent` and `PlugInFrame.changeEvent`, because
     # `ui/image_window.ImageWindow` grew one. See `port_barrier.MODULES`' docstring.
-    assert census["refuses"] == 1219, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1219 -> 1220 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, and the
+    # one method is `ImagePlus.save_roi` — the statement `WindowManager.setCurrentWindow:45`
+    # makes about the *outgoing* image, which no reference cell can see because what it
+    # writes (`roi.previous_roi`) still has no reader. It reads `refuses` with 315 refusals
+    # behind it, the same number `Commands.run` carries, because both reach `image_roi`'s
+    # arms through `get_processor` and neither reaches them from a row. So the one method a
+    # landing that made a menu row run added to this column is the one statement of that row
+    # nothing can observe, and the four methods that *carry* the row are not in the census at
+    # all: `WindowManagerState` is not a class `claim_audit.transcribed_classes` credits,
+    # because ij1's `WindowManager` is a class of statics and this port holds an instance
+    # behind a module-level name. See `port_barrier.MODULES`' docstring.
+    assert census["refuses"] == 1220, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2093,7 +2104,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `built` for calling only arithmetic, here for calling nothing. The nine that left are
     # in `test_the_class_adds_built_methods_and_moves_no_other_verdict`'s sibling
     # assertion on `refuses`.
-    assert census["built"] == 876, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **876 -> 877 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, one method
+    # and no departures: `ImageWindow.get_image_plus`, ij1's one-line accessor over a field
+    # this class has held since #501, added to all three implementations of #295's window
+    # protocol because `WindowManager.setCurrentWindow` asks it three times. It lands here
+    # for a seventh cause, and the seventh is the smallest: a method that is `built` because
+    # it is a `return`. #606's were `built` for calling only arithmetic and #614's for
+    # calling nothing at all; this one does not even have a body to call from.
+    assert census["built"] == 877, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2406,7 +2424,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the path to every window. Its `sealed` reading of 380 of 422 was measuring how many
     # rows touch a window, which is why the entry with the widest reach in this file is the
     # one whose reach meant least.
-    assert len(by) == 17, ("44 at #378, 48 at #493 (one retired, five declared), "
+    #
+    # **16 at [#613](https://github.com/aseeber/PyFiji/issues/613)** (one retired by
+    # landing, its ONE label running), and it is the entry directly above read from the
+    # other end. `a listener registry`'s seed was too **few** nodes to name the subject;
+    # `IJ.selectWindow`'s was too **many** — the entry deliberately seeded *both overloads*,
+    # on the stated grounds that seeding only the `int` form would under-report, so the
+    # column counted every class that selects a window **by title** while the one row behind
+    # the name reached it by **id**, through `WindowManager.putBehind`, which nothing else
+    # in ij1 calls. Two seeds, two opposite errors, the same inflated `sealed` — which is
+    # the sharpest thing this list can say about the column it ranks on, and neither error
+    # was visible to `--check`, because a site set is authored.
+    assert len(by) == 16, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "

@@ -1860,7 +1860,24 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # was built and the sentence went with it, #493's and #494's the same way, and this one
         # goes because the method itself was transcribed. The sentence that named it is gone
         # because there is nothing left for it to name.
-        "IJ." + "selectWindow",
+        # ~~`"IJ." + "selectWindow"`~~ **left with
+        # [#613](https://github.com/aseeber/PyFiji/issues/613)**, and it is the only entry in
+        # this set whose **arrival and departure were both about the same method being
+        # built**. The docstring records the arrival: it came in *on the commit that built
+        # it* (#388), because building `IJ.selectWindow` is what let `Put Behind [tab]`'s
+        # sentence move one call down to `WindowManager.setCurrentWindow` -- and a sentence
+        # that re-aims past a method has to name the method it is re-aiming past. #613 built
+        # that next call, the row runs, `commands.NOT_TRANSCRIBED["tab"]` is deleted, and the
+        # name goes with it.
+        #
+        # **So the whole life of this entry was one sentence pointing one call further down
+        # than the port had reached, twice.** It is the fourth departure cause stated
+        # precisely: not *the subject was built* (it was built on arrival), not *the sentence
+        # stopped being written* alone, but *the sentence ran out of places to move*. A
+        # residue entry whose name is already transcribed is an entry waiting for the thing
+        # below it, and this set cannot tell one of those from an ordinary debt -- which is
+        # the reading #388's arrival paragraph in the docstring was reaching for and could
+        # not finish, because the other end had not happened yet.
         # **#501's three, all from ONE sentence, and the sentence is a re-filing.**
         # `hyper_stack_converter.WINDOW_REPLACEMENT_ABSENT` moved from
         # `ij.gui.ImageWindow.close` -- built -- to `ij.gui.ImageWindow`'s replacing

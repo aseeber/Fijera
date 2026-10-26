@@ -59,22 +59,23 @@ CLOSE_ALL_BODY = JAVA.split("public static boolean closeAll() {")[1].split("\n\t
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
-#: The seven rows this ticket discharged, `label -> argument`. Not a hand-written subset:
-#: `test_the_seven_gap_labels_are_the_command_tables_own` derives the same pairing out of
+#: The rows of #305's seven that still refuse, `label -> argument`. Not a hand-written
+#: subset: `test_the_gap_labels_are_the_command_tables_own` derives the same pairing out of
 #: `menus.get_commands()` and fails if this and the table come apart.
 GAPS = {
     "Quit": "quit",
-    "Put Behind [tab]": "tab",
     "Startup Macros...": "startup",
 }
 
-#: The three of #305's seven that have since landed — `label -> argument`, derived against
+#: The five of #305's seven that have since landed — `label -> argument`, derived against
 #: the command table beside `GAPS` in §2 so that the partition of this class's rows is
 #: asserted rather than split by hand. `Close` and `Close All` are
-#: [#501](https://github.com/aseeber/PyFiji/issues/501)'s and `Revert` is
-#: [#510](https://github.com/aseeber/PyFiji/issues/510)'s.
+#: [#501](https://github.com/aseeber/PyFiji/issues/501)'s, `Revert` is
+#: [#510](https://github.com/aseeber/PyFiji/issues/510)'s, `Save` is
+#: [#517](https://github.com/aseeber/PyFiji/issues/517)'s and `Put Behind [tab]` is
+#: [#613](https://github.com/aseeber/PyFiji/issues/613)'s.
 LANDED = {"Close": "close", "Close All": "close-all", "Revert": "revert",
-          "Save": "save"}
+          "Save": "save", "Put Behind [tab]": "tab"}
 
 
 # ---------------------------------------------------------------------------
@@ -92,7 +93,7 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
     equals = set(re.findall(r'cmd\.equals\("([^"]+)"\)', RUN_BODY))
     assert len(equals) == 11, "ij1's own count of equality arms"
     built = set(commands.MENU_ROWS.values())
-    assert built == {"undo", "open", "new", "close", "close-all", "revert", "save"}
+    assert built == {"undo", "open", "new", "close", "close-all", "revert", "save", "tab"}
     # `ij` is the one argument with no menu row, so it is in neither table and in the chain.
     assert equals == built | set(commands.NOT_TRANSCRIBED) | {"ij"}
     assert "ij" not in commands.NOT_TRANSCRIBED, (
@@ -239,9 +240,15 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         named[label] = matched[0]
     assert named == {
         "Quit": "ImageJ.quit",
-        "Put Behind [tab]": "IJ.selectWindow",
         "Startup Macros...": "a non-image top-level window",
     }
+    # **`IJ.selectWindow` left with [#613](https://github.com/aseeber/PyFiji/issues/613)**,
+    # and it left `MECHANISM_NAMES` altogether rather than moving to another row: it was a
+    # one-label entry and `Put Behind [tab]` was the label. So this assertion and the
+    # vocabulary's own dead-name rule
+    # (`test_command_registry.test_no_declared_mechanism_is_dead_vocabulary`) go red on the
+    # same commit if a landing retires one of the pair and not the other, which is what the
+    # two-direction arrangement above is for.
     # ~~**Two of these five are `ij.IJ` methods now**, and they are the two ends of this
     # class's reach: `IJ.selectWindow` is a window the port cannot raise and `IJ.saveAs` is a
     # dispatcher that re-enters the command table. Worth the line because `mechanism_named`
@@ -264,11 +271,17 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     # #507 re-aimed it off the dialog and onto `IJ.saveAs`, and
     # [#517](https://github.com/aseeber/PyFiji/issues/517) built that — the fifth entry
     # `MECHANISM_NAMES` has retired for being paid and the second of this class's seven to go
-    # that way. Three names for three rows, and the count is asserted outright beside the
+    # that way. ~~*"Three names for three rows"*~~ — **two names for two rows** since
+    # [#613](https://github.com/aseeber/PyFiji/issues/613) built `tab`, which is the third
+    # of this class's seven to be paid in full and the first whose mechanism entry left
+    # `MECHANISM_NAMES` **because this class had its only label**. `ij.io.FileOpener` and
+    # `IJ.saveAs` were retired for being built; `IJ.selectWindow` is retired for being built
+    # *and* was a one-label entry, so the queue's vocabulary falls with it rather than the
+    # name surviving on somebody else's row. The count is asserted outright beside the
     # subtraction because the subtraction was never about which names this class happened to
     # be filed under.
-    assert len(set(named.values())) == 3
-    assert len(set(named.values()) - {"a non-image top-level window"}) == 2
+    assert len(set(named.values())) == 2
+    assert len(set(named.values()) - {"a non-image top-level window"}) == 1
     # And the two that landed are in neither table, which is the other direction of the same
     # partition: a row cannot both run and name a mechanism.
     for label in LANDED:
@@ -277,39 +290,28 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
 
 
 @pytest.mark.parametrize("which", ["a", "b"])
-def test_put_behinds_whole_cell_is_a_call_this_port_already_has(which, tmp_path):
-    """**#518(b), and the row still refuses** — but not for the reason its sentence gives.
+def test_put_behinds_whole_cell_comes_back_from_a_click(which, tmp_path):
+    """**#613, the landing** — and the thing #518(b) measured turned out to be the whole bill.
 
     `Put Behind [tab]`'s committed cell (`command-effects.tsv:414`) is **eighteen keys**, the
     widest in this class: `front=s.tif>second`, `undo=1>0` and sixteen `img.*` terms that all
-    follow from the current image changing. The sentence it refuses with names
-    `WindowManager.setCurrentWindow` and ends *"ij1/window_manager holds that list's image
-    half and no windows"*.
+    follow from the current image changing. This test used to be called
+    `..._is_a_call_this_port_already_has` and it reproduced those eighteen keys *by hand*,
+    with the row's refusal left standing — `WindowManager.set_current_image(behind[0])`, one
+    statement, and the cell came back. What it could not do was reach that statement from a
+    click.
 
-    Measured, **the image half is the whole cell**. `WindowManager.set_current_image` — which
-    `window_manager.py` has carried since #30 as *"setCurrentWindow, reduced to the image
-    half"* — reproduces all eighteen keys on both specimens, `undo=0` included, because
-    `Undo.reset()` at `WindowManager.java:48` is the statement that moves that key. Nothing
-    that is missing is in the cell.
+    It does now, and the diff between the two versions is the whole landing: the hand-written
+    `set_current_image` call is replaced by `executer.run("Put Behind [tab]")` and **nothing
+    else about the assertion changes**. So the measurement #518(b) left behind was exact —
+    the image half really was the whole cell — and what the row waited on was three call
+    sites: `WindowManager.put_behind` (`:500-517`), `IJ.selectWindow`'s timeout arm
+    (`IJ.java:1609-1611`) and `set_current_window` (`:31-55`) under it.
 
-    **So what the row waits on is the walk and not the write**, and this test exists to hand
-    that to whoever takes it:
-
-      * `WindowManager.putBehind` (`:500-517`) has no transcription here at all — the backwards
-        index into `imageList`, and the `do/while` that skips a `HistogramWindow` or a
-        `PlotWindow`. PyFiji has neither class (`ij.gui.HistogramWindow` is a declared
-        mechanism of its own, two rows elsewhere), so the loop body's filter has nothing to
-        test and the walk is an index step.
-      * `IJ.selectWindow`'s timeout arm (`ij.py`) **raises** rather than calling
-        `set_current_image`, and its sentence is the one above. `ij1/ij.py` is where that
-        would change.
-      * `setCurrentWindow`'s own first statement is a guard this port cannot evaluate in full
-        — `win.isClosed()` and `win.getImagePlus()` are `ImageWindow` methods, and
-        `command_survey._Window` carries `closed` and `imp` as *fields*. A build has to
-        settle which of the three window implementations answers them.
-
-    Asserted with the row's refusal still in place, so this cannot be mistaken for a landing:
-    the cell is reproduced by hand and `executer.run` on the label still raises.
+    **`executer.run` and not `Commands().run("tab")`**, because #525's rule is that a row
+    runs when a *click* reaches it, and because the two doors differ here for the first time
+    in this class: every other built argument answers a Python caller with no windows in
+    front of it, and this one's body returns at `:502` unless something has shown two.
     """
     from pyfiji.ij1.window_manager import WindowManager            # noqa: PLC0415
 
@@ -320,15 +322,113 @@ def test_put_behinds_whole_cell_is_a_call_this_port_already_has(which, tmp_path)
     behind = [imp for imp in WindowManager.images
               if imp is not WindowManager.current_image]
     assert len(behind) == 1, "the precondition's second window, `second`"
-    WindowManager.set_current_image(behind[0])
-    assert cs.observable(keys) == cell, "every key of OverlayCommands' widest neighbour"
 
-    # And the row is still a gap, by the sentence this test re-reads rather than retires.
-    assert "Put Behind [tab]" in commands.MENU_GAPS
-    with pytest.raises(NotTranscribed) as caught:
-        executer.run("Put Behind [tab]")
-    assert "WindowManager.setCurrentWindow" in str(caught.value)
-    assert not hasattr(WindowManager, "put_behind"), "the half that really is absent"
+    executer.run("Put Behind [tab]")
+
+    assert cs.observable(keys) == cell, "every key of OverlayCommands' widest neighbour"
+    assert WindowManager.current_image is behind[0], "the walk picked the one behind"
+    # The row is no longer a gap, and both tables say so — the pair `MENU_ROWS`/`MENU_GAPS`
+    # is what `test_the_gap_labels_are_the_command_tables_own` partitions.
+    assert "Put Behind [tab]" not in commands.MENU_GAPS
+    assert commands.MENU_ROWS["Put Behind [tab]"] == "tab"
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_put_behind_saves_the_outgoing_images_selection(which, tmp_path):
+    """`setCurrentWindow:45`'s `imp.saveRoi()`, which the committed cell cannot see.
+
+    The cell records the *incoming* image's attributes and `second` has no selection, so
+    `img.roi=none` either way; what `saveRoi` writes is `roi.previous_roi`, a module-level
+    slot ij1 arms for `Edit ▸ Selection ▸ Restore Selection` and that nothing in this port
+    reads yet. That makes it exactly the kind of statement a transcription drops and no
+    reference notices — so it is asserted against the precondition's own selection instead,
+    which ADR 0014 §"What running it moved" has no column for.
+
+    The specimen carries `roi=32,32,16,16` (`command_survey.precondition`), so the walk
+    leaves that rectangle in the slot — **cloned**, by `Roi.setPreviousRoi:2703`, which is
+    what makes it survive the image it came off.
+    """
+    from pyfiji.ij1 import roi as roi_module                        # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager             # noqa: PLC0415
+
+    cs.precondition(which, tmp_path / which)
+    outgoing = WindowManager.current_image
+    assert outgoing.roi is not None and outgoing.roi.bounds_rect() == (32, 32, 16, 16)
+    roi_module.previous_roi = None
+
+    executer.run("Put Behind [tab]")
+
+    assert roi_module.previous_roi is not None, "WindowManager.java:45"
+    assert roi_module.previous_roi.bounds_rect() == (32, 32, 16, 16)
+    assert roi_module.previous_roi is not outgoing.roi, "setPreviousRoi clones"
+    assert outgoing.roi is not None, "saveRoi saves it, it does not take it"
+
+
+def test_put_behind_returns_with_one_image_rather_than_reselecting_it(tmp_path):
+    """`putBehind:511`'s counter, which is the loop's only exit for a short list.
+
+    `if (++count==imageList.size()) return;` is checked **after** the fetch and **before**
+    the type test, so a one-image list returns on the first iteration: the current window is
+    itself counted, and ij1 declines to re-select the image that is already in front rather
+    than selecting it again. Read the counter as a safety net and the single-image case
+    looks like a no-op for a different reason — it would be `index` wrapping back to itself
+    — which is a reading that stops being right the moment a `HistogramWindow` is in the
+    list.
+
+    Driven through `WindowManager` rather than the label, because the point is the walk and
+    the precondition's job is to leave exactly one image.
+    """
+    from pyfiji.ij1.window_manager import WindowManager             # noqa: PLC0415
+
+    cs.precondition("a", tmp_path / "a")
+    only = WindowManager.current_image
+    for imp in WindowManager.images:
+        if imp is not only:
+            WindowManager.remove_image(imp)
+    assert len(WindowManager.images) == 1
+
+    WindowManager.put_behind()
+
+    assert WindowManager.current_image is only, "nothing moved"
+
+
+def test_put_behind_walks_past_a_histogram_window(tmp_path):
+    """`putBehind:512`'s `while (win instanceof HistogramWindow || win instanceof PlotWindow)`.
+
+    The one place in `WindowManager.java` that asks an image window what kind it is, and the
+    one ij1 statement of this row that is not about ordering. `ij1/` cannot spell an
+    `isinstance` against `ui/` (ADR 0009), so the test is a class attribute —
+    `window_manager.is_histogram_or_plot_window`, `is_frame`'s idiom — and this asserts the
+    skip through that protocol member rather than through a Qt window, which is the same
+    object `imp.get_window()` would answer with.
+
+    Three images, the middle one a histogram: the walk steps past it and lands on the one
+    before, which is the behaviour `Analyze ▸ Histogram` followed by Tab produces in Fiji.
+    A two-image list could not show it — the counter at `:511` would end the walk first —
+    and that is the whole reason this test opens a third window.
+    """
+    import numpy as np                                              # noqa: PLC0415
+
+    from pyfiji.ij1 import window_manager as wm                     # noqa: PLC0415
+    from pyfiji.ij1.image_plus import ImagePlus                     # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager             # noqa: PLC0415
+
+    cs.precondition("a", tmp_path / "a")
+    newest = ImagePlus("third", np.zeros((8, 8), np.uint8))
+    newest.show()
+    oldest, middle = WindowManager.images[0], WindowManager.images[1]
+    assert WindowManager.images == (oldest, middle, newest)
+    assert WindowManager.current_image is newest
+
+    # The middle window answers ij1's type test; nothing else about it changes.
+    plot = middle.get_window()
+    assert not wm.is_histogram_or_plot_window(plot)
+    plot.IS_HISTOGRAM_OR_PLOT_WINDOW = True
+    assert wm.is_histogram_or_plot_window(plot)
+
+    WindowManager.put_behind()
+
+    assert WindowManager.current_image is oldest, "the walk stepped over the histogram"
 
 
 def test_no_row_of_this_class_is_still_unanswered():

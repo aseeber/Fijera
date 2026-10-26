@@ -186,6 +186,16 @@ the *named method* is absent, and the named method was — right up until the co
 corrected the sentence. The same lesson #365 recorded from the other direction, where a
 refusal's sentence was about a caller.
 
+**[#613](https://github.com/aseeber/PyFiji/issues/613) built the one call further down**, so
+this section's prediction is now closed and the two outcomes above are two *built* arms. The
+part of it worth keeping is the loop reading, which turns out to have a second half this
+section did not reach: if the poll's image has **no window**, both of `:1607`'s and
+`:1609`'s tests stay false for ever and **ij1's `while(true)` has no exit at all**. That is a
+live hang in 1.54p, reachable from `IJ.selectWindow(id)` alone, and the unrolled
+transcription answers in one pass — so *"a loop whose condition is loop-invariant has two
+outcomes and both are reachable in one pass"* was understated: it has three, and the third
+is the one ij1 cannot reach the end of. `tests/test_stack_editor.py` asserts both arms.
+
 ---
 
 ## 6. What no cell reaches, and why it was built anyway

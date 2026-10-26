@@ -2258,7 +2258,25 @@ POPULATION_FLOOR = 482
 #: sweep would have shipped both. Note the subtlety that got the second one: `INLINE_MARKER`
 #: is singular, so the **plural** contains it, and the obvious workaround of pluralising is
 #: not one.)
-ROW_EXPOSURE = 211
+#:
+#: **211 -> 212 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, a
+#: **thirteenth** consecutive landing whose arriving row is the row the landing made run:
+#: `Window ▸ Put Behind [tab]` left `commands.MENU_GAPS`, and `ij1/commands.py` is now the
+#: whole of that class's ten rows exposed at once (`--rows` prints `commands 10`).
+#: That is the first time a module in this count has reached **all** of its rows, and it is
+#: a property of `ij.plugin.Commands` rather than of this landing: eleven arguments, ten
+#: menu rows, and the two that still refuse are the two whose absences the module names —
+#: so the file keeps naming absences while having no row left outside the blind spot. A
+#: module whose last gap lands cannot shrink this number, it can only stop growing it.
+#:
+#: **The corpus ROSE 565 -> 566 over 178 files, flat**, and the one site is
+#: `window_manager.py`'s class-docstring note that the four members #613 added needed no
+#: second window list. The entries above have this both ways round by now; what this one
+#: adds is the smallest version of it — a landing that deleted a whole mechanism sentence
+#: (`commands.NOT_TRANSCRIBED["tab"]`, six lines) and still ended one site **up**, because
+#: the sentence it deleted was not one of this tool's sites and the paragraph explaining
+#: the deletion is.
+ROW_EXPOSURE = 212
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

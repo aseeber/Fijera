@@ -420,6 +420,17 @@ class HyperStackConverter:
                 # returns for a null window (`WindowManager.java:31-32`) — so in batch mode,
                 # where `:227` showed nothing, it is a no-op rather than a clear.
                 # `ij1/composite_converter.py:298` is the same reading one class over.
+                #
+                # **`WindowManager.set_current_window` exists since
+                # [#613](https://github.com/aseeber/PyFiji/issues/613) and this site still
+                # calls `set_current_image`** — a declared debt rather than an oversight,
+                # and the two differ in ways this row's cells would see. The real method
+                # does not append to the image list where this one does, and it adds
+                # `saveRoi` on the outgoing image, `Menus.updateMenus` and the activation
+                # list. `composite_converter:38` switched on the same commit because its
+                # argument is provably null on every reachable path, so the real call is
+                # provably inert there; here `imp2` has a window by the guard above, so the
+                # switch is a behaviour change and belongs to whoever re-drives this row.
                 WindowManager.set_current_image(imp2)          # :234
 
     def shuffle(self, imp, order):

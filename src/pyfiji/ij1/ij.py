@@ -1919,9 +1919,23 @@ class Ij:
         of the image it has just edited, which is the current image — so the first arm is
         taken, on the first read, and the whole call is `win.toFront()`. `WindowManager`'s
         `putBehind` (`:516`) passes a **different** image's id, so it falls to the timeout
-        arm; that is `Image ▸ Put Behind [tab]`'s row, and it is why that row still refuses.
+        arm; that is `Window ▸ Put Behind [tab]`'s row, and **both arms are now built**
+        ([#613](https://github.com/aseeber/PyFiji/issues/613)).
 
-        NOT TRANSCRIBED, and each absence is named where ij1 would have reached it:
+        ~~*"`WindowManager.setWindow(win)` (`:1596`). `frontWindow`/`frontFrame` are the two
+        fields `window_manager`'s own docstring names as absent, and nothing here reads
+        them."*~~ — **stale when it was written and stale for the whole time it stood.**
+        `_front_window` arrived with [#406](https://github.com/aseeber/PyFiji/issues/406) and
+        `window_manager.set_window` with it; `get_active_window` has read it since
+        [#501](https://github.com/aseeber/PyFiji/issues/501), and `Commands.close` is that
+        reader. So the citation named a field the port had and a reader the port had, and
+        nothing could tell, because the statement sits inside an arm whose tail refused:
+        **#598's rule — a row that refuses past a defect is a row whose statements above the
+        refusal are unchecked — read one level in, where the unchecked statement is a
+        declared absence rather than a defect.** The refusal below it was the only reason
+        this line was never reached and therefore the only reason nobody noticed it could be.
+
+        NOT TRANSCRIBED, and the one that is left is named where ij1 would have reached it:
 
         * **`Interpreter.isBatchMode()`'s whole arm** (`:1581-1588`). `ij1/macro.py` is
           deliberately only the options protocol — it has `is_batch_mode`, and it has no
@@ -1929,21 +1943,12 @@ class Ij:
           `setTempCurrentImage` to feed. `macro.is_batch_mode()` is therefore *not* asked
           here: asking it and then taking the else anyway would be a test whose answer is
           discarded, which reads as coverage.
-        * **`WindowManager.setWindow(win)`** (`:1596`). `frontWindow`/`frontFrame` are the
-          two fields `window_manager`'s own docstring names as absent, and nothing here
-          reads them.
-        * **`WindowManager.setCurrentWindow(win)`** (`:1610`), the timeout arm — which does
-          `trimProcessor`, `saveRoi` and the window-menu checkmark on the way
-          (`WindowManager.java:31-55`) and is what `putBehind` is waiting for. Raised rather
-          than silently skipped, because a caller that reaches it wanted a *different* image
-          to become current and would otherwise be told nothing happened.
 
         `win.setState(Frame.NORMAL)` is `set_extended_state(NORMAL)` — one of the three
         `java.awt` calls #326 put on the #295 window protocol, which is what makes `:1594`
         and `:1595` transcribable at all.
         """
         from pyfiji.ij1.image_window import NORMAL
-        from pyfiji.ij1.shortfall import NotTranscribed
         from pyfiji.ij1.window_manager import WindowManager
 
         if image_id > 0:                                     # :1576
@@ -1957,20 +1962,22 @@ class Ij:
         if win is not None:                                  # :1593
             win.to_front()                                   # :1594
             win.set_extended_state(NORMAL)                   # :1595
-            # :1596's `WindowManager.setWindow(win)` — see the docstring.
+            WindowManager.set_window(win)                    # :1596
         # :1604-1612, unrolled. `WindowManager.current_image` cannot move under this thread,
         # so the first read decides which arm runs — and the test is spelled **negated** so
         # that this method's own exit is the fall-through, exactly as `:1607-1608`'s `return`
-        # is. Written the other way round the scope would end in an unconditional raise, which
-        # is a different claim about what a reader gets and the one `tools/silent_arms.py`
-        # measures the population of.
+        # is.
         if WindowManager.current_image is not imp:           # :1606-1607, failing
-            raise NotTranscribed(                            # :1609-1611
-                "WindowManager.setCurrentWindow, which IJ.selectWindow falls to after its "
-                "one-second poll gives up (IJ.java:1609-1611) — the trimProcessor, saveRoi "
-                "and Window-menu checkmark of WindowManager.java:31-55. ij1/window_manager "
-                "holds the image list and no windows, so nothing here can make a window "
-                "other than the current one current")
+            # `:1609`'s second conjunct is `win!=null`, and it is load-bearing rather than
+            # defensive: an image in the list with no window reaches here, both arms of
+            # `:1607` and `:1609` stay false for ever, and **ij1's `while(true)` never
+            # ends** — a live hang in 1.54p for any caller that selects an image whose
+            # window has gone, reachable from `IJ.selectWindow(id)` alone. Unrolled, the
+            # same state is one pass and a return. See the docstring for why the loop is
+            # an `if` and `window_manager.put_behind` for the port's windowless image.
+            if win is not None:                              # :1609
+                WindowManager.set_current_window(win)        # :1610
+                return                                       # :1611
         # `:1608`'s `return`, which is what falling off the end of this method is.
 
     def alt_key_down(self):
