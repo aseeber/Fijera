@@ -690,7 +690,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # constructors that happen to call them first. A reader pricing the next label off this
     # one has, again, no rule to use — and what this landing adds to the four above is that
     # the *unit of the bill* is not always an ij1 class.
-    assert len(live) == 26, (
+    # **26 -> 25 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, a sixth, and
+    # it is the one that closes this paragraph's argument rather than adding to it.
+    # `Put Behind [tab]` took one label for a bill of **four methods and two call sites**,
+    # and the entry it left on was accurate in every clause: it named the method, what that
+    # method does on the way, and the two statements between it and the row. So the five
+    # relations above are each a case of a sentence being wrong or incomplete about its
+    # subject, and this one is a case of a sentence being *right* and the label still
+    # costing a tenth of what the next-cheapest of the six did. The count and the work
+    # under it are not merely unrelated — they are unrelated **even when the sentence is
+    # true**, which is the strongest form of this paragraph and the last one it needs.
+    assert len(live) == 25, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -738,7 +748,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # `AWTEventMulticaster.add`'s two lines and writing down the five properties they imply.
     # So the vocabulary has now lost an entry to reading ij1, to measuring a toolkit, and to
     # reading a specification, and the three do not sit on one axis.)
-    assert len(cs.MECHANISM_NAMES) == 17, (
+    #
+    # (**16 after [#613](https://github.com/aseeber/PyFiji/issues/613)**: one retired, none
+    # declared, its one label freed -- `IJ.selectWindow`, and it is a **fourth** axis. The
+    # three above were paid by reading ij1, by measuring a toolkit and by reading a
+    # specification; this one was paid by noticing that a field the port already held
+    # (`ImagePlus.win`) answers the question the entry was about, read in the opposite
+    # direction from the way ij1 stores it. Nothing was read that had not been read and
+    # nothing was measured. Four axes, and the only thing they have in common is that each
+    # was invisible from the entry's own sentence.)
+    assert len(cs.MECHANISM_NAMES) == 16, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "

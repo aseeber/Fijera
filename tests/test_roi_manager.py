@@ -272,7 +272,17 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # grew six methods on this landing. A window row's nineteen are untouched anyway,
     # because what those rows want is a *frame this port can show* and what this entry
     # wanted was a list on a component: nearest miss this ledger has had, and still a miss.
-    assert len(names) == 17
+    #
+    # **16 since [#613](https://github.com/aseeber/PyFiji/issues/613)** retired
+    # `IJ.selectWindow` -- a **seventeenth**, and the one this ledger has been waiting for
+    # without knowing it: the first departure whose entry was **about a window** and still
+    # did not touch a window row's nineteen. The sixteen above each missed for a reason that
+    # was easy to state (an encoder has no window; a JDK subsystem is not a frame); this one
+    # is a method whose whole job is to make a window current, so the miss is a fact about
+    # what the nineteen are waiting for rather than about the subject being far away.
+    # `Put Behind [tab]` wanted the *manager* to point somewhere else and those rows want a
+    # frame this port can show, and the two are independent all the way down.
+    assert len(names) == 16
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

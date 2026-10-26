@@ -174,6 +174,22 @@ What is genuinely absent is the **walk**, not the write:
   A build has to settle which of the three implementations of #295's window protocol answers
   them — which is the only part of this row that is a decision rather than a transcription.
 
+**Answered by [#613](https://github.com/aseeber/PyFiji/issues/613)**, and the three bullets
+were the whole bill: the row runs, the eighteen keys come back from
+`executer.run("Put Behind [tab]")` with the hand-written `set_current_image` call deleted
+and nothing else about the assertion changed, and `IJ.selectWindow` is retired from
+`MECHANISM_NAMES`. One correction to the first bullet and it is the one worth carrying
+forward — *"PyFiji has neither class, so that filter has nothing to test"* is true of
+`PlotWindow` and **false** of `HistogramWindow`, which `ui/histogram_window.py` is. Whether
+it was already false when this section was written was not established and does not matter
+to the repair; what matters is that the clause priced a `do/while` as an index step, and the
+skip is live. `window_manager.is_histogram_or_plot_window` is it, and
+`tests/test_commands.py` drives three windows through it because two cannot show the skip —
+`putBehind:511`'s counter ends the walk first. The third bullet's decision went the way
+the sentence implied it would have to: the protocol grew `get_image_plus` and
+`set_extended_state` in all three implementations rather than one of them being chosen.
+See `put-behind.md`.
+
 ## 4. (d) `TIFF Virtual Stack...` — building the transport would move the name, not the row
 
 Unchanged, and the re-reading is that **`getTiffInfo` is not the last thing in front of this

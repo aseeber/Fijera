@@ -30,13 +30,22 @@ ticket template to ask for, after #300 went red on the count above.
 
 | row | arg | ij1 arm | lines | what stops it |
 | --- | --- | --- | --: | --- |
-| `File ▸ Close` | `close` | `close()` `:79-92` | 14 | `ij.gui.ImageWindow.close` |
-| `File ▸ Close All` | `close-all` | `closeAll()` `:95-131` | 37 | `ij.gui.ImageWindow.close` |
-| `File ▸ Save` | `save` | `save()` `:58-69` | 12 | `ij.io.SaveDialog` |
+| `File ▸ Close` | `close` | `close()` `:79-92` | 14 | ~~`ij.gui.ImageWindow.close`~~ — **runs**, [#501](https://github.com/aseeber/PyFiji/issues/501) |
+| `File ▸ Close All` | `close-all` | `closeAll()` `:95-131` | 37 | ~~`ij.gui.ImageWindow.close`~~ — **runs**, [#501](https://github.com/aseeber/PyFiji/issues/501) |
+| `File ▸ Save` | `save` | `save()` `:58-69` | 12 | ~~`ij.io.SaveDialog`~~, re-aimed onto `IJ.saveAs` by #507 — **runs**, [#517](https://github.com/aseeber/PyFiji/issues/517) |
 | `File ▸ Revert` | `revert` | `revert()` `:50-56` | 7 | ~~`ij.io.FileOpener`~~ — **runs**, [#510](https://github.com/aseeber/PyFiji/issues/510) |
 | `File ▸ Quit` | `quit` | `:43-46` | 4 | `ImageJ.quit` |
 | `Plugins ▸ Macros ▸ Startup Macros...` | `startup` | `openStartupMacros()` `:149-169` | 21 | a non-image top-level window |
-| `Window ▸ Put Behind [tab]` | `tab` | `:41-42` | 2 | `IJ.selectWindow` |
+| `Window ▸ Put Behind [tab]` | `tab` | `:41-42` | 2 | ~~`IJ.selectWindow`~~ — **runs**, [#613](https://github.com/aseeber/PyFiji/issues/613) |
+
+(**Four of these seven strikethroughs were added late and three of them at once**, by #613.
+#510 struck its own row and #501 and #517 did not, so this table said *what stops it* about
+three rows that had been running for up to a hundred tickets. Nothing could see it: the
+strikethrough is prose, the landings that owed it are named in `ij1/commands.py` where the
+`MENU_ROWS`/`MENU_GAPS` partition **is** asserted, and no instrument reads a ticket document
+for whether its findings have expired. The convention is `revert`'s and the lesson is that a
+historical document which strikes some of its own rows is harder to read than one that
+strikes none — a reader checking `Close` found a live-looking mechanism name.)
 
 Four of the six mechanisms are new. The fifth, `ij.io.SaveDialog`, has been declared since the
 queue existed and had exactly one row (`File ▸ Save As ▸ Tiff...`) until this one joined it. The

@@ -232,10 +232,16 @@ def test_setcurrentwindow_is_a_no_op_on_every_path_that_can_reach_it():
 
     `WindowManager.setCurrentWindow` returns at its first statement for a null window
     (`WindowManager.java:31-33`), and `imp2` has one only if `imp` had one — which is the
-    condition `:33`'s raise took eight statements earlier. So the port writes the reasoning
-    and no call, and both halves of that are asserted: ij1's guard is still the first thing
-    in its method, and `composite_converter` does not reach for a `set_current_window` that
-    `ij1/window_manager.py` does not have.
+    condition `:33`'s raise took eight statements earlier.
+
+    **The reading is unchanged and the code under it is not.** Until
+    [#613](https://github.com/aseeber/PyFiji/issues/613) this test asserted the *absence* of
+    the call on both sides — `"set_current_window" not in source` and `not hasattr(WindowManager,
+    "set_current_window")` — which made it a pin on PyFiji's own gap rather than on ij1's
+    guard. #613 built the method, so the port now writes the line ij1 writes and the thing
+    that makes it inert is ij1's statement rather than this port's omission. What is
+    asserted is therefore the two facts that were always load-bearing: the guard is still
+    the first thing in ij1's method, and the argument this call site can produce is `None`.
     """
     wm_java = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src" /
                "ImageJ-1.54p" / "ij" / "WindowManager.java")
@@ -243,9 +249,15 @@ def test_setcurrentwindow_is_a_no_op_on_every_path_that_can_reach_it():
     assert "public static void setCurrentWindow(ImageWindow win)" in lines[30]
     assert "if (win==null" in lines[31] and "return;" in lines[32].strip()
     source = io.open(pathlib.Path(cc.__file__), encoding="utf-8", newline="").read()
-    assert "set_current_window" not in source.replace("set_current_window`", "")
+    assert "WindowManager.set_current_window(imp2.get_window())" in source
+
+    # And the argument really is `None` on the reachable path: `:33` has already raised for
+    # an `imp` with a window, so `imp2` — made by `make_composite` from it — has none, and
+    # ij1's own guard is what the call then meets.
     from pyfiji.ij1.window_manager import WindowManager as _wm
-    assert not hasattr(_wm, "set_current_window")
+    before = _wm.current_image
+    _wm.set_current_window(None)
+    assert _wm.current_image is before, "WindowManager.java:32-33"
 
 
 def test_the_three_modes_are_the_composite_image_constants_in_order():

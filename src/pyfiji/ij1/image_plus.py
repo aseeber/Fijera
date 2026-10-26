@@ -2989,6 +2989,70 @@ class ImagePlus:
         self.roi = None                                        # :2200
         # `:2201-2202`'s ip.resetRoi() and `:2203`'s draw() — see the docstring.
 
+    def save_roi(self):
+        """ImagePlus.saveRoi, ImagePlus.java:2245-2259 — **the slot `Restore Selection` reads.**
+
+            Roi roi2 = roi;
+            if (roi2!=null) {
+                roi2.endPaste();
+                Rectangle r = roi2.getBounds();
+                if ((r.width>0 || r.height>0)) {
+                    Roi.setPreviousRoi(roi2);
+                    if (IJ.debugMode) IJ.log("saveRoi: "+roi2);
+                }
+                if ((roi2 instanceof PointRoi) && ((PointRoi)roi2).promptBeforeDeleting()) {
+                    PointRoi.savedPoints = (PointRoi)roi2.clone();
+                    ...
+                }
+            }
+
+        **It is `setCurrentWindow`'s second statement about the outgoing image and the only
+        one of the two that does anything here**, which is the pair worth reading together:
+        `trimProcessor` above it is a whole-body named absence (there is no processor-level
+        snapshot to drop), and this one writes a module-level slot that has had a writer
+        since [#314](https://github.com/aseeber/PyFiji/issues/314) and still has no reader.
+        So switching windows in PyFiji now arms `Edit ▸ Selection ▸ Restore Selection` exactly
+        as it does in ij1 — `roi.previous_roi`'s own comment is the ruling that writing the
+        value is this method's job and reading it is `ij.plugin.Selection`'s.
+
+        **`r.width>0 || r.height>0` is a disjunction and the mistake is to read it as an
+        area test.** A `Line` selection one of whose ends is directly above the other has
+        `width==0` and a positive height, and ij1 saves it; what the guard actually rejects
+        is the degenerate `0x0` box, which is what a click that made no selection leaves
+        behind. An `and` here would silently drop every axis-aligned line in the tree.
+
+        **`endPaste` is called before the box is read and that order is ij1's**, not an
+        accident of the transcription: in ij1 `endPaste` runs `updatePaste()`, which blits
+        the floating clipboard image down, so a selection read afterwards is the one the
+        paste settled on. `Roi.end_paste` is inert here for the reason its own docstring
+        measures (no `Roi.clipboard`, because `startPaste` is the arm `ImagePlus.paste`
+        declines), so the order is unobservable today and is written the way ij1 writes it
+        rather than collapsed.
+
+        NOT transcribed, and named rather than dropped:
+
+        * **`:2252`'s and `:2256`'s `IJ.debugMode` logs** — `image_writer.py:90`'s rule, a
+          flag with no writer here.
+        * **`:2254-2257`'s `PointRoi` arm.** ADR 0007 §6 gives this port one `Roi` class
+          discriminated by `type`, so `instanceof PointRoi` would be `self.roi.type ==
+          roi.POINT` — but the second conjunct, `promptBeforeDeleting()`, reads a
+          `PointRoi` field (`PointRoi.java:69`) that no class here declares, and
+          `PointRoi.savedPoints` is a second static slot with no reader in this tree at
+          all. Writing the first half of a conjunction whose second half cannot be asked
+          would be a branch no test could enter — `analyzer.reset_counter`'s rule.
+        """
+        from pyfiji.ij1 import roi as roi_module
+
+        roi2 = self.roi                                        # :2246
+        if roi2 is None:                                       # :2247
+            return
+        roi2.end_paste()                                       # :2248
+        _, _, width, height = roi2.bounds_rect()               # :2249
+        if width > 0 or height > 0:                            # :2250
+            roi_module.set_previous_roi(roi2)                  # :2251
+            # `:2252`'s debug log — see the docstring.
+        # `:2254-2257`'s PointRoi arm — see the docstring.
+
     def set_overlay(self, overlay):
         """setOverlay(Overlay), ImagePlus.java:3379-3385 — **and it un-hides.**
 

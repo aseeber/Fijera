@@ -329,12 +329,25 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
 
     Pinned as the seven rather than loosened to *non-empty*, because the next landing that
     widens or narrows a name collision should have to come here and say so.
+
+    **SEVEN -> SIX WITH [#613](https://github.com/aseeber/PyFiji/issues/613), AND IT IS THE
+    FIRST TIME THIS SET HAS SHRUNK BY A MECHANISM BEING PAID.** `IJ.selectWindow` leaves
+    because `Window ▸ Put Behind [tab]` runs, so the entry is retired from
+    `command_survey.MECHANISM_NAMES` and there is no longer a refusal naming it anywhere for
+    the walk to reach.
+
+    The paragraph above still holds and this is its control. The set is not shrinking back
+    towards the empty reading the two blindnesses produced — the collision through
+    `Graph._by_name` is untouched and the other six are still the macro language's, reached
+    by a name and not by a path from `saveAsRaw`. What left is one *real* retirement, and the
+    six that remain are the same wrong answer one entry shorter. A reader checking this pin
+    should ask which of the two causes moved it, and the answer here is the honest one for
+    the first time.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
     behind = pb.mechanisms_behind(cls, method)
     assert behind == {
-        "IJ.selectWindow",
         "IJ.setAutoThreshold",
         "a modal message box",
         "a non-image top-level window",

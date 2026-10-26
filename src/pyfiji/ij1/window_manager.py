@@ -44,7 +44,15 @@ class WindowManagerState:
     `Converter` asks: `getIDList`/`getImage`/`getNthImageID` for
     [#327](https://github.com/aseeber/PyFiji/issues/327), and the non-image list —
     `add_window`, `remove_window`, `get_all_non_image_windows` — for
-    [#326](https://github.com/aseeber/PyFiji/issues/326).
+    [#326](https://github.com/aseeber/PyFiji/issues/326). It grew a **third** time with
+    [#613](https://github.com/aseeber/PyFiji/issues/613), and that one is the half the
+    sentence above calls fog: `current_window`, `get_current_index`, `set_current_window`
+    and `put_behind`, which is `Window ▸ Put Behind [tab]`'s whole body. The clause
+    *"holds that list's image half and no windows"* — the last clause of
+    `commands.NOT_TRANSCRIBED["tab"]`, written at
+    [#305](https://github.com/aseeber/PyFiji/issues/305) — is retired by that, and it was
+    accurate throughout: what the four new members needed was not a second list but the one
+    `ImagePlus.win` already holds, read the other way round. See `current_window`.
 
     (~~*"NOT transcribed: … the ID table, `getIDList`, the non-image window list"*~~ —
     the ID table half went stale the day #327 landed it three methods below the sentence
@@ -79,6 +87,16 @@ class WindowManagerState:
         #: [#406](https://github.com/aseeber/PyFiji/issues/406), whose frame sets it on every
         #: activation.
         self._front_window = None
+        #: `activations`, `WindowManager.java:19` — ij1's own *"list of image windows,
+        #: ordered by activation time"*, written only by `set_current_window` and read by
+        #: **nothing in this port**, exactly as in ij1 1.54p: `getRecentWindows` (`:188-197`)
+        #: is its one reader there and backs `Window ▸ Tile`'s ordering, which
+        #: `ij.plugin.WindowOrganizer` does not ask for here. Kept rather than dropped for
+        #: `roi.previous_roi`'s ruling — writing the value is this method's job and having a
+        #: reader for it is another row's — and because the remove-then-append at `:50-51` is
+        #: a *move to the end*, which a later reader cannot reconstruct from the image list.
+        #: [#613](https://github.com/aseeber/PyFiji/issues/613).
+        self._activations: list = []
 
     # -- WindowManager.getCurrentImage, WindowManager.java:96-105 ----------
     @property
@@ -110,6 +128,20 @@ class WindowManagerState:
         #30 — so their Fiji does trim.
         Also not transcribed: `imp.saveRoi()`, `activations`, `Menus.updateMenus()`
         and the `Recorder` call — the window bookkeeping this class does not do.
+
+        **`set_current_window` above does all five, and it is a sibling rather than this
+        method's implementation** — [#613](https://github.com/aseeber/PyFiji/issues/613).
+        The reduction is real and it is **not** a claim that ij1 skips them here: ij1 reaches
+        one method from both places, and on the `addImageWindow:316` arm `:37`'s two
+        disjuncts are both false (the window is new, the list was appended to at `:314`), so
+        an ij1 `show()` really does save the outgoing image's ROI and tick the type menu.
+
+        What makes the reduction right *for this method* is that this method is not that arm
+        alone. ij1 calls `setCurrentWindow` only where there is a window; PyFiji calls this
+        from every path that makes an image current, and almost all of them are headless —
+        where ij1 would be in `setTempCurrentImage`, which does none of the five either. So
+        the five statements live on the method that is handed a window, and a caller that
+        has one gets all of them.
         """
         from pyfiji.ij1.undo import Undo    # imports this module; see below
 
@@ -173,6 +205,207 @@ class WindowManagerState:
             if self.is_duplicate_name(name):              # :322
                 imp.set_title(self.get_unique_name(name))  # :323
         self.check_for_duplicate_name = False             # :325
+
+    # -- the window half, WindowManager.java:31-64 (#613) -------------------
+    @property
+    def current_window(self):
+        """getCurrentWindow, WindowManager.java:57-60 — `return currentWindow`, **derived**.
+
+        ij1 stores the window and derives the image: `currentWindow` is the field and
+        `getActiveImage:101-102` is `currentWindow.getImagePlus()`. This class has always
+        stored the image, so the derivation runs the other way and `ImagePlus.win` is what
+        makes it a derivation rather than a second slot to keep in step. The two directions
+        agree because ij1 maintains the pair as a bijection: `ImageWindow`'s constructor is
+        the only writer of `ImagePlus.win`, and `addImageWindow:314-316` is what puts the
+        same window in `imageList` and in `currentWindow`.
+
+        **`self._current` and not `self.current_image`, which is the one place the choice is
+        visible.** `current_image` consults the per-thread temp slot first, and ij1's
+        `getCurrentWindow` consults nothing — `setTempCurrentImage` writes a `Hashtable` and
+        never touches `currentWindow`. So a command driven through `IJ.run(imp, ...)` sees
+        its own image and the *window* question still answers about the window that was last
+        activated, which is what makes `IJ.selectWindow`'s poll able to disagree with its own
+        manager at all (`IJ.java:1606-1611`).
+
+        **It can answer `None` for a non-null image**, which ij1's field cannot: every image
+        in this port's list has a window only when something showed it, and the suite shows
+        almost nothing. That asymmetry is the live guard in `put_behind` below — see there.
+        """
+        imp = self._current                                   # the stored half
+        return None if imp is None else imp.get_window()      # :59
+
+    def get_current_index(self):
+        """getCurrentIndex, WindowManager.java:62-64 — `imageList.indexOf(currentWindow)`.
+
+        Package-private in ij1 with exactly one caller, `Menus.updateMenus:1290`, which uses
+        it to tick the current image's row in the Window menu. Asked of the **image** list
+        here for `current_window`'s reason, which is the same question: ij1's `imageList` is
+        a `Vector` of `ImageWindow` and this one is its image half in the same order, because
+        `set_current_image` is the collapse of `addImageWindow:314-316`.
+
+        `Vector.indexOf` answers `-1` for an absent element where `list.index` raises, so the
+        membership test is spelled rather than inherited — and `-1` is reachable, for an image
+        made current without being added (`set_current_image` only appends when the image is
+        new, and `reset` can empty the list under a current image).
+        """
+        imp = self._current
+        if imp is None or imp not in self._images:
+            return -1                                         # Vector.indexOf's miss
+        return self._images.index(imp)                        # :63
+
+    def set_current_window(self, win):
+        """setCurrentWindow, WindowManager.java:31-55 — ij1's own *"Makes the image contained
+        in the specified window the active image."*
+
+            if (win==null || win.isClosed() || win.getImagePlus()==null)
+                return;                                       // deadlock-"wait to lock"
+            setWindow(win);
+            tempImageTable.remove(Thread.currentThread());
+            if (win==currentWindow || imageList.size()==0)
+                return;
+            if (currentWindow!=null) {
+                ImagePlus imp = currentWindow.getImagePlus();
+                if (imp!=null ) {
+                    if (!Prefs.keepUndoBuffers) imp.trimProcessor();
+                    imp.saveRoi();
+                }
+            }
+            Undo.reset();
+            currentWindow = win;
+            activations.remove(win);
+            activations.add(win);
+            Menus.updateMenus();
+            if (IJ.recording() && !IJ.isMacro())
+                Recorder.record("selectImage", win.getImagePlus().getTitle());
+
+        **`set_current_image` below is not this method's other half, it is this method's
+        collapse** — its docstring has said so since #30 and listed the four statements it
+        left out. This is the uncollapsed one, and the two coexist rather than one replacing
+        the other because they answer different callers: `addImageWindow:316` reaches
+        `setCurrentWindow` with a window that has just been built, which is the arm
+        `set_current_image` is, and `IJ.selectWindow:1610` reaches it with a window that has
+        been on screen for a while, which is this one. [#613](https://github.com/aseeber/PyFiji/issues/613).
+
+        **Three of the four statements #30 named absent are now here and the fourth is
+        measured rather than skipped.** `imp.saveRoi()` is built (`ImagePlus.save_roi`),
+        `activations` is a list, `Menus.updateMenus()` is `menus.update_menus`; and
+        `imp.trimProcessor()` is called under its preference exactly as ij1 calls it, into a
+        whole-body named absence — PyFiji has no processor-level snapshot to drop, which
+        `ImagePlus.trim_processor` is where that is argued. So the preference is **read**
+        (`prefs.KEEP_UNDO_BUFFERS_BIT`, clear on the team's install) rather than assumed, and
+        the call is made rather than commented out, because a reader checking this against
+        `WindowManager.java` should find the same two statements about the outgoing image.
+
+        **The guard at `:32` is ij1's own deadlock comment and all three of its disjuncts are
+        live here**, which is unusual for a defensive test: `win==null` is what
+        `composite_converter:38` hands it on every reachable path, `isClosed()` is the one
+        caller `ImageWindow.closed` has in ij1 at all, and `getImagePlus()==null` is a window
+        whose image has been flushed.
+
+        **`:37`'s `imageList.size()==0` returns *before* `currentWindow` is assigned**, which
+        is worth reading twice: a window can be made current, find the list empty, and leave
+        the manager pointing at the previous image. That is not a transcription artefact — it
+        is why `addImageWindow` appends to the list at `:314` **before** calling this at
+        `:316`, and a port that ordered those two the other way would have the first image of
+        a session fail to become current.
+
+        The `Recorder` line is transcribed with both its conjuncts. `IJ.recording()` is false
+        unless something opened a recorder window, so the call is unreachable from this
+        suite; it is written out because `recorder.record` exists and a skipped call to a
+        built function is an omission no test could tell from a decision.
+        """
+        from pyfiji.ij1 import menus, prefs, recorder
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.undo import Undo    # imports this module; see the module docstring
+
+        if win is None or win.closed or win.get_image_plus() is None:   # :32
+            return                                            # :33
+        self.set_window(win)                                  # :35
+        self._temp.pop(threading.current_thread(), None)      # :36
+        if win is self.current_window or not self._images:    # :37
+            return                                            # :38
+        outgoing = self.current_window                        # :39
+        if outgoing is not None:
+            imp = outgoing.get_image_plus()                   # :41
+            if imp is not None:                               # :42
+                if not prefs.bit(prefs.KEEP_UNDO_BUFFERS_BIT):   # :43
+                    imp.trim_processor()                      # :44
+                imp.save_roi()                                # :45
+        Undo.reset()                                          # :48
+        # `:49`'s `currentWindow = win`, through the image half this class stores — see
+        # `current_window` for why the derivation runs this way round.
+        self._current = win.get_image_plus()                  # :49
+        if win in self._activations:                          # :50
+            self._activations.remove(win)
+        self._activations.append(win)                         # :51
+        menus.update_menus()                                  # :52
+        if IJ.recording() and not IJ.is_macro():              # :53
+            recorder.record("selectImage", win.get_image_plus().title)   # :54
+
+    def put_behind(self):
+        """putBehind, WindowManager.java:500-517 — ij1's own *"Activates the next image
+        window on the window list."*
+
+            if (imageList.size()<1 || currentWindow==null) return;
+            int index = imageList.indexOf(currentWindow);
+            ImageWindow win = null;
+            int count = 0;
+            do {
+                index--;
+                if (index<0) index = imageList.size()-1;
+                win = (ImageWindow)imageList.get(index);
+                if (++count==imageList.size()) return;
+            } while (win instanceof HistogramWindow || win instanceof PlotWindow);
+            if (win==null) return;
+            ImagePlus imp = win.getImagePlus();
+            if (imp!=null) IJ.selectWindow(imp.getID());
+
+        `Window ▸ Put Behind [tab]`'s whole body (`Commands.java:41-42`).
+
+        **The counter is checked after the fetch and before the type test, and that is what
+        makes the walk terminate.** `count` reaches `imageList.size()` on the step that would
+        bring the walk back to where it started, so a list whose every other member is a
+        histogram or a plot returns rather than cycling — and the current window is itself
+        counted, which is why a one-image list returns on the first iteration instead of
+        selecting the image that is already in front.
+
+        **`:513`'s `if (win==null) return` is dead in ij1 and live here, and that is the one
+        divergence this method has.** ij1's `imageList` holds `ImageWindow`s, so an element
+        fetched at `:510` is never null and the guard is belt-and-braces; this port's list is
+        that list's **image** half, and an image in it has a window only if something showed
+        it. So a headless list — every list this suite builds until a test installs an
+        `image_plus.show_listener` — walks to an image whose `get_window()` is `None` and
+        leaves by a statement ij1 cannot reach. The alternative, skipping windowless images
+        the way the type test skips plots, would be a *fourth* `while` condition ij1 does not
+        have and would make `Put Behind` behave differently from `IJ.selectWindow`, which
+        refuses the same images one statement later.
+
+        `:501`'s `IJ.debugMode` log is a named absence (`image_writer.py:90`'s rule).
+        """
+        from pyfiji.ij1.ij import IJ
+
+        if len(self._images) < 1 or self.current_window is None:    # :502
+            return                                            # :503
+        index = self.get_current_index()                      # :504
+        win = None                                            # :505
+        count = 0                                             # :506
+        while True:                                           # :507
+            index -= 1                                        # :508
+            if index < 0:                                     # :509
+                index = len(self._images) - 1
+            win = self._images[index].get_window()            # :510
+            count += 1                                        # :511
+            if count == len(self._images):
+                return
+            if not is_histogram_or_plot_window(win):          # :512
+                break
+        if win is None:                                       # :513
+            return
+        imp = win.get_image_plus()                            # :514
+        if imp is not None:                                   # :515
+            # `imp.getID()` — the field, as `get_id_list` reads it; this port's `ImagePlus`
+            # has no accessor over it and `getID()` is one line in ij1.
+            IJ.select_window(imp.id)                          # :516
 
     @property
     def temp_current_image(self):
@@ -689,6 +922,7 @@ class WindowManagerState:
         self._temp.clear()
         self._non_image.clear()
         self._front_window = None
+        self._activations.clear()
 
 
 def to_front(win):
@@ -746,6 +980,38 @@ def is_frame(win):
     asymmetry: `Frame` is the common case and `Dialog` is the one `getFrame` has to notice.
     """
     return not getattr(win, "IS_AWT_DIALOG", False)            # :540
+
+
+def is_histogram_or_plot_window(win):
+    """`win instanceof HistogramWindow || win instanceof PlotWindow`, WindowManager.java:512.
+
+    [#613](https://github.com/aseeber/PyFiji/issues/613). `putBehind`'s skip, and the only
+    place in `WindowManager.java` that asks an image window what *kind* of image window it
+    is. The two classes are **siblings** and not a chain — `docs/wayfinder/ij1-1.54p-classes
+    .tsv:44` and `:71` both give `ij.gui.ImageWindow` as the superclass — so ij1's disjunction
+    is a disjunction and not a shortened test, and this function is named after both of them
+    rather than after whatever they have in common, because what they have in common is a
+    reading and the disjunction is the statement.
+
+    **A `getattr` with a default rather than an `isinstance`, for `is_frame`'s reason**:
+    `ij1/` does not import `ui/` (ADR 0009), and the object reached at `:510` is whatever
+    `image_plus.show_listener` returned — `ui/histogram_window.HistogramWindow` on the one
+    path in this tree that produces either class. So the test is a class attribute, the
+    default is `False` so that every window already here stays walkable without saying so,
+    and `ui/histogram_window` is its one writer.
+
+    **`ij.gui.PlotWindow` has no counterpart in this port at all**, which is why the
+    attribute is named for the disjunction rather than one class per flag: `ij1/plot_window
+    .PlotWindow` is the plot's arithmetic and nothing shows it, so the second disjunct has
+    no writer and cannot have one until a `ui/plot_window` exists. A second attribute with
+    no writer would read as coverage; one attribute that both classes will set reads as the
+    test ij1 wrote.
+
+    So today this answers `True` for exactly one class and `False` for everything else, and
+    the skip is **reachable**: `Analyze ▸ Histogram` leaves a `HistogramWindow` in the image
+    list like any other image, and `Put Behind` walking past it is ij1's behaviour.
+    """
+    return bool(getattr(win, "IS_HISTOGRAM_OR_PLOT_WINDOW", False))   # :512
 
 
 #: The module-level instance. See `ij.py`'s docstring.

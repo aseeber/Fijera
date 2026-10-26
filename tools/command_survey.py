@@ -1438,7 +1438,32 @@ MECHANISM_NAMES = (
     # paragraphs above exist as prose rather than as a column, and why the next reader of
     # a one-label entry should read the module's own docstring before pricing it.
     ("ImageJ.quit", r"ImageJ\.quit"),
-    ("IJ.selectWindow", r"IJ\.selectWindow"),
+    # **`IJ.selectWindow` was here from #305 to
+    # [#613](https://github.com/aseeber/PyFiji/issues/613), and it is the entry retired for
+    # being paid whose retirement says the most about what this table cannot see.** It had
+    # one label throughout — `Window ▸ Put Behind [tab]` — and the sentence under it was
+    # **true in every clause**, which separates it from every retirement above: `ij.io
+    # .SaveDialog`'s eighteen left because a chooser was built, `IJ.getDirectory's unbuilt
+    # arms`' seven left four different ways because the name was over a set, and
+    # `TiffDecoder.getTiffInfo`'s one left on a name it had never been filed under. This one
+    # named `WindowManager.setCurrentWindow`, named what that method does on the way, named
+    # the two statements between it and the row, and ended *"ij1/window_manager holds that
+    # list's image half and no windows"*.
+    #
+    # Every word of that checked out, and the row was still mispriced, because the last
+    # clause reads as *"a second list is missing"* and what was missing was a **derivation**:
+    # `ImagePlus.win` is ij1's own window↔image bijection and `window_manager.current_window`
+    # is that field read the other way round. So the entry's bill was four members and two
+    # call sites, and this table — which ranks a name by the rows it gates and has no column
+    # for what paying it costs — showed one row at either price. That is
+    # `TiffDecoder.getTiffInfo`'s paragraph below in the **opposite** direction: there a
+    # one-label entry hid four hundred lines, here one hid forty, and the common finding is
+    # that neither was visible from the queue.
+    #
+    # `mechanism_reach.SITES`' node goes with it in the same commit, which is what that
+    # tool's `vocabulary` clause asks for in both directions — and its tombstone there
+    # records the second half of this, which is that the node's `sealed` column had been
+    # measuring how many rows select a window rather than how many wait on this one.
     # [#327](https://github.com/aseeber/PyFiji/issues/327)'s two, over three of
     # `ij.plugin.filter.Analyzer`'s five rows -- `Measure` is one label at two paths, so the
     # two names answer three rows and one of them twice.
@@ -5430,7 +5455,7 @@ class _Window(_ListenerRegistries):
     """
 
     def __init__(self, imp, bounds, mag, place=None):
-        from pyfiji.ij1 import image_canvas
+        from pyfiji.ij1 import image_canvas, image_window
 
         #: `ImageWindow.imp`, ImageWindow.java:24 — held since #501, because `close()` is
         #: the first call on this protocol that has to reach back to the image.
@@ -5439,8 +5464,14 @@ class _Window(_ListenerRegistries):
         #: `set_location` is the one writer besides `update_image`.
         self._bounds = bounds
         self.mag = mag
-        #: `ImageWindow.closed`, ImageWindow.java:29.
+        #: `ImageWindow.closed`, ImageWindow.java:29. Read by
+        #: `WindowManager.set_current_window:32`'s deadlock guard as of #613, which is its
+        #: one reader in ij1 as well.
         self.closed = False
+        #: `java.awt.Frame.getExtendedState()` — `NORMAL`, as a frame nobody has maximised
+        #: starts. Written by `set_extended_state` below and read by nothing here, exactly
+        #: as `image_window.ImageWindow`'s is.
+        self.extended_state = image_window.NORMAL
         #: `ImageWindow.ic`, ImageWindow.java:26 — see `get_canvas` for why a fresh one is
         #: the right answer at any magnification.
         self.canvas = image_canvas.ImageCanvas(imp, self)
@@ -5492,6 +5523,34 @@ class _Window(_ListenerRegistries):
         `tests/test_open_samples_rows.py`'s three reads moved with it.
         """
         return self._bounds
+
+    def get_image_plus(self):
+        """`ImageWindow.getImagePlus`, ImageWindow.java:468-470 — `return imp`, and the
+        **fifth** call this stand-in has to answer ([#613](https://github.com/aseeber/PyFiji/issues/613)).
+
+        `WindowManager.setCurrentWindow:32` asks it inside its own deadlock guard and `:41`
+        and `:54` ask it again, so `Window ▸ Put Behind [tab]` — which reaches that method
+        through `IJ.selectWindow:1610` — is the first row driven here that calls a window
+        back for its image. The field has been held since #501 for `close()`; this is ij1's
+        accessor over it, added to all three implementations of #295's protocol in the same
+        commit rather than read off `.imp` at the call site, because a protocol member read
+        as an attribute in one place and a method in another is exactly the defect `bounds`
+        above was from #353 to #614.
+        """
+        return self.imp
+
+    def set_extended_state(self, state):
+        """`java.awt.Frame.setExtendedState(int)` — the **sixth** call, and #613's second.
+
+        `IJ.selectWindow:1595` calls it with `Frame.NORMAL` on the window it has just raised,
+        so every caller of that method reaches it: `Put Behind [tab]` through
+        `WindowManager.putBehind:516`, and `StackEditor.addSlice:47` on the arm that returns
+        at the first poll. Recorded rather than acted on, for `to_front`'s reason — this
+        harness has no window manager to un-maximise a frame on, and
+        `image_window.ImageWindow.set_extended_state` is the implementation with the same
+        note.
+        """
+        self.extended_state = state
 
     def set_location(self, x, y):
         """`java.awt.Component.setLocation` — move, keep the size, #614's second arrival.

@@ -1510,7 +1510,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # them the word `Recorder`. Nothing about the numerator could have moved, because a
     # listener registry is not something ij1 records a macro line about — `Recorder` appears
     # nowhere in `Orthogonal_Views.java` either.
-    assert (recorder_hits, total) == (78, 303)
+    # **78/303 -> 79/303 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, the
+    # **numerator alone**, which is the exact inverse of the entry above and the first time
+    # this pin has moved that way in six landings. No module arrived; `ij1/window_manager.py`
+    # learned the word, because `WindowManager.setCurrentWindow:53-54` ends
+    # `if (IJ.recording() && !IJ.isMacro()) Recorder.record("selectImage", …)` and #613
+    # transcribed it with both conjuncts.
+    #
+    # It is also the cleanest specimen of #427's reading this pin has: the class answers the
+    # recorder *itself* because there is no dialog in the path to do it for it. Selecting a
+    # window is not a dialog, it is a side effect of activation, so ij1 cannot let
+    # `GenericDialog.getNextNumber` record it on the way out and has to write the line at
+    # the point the state changes. And the call is unreachable from this suite — nothing
+    # opens a recorder window — so the numerator moved on a transcription that cannot run,
+    # which is the blind spot the `paste_controller` entry above names from the other side.
+    assert (recorder_hits, total) == (79, 303)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -2072,7 +2086,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # has never counted a use, it has counted a correction, a measurement note, a plain
     # refusal and now a module arriving. The entry above's warning still has not come due,
     # and the reason is unchanged -- nothing since #578 has built any part of `ij.macro`.
-    assert (before, before_interp) == (65, 50)
+    # **(65, 50) -> (66, 50) with [#613](https://github.com/aseeber/PyFiji/issues/613)**,
+    # the *recorder* half alone again and the gap widens to 16. The module is
+    # `ij1/window_manager.py` and the cause is a **fifth**: a transcribed call that cannot
+    # run. `WindowManager.setCurrentWindow:53-54` is `if (IJ.recording() && !IJ.isMacro())
+    # Recorder.record("selectImage", …)`, written out with both conjuncts because
+    # `recorder.record` exists and a skipped call to a built function is an omission no
+    # test could tell from a decision -- and `IJ.recording()` is false in every session this
+    # suite runs, because nothing opens a recorder window.
+    #
+    # Five consecutive readings and five different relationships between the word and the
+    # work: a correction about callers, a measurement note, a plain refusal, a module
+    # arriving, and now a live call site nothing reaches. The last is the one closest to
+    # what a reader would assume this pin counts and is still not it.
+    assert (before, before_interp) == (66, 50)
     assert recorder_hits > interpreter_hits
 
 

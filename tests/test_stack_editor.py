@@ -56,8 +56,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (commands, composite_image, executer,       # noqa: E402
-                        generic_dialog, image_plus, image_stack, macro,
-                        stack_editor)
+                        generic_dialog, image_plus, image_stack, image_window,
+                        macro, stack_editor)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
 from pyfiji.ij1.image_processor import Plane                       # noqa: E402
@@ -911,22 +911,58 @@ def test_select_window_returns_at_once_when_the_image_is_already_current():
     assert IJ.logs == []
 
 
-def test_select_window_refuses_the_timeout_arm_by_name():
-    """`:1609-1611` — `WindowManager.setCurrentWindow(win)`, and PyFiji has no window list.
+def test_select_windows_timeout_arm_makes_the_other_image_current():
+    """`:1609-1611` — `WindowManager.setCurrentWindow(win)`, built by
+    [#613](https://github.com/aseeber/PyFiji/issues/613).
 
-    This is the arm `Image ▸ Put Behind [tab]` reaches: `WindowManager.putBehind` walks the
+    This is the arm `Window ▸ Put Behind [tab]` reaches: `WindowManager.putBehind` walks the
     image list backwards and calls `IJ.selectWindow` on a **different** image's id
     (`WindowManager.java:516`), so the poll never agrees and the timeout is what answers.
-    `ij1/commands.py`'s `tab` gap is that row, and it is why the refusal is here rather than
-    a silent return.
+    ~~*"`ij1/commands.py`'s `tab` gap is that row, and it is why the refusal is here rather
+    than a silent return"*~~ — the gap is gone and so is the refusal, and what stands in its
+    place is the call ij1 makes.
+
+    The window is `image_window.ImageWindow`, the `ij1/`-side implementation of #295's
+    protocol, because that is the one a test can build without Qt and `setCurrentWindow`
+    asks it three questions: `isClosed()`, `getImagePlus()` and — through `:41` — the
+    outgoing image's again.
+    """
+    first = ImagePlus.from_array("first", np.zeros((3, 3), np.uint8))
+    second = ImagePlus.from_array("second", np.zeros((3, 3), np.uint8))
+    first.win = image_window.ImageWindow(first)
+    second.win = image_window.ImageWindow(second)
+    WindowManager.set_current_image(first)
+    WindowManager.set_current_image(second)
+
+    IJ.select_window(first.id)
+
+    assert WindowManager.current_image is first, "IJ.java:1610"
+    assert WindowManager.front_window is first.win, ":1596's setWindow"
+    assert first.win.fronted == 1, ":1594's toFront"
+
+
+def test_select_window_returns_where_ij1_spins_for_an_image_with_no_window():
+    """`:1609`'s second conjunct, `win!=null` — and ij1's `while(true)` has no other exit.
+
+    An image in the list whose window has gone reaches `:1604` with both arms false for
+    ever: `:1607` wants the current image to become this one and nothing on this thread can
+    make it, `:1609` wants a window and there is none. **ij1 1.54p hangs here**, and the
+    unrolled transcription returns instead — which `ij.select_window`'s docstring records as
+    a reading of ij1 rather than as a divergence invented for the port.
+
+    Reachable from `putBehind` too, by the `:513` guard that is dead in ij1 and live here:
+    `window_manager.put_behind` walks an image list that is the *image* half of ij1's, so a
+    windowless member is a thing it can land on.
     """
     first = ImagePlus.from_array("first", np.zeros((3, 3), np.uint8))
     second = ImagePlus.from_array("second", np.zeros((3, 3), np.uint8))
     WindowManager.set_current_image(first)
     WindowManager.set_current_image(second)
-    with pytest.raises(NotTranscribed) as refused:
-        IJ.select_window(first.id)
-    assert "setCurrentWindow" in str(refused.value)
+
+    IJ.select_window(first.id)                  # no window: one pass and out
+
+    assert WindowManager.current_image is second, "nothing moved"
+    assert IJ.logs == []
 
 
 def test_select_window_reports_an_id_that_names_no_image():

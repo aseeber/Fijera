@@ -667,7 +667,14 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     # second arm of this class to be built out of the loop, and the paragraph above is why
     # the set is derived: nothing here had to be edited for the arm to leave, only for this
     # line to agree that it had.
-    assert set(commands.NOT_TRANSCRIBED) == {"quit", "tab", "startup"}
+    # **`tab` left it with [#613](https://github.com/aseeber/PyFiji/issues/613)**, the third,
+    # and it is the one that tests the derivation's *other* direction: `tab` is now an arm of
+    # `run` that is **built and reachable only from a click**, because its body is a
+    # `WindowManager` walk that returns at `putBehind:502` unless two image windows are open.
+    # So the loop below is the right population for exactly the reason it was derived — an
+    # arm can leave this table by being built without becoming something `Commands().run`
+    # can be made to demonstrate here, and a hand-kept tuple would have hidden that.
+    assert set(commands.NOT_TRANSCRIBED) == {"quit", "startup"}
     for arg in commands.NOT_TRANSCRIBED:
         with pytest.raises(NotTranscribed, match="PyFiji has no ") as raised:
             Commands().run(arg)

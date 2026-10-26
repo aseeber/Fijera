@@ -313,7 +313,20 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # refusal. A one-def name leaving by its def being *built* is the ordinary cause
     # and the ordinary size; what is worth the line is that the name left the queue on
     # the same commit, which the two-def departures above did not do.
-    assert len(held) == 7, held
+    # **7 -> 6 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, and the
+    # departure is `IJ.selectWindow`, held by one def -- `ij.Ij.select_window`, whose
+    # timeout arm was the `raise` this set keyed on and is now
+    # `WindowManager.set_current_window(win)`. The ordinary cause and the ordinary size,
+    # and a second consecutive one-def name leaving on the same commit as its queue entry.
+    #
+    # What makes it worth a line is the shape #589's entry above describes, inverted. There
+    # a name was held by a **built** def for 274 tickets, so the site was transcribed and
+    # the label was not freed. Here the def was *not* built, the site was the refusal
+    # itself, and the statement three lines above it (`:1596`'s `WindowManager.setWindow`)
+    # had been a **declared absence that was already buildable since #406** -- unreachable,
+    # and therefore unfalsifiable, precisely because this def's own raise sat below it.
+    # A refusal hides the statements above it from every instrument that reads code.
+    assert len(held) == 6, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and
@@ -323,7 +336,15 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # left, so this time the two numbers moved together for the *opposite* reason -- not a
     # two-def name going whole, but a one-def name taking its single triple with it. The
     # gap stays at one and the one two-def name is still what holds the pair apart.
-    assert len({name for name, _c, _m in held}) == 6, held
+    # **6 and 5 with [#613](https://github.com/aseeber/PyFiji/issues/613)**: a one-def name
+    # left again, the same way, and the gap is still one. Two consecutive landings in which
+    # this pair moves together for the one-def reason is the point at which it is worth
+    # saying what the pair is now measuring: not *whether* names and defs track each other
+    # — they have for four landings — but that the single two-def name
+    # (`java.awt.Graphics2D's own rasterisation`, over `drawString` and `getStringWidth`) is
+    # the only thing keeping the two numbers from being one number. When that one goes, this
+    # assertion and the one above it become the same assertion, and the pair should go with it.
+    assert len({name for name, _c, _m in held}) == 5, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

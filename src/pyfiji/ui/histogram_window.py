@@ -60,6 +60,21 @@ class HistogramWindow(ImageWindow):
     `super(…)` argument either way.
     """
 
+    #: `win instanceof HistogramWindow`, as the protocol member
+    #: `window_manager.is_histogram_or_plot_window` reads —
+    #: [#613](https://github.com/aseeber/PyFiji/issues/613). `WindowManager.putBehind:512`
+    #: is the one place in ij1 that asks an image window what kind it is, and it skips this
+    #: class and `ij.gui.PlotWindow`. A class attribute and not an `isinstance`, because
+    #: `ij1/` does not import `ui/` (ADR 0009) and this is the object `imp.get_window()`
+    #: answers with for a histogram; `window_manager.is_frame`'s `IS_AWT_DIALOG` is the
+    #: precedent and that function's docstring is where the rule is argued.
+    #:
+    #: **This port has no `PlotWindow` to carry the other half**, so today the attribute has
+    #: one writer and `Put Behind` walks past exactly one of ij1's two skipped classes. The
+    #: name is the disjunction's rather than this class's so that a future `ui/plot_window`
+    #: sets the same flag instead of adding a second one nothing reads.
+    IS_HISTOGRAM_OR_PLOT_WINDOW = True
+
     def __init__(self, app, window):
         #: The ij1-layer window: the fields, the drawing and `getResultsTable`. Held
         #: rather than mixed in, so the arithmetic stays importable without Qt.

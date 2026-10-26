@@ -1180,7 +1180,27 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: having no node for the subject at all**. A site set is a reading of ij1's call graph; a
 #: mechanism outside ij1 can only ever be approximated in it by whoever calls it first, and
 #: the approximation's reach is that caller's.
-DIGEST = "4f9c30d85cfd0be14023d5b1f0c5eceecd4cd1ed8fef068ba263a471039cd59e"
+#:
+#: **[#613](https://github.com/aseeber/PyFiji/issues/613) makes it `0 6` a NINTH consecutive
+#: time**, by the same cause as the seventh and eighth: 17 entries fall to 16,
+#: `IJ.selectWindow`'s six readings go with it, every surviving line is byte-identical, and
+#: the landing added no ij1 node. Three in a row on one cause is now longer than the run
+#: that established the cause, and the honest reading of that is narrow: it says every
+#: landing since #606 has been a transcription of a class ij1 already had, which is what the
+#: mechanism queue is *for*, and it says nothing about what the next one will be.
+#:
+#: **The entry that left is the eighth's complement and the pair is this file's clearest
+#: statement about seeding.** #614's `a listener registry` was approximated by its first
+#: callers because ij1 had no node for the subject, and its `sealed` read 380 of 422 — *how
+#: many rows touch a window*. `IJ.selectWindow` had the opposite problem with the same
+#: symptom: ij1 has a node for it, and the entry deliberately seeded **both overloads**, so
+#: the column counted every class that selects a window *by title* while the one row behind
+#: the name reached it by **id**, through `WindowManager.putBehind`, which nothing else in
+#: ij1 calls. Too few nodes to name the subject and too many nodes to name the subject
+#: produce the same inflated reading, and in neither case could `--check` tell: the site set
+#: is authored, and the only thing that grades it is a reader asking what the row actually
+#: stops on.
+DIGEST = "f21b2a3ab1a4d5832855eb7e2f509c195b0adfd29a9bd7c409c08eaedb7abd52"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1833,15 +1853,29 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ImageJ.quit": frozenset({
         ("ij.ImageJ", "quit"),                                # ImageJ.java:700
     }),
-    # `Window ▸ Put Behind [tab]`, same ticket. **Both overloads**, for
+    # ~~`Window ▸ Put Behind [tab]`, same ticket. **Both overloads**, for
     # `GenericDialog.addSlider`'s reason: `WindowManager.putBehind` calls the `int` form
     # (`:516`) and the rest of ij1 overwhelmingly calls the `String` one, so a walk seeded on
     # only the `int` would read a class that reaches window selection everywhere as reaching
     # none. The walk is keyed on the method name, so the two overloads are one site — written
-    # once, said here.
-    "IJ.selectWindow": frozenset({
-        ("ij.IJ", "selectWindow"),                            # IJ.java:1575,1618
-    }),
+    # once, said here.~~
+    #
+    # ~~`IJ.selectWindow`~~ RETIRED BY [#613](https://github.com/aseeber/PyFiji/issues/613),
+    # which built `WindowManager.putBehind`, `setCurrentWindow` and the timeout arm between
+    # them, and retired the name from `command_survey.MECHANISM_NAMES` in the same commit —
+    # the `vocabulary` clause's two directions, as `ij.process.FHT`'s and
+    # `ij.plugin.FITS_Writer`'s tombstones above each did.
+    #
+    # **Its `sealed` reading was the widest thing in this file that was not about windows,
+    # and the note above is why.** Seeding both overloads made every class that selects a
+    # window *by title* read as reaching the mechanism one row waited on, and that row
+    # reached it by **id**, through a method — `putBehind` — that no other caller in ij1
+    # has. The note defended the breadth on the grounds that the narrow seed would
+    # under-report, and it was right about that and wrong about what the column then meant:
+    # what it measured was *how many rows select a window*, which is #614's finding about
+    # `Orthogonal_Views`' six `java.awt.Component` registries arriving from the opposite
+    # direction — there the sites were too few to name the subject, here too many — and the
+    # pair is the clearest statement this file has that `sealed` is a property of the seed.
     # ~~`Analyze > Measure` and the ROI popup's~~, [#327](https://github.com/aseeber/PyFiji/issues/327).
     # **One method and deliberately not two.** The absence behind that row was the *indexed*
     # column pair — `setDefaultHeadings` writing 38 heading slots and `addValue(int,double)`
