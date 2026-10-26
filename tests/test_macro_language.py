@@ -1410,8 +1410,11 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # paid by two tickets through two constructors of the same class. 19 after #599
     # retired `java.awt.Robot`, a fourth such landing and the first whose entry was paid
     # by **building a seam this port had never had any version of** -- a screen read --
-    # rather than by transcribing more of a class it already held.
-    assert len(names) == 18
+    # rather than by transcribing more of a class it already held. 18 after #606 retired
+    # `ij.plugin.GifWriter`, a fifth. 17 after #614 retired `a listener registry`, a
+    # sixth -- and the first whose entry named no ij1 thing at all: six
+    # `java.awt.Component` methods, paid by reading `AWTEventMulticaster.add`.
+    assert len(names) == 17
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

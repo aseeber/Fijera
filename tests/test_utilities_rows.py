@@ -103,10 +103,18 @@ def test_the_six_refusals_name_three_mechanisms_and_four_rows_share_one():
     That is the whole argument for pinning the set, arriving two tickets after it was made.
 
     **A third sharer would still make somebody decide** — and the decision #538 had to take
-    is now on the record rather than hypothetical: `a listener registry` does not retire,
-    because six AWT registries are still six registries, and `mechanism_reach.SITES` swaps
+    is now on the record rather than hypothetical: `a listener registry` did not retire then,
+    because six AWT registries are still six registries, and `mechanism_reach.SITES` swapped
     all four of its nodes for the two ij1 constructors that install those six. A mechanism
     name can outlive every one of its sites, which nothing else in this tree records.
+
+    **And the set is empty as of [#614](https://github.com/aseeber/PyFiji/issues/614)**,
+    which built the six AWT registries and ran `Orthogonal Views`. That is this test's own
+    discipline paying out at the end rather than in the middle: it pins the **set**, so the
+    last sharer leaving is an edit to one literal instead of a sentence that has to be
+    deleted — which is exactly what #538's paragraph above says a bare *"nothing else names
+    it"* would have cost. The assertion stays, empty, because a name that comes back would
+    then have to come back through somebody's decision.
     """
     import tools.command_survey as survey
 
@@ -139,11 +147,12 @@ def test_the_six_refusals_name_three_mechanisms_and_four_rows_share_one():
         "Benchmark": "IJ.setAutoThreshold",
     }
     # And who else names it — the set rather than its emptiness, for the reason above.
-    # **Two members until #538**; `Monitor Events...` left by running and the row that
-    # joined at #375 is the only one left.
+    # **Two members until #538**, one until #614, and none now: `Monitor Events...` left by
+    # running, `Orthogonal Views` left by running, and the name left with the second.
     sharers = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
                      if survey.mechanism_named(sentence) == "a listener registry")
-    assert sharers == ["Orthogonal Views"], sharers
+    assert sharers == [], sharers
+    assert survey.mechanism_named("a listener registry") is None
 
 
 # ---------------------------------------------------------------------------

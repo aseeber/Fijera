@@ -9,23 +9,29 @@
 than a command line in a comment for `convolver_survey`'s reason: an unattended agent cannot
 type a `jjs` command line, and the same measurement behind a tool's flag can.
 
-WHAT IS GATED, AND WHY EACH OF THE THREE REASONS IS A DIFFERENT KIND OF ABSENCE
-===============================================================================
-The row refuses at `Orthogonal_Views.addListeners:168-177` (`ij1/orthogonal_views.py`'s
-`NOT_TRANSCRIBED_SENTENCE`), and that refusal gates **nothing** in this table: every method it
-sits above is transcribed and compared. What is gated is three other things, and they are
-named per cell rather than counted:
+WHAT IS GATED, AND WHY EACH OF THE TWO REASONS IS A DIFFERENT KIND OF ABSENCE
+=============================================================================
+~~The row refuses at `Orthogonal_Views.addListeners:168-177`~~ — **it runs, as of
+[#614](https://github.com/aseeber/PyFiji/issues/614)**, and that refusal gated nothing in this
+table either way: every method it sat above was transcribed and compared. What is gated is two
+other things, and they are named per cell rather than counted:
 
-* **`ij.gui.ShapeRoi`** — `setOverlay:777` wraps each crosshair in one, so the three `*.ovl`
-  cells are a selection class PyFiji has no line of. The *paths* those ROIs carry are read
-  back out of them and **are** compared (`xz.cross`, `yz.cross`), which is the whole point of
-  reading `getShape()` rather than `getBounds()`: the box is `(0,0,w,h)` on every case and
-  says nothing about where the cross went.
 * **`ImagePlus.getLocationAsString`** — `updateCrosses:812` ends on it and PyFiji has no
   spelling of that method, so the `status` cell is ij1's alone.
 * **the boundary of the instrument** — every `views` case ends in a `RAISED`
   `NullPointerException` at `:293`, which is the oracle's own stopping point and not a
   statement about the port. Those rows carry no comparable value at all.
+
+**~~`ij.gui.ShapeRoi`~~ WAS THE THIRD AND IT HAD BEEN PAID FOR 66 TICKETS.** The gate said the
+three `*.ovl` cells were *"a selection class PyFiji has no line of"*;
+[#548](https://github.com/aseeber/PyFiji/issues/548) built `ij1/shape_roi.py` for
+`Analyze ▸ Tools ▸ Grid...` and nothing came back here to read it. #614 did, and the 384 cells
+it covered — `xy.ovl`, `xz.ovl` and `yz.ovl` over 128 cases — now compare. They are worth more
+than their count: an `*.ovl` cell is `size;type:x,y,w,h:name` per ROI, so it is the only thing
+in this reference that checks `setOverlay:780-781`'s **named** add-and-remove, the idiom
+`dispose:586` depends on to take the plug-in's cross off an image and leave the user's own
+overlay alone. The `*.cross` cells read the same ROIs' `getShape()` back and were never gated,
+which is why the gate could sit there looking harmless.
 
 `az` IS AN INPUT COLUMN AND ITS CHECK IS A TRANSCRIPTION CHECK
 ===============================================================
@@ -67,19 +73,15 @@ JRE = pathlib.Path("C:/Utility/Fiji.app/java/win64/"
 IJ_JAR = pathlib.Path("C:/Utility/Fiji.app/jars/ij-1.54p.jar")
 ORACLE = REPO / "tools" / "orthogonal_views_reference.js"
 
-#: The three gates, each with the statement it is about. A `field` prefix, so a reason covers
-#: a family and a new cell in that family cannot arrive ungated by accident.
-SHAPE_ROI = ("ij.gui.ShapeRoi -- Orthogonal_Views.setOverlay:777 is new ShapeRoi(path), the "
-             "same absent selection class ij1/grid.py and duplicator.crop_roi name")
+#: The two gates, each with the statement it is about. A `field` prefix, so a reason covers
+#: a family and a new cell in that family cannot arrive ungated by accident. The third,
+#: `ij.gui.ShapeRoi` over the three `*.ovl` cells, retired at #614 — see the docstring.
 LOCATION_STRING = ("ImagePlus.getLocationAsString:2823-2842 -- updateCrosses:812 ends on it "
                    "and PyFiji has no spelling of that method")
 INSTRUMENT_EDGE = ("the oracle's own boundary -- updateViews:293 throws with no window to "
                    "hang a canvas off, which is where this reference stops measuring")
 
 GATES = {
-    "xy.ovl": SHAPE_ROI,
-    "xz.ovl": SHAPE_ROI,
-    "yz.ovl": SHAPE_ROI,
     "status": LOCATION_STRING,
     "exception": INSTRUMENT_EDGE,
 }
@@ -278,6 +280,13 @@ def _instance(name: str, rotate_yz: bool, flip_xz: bool):
     ov.ax = 1.0                                                  # :101
     ov.ay = ay_of(name)                                          # :102
     ov.az = az_of(name)                                          # :103
+    # `:86` and `:89` — the two carriers, which the oracle sets by the same two calls
+    # (`orthogonal_views_reference.js:551-552`). They were absent on this side while
+    # `createImagePlus` named its `FileInfo` clone untranscribed and `calibrate` named its
+    # two `setCalibration` calls the same way; #614 built both, so the two field lists are
+    # the same list again.
+    ov.yz_image = imp.create_image_plus()                        # :86
+    ov.xz_image = imp.create_image_plus()                        # :89
     return imp, image_stack.stack_of(imp), ov
 
 
@@ -322,10 +331,38 @@ def _plane_cells(prefix: str, plane) -> dict:
     }
 
 
-def _cal_cells(prefix: str, cal) -> dict:
+def _overlay_cells(prefix: str, imp) -> dict:
+    """The oracle's `overlayCell` spelling: `size;type:x,y,w,h:name` per ROI, or `null`.
+
+    384 cells that were gated until [#614](https://github.com/aseeber/PyFiji/issues/614) on
+    a `ShapeRoi` this port had built 66 tickets earlier — see the module docstring. The
+    *name* is what makes them worth having: it is `CROSS`, and `setOverlay:780-781` is a
+    remove-then-add under that name, which is the only idiom in this row that `dispose:586`
+    depends on and the only one the `*.cross` cells cannot see.
+
+    `getType()` is `Roi.COMPOSITE`, 9, because `shape_roi.new` assigns it after the `super`
+    call (`ShapeRoi.java:164`); the box is `(0,0,w,h)` on every case, because `drawCross`
+    spans the whole image both ways.
+    """
+    marks = imp.overlay
+    if marks is None:
+        return {f"{prefix}.ovl": "null"}
+    parts = [f"{r.type}:{r.x},{r.y},{r.width},{r.height}:"
+             f"{'-' if r.name is None else r.name}" for r in marks]
+    return {f"{prefix}.ovl": ";".join([str(len(marks))] + parts)}
+
+
+def _cal_cells(prefix: str, cal, imp) -> dict:
     """The nine cells `calCells` writes. `menuBar` is `setIJMenuBar(false)`, which both
-    `calibrate:201` and `:210` set and neither reads — a flag on the output image, carried as
-    a constant here because PyFiji's `Calibration` has no image behind it."""
+    `calibrate:201` and `:210` set and neither reads — a flag on the output image.
+
+    ~~*"carried as a constant here because PyFiji's `Calibration` has no image behind it"*~~
+    — the flag was never the calibration's and the two output images exist here as of
+    [#614](https://github.com/aseeber/PyFiji/issues/614), so the cell is read off the image
+    the oracle reads it off. It still answers `false` on every case; what changed is that it
+    is now a read of `ImagePlus._set_ij_menu_bar` after `calibrate:201`/`:210` wrote it,
+    where before it was this line.
+    """
     return {
         f"{prefix}.pixelWidth": repr(float(cal.pixel_width)),
         f"{prefix}.pixelHeight": repr(float(cal.pixel_height)),
@@ -335,7 +372,7 @@ def _cal_cells(prefix: str, cal) -> dict:
         f"{prefix}.zUnit": cal.get_z_unit(),
         f"{prefix}.invertY": "true" if cal.get_invert_y() else "false",
         f"{prefix}.scaled": "true" if cal.scaled() else "false",
-        f"{prefix}.menuBar": "false",
+        f"{prefix}.menuBar": "true" if imp._set_ij_menu_bar else "false",
     }
 
 
@@ -379,8 +416,8 @@ def pyfiji_cells(row: dict) -> dict:
     if group == "calibrate":
         imp, stack, ov = _instance(name, rotate_yz, flip_xz)
         cal_yz, cal_xz = ov.calibrate()
-        cells = _cal_cells("yz", cal_yz)
-        cells.update(_cal_cells("xz", cal_xz))
+        cells = _cal_cells("yz", cal_yz, ov.yz_image)
+        cells.update(_cal_cells("xz", cal_xz, ov.xz_image))
         return cells
 
     # Every group below is per point, and `calibrate` and `create` above are not -- their
@@ -406,29 +443,74 @@ def pyfiji_cells(row: dict) -> dict:
         cells = {"xz.title": views.xz_title, "yz.title": views.yz_title}
         cells.update(_plane_cells("xz", views.xz))
         cells.update(_plane_cells("yz", views.yz))
-        cells.update(_cal_cells("yz", views.cal_yz))
-        cells.update(_cal_cells("xz", views.cal_xz))
+        cells.update(_cal_cells("yz", views.cal_yz, ov.yz_image))
+        cells.update(_cal_cells("xz", views.cal_xz, ov.xz_image))
         return cells
 
     if group == "crosses":
         imp, stack, ov, made = _prepared(name, rotate_yz, flip_xz)
         views = ov.update_views(point, stack)
+        _install_as_the_oracle_does(ov, views)
         slice_no = int(row["slice"])
+        ov.cross_loc = [point[0], point[1]]                      # oracle `:799`
         # `exec:751-752` — `arat = az/ax` and `brat = az/ay`, computed where `updateCrosses`
         # is called rather than inside it, which is why they are arguments on both sides.
         arat = ov.az / ov.ax
         brat = ov.az / ov.ay
+        # `exec:759-764`'s own order, which is the oracle's at `:807-810`: the XY path is
+        # built, the overlay is created if absent, and `setOverlay` puts a named `ShapeRoi`
+        # on it. Then `updateCrosses` does the same for the two derived images.
+        xy_path = ov.draw_cross(imp.width, imp.height, point)    # :759-760
+        imp.set_overlay([])                                      # :762-763
+        ov.set_overlay(imp, xy_path)                             # :764
         xz_point, yz_point = ov.update_crosses(point[0], point[1], arat, brat,
                                                n_slices=stack.size(), slice_no=slice_no)
-        return {
-            "xy.path": _path_cell(ov.draw_cross(imp.width, imp.height, point)),
+        cells = {
+            "xy.path": _path_cell(xy_path),
             "xz.cross": _path_cell(
                 ov.draw_cross(views.xz.width, views.xz.height, xz_point)),
             "yz.cross": _path_cell(
                 ov.draw_cross(views.yz.width, views.yz.height, yz_point)),
             "arat": repr(arat), "brat": repr(brat), "zlice": str(slice_no - 1),
         }
+        cells.update(_overlay_cells("xy", imp))
+        cells.update(_overlay_cells("xz", ov.xz_image))
+        cells.update(_overlay_cells("yz", ov.yz_image))
+        return cells
     raise SystemExit(f"unknown group {group!r} in {REFERENCE.name}")
+
+
+def _install_as_the_oracle_does(ov, views) -> None:
+    """`install_views`, driven into the same statement the oracle stops on.
+
+    `updateViews:258`/`:283` is what gives the two carriers their size, and
+    `update_crosses` needs both — `drawCross(xz_image, …)` reads `getWidth()`/`getHeight()`
+    off them. On ij1's side that happened inside `M_VIEWS.invoke`, which then **raised** at
+    `:293`: the oracle sets `IJ.macroRunning` true under `jjs` with no `ij` instance, so
+    `:291`'s `show()` takes `ImagePlus.show:496-502`'s early return, `win` stays null and
+    `getCanvas()` at `:292` answers null. `orthogonal_views_reference.js:781` swallows that
+    with `catch (ignore7)`.
+
+    This is the same arm reached the same way. `macro.batch_mode` is PyFiji's spelling of
+    the one disjunct of `:496` this port can reach (`ImagePlus.show`'s own docstring says
+    why the other cannot be), so `show()` returns with `win` unset, `get_canvas()` answers
+    the null `flattening_canvas`, and `install_views:293` raises an `AttributeError` where
+    ij1 raises a `NullPointerException`. Caught by class rather than by `Exception`, so a
+    `NotTranscribed` or a wiring error still ends the run.
+    """
+    on_path()
+    from pyfiji.ij1 import macro
+    from pyfiji.ij1.window_manager import WindowManager
+
+    was_batch = macro.batch_mode
+    macro.batch_mode = True
+    try:
+        ov.install_views(views)
+    except AttributeError:
+        pass                                   # the oracle's `catch (ignore7)`
+    finally:
+        macro.batch_mode = was_batch
+        WindowManager.set_temp_current_image(None)        # oracle `:782`
 
 
 # --------------------------------------------------------------------- the comparison

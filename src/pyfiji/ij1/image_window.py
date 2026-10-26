@@ -20,6 +20,7 @@ Two things here are easy to get wrong and both are load-bearing:
     and only under conditions (ImageWindow.java:409).
 """
 
+from pyfiji.ij1 import awt_listener
 from pyfiji.ij1.image_canvas import lower_zoom
 
 # ImageWindow.java:18-21
@@ -974,7 +975,7 @@ def maximum_bounds(img_w, img_h, insets, max_window, band=0):
     return xloc, my, w_width, w_height                         # :549
 
 
-class ImageWindow:
+class ImageWindow(awt_listener.ListenerRegistries):
     """TRANSCRIPTION — ij/gui/ImageWindow.java as far as `ij.plugin.Zoom` can see it.
 
     **Not the window PyFiji shows.** `ui/image_window.ImageWindow` is that, and it is
@@ -1001,6 +1002,18 @@ class ImageWindow:
         to_front()               `java.awt.Window.toFront`
         set_extended_state(s)    `java.awt.Frame.setExtendedState`
         close()                  `close()`, :415-466
+        add_window_listener      `java.awt.Window`'s registry, and five more
+        add_mouse_wheel_listener   — see `awt_listener.ListenerRegistries`
+        add_focus_listener
+
+    **The last six arrived with [#614](https://github.com/aseeber/PyFiji/issues/614)**, and
+    they are `java.awt`'s rather than `ImageWindow`'s for the same reason the three before
+    them were: `ImageWindow extends java.awt.Frame`, so `addWindowListener`,
+    `addMouseWheelListener` and `addFocusListener` have no line number in ij1's own file.
+    `Orthogonal_Views.java:172-174` registers one object on all three. They are mixed in
+    rather than written out, and all six of `Component`'s are given to the window because
+    the JDK gives all six to every `Window` — see that class's own docstring for why a
+    registry only where somebody has used one would measure this port's history.
 
     **`close` arrived with [#501](https://github.com/aseeber/PyFiji/issues/501)** and it is
     the first member of this protocol that is not a question about geometry — which is why

@@ -1660,7 +1660,19 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # that touch an `ImagePlus`, because `flatten` reaches `raster_painter`'s refusals;
     # so a row with two byte-exact committed digests behind it moves this column by
     # eight, and every one of the eight was green against a running Fiji's own file.
-    assert census["refuses"] == 1187, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1187 -> 1219 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, and it is
+    # the largest single move this column has had that is not an arrival: twenty-three of
+    # the thirty-nine methods that arrived are `refuses`, and **nine existing methods
+    # flipped** `built` -> `refuses`. Seven of the nine flipped through a *registry* rather
+    # than through this walk's by-name resolver — `ImagePlus.notifyListeners` is a bus #538
+    # built with no subscriber that could refuse, and the first subscriber whose callbacks
+    # reach one makes every method that **fires** the bus a method from which a refusal is
+    # reachable (`flush`, `set_title`, `update_and_draw`, `notify_listeners`,
+    # `FileSaver._update_imp`, `update_image_plus`). Those seven are honest edges in the
+    # running program and `--strict` does not restore them. The other two are the homonym
+    # after all: `PlugInDialog.changeEvent` and `PlugInFrame.changeEvent`, because
+    # `ui/image_window.ImageWindow` grew one. See `port_barrier.MODULES`' docstring.
+    assert census["refuses"] == 1219, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2072,7 +2084,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # of PyFiji's that can refuse, so their methods land here on the strength of being
     # arithmetic. That is the largest single rise this column has had since #570's and
     # the first where every arrival is in a class with no `ImagePlus` in it.
-    assert census["built"] == 869, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **869 -> 876 with [#614](https://github.com/aseeber/PyFiji/issues/614)**, a net
+    # seven over **sixteen** arrivals and **nine** departures to `refuses`, which is a
+    # sixth cause and the first where the two directions are the same landing. Thirteen of
+    # the sixteen are `Orthogonal_Views`' listener callbacks that are **empty in ij1** —
+    # `mouseClicked`, `keyTyped`, `windowOpened` and ten more — so they land here on having
+    # no body at all, which is the inverse of #606's leaf reading: there a method was
+    # `built` for calling only arithmetic, here for calling nothing. The nine that left are
+    # in `test_the_class_adds_built_methods_and_moves_no_other_verdict`'s sibling
+    # assertion on `refuses`.
+    assert census["built"] == 876, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2375,7 +2396,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # above on seeds: that one was the only entry seeded on a constructor, this one is the
     # only entry deliberately seeded on **two** methods rather than collapsed, because
     # `ScreenGrabber.run` forks two ways and one seed would have left a row unreached.
-    assert len(by) == 18, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # 17 at #614 (one retired by landing, its ONE label running), and it is the sharpest
+    # entry this list has about **seeds**. `a listener registry` was seeded on
+    # `ImageCanvas.<init>` and `ImageWindow.<init>`, which are not the mechanism and never
+    # were: they merely *call* `java.awt.Component`'s six `add*Listener` methods, and those
+    # have no ij1 declaration to seed on at all. #599's entry above is the near miss — a
+    # JDK subsystem whose seed was the two ij1 methods *whose bodies are it* — and this one
+    # is the case that has no such methods, so the seed could only be two constructors on
+    # the path to every window. Its `sealed` reading of 380 of 422 was measuring how many
+    # rows touch a window, which is why the entry with the widest reach in this file is the
+    # one whose reach meant least.
+    assert len(by) == 17, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "

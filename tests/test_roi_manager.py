@@ -261,7 +261,18 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # desktop. This one was 2,057 lines of ij1 sitting unread in `build/ij1src`, and the
     # queue has no column for the difference. A window row's nineteen are untouched again,
     # by the entry least likely to have overlapped them -- an encoder has no window.
-    assert len(names) == 18
+    #
+    # **17 since [#614](https://github.com/aseeber/PyFiji/issues/614)** retired
+    # `a listener registry` -- a **sixteenth**, and the first departure whose subject was
+    # not in ij1 at all. The fifteen above were things nobody had written somewhere;
+    # `addMouseListener` and its five siblings are `java.awt.Component`'s, so there was
+    # nothing to write and a contract to read. **And this is the first departure whose
+    # entry could plausibly have overlapped a window row** -- its site set was
+    # `ImageCanvas.<init>` and `ImageWindow.<init>`, and `ij1/image_window.ImageWindow`
+    # grew six methods on this landing. A window row's nineteen are untouched anyway,
+    # because what those rows want is a *frame this port can show* and what this entry
+    # wanted was a list on a component: nearest miss this ledger has had, and still a miss.
+    assert len(names) == 17
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

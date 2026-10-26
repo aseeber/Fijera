@@ -1161,7 +1161,26 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: because it added none. A landing that transcribes an existing ij1 class changes PyFiji's
 #: side of the boundary and leaves ij1's graph exactly where it was — so the two kinds of
 #: motion this file can show are now separated by cause and not merely observed apart.
-DIGEST = "268eee42a360bb0f071410e51a67b4b87e470a425ed1d3c67db7bd84560b3f2f"
+#: **[#614](https://github.com/aseeber/PyFiji/issues/614) makes it `0 6` an EIGHTH
+#: consecutive time**, by the same cause as the seventh: a whole mechanism leaves, every
+#: surviving line is byte-identical, and the landing added no ij1 node. 18 entries fall to
+#: 17 and `a listener registry`'s six readings go with it.
+#:
+#: **The entry that left had the widest `sealed` reach in the file** — 380 of 422 rows,
+#: where the next widest is `a modal message box` — and that number was never a measure of
+#: the mechanism. Its two nodes were `ImageCanvas.<init>` and `ImageWindow.<init>`, which sit
+#: on the path from almost every row to a window, so the column was reporting *how many rows
+#: touch a window* and calling it *how many rows wait on a listener registry*. The six AWT
+#: registries those constructors install have no ij1 declaration to be a node, which is the
+#: whole of why the entry had to approximate itself by its first callers.
+#:
+#: That is the sharpest reading this file has of its own limit, and it is the one #193's
+#: *`sealed`'s apparent discrimination was a measure of its own incompleteness* predicts
+#: from the other end: here the incompleteness is not PyFiji's boundary but **ij1's graph
+#: having no node for the subject at all**. A site set is a reading of ij1's call graph; a
+#: mechanism outside ij1 can only ever be approximated in it by whoever calls it first, and
+#: the approximation's reach is that caller's.
+DIGEST = "4f9c30d85cfd0be14023d5b1f0c5eceecd4cd1ed8fef068ba263a471039cd59e"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1373,40 +1392,19 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.plugin.frame.Editor", "<init>"),                 # Editor.java:125,129
         ("ij.text.TextWindow", "<init>"),                     # TextWindow.java:44,56
     }),
-    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s one name, and **the only entry
-    # on this list whose site set has been replaced outright while the name stayed.**
+    # ~~`a listener registry`~~ LEFT WITH ITS MECHANISM AT
+    # [#614](https://github.com/aseeber/PyFiji/issues/614), and it was **the only entry here
+    # whose site set had been replaced outright while the name stayed** — #321 pointed it at
+    # ij1's four registries, #538 built all four, and the name survived on `Orthogonal
+    # Views`, which meant the six AWT ones. The two nodes it ended on were
+    # `ij.gui.ImageCanvas.<init>` and `ij.gui.ImageWindow.<init>`, the ij1 statements that
+    # install registries ij1 does not own.
     #
-    # #321 pointed it at ij1's own four registries — `IJ.addEventListener` (`IJ.java:2528`),
-    # `Executer.addCommandListener` (`Executer.java:265`), `ImagePlus.addImageListener`
-    # (`ImagePlus.java:3072`) and `Roi.addRoiListener` (`Roi.java:2920`) — because
-    # `EventListener.run` subscribes to every one of them (`:15-18`) before it logs a line,
-    # and a site set naming one would have let a walk report that row as reaching *the*
-    # mechanism on a quarter of it. [#538](https://github.com/aseeber/PyFiji/issues/538)
-    # **built all four**, with eleven of ij1's thirty-eight firing sites, and
-    # `Monitor Events...` runs. Those four nodes are therefore things this port has, and a
-    # reading taken on them would measure a mechanism nobody is waiting on — which matters
-    # here and not in the abstract, because `sealed` seals on `claim_audit.transcribes` and
-    # would have quietly started ruling rows out for the wrong reason.
-    #
-    # The name survives because `Orthogonal Views` still names it and still means it:
-    # `Orthogonal_Views.addListeners:168-177` subscribes one object to **eight** registries
-    # and #538 supplied two, leaving six that are `java.awt.Component`'s and
-    # `java.awt.Window`'s — mouse, mouse-motion, key, window, mouse-wheel, focus. None of
-    # those six is an ij1 method and none can be a node, which is `Show LUT`'s situation two
-    # entries down; the ij1 statements that **are** the subsystem are the two constructors
-    # that install them on ij1's side, `ImageCanvas.<init>:105-107` (mouse, mouse-motion,
-    # key) and `ImageWindow.<init>:95-101` (focus, window, mouse-wheel). Between them they
-    # install all six and nothing else does.
-    #
-    # So this entry is the specimen for a thing nothing else here records: **a mechanism
-    # name can outlive every one of its sites.** `command_survey.MECHANISM_NAMES` holds the
-    # vocabulary flat across the swap and this file moves by four nodes out and two in,
-    # which is why the two assertions that tie the files together are on the **key sets**
-    # and not on the values.
-    "a listener registry": frozenset({
-        ("ij.gui.ImageCanvas", "<init>"),                     # ImageCanvas.java:105-107
-        ("ij.gui.ImageWindow", "<init>"),                     # ImageWindow.java:95-101
-    }),
+    # The tombstone is here because the thing it demonstrated is a property of this file and
+    # not of that one: **a site set is a reading of ij1's call graph, and a mechanism outside
+    # ij1 can only ever be approximated in it by its first caller.** Those two constructors
+    # were the best nodes available and they were never the subsystem; `command_survey`'s
+    # retirement comment is where the whole account is.
     # `Image ▸ Color ▸ Show LUT`, [#335](https://github.com/aseeber/PyFiji/issues/335), and
     # **the one site set here that is deliberately narrower than its mechanism.** What that row
     # waits on is Java2D's rasterisation of a whole off-screen drawing — `drawRect`, 768
