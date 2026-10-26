@@ -619,7 +619,22 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # call. So the new caller is a window whose override exists for no other purpose, which
     # is the clearest instance this list has of what the seam is for -- keeping a non-image
     # window from becoming the current *image* window while it has focus.
-    assert callers == ["ij1/image_window.py", "ij1/non_blocking_generic_dialog.py",
+    # **An eleventh with [#613](https://github.com/aseeber/PyFiji/issues/613)**, `ij1/ij.py`,
+    # and it is the only one on this list that is **not** an activation, an override or a
+    # window fronting itself: `IJ.selectWindow:1596` is a *command* telling the manager
+    # which window is in front, two statements after `win.toFront()` asked the desktop for
+    # the same thing. Every caller above answers a question the toolkit asked; this one asks.
+    #
+    # It is also the only entry here that was a **declared absence while being buildable**.
+    # `select_window`'s docstring named `:1596` as not transcribed because *"`frontWindow`/
+    # `frontFrame` are the two fields `window_manager`'s own docstring names as absent, and
+    # nothing here reads them"* -- a sentence that was already false when written, since
+    # #406 added the field and #501 gave `get_active_window` a reader. Nothing could catch
+    # it: the statement sits three lines above a `raise`, so no run ever reached the line
+    # that would have falsified it. That is the shape this list should watch for next --
+    # not a missing caller, but a caller declared missing inside an arm that never runs.
+    assert callers == ["ij1/ij.py", "ij1/image_window.py",
+                       "ij1/non_blocking_generic_dialog.py",
                        "ij1/results_table.py", "ui/contrast_adjuster.py", "ui/editor.py",
                        "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
                        "ui/recorder.py", "ui/text_window.py"]

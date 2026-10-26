@@ -748,7 +748,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # of the #599 entry above: `a listener registry` is not a window, not a class and not
     # even ij1's — six `java.awt.Component` methods — and these three rows, which want
     # `ij.gui.RoiProperties` and `an overlay's label properties`, moved by nothing again.
-    assert len(cs.MECHANISM_NAMES) == 17
+    #
+    # **17 -> 16 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, a seventeenth
+    # consecutive landing with these three rows static, and the departing name is
+    # `IJ.selectWindow`. This one is *closer* to these rows than the last three were — it is
+    # ij1, it is a method, and its whole job is a window — and the gap is still total,
+    # because what `IJ.selectWindow` moves is which image the **manager** points at and what
+    # these three want is a form on the screen. Seventeen landings is long enough to say the
+    # thing this entry keeps circling: proximity in ij1's class graph is not evidence about
+    # whether a row's wait is shortened, and this is the nearest miss yet.
+    assert len(cs.MECHANISM_NAMES) == 16
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

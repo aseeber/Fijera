@@ -148,12 +148,22 @@ NOT_TRANSCRIBED = {
              "here, so the literal transcription of this row's two lines "
              "(Commands.java:44-45) is a no-op and File > Quit would be a menu row that "
              "does nothing"),
-    "tab": ("WindowManager.setCurrentWindow, which makes a window other than the front one "
-            "current (WindowManager.java:31-55) — the trimProcessor, the saveRoi and the "
-            "Window-menu checkmark. WindowManager.putBehind walks the image list backwards "
-            "and hands the result to IJ.selectWindow (:516), whose poll then waits for the "
-            "manager to agree and falls to this call when it does not (IJ.java:1609-1611). "
-            "ij1/window_manager holds that list's image half and no windows"),
+    # **`tab` left this table with [#613](https://github.com/aseeber/PyFiji/issues/613)**,
+    # the fifth of the seven #305 filed to land, and it is the first of the five to leave
+    # on a sentence that was **true in every clause** — which is worth separating from
+    # `revert`'s and `save`'s above, each of which named a mechanism and understated or
+    # re-aimed it. This one said `WindowManager.setCurrentWindow`, said what it does on the
+    # way (`trimProcessor`, `saveRoi`, the Window-menu checkmark), said how `putBehind`
+    # reaches it through `IJ.selectWindow:516`, and ended *"ij1/window_manager holds that
+    # list's image half and no windows"*. All of it checked out against ij1 and against
+    # this port, and the last clause was the one that priced the row wrong: the four
+    # members it was missing needed **no** second list, because `ImagePlus.win` is ij1's
+    # own bijection and `current_window` is that field read the other way round.
+    #
+    # So the row's bill was a derivation and two call sites, and the thing that had stood
+    # for it was a correct sentence read as an estimate. `window_manager`'s class docstring
+    # carries the finding where the next reader of a *"holds only the X half"* clause will
+    # meet it.
     # **Re-filed by [#495](https://github.com/aseeber/PyFiji/issues/495), and it is the one
     # label of that ticket's eight that moved rather than landed.** It named
     # `ij.plugin.frame.Editor`; its own committed cell says the window it opens is not ij1's.
@@ -265,11 +275,18 @@ class Commands:
     def run(self, arg):
         """Commands.run, Commands.java:17-48 — one `equals` chain on the argument.
 
-        **Eleven arms, three built, seven refusing by name and one with no row.** The
-        seven reach `_refuse` rather than the terminal raise, which is criterion 5: an
-        unbuilt arm says *which* arm it is. They are unreachable from a click — the row
-        refuses at `MENU_GAPS` before an `Executer` builds one of these — so what this
-        ladder answers is the other two doors, `IJ.runPlugIn` and a Python caller.
+        **Eleven arms, eight built, two refusing by name and one with no row.** The two
+        reach `_refuse` rather than the terminal raise, which is criterion 5: an unbuilt
+        arm says *which* arm it is. They are unreachable from a click — the row refuses at
+        `MENU_GAPS` before an `Executer` builds one of these — so what this ladder answers
+        is the other two doors, `IJ.runPlugIn` and a Python caller.
+
+        **`tab` is the one built arm that is *only* reachable from a click**, which is the
+        inverse of everything above it. The other seven answer a label and a scripted
+        caller alike; this one's body is a `WindowManager` walk that needs two image windows
+        in front of it, and the only thing in this tree that arranges two is a user or
+        `command_survey.precondition`. So a reader checking the arm's coverage will find it
+        exercised through `executer.run("Put Behind [tab]")` and not through `Commands()`.
 
         `ij` (`:38-40`) is the argument with no row at all, so it falls to the terminal
         raise beside a twelfth argument that does not exist. That is deliberate: ij1's own
@@ -290,6 +307,8 @@ class Commands:
             self.save()                                  # :32-33
         elif arg == "revert":
             self.revert()                                # :34-35
+        elif arg == "tab":
+            WindowManager.put_behind()                   # :41-42
         elif arg in NOT_TRANSCRIBED:                     # :41-47
             _refuse(arg)
         else:
@@ -556,13 +575,26 @@ class Commands:
 #: `hyper_stack_maker`, and `BUILT_LABELS` could not have told you either way. #370's own
 #: module inherits the sentence for an arm a **checkbox** selects — and unlike either arm
 #: named above, that one is reached by pressing OK.
-BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "Save")
+BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "Save",
+                "Put Behind [tab]")
 
-#: The three of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
-#: command table gives it. Registered under only those three for `converter.MENU_ROWS`' reason
+#: The eight of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
+#: command table gives it. Registered under only those eight for `converter.MENU_ROWS`' reason
 #: inverted: an argument with no branch raises rather than pretending. (The count read 31 in
 #: `executer._register_builtins` until #15 counted the `cmd.equals` chain; this module's docstring
 #: holds that correction and the two beside it.)
+#:
+#: **~~*"The three"*~~ — stale, and not by one landing.** It was written when this dict held
+#: `undo`, `open` and `new`, and was not corrected by #501 (which added two), #510 or #517
+#: (one each) — the same four landings `MENU_GAPS` below counts going the other way, seven
+#: to five. So the dict said seven while the sentence said three, with
+#: `test_the_gap_labels_are_the_command_tables_own` green throughout because it reads the
+#: *labels* against `menus.get_commands()` and never the count beside them. That is #604's
+#: finding — *a prose number that cites its oracle is still not checked by it* — in the one
+#: shape that tool cannot catch either, because `tools/prose_pins.py` matches digits and
+#: this one was spelled in words. Corrected here and **declared**: the fix is a word, not a
+#: derivation, and it will go stale again the next time this dict grows unless the reader
+#: who grows it counts `len(MENU_ROWS)`.
 #:
 #: `Undo` is `ij.plugin.Commands("undo")` — `Menus.java:140` is where ij1 says so.
 #:
@@ -578,23 +610,6 @@ BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "
 #: is held and nothing on screen says so; `Commands.new` **runs** that arm as of
 #: [#370](https://github.com/aseeber/PyFiji/issues/370), and `IJ.alt_key_down()` is false for
 #: every PyFiji gesture, so the fork is unreachable from here today whichever way it answers.
-MENU_ROWS = {
-    "Undo": "undo",                                       # Menus.java:140
-    "Open...": "open",                                    # Menus.java:112 · Ctrl+O
-    "Image...": "new",                                    # new01 · Ctrl+N
-    "Close": "close",                                     # Menus.java:130 · Ctrl+W
-    "Close All": "close-all",                             # Menus.java:131 · Ctrl+Shift+W
-    "Revert": "revert",                                   # Menus.java:134 · Ctrl+Shift+R
-    "Save": "save",                                       # Menus.java:132 · Ctrl+S
-}
-MENU_COMMAND = Commands
-
-#: The five rows that still refuse, `label -> mechanism` — seven at
-#: [#305](https://github.com/aseeber/PyFiji/issues/305), less the two
-#: [#501](https://github.com/aseeber/PyFiji/issues/501) landed. Bare noun phrases, because
-#: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
-#: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
-#: `overlay_commands.MENU_GAPS`' arrangement.
 #:
 #: **`Put Behind [tab]` keeps its bracket where `Add Selection...[b]` loses one**, and the
 #: difference is that only one of them is an accelerator. `Menus.java:237` passes the whole
@@ -603,8 +618,30 @@ MENU_COMMAND = Commands
 #: the label. `overlay01`'s `[b]` is the other thing — a props-file shortcut `Menus` parses
 #: out and redraws from a code (`:1523`) — so that label's key has no bracket and this one's
 #: does. Measured off `menus.get_commands()` rather than assumed, in
-#: `test_the_gap_labels_are_the_command_tables_own`, which since #501 checks the five that
-#: refuse and the two that run against the same table.
+#: `test_the_gap_labels_are_the_command_tables_own`, which partitions every label whose
+#: command table entry is an `ij.plugin.Commands(...)` across this dict and `MENU_GAPS`
+#: below — so a row that ran cannot quietly leave both tables at once, and this paragraph
+#: moved here with the label it is about rather than staying beside the gaps.
+MENU_ROWS = {
+    "Undo": "undo",                                       # Menus.java:140
+    "Open...": "open",                                    # Menus.java:112 · Ctrl+O
+    "Image...": "new",                                    # new01 · Ctrl+N
+    "Close": "close",                                     # Menus.java:130 · Ctrl+W
+    "Close All": "close-all",                             # Menus.java:131 · Ctrl+Shift+W
+    "Revert": "revert",                                   # Menus.java:134 · Ctrl+Shift+R
+    "Save": "save",                                       # Menus.java:132 · Ctrl+S
+    "Put Behind [tab]": "tab",                            # Menus.java:237 · Tab, no shortcut
+}
+MENU_COMMAND = Commands
+
+#: The two rows that still refuse, `label -> mechanism` — seven at
+#: [#305](https://github.com/aseeber/PyFiji/issues/305), less the two
+#: [#501](https://github.com/aseeber/PyFiji/issues/501) landed, less `revert` (#510),
+#: `save` (#517) and `tab` ([#613](https://github.com/aseeber/PyFiji/issues/613)).
+#: Bare noun phrases, because
+#: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
+#: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
+#: `overlay_commands.MENU_GAPS`' arrangement.
 #:
 #: **`Startup Macros...` is two paths and one row here.** Its second path is
 #: `<popup> > Startup Macros...`, which `command_survey.classify_row` files under *the popup
@@ -612,6 +649,5 @@ MENU_COMMAND = Commands
 #: `MacroInstaller` and not through `COMMANDS` — so one entry discharges both.
 MENU_GAPS = {
     "Quit": NOT_TRANSCRIBED["quit"],
-    "Put Behind [tab]": NOT_TRANSCRIBED["tab"],
     "Startup Macros...": NOT_TRANSCRIBED["startup"],
 }

@@ -988,6 +988,7 @@ class ImageWindow(awt_listener.ListenerRegistries):
 
     Both classes satisfy one protocol and neither approximates the other:
 
+        get_image_plus()         `getImagePlus`, ImageWindow.java:468-470
         bounds()                 the frame rectangle, `(x, y, w, h)`
         insets()                 `getInsets(true)`  — small-image margins included
         bare_insets()            `getInsets(false)` — the one caller is `fitToWindow`
@@ -1006,7 +1007,12 @@ class ImageWindow(awt_listener.ListenerRegistries):
         add_mouse_wheel_listener   — see `awt_listener.ListenerRegistries`
         add_focus_listener
 
-    **The last six arrived with [#614](https://github.com/aseeber/PyFiji/issues/614)**, and
+    **`get_image_plus` arrived with [#613](https://github.com/aseeber/PyFiji/issues/613)**
+    and is listed first because it is the only member that is not a question about geometry,
+    an event registry or a lifecycle: it is the back-reference `WindowManager` walks when
+    `Window ▸ Put Behind [tab]` hands a window to `IJ.selectWindow`. See the method.
+
+    **The six before it arrived with [#614](https://github.com/aseeber/PyFiji/issues/614)**, and
     they are `java.awt`'s rather than `ImageWindow`'s for the same reason the three before
     them were: `ImageWindow extends java.awt.Frame`, so `addWindowListener`,
     `addMouseWheelListener` and `addFocusListener` have no line number in ij1's own file.
@@ -1066,6 +1072,22 @@ class ImageWindow(awt_listener.ListenerRegistries):
     def get_canvas(self):
         """getCanvas, ImageWindow.java:506-508 — the field the constructor's caller set."""
         return self.canvas
+
+    def get_image_plus(self):
+        """getImagePlus, ImageWindow.java:468-470 — `return imp`.
+
+        [#613](https://github.com/aseeber/PyFiji/issues/613), and the first member of the
+        protocol above asked by `WindowManager` rather than by a canvas, a layout or a
+        row: `setCurrentWindow:32` asks it inside the deadlock guard, `:41` for
+        the outgoing image's `trimProcessor`/`saveRoi`, and `:54` for the `Recorder` line.
+
+        The field has been here since this class's first line and ij1's accessor over it
+        had no caller until now; it is added rather than left to `.imp` because the other
+        two implementations answer it as a method (`ui/image_window.ImageWindow` already
+        did, `command_survey._Window` gained it on the same commit) and a protocol whose
+        members are attributes in one implementation is the defect `bounds` was.
+        """
+        return self.imp
 
     def bounds(self):
         """`java.awt.Window.getBounds()` — the frame, decoration included.

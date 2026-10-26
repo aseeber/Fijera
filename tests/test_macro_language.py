@@ -1414,7 +1414,12 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # `ij.plugin.GifWriter`, a fifth. 17 after #614 retired `a listener registry`, a
     # sixth -- and the first whose entry named no ij1 thing at all: six
     # `java.awt.Component` methods, paid by reading `AWTEventMulticaster.add`.
-    assert len(names) == 17
+    # 16 after #613 retired `IJ.selectWindow`, a seventh such landing and the first whose
+    # entry was paid by **reading a field the port already had the other way round** --
+    # `ImagePlus.win` -- rather than by writing a class, a seam or a contract. Seven
+    # landings this count could not see coming, and the membership above is still where
+    # this test's claim lives.
+    assert len(names) == 16
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

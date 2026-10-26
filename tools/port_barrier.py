@@ -3577,8 +3577,43 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: deleted was a whole-body `_refuse` and the one added (`get_stack`) refuses on a branch.
 #: A row that starts running takes a whole-body refusal off this count and leaves the total
 #: alone, which is the shape #603 recorded from the other direction.
+#:
+#: **876/1219/1 -> 877/1220/1 over 2096 -> 2098 methods with
+#: [#613](https://github.com/aseeber/PyFiji/issues/613)**: two arrived, none left, **none
+#: flipped**, one `built` and one `refuses`. That is the smallest census motion a landing
+#: that makes a menu row run has produced, and it is smaller than the landing — which is the
+#: finding, and it is about *this tool's population* rather than about the row.
+#:
+#: **Four of the six methods #613 wrote are invisible here, because
+#: `WindowManagerState` is not a class `claim_audit.transcribed_classes` credits.**
+#: `current_window`, `get_current_index`, `set_current_window` and `put_behind` are the whole
+#: of `Window ▸ Put Behind [tab]`'s bill and `--method WindowManagerState.put_behind` answers
+#: *"not a class this walk credits"*. The reason is upstream and is not a defect to fix here:
+#: that module holds its state in an instance behind a module-level **name** (`WindowManager =
+#: WindowManagerState()`) because ij1's is a class of statics, so the class ij1 declares and
+#: the class this port writes do not share a name — and the credit list is keyed on ij1's.
+#: So a census that reports where transcription ends has a blind spot exactly over the
+#: classes that renamed themselves to stay faithful, and `window_manager`, `undo` and `prefs`
+#: are the shape of it.
+#:
+#: The two that *are* counted say something about the other half of the landing.
+#: `ImageWindow.get_image_plus` is `built` — a one-line accessor with nothing behind it,
+#: the 877th. `ImagePlus.save_roi` is `refuses` with **315** refusals behind it, which is
+#: `Commands.run`'s own number on the same walk: both reach `image_roi`'s arms through
+#: `get_processor`, and neither reaches them from the row. So the one method this landing
+#: added to the `refuses` column is the one statement of `setCurrentWindow` that a
+#: *reference cell cannot see at all* — `roi.previous_roi` has no reader yet — while the
+#: four that carry the row are not in the column.
+#:
+#: `MODULES` **flat at 303**, `REFUSING_DEFS` 335 -> **334** and `WHOLE_BODY_REFUSALS`
+#: **flat at 81**: one raiser left (`Ij.select_window`'s timeout arm) and none arrived, and
+#: it was a *branch* refusal rather than a door, so the pair moves by one and zero. That is
+#: #614's pair inverted — there a whole-body door left and a branch refusal arrived, holding
+#: the total still and moving the doors; here a branch refusal leaves alone. The two
+#: landings together are the cleanest statement of what separates the counts: the total is
+#: `raise` sites and the doors are *methods whose whole body is one*.
 MODULES = 303               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 335         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 334         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

@@ -8693,7 +8693,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: tier emptied long ago and its `specimen-dependent` tier empties here, so the submenu
 #: `executer.NotBuilt` was invented for (#39, 26 of its 27 rows) now holds no backlog group
 #: at all — the second in this tree, after `Process > Batch`.
-BACKLOG_GROUPS = 24
+#:
+#: **24 -> 23 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, on a one-row group
+#: again — `Window @ invariant`, whose row was `Put Behind [tab]` — and that is **two
+#: consecutive one-row groups**, which is new. What the pair says is not about the rule but
+#: about what the backlog has left: **thirteen of the 23 surviving groups hold one row**, so
+#: the property #147 chose this key for — *a key that credits a whole submenu to one ticket,
+#: and falls only on the landing that takes its last row* — stops discriminating once the
+#: group and the row are the same thing. #605's four-row group clearing in two halves is the
+#: last time the distinction did any work, and the entries above should be read with that in
+#: mind: the key is becoming a row count by attrition.
+#:
+#: `Window` is the **third** submenu to hold no backlog group at all, after `Process > Batch`
+#: and `Image > Stacks`, and it is the first to get there on a single row.
+BACKLOG_GROUPS = 23
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10115,7 +10128,16 @@ BACKLOG_GROUPS = 24
 #: It also empties `Image ▸ Stacks` of both backlog buckets, which is the submenu
 #: `executer.NotBuilt` was invented for (#39, 26 of its 27 rows) —
 #: `tests/test_zproject.py`'s own closing assertion is where that is pinned.
-BACKLOG_ROWS = 66
+#:
+#: **66 -> 65 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, one row:
+#: `Window ▸ Put Behind [tab]`. No `<popup>` twin, so the collision ledger holds — and it is
+#: a **fourth** reading for the column this pin has no room for, and the plainest one yet:
+#: the mechanism was paid here, it *was* an ij1 method with a body, and the refusal naming it
+#: was accurate in every clause — so the row left for a reason none of the three above
+#: covers, which is that **the refusal was right and the work it implied was not the work**.
+#: Four causes now, all of them *a label leaving a table*, and the pin still cannot tell any
+#: of them apart.
+BACKLOG_ROWS = 65
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -13501,7 +13523,23 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # two together are #147's rejection stated twice from opposite ends — this rival's two
     # numbers measure *how many other classes the departing row shares a line with* and
     # nothing about the work. Eleven divergences now.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (24, 17)
+    #
+    # **#613 moves BOTH of the rival's numbers and the chosen rule by zero** — `(24, 17)` to
+    # `(23, 15)` — which is the **third** entry where the rival moves and the chosen rule
+    # does not, and the first where it moves by three. `Window @ invariant` empties on its
+    # one row, so the line goes; `ij.plugin.Commands` was that line's only class and keys in
+    # two others (`File @ invariant` for `Quit`, `Plugins > Macros @ invariant` for
+    # `Startup Macros...`), so C(3,2)=3 pairs become C(2,2)=1 and **two** pairs go with it.
+    # The chosen rule scores zero because `Commands` is a class key with those two rows left.
+    #
+    # Read against the entry directly above, this is the cleanest statement of the rival's
+    # defect this comment has. #614 took a one-row group off a class that keyed **nowhere
+    # else** and lost a line and no pairs; #613 takes a one-row group off a class that keys
+    # in two other places and loses a line and two pairs. **Same shape of landing, same size
+    # of work, twice the score** — and the difference is entirely a property of
+    # `ij.plugin.Commands`' spread across the menu bar, which no ticket-sizer should be able
+    # to see. Twelve divergences now.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (23, 15)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

@@ -1097,7 +1097,13 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # file's own entry is `java.awt.Robot`: #606's departing name was the *nearest* thing
     # in the vocabulary to an ij1 class and #614's is neither near nor far — a contract in
     # `java.awt`, which is the same directory `Robot` was in and a different kind of thing.
-    assert len(cs.MECHANISM_NAMES) == 17
+    # **17 -> 16 with [#613](https://github.com/aseeber/PyFiji/issues/613)**, a fifth
+    # consecutive bystander move and a third that moves the vocabulary: `Put Behind [tab]`
+    # left on `IJ.selectWindow` and nothing about `ij.plugin.ScreenGrabber`'s three rows
+    # changed. Five consecutive is long enough to stop reporting each one as news — what
+    # the pair below is for is the *disagreement*, and it has now seen the total move alone
+    # twice and both move three times, which is the whole range it can show.
+    assert len(cs.MECHANISM_NAMES) == 16
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1120,7 +1126,14 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # ran. Two landings running have now moved both numbers, which is what this pair is
     # for — the two earlier bystanders moved the total alone, so the file has seen the
     # coincidence it was written against and the real thing twice each.
-    assert len(cs.live_refusals()) == 26
+    # 26 -> 25 with [#613](https://github.com/aseeber/PyFiji/issues/613), a fifth
+    # consecutive bystander move and the third running to move both halves: `Put Behind
+    # [tab]` ran. Three one-and-ones in a row is the longest this file has recorded, and
+    # the honest reading of it is the opposite of the paragraph above: the pair stops
+    # discriminating when every landing takes a one-label name, and the queue is now mostly
+    # one-label names. What the pair was written to catch — a total moving with the
+    # vocabulary still — has not happened since #605.
+    assert len(cs.live_refusals()) == 25
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
