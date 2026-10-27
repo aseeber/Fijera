@@ -700,7 +700,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # costing a tenth of what the next-cheapest of the six did. The count and the work
     # under it are not merely unrelated — they are unrelated **even when the sentence is
     # true**, which is the strongest form of this paragraph and the last one it needs.
-    assert len(live) == 25, (
+    #
+    # **24 after [#615](https://github.com/aseeber/PyFiji/issues/615)**, one label, and it
+    # is the paragraph above read from the other end: `Magic Montage Tools`' entry was also
+    # accurate in every clause, and it cost **two** of the six relations' worth of work --
+    # a method over a resource tree the package had, and 280 lines of slot arrays. So a
+    # true sentence has now produced both the cheapest label this count has lost and one of
+    # the dearer ones, within three landings, and nothing in the sentence distinguished
+    # them.
+    assert len(live) == 24, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -757,7 +765,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # direction from the way ij1 stores it. Nothing was read that had not been read and
     # nothing was measured. Four axes, and the only thing they have in common is that each
     # was invisible from the entry's own sentence.)
-    assert len(cs.MECHANISM_NAMES) == 16, (
+    # (**15 after [#615](https://github.com/aseeber/PyFiji/issues/615)**: one retired, none
+    # declared, its one label freed -- `the toolbar's macro-tool slots`, and it is a
+    # **fifth** axis. The four above were paid by reading ij1, by measuring a toolkit, by
+    # reading a specification and by re-reading a field the port already held; this one was
+    # paid by **shipping a resource**. `src/pyfiji/ij1/macros/MagicMontageTools.txt` is
+    # ij1's own 12,805 bytes, byte-identical to the jar's, and without it the 280 lines of
+    # slot arrays would have had nothing to install. Five axes, and the only thing they
+    # have in common is still that each was invisible from the entry's own sentence.)
+    assert len(cs.MECHANISM_NAMES) == 15, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "

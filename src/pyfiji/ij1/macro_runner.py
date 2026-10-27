@@ -76,10 +76,14 @@ WHAT IS NOT TRANSCRIBED
 * **`runMacroFromJar` (`:186-210`)** — the *plugins folder* half of the pair below, which
   asks the plugin class loader for a resource inside somebody else's jar. PyFiji has no
   plugins folder; `runMacroFromIJJar` is built because its resources are this package's own.
-* **`installTool` (`:52-54`'s arm)**, which hands a `Tool.ijm` or `Menu.ijm` to
-  `MacroInstaller.installTool` and so to the toolbar's macro-tool slots —
-  `ij1/macro_installer.install`'s `is_tool` branch, and a mechanism
-  `command_survey.MECHANISM_NAMES` already declares.
+* ~~**`installTool` (`:52-54`'s arm)**~~ — **built at
+  [#615](https://github.com/aseeber/PyFiji/issues/615)**, which transcribed the toolbar's
+  macro-tool slots and retired that name from `command_survey.MECHANISM_NAMES`. The arm
+  now calls `macro_installer.MacroInstaller.install_tool` and stops four frames later at
+  `Toolbar.setPrefs`, the `toolbar.tool0N` write that is the **single**-tool overload's
+  last statement (`Toolbar.java:1879-1880`). A `Tool.ijm` gets its slot, its icon and its
+  popup, and then the session cannot remember it — which is a sharper sentence than the
+  one this entry carried for 545 tickets, and a preference write rather than a mechanism.
 * **`getFilePath`/`setFilePath` (`:346-352`)**, the public pair over `file_path` below. The
   field is written; the accessors have no caller, here or in `ij/`.
 
@@ -454,12 +458,15 @@ class Macro_Runner:
         if arg.startswith(IJ_JAR_PREFIX):                         # :50-51
             return self.run_macro_from_ij_jar(arg, None)
         for suffix in TOOL_SUFFIXES:                              # :52-54
+            # `:54` — `(new MacroInstaller()).installTool(path)`. **Built at
+            # [#615](https://github.com/aseeber/PyFiji/issues/615)**, which paid the
+            # toolbar's macro-tool slots this arm had named since #70. It is a *single*
+            # tool, so it takes `Toolbar.addMacroTool(name, installer)` and stops at that
+            # overload's last statement, `setPrefs` — a preference write and not a slot.
             if arg.endswith(suffix):
-                raise NotTranscribed(
-                    f"a {suffix} name reaches MacroInstaller.installTool "
-                    f"(Macro_Runner.java:54), the toolbar's macro-tool slots — "
-                    f"ij1/macro_installer.install's is_tool branch, which "
-                    f"command_survey.MECHANISM_NAMES declares")
+                from pyfiji.ij1 import macro_installer
+
+                return macro_installer.MacroInstaller().install_tool(arg)   # :54
         return self.run_macro_file(                               # :56-61
             arg if is_full_path(arg) else menus.plugins_path() + arg, None)
 

@@ -425,6 +425,14 @@ IJ_JAR = pathlib.Path("C:/Utility/Fiji.app/jars/ij-1.54p.jar")
 JAR_MACROS = {"InvertAllLuts": None, "ShowAllLuts": "display",
               "MeasureStack": None, "Search": None}
 
+#: The jar's macro **sets**, which reach this package by the other door:
+#: `MacroInstaller.openFromIJJar(path)` (`MacroInstaller.java:421-437`) rather than
+#: `Macro_Runner.runMacroFromIJJar(name)` (`:212-240`). One entry, and the difference from
+#: `JAR_MACROS` above is what the row does with the text — `install` adds menu rows and
+#: toolbar slots where `runMacroFile` hands it to an interpreter.
+#: [#615](https://github.com/aseeber/PyFiji/issues/615).
+INSTALLED_SETS = ("MagicMontageTools",)
+
 
 def _jar_macro(name):
     """One `macros/*.txt` out of `ij-1.54p.jar`, as **bytes**.
@@ -491,11 +499,28 @@ def test_the_macro_this_row_runs_is_the_jars_own_bytes_and_not_a_retyping():
         assert agree == (name != "InvertAllLuts"), (
             name, "exactly the macro with a non-ASCII byte in it")
     # **One committed file per row that runs**, which is `macro_runner.MACROS_DIR`'s own
-    # rule (`macro_runner.py:163-166`) — so the set on disk is derived from `JAR_MACROS`
-    # rather than listed, and a row landing without its macro fails here.
-    runs = {name for name, key in JAR_MACROS.items() if key is None}
+    # rule (`macro_runner.py:163-166`) — so the set on disk is derived rather than listed,
+    # and a row landing without its macro fails here.
+    #
+    # **The directory has two doors as of
+    # [#615](https://github.com/aseeber/PyFiji/issues/615)** and this rule had only ever
+    # counted one. `IJ.runMacroFile("ij.jar:Search")` reaches it through
+    # `Macro_Runner.runMacroFromIJJar`, which takes a resource *name*; `Magic Montage Tools`
+    # reaches the same directory through `MacroInstaller.openFromIJJar`, which takes a
+    # resource *path* (`/macros/MagicMontageTools.txt`). Two ij1 methods, two spellings, one
+    # package — so the union is what the rule is about, and keeping them as separate
+    # constants is what says a file is here because a row reads it rather than because
+    # somebody copied it in.
+    runs = {name for name, key in JAR_MACROS.items() if key is None} | set(INSTALLED_SETS)
     on_disk = {p.stem for p in pathlib.Path(macro_runner.MACROS_DIR).glob("*.txt")}
     assert on_disk == runs
+    # And each of the second door's files is the **jar's** bytes and not `build/ij1src`'s,
+    # which is `_jar_macro`'s own warning applied to the copy this repo ships: the source
+    # tarball holds the same file and a port graded against it would be grading the thing
+    # the jar was built from. Byte-for-byte, so a re-copy from the wrong tree fails here.
+    for name in sorted(INSTALLED_SETS):
+        shipped = (pathlib.Path(macro_runner.MACROS_DIR) / f"{name}.txt").read_bytes()
+        assert shipped == _jar_macro(name), name
     for name in sorted(runs):
         committed = pathlib.Path(macro_runner.MACROS_DIR) / f"{name}.txt"
         assert committed.read_bytes() == _jar_macro(name), name
@@ -1419,7 +1444,13 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # `ImagePlus.win` -- rather than by writing a class, a seam or a contract. Seven
     # landings this count could not see coming, and the membership above is still where
     # this test's claim lives.
-    assert len(names) == 16
+    # 15 after #615 retired `the toolbar's macro-tool slots`, an **eighth** such landing
+    # and the first whose entry had named exactly one label for its whole life -- #147 to
+    # #615, 468 issue numbers, never gaining or losing one. Every other retirement this
+    # count has seen took a name that gated two rows or seven or eighteen, so this is also
+    # the only one where the pane's caution -- *one label here is one label that runs the
+    # day that mechanism lands* -- came out exact rather than as an upper bound.
+    assert len(names) == 15
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

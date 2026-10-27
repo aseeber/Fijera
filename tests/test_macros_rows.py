@@ -1524,7 +1524,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the point the state changes. And the call is unreachable from this suite — nothing
     # opens a recorder window — so the numerator moved on a transcription that cannot run,
     # which is the blind spot the `paste_controller` entry above names from the other side.
-    assert (recorder_hits, total) == (79, 303)
+    # **(79, 303) -> (81, 304) with [#615](https://github.com/aseeber/PyFiji/issues/615)**,
+    # and the numerator moves for a **fourth** reason: two `ij1/toolbar.py` refusal
+    # sentences name `Recorder.record("setTool", name)` -- `setTool2`'s, at
+    # `Toolbar.java:889` -- and ij1 writes that line at the point the state changes for the
+    # same reason the entry above gives, because selecting a tool is not a dialog either.
+    # Both are unreachable from this suite: nothing opens a recorder window, and nothing
+    # reaches `setTool2` at all. The denominator moves by one on
+    # `ij1/macro_tool_runner.py`.
+    assert (recorder_hits, total) == (81, 304)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -2099,7 +2107,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # work: a correction about callers, a measurement note, a plain refusal, a module
     # arriving, and now a live call site nothing reaches. The last is the one closest to
     # what a reader would assume this pin counts and is still not it.
-    assert (before, before_interp) == (66, 50)
+    # **(66, 50) -> (67, 50) with [#615](https://github.com/aseeber/PyFiji/issues/615)**,
+    # the recorder half alone a sixth time and the gap widens to 17. The module is
+    # `ij1/toolbar.py` and the cause is the **fifth** again rather than a sixth -- a live
+    # call site nothing reaches -- but one level further out: `Recorder.record("setTool",
+    # name)` is inside `setTool2`, which this port refuses by name, so the mention is in a
+    # refusal sentence rather than in transcribed code. Six readings, five relationships,
+    # and the newest one is a call named by a refusal that names it precisely because the
+    # port cannot make it.
+    assert (before, before_interp) == (67, 50)
     assert recorder_hits > interpreter_hits
 
 

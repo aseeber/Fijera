@@ -19,6 +19,14 @@ that does not belong in either.
 > ticket's cost is the number of distinct subsystems its arms touch, and that figure is now
 > seven rather than eight. Read every count off
 > `tests/test_simple_commands.py`, never off this page; `the-headless-message-box.md` is #509.
+>
+> **STILL SUPERSEDED, 2026-10-26.** Live: 21 rows run and 3 refuse
+> ([#615](https://github.com/aseeber/PyFiji/issues/615), `the-macro-tool-slots.md`), and
+> §3's `magic` line is gone — `the toolbar's macro-tool slots` left `MECHANISM_NAMES`
+> entirely, which is the only line of that table whose mechanism gated **no other label in
+> the whole inventory**. On the same landing this class stopped being a maximal-span class
+> in the backlog: three groups against `ij.plugin.Selection`'s four, where #147 measured
+> fourteen. The subsystem count §4 is about is now **six**.
 
 ## 1. The answer, and the size of it
 

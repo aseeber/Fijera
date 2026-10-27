@@ -1200,7 +1200,26 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: produce the same inflated reading, and in neither case could `--check` tell: the site set
 #: is authored, and the only thing that grades it is a reader asking what the row actually
 #: stops on.
-DIGEST = "f21b2a3ab1a4d5832855eb7e2f509c195b0adfd29a9bd7c409c08eaedb7abd52"
+#:
+#: **[#615](https://github.com/aseeber/PyFiji/issues/615) makes it `0 6` a TENTH consecutive
+#: time**, by the same cause a fourth time: 16 entries fall to 15, `the toolbar's macro-tool
+#: slots`' six readings go with it, every surviving line is byte-identical, and the landing
+#: added no ij1 node. That last clause is worth stating precisely here, because this is the
+#: first of the four where it is **not** obvious from the diff of the port: #615 wrote 280
+#: lines of `ij1/toolbar.py` and a new module, and still added no node — because every one
+#: of those lines is a transcription of a method `ij/gui/Toolbar.java` already had, and this
+#: file's graph is ij1's. A port growing and this table standing still is the normal state
+#: of a transcription campaign, not a coincidence that has now happened four times.
+#:
+#: **The entry that left is the third in four to be mis-seeded, and in the third distinct
+#: way.** #614's was seeded too *narrowly* (no ij1 node for the subject, so its first
+#: callers stood in, and `sealed` measured how many rows touch a window); #613's was seeded
+#: too *widely* within ij1 (both overloads, where the row reached one); this one was seeded
+#: **outside the port's reach entirely** — `("ij.plugin.tool.PlugInTool", "<init>")` is the
+#: base class of eleven ij1 tools, and the one label behind the name touched none of them.
+#: It reached the slots through `MacroToolRunner`, which is a `PlugInTool` and is the only
+#: one this port has a line of. Three causes, one symptom, and `--check` saw none of them.
+DIGEST = "ac29a9c839f33f0727a2ec68b83e55b7f3819dc2f6ded685028f06b0b949b6a6"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1382,10 +1401,18 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "the JVM's own property table": frozenset({
         ("ij.plugin.JavaProperties", "doFullDump"),           # JavaProperties.java:181
     }),
-    "the toolbar's macro-tool slots": frozenset({
-        ("ij.gui.Toolbar", "addTool"),                        # Toolbar.java:1743
-        ("ij.plugin.tool.PlugInTool", "<init>"),
-    }),
+    # ~~`the toolbar's macro-tool slots`~~ — **its node went with the vocabulary entry at
+    # [#615](https://github.com/aseeber/PyFiji/issues/615)**, which built it. The seeds
+    # were `("ij.gui.Toolbar", "addTool")` and `("ij.plugin.tool.PlugInTool", "<init>")`,
+    # and the second is worth a line on the way out: **it seeded a class this port has
+    # never had a line of**, and still has none of, because the row behind the name reached
+    # the slots through `MacroToolRunner` — a `PlugInTool` subclass — rather than through
+    # any `PlugInTool` of ij1's own. So that seed widened every column of this entry by the
+    # whole of `ij.plugin.tool`'s eleven tools, none of which the one label could touch,
+    # and `--check` cannot see it for the reason #613 recorded: a site set is authored.
+    #
+    # Its last committed reading was `name 92 330 422`, `partial 397 25 422` and
+    # `sealed 374 48 422` — the inflated one that measurement describes.
     # **`ij.text.TextWindow` is the fourth site as of
     # [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it was the only node in this
     # table that two mechanisms shared: `TextWindow extends Frame` (`TextWindow.java:17`), so

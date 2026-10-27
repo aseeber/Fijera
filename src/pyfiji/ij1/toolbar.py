@@ -14,6 +14,7 @@ import os
 from pyfiji.ij1 import prefs
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.imagej import BACKGROUND
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.painter import Painter
 
 # --------------------------------------------------------------------------
@@ -87,6 +88,22 @@ LINE, POLYLINE, FREELINE = 4, 5, 6                              # :28-30
 POINT = CROSSHAIR = 7                                           # :31
 WAND, TEXT, UNUSED, MAGNIFIER = 8, 9, 10, 11                    # :32-35
 HAND, DROPPER, ANGLE, CUSTOM1 = 12, 13, 14, 15                  # :36-39
+CUSTOM2, CUSTOM3, CUSTOM4 = 16, 17, 18                          # :40-42
+CUSTOM5, CUSTOM6, CUSTOM7 = 19, 20, 21                          # :43-45
+
+#: `Toolbar.java:57-59` — the slot arithmetic every custom-tool method indexes against.
+#: `NUM_TOOLS` is 23 where `NUM_BUTTONS` above is 21, and the difference is not an error:
+#: the button count is what is drawn (twelve built-ins, the gap, seven custom slots and
+#: the More-Tools slot), the tool count is ij1's **id** space, which spends three ids on
+#: the one line slot (`LINE`, `POLYLINE`, `FREELINE`) and one on `UNUSED`. So
+#: `getNumTools()-1` is the More-Tools slot, id 22, and `getNumTools()-2` is `CUSTOM7`.
+NUM_TOOLS = 23                                                  # :57
+MAX_EXTRA_TOOLS = 8                                             # :58
+MAX_TOOLS = NUM_TOOLS + MAX_EXTRA_TOOLS                         # :59
+
+#: `Toolbar.TOOL_KEY`, `Toolbar.java:68` — the prefix of the seven `toolbar.tool0N` keys
+#: `installStartupTools` reads and `setPrefs` writes.
+TOOL_KEY = "toolbar.tool"
 
 #: `Toolbar.toolID(int x)`'s switch, `Toolbar.java:1110-1123`, as a table: strip index
 #: to tool id. ij1 spells it as a `switch` over `x/buttonWidth` and the inverse,
@@ -99,22 +116,56 @@ HAND, DROPPER, ANGLE, CUSTOM1 = 12, 13, 14, 15                  # :36-39
 #: (`:70`) and therefore the honest entry; the other two are named here so a reader knows
 #: what is missing rather than finding a wrong id later. Same for `ANGLE` at index 5,
 #: which is a plain constant and needs no note, and for `default: return index + 3`
-#: (`:1122`) — the custom slots, which `fiji_toolset` fills and nothing yet asks the id of.
+#: (`:1122`) — the custom slots, whose id this module **does** now get asked for, by
+#: `MacroInstaller.install:180` through `get_tool_id`. See `tool_id`: that constant is
+#: `index + 2` in this module's index space and was wrong here for nine slots.
 _TOOL_IDS = [RECTANGLE, OVAL, POLYGON, FREEROI, LINE, ANGLE,
              POINT, WAND, TEXT, MAGNIFIER, HAND, DROPPER]
 
 
 def tool_id(index):
-    """`Toolbar.toolID`'s answer for a strip index — `Toolbar.java:1106-1124`.
+    """`Toolbar.toolID`'s answer for a strip index — `Toolbar.java:1105-1124`.
 
     Takes an index (what `tool_at` returns) and gives ij1's tool id (what
-    `Toolbar.getToolId()` returns). Past the twelve built-ins it is ij1's
-    `default: return index + 3`, which lands `CUSTOM1 = 15` on index 12 — the first slot
-    after the 9 px gap.
+    `Toolbar.getToolId()` returns).
+
+    **THE CUSTOM ARM WAS `index + 3` AND IS `index + 2`, AND THE CONSTANT WAS NEVER THIS
+    FUNCTION'S TO COPY** ([#615](https://github.com/aseeber/PyFiji/issues/615)). ij1's
+    `default: return index+3` reads an index taken *after* `:1107` has subtracted the gap:
+
+        private int toolID(int x) {
+            if (x>buttonWidth*12+gapSize) x -= gapSize;
+            int index = x/buttonWidth;
+            switch (index) { … default: return index + 3; }
+        }
+
+    so ij1's first custom slot is index **12** and `12+3` is `CUSTOM1`. `tool_at` above
+    does the gap arithmetic the other way — it adds `buttonWidth-gapSize` back, which is
+    what makes a custom slot's index the *drawing* index `button_x` and `draw_toolbar`
+    use — so the first custom slot is index **13** here, and `13+3` was `CUSTOM2`. Every
+    custom slot answered one id high, and the More-Tools slot answered 23, which is
+    `getNumTools()` and not a tool at all.
+
+    **Nothing could see it until something asked.** The old docstring for this arm said
+    *"which lands `CUSTOM1 = 15` on index 12"* — a true sentence about ij1 beside a
+    function nothing ever called with 12, because `tool_at` cannot return it (12 is the
+    9 px gap and the answer there is `None`). The arm's one caller was
+    `ui/canvas.py`'s three `tool_id(self.win.app.toolbar.current)` reads, which matter only
+    after a click on a custom slot, and no test had clicked one. It was found by
+    `ui/toolbar.Toolbar.current` becoming a property over `Toolbar.current`: that round
+    trip is `tool_index(tool_id(i)) == i`, and it is false for exactly these nine indices.
+    `tests/test_toolbar.py::test_tool_id_agrees_with_ij1s_own_method_over_every_slot_on_the_strip`
+    is the oracle, and it compares against `toolID` written out rather than against a list
+    of twenty ids.
+
+    So `tool_index` and this really are each other's inverse, which the note on
+    `_TOOL_IDS` above had said they were *not* — and that note was reporting the defect
+    rather than a property of ij1. The two ij1 switches disagree because they speak
+    different index spaces; PyFiji has one index space, so here they agree.
     """
     if 0 <= index < len(_TOOL_IDS):
         return _TOOL_IDS[index]
-    return index + 3                                            # :1122
+    return index + 2                                            # :1122, in this index space
 
 
 #: `Toolbar.toolIndex(int tool)`, `Toolbar.java:1084-1103` — the **other** direction, and
@@ -370,6 +421,573 @@ def macro_tool_status(name):
     if i != -1:
         return name[:i + 4]
     return name
+
+
+# --------------------------------------------------------------------------
+# The custom tool slots — Toolbar.java:80-85, :1743-1859, :2101-2108
+# --------------------------------------------------------------------------
+#: ij1's four parallel arrays over the whole id space (`Toolbar.java:80-83`). Module
+#: level and not an object's, because **`current` is `static` in ij1** (`:260-261` reads
+#: it from a static method with no instance) and the other four are reached only through
+#: the one `instance`; `repaint_listener` above already carries that reading, and
+#: `window_manager`'s module-level lists are the same shape for the same reason.
+#:
+#: `names[i]` is the tool's declared name with its icon stripped, `icons[i]` the icon
+#: string after the `-`, `tool_runners[i]` the `PlugInTool` a click dispatches to, and
+#: `tool_menus[i]` the `java.awt.PopupMenu` a `… Menu Tool` drops down. Only the custom
+#: range `CUSTOM1..getNumTools()-2` is ever written, except for `getNumTools()-1` — the
+#: More-Tools slot, which `Toolbar.java:143-144` fills in the constructor and `add_tool`
+#: shuffles along when it grows the strip.
+names = [None] * MAX_TOOLS                                      # :80
+icons = [None] * MAX_TOOLS                                      # :81
+tool_runners = [None] * MAX_TOOLS                               # :82
+tool_menus = [None] * MAX_TOOLS                                 # :83
+
+#: `Toolbar.java:143-144`, in ij1's **constructor** — the More-Tools slot's name and icon,
+#: written once per JVM at `getNumTools()-1` and never by `addTool`. Spelled at module
+#: scope for the reason `_current` is: ij1 reaches this through the one `instance`.
+#:
+#: **It is what makes `resetTools`' bound observable.** That loop runs to
+#: `getNumTools()-1` *exclusive*, so installing a macro set clears `CUSTOM1`..`CUSTOM7` and
+#: leaves this one — which `docs/wayfinder/menu-census.mr.a.tsv`'s driven `tools` cell
+#: records on both sides of `Magic Montage Tools`, `n7` -> `n8` with
+#: `22:"More Tools" menu (switch toolsets or add tools)` present in each. Without this
+#: assignment the count here would be seven and the row's committed census cell would not
+#: reproduce.
+names[NUM_TOOLS - 1] = '"More Tools" menu (switch toolsets or add tools)'   # :143
+icons[NUM_TOOLS - 1] = MORE_TOOLS_ICON                          # :144
+
+#: `nExtraTools`, `:84` — how far past `CUSTOM7` the strip has grown. `add_tool` is its
+#: only writer and `get_num_tools` its only reader.
+n_extra_tools = 0
+
+#: `legacyMode`, written by `add_tool` alone and for exactly one toolset in the world:
+#: TrakEM2's `Select and Transform Tool`, tested by name at `:1752-1753`. Kept because it
+#: shifts every custom id by one in `getToolId` (`:262-267`) and `setTool` (`:855`), so a
+#: reader who finds those arms has the flag they test in front of them.
+legacy_mode = False
+
+#: NOT ij1's — the tool ids whose popup is **measured present and unread**. `seed_slots`
+#: is the only writer and `resetTools` the only remover, because in ij1 both of those are
+#: the same statement: `menus[i]` is a real `PopupMenu` there and `removeAll()` empties it.
+#: See `seed_slots` for why a seeded slot cannot have one here, and `macro_tool_icons` for
+#: what it is read for.
+seeded_menus = set()
+
+#: `Toolbar.current`, `:72` — the selected tool in **id** space, not strip-index space.
+#: `ui/toolbar.Toolbar.current` is a property over this, which is what makes ij1's static
+#: the one copy; `tool_id`/`tool_index` above are the translation.
+_current = RECTANGLE
+
+
+def get_num_tools():
+    """`Toolbar.getNumTools()`, `Toolbar.java:2106-2108` — `NUM_TOOLS + nExtraTools`."""
+    return NUM_TOOLS + n_extra_tools
+
+
+def custom_tool_at(slot):
+    """The custom tool **id** drawn in strip slot `slot` — the inverse of `tool_index`'s
+    `default: return tool-2` (`Toolbar.java:1101`), so slot 13 is `CUSTOM1` and slot 20 is
+    the More-Tools slot.
+
+    A name rather than a `+ 2` at three call sites, because the quantity is *which array
+    cell a drawn slot is*, and that is worth being able to grep for. It agrees with
+    `tool_id` — see that function for why it did not until #615 — and is kept separate
+    because its domain is the slot arrays and `tool_id`'s is the whole strip.
+    """
+    return slot + 2                                             # inverse of :1101
+
+
+def get_tool_id():
+    """`Toolbar.getToolId()`, `Toolbar.java:260-269` — static, and `legacyMode`-shifted.
+
+        int id = current;
+        if (legacyMode) { if (id==CUSTOM1) id=UNUSED; else if (id>=CUSTOM2) id--; }
+        return id;
+
+    The shift is TrakEM2's: that toolset occupies `CUSTOM1` with a tool ij1 reports as
+    `UNUSED` so the plugin can tell its own selection from a spare slot.
+    """
+    id_ = _current
+    if legacy_mode:                                             # :262
+        if id_ == CUSTOM1:                                      # :263
+            id_ = UNUSED                                        # :264
+        elif id_ >= CUSTOM2:                                    # :265
+            id_ -= 1                                            # :266
+    return id_
+
+
+def set_current(tool):
+    """`current = tool`, the assignment inside `setTool2` (`Toolbar.java:874`).
+
+    **Not `setTool`**, and the split is deliberate. `setTool2` is twenty statements of
+    `Graphics`, `Recorder` and `IJEventListener` around that one assignment, and the only
+    caller PyFiji has for the id is a click on the strip, which `ui/toolbar.py` has
+    already drawn by the time it gets here. `set_tool` below is ij1's guarded entry point
+    and is the one a transcription calls.
+    """
+    global _current
+
+    _current = tool
+
+
+def reset_tools():
+    """`Toolbar.resetTools()`, `Toolbar.java:1851-1859` — clear the whole custom range.
+
+        for (int i=CUSTOM1; i<getNumTools()-1; i++) {
+            names[i] = null; tools[i] = null; icons[i] = null;
+            if (menus[i]!=null) menus[i].removeAll();
+        }
+
+    **The bound is `getNumTools()-1` and not `-2`**, so it clears one slot further than
+    `add_tool` ever fills — the More-Tools slot, id 22, whose name and icon the
+    constructor wrote (`:143-144`). Installing any macro set therefore wipes the `>>`
+    label, and `addTool`'s growth arm at `:1757-1760` is the only thing that ever puts it
+    back. That is ij1's, it is why a toolset install can leave the last slot blank, and it
+    is reproduced rather than tidied: `MORE_TOOLS_ICON` is drawn by `draw_toolbar` from
+    the constant and not from `icons[22]`, so the strip here keeps the glyph ij1 loses.
+    The note is the finding; the pixels are ADR 0005's target and that is Fiji's own.
+
+    Note the menus are **emptied, not dropped**: `menus[i]` keeps its `PopupMenu`, which
+    is what `install_menu`'s `else` branch below relies on.
+    """
+    for i in range(CUSTOM1, get_num_tools() - 1):               # :1852
+        names[i] = None                                         # :1853
+        tool_runners[i] = None                                  # :1854
+        icons[i] = None                                         # :1855
+        if tool_menus[i] is not None:                           # :1856
+            tool_menus[i].remove_all()                          # :1857
+        seeded_menus.discard(i)                                 # :1857, see `seed_slots`
+
+
+def add_tool(tool_tip, adding_single_tool=False):
+    """`Toolbar.addTool(String)`, `Toolbar.java:1743-1790` — find a slot, split the name
+    off the icon, and return the id or `-1`.
+
+        int index = toolTip.indexOf('-');
+        boolean hasIcon = index>=0 && (toolTip.length()-index)>4;
+
+    **`hasIcon` is a length test and not a syntax one**, so `"Montage to Stack - x"` is a
+    name with no icon and `"Montage Sync Tool - C800L07f7L707fG"` is a name with one. The
+    four characters are the shortest icon ij1 will accept; a shorter tail is kept as part
+    of the name by the `else` arm, which then trims a trailing `-` or `- `.
+
+    The slot search (`:1746-1752`) takes the first **free or same-named** slot, so
+    installing a toolset twice overwrites rather than appends — `toolTip.startsWith(names[i])`
+    compares the full declaration against the stripped name, which is why it matches: the
+    stored name is a prefix of the declaration it came from.
+
+    `addingSingleTool` is ij1's field (`:86`) and is a parameter here, because the only
+    writer is `add_macro_tool`'s single-tool overload bracketing this one call
+    (`:1865-1867`) — a field whose lifetime is one statement is an argument.
+    """
+    global legacy_mode, n_extra_tools
+
+    index = tool_tip.find("-")                                  # :1744
+    has_icon = index >= 0 and (len(tool_tip) - index) > 4       # :1745
+    tool = -1                                                   # :1746
+    for i in range(CUSTOM1, get_num_tools() - 1):               # :1747
+        if names[i] is None or tool_tip.startswith(names[i]):   # :1748
+            tool = i                                            # :1749
+            break                                               # :1750
+    if tool == CUSTOM1:                                         # :1753
+        legacy_mode = tool_tip.startswith("Select and Transform Tool")   # :1754
+    if tool == -1 and n_extra_tools < MAX_EXTRA_TOOLS:          # :1755
+        # `:1756-1763` — the strip grows by one button, the More-Tools slot moves up one
+        # id, and `IJ.getInstance().pack()` re-lays the main window out around the wider
+        # toolbar. Unreachable from any row this port runs — `MagicMontageTools.txt`
+        # declares exactly seven tools and `CUSTOM1..CUSTOM7` is exactly seven slots — and
+        # refused rather than half-written, because the arithmetic without the `pack()`
+        # would draw eight buttons into a 609 px strip.
+        raise NotTranscribed(
+            "ij.ImageJ.pack(), the main window re-laying itself out around a toolbar "
+            "that has grown an eighth custom slot (Toolbar.java:1755-1764) — "
+            "`ps` is recomputed there and `TOOLBAR_W` here is a constant")
+    if tool == -1:                                              # :1765
+        if adding_single_tool:                                  # :1766
+            tool = get_num_tools() - 2                          # :1767
+        else:
+            return -1                                           # :1769
+    if has_icon:                                                # :1771
+        icons[tool] = tool_tip[index + 1:]                      # :1772
+        if index > 0 and tool_tip[index - 1] == " ":            # :1773
+            names[tool] = tool_tip[:index - 1]                  # :1774
+        else:
+            names[tool] = tool_tip[:index]                      # :1776
+    else:
+        if tool_tip.endswith("-"):                              # :1778-1779
+            tool_tip = tool_tip[:-1]
+        elif tool_tip.endswith("- "):                           # :1780-1781
+            # Dead in ij1 and dead here, and kept because the reason is arithmetic rather
+            # than taste: the `endsWith("-")` above has already matched every string this
+            # one could, since a name ending `"- "` ends in a space and not a hyphen. ij1
+            # tests the longer suffix second.
+            tool_tip = tool_tip[:-2]
+        names[tool] = tool_tip                                  # :1782
+    if tool == _current and ("Action Tool" in names[tool]       # :1784
+                             or "Unused Tool" in names[tool]):
+        set_tool(RECTANGLE)                                     # :1785
+    if names[tool].endswith(" Menu Tool"):                      # :1786
+        install_menu(tool)                                      # :1787
+    return tool                                                 # :1789
+
+
+#: `Toolbar.macroInstaller`, `:85` — a field ij1 sets for the length of one `addTool`
+#: call (`:1844-1846`, `:1864-1868`) so that `installMenu`, four frames down, can reach
+#: the program whose `newMenu` declarations it needs. Spelled the same way here rather
+#: than threaded as an argument, because the thing that makes it worth knowing about is
+#: that it is **null outside those two windows** — `install_menu` called from anywhere
+#: else finds no declarations and adds no popup, which is ij1's behaviour and not a guard
+#: this port invented.
+macro_installer = None
+
+
+def install_menu(tool):
+    """`Toolbar.installMenu(int)`, `Toolbar.java:1792-1822` — a `… Menu Tool`'s drop-down.
+
+        Program pgm = macroInstaller.getProgram();
+        Hashtable h = pgm.getMenus();          if (h==null) return;
+        String[] commands = (String[])h.get(names[tool]);   if (commands==null) return;
+
+    Three differences from `MacroInstaller.installPopupMenu`, which builds the *image*
+    popup from the same table and which `ij1/macro_installer.py` already has:
+
+    * the key is `names[tool]` — the **stripped** name — so a declaration must say
+      `newMenu("Magic Montage Menu Tool", …)` and the macro must be
+      `macro "Magic Montage Menu Tool - C800G027ff200"`, and the icon is what the two
+      have to differ by;
+    * a command starting `*` is added **disabled** (`:1811-1816`), which the image popup
+      has no arm for;
+    * a command merely *starting* with `-` is a separator here (`:1808-1809`) where the
+      image popup wants the whole string to be `-`.
+
+    `GUI.scalePopupMenu` and `add(menus[tool])` at `:1800-1802` are AWT peer work — the
+    popup is added to the toolbar `Component` so `show()` can anchor it — and have no
+    counterpart: holding the `PopupMenu` in `tool_menus` is the whole of the association
+    here. **`menus[tool]!=null && getItemCount()>0` is what draws the triangle**
+    (`:576-578`), so building this object is also what makes the slot's "more modes"
+    marker appear, and `macro_tool_icons` below derives `has_menu` from it rather than
+    being told.
+    """
+    from pyfiji.ij1 import menus as menus_module
+
+    if macro_installer is None:                                 # :1793, the null field
+        return
+    # `:1793-1794` is `macroInstaller.getProgram().getMenus()`. PyFiji's installer has no
+    # `Program` — `macro_installer.menu_declarations` is the stand-in for `getMenus`' whole
+    # `Hashtable`, scanned rather than evaluated — so the two statements are one accessor
+    # here and the divergence is that module's, declared there.
+    h = macro_installer.get_menus()                             # :1793-1794
+    if h is None:                                               # :1795
+        return
+    commands = h.get(names[tool])                               # :1796
+    if commands is None:                                        # :1797-1798
+        return
+    if tool_menus[tool] is None:                                # :1799
+        tool_menus[tool] = menus_module.PopupMenu("")           # :1800-1802
+    else:
+        tool_menus[tool].remove_all()                           # :1804
+    for command in commands:                                    # :1805
+        if command == "-":                                      # :1806-1807
+            tool_menus[tool].add_separator()
+        elif command.startswith("-"):                           # :1808-1809
+            tool_menus[tool].add_separator()
+        else:
+            disable = command.startswith("*")                   # :1811
+            if disable:                                         # :1813-1814
+                command = command[1:]
+            item = menus_module.MenuItem(command, listener=_TOOLBAR_LISTENER)  # :1815-1818
+            item.enabled = not disable                          # :1816-1817
+            tool_menus[tool].add(item)                          # :1819
+    if tool == _current:                                        # :1822
+        set_tool(RECTANGLE)
+
+
+#: `mi.addActionListener(this)` at `Toolbar.java:1818` — the listener on a Menu Tool's
+#: popup row is the **toolbar**, not `ij` and not the installer, and the difference is
+#: where a click goes: `Toolbar.actionPerformed` (`:1634-1707`) walks `menus[]` for the
+#: popup that fired and calls `tools[tool].runMenuTool(names[tool], cmd)`.
+#: `macro_installer.LISTENER` is the other half of the same distinction.
+_TOOLBAR_LISTENER = "ij.gui.Toolbar"
+
+
+def is_valid_tool(tool):
+    """`Toolbar.isValidTool`, `Toolbar.java:905-911` — in range, and a custom slot has to
+    be occupied. An empty custom slot is not a tool you can select."""
+    if tool < 0 or tool >= get_num_tools():                     # :906-907
+        return False
+    if CUSTOM1 <= tool < get_num_tools() and names[tool] is None:   # :908-909
+        return False
+    return True                                                 # :910
+
+
+def set_tool(tool):
+    """`Toolbar.setTool(int)`, `Toolbar.java:852-868` — the guarded entry point.
+
+        if (tool==UNUSED) tool = CUSTOM1;
+        else if (legacyMode && tool>=CUSTOM1) tool++;
+        if ((tool==current && !(tool==RECTANGLE||tool==OVAL||tool==POINT))
+            || tool<0 || tool>=getNumTools()-1) return;
+        if (tool>=CUSTOM1 && tool<=getNumTools()-2) {
+            if (names[tool]==null) names[tool] = "Spare tool"; // enable tool
+            if (names[tool].indexOf("Action Tool")!=-1) return;
+        }
+
+    **Three arms are worth naming.** `UNUSED` is the blank slot ij1 replaced with a gap in
+    1.48h and it silently means `CUSTOM1`. Re-selecting the current tool is a no-op
+    *except* for the three that have modes behind them. And an empty custom slot is
+    **written to** by its own selection — `names[tool] = "Spare tool"` — so asking for a
+    blank slot creates a tool rather than failing, which is how ij1's spare slots work.
+
+    An `Action Tool` returns before anything is selected: it fires and the selection does
+    not move, which is why `MagicMontageTools.txt`'s two action tools can sit in slots
+    nothing can stay on.
+
+    `setTool2` (`:870-903`) is where the assignment happens and it is twenty statements of
+    `Graphics`, `Recorder.record("setTool", …)` and `IJ.notifyEventListeners` around it.
+    Not reached by any row this port runs — `install`'s `:180` guard tests
+    `getToolId()>=CUSTOM1`, and a freshly built strip is on `RECTANGLE` — so it is refused
+    by name rather than half-written.
+    """
+    if tool == UNUSED:                                          # :853-854
+        tool = CUSTOM1
+    elif legacy_mode and tool >= CUSTOM1:                       # :855-856
+        tool += 1
+    if ((tool == _current and tool not in (RECTANGLE, OVAL, POINT))  # :858-859
+            or tool < 0 or tool >= get_num_tools() - 1):
+        return
+    if CUSTOM1 <= tool <= get_num_tools() - 2:                  # :860
+        if names[tool] is None:                                 # :861-862
+            names[tool] = "Spare tool"
+        if "Action Tool" in names[tool]:                        # :863-864
+            return
+    if tool in (LINE, POLYLINE, FREELINE):                      # :866, isLine
+        # `lineType = tool`. PyFiji has no line mode — see `_TOOL_IDS`' note — so there is
+        # no field to write and the statement is the one line of this method with nothing
+        # behind it here.
+        pass
+    raise NotTranscribed(
+        "Toolbar.setTool2 (Toolbar.java:870-903), which is where `current` is assigned: "
+        "a Graphics2D redraw of two buttons, Recorder.record(\"setTool\", name) and "
+        "IJ.notifyEventListeners(TOOL_CHANGED). `set_current` above is the assignment "
+        "alone, which is what a click on the strip uses")
+
+
+def macro_tool_icons():
+    """The `{slot: (icon, has_menu)}` `draw_toolbar` takes, read off the slot arrays.
+
+    **`has_menu` has two provenances now and the split is the honest part.**
+    `Toolbar.java:576-578` — `if (menus[tool]!=null && menus[tool].getItemCount()>0)
+    drawTriangle(15,16)` — is the only thing that puts the "more modes" marker on a custom
+    slot, so a slot has a triangle exactly when something built it a popup. For a tool a
+    **macro set installed**, that something is `install_menu` and this is a derivation. For
+    a tool `seed_slots` put there, the popup cannot be built — see that function — and the
+    answer is `pyfiji.fiji_toolset.MACRO_TOOLS`' third field, measured off the pixels of a
+    running Fiji.
+
+    The derivation and the measurement agree where both exist, which is worth stating
+    because it is the only check either has: the three seeded tools `MACRO_TOOLS` records
+    as `True` are exactly the three whose names end `Menu Tool`, and `install_menu` builds
+    a popup for exactly the names that end `Menu Tool` (`add_tool:1786`).
+
+    Keyed by **strip index**, which is `tool_index` of the id — `fiji_toolset`'s own
+    warning, and the reason this function exists rather than the caller indexing `icons`.
+    """
+    out = {}
+    for tool in range(CUSTOM1, get_num_tools() - 1):
+        if icons[tool] is None:
+            continue
+        menu = tool_menus[tool]
+        has_menu = (menu is not None and menu.item_count > 0    # :576
+                    or tool in seeded_menus)
+        out[tool_index(tool)] = (icons[tool], has_menu)
+    return out
+
+
+def name_at(slot):
+    """The declared name in a **strip slot**, or `None` — `Toolbar.showMessage`'s
+    `names[tool]!=null` test (`:617`) from the drawing side's index space.
+
+    `fiji_toolset.name_at` is the same accessor over the measured constant, and
+    `ui/toolbar.py` has stopped reading that one: a slot's name is now whatever the last
+    macro set put there.
+    """
+    tool = custom_tool_at(slot)
+    if not CUSTOM1 <= tool < get_num_tools() - 1:
+        return None
+    return names[tool]
+
+
+def seed_slots(toolset):
+    """NOT ij1's — fill the slot arrays from a measured `{slot: (name, icon, has_menu)}`.
+
+    `Toolbar.installStartupTools()` (`:1986-2006`) is what fills these slots in a running
+    Fiji: it reads seven `toolbar.tool0N` preferences and re-installs each tool by name
+    out of `macros/toolsets/`, `ij.plugin.tool.*` or the plugins tree. PyFiji writes no
+    preferences (ADR 0011) and has no toolsets tree, so the *output* of that method is
+    what `pyfiji.fiji_toolset.MACRO_TOOLS` measured off the live arrays and this is how it
+    is installed.
+
+    It is spelled as a seed rather than as a constant the painter reads because the point
+    of `add_macro_tool` is that these slots are **state**: `Magic Montage Tools` calls
+    `reset_tools` and overwrites all seven, exactly as it does in Fiji, and a painter
+    reading a constant could not show that.
+
+    **`has_menu` is kept as a measurement and the route that would derive it is priced.**
+    A seeded tool has no `newMenu` declaration behind it, so `install_menu` cannot build
+    its popup and `tool_menus` stays empty — which would take the "more modes" triangle
+    off the three Menu tools and make
+    `tests/test_toolbar_vs_fiji.py::test_menu_tool_ink_extents_match_fiji_on_every_edge_but_the_left`
+    disagree with the captured strip by five pixels of right extent and eight of bottom.
+    So the third field goes into `seeded_menus` and `macro_tool_icons` reads it.
+
+    What it would take to derive it instead, measured rather than guessed: ij1 reaches
+    those three through `installStartupTools:1993` -> `installBuiltinTool:2054-2058` ->
+    `installMacroFromJar("/macros/DeveloperMenuTool.txt")` and its two siblings, which are
+    634, 663 and 554 bytes in `build/ij1src/ImageJ-1.54p/macros/` and each declare the
+    `newMenu` their popup is. Shipping those three the way `MagicMontageTools.txt` is
+    shipped would make all three triangles derivations — and would not finish the job,
+    because `Pencil Tool` and `Paintbrush Tool` are `ij.plugin.tool.BrushTool`, a Java
+    class with no macro file, and `installStartupTools` reads seven preferences this port
+    does not write. A declared debt with a price on it, which is #324's arrangement.
+    """
+    reset_tools()
+    for slot, (name, icon, has_menu) in toolset.items():
+        tool = custom_tool_at(slot)
+        names[tool] = name
+        icons[tool] = icon
+        if has_menu:
+            seeded_menus.add(tool)
+
+
+def reset_slots():
+    """NOT ij1's — `reset_tools` plus the three scalars, for a test that must not decide
+    the next one's outcome. `macro_installer.reset` carries the same note for the same
+    reason: a JVM is one session and a pytest process is not.
+    """
+    global n_extra_tools, legacy_mode, _current
+
+    n_extra_tools = 0
+    legacy_mode = False
+    _current = RECTANGLE
+    seeded_menus.clear()
+    for i in range(MAX_TOOLS):
+        names[i] = None
+        icons[i] = None
+        tool_runners[i] = None
+        tool_menus[i] = None
+    # `Toolbar.java:143-144` again: those two are the constructor's and a fresh `Toolbar`
+    # has them, so a helper standing in for "a fresh JVM" must leave them set.
+    names[NUM_TOOLS - 1] = '"More Tools" menu (switch toolsets or add tools)'   # :143
+    icons[NUM_TOOLS - 1] = MORE_TOOLS_ICON                      # :144
+
+
+def add_macro_tool(name, installer, id=None):
+    """`Toolbar.addMacroTool`, both overloads — `Toolbar.java:1825-1849` (a **set**, with
+    the tool's index in it) and `:1861-1882` (a **single** tool).
+
+        if (id==0) { resetTools(); if (name.startsWith("Unused")) return; }
+        if (name.endsWith(" Built-in Tool")) { … installBuiltinTool(name) … return; }
+        this.macroInstaller = macroInstaller;
+        int tool = addTool(name);
+        this.macroInstaller = null;
+        if (tool!=-1) tools[tool] = new MacroToolRunner(macroInstaller);
+
+    **`id==0` is what makes installing a toolset replace one rather than add to it**, and
+    it is the whole of the difference between clicking `Magic Montage Tools` once and
+    clicking it twice: the first tool of every set wipes `CUSTOM1`..`getNumTools()-1` and
+    the other six then land in the slots it cleared.
+
+    The single-tool overload is `id=None` here and does four things the set form does not:
+    it sets `addingSingleTool` so a full strip takes the last slot instead of failing, it
+    *selects* the tool it just installed unless a startup install is in progress, it
+    empties any popup left in the slot, and it writes the tool's name back to
+    `toolbar.tool0N` through `setPrefs`. Only the last is declined — PyFiji writes no
+    preferences — and it is declined in the one place ij1 itself declines it, behind
+    `doNotSavePrefs`.
+
+    `installingStartupTool` (`:1874-1877`) has no writer here, because its one writer is
+    `installStartupTools`, which `seed_slots` above stands in for.
+    """
+    global macro_installer
+
+    custom1_name = names[CUSTOM1]                               # :1863
+    if id == 0:                                                 # :1827
+        reset_tools()                                           # :1828
+        if name.startswith("Unused"):                           # :1829-1830
+            return
+    if name.endswith(" Built-in Tool"):                         # :1832
+        # `:1833-1842` — the name loses its fourteen-character suffix and
+        # `installBuiltinTool` constructs one of eleven `ij.plugin.tool.*` classes, with
+        # `IJ.run(name)` as the fallback for a tool that is a plugin instead. This is the
+        # arm `StartupMacros.fiji.ijm`'s four macros take and **not** the one
+        # `MagicMontageTools.txt` takes — see `macro_installer.is_tool`, whose note that
+        # the hyphen in `Built-in` is not an icon separator is what puts them here.
+        raise NotTranscribed(
+            "Toolbar.installBuiltinTool (Toolbar.java:2022-2076), which constructs one of "
+            "eleven ij.plugin.tool.PlugInTool subclasses — ArrowTool, OverlayBrushTool, "
+            "PixelInspectionTool, BrushTool and the rest — none of which this port has")
+    macro_installer = installer                                 # :1844, :1864
+    try:
+        tool = add_tool(name, adding_single_tool=id is None)    # :1845, :1866
+    finally:
+        macro_installer = None                                  # :1846, :1868
+    if tool == -1:                                              # :1847, :1869
+        return
+    from pyfiji.ij1 import macro_tool_runner
+
+    tool_runners[tool] = macro_tool_runner.MacroToolRunner(installer)   # :1848, :1870
+    if id is not None:
+        return
+    if " Menu Tool" not in name:                                # :1871
+        if tool_menus[tool] is not None:                        # :1872-1873
+            tool_menus[tool].remove_all()
+        set_tool(tool)                                          # :1875
+    if (tool - CUSTOM1) > 0 or custom1_name is None:            # :1879
+        # `:1880` — `setPrefs(tool)`, which writes `toolbar.tool0N` so the next session's
+        # `installStartupTools` can find this tool again. ADR 0011 leaves PyFiji writing
+        # no preferences, and this is the one caller: the **set** overload above never
+        # reaches it, so `Magic Montage Tools` does not want it and nothing that runs here
+        # does. Named rather than written, which is `simple_commands.open_control_panel`'s
+        # ruling for the two `Prefs.set` calls behind `Open as Panel`.
+        raise NotTranscribed(
+            "Toolbar.setPrefs (Toolbar.java:1884-1900), the write of toolbar.tool0N that "
+            "lets installStartupTools find a single installed tool next session — a "
+            "preference write ADR 0011 leaves to its own ruling")
+
+
+def repaint_toolbar():
+    """`Toolbar.repaint()`, as `MacroInstaller.install:181` calls it — the whole strip
+    rather than `repaint_tool`'s one button, because an install has rewritten seven.
+
+    Null-safe for `get_instance`'s reason: `ij1/` driven by the test suite has no
+    `MainWindow` and ij1 under `--headless` has no `instance`.
+    """
+    if repaint_listener is not None:
+        repaint_listener(0, 0, TOOLBAR_W, TOOLBAR_H)
+
+
+def install_startup_macros_tools():
+    """`Toolbar.installStartupMacrosTools()`, `Toolbar.java:2101-2104`.
+
+        String customTool0 = Prefs.get(Toolbar.TOOL_KEY+"00", "");
+        return customTool0.equals("") || Character.isDigit(customTool0.charAt(0));
+
+    **This is why Fiji's toolbar is not `StartupMacros.fiji.ijm`'s four built-in tools.**
+    `MacroInstaller.installFile` consults it before letting the startup macro set take the
+    slots (`:249-250`), and it answers *false* on any install whose `toolbar.tool00`
+    preference names a tool — which the measured install's does, since
+    `fiji_toolset.MACRO_TOOLS` records `Developer Menu Tool` in slot 13. So the startup
+    set installs its **menu rows** and not its tools, and `installStartupTools` puts the
+    preferences' tools in afterwards.
+
+    The digit test is a version string: ij1 wrote a number into that key before 1.43, and
+    a key holding one is treated as empty.
+    """
+    # `Prefs.get(String,String)` is `getString` plus a null check (`Prefs.java:753-759`),
+    # and `prefs.get_string` is that method's other half — so the default lives here.
+    custom_tool_0 = prefs.get_string(TOOL_KEY + "00") or ""     # :2102
+    return custom_tool_0 == "" or custom_tool_0[0].isdigit()    # :2103
 
 
 def button_x(index):
@@ -840,16 +1458,26 @@ def restore_tools():
     makes them a read of the install (ADR 0017) rather than a measured table,
     which is why they are generated here and not listed in `tests/fiji_rows.py`.
 
-    `resetTools` (`:1657-1665`) and `installStartupTools` are the toolbar's half:
-    the custom tool slots are not on map #64, and a tool declaration adds no menu
-    row, so nothing here touches them.
+    **It goes through `installFile` now, which is what `installStartupMacros:1628` calls**
+    — [#615](https://github.com/aseeber/PyFiji/issues/615). For 550 tickets this read the
+    file itself and called `install` directly, which was indistinguishable while the
+    toolbar block was unwritten and is not any more: `installFile:249-250` clears
+    `installTools` when `Toolbar.installStartupMacrosTools()` says the preferences have
+    already claimed the slots, and the measured install's `toolbar.tool00` does say so.
+    Without that statement, installing Fiji's startup set would have sent its four
+    `… Built-in Tool` macros into `add_macro_tool`'s `installBuiltinTool` refusal, and the
+    row that revealed it is one in another submenu entirely.
+
+    `resetTools` (`:1607`, called by `installStartupMacros` before the ladder) and
+    `installStartupTools` are the toolbar's half: the first is now built and the second is
+    `seed_slots`, which `ui/toolbar.py` calls at construction. Neither is called from
+    here, because this function is `restoreTools`' half of the pair and the measured
+    toolset is already in the slots by the time any row runs.
     """
     from pyfiji.ij1 import macro_installer, menus
     path = startup_macros_path()                            # :1602 → :1608-1620
     if path is None:
         return []
-    with open(path, encoding="latin-1") as f:               # MacroInstaller:246
-        text = f.read()
-    rows, _ = macro_installer.install(text)                 # MacroInstaller:250
+    rows = macro_installer.MacroInstaller().install_file(path)   # :1628
     menus.bump_macro_count(len(menus.macro_names()))
     return rows

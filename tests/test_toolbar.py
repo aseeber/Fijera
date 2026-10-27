@@ -28,6 +28,69 @@ def test_the_dead_gap_hits_no_tool_at_all():
     assert tb.tool_at(369) == 13           # first custom slot, index 12 skipped
 
 
+#: `Toolbar.toolID`'s twelve `case`s, `Toolbar.java:1110-1121`, in order. `case 4` is
+#: `lineType`, whose initial value is `LINE` (`:70`) and which nothing here can change.
+_IJ1_TOOL_ID_CASES = [tb.RECTANGLE, tb.OVAL, tb.POLYGON, tb.FREEROI, tb.LINE, tb.ANGLE,
+                      tb.POINT, tb.WAND, tb.TEXT, tb.MAGNIFIER, tb.HAND, tb.DROPPER]
+
+
+def _ij1_tool_id(x):
+    """`Toolbar.toolID(int x)`, `Toolbar.java:1105-1124`, written out — the **whole**
+    method including `:1107`'s gap subtraction, because that statement is the finding.
+
+        if (x>buttonWidth*12+gapSize) x -= gapSize;
+        int index = x/buttonWidth;
+        switch (index) { … default: return index + 3; }
+    """
+    if x > tb.BUTTON_WIDTH * 12 + tb.GAP_SIZE:                  # :1107
+        x -= tb.GAP_SIZE
+    index = x // tb.BUTTON_WIDTH                                # :1108
+    if index < len(_IJ1_TOOL_ID_CASES):                         # :1110-1121
+        return _IJ1_TOOL_ID_CASES[index]
+    return index + 3                                            # :1122
+
+
+def test_tool_id_agrees_with_ij1s_own_method_over_every_slot_on_the_strip():
+    """**`tool_id`'s custom arm was `index + 3` and was wrong for nine slots**, found and
+    fixed by [#615](https://github.com/aseeber/PyFiji/issues/615).
+
+    ij1's constant counts from an index it has already subtracted the 9 px gap from
+    (`:1107`), so its first custom slot is index 12 and `12+3` is `CUSTOM1`. `tool_at` here
+    adds the gap back — which is what makes a custom slot's index the *drawing* index
+    `button_x` and `draw_toolbar` use — so the first custom slot is 13 and `13+3` was
+    `CUSTOM2`. Every custom slot answered one id high, and the More-Tools slot answered 23,
+    which is `getNumTools()` and not a tool at all.
+
+    **The comparison is against ij1's method and not against a list**, because a list is
+    assertion against yesterday's output: `_ij1_tool_id` above is `toolID` written out, the
+    gap statement included, and this drives both functions from the same screen x.
+
+    `tool_at` answers `None` inside the gap where ij1's `toolID` would answer `CUSTOM1`;
+    that is not a disagreement about the mapping but about whether a click in dead space is
+    a click on a tool, and ij1 asks `inGap(x)` separately (`:1733-1736`). So the gap column
+    is excluded by construction rather than by a skip.
+    """
+    checked = 0
+    for slot in range(tb.NUM_BUTTONS):
+        x = tb.button_x(slot) + 5
+        at = tb.tool_at(x)
+        if at is None:                      # the 9 px dead gap, slot 12
+            assert slot == tb.GAP_INDEX
+            continue
+        assert tb.tool_id(at) == _ij1_tool_id(x), f"slot {slot} at x={x}"
+        checked += 1
+    assert checked == tb.NUM_BUTTONS - 1 == 20
+    # And the two switches really are each other's inverse in *this* index space, which is
+    # the property `ui/toolbar.Toolbar.current` is a property over and the one that made
+    # the defect visible at all.
+    for slot in range(tb.NUM_BUTTONS):
+        if slot == tb.GAP_INDEX:
+            continue
+        assert tb.tool_index(tb.tool_id(slot)) == slot
+    assert tb.tool_id(13) == tb.CUSTOM1 == 15
+    assert tb.tool_id(tb.MORE_TOOLS_INDEX) == 22 == tb.get_num_tools() - 1
+
+
 def test_bevel_edges_are_asymmetric_exactly_as_fill3drect_draws_them():
     """The four edges are NOT a rectangle. Left spans the full height, top is
     inset at both ends, bottom reaches one further right than top, right stops

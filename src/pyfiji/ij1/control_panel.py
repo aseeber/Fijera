@@ -1,15 +1,32 @@
 """TRANSCRIPTION — ij/plugin/ControlPanel.java, `Plugins > Utilities > Control Panel...`.
 
-1092 lines, one row, and **three of `load()`'s six statements are transcribed here** because
+1092 lines, one row, and **4 of `load()`'s 7 statements are transcribed here** because
 PyFiji has everything they read: the command table, the plugins array and the menu bar. The
-fourth is where it stops.
+fifth is where it stops.
 
     :74  commands = Menus.getCommands()          menus.get_commands()      built
     :75  pluginsArray = Menus.getPlugins()       menus.get_plugins()       built
     :76  root = doRootFromMenus()                the walk below            built
     :77  if (root==null || childCount==0) return the guard below           built
     :78  loadProperties()                        Prefs.getControlPanelProperties
+    :79  restoreVisiblePanels()                  the window's persistence
     :80-81  if (panels.isEmpty()) newPanel(root) a javax.swing.JFrame      ← the mechanism
+
+**BOTH FIGURES IN THAT SENTENCE WERE WRONG AND THE TABLE UNDER IT WAS MISSING A ROW**, found
+by [#615](https://github.com/aseeber/PyFiji/issues/615) while accounting for this label.
+It read *"three of `load()`'s six statements"* over a table that listed **four** `built`
+rows, and `load()` has **seven** statements: `:79`'s `restoreVisiblePanels()` was in this
+module's own *WHAT IS NOT TRANSCRIBED* section and in no line of the ledger above it. So one
+sentence was wrong about its own table, the table was wrong about `load`, and the two errors
+pointed in opposite directions — which is why neither looked like a slip.
+
+`tests/test_utilities_rows.py:550` has said *"`load`'s four transcribed statements run, and
+the fifth refuses"* throughout, and that is the oracle: the pin was right and the prose was
+not, for the 252 tickets since #363 wrote it. Spelled in digits here and recorded as a hand
+count against that test, because `tools/prose_pins.py` resolves a symbol only when it is a
+module-level `UPPER_CASE = <int literal>` and there is no such pin for *a count of ij1's
+statements*. [#607](https://github.com/aseeber/PyFiji/issues/607)'s own issue body repeated
+the *three* and the figure has never been read by anything.
 
 So [#321](https://github.com/aseeber/PyFiji/issues/321) files the row under **a non-image
 top-level window** — whose declared pattern in `tools/command_survey.py` already spells
