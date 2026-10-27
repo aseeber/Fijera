@@ -2322,7 +2322,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # this one says a queue entry can be wholly accurate and still mis-size its row by an
     # order of magnitude. Nothing derived anywhere in this tree can see that, because no
     # instrument has a column for what paying a name costs.
-    assert sum(counts) == len(live) == 25, (
+    #
+    # **25 -> 24 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, one label:
+    # `Image > Stacks > Tools  > Magic Montage Tools`, and `the toolbar's macro-tool slots`
+    # with it — the vocabulary 16 -> 15, a **fourth** consecutive one-and-one.
+    #
+    # The **thirteenth** shape, and it is the first that is about the *entry* rather than
+    # about the sentence. #613's was accurate and mis-sized; this one was accurate and
+    # correctly sized, and what makes it worth a line is that the entry named **one label
+    # for its whole life** — #147 to #615, 468 issue numbers, never gaining or losing one.
+    # Every other retirement this count has recorded took a name that gated two labels or
+    # seven or eighteen, so this is the only one where
+    # `report_mechanism_queue`'s caution — *one label here is one label that runs the day
+    # that mechanism lands* — came out **exact** rather than as an upper bound. The entry
+    # two above it, `IJ.setAutoThreshold`, is where that caution is false by two statements;
+    # the two read together are this count's clearest statement that a queue entry's size
+    # and a queue entry's reach are different quantities.
+    assert sum(counts) == len(live) == 24, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

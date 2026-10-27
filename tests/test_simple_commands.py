@@ -49,7 +49,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (browser_launcher, executer, image_plus,    # noqa: E402
-                        macro, outside, simple_commands, undo)
+                        macro, macro_installer, macro_tool_runner, menus,
+                        outside, simple_commands, toolbar, undo)
 from pyfiji.ij1.ij import IJ, NAMED_DIRECTORY_TITLES, get_directory  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
@@ -110,6 +111,15 @@ def _clean(sample_row_state):
     yield
     macro.set_options(None)
     simple_commands.choice_index = 0
+    # **And the toolbar's custom slots**, as of
+    # [#615](https://github.com/aseeber/PyFiji/issues/615): `Magic Montage Tools` writes
+    # `ij1/toolbar.py`'s module-level `names`/`icons`/`tools`/`menus`, which are ij1's
+    # statics and therefore outlive the test. Every reader rebuilds them — `ui/toolbar`'s
+    # constructor re-seeds and `addMacroTool`'s `id==0` calls `resetTools` — so nothing in
+    # the suite depends on this today. It is here for #614's reason rather than for a
+    # failure: process-wide state a test writes and does not put back is a test deciding
+    # another test's outcome, and the one that finds out is in a different file.
+    toolbar.reset_slots()
 
 
 @pytest.fixture
@@ -193,7 +203,18 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # spelled in **words**, and `tools/prose_pins.py` matches digits, because the measured
     # progression in its own docstring was taken over digits. A citation is not an oracle.
     # The number still has to be readable by the thing that checks it.
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (20, 4)
+    #
+    # **(20, 4) -> (21, 3) with [#615](https://github.com/aseeber/PyFiji/issues/615)**, and
+    # that landing found the repair prescribed above is **not available**, which is the
+    # reading the three tickets before it leave no room for. #604 said *make the sentences
+    # cite the pin*; #607 said the citation is not an oracle, the number has to be in
+    # digits for `prose_pins` to read it. It does not: `tools/prose_pins.py:158-172`
+    # resolves a symbol only when it is a module-level `UPPER_CASE = <int literal>`, and
+    # `MENU_ROWS` and `MENU_GAPS` are **dicts**. Spelling them in digits would make them
+    # *look* checkable and change nothing. So the honest state of these two sentences is
+    # that they are hand counts beside a pin, the pin is this line, and #615 moved them by
+    # hand for the fourth consecutive time.
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (21, 3)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -235,7 +256,14 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # `Editor.java:1086` to see that the method all three of them named has an empty body.
     # A bill can be derived; a bill that is *wrong about which method it is a bill for*
     # cannot be, and that is the gap between this count's sixth shape and its seventh.
-    assert len(gaps) == 4
+    # **Four -> three with [#615](https://github.com/aseeber/PyFiji/issues/615)**, and it is
+    # the **first** of the eight shapes where the sentence was right in every clause and the
+    # bill it implied was right too — `openFromIJJar` really was one method over a resource
+    # tree the package already had, and `the toolbar's macro-tool slots` really was the
+    # expensive half. What the derived-bill ordering still could not say is *which of the
+    # two conjuncts* the cost was in, and a sentence naming two mechanisms has no column
+    # for that in any instrument here.
+    assert len(gaps) == 3
     assert not any("showMessage" in m for m in gaps.values())
     #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
     #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)
@@ -755,6 +783,352 @@ def test_measure_stack_takes_the_locked_arm_and_never_reaches_the_macro(staged):
     finally:
         imp.unlock()
         analyzer.set_results_table(None)
+
+
+# ---------------------------------------------------------------------------
+# Magic Montage Tools — #615
+# ---------------------------------------------------------------------------
+
+#: The seven tools `macros/MagicMontageTools.txt` declares, in **source order**, which is
+#: the order `install`'s walk collects them and therefore the order
+#: `addMacroTool(name, this, i)` puts them in the slots. Written out rather than derived
+#: from the file, because the file is the subject: a derivation here would agree with a
+#: file that had been edited, and the point of the list is that it has not been.
+#:
+#: The names are the **stripped** ones, which is `addTool:1773-1776` taking the icon off
+#: after the `" - "` — so these are what `Toolbar.names[]` holds and what
+#: `Toolbar.showMessage` would put in the status bar, not what the macro declares.
+MONTAGE_TOOLS = ("Auto Montage Action Tool", "Select Panels Tool",
+                 "Montage Shuffler Tool", "Annotation Tool", "Montage Sync Tool",
+                 "Magic Montage Menu Tool", "Magic Montage Help Action Tool")
+
+
+def _census_row():
+    """`Magic Montage Tools`' row of `docs/wayfinder/menu-census.mr.a.tsv`.
+
+    [#175](https://github.com/aseeber/PyFiji/issues/175) drove this row through a real Fiji
+    from a pristine control and recorded **five** surfaces moving where
+    `command-effects.tsv:200` records none — which is the whole reason that cell is `-`:
+    none of the five is among the 41 keys `command_effects.js` watches.
+
+    **There are two rows and the second is the shift arm.** #175 drove this label twice:
+    `pos=first` is the ordinary click, and `pos=arm` is
+    *"shift DOWN: Toolbar.showCode, SimpleCommands.java:206-207"*, whose `tools` cell reads
+    `n7` on **both** sides. So the measurement says what `install_magic_montage_tools`'
+    docstring claims from the source — the shift arm opens the file in an editor and
+    installs nothing — and this port's inability to enter that arm costs the slots nothing.
+    """
+    import menu_census as mc
+
+    rows = {r["pos"]: r for r in mc.read("menu-census.mr.a.tsv")
+            if r["label"] == "Magic Montage Tools"}
+    assert sorted(rows) == ["arm", "first"]
+    before, after = rows["arm"]["tools"].split(">", 1)
+    assert before == after, "the shift arm installs no tool, measured"
+    assert "Toolbar.showCode" in rows["arm"]["how"]
+    return rows["first"]
+
+
+def test_the_seven_slots_reproduce_the_driven_census_name_for_name(app):
+    """**The oracle this row actually has, and it is not its `command-effects` cell.**
+
+    `docs/wayfinder/menu-census.mr.a.tsv`'s `tools` column is ij1's own `names[]` array
+    read out of a running Fiji either side of this click, by #175. The `after` half is
+
+        n8/x0/of23/15:Auto Montage Action Tool|16:Select Panels Tool|…|22:"More Tools" …
+
+    and every term of it is derived here rather than pinned: the eight filled slots, the
+    `nExtraTools` of 0, the `getNumTools()` of 23, and the seven stripped names in the order
+    `install`'s walk collects them.
+
+    **Three of those terms are findings rather than bookkeeping.** `x0` says the strip never
+    grew, which is why `addTool`'s `:1755-1764` arm is refused rather than half-written.
+    `n8` counts the More-Tools slot at **22**, which survives because `resetTools`' loop
+    bound is `getNumTools()-1` *exclusive* — so a macro set clears seven slots and leaves
+    the eighth, and `Toolbar.java:143-144` is why there is anything in it to leave. And the
+    `before` half is Fiji's six seeded tools, which `toolbar.seed_slots` stands in for.
+    """
+    from pyfiji.ui.toolbar import Toolbar as QtToolbar
+
+    class _Sink:
+        def set_status(self, _):
+            pass
+
+    before_cell, after_cell = _census_row()["tools"].split(">", 1)
+    QtToolbar(_Sink())                       # seeds the slots as installStartupTools would
+    assert _slot_census() == before_cell, "the seeded strip is Fiji's measured one"
+
+    simple_commands.SimpleCommands().run("magic")
+
+    assert _slot_census() == after_cell
+    toolbar.reset_slots()
+
+
+def _slot_census():
+    """`menu_census.js`'s `tools` cell, derived from this port's own slot arrays.
+
+    `n<filled>/x<nExtraTools>/of<getNumTools()>/` then `id:name` for every occupied slot
+    from `CUSTOM1` up, `|`-joined — the instrument's own format, so the comparison is
+    against the measured string rather than against a parse of it.
+    """
+    filled = [(t, toolbar.names[t]) for t in range(toolbar.CUSTOM1, toolbar.MAX_TOOLS)
+              if toolbar.names[t] is not None]
+    body = "|".join(f"{t}:{name}" for t, name in filled)
+    return (f"n{len(filled)}/x{toolbar.n_extra_tools}/"
+            f"of{toolbar.get_num_tools()}/{body}")
+
+
+def test_the_nine_rows_and_their_five_shortcuts_are_the_driven_census_label_for_label():
+    """The same reference's `macros` and `shortcuts` columns.
+
+    `macros` is an **absolute** agreement and not a delta, which is what makes it worth
+    asserting over a count: `resetMenu` truncates the submenu to `MACROS_MENU_COMMANDS = 7`
+    before the first row goes in, so the sixteen labels after the click do not depend on
+    what was there before — Fiji's `before` half has twelve including a `Save As JPEG... [j]`
+    that this port's fixture never had, and both ends arrive at the same sixteen.
+
+    `shortcuts` moves `57/1` -> `62/0` there and `54` -> `59` here; the absolute counts are
+    the two installs' and the **five** are this file's, F1 to F5, keyed by `KeyEvent` code
+    with `MacroInstaller.commandPrefix` on the label.
+    """
+    row = _census_row()
+    _before, after = row["macros"].split(">", 1)
+    count, _, labels = after.partition(":")
+    toolbar.reset_slots()
+    menus.menu_bar()
+    before_shortcuts = dict(menus.shortcuts())
+
+    simple_commands.SimpleCommands().run("magic")
+
+    got = [i.label for i in menus.macros_menu().items]
+    assert len(got) == int(count) == 16
+    assert got == labels.split("|")
+    new = {k: v for k, v in menus.shortcuts().items() if k not in before_shortcuts}
+    assert sorted(new.values()) == [
+        "^Add Panel to Manager [F1]", "^Crop Montage [F3]",
+        "^Fill Panel with Clipboard content [F5]",
+        "^Fit Clipboard content into panel [F4]",
+        "^Selected panels to stack [F2]"]
+    assert not set(before_shortcuts) - set(menus.shortcuts()), "none is displaced"
+    toolbar.reset_slots()
+
+
+def test_the_menu_tools_popup_is_the_driven_census_and_the_other_three_are_the_debt():
+    """`menutool`, the fifth surface, and the one this port reproduces by half.
+
+    The reference reads `15:20|16:19|17:52` -> `15:0|16:0|17:0|20:25`: Fiji's three startup
+    Menu tools have popups of 20, 19 and 52 rows, this click **empties all three in place**
+    (`resetTools:1856-1857`'s `menus[i].removeAll()`), and a 25-row one appears at tool 20.
+
+    **The 25 at tool 20 is derived here and the three zeroes cannot be.** `seed_slots` has
+    no `newMenu` declaration for a seeded tool — the three files that carry them are in
+    `ij.jar` and not in this package — so there is no popup to empty and the `has_menu` the
+    painter uses is `fiji_toolset`'s measurement rather than a derivation. That is the one
+    gap in this row's reproduction and it is named on `toolbar.seed_slots` with its price.
+    """
+    _before, after = _census_row()["menutool"].split(">", 1)
+    assert after.endswith("20:25")
+    toolbar.reset_slots()
+    menus.menu_bar()
+
+    simple_commands.SimpleCommands().run("magic")
+
+    populated = {t: toolbar.tool_menus[t].item_count
+                 for t in range(toolbar.CUSTOM1, toolbar.MAX_TOOLS)
+                 if toolbar.tool_menus[t] is not None}
+    assert populated == {20: 25}
+    assert toolbar.names[20] == "Magic Montage Menu Tool"
+    toolbar.reset_slots()
+
+
+def test_the_strip_never_grows_and_the_selected_tool_never_moves():
+    """The reference's `tool` and `frame` columns: `0:rectangle` -> `0:rectangle` and
+    `625x116` -> `625x116`.
+
+    Both follow from `x0` in the `tools` cell — `nExtraTools` stays 0, so `addTool`'s
+    `:1755-1764` arm (which is the only thing that calls `IJ.getInstance().pack()`) is never
+    entered and the main window does not re-lay out. Asserted separately from the slot
+    census because they are the two terms a reader would otherwise have to infer.
+    """
+    assert _census_row()["tool"] == "0:rectangle>0:rectangle"
+    assert _census_row()["frame"].split(">")[0] == _census_row()["frame"].split(">")[1]
+    toolbar.reset_slots()
+
+    simple_commands.SimpleCommands().run("magic")
+
+    assert toolbar.get_tool_id() == toolbar.RECTANGLE == 0
+    assert toolbar.n_extra_tools == 0
+    assert toolbar.get_num_tools() == 23
+    toolbar.reset_slots()
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_magic_montage_fills_all_seven_slots_and_moves_nothing_the_cell_watches(staged):
+    """**The row, both specimens — `command-effects.tsv:200`, `-` and `-`.**
+
+    [#615](https://github.com/aseeber/PyFiji/issues/615). The committed cell is empty, so
+    it is asserted the way `test_copys_cell_is_empty_and_the_instrument_was_watching` in
+    `tests/test_clipboard.py` asserts an empty one: over **every** key
+    `command_survey.PRODUCED` can answer, before and after, so the claim is *nothing moved
+    while 29 keys were watched* rather than *nothing moved*.
+
+    And that is the whole of what the cell can say, which is this row's own weakness and
+    not a gap in the instrument: `SimpleCommands.java:211`'s `catch (Exception e) {}` is
+    empty, so a cell of `-` is what a *failed* install leaves too. The slots are the only
+    witness that anything happened, which is why they are asserted here and not in a
+    separate test.
+
+    Seven tools and exactly seven custom slots, `CUSTOM1`..`CUSTOM7`, which is why
+    `addTool`'s strip-growth arm (`:1754-1762`) is unreachable from this row: the loop
+    fills `names[15]`..`names[21]` and never asks for an eighth.
+    """
+    which, _ = staged
+    assert ROWS["Magic Montage Tools"][f"after_{which}"] == "-"
+    assert ROWS["Magic Montage Tools"][f"obs_{which}"] == "-"
+    before = whole_state()
+
+    executer.run("Magic Montage Tools")
+
+    assert whole_state() == before, "the cell is empty and the instrument was watching"
+    installed = [toolbar.names[t]
+                 for t in range(toolbar.CUSTOM1, toolbar.get_num_tools() - 1)]
+    assert installed == list(MONTAGE_TOOLS)
+    assert all(toolbar.icons[t] is not None
+               for t in range(toolbar.CUSTOM1, toolbar.get_num_tools() - 1))
+    # Every slot gets a `MacroToolRunner` holding the installer the set came from
+    # (`Toolbar.java:1848`), which is what a click on the slot would run the macro through.
+    assert all(isinstance(toolbar.tool_runners[t], macro_tool_runner.MacroToolRunner)
+               for t in range(toolbar.CUSTOM1, toolbar.get_num_tools() - 1))
+    # `:180` — the strip was on `RECTANGLE` before the install, so `getToolId()>=CUSTOM1`
+    # is false and the selection is not reset. The seven tools arrive unselected.
+    assert toolbar.get_tool_id() == toolbar.RECTANGLE
+
+
+def test_the_seven_tools_take_the_whole_custom_range_and_the_menu_tool_alone_gets_a_popup():
+    """`Toolbar.installMenu` (`:1792-1822`) against `MacroInstaller.installPopupMenu`
+    (`:306-323`) — one `getMenus()` table, two readers, two different keys.
+
+    `MagicMontageTools.txt` declares its command list once and names it twice
+    (`:24-25`), so the **same** twenty-five rows become the image popup *and* the
+    `Magic Montage Menu Tool`'s drop-down. The two are keyed differently —
+    `installPopupMenu` by the macro's own name `Popup Menu`, `installMenu` by
+    `names[tool]`, the stripped tool name — and that is why one file can serve both and why
+    a file naming only one of them leaves the other alone.
+
+    **The triangle follows from the popup and is not a property of the name.**
+    `Toolbar.java:576-578` draws it when `menus[tool]` has items, so exactly one of the
+    seven slots carries it — asserted through `macro_tool_icons`, which is what the painter
+    reads.
+    """
+    toolbar.reset_slots()
+    menus.install_popup_menu()
+    text = macro_installer.MacroInstaller().open_from_ij_jar(
+        "/macros/MagicMontageTools.txt")
+    assert text is not None, "the resource is in this package, not in a jar"
+    declared = macro_installer.menu_declarations(text)
+    assert sorted(declared) == ["Magic Montage Menu Tool", "Popup Menu"]
+    assert declared["Magic Montage Menu Tool"] == declared["Popup Menu"]
+    assert len(declared["Popup Menu"]) == 25
+
+    simple_commands.SimpleCommands().run("magic")                   # :51-52
+
+    menu_tool = toolbar.CUSTOM1 + MONTAGE_TOOLS.index("Magic Montage Menu Tool")
+    assert toolbar.tool_menus[menu_tool].item_count == 25
+    assert [t for t in range(toolbar.CUSTOM1, toolbar.get_num_tools() - 1)
+            if toolbar.tool_menus[t] is not None] == [menu_tool]
+    triangles = {slot for slot, (_icon, has_menu)
+                 in toolbar.macro_tool_icons().items() if has_menu}
+    assert triangles == {toolbar.tool_index(menu_tool)}
+    # The image popup is the other reader of the same table, and it replaced ij1's eleven
+    # props-built rows — `installPopupMenu:313`'s `removeAll()`, which is #65's finding
+    # about `IJ_Props.txt`'s `popup` family being dead data on any install with a
+    # `Popup Menu` declaration. This is the first file in this tree that declares one
+    # through a *variable*, which is what #615 widened `menu_declarations` for.
+    assert menus.popup_menu().item_count == 25
+    toolbar.reset_slots()
+
+
+def test_the_tool_options_macro_gets_a_slot_free_row_free_and_count_free_passage():
+    """`install`'s three different exclusions for one macro, `MacroInstaller.java:103`,
+    `:102` and `:155`.
+
+    `macro "Annotation Tool Options"` is in `MagicMontageTools.txt` and is **none** of the
+    three things a macro can be: not a tool (`isTool` wants a hyphen *and* `Tool`, and this
+    name has no hyphen), not counted in `nMacros` (`:103`'s
+    `!name.contains("Tool Options")`), and not a `Plugins ▸ Macros` row (`:155`'s
+    `!(name.contains("Tool Options") && isPluginsMacrosMenu)`).
+
+    **The third of those was missing from this port until
+    [#615](https://github.com/aseeber/PyFiji/issues/615)** and no file installed here had
+    ever declared such a macro, so the arm had never run. It is the reason the submenu
+    gains nine rows from eighteen declarations rather than ten.
+    """
+    toolbar.reset_slots()
+    menus.menu_bar()            # `Menus.getMacrosMenu()` is null until the tree is built
+    rows_before = menus.macros_menu().item_count
+    names_before = len(menus.macro_names())
+
+    simple_commands.SimpleCommands().run("magic")
+
+    added = [i.label for i in menus.macros_menu().items][rows_before:]
+    assert len(menus.macro_names()) - names_before == 18, "every declaration is named"
+    assert len(added) == 9
+    assert "Annotation Tool Options" not in added
+    assert "Popup Menu" not in added, "counted in nMacros and never a row (:125-126)"
+    assert not any(macro_installer.is_tool(label) for label in added)
+    assert added[0] == "Extract Selected Panels"
+    assert added[-1] == "Change Montage Layout"
+    toolbar.reset_slots()
+
+
+def test_a_second_click_replaces_the_seven_rather_than_appending_to_them():
+    """`addMacroTool`'s `if (id==0) resetTools()` (`Toolbar.java:1827-1828`) and
+    `resetMenu` (`:212-222`), which are the two halves of installing *over* a set.
+
+    Clicking this row twice is the only way to drive either, and it is a thing a user does:
+    ij1 leaves seven slots and nine rows both times rather than fourteen and eighteen.
+    `macro_names` is the one list that grows, because it is `Menus`' static and ij1 never
+    trims it — which is why `getMacroCount()` and `nMacros` are different numbers.
+    """
+    toolbar.reset_slots()
+    menus.menu_bar()
+    simple_commands.SimpleCommands().run("magic")
+    rows_once = menus.macros_menu().item_count
+    names_once = len(menus.macro_names())
+
+    simple_commands.SimpleCommands().run("magic")
+
+    assert [toolbar.names[t]
+            for t in range(toolbar.CUSTOM1, toolbar.get_num_tools() - 1)] \
+        == list(MONTAGE_TOOLS)
+    assert menus.macros_menu().item_count == rows_once
+    assert len(menus.macro_names()) == names_once + 18, (
+        "Menus' own list grows where the menu and the slots do not")
+    toolbar.reset_slots()
+
+
+def test_a_tool_a_click_installs_still_cannot_run_and_says_so_by_name():
+    """The arm this row leaves behind, which is a click on a **slot** and not on a row.
+
+    `MacroToolRunner` delegates both of its live methods to the installer and the installer
+    needs `ij.macro.MacroRunner` — a `Thread` over a tokenised `Program` started at the
+    macro's own address, and PyFiji has neither the thread nor the address: `macro_names`
+    scans text where ij1 walks a token array, so there is no `macroStarts`.
+
+    Not a `MENU_GAPS` entry, because no click of this row reaches it — which is #599's
+    shape and the fourth row of this class to have a refusal inside a row that runs.
+    """
+    toolbar.reset_slots()
+    simple_commands.SimpleCommands().run("magic")
+    runner = toolbar.tool_runners[toolbar.CUSTOM1]
+    with pytest.raises(NotTranscribed, match="MacroRunner"):
+        runner.run_macro_tool("Auto Montage Action Tool")
+    with pytest.raises(NotTranscribed, match="MacroRunner"):
+        runner.run_menu_tool("Magic Montage Menu Tool", "Copy")
+    # The two accessors that are not refusals answer for the installer they were handed.
+    assert runner.get_macro_count() == len(menus.macro_names())
+    assert sorted(runner.get_macro_program()) == ["Magic Montage Menu Tool", "Popup Menu"]
+    toolbar.reset_slots()
 
 
 def test_two_arms_are_reachable_from_a_macro_and_from_no_menu_row(capsys):

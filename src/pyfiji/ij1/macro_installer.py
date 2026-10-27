@@ -73,7 +73,7 @@ the class.
   arm is one argument away rather than unreachable. Not taken here: the arm also wants
   `toolCount`, which `install`'s loop discards, and rearranging that loop is `install`'s work
   and not the row's.
-* **The toolbar block**, `install:166-183`, and the status line, `install:207-209`. The first
+* **The toolbar block**, `install:166-182`, and the status line, `install:207-209`. The first
   is the macro-tool slots, a mechanism `command_survey.MECHANISM_NAMES` declares; the second
   is `IJ.showStatus` on the string *"N macros installed"*, which PyFiji could write and does
   not, because it is inside a method this ticket did not widen.
@@ -90,10 +90,12 @@ the class.
 from __future__ import annotations
 
 import io
+import os
 import re
 
-from pyfiji.ij1 import menus
+from pyfiji.ij1 import menus, toolbar
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `MacroInstaller.MACROS_MENU_COMMANDS`, `:22` — *"number of commands in Plugins>Macros
 #: submenu"*. **Exactly the size of `IJ_Props.txt`'s `macros` family**: `macros01` through
@@ -171,6 +173,24 @@ LISTENER = "ij.plugin.MacroInstaller"
 _NEW_MENU_DECL = re.compile(
     r'newMenu\s*\(\s*"([^"]*)"\s*,\s*newArray\s*\((.*?)\)\s*\)', re.DOTALL)
 
+#: `newMenu(name, someVariable)` — the **other** spelling, and the one ij1's own bundled
+#: `macros/MagicMontageTools.txt:24-25` uses for both of its menus. See
+#: `menu_declarations` for why one level of indirection is resolved and no more.
+_NEW_MENU_VAR = re.compile(r'newMenu\s*\(\s*"([^"]*)"\s*,\s*([A-Za-z_]\w*)\s*\)')
+
+#: `var name = newArray(…)` at the top level of a macro file. The body is `[^()]*` and
+#: not `.*?` on purpose: an element containing a parenthesis would be an expression, and
+#: `_ARRAY_ELEMENT` would refuse the declaration anyway — stopping the scan at the first
+#: `)` is what lets `MagicMontageTools.txt:22`'s **unbalanced** `newArray(…))` be read at
+#: all. That stray close paren is ij1's own and it is not a syntax error there either:
+#: `Interpreter.doVar` (`:1318-1323`) reads the token after the array, finds it is not a
+#: comma, calls `putTokenBack()` and breaks — and `saveGlobals2`'s switch (`:220-225`) has
+#: an **empty `default:`**, so the token it put back is read once more and discarded. So
+#: the file's two `newMenu` calls do run in 1.54p, and a port that treated the paren as an
+#: error would have shown an empty popup where Fiji shows twenty-four rows.
+_VAR_ARRAY_DECL = re.compile(
+    r'(?:^|[;{}\s])var\s+([A-Za-z_]\w*)\s*=\s*newArray\s*\(([^()]*)\)', re.DOTALL)
+
 #: One string literal inside a `newArray(...)`. Anything that is not a literal — a
 #: variable, a concatenation, a call — is **not** matched, and `menu_declarations` refuses
 #: the whole declaration rather than dropping the element: a popup silently one row short
@@ -239,11 +259,28 @@ def macro_names(text):
 
 
 def menu_declarations(text):
-    """Every `newMenu("name", newArray("a", "b", …))` this file declares — PyFiji's
-    stand-in for `Program.getMenus()`, the `Hashtable` `installPopupMenu` reads.
+    """Every `newMenu("name", …)` this file declares — PyFiji's stand-in for
+    `Program.getMenus()`, the `Hashtable` `installPopupMenu` and `Toolbar.installMenu`
+    read.
 
     Returns `{name: [command, …]}`, in source order, and **skips any declaration whose
     array is not all string literals** (see below).
+
+    **One level of variable indirection is resolved**, added by
+    [#615](https://github.com/aseeber/PyFiji/issues/615) because ij1's own bundled
+    `macros/MagicMontageTools.txt` needs it and is the first file this port installs that
+    does:
+
+        var commands = newArray("Copy", "Paste", "-", …);
+        var toolCmds = newMenu("Magic Montage Menu Tool", commands);
+        var pmCmds   = newMenu("Popup Menu", commands);
+
+    A scan that read only the inline `newArray` form would have dropped **both** menus and
+    left the image popup on its props rows and the Menu Tool's slot without its triangle —
+    a visible difference from Fiji on the one row that installs this file. The widening is
+    still a scan and still not an interpreter: a `var` whose own right-hand side is
+    anything but a literal `newArray` is not resolved, two levels are not followed, and a
+    `newMenu` inside a function body is read as though it were at the top level.
 
     **This is a wider divergence than `macro_names`', and worth being exact about why.**
     That one substitutes a regex for ij1's *lexer*: ij1 walks a token array and PyFiji
@@ -278,14 +315,33 @@ def menu_declarations(text):
     The interpreter is the same ticket that would make these rows *run*, so both halves
     of the gap close together.
     """
+    stripped = strip_comments(text)
+    arrays = {}
+    for var_name, body in _VAR_ARRAY_DECL.findall(stripped):
+        elements = _literal_array(body)
+        if elements is not None:
+            arrays[var_name] = elements
     out = {}
-    for name, body in _NEW_MENU_DECL.findall(strip_comments(text)):
-        elements = body.split(",")
-        matched = [_ARRAY_ELEMENT.fullmatch(e) for e in elements]
-        if not all(matched):
+    for name, body in _NEW_MENU_DECL.findall(stripped):
+        elements = _literal_array(body)
+        if elements is None:
             continue
-        out[name] = [m.group(1) for m in matched]
+        out[name] = elements
+    for name, var_name in _NEW_MENU_VAR.findall(stripped):
+        if var_name in arrays:
+            out[name] = list(arrays[var_name])
     return out
+
+
+def _literal_array(body):
+    """The elements of a `newArray(…)` body, or `None` if any of them is not a string
+    literal. Split out because `menu_declarations` now reads two kinds of `newArray` and
+    the refuse-the-whole-declaration rule has to be the same for both — see
+    `_ARRAY_ELEMENT` for why a declaration is dropped whole rather than partly."""
+    matched = [_ARRAY_ELEMENT.fullmatch(e) for e in body.split(",")]
+    if not all(matched):
+        return None
+    return [m.group(1) for m in matched]
 
 
 def install_popup_menu(name, declarations):
@@ -455,11 +511,24 @@ def is_tool(name):
     return "-" in name and ("Tool" in name or "tool" in name)
 
 
-def install(text, macros_menu=None):
-    """`MacroInstaller.install()`, `MacroInstaller.java:70-209` — the menu half.
+#: `installSingleTool`'s `macrosMenu = null` (`MacroInstaller.java:302`), which is a
+#: **different** state from "the caller did not say": ij1's `install(String)` assigns
+#: `Menus.getMacrosMenu()` and `installSingleTool` assigns null, and `install()`'s
+#: `if (macrosMenu!=null)` at `:128` tells them apart. `install` below defaults `None` to
+#: the macros menu, as its one original caller wanted, so the null case needs a name.
+NO_MENU = object()
+
+
+def install(text, macros_menu=None, installer=None):
+    """`MacroInstaller.install()`, `MacroInstaller.java:70-209` — the menu half **and the
+    toolbar half**, as of [#615](https://github.com/aseeber/PyFiji/issues/615).
 
     Returns `(rows, n_macros)`: the `MenuItem`s added, and ij1's `count`, which is
     `nMacros` (`:165`) and feeds the startup line.
+
+    `installer` is ij1's `this`, which `:168-178` hands to `Toolbar.addMacroTool` so that
+    a click on an installed slot can find the program it came from. A caller that passes
+    none gets a fresh one, because ij1 has no path into this method without an instance.
 
     ij1's loop, once the token walk has yielded a name:
 
@@ -475,24 +544,45 @@ def install(text, macros_menu=None):
     shown. That asymmetry is why `Menus.nMacros` and the row count are different numbers
     and neither is wrong.
 
-    Four of those five arms belong to other tickets and are named rather than stubbed:
-    the toolbar slots are `Toolbar.addMacroTool`'s, `AutoRun` needs an interpreter,
-    `installPopupMenu` is [#72](https://github.com/aseeber/PyFiji/issues/72)'s, and
-    `"… Tool Selected"` is a tool callback with no row by construction.
+    Three of those five arms still belong to other tickets and are named rather than
+    stubbed: `AutoRun` needs an interpreter, and `"… Tool Selected"` is a tool callback
+    with no row by construction; `installPopupMenu` is
+    [#72](https://github.com/aseeber/PyFiji/issues/72)'s and is built.
+    **The toolbar slots are the fourth and they are paid** — the block at `:165-182`
+    below, which [#615](https://github.com/aseeber/PyFiji/issues/615) built for
+    `Image ▸ Stacks ▸ Tools ▸ Magic Montage Tools`.
 
     `resetMenu` (`:212-223`) runs **before the first row and once**, trimming the submenu
     back to `MACROS_MENU_COMMANDS`; here that is a no-op on a freshly built tree and the
     whole mechanism when a second file is installed over a first, which is what
-    `Plugins ▸ Macros ▸ Install...` does.
+    `Plugins ▸ Macros ▸ Install...` does. **It is called inside the two row arms and not
+    above them** (`:133`, `:156`), which is not a formality: a file whose only non-tool
+    macros are `Tool Options` ones takes neither arm, so ij1 leaves the previous file's
+    rows standing. This port hoisted the call above `addShortcut` from #65 until
+    [#615](https://github.com/aseeber/PyFiji/issues/615) and would have cleared the menu
+    for such a file; `MagicMontageTools.txt` is the first file anything here installs that
+    declares a `Tool Options` macro at all, which is why the difference had never been
+    reachable.
 
     The `nMacros==0 && toolCount==0` fallback (`:191-206`) adds one row named after the
     *file* — reachable only for a file declaring nothing, and left out with its reason:
     it needs `fileName`, which `installFile` sets and this signature does not carry.
     """
+    if installer is None:
+        installer = MacroInstaller()
     if macros_menu is None:
         macros_menu = menus.macros_menu()                            # :229
+    elif macros_menu is NO_MENU:
+        macros_menu = None                                           # :302
+    # `:87-89` — `isPluginsMacrosMenu = macrosMenu==Menus.getMacrosMenu()`. The only other
+    # value ij1 has for it is the Script Editor's own Macros menu, which this port has no
+    # caller for, so the flag is `macrosMenu is not None` in every reachable case; it is
+    # derived rather than assumed, because `:155` and `:207` both branch on it.
+    is_plugins_macros_menu = (macros_menu is not None
+                              and macros_menu is menus.macros_menu())   # :87-89
     rows = []
     count = 0
+    tools = []                                                       # :93
     menu_reset = False
     # `:91-92` — `if (pgm.hasVars() && pgm.macroCount()>0 && pgm.getGlobals()==null)
     # new Interpreter().saveGlobals(pgm)`, which is what fills `Program.menus` by
@@ -500,13 +590,15 @@ def install(text, macros_menu=None):
     # divergence is `menu_declarations`', and it is read once here rather than per name so
     # the guard order below stays ij1's.
     declarations = menu_declarations(text)
+    installer.declarations = declarations                            # :90-91, the globals
     for name in macro_names(text):                                   # :94-101
         if not is_tool(name) and "Tool Options" not in name:
             count += 1                                               # :103-104
         menus.macro_names().append(name)                              # :106
         if is_tool(name):
-            # `:109-110` — `tools.add(name)`, then `Toolbar.addMacroTool` at `:166-183`.
-            # The toolbar's custom slots are not on map #64; a tool declares no menu row.
+            # `:108-110` — `tools.add(name); toolCount++`. A tool declares no menu row;
+            # the slots are filled after the walk, at `:165-182` below.
+            tools.append(name)                                       # :109-110
             continue
         if name.startswith("AutoRun"):                               # :111
             # `:112-124` — `new MacroRunner(...)` runs it, on this thread or another.
@@ -524,16 +616,49 @@ def install(text, macros_menu=None):
             continue
         if macros_menu is None:
             continue                                                 # :128, the null guard
-        if not menu_reset:
-            reset_menu(macros_menu)                                  # :133, :156
-            menu_reset = True
         add_shortcut(name)                                           # :129
         pos = name.find(">")                                         # :130
         if name.startswith("<") and pos > 1:                         # :131-132
+            if not menu_reset:
+                reset_menu(macros_menu)                              # :133
+                menu_reset = True
             rows.append(_add_to_sub_menu(macros_menu, name, pos))    # :134-154
             count += 1                                               # :152, a new submenu
-        else:
+        elif not ("Tool Options" in name and is_plugins_macros_menu):   # :155
+            if not menu_reset:
+                reset_menu(macros_menu)                              # :156
+                menu_reset = True
             rows.append(macros_menu.add(menus.MenuItem(name)))       # :157
+
+    # `:165-182` — the toolbar block, and the whole of what
+    # [#615](https://github.com/aseeber/PyFiji/issues/615) paid.
+    installer.n_macros = count                                       # :165
+    if tools and installer.install_tools:                            # :166
+        if len(tools) == 1:                                          # :168
+            toolbar.add_macro_tool(tools[0], installer)              # :169
+        else:
+            for i, tool_name in enumerate(tools):                    # :171-172
+                # `:174-175` — Fiji's `StartupMacros.fiji.ijm` declares an
+                # `Abort Macro or Plugin (or press Esc key) Action Tool` it does not have
+                # room for, and a set with more than six tools renames it so that
+                # `addMacroTool`'s `id==0` early return drops it. The rename is what makes
+                # the drop silent, and `fiji_toolset`'s own note — that this tool is
+                # *"simply not in `names[]` in the run that was measured, and why was not
+                # established"* — is answered by it: Fiji's file declares seven tools and
+                # the abort tool is the first, so `toolCount>6` renames it and `id==0`
+                # returns before a slot is taken.
+                if tool_name.startswith("Abort Macro or Plugin") and len(tools) > 6:
+                    tool_name = "Unused " + tool_name                # :175
+                toolbar.add_macro_tool(tool_name, installer, i)      # :176
+        if len(tools) > 1 and toolbar.get_tool_id() >= toolbar.CUSTOM1:   # :179
+            toolbar.set_tool(toolbar.RECTANGLE)                      # :180
+        toolbar.repaint_toolbar()                                    # :181
+        installer.install_tools = False                              # :182
+    # `:184-187` — `instance = this`, which `isMacroCommand` and `runMacroCommand` read.
+    # This module keeps the names in `menus.macro_names()` instead; see `is_macro_command`.
+    # `:188-190` — the shortcuts-in-use notice, whose argument `add_shortcut` returns on
+    # rather than collecting. `:191-206` — the anonymous-name fallback.
+    # `:207-209` — `IJ.showStatus(nMacros + " macros installed")`.
     return rows, count                                               # :165
 
 
@@ -758,11 +883,260 @@ class MacroInstaller:
 
     A class here, where the rest of this module is functions, because `executer` registers a
     **factory**: `COMMANDS[label]` is `(factory, argument)` and `Executer` calls
-    `factory().run(arg)`. ij1's object has eleven instance fields and PyFiji's has none —
-    everything ij1 keeps per installer is either module state above (`_default_dir`,
-    `_file_name`) or, for `macroNames`, `menus.macro_names`, which this module's docstring
-    records as a merge of two ij1 structures into one.
+    `factory().run(arg)`. ij1's object has eleven instance fields and PyFiji's had none
+    until [#615](https://github.com/aseeber/PyFiji/issues/615) — everything ij1 keeps per
+    installer is either module state above (`_default_dir`, `_file_name`) or, for
+    `macroNames`, `menus.macro_names`, which this module's docstring records as a merge of
+    two ij1 structures into one.
+
+    **Three fields arrived with the toolbar half**, and each is one a toolbar slot reads
+    back after the install has finished:
+
+    * `install_tools` (`:40`) — ij1's `installTools`, `true` at construction, cleared by
+      `install` once it has filled the slots (`:183`) and by `installFile` for a startup
+      set the preferences have already overridden (`:249-250`). It is the flag that makes
+      `Toolbar.installStartupMacrosTools` matter.
+    * `declarations` — the `newMenu` table. ij1 keeps the tokenised `Program` and asks it
+      for `getMenus()`; this port has `menu_declarations`, so the dictionary is the field.
+      `toolbar.install_menu` and `macro_tool_runner.MacroToolRunner.get_macro_program`
+      both read it.
+    * `n_macros` (`:27`) — `install`'s `count`, which is **not** `getMacroCount()`
+      (`:526-528`); that one is the length of the names list and this one excludes tools,
+      `Tool Options` macros and `AutoRun`.
     """
+
+    def __init__(self):
+        self.install_tools = True                                # :40
+        self.declarations = {}
+        self.n_macros = 0                                        # :27
+
+    def get_menus(self):
+        """`getProgram().getMenus()` as one accessor — see `toolbar.install_menu` for why
+        the two ij1 statements are one here.
+
+        **Empty is `None` and not `{}`**, because `Program.getMenus()` returns a null
+        `Hashtable` for a file that declared no `newMenu` and both callers branch on it.
+        """
+        return self.declarations or None
+
+    def get_macro_count(self):
+        """`MacroInstaller.getMacroCount()`, `:526-528` — `macroNames.size()`.
+
+        The list is `menus.macro_names()` here, which this module's docstring records as a
+        merge of ij1's instance list and `Menus`' static one. That merge is why this
+        answers for every file installed in the session where ij1's answers for this
+        installer's file; no caller in this port can tell them apart, because
+        `MacroToolRunner.get_macro_count` has no reader outside `Toolbar.isMacroTool`'s
+        neighbourhood.
+        """
+        return len(menus.macro_names())                          # :527
+
+    def run_macro_tool(self, name):
+        """`MacroInstaller.runMacroTool(String)`, `:439-450` — a click on a tool slot.
+
+            for (int i=0; i<macroNames.size(); i++)
+                if (macroNames.get(i).startsWith(name)) {
+                    if (macroToolThread!=null && …isAlive()) return false;
+                    MacroRunner mw = new MacroRunner(pgm, macroStarts.get(i), name, null);
+                    macroToolThread = mw.getThread();
+                    return true;
+                }
+
+        The lookup is `startsWith` and not equality, because `Toolbar.names[]` holds the
+        **stripped** name and `macroNames` holds the declaration with its icon — the same
+        asymmetry `toolbar.add_tool`'s slot search relies on.
+
+        `macroStarts` is the one half of ij1's pair this port does not keep: it is the
+        token address the macro's body begins at, which only a tokeniser can produce.
+        """
+        raise NotTranscribed(
+            "PyFiji has no ij.macro.MacroRunner (MacroInstaller.java:445-447), the Thread "
+            "that runs a tokenised Program from the address macroStarts holds — and no "
+            "macroStarts, because macro_names scans text where ij1 walks a token array")
+
+    def run_menu_tool(self, name, command):
+        """`MacroInstaller.runMenuTool(String, String)`, `:452-463` — a row of a
+        `… Menu Tool`'s popup.
+
+        The same loop as `run_macro_tool` with two differences: it sets
+        `Recorder.recordInMacros = true` first (`:458`), and it passes the clicked row's
+        label to the `MacroRunner` as the macro's argument, which is how one macro body
+        serves twenty-four menu rows — `MagicMontageTools.txt:27-29`'s `macro "Popup Menu"
+        { runCommand(); }` is that idiom at its smallest.
+        """
+        raise NotTranscribed(
+            "PyFiji has no ij.macro.MacroRunner (MacroInstaller.java:459), which is what "
+            "runs a Menu Tool's clicked row with the label as the macro's argument")
+
+    def open_from_ij_jar(self, path):
+        """`MacroInstaller.openFromIJJar(String)`, `MacroInstaller.java:421-437` — read a
+        text file **out of `ij.jar`**.
+
+            InputStream is = this.getClass().getResourceAsStream(path);
+            if (is==null) return null;
+            InputStreamReader isr = new InputStreamReader(is);
+            … read it whole …                  catch (IOException e) {}   return text;
+
+        `getResourceAsStream` with a leading `/` is a path from the jar root, so
+        `/macros/MagicMontageTools.txt` is the entry of that name. **PyFiji's jar is this
+        package**, which is `macro_runner.MACROS_DIR`'s reading too: `ij.jar:Search` and
+        this door open the same three-line resource tree, and the only reason there are
+        two doors is that ij1 spells one as a resource name and one as a resource path.
+
+        `InputStreamReader` takes no charset, so ij1 decodes with the JVM default — the
+        same statement `open_file` above has the long note about, and the same answer:
+        `latin-1` here, declared, because a decoder chosen by the desktop's locale would
+        make this function's answer a property of whoever ran it.
+
+        **The `catch (IOException e) {}` is empty and the `is==null` arm returns null**,
+        so a missing resource is silent at this door and `installFromIJJar` returns one
+        statement later. That is half of why `Magic Montage Tools`' committed cell cannot
+        tell a successful install from a failed one; the other half is
+        `SimpleCommands.java:211`'s own empty `catch`.
+        """
+        from pyfiji.ij1.macro_runner import MACROS_DIR
+
+        name = path.lstrip("/")                                  # :425, the jar-root path
+        if not name.startswith("macros/"):
+            # Every caller in ij1 passes `/macros/…`; a resource outside this package's
+            # one directory has no counterpart here and is the `is==null` arm.
+            return None                                          # :426
+        full = os.path.join(MACROS_DIR, name[len("macros/"):])
+        if not os.path.exists(full):                             # :426
+            return None
+        try:                                                     # :424
+            with io.open(full, encoding="latin-1", newline="") as handle:   # :427-433
+                return handle.read()                             # :434
+        except OSError:                                          # :436
+            return None
+
+    def install_from_ij_jar(self, path):
+        """`MacroInstaller.installFromIJJar(String)`, `MacroInstaller.java:279-298`.
+
+            boolean installMacros = false;
+            if (path.endsWith("MenuTool.txt+")) { path = path.substring(0,len-1); installMacros = true; }
+            String text = openFromIJJar(path);        if (text==null) return;
+            if (path.endsWith("StartupMacros.txt")) { … }
+            else if (path.contains("Tools") || installMacros) install(text);
+            else installSingleTool(text);
+
+        **Three arms chosen by the file's own name**, and the one `Magic Montage Tools`
+        takes is the middle: `/macros/MagicMontageTools.txt` contains `Tools`, so it
+        installs as a *set* — menu rows and all seven slots — where
+        `/macros/FloodFillTool.txt` would take the third arm and install one tool with no
+        row at all.
+
+        The `+` suffix at `:282-285` is ij1's way of asking for a `…MenuTool.txt` to be
+        treated as a set anyway; `Toolbar.installMacroFromJar` (`:2078-2083`) is the one
+        caller that appends it and nothing here does.
+
+        The `StartupMacros.txt` arm (`:288-293`) is not reachable from any row of this
+        port: the only ij1 caller that passes that name is `Toolbar.installStartupMacros`,
+        which reads from the macros *folder* and not from the jar. Its two statements are
+        `install_startup_macros_tools` (built, in `ij1/toolbar.py`) and
+        `Toolbar.installStartupTools`, which `toolbar.seed_slots` stands in for, so the
+        arm is written out rather than refused.
+        """
+        install_macros = False                                   # :281
+        if path.endswith("MenuTool.txt+"):                       # :282
+            path = path[:-1]                                     # :283
+            install_macros = True                                # :284
+        text = self.open_from_ij_jar(path)                       # :286
+        if text is None:                                         # :287
+            return
+        if path.endswith("StartupMacros.txt"):                   # :288
+            if toolbar.install_startup_macros_tools():           # :289
+                self.install(text)                               # :290
+            # `:291-293` — `Toolbar.getInstance().installStartupTools()`, the read-back of
+            # the seven `toolbar.tool0N` preferences. `toolbar.seed_slots` is its stand-in
+            # and is called by `ui/toolbar.py` at construction, not from here.
+            return
+        if "Tools" in path or install_macros:                    # :294
+            self.install(text)                                   # :295
+        else:
+            self.install_single_tool(text)                       # :297
+
+    def install(self, text):
+        """`MacroInstaller.install(String)`, `MacroInstaller.java:225-236` — the menu-bound
+        overload, which is what `installFromIJJar` and `installFile` both call.
+
+            this.text = text;  macrosMenu = Menus.getMacrosMenu();
+            if (listener!=null) macrosMenu.removeActionListener(listener);
+            macrosMenu.addActionListener(this);  listener = this;
+            install();  return nShortcuts;
+
+        The listener swap at `:229-231` is ij1 keeping exactly one installer subscribed to
+        `Plugins ▸ Macros`, so a second installed file's rows reach the second installer.
+        `menus.Menu` here has no listener list — a row carries its own `listener`
+        (`menus.MenuItem.listener`) and `install_popup_menu` is the only place that is read
+        — so the swap has nothing to swap and is recorded rather than written.
+
+        Returns `(rows, n_macros)` where ij1 returns `nShortcuts`, which nothing in either
+        tree reads.
+        """
+        return install(text, installer=self)                     # :232-234
+
+    def install_tool(self, path):
+        """`MacroInstaller.installTool(String)`, `MacroInstaller.java:260-264`.
+
+            String text = open(path);
+            if (text!=null) installSingleTool(text);
+
+        Four lines, and they are what `Macro_Runner.run:52-54` hands a `Tool.ijm` or a
+        `Menu.ijm` to. That arm named `the toolbar's macro-tool slots` from #70 until
+        [#615](https://github.com/aseeber/PyFiji/issues/615) built them, and it now runs as
+        far as `Toolbar.setPrefs` — the preference write that is the single-tool overload's
+        last statement.
+        """
+        text = open_file(path)                                   # :261
+        if text is not None:                                     # :262
+            return self.install_single_tool(text)                # :263
+        return None
+
+    def install_single_tool(self, text):
+        """`MacroInstaller.installSingleTool(String)`, `MacroInstaller.java:300-304`.
+
+            this.text = text;  macrosMenu = null;  install();
+
+        A file installed with **no menu**: every non-tool macro in it is parsed, counted
+        and then dropped on `install`'s `:128` null guard, and only the toolbar block at
+        the end does anything. That is how `/macros/FloodFillTool.txt` and friends put one
+        tool on the strip without adding a `Plugins ▸ Macros` row.
+        """
+        return install(text, macros_menu=NO_MENU, installer=self)   # :301-303
+
+    def install_file(self, path):
+        """`MacroInstaller.installFile(String)`, `MacroInstaller.java:245-258`.
+
+            String text = open(path);   if (text==null) return;
+            boolean isStartupMacros = path.contains("StartupMacros");
+            if (isStartupMacros && !Toolbar.installStartupMacrosTools()) installTools = false;
+            install(text);
+            installTools = true;
+            if (isStartupMacros) { Toolbar tb = …; if (tb!=null) tb.installStartupTools(); }
+
+        **This is why Fiji's toolbar is not `StartupMacros.fiji.ijm`'s four built-in
+        tools**, and it is the statement `toolbar.restore_tools` was missing for 550
+        tickets. `installStartupMacrosTools()` answers *false* on any install whose
+        `toolbar.tool00` preference names a tool, so the startup set installs its menu
+        rows with `installTools` cleared and the slots are filled afterwards from the
+        preferences instead. The measured `fiji_toolset.MACRO_TOOLS` is that second half's
+        output, and `toolbar.seed_slots` is where it goes in.
+
+        Returns `install`'s rows, which ij1 discards: `restore_tools` is this port's one
+        caller and it has always answered with the rows it added.
+        """
+        text = open_file(path)                                   # :246
+        if text is None:                                         # :247
+            return []
+        is_startup_macros = "StartupMacros" in path              # :248
+        if is_startup_macros and not toolbar.install_startup_macros_tools():   # :249
+            self.install_tools = False                           # :250
+        rows, _count = self.install(text)                        # :251
+        self.install_tools = True                                # :252
+        # `:253-257` — `Toolbar.installStartupTools()`; `toolbar.seed_slots` stands in for
+        # it and `ui/toolbar.py` calls that at construction, which is before any row runs.
+        return rows
 
     def run(self, path):
         """MacroInstaller.run(String path), MacroInstaller.java:52-68.

@@ -283,11 +283,30 @@ NOT_TRANSCRIBED = {
         "TextPanel, and a mean per column through a FloatProcessor crop. The Summarize "
         "checkbox is the door and neither the reference's arm nor this desktop's "
         "ap.options ticks it"),
+    # **CORRECTED BY [#615](https://github.com/aseeber/PyFiji/issues/615), which found it
+    # stale in two independent clauses and is the sentence `ij1/shape_roi.py`'s own rule
+    # missed.** It used to end *"and it needs the ShapeRoi ADR 0007 section 6 leaves out"*.
+    # `ij1/shape_roi.py` has existed since #548, so the class is not left out; and ADR 0007
+    # §6 does not contain the string `ShapeRoi` at all — the eleven-subclass exclusion is
+    # at `:117` and `:177`, and what §6 declines by name is `java.awt.geom.Area`. That
+    # module corrected five sentences naming *the class* when it landed and stated the rule
+    # — *a refusal that names a class rather than a statement goes stale the day the class
+    # lands* — and this one was not among the five, so it went stale on the same commit
+    # that wrote the rule and stayed stale for 67 tickets.
+    #
+    # The successor names statements. `ThresholdToSelection.getRoi:411-415` ends
+    # `new ShapeRoi(path).trySimplify()`, and `trySimplify` is one of the seven parser
+    # methods `shape_roi.py:88-91` declines — so building `ShapeRoi` did **not** unblock
+    # this arm and could not have. Above it, `getRoi:233-416` is 180 lines of raster
+    # outline tracing (two `boolean[w+2]` row buffers, an `Outline[w+1]` deque array, and
+    # the `xAfterLowerRightCorner` pair that keeps an 8-connected NW–SE diagonal one
+    # polygon) with no counterpart here at all. That is the arm's real bill and neither
+    # half of it is a class.
     "composite": (
-        "ij.plugin.filter.ThresholdToSelection.convert, which analyzeParticle:917 runs on "
-        "the flood-filled mask to turn a particle with holes into one composite selection. "
-        "The Composite ROIs checkbox, and it needs the ShapeRoi ADR 0007 section 6 leaves "
-        "out"),
+        "ij.plugin.filter.ThresholdToSelection.getRoi's outline tracer (:233-416) and the "
+        "ShapeRoi.trySimplify its last statement calls (:411-415), which analyzeParticle:917 "
+        "runs on the flood-filled mask to turn a particle with holes into one composite "
+        "selection. The Composite ROIs checkbox"),
     "circularity": (
         "ij.gui.PolygonRoi.getLength, the sum of a traced outline's segments, which "
         "analyzeParticle:924 divides into 4*pi*pixelCount to get circularity. "

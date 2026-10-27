@@ -1683,7 +1683,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # all: `WindowManagerState` is not a class `claim_audit.transcribed_classes` credits,
     # because ij1's `WindowManager` is a class of statics and this port holds an instance
     # behind a module-level name. See `port_barrier.MODULES`' docstring.
-    assert census["refuses"] == 1220, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1220 -> 1230 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, and the
+    # blind spot above is the same one at ten times the width and for a **different**
+    # reason. All ten are `MacroInstaller`'s and `MacroToolRunner`'s; the ~280 lines of
+    # `ij1/toolbar.py` that *are* the mechanism that landed contribute nothing to this
+    # column, because `transcribed_methods` requires a Python class named after the ij1
+    # class (`port_barrier.py:4030-4036`) and `ij1/toolbar.py` is a module of free
+    # functions. There the class had renamed itself; here it stopped being a class. And
+    # `--method Toolbar.add_tool` answers `refuses` with 318 behind it, because `barrier`
+    # falls back to the bare name -- so the tool's population and its resolver disagree,
+    # which neither the #613 case nor this one could show alone.
+    assert census["refuses"] == 1230, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1697,7 +1708,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "849 at #572, 883 at #570, 1016 at #578, 1018 at #580, "
                                       "1051 at #581, 1052 at #579, 1082 at #586, "
                                       "1086 at #587, 1094 at #588, 1095 at #589, "
-                                      "1111 at #596 and 1118 at #597")
+                                      "1111 at #596 and 1118 at #597, "
+                                      "1172 at #605, 1179 at #606, 1187 at #614, "
+                                      "1220 at #613 and 1230 at #615")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2111,7 +2124,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # for a seventh cause, and the seventh is the smallest: a method that is `built` because
     # it is a `return`. #606's were `built` for calling only arithmetic and #614's for
     # calling nothing at all; this one does not even have a body to call from.
-    assert census["built"] == 877, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **877 -> 883 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, six, and
+    # they are an **eighth** cause: four of the six are `MacroToolRunner`'s, whose every
+    # method is `if (installer!=null) return installer.<same name>()` -- `built` because
+    # the delegate is reached through a guard the walk follows and the two that are not
+    # refusals are accessors. The other two are `MacroInstaller.__init__` and `get_menus`.
+    # Six `built` against ten `refuses` on one commit, and the discriminator is whether the
+    # method touches the installer's own state or reaches the toolbar through it.
+    assert census["built"] == 883, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2122,7 +2143,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 795 at #564, 801 at #569, "
                                     "797 again at #572, 824 at #570, 849 at #578, 850 at #580, "
                                     "859 at #581, 857 at #586, 861 at #587 "
-                                    "880 at #588, 881 at #596 and 877 at #597")
+                                    "880 at #588, 881 at #596, 877 at #597, 859 at #605, 869 at #606, "
+                                    "876 at #614, 877 at #613 and 883 at #615")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2435,7 +2457,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # in ij1 calls. Two seeds, two opposite errors, the same inflated `sealed` — which is
     # the sharpest thing this list can say about the column it ranks on, and neither error
     # was visible to `--check`, because a site set is authored.
-    assert len(by) == 16, ("44 at #378, 48 at #493 (one retired, five declared), "
+    #
+    # **15 at [#615](https://github.com/aseeber/PyFiji/issues/615)** (one retired by
+    # landing, its ONE label running), and it completes the triple the two entries above
+    # start. `the toolbar's macro-tool slots` was seeded on `("ij.gui.Toolbar", "addTool")`
+    # and `("ij.plugin.tool.PlugInTool", "<init>")`, and the second is **inside ij1 and
+    # outside the row's reach**: a base class of eleven tools, none of which the one label
+    # touches. The row got to the slots through `MacroToolRunner`, which is the only
+    # `PlugInTool` this port has a line of. So the three ways to inflate a `sealed` column
+    # are now all on record -- too few nodes, too many within the subject, and a node in
+    # ij1 the row's own path never enters -- and none of the three was visible to
+    # `--check`. This entry also named **one label for its whole life**, #147 to #615, so
+    # it is the only departure in this list where the reach column had nothing but one row
+    # to be about.
+    assert len(by) == 15, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "

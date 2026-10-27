@@ -3612,9 +3612,57 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: the total still and moving the doors; here a branch refusal leaves alone. The two
 #: landings together are the cleanest statement of what separates the counts: the total is
 #: `raise` sites and the doors are *methods whose whole body is one*.
-MODULES = 303               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 334         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **877/1220/1 -> 883/1230/1 over 2098 -> 2114 methods with
+#: [#615](https://github.com/aseeber/PyFiji/issues/615)**: sixteen arrived, none left,
+#: **none flipped**, six `built` and ten `refuses`. Measured rather than inferred —
+#: `transcribed_methods()` dumped from a worktree at `HEAD` and from the branch and the two
+#: sets diffed, because 6+10=16 is consistent with several flip patterns and arithmetic on
+#: the totals cannot tell them apart.
+#:
+#: **AND THE THING THE LANDING WAS ABOUT IS NOT IN THE SIXTEEN.** All sixteen belong to
+#: `MacroInstaller` and `MacroToolRunner`; the ~280 lines of `ij1/toolbar.py` that *are*
+#: `the toolbar's macro-tool slots` — `add_tool`, `add_macro_tool`, `install_menu`,
+#: `reset_tools`, `set_tool`, `is_valid_tool`, `macro_tool_icons`,
+#: `install_startup_macros_tools` — are **invisible to this census**, and three of them
+#: raise.
+#:
+#: **And they are invisible while being perfectly resolvable, which is the sharp half.**
+#: `--method Toolbar.add_tool` answers `refuses` with 318 refusals behind it, because
+#: `barrier` falls back to the bare name (`for candidate in (f"{cls}.{want}", want)`) when
+#: the qualified one misses. `transcribed_methods` has no such fallback: it requires
+#: `"." in qual` and `owner == cls` (`:4030-4036`), so the population is *Python classes
+#: named after ij1 classes* and `ij1/toolbar.py` is a module of free functions. Ask the
+#: tool about one of these methods and it answers; ask it for the census and they are not
+#: in it.
+#:
+#: That is #613's blind spot one notch over, and the pair is worth keeping because the
+#: causes differ and so does the symptom. There the class had **renamed itself** —
+#: `WindowManagerState`, an instance behind a module-level name — and `--method` could not
+#: answer either. Here the class has **stopped being a class**: `ij.gui.Toolbar` is one in
+#: ij1 and this is a module, for the reason `ij1/toolbar.py`'s own docstring gives — it
+#: holds no toolkit, so there is no widget for a method to hang on, and ij1's `current` is
+#: `static` anyway. Both are faithful decisions; one is silent to both halves of this tool
+#: and one is silent to the census alone. So `--check`'s population and `--method`'s
+#: resolver disagree about what has been transcribed, and the disagreement is exactly the
+#: set of ij1 classes this port answered with free functions: `toolbar`, `menus`,
+#: `macro_installer`'s module half, `prefs`, `undo`.
+#:
+#: `MODULES` 303 -> **304** on one new module (`ij1/macro_tool_runner.py`),
+#: `REFUSING_DEFS` 334 -> **339** and `WHOLE_BODY_REFUSALS` 81 -> **83**. Six raisers
+#: arrived and one left: the six are `toolbar.add_tool`'s strip-growth arm,
+#: `toolbar.set_tool`'s `setTool2`, `toolbar.add_macro_tool`'s two (`installBuiltinTool`
+#: and `setPrefs`) and `MacroInstaller.run_macro_tool`/`run_menu_tool`; the one that left
+#: is `Macro_Runner.run`'s `Tool.ijm` arm, which stopped naming this mechanism because the
+#: mechanism landed. **Only the last two of the six are doors**, which is why the pair
+#: moves by five and two — the four in `ij1/toolbar.py` each have transcribed statements
+#: above them, and three of those four are not counted here at all for the reason above.
+#: So this landing moves `REFUSING_DEFS` (which reads `raise` sites across `src/pyfiji`)
+#: and barely moves the census (which reads methods of credited classes), and the gap
+#: between the two numbers is exactly the module-not-a-class blind spot measured.
+MODULES = 304               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 339         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

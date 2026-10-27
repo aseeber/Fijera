@@ -703,7 +703,34 @@ MECHANISM_NAMES = (
     # this table files. The module's own prediction — *"Build it and the next absence is
     # the demuxer"* — was right about the statement and wrong about the arm, and nothing
     # short of running it could have said so.
-    ("the toolbar's macro-tool slots", r"macro-tool slots"),
+    # ~~`the toolbar's macro-tool slots`~~ **WAS HERE FROM
+    # [#147](https://github.com/aseeber/PyFiji/issues/147) UNTIL
+    # [#615](https://github.com/aseeber/PyFiji/issues/615) BUILT IT, AND IT IS THE ONLY
+    # ENTRY THIS TABLE HAS EVER HELD THAT NAMED EXACTLY ONE LABEL FOR ITS WHOLE LIFE.**
+    #
+    # `Image > Stacks > Tools  > Magic Montage Tools` was the one row, from the ticket that
+    # wrote the entry to the ticket that paid it, 468 issue numbers apart. Every other
+    # retirement on this table took a name that had gated two rows or eighteen or seven,
+    # and what that difference buys is a clean reading of a thing the queue's own pane
+    # warns about: *one label here is one label that runs the day that mechanism lands* is
+    # an **upper** bound (see `IJ.setAutoThreshold` below, where it is false by two
+    # statements). Here it was exact, because there was nothing else behind the name.
+    #
+    # **The sentence that named it was accurate in both conjuncts and said nothing about
+    # which one cost.** `simple_commands.NOT_TRANSCRIBED["magic"]` read *"MacroInstaller.
+    # installFromIJJar and the toolbar's macro-tool slots"*; the first is one method over a
+    # resource tree `ij1/macros/` already had, and the second is `names`/`icons`/`tools`/
+    # `menus`, `addTool`'s slot search, `installMenu`, `resetTools`,
+    # `installStartupMacrosTools` and two overloads of `addMacroTool`. A refusal naming two
+    # mechanisms is priced by this table at one label either way, and
+    # `mechanism_reach.SITES` had the same blind spot from the other side: its two seeds
+    # were `Toolbar.addTool` and `PlugInTool.<init>`, and the second of those is a class
+    # this port still has none of.
+    #
+    # **It is the third entry retired for being paid where the paying ticket was its own**,
+    # against `ij.io.SaveDialog`'s eighteen-at-once and `IJ.getDirectory`'s seven-four-ways.
+    # The `mechanism_reach.SITES` node goes with it on the same commit, which is that
+    # tool's `vocabulary` clause in the direction it is asked for least.
     # ---- the three #500 declared, of which two remain ----
     #
     # Each is spelled for **what the row waits on** (#290).
@@ -1070,6 +1097,41 @@ MECHANISM_NAMES = (
     # the re-filing this paragraph priced has become impossible rather than merely
     # expensive. The entry stays where the walk stops, a second time and for a third
     # distinct reason.
+    #
+    # **[#615](https://github.com/aseeber/PyFiji/issues/615) ASKED THE QUESTION THE
+    # PARAGRAPHS ABOVE LEAVE OPEN AND THE ANSWER IS THAT THE ENTRY STAYS, FOR A FOURTH
+    # DISTINCT REASON.** That ticket's premise was that the filing is wrong because
+    # `Benchmark` passes `"Default"` and #555 built that arm. It is not: the **refusal
+    # sentence** in `ij1/benchmark.py` already says exactly that, in full, and names where
+    # the click stops — `:101`'s `"clear overlay composite"`, inside
+    # `ij1/particle_analyzer.NOT_TRANSCRIBED["composite"]`. What is filed here is the
+    # sentence's **lead**, because `mechanism_named` matches the first pattern it finds and
+    # has no opinion about the rest of the paragraph (#614's finding), and the lead is
+    # `IJ.setAutoThreshold` because that is the method the sentence is *about*.
+    #
+    # Re-pointing it would need a `mechanism_reach.SITES` node for
+    # `ThresholdToSelection.getRoi`, and `Benchmark.analyzeParticles:101` reaches that
+    # class through `IJ.run(imp, "Analyze Particles...", …)` — **a command string is not an
+    # edge in ij1's call graph**, so `--check` refuses it in one line, exactly as it did
+    # when #555 tried `ParticleAnalyzer.analyze`. The measurement is six tickets old and
+    # nothing about it has changed.
+    #
+    # What #615 *did* pay is the half that was wrong: `NOT_TRANSCRIBED["composite"]` ended
+    # *"it needs the ShapeRoi ADR 0007 section 6 leaves out"*, and both halves of that were
+    # false — `ij1/shape_roi.py` has existed since #548, and §6 names neither `ShapeRoi` nor
+    # the exclusion. The arm's real bill is `ThresholdToSelection.getRoi`'s 180-line outline
+    # tracer plus `ShapeRoi.trySimplify`, which `shape_roi.py` declines by name, so building
+    # `ShapeRoi` could never have unblocked it. Corrected in place.
+    #
+    # **And the row would not run if it were paid**, which is this entry's own *what it
+    # buys: nothing* bullet still holding after two mechanisms landed under it:
+    # `Benchmark.run` is 62 counted operations on a **5000x5000** 16-bit image — three
+    # particle analyses over 1886 particles each, three `Median...`, twelve
+    # `Unsharp Mask...`, twelve `blurGaussian(40)`, eighteen `rotate` and fourteen `scale`
+    # — and ij1 itself takes 14,766 ms (`command-effects.tsv:400`). The committed cell
+    # checks `rtn=1886` exactly, which is `:113`'s own self-check constant. Recorded so the
+    # next reader starts from the number rather than from a rediscovery, which is #549's
+    # arrangement and the fourth time this entry has used it.
     ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
 
     # ~~`GenericDialog.addSlider`~~ IS **RETIRED BY BEING BUILT**,
