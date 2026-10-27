@@ -497,10 +497,32 @@ def test_no_asterisk_fits_after_the_label_which_is_why_the_whole_label_is_red(ap
     popups that widest row is a marked one. Widening was not available: #201's driven
     references hold PyFiji's rows to Fiji's rect for rect, so `sizeFromContents` may not move.
 
-    Asserted as *at least one marked row has no room* rather than as the count, because the
-    count moves with every label the campaign builds and the **decision** turns only on there
+    Asserted as *at least one row has no room* rather than as the count, because the count
+    moves with every label the campaign builds and the **decision** turns only on there
     being one. The counts are in ADR 0021 §5, taken on 2026-09-04: minimum 1 px, 12 of 351
     with less than the 10 px a space and an asterisk want, 10 with less than 6.
+
+    **THE POPULATION IS EVERY ROW AND WAS THE MARKED ONES, AS OF
+    [#615](https://github.com/aseeber/PyFiji/issues/615) — AND THE CHANGE IS THE FINDING.**
+    This read `p in drawn` and went green for 330 tickets because some *marked* row was
+    tight. It is not any more: the tightest marked row has 14 px of room, and the 21 rows
+    that have less than the 6 px an asterisk wants are **all built**. `Magic Montage Tools`
+    was the last of them to be marked, and when it ran, `Image ▸ Stacks ▸ Tools ` was left
+    with `Remove Slice Labels` at 1 px and nothing marked anywhere near it.
+
+    So the marked-row *instance* of ADR 0021 §4's premise has expired, and the premise has
+    not. The quantity the ADR measured is the **popup geometry** — 501 rows here, 351 when
+    §5 was taken — and it is a property of AWT sizing a drop-down to its widest item, not of
+    which rows happen to be unbuilt this week. The marked set only ever shrinks as the
+    campaign lands rows, so a scheme that is correct only while some marked row is tight is
+    not a scheme: it would flip the moment the last tight marked row ran, which is this
+    commit. Widening the population is what keeps the assertion about the thing the decision
+    was taken on; the marked-set reading is kept below as the fact it now is, so that a
+    *re*-tightening is visible rather than silent.
+
+    **Not an ADR amendment.** §4's ruling stands and nothing here re-opens it; what is
+    recorded is that one of the two ways to notice its premise has stopped firing, and
+    #615's issue comment says so for a human.
     """
     win, _leaves, _commands = _tree()
     gaps = _gaps(win, real_fonts)
@@ -508,11 +530,18 @@ def test_no_asterisk_fits_after_the_label_which_is_why_the_whole_label_is_red(ap
     fm = QFontMetrics(win.menu_font)
     star = fm.horizontalAdvance("*")
     assert star > 0, "the asterisk measured 0 px, so this compared nothing"
-    tight = {p: g for p, g in gaps.items() if p in drawn and g < star}
+    tight = {p: g for p, g in gaps.items() if g < star}
     assert tight, (
-        f"every marked row now has {star} px of room after its label, so #285 §4's "
-        f"fallback no longer fires and a glyph in the gap is available again")
-    assert min(gaps[p] for p in gaps if p in drawn) < fm.horizontalAdvance(" *")
+        f"every row now has {star} px of room after its label, so #285 §4's fallback no "
+        f"longer has a case at all and a glyph in the gap is available again")
+    assert min(gaps.values()) < fm.horizontalAdvance(" *")
+    # The marked-set reading, recorded rather than asserted as the premise. It was the
+    # subject of this test until #615 and is now a fact about today's backlog: every row
+    # with less than an asterisk of room is built, so a glyph *would* fit beside every mark
+    # currently drawn. A row re-entering the backlog in one of the 21 tight popups puts the
+    # instance back, which is why this is `>= 0` and not deleted.
+    assert len({p for p in drawn if gaps.get(p, star) < star}) == 0, (
+        "a marked row is tight again — ADR 0021 §4's premise has a live instance once more")
     del win
 
 

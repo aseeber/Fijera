@@ -2710,14 +2710,42 @@ def test_installPopupMenu_does_nothing_when_no_popup_has_been_installed():
 def test_a_newMenu_by_another_name_leaves_the_popup_alone():
     """`h.get(name)` returning null (`:309-310`). A macro file may declare a menu for a
     *toolbar* slot's drop-down — Fiji's own declares three — and those are not the
-    popup's."""
+    popup's.
+
+    **And as of [#615](https://github.com/aseeber/PyFiji/issues/615) this file says where
+    the declaration *does* land**, which it could not before: `Toolbar.installMenu`
+    (`:1792-1822`) reads the same `getMenus()` table under `names[tool]`, so one
+    `newMenu("Stacks Menu Tool", …)` is invisible to the image popup and is the whole of
+    the slot's drop-down. Two readers, one table, keyed by two different names — which is
+    the reason `h.get(name)` has a null arm at all.
+
+    The install stops at `Toolbar.setPrefs`: a **single**-tool set takes
+    `addMacroTool(name, installer)` (`:1861-1882`), whose last statement writes the tool's
+    name back to `toolbar.tool0N` so the next session can find it, and this port writes no
+    preferences. Asserted here rather than worked around, because it is the one wall a
+    one-tool macro file hits and the popup claim above it is still true past it.
+    """
     from pyfiji.ij1 import macro_installer as mi
+    from pyfiji.ij1 import toolbar as ij1_toolbar
+    from pyfiji.ij1.shortfall import NotTranscribed
     menus.install_popup_menu()
+    ij1_toolbar.reset_slots()
     text = ('var stacks = newMenu("Stacks Menu Tool", newArray("Add Slice"));\n'
             'macro "Stacks Menu Tool - C037" {}\n')
     assert list(mi.menu_declarations(text)) == ["Stacks Menu Tool"]
-    mi.install(text, macros_menu=None)
+    with pytest.raises(NotTranscribed) as raised:
+        mi.install(text, macros_menu=None)
+    assert "setPrefs" in str(raised.value)
     assert menus.popup_menu().item_count == 11
+    slot = ij1_toolbar.CUSTOM1
+    assert ij1_toolbar.names[slot] == "Stacks Menu Tool"
+    # The leading space is ij1's and `fiji_toolset`'s note about the measured icons is
+    # where it was first recorded: `icons[tool] = toolTip.substring(index+1)` keeps
+    # whatever follows the hyphen, and `names[tool]` is trimmed of the space before it
+    # (`:1773-1776`) while the icon is not. Five of the six measured icons start with one.
+    assert ij1_toolbar.icons[slot] == " C037"
+    assert [i.label for i in ij1_toolbar.tool_menus[slot].items] == ["Add Slice"]
+    ij1_toolbar.reset_slots()
 
 
 def test_every_popup_row_answers_by_naming_the_macro_interpreter():
@@ -8706,7 +8734,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #:
 #: `Window` is the **third** submenu to hold no backlog group at all, after `Process > Batch`
 #: and `Image > Stacks`, and it is the first to get there on a single row.
-BACKLOG_GROUPS = 23
+BACKLOG_GROUPS = 22
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10137,7 +10165,7 @@ BACKLOG_GROUPS = 23
 #: covers, which is that **the refusal was right and the work it implied was not the work**.
 #: Four causes now, all of them *a label leaving a table*, and the pin still cannot tell any
 #: of them apart.
-BACKLOG_ROWS = 65
+BACKLOG_ROWS = 64
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10588,10 +10616,28 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # because one of them is being drained and the other is not, which is the clearest
     # statement this test can make that *hub* was never a property of `SimpleCommands` — it
     # was a property of how much of `SimpleCommands` was unbuilt.
+    #
+    # **AND THE HUB IS NO LONGER A HUB AT ALL, AS OF
+    # [#615](https://github.com/aseeber/PyFiji/issues/615)** — one landing after the tie,
+    # which is as long as a tie between a class being drained and a class standing still
+    # was ever going to last. `Magic Montage Tools` was `SimpleCommands`' only
+    # `Image > Stacks > Tools  @ invariant` row, the key leaves the hub, and the hub falls
+    # to three groups against `Selection`'s four.
+    #
+    # The paragraph above is now measured rather than predicted: it said *hub* was a
+    # property of how much of `SimpleCommands` was unbuilt, and the class that named #147 —
+    # 14 groups, 24 rows, 91 of the graph's 147 shared-class group pairs — is out of the
+    # maximal set with three rows left in it. `ij.plugin.Selection` has not moved since
+    # #147 and is the widest class in the backlog because nobody has paid any of it.
+    # **The subject of this test is now two different things** and both are asserted: the
+    # maximal *set*, which is the question, and `SimpleCommands`' own span, which is the
+    # series the comments below record. Keeping only the first would silently stop tracking
+    # the second on the landing that made them differ.
     hub = "ij.plugin.SimpleCommands"
-    assert hubs == ["ij.plugin.Selection", hub]
+    assert hubs == ["ij.plugin.Selection"]
     groups = spanned[hub]
     assert len(spanned["ij.plugin.Selection"]) == widest == 4
+    assert len(groups) < widest, "the hub that named #147 is no longer a maximal class"
     # 14 before #147, 12 after the four that run took two groups with them, and 13 since #185:
     # `URL...` went `invariant` -> `specimen-dependent` when `imagej.net` was briefly unreachable,
     # which gave `File > Import` a second tier and this hub a thirteenth group. A group earned by a
@@ -10651,7 +10697,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # it confused *this hub is the only class at this key* with *this hub is the only class
     # in this submenu at this tier*; `Plugins > Macros @ invariant` held two classes and one
     # of them was not counted because the other was the hub.
-    assert len(groups) == 4, "14 before #147; #185 put one back via URLOpener"
+    # **4 -> 3 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, and it is the
+    # **opposite** of the last four landings: `Image > Stacks > Tools  @ invariant` was
+    # `SimpleCommands`' alone, so the key leaves the hub *and* `BACKLOG_GROUPS` falls with
+    # it (23 -> 22). That is #596's outcome, which had not recurred in four tickets, and it
+    # is the landing on which this class stops being a maximal-span class at all — see the
+    # block above `hub`. The distinction this test exists for has now produced both of its
+    # outcomes on `SimpleCommands` rows five times, and the discriminator every time was
+    # who else was in the submenu rather than anything about the class.
+    assert len(groups) == 3, "14 before #147; #185 put one back via URLOpener"
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
     # `MENU_GAPS` as the identity on the right says it must: the three
     # `File > Show Folder` rows left the gap table by running. The hub is still the
@@ -10696,7 +10750,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # `Editor.java:1086-1088` is `keyPressed`, whose body is a commented-out line. So the
     # identity on the right holds for a twelfth time over a departure the left side of this
     # file has no vocabulary for: a row leaves `MENU_GAPS` when somebody reads the method.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 4 == len(simple_commands.MENU_GAPS)
+    # **4 -> 3 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, one row, and the
+    # **thirteenth** consecutive landing to make the hub narrower. `Magic Montage Tools` is
+    # the fourth of the thirteen to leave on a mechanism *this ticket* paid, and the only
+    # one of the thirteen whose mechanism had **no other label in the whole inventory** —
+    # so it is also the first to retire a `MECHANISM_NAMES` entry outright rather than to
+    # shrink one. The hub is down to three rows over three groups and the identity on the
+    # right has now held across thirteen landings and four different reasons for a row to
+    # leave.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 3 == len(simple_commands.MENU_GAPS)
     # The other twenty are registered and running, which is the half the backlog cannot
     # show -- asserted here so the pair of numbers above is a partition of the 24 and not a
     # shrinkage. Twelve of them predate #516; the identity has held through every one of the
@@ -13539,7 +13601,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # of work, twice the score** — and the difference is entirely a property of
     # `ij.plugin.Commands`' spread across the menu bar, which no ticket-sizer should be able
     # to see. Twelve divergences now.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (23, 15)
+    #
+    # **#615 is the same shape again at a third magnitude** -- `(23, 15)` to `(22, 12)`,
+    # against a chosen rule flat at `TICKETS` 19. `Image > Stacks > Tools  @ invariant`
+    # empties on its one row, so a line goes; `ij.plugin.SimpleCommands` was that line's
+    # only class and keys in **three** others, so C(4,2)=6 pairs become C(3,2)=3 and three
+    # go with the line.
+    #
+    # Three consecutive landings, three one-row groups emptying, and the rival has scored
+    # them **0, 2 and 3 pairs** -- a monotone series in the departing class's spread across
+    # the menu bar and in nothing else, since all three took one row out of one submenu at
+    # one tier. The chosen rule scores all three at zero and is right to: a class with rows
+    # left owes the same ticket it owed before. Thirteen divergences now, and this block no
+    # longer needs a new entry to make the argument -- the next one will only measure
+    # another class's spread.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (22, 12)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

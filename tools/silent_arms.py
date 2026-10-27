@@ -2276,7 +2276,51 @@ POPULATION_FLOOR = 482
 #: (`commands.NOT_TRANSCRIBED["tab"]`, six lines) and still ended one site **up**, because
 #: the sentence it deleted was not one of this tool's sites and the paragraph explaining
 #: the deletion is.
-ROW_EXPOSURE = 212
+#:
+#: **212 -> 213 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, a
+#: **fourteenth** consecutive landing whose arriving row is the row the landing made run:
+#: `Magic Montage Tools` left `simple_commands.MENU_GAPS`, and `--rows` now prints
+#: `simple_commands 24` — the whole of that class's rows, every one of them exposed.
+#:
+#: That is the **second** module to reach all of its rows, one landing after the first
+#: (`commands 10`, #613), and the two together say the entry above was right to call it a
+#: property of the class rather than of the landing: both are hub classes whose last gaps
+#: are being paid one at a time, and a hub with no gap left has every row it backs sitting
+#: on a module that still names absences. The number cannot fall for either of them again.
+#: What would fall it is `ij1/simple_commands.py` running out of absences to name, and
+#: that file names seventeen.
+#:
+#: **The corpus rose 566 -> 567 over 178 files AND THE ONE SITE THAT ARRIVED IS IN A FILE
+#: THE LANDING DID NOT BUILD ANYTHING IN** — measured by diffing `--sites` against a
+#: worktree at the previous commit, **per file**, not inferred from the total. Exactly one
+#: file moved, `ij1/control_panel.py`, 4 -> 5, and the site is the paragraph correcting that
+#: module's `load()` ledger, which names `restoreVisiblePanels()` as the statement the
+#: ledger had left out.
+#:
+#: Everything the landing actually built moved this number by **zero**, and that is the
+#: cleanest statement this ledger has of what the two counts are:
+#:
+#: * the **corpus** counts prose that names a missing call beside code that runs on anyway.
+#:   #615 added two modules, 280 lines of `ij1/toolbar.py` and five `raise NotTranscribed`
+#:   sites, and a raise is not one of these at all — it is the opposite, a refusal that
+#:   stops. (Spelled that way round on purpose: `INLINE_MARKER` is two words and this
+#:   ledger cannot say them in a row without becoming its own hit. See the parenthesis
+#:   three entries up — that is **three consecutive landings** in which the author of this
+#:   ledger has walked into it, #605 on the block marker, #613 on the inline one and #615
+#:   on the inline one again. The halves at `:183` and `:187` are the only reason any of
+#:   the three was visible, and the lesson the third adds to the first two is that knowing
+#:   about the trap is not enough: #613's own paragraph warns about it and #615 read that
+#:   warning and did it anyway, because the phrase is the natural English for the thing.)
+#:   It deleted a `NOT_TRANSCRIBED` dict entry and that was not a site either. So a landing
+#:   can move `REFUSING_DEFS` by five, add two modules, and leave every file it touched at
+#:   the count it had.
+#: * **`ROW_EXPOSURE` counts rows**, and it moved because one row left `MENU_GAPS`.
+#:
+#: #605 and #613 had the corpus falling and rising on honesty and read `ROW_EXPOSURE`
+#: alongside it; this is the first landing on which the two are visibly independent — the
+#: thing that moved `ROW_EXPOSURE` was a *registration*, and the thing that moved the corpus
+#: was a reader finding a stale sentence three submenus away from the row that ran.
+ROW_EXPOSURE = 213
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

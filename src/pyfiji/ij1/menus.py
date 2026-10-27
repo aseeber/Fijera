@@ -340,12 +340,19 @@ class MenuItem:
     props family is dead data (`docs/wayfinder/command-inventory.md`).
 
     `None` means the bar's, i.e. `ij` — not recorded there because nothing reads it.
+
+    `enabled` is `java.awt.MenuItem.setEnabled(boolean)`, and it has exactly **one**
+    writer in ij1's whole menu tree: `Toolbar.installMenu:1810-1816`, which adds a
+    `… Menu Tool`'s popup row disabled when the macro file's `newMenu` array spells the
+    command with a leading `*`. Nothing on the menu bar ever writes it — `Menus` builds
+    every row enabled and greys nothing — so the field is `True` for every row this port
+    has drawn, and it is here so that the toolbar's popups can say otherwise.
     """
     __slots__ = ("label", "shortcut", "shift", "checkbox", "action_command", "state",
-                 "parent", "listener")
+                 "parent", "listener", "enabled")
 
     def __init__(self, label, shortcut=0, shift=False, checkbox=False,
-                 action_command=None, state=False, listener=None):
+                 action_command=None, state=False, listener=None, enabled=True):
         self.label = label
         self.shortcut = shortcut
         self.shift = shift
@@ -353,6 +360,7 @@ class MenuItem:
         self.action_command = action_command
         self.state = state
         self.listener = listener
+        self.enabled = enabled
         #: `MenuComponent.parent`. Here for one reason and it is load-bearing — see
         #: `Menu.add`, which has to know whether this item already belongs somewhere.
         self.parent = None

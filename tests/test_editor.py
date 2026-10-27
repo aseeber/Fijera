@@ -1518,7 +1518,16 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # order of magnitude: its last clause stated a fact about storage and was read as an
     # estimate of work. So the gap this count has no column for is not only *how big* the
     # bill is — it is that a correct sentence carries no information about the size at all.
-    assert len(live) == 25
+    #
+    # **24 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, one label:
+    # `Magic Montage Tools`. Its sentence was accurate in both conjuncts too, and the bill
+    # was `MacroInstaller.openFromIJJar` (one method over a resource tree the package
+    # already had) plus 280 lines of `ij1/toolbar.py`. So the previous entry's reading
+    # sharpens: a correct sentence naming **two** mechanisms carries no information about
+    # which of the two the work is in either, and `mechanism_reach` had the same blind spot
+    # from the other side — it seeded `ij.plugin.tool.PlugInTool.<init>`, a base class with
+    # eleven subclasses the one label touched none of.
+    assert len(live) == 24
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1764,7 +1773,16 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # nothing else in ij1 calls. #614's entry above had too few nodes to name its subject
     # and this one had too many, and the two produce the same inflated reading — so the
     # ninth reading is that a *name* being correct says nothing about the *seed* under it.
-    assert len(declared) == 16
+    #
+    # **15 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, and the **tenth**
+    # reading is the seed one again at a third magnitude: `the toolbar's macro-tool slots`
+    # was seeded with `("ij.gui.Toolbar", "addTool")` and
+    # `("ij.plugin.tool.PlugInTool", "<init>")`, and the second is a base class **outside
+    # anything the one label could reach**. Too few nodes (#614), too many within ij1
+    # (#613), and now a node in ij1 that the row's own path never enters — three ways to
+    # inflate a `sealed` column, all three invisible to `--check`, because a site set is
+    # authored.
+    assert len(declared) == 15
 
 
 # ===========================================================================
@@ -1972,7 +1990,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # record they dispatch cannot be. Neither file transcribes an ij1 class, so
     # `claim_audit.transcribed_classes` moves by nothing — which is the exact case the
     # `ui/fitter.py` entry above predicted and the first where it is true of *both* files.
-    assert port_barrier.MODULES == 303
+    #
+    # **303 -> 304 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, one module
+    # and it is in `ij1/`: `ij1/macro_tool_runner.py`, 36 lines of ij1 and four
+    # `if (installer!=null)` guards. Unlike the pair above it **does** transcribe an ij1
+    # class, so `claim_audit.transcribed_classes` moves by one — and the landing's other
+    # 280 lines went into `ij1/toolbar.py`, an existing module, so the count that reports
+    # where transcription grows moved by one on the smallest file of the two.
+    assert port_barrier.MODULES == 304
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2256,7 +2281,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # a branch refusal arrived, holding the total still and moving the doors. The two
     # landings read together are the cleanest statement of what separates these counts: the
     # total is `raise` **sites** and the doors are **methods whose whole body is one**.
-    assert port_barrier.REFUSING_DEFS == 334
+    # **334 -> 339 with [#615](https://github.com/aseeber/PyFiji/issues/615)**: six raisers
+    # arrived and one left. The six are `toolbar.add_tool`'s strip-growth arm,
+    # `toolbar.set_tool`'s `setTool2`, `toolbar.add_macro_tool`'s two (`installBuiltinTool`
+    # and `setPrefs`) and `MacroInstaller.run_macro_tool`/`run_menu_tool`; the one that
+    # left is `Macro_Runner.run`'s `Tool.ijm` arm, which stopped naming a mechanism because
+    # the mechanism landed. **Four of the six are in a module this pin can see and the
+    # census cannot** -- `ij1/toolbar.py` holds free functions, not a class named after
+    # `ij.gui.Toolbar` -- so this count moves by five where the barrier census moves by
+    # zero over the same code, which is the widest those two have been apart.
+    assert port_barrier.REFUSING_DEFS == 339
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2459,7 +2493,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # one in, same total, and the difference is exactly the question of whether a `def`'s
     # whole body is the refusal. A row that starts running takes a door off this count and
     # leaves the other pin alone.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 81
+    # **81 -> 83 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, +2 against
+    # `REFUSING_DEFS`' +5, and the split is the pair's definition applied to six arriving
+    # raisers: `MacroInstaller.run_macro_tool` and `run_menu_tool` are **doors** -- their
+    # whole body is the refusal -- and the four in `ij1/toolbar.py` are not, because each
+    # has ij1's own statements transcribed above it. A landing that pays a mechanism and
+    # opens four guarded arms inside it moves the total by more than the doors, which is
+    # the opposite shape to the row-starts-running entries above.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 83
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2796,7 +2837,16 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # whose absences the module names. So the file keeps naming absences while having no
     # row left outside the blind spot, and a module whose last gap lands cannot shrink this
     # number, only stop growing it.
-    assert silent_arms.ROW_EXPOSURE == 212
+    # **212 -> 213 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, one row --
+    # `Magic Montage Tools` -- and `simple_commands` becomes the **second** module to reach
+    # all of its rows (`--rows` prints `simple_commands 24`), one landing after the first.
+    # Both are hub classes whose last gaps are being paid one at a time, so the property is
+    # the class's and not the landing's, exactly as the entry above says. What #615 adds is
+    # measured and new: the **corpus did not move with it** -- 566 -> 567 over 178 files,
+    # per file, and the one site that arrived is in `ij1/control_panel.py`, a module this
+    # landing built nothing in. A raise is not one of this tool's sites, so two new modules
+    # and five raisers moved the corpus by zero.
+    assert silent_arms.ROW_EXPOSURE == 213
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

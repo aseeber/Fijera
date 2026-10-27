@@ -282,7 +282,12 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # what the nineteen are waiting for rather than about the subject being far away.
     # `Put Behind [tab]` wanted the *manager* to point somewhere else and those rows want a
     # frame this port can show, and the two are independent all the way down.
-    assert len(names) == 16
+    # **15 since [#615](https://github.com/aseeber/PyFiji/issues/615)** retired
+    # `the toolbar's macro-tool slots` -- an **eighteenth**, and the plainest miss of the
+    # eighteen: a toolbar is a `Component` inside the main window and the nineteen want a
+    # top-level frame, so the departing entry is the nearest thing to a window yet that is
+    # not one. The ledger's shape is unchanged and the count is what it is for.
+    assert len(names) == 15
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

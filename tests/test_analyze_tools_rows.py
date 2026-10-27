@@ -757,7 +757,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # these three want is a form on the screen. Seventeen landings is long enough to say the
     # thing this entry keeps circling: proximity in ij1's class graph is not evidence about
     # whether a row's wait is shortened, and this is the nearest miss yet.
-    assert len(cs.MECHANISM_NAMES) == 16
+    #
+    # **15 after [#615](https://github.com/aseeber/PyFiji/issues/615)**, an eighteenth
+    # landing and the first whose retiring entry named **one label for its whole life** --
+    # `the toolbar's macro-tool slots`, #147 to #615. Nothing about these three moved,
+    # which is the entry's own point a last time: the retired name was a toolbar's slot
+    # arrays and these three want a form on the screen, and no amount of either brings the
+    # other nearer.
+    assert len(cs.MECHANISM_NAMES) == 15
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

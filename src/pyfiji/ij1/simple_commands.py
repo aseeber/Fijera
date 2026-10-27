@@ -11,12 +11,11 @@ Its own javadoc claims three commands (`:13-14`). It answers **twenty arguments*
 menu reaches all twenty-four rows: `arg.startsWith("showdir")` (`:55-56`) is one arm serving
 seven of them.
 
-TWENTY ROWS RUN AND FOUR REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
-===============================================================================
+21 ROWS RUN AND 3 REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
+=======================================================================
 Every arm here is short — the longest is 44 lines and most are under ten. What decides
-whether a row runs is not the arm; it is **what the arm reaches for**, and four of the
-twenty arms still reach straight out of this class into a mechanism ADR 0014 counts
-separately:
+whether a row runs is not the arm; it is **what the arm reaches for**, and 3 of the 21
+arms still reach straight out of this class into a mechanism ADR 0014 counts separately:
 
     rows  reaches                                          arms
        5  nothing PyFiji lacks                              rename, set, remove, reset, about
@@ -25,7 +24,16 @@ separately:
        4  four statics of two classes, built by #516         import, table, itor, rtoi
        1  `ij.plugin.frame.Editor`, built by #495            interactive
        2  a non-image top-level window                       fonts, opencp
-       1  the toolbar's macro-tool slots                     magic
+       1  `openFromIJJar` and the tool slots, built by #615  magic
+
+Both figures in that heading are **hand counts**, and the pin they answer to is
+`tests/test_simple_commands.py:196`'s `(len(MENU_ROWS), len(gaps))`. They are written in
+digits so that a reader can diff them, **not** because that makes them checkable:
+[#615](https://github.com/aseeber/PyFiji/issues/615) read `tools/prose_pins.py:158-172`
+and found it resolves a symbol only when the symbol is a module-level
+`UPPER_CASE = <int literal>` — and these two are `dict`s. So the repair #604 prescribed
+and #607 refined is not available for this claim at all, and saying so is the honest end
+of the thread below.
 
 **THE TWO NUMBERS IN THAT HEADING WERE WRONG BY THREE LANDINGS AND NOTHING COULD SEE IT.**
 It read *"SIXTEEN ROWS RUN AND EIGHT REFUSE"* over a table of nineteen and five, and the
@@ -337,8 +345,22 @@ NOT_TRANSCRIBED = {
     "opencp": ("a non-image top-level window for ControlPanel's TreePanel, the JFrame its "
                "load() reaches through newPanel(root) and which IJ.run would reach here "
                "(SimpleCommands.java:191)"),
-    "magic": ("MacroInstaller.installFromIJJar and the toolbar's macro-tool slots "
-              "(SimpleCommands.java:203-211)"),
+    # ~~`"magic"`~~ -- **removed by
+    # [#615](https://github.com/aseeber/PyFiji/issues/615)**, which built both halves of it.
+    # It read *"MacroInstaller.installFromIJJar and the toolbar's macro-tool slots
+    # (SimpleCommands.java:203-211)"*, and both names were right: that is the fourth
+    # sentence of this dict to be deleted and the **first** whose two conjuncts were both
+    # true and both paid on the same commit. The three before it each left because a
+    # clause was false somewhere (`interactive` named the wrong method, `measure` counted a
+    # bill that had shrunk under it, `about` named a class the method does not reach).
+    #
+    # Worth keeping, because it is the only evidence this file has for what an *accurate*
+    # refusal costs to retire: `openFromIJJar` was one method over a resource tree the
+    # package already had, and `the toolbar's macro-tool slots` was 280 lines of
+    # `ij1/toolbar.py` -- `names`/`icons`/`tools`/`menus`, `addTool`'s slot search,
+    # `installMenu`, `resetTools` and `installStartupMacrosTools`. The sentence gave no
+    # hint which of its two conjuncts was the expensive one, and `mechanism_reach` has no
+    # column for it either.
     # ~~`"interactive"`~~ -- **removed by
     # [#607](https://github.com/aseeber/PyFiji/issues/607)**, which built the row. The key
     # had the longest history of any sentence in this file and every ticket that touched it
@@ -964,17 +986,49 @@ class SimpleCommands:
             else
                 try { mi.installFromIJJar(path); } catch (Exception e) {}
 
-        `ij1/macro_installer.py` has `install` and the tool slots; what neither arm can reach
-        is `openFromIJJar` — the read of a text file **out of `ij.jar`**, which is the same
-        resource channel `IJ.runMacroFile("ij.jar:...")` uses for the four interpreter rows
-        above and is unbuilt for the same reason.
+        **Built by [#615](https://github.com/aseeber/PyFiji/issues/615)**, which paid both
+        halves of the sentence this method used to raise: `openFromIJJar` is
+        `macro_installer.MacroInstaller.open_from_ij_jar` — the same resource tree
+        `IJ.runMacroFile("ij.jar:…")` reads, since PyFiji's jar is that package — and the
+        toolbar's macro-tool slots are `toolbar.add_macro_tool`.
+
+        **The shift arm is the one that is still absent**, and it is a different thing from
+        what the sentence used to say: `Toolbar.showCode(name, text)` (`Toolbar.java:2085-2090`)
+        opens the macro file in the Script Editor, which is `ij.plugin.frame.Editor` and a
+        window. `IJ.shift_key_down()` is false on every path this port has — nothing writes
+        the key state (`ij.setKeyDown` is named absent in `ij1/ij.py`) — so the arm is
+        unreachable rather than merely unbuilt, and it is named rather than raised because a
+        raise on a branch nothing can enter is a refusal no test can drive.
 
         **The `catch (Exception e) {}` at `:211` is empty**, so on the ordinary path a failure
         to install is completely silent. Recorded because the empty cell in the reference is
         consistent with the install succeeding *and* with it failing, and no reading of the
-        cell can tell those apart — a second row for #148's argument.
+        cell can tell those apart — a second row for #148's argument. That is now this row's
+        one honest weakness and the reason `tests/test_simple_commands.py` grades it by the
+        slots rather than by the cell: the cell is `-` whether seven tools arrived or none
+        did, and only the toolbar can say which.
+
+        **ij1 builds `path` from `name`** (`:203-204`) rather than writing one literal,
+        because `Toolbar.showCode` wants the bare file name as the editor's title — so the
+        two locals are not redundant and both are kept.
         """
-        self.refuse("magic")                                        # :203-211
+        from pyfiji.ij1 import macro_installer
+
+        name = "MagicMontageTools.txt"                              # :203
+        path = "/macros/" + name                                    # :204
+        mi = macro_installer.MacroInstaller()                       # :205
+        # `:206-207` — `if (IJ.shiftKeyDown()) Toolbar.showCode(name, mi.openFromIJJar(path))`.
+        # See this docstring: `name` is what that arm wants and nothing here can enter it.
+        try:                                                        # :209
+            mi.install_from_ij_jar(path)                            # :210
+        except NotTranscribed:
+            # ij1's `catch (Exception e) {}` would swallow this, and swallowing a refusal
+            # is the one thing a transcription may not do: the row would report `OK`, the
+            # cell would match, and nothing would have been installed. `ij.set_auto_threshold`
+            # took the same narrowing over the same shape of `catch` (ADR 0018).
+            raise
+        except Exception:                                           # :211
+            pass
 
     def open_interactive_mode_editor(self):
         """openInteractiveModeEditor, SimpleCommands.java:214-218 — three lines and a whole
@@ -1343,6 +1397,14 @@ MENU_ROWS = {
     # figures derived by `tests/test_macro_language.py`, which tokenizes the jar's own
     # bytes rather than reading this comment.
     "Invert LUTs": "invert",                  # IJ_Props.txt color04
+    # [#615](https://github.com/aseeber/PyFiji/issues/615) -- `MacroInstaller.openFromIJJar`
+    # and `Toolbar.addMacroTool`, which between them put seven tools in the strip's seven
+    # custom slots and nine rows in `Plugins > Macros`. **It is the only label in the whole
+    # measured inventory that ever named the toolbar's macro-tool slots**, so building it
+    # retired a `MECHANISM_NAMES` entry on one row -- and it is the only row of this class
+    # whose committed cell cannot grade it, because `SimpleCommands.java:211`'s empty
+    # `catch` makes a failed install look exactly like a successful one.
+    "Magic Montage Tools": "magic",           # IJ_Props.txt tools_05
     # [#596](https://github.com/aseeber/PyFiji/issues/596) -- the second, and the first
     # whose macro does real work: `macros/MeasureStack.txt` measures every slice of the
     # stack in front of it, so `command-effects.tsv:190` grades seventeen measurements and
@@ -1390,12 +1452,14 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "About This Submenu...",
                 "Results... ", "Table... ", "Image to Results", "Results to Image",
                 "Invert LUTs", "Measure Stack...", "Search...",
-                "Interactive Interpreter...")
+                "Interactive Interpreter...", "Magic Montage Tools")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
 #:
-#: **Twenty at once when #147 wrote this, four now**, against one before that ticket.
+#: **20 at once when #147 wrote this, 3 now**, against one before that ticket. A hand count
+#: against `tests/test_simple_commands.py:196`; see this module's heading for why
+#: `prose_pins` cannot read it whichever way it is spelled.
 #: Both of these counts **said seven while the table held six**, from #598 until
 #: [#604](https://github.com/aseeber/PyFiji/issues/604) read them. The pin that *is*
 #: checked — `tests/test_simple_commands.py`'s `(len(MENU_ROWS), len(MENU_GAPS))` — was
@@ -1472,5 +1536,12 @@ MENU_GAPS = {
     # [#509](https://github.com/aseeber/PyFiji/issues/509) moved it to `MENU_ROWS`; it is the
     # second line of this table to empty rather than shrink, after `File ▸ Show Folder` above.
     "Open as Panel": NOT_TRANSCRIBED["opencp"],
-    "Magic Montage Tools": NOT_TRANSCRIBED["magic"],
+    # **`Magic Montage Tools` was the last line of this table and left at
+    # [#615](https://github.com/aseeber/PyFiji/issues/615)**, taking
+    # `the toolbar's macro-tool slots` out of `command_survey.MECHANISM_NAMES` with it —
+    # the fourth line of this table to empty rather than shrink, and the first to empty on
+    # a mechanism only one label in the whole inventory ever named. The three before it
+    # emptied because a sentence was wrong about what it named; this one emptied because
+    # the thing it named was built, which is the cheapest of the four ways and the one
+    # that has happened least.
 }

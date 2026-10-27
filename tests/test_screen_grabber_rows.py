@@ -1103,7 +1103,11 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # changed. Five consecutive is long enough to stop reporting each one as news — what
     # the pair below is for is the *disagreement*, and it has now seen the total move alone
     # twice and both move three times, which is the whole range it can show.
-    assert len(cs.MECHANISM_NAMES) == 16
+    # **16 -> 15 with [#615](https://github.com/aseeber/PyFiji/issues/615)**, a sixth
+    # consecutive bystander move and a fourth that moves the vocabulary: `Magic Montage
+    # Tools` left on `the toolbar's macro-tool slots` and nothing about
+    # `ij.plugin.ScreenGrabber`'s three rows changed.
+    assert len(cs.MECHANISM_NAMES) == 15
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1133,7 +1137,12 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # discriminating when every landing takes a one-label name, and the queue is now mostly
     # one-label names. What the pair was written to catch — a total moving with the
     # vocabulary still — has not happened since #605.
-    assert len(cs.live_refusals()) == 25
+    # 25 -> 24 with [#615](https://github.com/aseeber/PyFiji/issues/615), a sixth
+    # consecutive bystander move and the **fourth** running to move both halves. Four
+    # one-and-ones in a row now, and the reading above holds rather than sharpens: the
+    # queue is mostly one-label names and this one had been a one-label name for 468 issue
+    # numbers, so the pair had nothing to discriminate with and said so.
+    assert len(cs.live_refusals()) == 24
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
