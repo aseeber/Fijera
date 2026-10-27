@@ -1303,7 +1303,28 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the mechanism the exemption was invented for. That is the honest reading of §5's
 #: generalisation rather than a repeal of it: the statistic went wrong on its first
 #: heterogeneous member, and removing that member buys nothing once a second one has arrived.
-DIGEST = "b0cbf310d5b5f4c1153dd3847663f74afc0d4be842d478418b146947f89100d5"
+#:
+#: **[#612](https://github.com/aseeber/PyFiji/issues/612) makes it a pure subtraction a
+#: SECOND consecutive time**, and a `0 6` by numstat a twelfth: `ij.macro.Interpreter`'s six
+#: lines go — `name 416`, `class 422`, `method 422`, `guarded 421`, `partial 397`,
+#: `sealed 374` — and every surviving line is byte-identical. The landing wrote
+#: `ij1/colors.py`, twelve macro built-ins, `ImagePlus.setRoi` and the batch-mode image table,
+#: about a thousand lines, and moved this table by exactly one deletion, because every one of
+#: those lines transcribes a method `ij/macro/Functions.java`, `ij/macro/Interpreter.java`,
+#: `ij/plugin/Colors.java` and `ij/ImagePlus.java` already had.
+#:
+#: **And the entry that leaves is the first to be retired with its sites correct and walked
+#: through.** The four mis-seedings above were too narrow (#614), too wide within ij1 (#613),
+#: outside the label's reach (#615) and contradicted in writing (#620). This one was seeded
+#: right: `Display LUTs` really does reach `Interpreter.run`, at distance five —
+#: `SimpleCommands.run > IJ.runMacroFile:44 > Macro_Runner.runMacroFile:177 >
+#: Macro_Runner.runMacro:147 > Interpreter.run:164` — and the row still could not run, because
+#: the gap was **thirteen statements past the site**, inside a macro file, at a class reached
+#: by a command string. **A site set says where a walk passes and never where it halts**, and
+#: `sealed` recorded this one at 374 of 422 — among the widest readings the table has carried,
+#: for a mechanism that one row was behind. That is a fifth way to be wrong about a mechanism
+#: and the first that is not about the seed at all; `--check` saw none of the five.
+DIGEST = "429ab0393e77cdcb8a0982ce08073bef0fb8f77b0d4771b1620b4af034b0eecf"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1431,10 +1452,20 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # docstring that has been correct for 286 tickets** — so the defect was not unreachable,
     # it was unread. The seed for it is the question those four share and `--check` does not
     # ask: *does this method still build the class this entry is named after?*
-    "ij.macro.Interpreter": frozenset({
-        ("ij.macro.Interpreter", "<init>"),
-        ("ij.macro.Interpreter", "run"),                      # Interpreter.java:80,145,167
-    }),
+    # ~~`ij.macro.Interpreter`~~, whose two sites were `("ij.macro.Interpreter",
+    # "<init>")` and `("ij.macro.Interpreter", "run")` (`Interpreter.java:80,145,167`) —
+    # **retired by [#612](https://github.com/aseeber/PyFiji/issues/612)**, which built the
+    # last row under the name and did not build either site. Both were honest and both
+    # were *upstream* of the gap: `Display LUTs` really does reach `Interpreter.run`, and
+    # what stopped it was thirteen statements further in, inside a macro file, at a class
+    # the walk cannot get to because the dispatch is a command string.
+    #
+    # Read beside the `saveAsZip` tombstone above, the pair is this file's two ways of
+    # being wrong about a site. There the site stood in for a class ij1 does not contain;
+    # here the sites were ij1's own, were reached, and still named nothing the row was
+    # waiting for. **A site set says where a walk passes and never where it halts**, and
+    # the `sealed` column recorded that as 374 of 422 — the second-widest reading this
+    # table ever carried, for a mechanism one row was behind.
     # **`a displayed ResultsTable` was here until
     # [#493](https://github.com/aseeber/PyFiji/issues/493)**, with `ResultsTable.show` and
     # `TextWindow.<init>` as its two sites. Both are built now, so the name is gone from

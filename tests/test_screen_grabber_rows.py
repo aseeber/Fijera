@@ -1137,7 +1137,14 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # worth the line is the contrast with the entry above: that one arrived because a
     # ruling stood in front of a row, and this one left because a ruling had been read as
     # standing in front of a row it was not about.
-    assert len(cs.MECHANISM_NAMES) == 13
+    # **13 -> 12 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, an eleventh
+    # consecutive bystander move and a ninth that moves the vocabulary, with the pair below
+    # keeping its first shape for a second landing running. `ij.macro.Interpreter` held
+    # four labels at #586 and shed them one ticket at a time, so the pair moves together
+    # here because the queue finally **drained** the entry rather than because the entry
+    # was a one-label one by construction -- which is the first time in this ledger that
+    # the two have fallen together for that reason. `java.awt.Robot` is still here.
+    assert len(cs.MECHANISM_NAMES) == 12
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1214,7 +1221,17 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # would read `0, -1`: no name arrived, `ImageJ.quit` left, and it had held `File > Quit`
     # and nothing else since #305. Four shapes now across the four landings this pair has
     # been read on, which is the strongest case the entries above make for keeping both.
-    assert len(cs.live_refusals()) == 19
+    #
+    # **19 -> 18 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, the first shape
+    # a second consecutive time: the vocabulary falls 13 -> 12 beside it and the third number
+    # reads `0, -1` again. What separates it from #630 is **why** the pair moved together.
+    # `ImageJ.quit` held one label for its whole life, so it could not have moved any other
+    # way; `ij.macro.Interpreter` held **four** at #586 and shed them one ticket at a time
+    # across #596, #604 and this landing. So the pair falls together here because the queue
+    # drained the entry, not because the entry was small -- and the two numbers agreeing is
+    # evidence of the opposite thing in the two cases, which is exactly what a pair of counts
+    # with no column for *how many labels the name held* cannot tell a reader.
+    assert len(cs.live_refusals()) == 18
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

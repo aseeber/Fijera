@@ -47,23 +47,35 @@ the window is not**, which is the opposite balance from `ij1/channels.py`, whose
 entirely widgets — and it is why this row rather than that one is the one #499 landed.
 
 `ColorCanvas`'s **mouse handlers** (`:279-346`, `:355-380`) are the half that is not, and
-the absence is one name: `Toolbar.setForegroundColor` (`Toolbar.java:937-952`). PyFiji's
-`toolbar.FOREGROUND_COLOR` and `BACKGROUND_COLOR` are module constants read once out of
-`IJ_Prefs.txt` and there is no setter in the file — `grep -n "def set_foreground_color"
-src/pyfiji/ij1/toolbar.py` answers with nothing — because ij1's setter's tail is a toolbar
-repaint over every icon whose string contains `C123`, a `ColorPicker.update()` call back into
-this window, `setRoiColor` and two `IJEventListener` notifications. A handler that read the
-pixel and then could not store it would be a click that does nothing, which ADR 0018 §3 is
-about, so the setter is named rather than half-built.
+until [#612](https://github.com/aseeber/PyFiji/issues/612) the absence was given as one
+name: `Toolbar.setForegroundColor` (`Toolbar.java:937-955`). That sentence read
 
-**The last clause of that sentence named the wrong thing and
+    PyFiji's `toolbar.FOREGROUND_COLOR` and `BACKGROUND_COLOR` are module constants read
+    once out of `IJ_Prefs.txt` and there is no setter in the file ... because ij1's
+    setter's tail is a toolbar repaint over every icon whose string contains `C123`, a
+    `ColorPicker.update()` call back into this window, `setRoiColor` and two
+    `IJEventListener` notifications.
+
+and **four of the five things it priced sit below an early return.** `:943-944`'s
+`if (instance==null) return` is above the `C123` loop, above `ColorPicker.update`, above
+`setRoiColor` and above `fillColorSet`; only the notify at `:942` is above it. So the
+method a port with no toolbar widget runs is **three statements**, and the sentence was
+pricing an arm its own caller cannot enter. #612 built it for the macro built-in
+`setForegroundColor(r,g,b)`, tail included, because `ui/toolbar.Toolbar.__init__` installs
+a `repaint_listener` and a PyFiji with a window *does* have an instance.
+
+**What this row still waits on is the window**, which is what the name above it says and
+is unchanged: these handlers need `ColorCanvas`'s 110x320 grid and the `ColorGenerator`
+that paints it, not the setter they would end in.
+
+**An earlier clause of the same sentence named the wrong thing and
 [#538](https://github.com/aseeber/PyFiji/issues/538) deleted it rather than softening it.**
 It read *"and `ij1/event_listener.py` already refuses that last family under a listener
 registry"*, which stopped being true the moment that module stopped refusing anything: the
 `IJEventListener` bus is built, `IJ.notify_event_listeners` is live, and `closed()` below
-calls it. What is still absent is `Toolbar.setForegroundColor` **itself** — the method, not
-the notification inside it — and with the registry built, that method is now the whole of why
-three of the five `IJEventListener` events have no publisher in this port.
+calls it. **And `FOREGROUND_COLOR_CHANGED` and `BACKGROUND_COLOR_CHANGED` have publishers
+now** — `toolbar.set_foreground_color:942` and `set_background_color:967` — so of the five
+events, only `TOOL_CHANGED` is left without one, behind `Toolbar.setTool2`.
 
 `editColor()` (`:372-380`) is the double-click arm and stops one class earlier: it is
 `new ColorChooser(...)`, the same absence `ij1/lut_editor.py` records for
@@ -121,6 +133,7 @@ import numpy as np
 from pyfiji.ij1 import image_processor, java_color, prefs
 from pyfiji.ij1.image_plus import COLOR_RGB
 from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.shortfall import NotTranscribed
 
 # **`toolbar` and `roi_defaults_dialog` are imported inside the four functions that read
 # them**, which is `stack_combiner._background_color`'s rule and the reason it gives:
@@ -590,13 +603,16 @@ def closed():
     `Toolbar.setTool2` (`Toolbar.java:870-904`, notify at `:901`),
     `Toolbar.setForegroundColor` (`:937-955`, notify at `:942`),
     `Toolbar.setBackgroundColor` (`:961-969`, notify at `:967`)
-    and `TextWindow.close`'s `Log` arm (`:330`); of
-    those, `ij1/toolbar.py` has none of the three toolbar methods — it is a painting and
-    geometry module and `FOREGROUND_COLOR` is a constant with no setter, which this module's
-    own docstring has said since #499 — and the fourth is `ui/text_window.close`'s, which
-    #538 also built. So a `Monitor Events...` session can hear *"Color picker closed"* and
-    *"Log window closed"* and cannot hear a colour or a tool change, and the reason is that
-    nothing in this port changes a colour or a tool through ij1's own setter.
+    and `TextWindow.close`'s `Log` arm (`:330`); the fourth is `ui/text_window.close`'s,
+    which #538 also built, and the three toolbar ones were all absent until
+    [#612](https://github.com/aseeber/PyFiji/issues/612).
+
+    **Four of the five have a publisher now.** That ticket built
+    `toolbar.set_foreground_color` and `set_background_color` for the macro built-ins of
+    the same names, so a `Monitor Events...` session can hear a colour change as well as
+    *"Color picker closed"* and *"Log window closed"*. `TOOL_CHANGED` is the one left, and
+    it is behind `Toolbar.setTool2` — the private method `setTool(String)` ends in, whose
+    notify at `:901` is guarded by `!previousName.equals(getToolName())`.
 
     `Prefs.saveLocation(LOC_KEY, getLocation())` (`:63`) stays the module docstring's named
     absence, and it is **above** the notify in ij1, so a listener here is called one
@@ -611,6 +627,43 @@ def closed():
     instance = None                                              # :62
     # `:63` — Prefs.saveLocation. See the docstring.
     IJ.notify_event_listeners(event_listener.COLOR_PICKER_CLOSED)   # :64
+
+
+def update():
+    """`ColorPicker.update()`, `ColorPicker.java:67-75` — static, null-safe, and called
+    by **both** `Toolbar` colour setters.
+
+        ColorPicker cp = instance;
+        if (cp!=null && cp.colorCanvas!=null) {
+            cp.cg.refreshBackground(false);
+            cp.cg.refreshForeground(false);
+            cp.colorCanvas.repaint();
+            cp.colorField.setText(Colors.colorToString(Toolbar.getForegroundColor()));
+        }
+
+    **The guard is the method**, which is why it is built and the body is not: `instance`
+    is `None` on every session that has not clicked `Image ▸ Color ▸ Color Picker...`, so
+    a macro's `setForegroundColor(255,255,255)` reaches here and returns, and that is the
+    path [#612](https://github.com/aseeber/PyFiji/issues/612) opened. `cp.colorCanvas`'s
+    own null test (`:69`) is ij1 guarding against a window that exists and has not laid
+    out yet; `instance` here is whatever `show_listener` returned and this port cannot
+    ask it for a canvas, so the two conjuncts collapse into one.
+
+    NOT TRANSCRIBED: the four statements inside. `cg` is the `ColorGenerator`
+    (`ColorPicker.java:79`), a `ColorProcessor` subclass with two refresh methods that
+    repaint the 180x180 ramp, and `colorField` is the hex readout `Colors.colorToString`
+    fills — three widget members `ui/color_picker.py` owns and this module holds the
+    window opaquely (`instance`'s own comment at `:178`). A `Color Picker...` window open
+    while a macro changes the foreground colour therefore keeps a stale swatch here,
+    which is the one observable difference and needs the window to see.
+    """
+    cp = instance                                                # :68
+    if cp is not None:                                           # :69
+        raise NotTranscribed(
+            "ColorPicker.update's body (ColorPicker.java:70-73) — "
+            "ColorGenerator.refreshBackground/refreshForeground, the canvas repaint and "
+            "Colors.colorToString into colorField, three widget members this module "
+            "holds opaquely")
 
 
 class ColorPicker:

@@ -1272,22 +1272,30 @@ class Ij:
     def is_macro(self):
         """IJ.isMacro, IJ.java:440-442 — `macroRunning || Interpreter.getInstance()!=null`.
 
-        **The second disjunct is permanently false here**, because PyFiji has no macro
-        interpreter, so this is one predicate today and two in ij1. Written as its own method
-        rather than as a call to `macro_running` at each site because the two mean different
-        things and their call sites do not overlap: `Commands.java:24` reads `macroRunning`
-        and `NewImage.java:436` and `Duplicator.java:60` read this one. Collapsing them would
-        make a later interpreter a search rather than an edit — `CONTEXT.md`'s eleventh
-        caution, about a mechanism that is invisible while PyFiji has one of the things it
-        coordinates.
+        ~~*"The second disjunct is permanently false here, because PyFiji has no macro
+        interpreter, so this is one predicate today and two in ij1."*~~ — **stale since
+        [#578](https://github.com/aseeber/PyFiji/issues/578)**, which built
+        `ij1/interpreter.py` and with it a static `Interpreter.instance` that is non-null
+        for the whole of a macro's run. [#612](https://github.com/aseeber/PyFiji/issues/612)
+        is where it was measured: `ImagePlus.show:496`'s first disjunct is
+        `IJ.isMacro() && ij==null`, and with the second half of this predicate missing a
+        macro's `newImage` raised *"no way to open a window"* where ij1 quietly took the
+        batch path. The caution below was written against exactly that and was right about
+        the shape and wrong about which edit it would be.
+
+        Written as its own method rather than as a call to `macro_running` at each site
+        because the two mean different things and their call sites do not overlap:
+        `Commands.java:24` reads `macroRunning` and `NewImage.java:436` and
+        `Duplicator.java:60` read this one.
 
         What it guards where it is read: whether a dialog **writes its answers back** into the
         statics it opened with. So a scripted new image leaves the remembered width alone and a
         clicked one moves it, which is the only reason the distinction is observable at all.
         """
-        # `Interpreter.getInstance()` is the absent half; it is not stubbed as a call to
-        # something that returns None, because a call would read as a mechanism that exists.
-        return self._macro_running                          # :441
+        from pyfiji.ij1.interpreter import Interpreter
+
+        return (self._macro_running                         # :441
+                or Interpreter.get_instance() is not None)
 
     def set_macro_running(self, running):
         """`macroRunning = <bool>`, the assignment at IJ.java:324 and :327.
@@ -2054,20 +2062,25 @@ class Ij:
         declared absence rather than a defect.** The refusal below it was the only reason
         this line was never reached and therefore the only reason nobody noticed it could be.
 
-        NOT TRANSCRIBED, and the one that is left is named where ij1 would have reached it:
-
-        * **`Interpreter.isBatchMode()`'s whole arm** (`:1581-1588`). `ij1/macro.py` is
-          deliberately only the options protocol — it has `is_batch_mode`, and it has no
-          `Interpreter.activateImage` and no interpreter image list for
-          `setTempCurrentImage` to feed. `macro.is_batch_mode()` is therefore *not* asked
-          here: asking it and then taking the else anyway would be a test whose answer is
-          discarded, which reads as coverage.
+        **`:1581-1588`'s whole arm was declared absent until
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**, on the ground that
+        `ij1/macro.py` was deliberately only the options protocol: it had the flag, and it
+        had no `Interpreter.activateImage` and no interpreter image list for
+        `setTempCurrentImage` to feed. — **built by
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**, which needed it for
+        `macros/ShowAllLuts.txt:14`'s `selectWindow("ramp")` between a `setBatchMode(true)`
+        and the windows it never opens. The sentence's reasoning was right and its premise
+        expired: `interpreter.Interpreter` now holds `imageTable`/`imageActivations` and
+        `activate_image`, so the arm has somewhere to point. The arm is **the whole of this
+        method under batch mode** — no `toFront`, no state change, no poll, because there
+        is no window to raise.
 
         `win.setState(Frame.NORMAL)` is `set_extended_state(NORMAL)` — one of the three
         `java.awt` calls #326 put on the #295 window protocol, which is what makes `:1594`
         and `:1595` transcribable at all.
         """
         from pyfiji.ij1.image_window import NORMAL
+        from pyfiji.ij1.interpreter import Interpreter
         from pyfiji.ij1.window_manager import WindowManager
 
         if image_id > 0:                                     # :1576
@@ -2077,6 +2090,19 @@ class Ij:
             self.error("Macro Error",                        # :1580
                        f"Image {image_id} not found or no images are open.")
             return                                           # :1590-1591
+        if Interpreter.is_batch_mode():                      # :1581
+            imp_t = WindowManager.temp_current_image         # :1582
+            imp_c = WindowManager.current_image              # :1583
+            # `:1584`'s three conjuncts, and the third is the surprising one: the outgoing
+            # selection is saved only when there **was** a temp current image, so the very
+            # first `selectWindow` inside a batch block does not save the real current
+            # image's ROI and every later one does.
+            if imp_c is not None and imp_c is not imp and imp_t is not None:
+                imp_c.save_roi()                             # :1585
+            WindowManager.set_temp_current_image(imp)        # :1586
+            Interpreter.activate_image(imp)                  # :1587
+            WindowManager.set_window(None)                   # :1588
+            return
         win = imp.get_window()                               # :1592
         if win is not None:                                  # :1593
             win.to_front()                                   # :1594
@@ -2098,6 +2124,159 @@ class Ij:
                 WindowManager.set_current_window(win)        # :1610
                 return                                       # :1611
         # `:1608`'s `return`, which is what falling off the end of this method is.
+
+    def select_window_by_title(self, title):
+        """`IJ.selectWindow(String)`, `IJ.java:1617-1644` — **the overload that waits three
+        seconds for a window that may never come.**
+
+            if (title.equals("ImageJ")&&ij!=null) { ij.toFront(); return; }
+            long start = System.currentTimeMillis();
+            while (System.currentTimeMillis()-start<3000) {      // 3 sec timeout
+                Window win = WindowManager.getWindow(title);
+                if (win!=null && !(win instanceof ImageWindow)) { selectWindow(win); return; }
+                int[] wList = WindowManager.getIDList();
+                for (int i=0; i<len; i++) {
+                    ImagePlus imp = WindowManager.getImage(wList[i]);
+                    if (imp!=null && imp.getTitle().equals(title))
+                        { selectWindow(imp.getID()); return; }
+                }
+                wait(10);
+            }
+            error("Macro Error", "No window with the title \\""+title+"\\" found.");
+
+        **A SEPARATE NAME, AND THE REASON IS NOT THE ONE `select_window` ABOVE HAS.**
+        `window_manager.get_image_by_title` is named apart because Python cannot overload;
+        this one is named apart for that *and* because the two methods do different things
+        — `selectWindow(int)` activates a known image and this one **searches**, non-image
+        windows first, and errors when the search fails. A type test in front of one body
+        would have had to pick which of the two the caller meant.
+
+        **THE LOOP IS UNROLLED FOR `select_window`'s REASON AND ONE MORE.** Nothing on
+        this thread can add a window between two iterations, so the search's answer is
+        loop-invariant exactly as `:1606`'s read is. The extra reason is the timeout's
+        *shape*: ij1's is a `while` whose condition is the clock, so the search runs
+        300 times and then errors, where `:1604`'s is a `while(true)` with no clock in the
+        condition at all. Both are polls and only one of them can end.
+
+        **The non-image search comes first (`:1625-1629`)** and a `Results` window beats an
+        image of the same title. `WindowManager.get_window` is this port's non-image
+        registry; the `!(win instanceof ImageWindow)` test is `:1626`'s and is live, because
+        `getWindow` answers over the frame list that holds both kinds.
+
+        NOT TRANSCRIBED: the `java.awt.Window` overload at `IJ.java:1647-1654`, which
+        `:1627` calls and which is `WindowManager.toFront` plus `setWindow` over a
+        non-image window — a protocol this port's registered frames do not carry. The
+        `int` and `String` overloads of the same name are built, which is why the absence
+        is spelled by its parameter rather than by the method. `:1619-1622`'s
+        `"ImageJ"` arm is **skipped rather than absent**: `imagej.to_front` is built and
+        `IJ.getInstance()` here is a listener rather than a frame, so the arm has nothing
+        to raise to the front, and it is reachable only from a macro spelling
+        `selectWindow("ImageJ")`, which no macro in `ij.jar` does.
+        """
+        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1.window_manager import WindowManager
+
+        # `:1619-1622`'s "ImageJ" arm and `:1625-1629`'s non-image arm — see the docstring.
+        if WindowManager.get_window(title) is not None:      # :1625-1626
+            raise NotTranscribed(
+                "IJ.selectWindow(Window) (IJ.java:1647-1654), the non-image arm of "
+                "selectWindow(String) at :1627 — WindowManager.toFront plus setWindow "
+                f"over the frame registry, reached because a window titled {title!r} is "
+                "in it and is not an ImageWindow")
+        w_list = WindowManager.get_id_list()                 # :1630
+        for image_id in (w_list or ()):                      # :1632-1640
+            imp = WindowManager.get_image(image_id)          # :1633
+            if imp is not None and imp.title == title:       # :1634-1635
+                self.select_window(imp.id)                   # :1636
+                return                                       # :1637
+        # `:1641`'s `wait(10)` and the loop around it — see the docstring.
+        self.error("Macro Error",                            # :1643
+                   f'No window with the title "{title}" found.')
+
+    def make_rectangle(self, x, y, width, height):
+        """`IJ.makeRectangle(int,int,int,int)`, `IJ.java:1298-1308`.
+
+            if (width<=0 || height<0)
+                getImage().deleteRoi();
+            else {
+                ImagePlus img = getImage();
+                if (Interpreter.isBatchMode())
+                    img.setRoi(new Roi(x,y,width,height), false);
+                else
+                    img.setRoi(x, y, width, height);
+            }
+
+        **THE TWO GUARDS ARE NOT THE SAME TEST AND IT IS NOT A TYPO WORTH FIXING.**
+        `width<=0` deletes and `height<0` deletes, so a rectangle **zero pixels high and
+        some pixels wide survives this method** and is then killed one level down by
+        `ImagePlus.setRoi:2073`'s `width==0 && height==0` — which it fails, because its
+        width is not zero. So `makeRectangle(0,0,10,0)` leaves a 10x0 selection standing
+        where `makeRectangle(0,0,0,10)` deletes, and the asymmetry is reachable from a
+        macro. The `double` overload at `:1311-1316` repeats the same pair.
+
+        **The batch fork is the `updateDisplay` flag and nothing else** (`:1303-1306`):
+        under batch mode `setRoi(roi, false)` skips the `draw()`, which is the one
+        statement of `setRoi` a hidden image has no use for. ij1 reaches the four-argument
+        overload on the other arm and this port reaches `set_roi_rect`, which is the same
+        two statements.
+        """
+        from pyfiji.ij1.interpreter import Interpreter
+        from pyfiji.ij1.roi import Roi
+
+        if width <= 0 or height < 0:                         # :1299
+            self.get_image().delete_roi()                    # :1300
+        else:
+            img = self.get_image()                           # :1302
+            if Interpreter.is_batch_mode():                  # :1303
+                img.set_roi(Roi(x, y, width, height), False)  # :1304
+            else:
+                img.set_roi_rect(x, y, width, height)        # :1306
+
+    def set_foreground_color(self, red, green, blue):
+        """`IJ.setForegroundColor(int,int,int)`, `IJ.java:1665-1667` — `setColor(r,g,b,true)`."""
+        self._set_color(red, green, blue, True)              # :1666
+
+    def set_background_color(self, red, green, blue):
+        """`IJ.setBackgroundColor(int,int,int)`, `IJ.java:1670-1672`."""
+        self._set_color(red, green, blue, False)             # :1671
+
+    def _set_color(self, red, green, blue, foreground):
+        """`IJ.setColor(int,int,int,boolean)`, `IJ.java:1674-1683` — package-private, and
+        the single body behind the two public setters above.
+
+            Color c = Colors.toColor(red, green, blue);
+            if (foreground) {
+                Toolbar.setForegroundColor(c);
+                ImagePlus img = WindowManager.getCurrentImage();
+                if (img!=null) img.getProcessor().setColor(c);
+            } else
+                Toolbar.setBackgroundColor(c);
+
+        **The foreground arm has a second statement and the background arm does not**
+        (`:1678-1680`), so `setForegroundColor(r,g,b)` in a macro also arms the *drawing*
+        colour of the current image's processor and `setBackgroundColor(r,g,b)` does not
+        touch it. That asymmetry is why `macros/ShowAllLuts.txt:10-11` can call both with
+        white and then `setColor(0,0,0)` at `:22` without the two fighting: the second
+        overwrites what the first armed.
+
+        NOT TRANSCRIBED: `:1680`'s `ip.setColor(c)`. ADR 0007 has no processor to latch it
+        on; `functions.Functions.globalColor` is where this port keeps a macro's drawing
+        colour, and `Functions.setColor` writes it directly. A **non-macro** caller of
+        `IJ.setForegroundColor` would therefore not arm the drawing colour here, and there
+        is none — `ij1/color_picker.py`'s canvas handlers are the only other door and they
+        are named absent in that module.
+        """
+        from pyfiji.ij1 import colors, toolbar
+        from pyfiji.ij1.window_manager import WindowManager
+
+        c = colors.to_color(red, green, blue)                # :1675
+        if foreground:                                       # :1676
+            toolbar.set_foreground_color(c)                  # :1677
+            img = WindowManager.current_image                # :1678
+            if img is not None:                              # :1679
+                pass                                         # :1680 — see the docstring
+        else:
+            toolbar.set_background_color(c)                  # :1682
 
     def alt_key_down(self):
         """IJ.altKeyDown, IJ.java:1078-1080 — `return altDown`.
@@ -2451,6 +2630,63 @@ class Ij:
         self._macro_running = False                                        # :2383
         return imp
 
+    def get_luts(self):
+        """`IJ.getLuts()`, `IJ.java:2459-2475` — **the LUT names, read off the menu.**
+
+            ArrayList list = new ArrayList();
+            Hashtable commands = Menus.getCommands();
+            Menu lutsMenu = Menus.getImageJMenu("Image>Lookup Tables");
+            if (commands==null || lutsMenu==null) return new String[0];
+            for (int i=0; i<lutsMenu.getItemCount(); i++) {
+                MenuItem menuItem = lutsMenu.getItem(i);
+                String label = menuItem.getLabel();
+                if (label.equals("-") || label.equals("Invert LUT")
+                        || label.equals("Apply LUT")) continue;
+                String command = (String)commands.get(label);
+                if (command==null || command.startsWith("ij.plugin.LutLoader"))
+                    list.add(label);
+            }
+
+        **THE ANSWER IS A PROPERTY OF THE INSTALL AND NOT OF IJ1.** `:2471`'s
+        `command==null` is what lets the `luts/` directory in: `Menus.addLuts` adds a
+        `MenuItem` per `.lut` file and **no `pluginsTable.put`** (`Menus.java:509-512`),
+        so those rows have no entry and every one of them is kept here. On the bare ij1
+        menu bar this returns the twelve `ij.plugin.LutLoader` rows `IJ_Props.txt`
+        declares; on the team's install (ADR 0001) it returns **48**, because
+        `C:/Utility/Fiji.app/luts` holds 36 files. `macros/ShowAllLuts.txt:33-34` lays
+        those out four to a row, so the montage this list produces is 258x150 on the
+        first and 1032x600 on the second — and `command-effects.tsv:174` was measured on
+        the second.
+
+        **Three labels are skipped and the third never appears.** `-` is the separator
+        `addLuts` writes unconditionally, `Invert LUT` is a row on this menu that is not
+        a LUT, and `Apply LUT` is **on `Image ▸ Adjust`** in 1.54p — so `:2468`'s third
+        test matches nothing on this menu and is a leftover from a version that put it
+        here. Transcribed anyway; a test that dropped it would pass on every install.
+
+        **`getItemCount()` and `getItem(i)` walk the *live* menu**, so a toolset that has
+        added a row to `Image ▸ Lookup Tables` changes what a macro's `getList("LUTs")`
+        answers. That is also why this cannot be a static table.
+
+        Built for [#612](https://github.com/aseeber/PyFiji/issues/612), whose
+        `getList("LUTs")` built-in is the only caller in ij1 as well.
+        """
+        from pyfiji.ij1 import menus
+
+        out = []                                                           # :2460
+        commands = menus.get_commands()                                    # :2461
+        luts_menu = menus.get_imagej_menu("Image>Lookup Tables")           # :2462
+        if commands is None or luts_menu is None:                          # :2463
+            return []                                                      # :2464
+        for item in luts_menu.items:                                       # :2465-2466
+            label = item.label                                             # :2467
+            if label in ("-", "Invert LUT", "Apply LUT"):                  # :2468
+                continue                                                   # :2469
+            command = commands.get(label)                                  # :2470
+            if command is None or command.startswith("ij.plugin.LutLoader"):   # :2471
+                out.append(label)                                          # :2472
+        return out                                                         # :2474
+
     def open_as_string(self, path):
         """`IJ.openAsString(String)`, IJ.java:2223-2252 — a text file, **line by line.**
 
@@ -2721,11 +2957,14 @@ class Ij:
         `Toolbar.setTool2` (`Toolbar.java:870-904`, the notify at `:901` and under a
         `!previousName.equals(getToolName())` guard — the private method the public
         `setTool(String)` at `:743` ends in), `Toolbar.setForegroundColor` (`:937-955`,
-        notify at `:942`) and `Toolbar.setBackgroundColor` (`:961-969`, notify at `:967`),
-        and `ij1/toolbar.py` has none of those three methods — it is a painting and
-        geometry module, and
-        `toolbar.FOREGROUND_COLOR` is a constant read once out of `IJ_Prefs.txt` with no
-        setter, which `ij1/color_picker.py`'s docstring has said since #499.
+        notify at `:942`) and `Toolbar.setBackgroundColor` (`:961-969`, notify at `:967`).
+        **Two of those three are built as of
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**, which needed them for the
+        macro built-ins `setForegroundColor(r,g,b)` and `setBackgroundColor(r,g,b)` — so
+        the sentence that used to stand here, *"`ij1/toolbar.py` has none of those three
+        methods ... `toolbar.FOREGROUND_COLOR` is a constant read once out of
+        `IJ_Prefs.txt` with no setter"*, is true of `setTool2` alone now. Four of the five
+        events have a publisher and `TOOL_CHANGED` is the one that does not.
 
         ij1's is `static` on a class; this is an attribute of the one `Ij` instance,
         which is the same thing for the same reason `logs` is — see the module's `IJ`.

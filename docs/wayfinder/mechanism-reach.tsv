@@ -59,12 +59,6 @@ ij.gui.TextRoi.drawText	method	422	0	422
 ij.gui.TextRoi.drawText	guarded	421	1	422
 ij.gui.TextRoi.drawText	partial	397	25	422
 ij.gui.TextRoi.drawText	sealed	374	48	422
-ij.macro.Interpreter	name	416	6	422
-ij.macro.Interpreter	class	422	0	422
-ij.macro.Interpreter	method	422	0	422
-ij.macro.Interpreter	guarded	421	1	422
-ij.macro.Interpreter	partial	397	25	422
-ij.macro.Interpreter	sealed	374	48	422
 java.awt.print.PrinterJob	name	7	415	422
 java.awt.print.PrinterJob	class	422	0	422
 java.awt.print.PrinterJob	method	2	420	422

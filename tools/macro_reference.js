@@ -905,7 +905,104 @@ var BUILTINS = [
      + " function HSV_from_RGB(r,g,b){v2=maxOf(r,maxOf(g,b));c=v2-minOf(r,minOf(g,b));"
      + "h=0;if(c>0){if(v2==r)h=256/6*(0+g-b)/c;if(v2==g)h=256/6*(2+(b-r)/c);"
      + "if(v2==b)h=256/6*(4+(r-g)/c);}h=(h+256)%256;s2=0;if(v2>0)s2=c/v2*256;"
-     + "return newArray(h,s2,v2);}", ["v"]]
+     + "return newArray(h,s2,v2);}", ["v"]],
+    // --- #612's slice: `macros/ShowAllLuts.txt`'s drawing block ------------------------
+    // **BATCH MODE IS ALREADY ON IN THIS HARNESS AND THAT IS WHY THESE CASES CAN OPEN
+    // IMAGES.** `runWith` calls `interp.run(body, null)`, the two-argument overload, whose
+    // `:103-104` sets batch mode when `IJ.getInstance()` is null — which it is under
+    // `jjs`. So `newImage` registers its image in `Interpreter.imageTable` and shows no
+    // window, exactly as `macros/ShowAllLuts.txt:6` arranges with `setBatchMode(true)`.
+    // `macro_survey._no_image_j` is the port side of the same precondition.
+    //
+    // --- `getList`, `:4916-4955` ------------------------------------------------------
+    // Three of the five keys are here and two are gated: `java.properties` and
+    // `threshold.methods` name mechanisms of their own. `luts` is gated for a reason
+    // neither side can fix — see `macro_survey.BUILTIN_GATES`.
+    ["getlist_bad", "a=getList(\"nope\"); v=1", ["v"]],
+    ["getlist_titles", "a=getList(\"image.titles\"); v=a.length", ["v"]],
+    ["getlist_windows", "a=getList(\"window.titles\"); v=a.length", ["v"]],
+    ["getlist_titles_after_new",
+     "newImage(\"ramp\",\"8-bit Ramp\",8,8,1); a=getList(\"image.titles\"); v=a.length",
+     ["v"]],
+    ["getlist_titles_name",
+     "newImage(\"ramp\",\"8-bit Ramp\",8,8,1); a=getList(\"image.titles\"); s=a[0]",
+     ["s$"]],
+    ["getlist_threshold", "a=getList(\"threshold.methods\"); v=a.length", ["v"]],
+    ["getlist_props", "a=getList(\"java.properties\"); v=a.length>0", ["v"]],
+    ["getlist_luts", "a=getList(\"LUTs\"); v=a.length", ["v"]],
+    // --- `newImage`, `:3558-3581`, and the two type strings `ShowAllLuts.txt` asks for -
+    ["newimage_ramp",
+     "newImage(\"ramp\",\"8-bit Ramp\",256,32,1); getDimensions(w,h,c,s,f); v=w*1e4+h",
+     ["v"]],
+    // The ramp's own arithmetic, which is `NewImage.createByteImage`'s and not this
+    // built-in's -- three pixels of it, so a wrong ramp is a wrong number here.
+    ["newimage_ramp_px",
+     "newImage(\"ramp\",\"8-bit Ramp\",256,32,1);"
+     + " v=getPixel(0,0)*1e6+getPixel(128,0)*1e3+getPixel(255,31)", ["v"]],
+    // **An RGB pixel is a negative number**: `ColorProcessor.getPixel` returns the packed
+    // int with its alpha byte and `:983` widens it to a double, so white is -1.
+    ["newimage_rgb_px", "newImage(\"luts\",\"RGB White\",8,8,1); v=getPixel(0,0)", ["v"]],
+    ["newimage_stack", "newImage(\"s\",\"8-bit Ramp\",8,8,3); v=nSlices", ["v"]],
+    // `:3572`'s size check runs **after** every argument is parsed.
+    ["newimage_zero_w", "newImage(\"z\",\"8-bit Ramp\",0,8,1); v=1", ["v"]],
+    // --- `selectWindow`, `:709-718` ---------------------------------------------------
+    // The batch arm of `IJ.selectWindow(String)`: two images with no windows, and the
+    // first one is found by title out of `WindowManager.getIDList`'s batch half.
+    ["selectwindow_batch",
+     "newImage(\"ramp\",\"8-bit Ramp\",256,32,1); newImage(\"luts\",\"RGB White\",256,48,1);"
+     + " selectWindow(\"ramp\"); getDimensions(w,h,c,s,f); v=w*1e4+h", ["v"]],
+    ["selectwindow_missing",
+     "newImage(\"ramp\",\"8-bit Ramp\",8,8,1); selectWindow(\"nope\"); v=1", ["v"]],
+    // --- `rename`, `:168` — the one built-in that is a `case` label and no method -----
+    ["rename_then_select",
+     "newImage(\"ramp\",\"8-bit Ramp\",8,8,1); rename(\"Lookup Tables\");"
+     + " selectWindow(\"Lookup Tables\"); v=1", ["v"]],
+    ["rename_old_gone",
+     "newImage(\"ramp\",\"8-bit Ramp\",8,8,1); rename(\"zz\"); selectWindow(\"ramp\"); v=1",
+     ["v"]],
+    // --- `setBatchMode`, `:3444-3504` -------------------------------------------------
+    ["batch_enter", "setBatchMode(true); v=is(\"batch mode\")", ["v"]],
+    ["batch_exit", "setBatchMode(false); v=is(\"batch mode\")", ["v"]],
+    ["batch_roundtrip",
+     "newImage(\"a\",\"8-bit Ramp\",8,8,1); setBatchMode(false); v=is(\"batch mode\")",
+     ["v"]],
+    ["batch_nonboolean", "setBatchMode(2); v=1", ["v"]],
+    // --- the colour setters, `:720-760` -----------------------------------------------
+    // **One argument is a packed int and three are channels** (`:727`), so 255 is blue.
+    ["setfg_triple", "setForegroundColor(1,2,3); v=1", ["v"]],
+    ["setfg_packed", "setForegroundColor(255); v=1", ["v"]],
+    ["setbg_triple", "setBackgroundColor(4,5,6); v=1", ["v"]],
+    // --- `setColor`'s three arms, `:762-792` ------------------------------------------
+    ["setcolor_triple", "setColor(0,0,0); v=1", ["v"]],
+    ["setcolor_clamp", "setColor(-5,300,128); v=1", ["v"]],
+    // `getColor`'s own thirteen-name table (`:651-685`), which is not `Colors.getColor`'s
+    // eleven: `pink` is in this one and not in that one.
+    ["setcolor_name", "setColor(\"pink\"); v=1", ["v"]],
+    ["setcolor_badname", "setColor(\"chartreuse\"); v=1", ["v"]],
+    ["setcolor_hex", "setColor(\"#0000ff\"); v=1", ["v"]],
+    ["setcolor_value", "setColor(128); v=1", ["v"]],
+    // --- `setJustification`, `:1125-1133`, and `setFont`, `:3180-3205` ----------------
+    // An unrecognised word is left-justified and not an error.
+    ["setjust_center", "setJustification(\"center\"); v=1", ["v"]],
+    ["setjust_typo", "setJustification(\"centre\"); v=1", ["v"]],
+    ["setfont_anti", "setFont(\"SansSerif\",12,\"antialiased\"); v=1", ["v"]],
+    ["setfont_user", "setFont(\"user\"); v=1", ["v"]],
+    // --- `makeRectangle`, `:877-902` --------------------------------------------------
+    // `:890`'s rounded arm wants a corner diameter this port does not draw with.
+    ["makerect_arc", "makeRectangle(0,0,4,4,3); v=1", ["v"]],
+    // --- `drawString`, `:1095-1117` ---------------------------------------------------
+    // Every case that reads a drawn pixel is **gated**, and the reason is this file's own
+    // `:51`: `java.awt.headless` is `true` here and `false` in
+    // `tools/glyph_pixels_reference.js`. LCD subpixel rasterization reads the desktop's
+    // font-smoothing hints, so the two environments draw different pixels — measured, and
+    // see `macro_survey.BUILTIN_GATES`. The case is kept so the gate has a subject.
+    ["drawstring_black",
+     "newImage(\"luts\",\"RGB White\",64,32,1); setFont(\"SansSerif\",12,\"antialiased\");"
+     + " setJustification(\"center\"); setColor(0,0,0); drawString(\"Fire\",32,24);"
+     + " v=getPixel(32,20)*1e3+getPixel(0,0)", ["v"]],
+    ["drawstring_background",
+     "newImage(\"luts\",\"RGB White\",64,32,1); setColor(0,0,0);"
+     + " drawString(\"Fire\",0,12,\"white\"); v=getPixel(2,8)", ["v"]]
 ];
 
 function dumpBuiltins() {

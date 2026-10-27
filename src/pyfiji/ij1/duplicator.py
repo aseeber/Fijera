@@ -88,9 +88,14 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
 * **`straightenRotatedRect` (`:152-225`) and the whole `RotatedRectRoi` fork.** PyFiji has no
   `RotatedRectRoi` — ADR 0007 §6 draws the rectangle and nothing else — so `isRotatedRect` at
   `:43` can never be true and the three places that read it are unreachable. It also needs
-  `IJ.setBackgroundColor` and `Toolbar.setBackgroundColor` — the background **setters**, where
-  the getter is here — `Overlay.clear`, and `ImageStack.crop`. One arm no PyFiji gesture can
-  reach, and the flag is transcribed as a constant `False` so the arms are visible.
+  `Overlay.clear` and `ImageStack.crop`. One arm no PyFiji gesture can reach, and the flag
+  is transcribed as a constant `False` so the arms are visible.
+
+  **The background setters left this list at
+  [#612](https://github.com/aseeber/PyFiji/issues/612)**, which built
+  `IJ.setBackgroundColor` and `Toolbar.setBackgroundColor` for the macro built-in of the
+  same name. They were here on the reading that the getter was transcribed and the setters
+  were not; the arm is still unreachable and now for one fewer reason.
 
   **This bullet said `CanvasResizer.expandStack` until
   [#316](https://github.com/aseeber/PyFiji/issues/316) and `Toolbar`'s background colour

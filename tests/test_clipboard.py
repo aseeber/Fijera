@@ -383,7 +383,21 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # a decision. A site that is a built def because somebody decided it would never be
     # anything else is not the same thing as a site that is a built def by accident of how
     # far a landing got, and nothing in this count can tell them apart.
-    assert len(held) == 4, held
+    #
+    # **4 -> 3 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, and the departure
+    # is `ij.macro.Interpreter`, held by one def -- `Interpreter.run` -- which is the
+    # **arrival** an entry above records as *"a name held here whose class this port now
+    # transcribes, the first of that kind"*. It was here for its whole life and leaves
+    # without that def changing at all: `interpreter.run` was built at #578 and is the same
+    # method today. The name left because its last **label** ran, and the label ran because a
+    # class in another submenu got transcribed.
+    #
+    # So this set's own rule -- *the entry is retired by its labels and the set is keyed on
+    # its defs, and those two populations need not even intersect* -- has now been exercised
+    # in its strongest form. The three remaining are `IJ.setAutoThreshold`,
+    # `a preference write` and `an ImageIO encoder`, and not one of them will leave by its
+    # def being built either.
+    assert len(held) == 3, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and

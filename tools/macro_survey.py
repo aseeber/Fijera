@@ -92,16 +92,76 @@ PGM_READS = {
 #: both censuses, and a gate that is not printed is a gate nobody re-examines.
 GATED: dict[str, str] = {}
 
-#: The one `builtin` case this port cannot drive, and **why it was measured anyway**. The
-#: only way to ask a macro about a threshold is `setThreshold`/`getThreshold`, which are
-#: outside #586's slice -- so the case is in the reference, waiting, and a ticket that
-#: builds either of them deletes this entry and finds it already graded. The statement it
-#: is about is graded twice from outside the language, by the `lut` group's `thr.after` and
-#: by `command-effects.tsv:169`.
+#: The `builtin` cases this port cannot drive, and **why they were measured anyway**. A
+#: measured-and-gated case is one the next session inherits already graded: the entry is
+#: deleted and the answer is sitting in the reference.
+#:
+#: **Nine entries and three different kinds of gate**, which is worth separating because
+#: only one of the three is about this port at all:
+#:
+#: * *A built-in outside the slice* — `setlut_clears_threshold`. The only way to ask a
+#:   macro about a threshold is `setThreshold`/`getThreshold`, outside #586's.
+#: * *A named absence inside a built this port has* — six of them, each raising
+#:   `NotTranscribed` with its own sentence, so `--compare` reads `ABSENT` where ij1 reads
+#:   `OK`. These are the ticket's declared debts and the gate is their census.
+#: * *The environment the oracle runs in* — two, and they are the ones to read twice.
+#:   `macro_reference.js:51` sets `java.awt.headless=true` so that `IJ.error`'s dialog
+#:   throws instead of appearing on somebody's desktop; `tools/glyph_pixels_reference.js`
+#:   and `tools/glyph_ink_reference.js` run with it **false**
+#:   (`docs/wayfinder/glyph-pixels-env.tsv:29`, `glyph-ink-env.tsv:16`). Those two facts
+#:   are each right on their own and they do not compose, because two ij1 subsystems read
+#:   the display: `Menus` has none headless, and Java2D's LCD text rasterizer reads the
+#:   desktop's font-smoothing hints. [#612](https://github.com/aseeber/PyFiji/issues/612)
+#:   measured the second: every `aa=true` row of `glyph_ink.txt` reproduces exactly under a
+#:   headful `jjs` and **none** of them does under a headless one — 100 to 190 of 224 code
+#:   points per row, over all ten (style, size) pairs — while every `aa=false` row agrees
+#:   under both. So a headless oracle cannot grade antialiased text and this one does not
+#:   try.
 BUILTIN_GATES = {
     "setlut_clears_threshold":
         "needs setThreshold and getThreshold, two built-ins outside #586's slice; the "
         "`lut` group's thr.after grades the same statement from outside the language",
+    "getlist_props":
+        "getList(\"java.properties\") walks System.getProperties() (Functions.java:4919), "
+        "which is `the JVM's own property table` -- one of command_survey's own mechanism "
+        "names, waited on by Plugins > Utilities > ImageJ Properties...",
+    "getlist_threshold":
+        "getList(\"threshold.methods\") is ij.process.AutoThresholder.getMethods "
+        "(Functions.java:4940), the class `IJ.setAutoThreshold` is named for in the "
+        "mechanism queue",
+    "getlist_luts":
+        "IJ.getLuts reads the Image>Lookup Tables menu, and this oracle is headless: "
+        "Menus.getImageJMenu returns null with no display (Menus.java:836-839), so ij1 "
+        "answers 0 here and would answer 48 on the ADR 0001 install. The number is a "
+        "property of the install's luts/ directory and not of the built-in; "
+        "tests/test_macro_language.py grades it against IJ.get_luts and the menu instead",
+    "setcolor_hex":
+        "setColor(\"#0000ff\") is Functions.getColor:680-681's one arm that leaves this "
+        "class, into Colors.decode -- ij1/colors.py says what that is and what else "
+        "wants it. The thirteen named colours above it are built",
+    "setcolor_value":
+        "setColor(128) is Functions.setColor(double) (Functions.java:794-875), eighty "
+        "lines of per-bit-depth range checking that end in ImageProcessor.setValue, which "
+        "ADR 0007's frozen Plane has nowhere to latch. The three-argument arm is built",
+    "setfont_user":
+        "setFont(\"user\") reads TextRoi.getDefaultFontName/Size/Style and isAntialiased "
+        "(Functions.java:3185-3188); ij1/text_roi.py is the sizing half and holds no "
+        "defaults",
+    "makerect_arc":
+        "makeRectangle's five-argument arm wants Roi(x,y,w,h,cornerDiameter) "
+        "(Functions.java:892-895); ij1/roi.py carries corner_diameter and nothing draws "
+        "or masks with it",
+    "drawstring_black":
+        "THE ORACLE IS HEADLESS AND THE GLYPH ATLAS IS NOT. Java2D's LCD text rasterizer "
+        "reads the desktop's font-smoothing hints, so getStringBounds and the drawn "
+        "pixels differ between the two JVMs -- measured: every aa=true row of "
+        "glyph_ink.txt reproduces under a headful jjs and none under a headless one. "
+        "docs/wayfinder/drawstring-reference.tsv is the non-headless oracle for this "
+        "statement and tests/test_macro_language.py drives this macro through it",
+    "drawstring_background":
+        "drawString's four-argument arm is ImageProcessor.drawString(String,int,int,Color) "
+        "(ImageProcessor.java:1500-1514), which fills getStringBounds' box with the "
+        "background colour first; image_processor.draw_string takes no background",
 }
 
 
@@ -479,19 +539,36 @@ class _no_image_j:
     leak: a reference's environment is part of what it measured, and reproducing it is the
     comparison rather than a convenience. The failure this prevents was real — the whole
     suite reported it and a single-file run did not.
+
+    **AND IT RESTORES BATCH MODE, WHICH IS THE SAME LEAK ONE STATEMENT ON.** Clearing the
+    listener is what makes `run_with_argument:289-290` turn batch mode **on**, and
+    `finishUp` does not turn it off again: `calledMacro` is true on this entry point, so
+    `:2069`'s guard fails and the flag survives the comparison. In ij1 that is harmless
+    because the outer interpreter tears it down; here there is no outer interpreter, so
+    every test after `--compare` ran would have seen `ImagePlus.show` take the batch path
+    and leave `win` null. [#612](https://github.com/aseeber/PyFiji/issues/612) found it the
+    moment `macro.batch_mode` and `Interpreter.batchMode` stopped being two fields for one
+    ij1 static -- until then the write went to the copy `show` does not read, so the leak
+    existed and had no observable.
     """
 
     def __enter__(self):
-        from pyfiji.ij1 import image_plus
+        from pyfiji.ij1 import image_plus, macro
+        from pyfiji.ij1.interpreter import Interpreter
 
         self.saved = image_plus.show_listener
+        self.batch = (macro.batch_mode, macro.temp_show_mode,
+                      Interpreter.imageTable, Interpreter.imageActivations)
         image_plus.show_listener = None
         return self
 
     def __exit__(self, *exc):
-        from pyfiji.ij1 import image_plus
+        from pyfiji.ij1 import image_plus, macro
+        from pyfiji.ij1.interpreter import Interpreter
 
         image_plus.show_listener = self.saved
+        (macro.batch_mode, macro.temp_show_mode,
+         Interpreter.imageTable, Interpreter.imageActivations) = self.batch
         return False
 
 

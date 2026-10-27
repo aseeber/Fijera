@@ -1074,7 +1074,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # reader pricing `Display LUTs` off this landing has a third unusable rule, after
     # #596's shared bill and #604's disjoint one. What is left is one macro file, and it
     # is the only label on this name whose price anything in this tree can read.
-    assert ranked["ij.macro.Interpreter"] == 1
+    #
+    # **1 -> 0 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, and the entry
+    # is gone from this ranking altogether. The last label's price *was* readable — a bill
+    # of twelve built-ins, derived from the jar on every run — and reading it correctly
+    # did not predict the landing: the twelve were built and the row stopped on
+    # `run("Select All")`, a menu command, thirteen statements into the macro. So the four
+    # unusable rules a reader of this count has collected (#596's shared bill, #604's
+    # disjoint one, #605's unreached mechanism) gain a fourth and the sharpest: **a
+    # readable price can be the price of the wrong thing.**
+    assert "ij.macro.Interpreter" not in ranked
 
 
 def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
@@ -1610,7 +1619,19 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # ruling at a site #493 did not rule on. That one is answerable by reading the document
     # the sentence cites, which is cheaper than any of the three above and which nothing in
     # this tree asks of a sentence that cites one.
-    assert len(live) == 19
+    #
+    # **18 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, one label --
+    # `Display LUTs` -- and its sentence was accurate too, **and derived**, which none of
+    # the four above was. `tests/test_macro_language.py` recomputed the bill from the jar on
+    # every run and it went 15 -> 12 -> **0** across four tickets, and the row still did not
+    # move. What stopped it was `macros/ShowAllLuts.txt:16`'s `run("Select All")`, a menu
+    # command in another submenu, which the sentence could not name because a bill of
+    # built-ins is a count of what a macro **calls**. So the axis sharpens once more: a
+    # correct sentence carries no information about the size of the work, about which of its
+    # conjuncts holds the work, about whether its reason is still true, **or about whether
+    # the work it names is the work at all**. A fifth question, and the only one of the five
+    # that no amount of re-reading the sentence could have answered.
+    assert len(live) == 18
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1915,7 +1936,16 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # exactly one landing. `ImageJ.quit` held `File > Quit` from #305 and never a second
     # label, which is why the vocabulary and the queue move together here where they moved
     # apart one entry up.
-    assert len(declared) == 13
+    #
+    # **13 -> 12 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, one name
+    # retired and none declared, so the pair reads `-1, -1` a second consecutive time --
+    # and the name is `ij.macro.Interpreter`, **the biggest this vocabulary has lost**.
+    # `ij/macro/` is 15,000 lines, `ij1/functions.py` answers 67 of the language's ~380
+    # built-ins, and the entry went with four fifths of the interpreter unbuilt. What
+    # retires an entry is its last label running, which has nothing to do with how much of
+    # the mechanism exists -- and this landing is the widest gap between those two facts the
+    # vocabulary has recorded.
+    assert len(declared) == 12
 
 
 # ===========================================================================
@@ -2182,7 +2212,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # both, and one with no `ij1/` half, and the ledger's own point survives all three:
     # the pin counts files, so the 350-line window raises it by one and the twenty-two
     # methods beside it raise it by nothing.
-    assert port_barrier.MODULES == 312
+    #
+    # **312 -> 313 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, one module
+    # and it is the **smallest this count has ever gained**: `ij1/colors.py` transcribes
+    # *one static of thirty*, the four statements of `Colors.toColor`. It exists because the
+    # saturation it holds is written twice in `ij/plugin/Colors.java` and once more in
+    # `Functions.setColor`, and three spellings of one rule is what `CONTEXT.md` says to
+    # name rather than repeat. A fourth reading for this ledger: a module that is neither a
+    # window's half nor a row's backing class, but a **shared rule** lifted out of three
+    # callers. And the branch that carried this landing expected **two**; the other was
+    # `ij1/selection.py`, which arrived on main with #621 while this ticket was open.
+    assert port_barrier.MODULES == 313
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2526,7 +2566,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # (81 -> 82). **Where a refusal is placed decides which of the two counts sees it**: the
     # first draft of this landing left the raise at the end of `close_all_windows` and moved
     # only this one.
-    assert port_barrier.REFUSING_DEFS == 343
+    #
+    # **343 -> 353 with [#612](https://github.com/aseeber/PyFiji/issues/612)**: ten raisers
+    # arrive and none leaves, and **nine of the ten are a branch of a method that works**.
+    # `Functions.set_color`'s string arm and its triple arm run and only the one-argument
+    # arm raises; `set_font` parses every style word and raises only on `"user"`;
+    # `make_rectangle` parses five arguments and raises only on the rounded form;
+    # `set_batch_mode` runs four of its five arms. The one door is `colors.get_color`.
+    #
+    # That ratio is the difference between this count and `WHOLE_BODY_REFUSALS`, which moves
+    # by one over the same commit -- and it is what a **transcription** of a chain looks
+    # like as against a declaration of one.
+    assert port_barrier.REFUSING_DEFS == 353
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2784,7 +2835,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # not about the landing at all. **Where a refusal is placed decides which of these two
     # counts sees it**, which the three entries above explain the *consequences* of and none
     # of them states.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 82
+    #
+    # **82 -> 83 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, +1 against
+    # `REFUSING_DEFS`' +10 -- **the widest this pair has ever split**, and the cleanest
+    # statement of what separates them. The one door is `colors.get_color`, a method whose
+    # whole body is the refusal; the other nine are arms inside `Functions.set_color`,
+    # `set_font`, `make_rectangle`, `set_batch_mode`, `draw_string`, `get_list`,
+    # `_drawing_color`, `color_picker.update` and `Ij.select_window_by_title`, every one of
+    # which has ij1's own statements running above it. Nine to one is what a slice that
+    # transcribes a chain looks like; the entries above are landings that declared one.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 83
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3179,7 +3239,16 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # corpus rose 590 -> 594 over 183 -> 184 files, all four arriving sites in
     # `ij1/imagej.py`, which had carried none at all until this landing gave it four arms
     # it names and does not take.
-    assert silent_arms.ROW_EXPOSURE == 219
+    #
+    # **219 -> 221 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is
+    # the first landing to move this pin by **two**: `Select All` arrives on
+    # `ij1/selection.py` and `Display LUTs` on `ij1/simple_commands.py`. `--rows`' own total
+    # moves by **one** over the same commit, and the gap is the whole of what this pin
+    # measures -- `Display LUTs` did not *arrive* on its module, it crossed from that
+    # module's `MENU_GAPS` half to its `MENU_ROWS` half, which `--rows` counts together and
+    # this count does not. So half of this rise is a row that was already on the module with
+    # a sentence excusing it, and half is a row that was not there at all.
+    assert silent_arms.ROW_EXPOSURE == 221
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
