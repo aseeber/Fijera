@@ -102,9 +102,18 @@ _ONE_ARGUMENT = object()
 
 #: The mechanism `show_message`'s `ij!=null` arm still owes, in one sentence. It is the
 #: sentence four modules used to spell for themselves at five sites — see
-#: `docs/wayfinder/the-headless-message-box.md` §3 — and it is worded to match
-#: `command_survey.MECHANISM_NAMES`' *"a modal message box"* entry, which `next_image_opener`'s
-#: `MENU_GAPS` is now the only live row behind.
+#: `docs/wayfinder/the-headless-message-box.md` §3 — and it was worded to match
+#: `command_survey.MECHANISM_NAMES`' *"a modal message box"* entry, ~~*which
+#: `next_image_opener`'s `MENU_GAPS` is now the only live row behind*~~.
+#:
+#: **That entry retired with that row at
+#: [#620](https://github.com/aseeber/PyFiji/issues/620)**, which built
+#: `ij.gui.YesNoCancelDialog`, and this sentence **is not a refusal** — it is the message
+#: `show_message` prints on its `ij!=null` arm at `:1602`, which no row reaches. So it
+#: keeps its wording and loses its vocabulary: nothing grades it against
+#: `MECHANISM_NAMES` any more, and the two classes it names (`ij.gui.MessageDialog`,
+#: `ij.gui.HTMLDialog`) are still absent and still what it is about. A sentence written to
+#: match a table can outlive the table, and the way to tell is whether anything reads it.
 #:
 #: **It must not name the method `show_message` transcribes, and that is a rule rather than a
 #: preference.** `tools/claim_audit.py` lifts dotted names out of refusal sentences and
@@ -786,8 +795,9 @@ def setup_dialog(imp, flags):
     .py` asserts that count against the committed table, so the claim goes red if a later
     walk ever records one.
 
-    What the wiring *does* change is what a **click** reaches, which is #525's question and
-    the one no cell answers: before it, a click on a stack raised `NotTranscribed` naming
+    What the wiring *does* change is what a **click** reaches, the question
+    [#525](https://github.com/aseeber/PyFiji/issues/525) settled and the one no cell
+    answers: before it, a click on a stack raised `NotTranscribed` naming
     this dialog from ten modules' sentences; now it lays the box out and takes one of the
     three answers. The `IJ.error` at `:1278-1283` is reachable for the first time with it,
     and it is the only `IJ.error` in this class whose message is **four** lines.
@@ -1380,10 +1390,13 @@ class Ij:
           under `ij==null` rather than its spelling: null out, and `ResultsTable.show:1084`
           returns having made its model writes and no window.
         * **In `Analyzer.resetCounter:945` and `TextWindow.saveContents:350` it is one
-          conjunct of a save prompt**, beside `ij.quitting()` and a `YesNoCancelDialog` this
-          port has no form for at all. There the literal null is the whole reading and the arm
-          is unreachable; `ij1/analyzer.reset_counter` and `ui/text_window.save_contents` say
-          so in those words.
+          conjunct of a save prompt**, beside `ij.quitting()` and a `YesNoCancelDialog`
+          ~~*this port has no form for at all*~~ — built by
+          [#620](https://github.com/aseeber/PyFiji/issues/620), and **the reading is
+          unchanged**, which is the point of having written it as two readings of one
+          expression: there the literal null is the whole of it and the arm is unreachable
+          whatever can be drawn. `ij1/analyzer.reset_counter` and
+          `ui/text_window.save_contents` say so in those words.
 
         Naming the difference is the point. A port that took the literal null here would never
         open a Results window; one that took this reading there would claim a prompt it cannot

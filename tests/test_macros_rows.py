@@ -1532,7 +1532,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # Both are unreachable from this suite: nothing opens a recorder window, and nothing
     # reaches `setTool2` at all. The denominator moves by one on
     # `ij1/macro_tool_runner.py`.
-    assert (recorder_hits, total) == (81, 304)
+    # **(81, 304) -> (81, 306) with [#620](https://github.com/aseeber/PyFiji/issues/620)**,
+    # the denominator alone and by **two** — `ij1/yes_no_cancel_dialog.py` and
+    # `ui/yes_no_cancel_dialog.py` — which is #614's entry four above repeated exactly, down
+    # to the size, and the repetition is the reading. That one added two modules to a landing
+    # that made a menu row run and taught neither the word; so does this, and for the same
+    # structural reason stated the other way round: ij1 records a macro line where a **state
+    # change** has no dialog to record it on the way out, so a class that *is* the dialog
+    # records nothing at all. `Recorder` appears nowhere in `YesNoCancelDialog.java`, and the
+    # two `recordOption` calls this landing did transcribe (`IJ.setupDialog:1287,1291`) are in
+    # `ij1/ij.py`, a module that already knew the word.
+    assert (recorder_hits, total) == (81, 306)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

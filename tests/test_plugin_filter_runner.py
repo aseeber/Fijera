@@ -1430,8 +1430,33 @@ def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
     for a method with an `ij==null` arm (`IJ.java:816-817`), and *this test was passing the
     whole time* — because its own control sentence, `SimpleCommands`' queued row, was one of
     the eleven. A ban that is anchored on one example of the thing it bans cannot catch that
-    example, which is why the control is now re-sourced to a class rather than a method:
-    `ij.gui.YesNoCancelDialog`'s constructor has no headless arm and is genuinely absent.
+    example, which is why the control was re-sourced to a class rather than a method:
+    `ij.gui.YesNoCancelDialog`'s constructor has no headless arm and was genuinely absent.
+
+    **And that class was built by [#620](https://github.com/aseeber/PyFiji/issues/620), so
+    the control has now moved twice for the same reason.** Both times it was chosen as the
+    most conspicuously absent thing a live refusal named; both times the next ticket to
+    look at the area built it. That is not luck — *conspicuously absent and named by a live
+    refusal* is the description of the queue's own next entry, so a control picked that way
+    has the shelf life of one landing in the area it points at. The replacement is
+    `ij.gui.RoiProperties`, which keeps the control's whole character — a `ij.gui` modal
+    form, genuinely absent, named by a live refusal on the **row-level** surface
+    (`MECHANISM_GAPS["Overlay Options..."]`), which is why that surface is read here at all.
+    It is still a class and not a method, for the reason above.
+
+    **What was tried first and did not work is worth a line**, because it is the same trap
+    one level down: `ij.plugin.filter.NaNBackgrounder` is a better *subject* — a whole class
+    behind an answer of the box #620 built, which nothing can pay by accident — and it is
+    **invisible here**, because `threshold_adjuster` raises it through a `NOT_TRANSCRIBED`
+    dict lookup and `_refusal_texts()` walks string **literals** inside `raise`. So the
+    control can only be chosen from the sentences this test can see, and that set is smaller
+    than the set of live refusals. A control is constrained by its instrument before it is
+    constrained by the argument for it.
+
+    Nothing here bans the *name* `YesNoCancelDialog`, which would be the obvious move and is
+    wrong: `image_window.raise_save_prompt` names it in a sentence that says it is **built**,
+    and a ban on the string could not tell that sentence from a stale one. The ban is over
+    *calls a refusal claims are missing*, which is why both banned entries are method names.
 
     Asserted over the raised strings, so the modules can and do go on explaining the
     history in prose.
@@ -1461,12 +1486,62 @@ def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
     #
     # **It is a class and no longer a method**, for the reason the docstring gives: the old
     # control named `IJ.showMessage`, which turned out to be built, so the control and the
-    # thing it was controlling for were the same mistake.
-    absent = "ij.gui." + "YesNoCancelDialog"
+    # thing it was controlling for were the same mistake. The *second* control,
+    # `ij.gui.YesNoCancelDialog`, was built by #620 and this is its replacement.
+    absent = "ij.gui." + "RoiProperties"
     assert any(absent in text for text in refusals.values()), (
-        f"no refusal names `{absent}`, the modal box that really is missing — either it was "
+        f"no refusal names `{absent}`, the class that really is missing — either it was "
         "paid, in which case `command_survey.MECHANISM_NAMES` should have gone red too, or "
         "this control has stopped controlling anything")
+    # And the control the replacement replaced, from the other side: the class #620 built
+    # may be *named* by a refusal (one is, truthfully), but no refusal may still say this
+    # port has not got it. Spelled in halves for `redaction_sweep`'s rule.
+    built_now = "ij.gui." + "YesNoCancelDialog"
+    for where, text in refusals.items():
+        if built_now not in text:
+            continue
+        assert "built" in text, (
+            f"{where} names `{built_now}`, which #620 transcribed, without saying so — "
+            "re-file the refusal on whatever now stops the click")
+
+
+def test_no_committed_cell_ever_saw_the_process_stack_box():
+    """**Why wiring `IJ.setupDialog`'s dialog moved no committed cell** — #620, derived.
+
+    `IJ.setupDialog:1262` tests `macroOptions!=null` **above** `:1271`'s box, and every one
+    of `command-effects.tsv`'s rows was driven through `IJ.run(label, options)`, which sets
+    `Macro.setOptions` for the calling thread (`tools/command_effects.js:82-88`). So the
+    reference's dismisser never saw this box on any row, and the proof is in the table
+    rather than in the sentence: of 424 rows, exactly **nine** carry a `dlg=` term at all
+    and not one of them is a *Process Stack?*, over specimens that are a 17-slice and a
+    16-slice stack — the two images most likely to raise it.
+
+    That is the whole of #620's step 4. A reading that checked only the rows backed by a
+    `PlugInFilter` would have been weaker: this asks the question of the **table**, so a
+    later walk that recorded one goes red here whichever class it belonged to.
+
+    `ij1/ij.setup_dialog`'s docstring cites this test by name for the figure, which is the
+    arrangement `CLAUDE.md` asks for — the number is derived where it is claimed.
+    """
+    import csv as _csv
+
+    path = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
+    with path.open(encoding="utf-8") as handle:
+        rows = list(_csv.DictReader(handle, delimiter="\t"))
+    assert len(rows) == 424, "the population the nine are nine of"
+
+    carried = [row for row in rows
+               if any("dlg=" in (value or "") for value in row.values())]
+    assert len(carried) == 9, (
+        f"{len(carried)} rows carry a `dlg=` term; `ij1/ij.setup_dialog` says nine")
+    # Spelled in halves so this file is not its own first hit for a sweep over the title.
+    title = "Process " + "Stack?"
+    for row in carried:
+        for value in row.values():
+            assert title not in (value or ""), (
+                f"{row['label']} recorded the box `IJ.setupDialog:1271` raises — the macro "
+                "arm at `:1262` was supposed to be above it, so either the walk changed or "
+                "the fork did")
 
 
 def test_the_threshold_warning_is_a_generic_dialog_and_the_macro_arm_answers_it_ok():

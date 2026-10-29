@@ -95,8 +95,11 @@ window off"*: nothing else in `showResults` needs an `ImageJ`, because `new Text
 does not. PyFiji's answer to that question is `text_window.show_listener`, which
 `ui/main_window` installs and `tests/conftest._no_leaked_text_window_door` takes back out. At
 `Analyzer.resetCounter:945` and `TextWindow.saveContents:350` the same expression is one
-conjunct of a save prompt, beside `ij.quitting()` and a `YesNoCancelDialog` this port has no
-form for; there the literal null is the whole reading and the arm is unreachable.
+conjunct of a save prompt, beside `ij.quitting()` and a `YesNoCancelDialog` this port had no
+form for until [#620](https://github.com/aseeber/PyFiji/issues/620) built one; there the
+literal null is the whole reading and the arm is unreachable **whatever can be drawn**,
+which is why building the form moved neither site and is the point of having written the
+expression as two readings rather than one helper.
 
 So `Ij._has_application` is the first reading and `ij1/analyzer.reset_counter`'s prose is the
 second, and `Ij.get_text_panel`'s docstring is where the difference is argued. A port that took

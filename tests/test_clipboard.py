@@ -326,7 +326,18 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # had been a **declared absence that was already buildable since #406** -- unreachable,
     # and therefore unfalsifiable, precisely because this def's own raise sat below it.
     # A refusal hides the statements above it from every instrument that reads code.
-    assert len(held) == 6, held
+    # **6 -> 5 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the
+    # departure is `a modal message box`, held by one def -- `NextImageOpener.open`, whose
+    # `:92` raise is now `new YesNoCancelDialog(...)` and whose tail is transcribed. A
+    # **third** consecutive one-def name leaving on the same commit as its queue entry, and
+    # the third by the ordinary cause: the def got built.
+    #
+    # Three in a row is where this entry stops being able to say anything new about the
+    # cause and starts saying something about the population. Every name this set has left
+    # to lose is held by a def that refuses, so the set can only shrink the way it has just
+    # shrunk three times -- which means the interesting reading has moved to the pair of
+    # counts below, and specifically to the single two-def name that keeps them apart.
+    assert len(held) == 5, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and
@@ -344,7 +355,13 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # (`java.awt.Graphics2D's own rasterisation`, over `drawString` and `getStringWidth`) is
     # the only thing keeping the two numbers from being one number. When that one goes, this
     # assertion and the one above it become the same assertion, and the pair should go with it.
-    assert len({name for name, _c, _m in held}) == 5, held
+    # **5 and 4 with [#620](https://github.com/aseeber/PyFiji/issues/620)**: a one-def name
+    # left for the third consecutive landing, the gap is still one, and
+    # `java.awt.Graphics2D's own rasterisation` is still the only thing holding it open.
+    # Three landings ago that gap was one of seven names; it is now one of four, so the
+    # paragraph above's *when that one goes* is nearer than it was, and the reading it
+    # prescribes — retire both assertions together — is the one to take when it does.
+    assert len({name for name, _c, _m in held}) == 4, held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

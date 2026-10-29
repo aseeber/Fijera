@@ -121,9 +121,13 @@ class Editor(PlugInFrame):
         #: `:77` — `protected boolean changes`, ij1's dirty flag. Written by
         #: `textValueChanged:1061` (not built), cleared by `create:354`, `open:414` and
         #: `display:436`, and read by `close:1295` to decide whether to prompt. The prompt is
-        #: a `YesNoCancelDialog` this port has no form for — the same absence #493 recorded at
-        #: `TextWindow.saveContents:350` — so `close` below takes the no-prompt arm, which is
-        #: exactly ij1's when `changes` is false.
+        #: a `YesNoCancelDialog` — ~~*this port has no form for*~~, **built by
+        #: [#620](https://github.com/aseeber/PyFiji/issues/620)** — and `close` below still
+        #: takes the no-prompt arm, because what decides that arm is this flag and not the
+        #: widget: `changes` is false for want of `textValueChanged:1061`, which is the
+        #: absence that was always doing the work here. The same correction applies to
+        #: `TextWindow.saveContents:350`, which #493 cited beside it and which is still
+        #: unreachable for a reason of its own.
         self.changes = False
         #: `:96` — set by `installMacros:386` when the text says `//@AutoInstallAndHide`, read
         #: by `create:351,356`. Always false here: `installMacros` is a named absence.

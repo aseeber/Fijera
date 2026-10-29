@@ -253,3 +253,55 @@ it readable and keeps it spelling the claim, so the repair looked exactly like t
 the tool learned this tree's correction idiom — a `~~strike~~` carrying a ticket number. That
 gate exists because the fix was applied and the tool re-run, which is now a rule in
 `docs/agents/testing-instruments.md`.
+
+## 10. #620: the site that was never this mechanism outlived the correction by 286 tickets
+
+[#620](https://github.com/aseeber/PyFiji/issues/620) built `ij.gui.YesNoCancelDialog`,
+`File ▸ Open Next` ran, and `a modal message box` retired from
+`command_survey.MECHANISM_NAMES` with its last label. What it found on the way out is a
+defect in the *other* half of §8's re-check — the half that sentence treated as the safe
+one.
+
+§8's 2026-10-02 note re-derived two things before declining the split, and both readings
+were correct about what they asserted:
+
+> *"the `SITES` set already lists `("ij.gui.YesNoCancelDialog", "<init>")`, so a rename
+> moves no site; and `mechanism_reach.DERIVES` pins three labels through
+> `IJ.showMessageWithCancel`, which is **built** and is not `YesNoCancelDialog`."*
+
+The second clause is the finding read one step further than #509 read it. `SITES` listed
+**three** nodes for this mechanism:
+
+    ("ij.IJ", "showMessageWithCancel"),       # IJ.java:876
+    ("ij.gui.MessageDialog", "<init>"),       # MessageDialog.java:13
+    ("ij.gui.YesNoCancelDialog", "<init>"),   # YesNoCancelDialog.java:13,17
+
+The third is what the one surviving label reached and what #620 built. The second is
+genuinely absent and genuinely this mechanism, reached only through `IJ.showMessage`'s
+`ij!=null` arm, which a headless PyFiji does not take. **The first was never this mechanism
+at all.** `IJ.java:876-881` is `new GenericDialog(title)`, `addMessage`, `showDialog`,
+`!wasCanceled()` — four statements over a class this port has built since #42 — and this
+page's own §2 is where that was established, 286 tickets before the name retired.
+
+So a built method of a different class sat in the mechanism's reach the whole time, and
+every `sealed`/`partial`/`name` reading of the entry in `docs/wayfinder/mechanism-reach.tsv`
+counted the rows that could get to a `GenericDialog`. The sharpest confirmation is one
+column over: all **three** of `mechanism_reach.DERIVES`' citations for this mechanism —
+`Reset... `, `Remove Shortcut...` and `Stack to Images` — derived through that one node.
+Three witnesses this tree re-grades on every run were each *correct about the hop* and each
+wrong about what the hop led to, and nothing went red, because a witness only has to find
+**a** path to **a** declared site.
+
+**The kind of defect this is.** Three landings immediately before it each found a different
+way to inflate a site set: #613 seeded both overloads where the row reached one, #614 seeded
+first callers standing in for a subject ij1's graph has no node for, #615 seeded a base class
+the one label never touches. All three were defensible readings of ij1's call graph that
+turned out to measure the wrong thing. This one is new in kind — **the site was contradicted
+in writing, in this tree, by a docstring that had been correct for 286 tickets**. It was not
+unreachable, it was unread.
+
+`--check` cannot see any of the four, because a site set is authored rather than derived. It
+grades the *keys* of `SITES` against `MECHANISM_NAMES` and never asks the question the four
+share: *does this method still build the class the entry is named after?* That question is
+written down here rather than implemented, because answering it needs a reading of ij1's
+source per site and this tree has no instrument that does one.
