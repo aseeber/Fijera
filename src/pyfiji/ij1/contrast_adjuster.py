@@ -116,8 +116,12 @@ buttons that writes pixels and it is built for exactly that case:
   `applyRGB`/`applyRGBStack` (`:737-805`) and `plotHistogram`'s three-channel arm. ADR 0007
   gives a `Plane` no mutable snapshot field at all — `image_processor.snapshot` hands the
   pixels **back** to its caller — so this is a storage question and not an arithmetic one.
-* **A stack** (`:687-715`) wants `ij.gui.YesNoCancelDialog`, which is a third modal shape
-  beside `GenericDialog` and `IJ.showMessageWithCancel` and which nothing in this tree has.
+* **A stack** (`:687-715`) puts up a `ij.gui.YesNoCancelDialog`, ~~*which nothing in this
+  tree has*~~ — **built by [#620](https://github.com/aseeber/PyFiji/issues/620)**, so the
+  entry is **re-filed one statement on**: what the Yes answer reaches is `:694-712`'s
+  per-slice `applyTable` loop over `ImageProcessor.applyTable` with a `snapshot` restore
+  around it, and that loop needs the same `snapshotPixels` storage the entry above this one
+  is about. The box is no longer the wall; the wall is the thing the box was in front of.
 * **`propagate` on a composite** (`:962-979`) walks `CompositeImage.getChannelLut(c)` per
   channel over every open image; the non-composite arm (`:980-990`) is built.
 
@@ -789,10 +793,12 @@ NOT_TRANSCRIBED = {
             "ADR 0007 gives a Plane no mutable snapshot field at all: "
             "image_processor.snapshot hands the pixels back to its caller, so there is "
             "nowhere for a second flag to live"),
-    "stack": ("ij.gui.YesNoCancelDialog, which ContrastAdjuster.java:689-690 puts up to ask "
-              "whether Apply covers the whole stack — a third modal shape beside "
-              "ij.gui.GenericDialog and IJ.showMessageWithCancel, with three outcomes where "
-              "both of those have two"),
+    "stack": ("ContrastAdjuster.java:694-712's per-slice applyTable loop, which the Yes "
+              "answer to the :689-690 box reaches: it walks every slice through "
+              "ImageProcessor.applyTable with a snapshot restore around it, and that is the "
+              "same snapshotPixels storage the rgb entry above declines. The box itself is "
+              "ij.gui.YesNoCancelDialog and is built as of #620, so this entry names the "
+              "statement after it and not the widget"),
     "propagate": ("ij.CompositeImage's per-channel LUTs for ContrastAdjuster.propagate, "
                   "which :972's getChannelLut(c) reads once per channel of every other open "
                   "image (:962-979); ij1/composite_image.py has get_channel_lut and no "

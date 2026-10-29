@@ -439,20 +439,31 @@ def test_setup_returns_the_two_flags_and_refuses_exactly_one_of_thirty_combinati
     assert np.array_equal(unchanged.run(plane).pixels, plane.pixels)
 
 
-def test_a_stack_click_refuses_through_setup_dialog_and_a_single_image_does_not():
-    """The one refusal a click on these rows can reach, and it is not this class's.
+def test_a_stack_click_asks_process_stack_and_a_single_image_does_not():
+    """The one *dialog* a click on these rows can reach, and it is not this class's.
 
     `setup` ends in `IJ.setupDialog(imp, DOES_ALL+SUPPORTS_MASKING)`, whose stack arm is a
-    modal `YesNoCancelDialog` that `ij.setup_dialog` refuses by name — the same refusal
-    `Gaussian Blur...` and every other `DOES_ALL` filter reaches, and a mechanism already on
-    the queue rather than one this ticket added. The reference could not measure it (a
-    dialog is a window) and it is reachable here, so this is where it is pinned.
+    modal `YesNoCancelDialog` — the same box `Gaussian Blur...` and every other `DOES_ALL`
+    filter reaches. **Built as of [#620](https://github.com/aseeber/PyFiji/issues/620)**,
+    so the three answers are driven here rather than a refusal: Cancel is
+    `PlugInFilter.DONE`, Yes adds `DOES_STACKS`, No leaves the flag word alone.
+
+    The reference could not measure it (a dialog is a window) and it is reachable here, so
+    this is where it is pinned.
     """
-    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1 import plugin_filter, yes_no_cancel_dialog
 
     stack = shs._image("plain8", 17)
-    with pytest.raises(NotTranscribed, match="YesNoCancelDialog"):
-        shadows.Shadows().setup("north", stack)
+
+    def press(button):
+        yes_no_cancel_dialog.show_listener = lambda d: d.action_performed(button)
+
+    press("cancel")
+    assert shadows.Shadows().setup("north", stack) == plugin_filter.DONE
+    press("yes")
+    assert shadows.Shadows().setup("north", stack) == 95 | plugin_filter.DOES_STACKS
+    press("no")
+    assert shadows.Shadows().setup("north", stack) == 95
     assert shadows.Shadows().setup("north", shs._image("plain8", 1)) == 95
     assert shadows.Shadows().setup("north", None) == 95
 

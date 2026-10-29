@@ -1234,7 +1234,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # on both specimens. So a row whose `files=` is the strongest oracle in this tree
     # enters the population named for keys nobody can check, because the population is
     # keyed on `PRODUCED` and `files` has never been in it.
-    assert len(unanswerable) == 118, "built rows with an unanswerable key in their cell"
+    # **118 -> 119 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, the same rule
+    # a third consecutive time and with the sharpest contrast yet: `Open Next` joins the
+    # *built* rows and its whole cell is `dlg=`, which this list counts as unanswerable --
+    # on the landing that asserted that exact term, class and title, on both specimens, in
+    # `tests/test_file_rows.py`. The two entries above each had one unanswerable key beside
+    # answerable ones; this row's cell has **nothing else in it**, so a row can enter a
+    # population named for keys nobody can check while being, key for key, completely
+    # checked. The population is keyed on `PRODUCED` and `dlg` has never been in it.
+    assert len(unanswerable) == 119, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
@@ -1509,7 +1517,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # why `tests/test_image_math.py` grades the row by re-escaping
                              # `IJ.logs`' last line instead.
                              "NaN Background",
-                             "Open", "Options...", "Outline",
+                             "Open",
+                             # **#620's one, and it is the only `("dlg",)` cell on this
+                             # list** — `Open Next`'s whole effect cell is
+                             # `dlg=YesNoCancelDialog[(Fiji Is Just) ImageJ]` with every
+                             # other term `-`. Blind as well as unanswerable, like the two
+                             # `Analyzer` rows above, and sharper than either: there the
+                             # unanswerable keys carried evidence for something else, and
+                             # here the key is the *whole* measurement and is asserted
+                             # class and title in `tests/test_file_rows.py`. So this is the
+                             # strongest instance of the docstring's claim that an
+                             # unanswerable cell is not an unevidenced row — the cell has
+                             # one key, this instrument cannot answer it, and it is checked.
+                             "Open Next",
+                             "Options...", "Outline",
                              # **#330's one, and it is the third `("wins",)` cell here** --
                              # see the docstring's eighteenth reading. `Line Width... ` above
                              # is the other `ij.plugin.frame.PlugInFrame` row, so both rows of

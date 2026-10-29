@@ -187,8 +187,11 @@ than three (`histogram-rows.md` §11). A cost taken off a class's
 **line count** was wrong in the same way `#571` found a cost taken off a refusal's
 **statement number** was: neither says which of the class's doors the row opens.
 
-The one thing in that paragraph that held exactly: the row still refuses on any stack of
-more than one slice (`ij.gui.YesNoCancelDialog`) **when it is clicked by hand**. A driven
+The one thing in that paragraph that held exactly: the row still stops on any stack of
+more than one slice (`ij.gui.YesNoCancelDialog`) **when it is clicked by hand** — a
+*refusal* until [#620](https://github.com/aseeber/PyFiji/issues/620) built the box and a
+**question with three answers** since, one of which (`DONE`) stops the row at the same
+statement. A driven
 click carries a macro options string and takes `setupDialog:164` instead, which is the arm
 `command-effects.tsv:356` recorded and the arm `classify_row` grades.
 

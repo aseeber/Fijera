@@ -5,7 +5,16 @@
 
 | row | class | measured arm | answer |
 | --- | --- | --- | --- |
-| `Open Next` | `ij.plugin.NextImageOpener` | `open:92`, `YesNoCancelDialog` | `NeedsMechanism`, *a modal message box* |
+| `Open Next` | `ij.plugin.NextImageOpener` | `open:92`, `YesNoCancelDialog` | ~~`NeedsMechanism`, *a modal message box*~~ → **runs**, [#620](https://github.com/aseeber/PyFiji/issues/620) |
+
+> **[#620](https://github.com/aseeber/PyFiji/issues/620) BUILT THE BOX AND THE ROW RUNS ON
+> BOTH SPECIMENS.** Everything below stands as #334 measured it — the cell, the arm, the
+> message, the reading of *which* image the question is about — and the one thing that
+> changed is the answer column. `a modal message box` retired from
+> `command_survey.MECHANISM_NAMES` with this label, which was the last it held; §6 below is
+> the part that aged, and the paragraph at the end of §5 is the part that did not.
+> `docs/wayfinder/the-message-box.md` §10 has what building it found about the mechanism's
+> own site set.
 
 `src/pyfiji/ij1/next_image_opener.py` is the module; `tests/test_file_rows.py` is the
 evidence. No Fiji was launched, no `jjs` was run and no purpose-built reference was taken — an
@@ -114,6 +123,16 @@ and the site list said so before any row arrived to prove it.
 > `the-message-box.md` §8 declined a split in #194 on the arithmetic that the entry holds one
 > row, and three labels landing made that true again rather than making a rename worth doing.
 > `next_image_opener.NOT_TRANSCRIBED_SENTENCE` carries the corrected distinction.
+
+> **PAID BY [#620](https://github.com/aseeber/PyFiji/issues/620), 2026-10-29.** The
+> corrected sentence above was true in every clause right up to the commit that deleted it,
+> and the whole bill was the 142-line class and **nothing of `open`'s tail**:
+> `FileSaver.save` has run since #517 and `ImagePlus.setImage` since `File ▸ Revert`, so
+> once the box existed all three of ij1's answers ran on the first drive. What the entry
+> could not say — because `command_survey.mechanism_named` grades a refusal's *lead* and
+> nothing after it — is that the two statements *below* the box were already here. The
+> sentence and the raiser are deleted rather than struck: a raiser nothing calls is a door
+> `tools/silent_arms.py` still counts, which is `stack_inserter`'s precedent at #509.
 
 **The class's other refusal is built.** `:42` is `IJ.error("Next Image", ...)` with a title,
 which is a stored message, a log line and a `Macro.abort`, and `ij1/ij.py` has all three — so

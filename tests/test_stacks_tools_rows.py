@@ -201,21 +201,25 @@ def test_the_notice_and_the_error_are_still_two_different_channels(capsys):
     assert not macro.aborted(), "a notice does not cancel the caller's macro"
 
 
-def test_the_vocabulary_entry_survives_this_row_leaving_and_names_one_other():
-    """**No mechanism name was retired and none was added**, which is the whole bookkeeping
-    cost of this landing on this file.
+def test_the_vocabulary_entry_this_row_left_behind_has_itself_been_retired():
+    """**No mechanism name was retired and none was added** was the whole bookkeeping cost
+    of #509's landing on this file -- and the sentence had a shelf life, which is the point
+    worth keeping.
+
+    #509 built `IJ.showMessage`, `Insert...` ran, and the entry stayed alive on one label:
+    `File > Open Next`. [#620](https://github.com/aseeber/PyFiji/issues/620) built
+    `ij.gui.YesNoCancelDialog`, that label ran too, and the name went with it. So this
+    assertion inverts rather than moves: what it grades now is that an entry emptied by a
+    *later* ticket cannot leave a stale survivor behind in this one's vocabulary.
 
     The name is assembled from halves at run time rather than spelled, so this file cannot be
     its own first hit for a sweep over the vocabulary — `tools/redaction_sweep.py`'s rule.
     """
     name = "a modal " + "message box"
-    assert name in dict(cs.MECHANISM_NAMES), "still a live entry"
+    assert name not in dict(cs.MECHANISM_NAMES), "retired with its last label at #620"
     live = cs.live_refusals()
-    behind = {label for label, sentence in live.items()
-              if cs.mechanism_named(sentence) == name}
-    assert INSERT not in behind
-    assert behind == {"Open Next"}, (
-        "one row, and it is ij.gui.YesNoCancelDialog's -- the class with no ij==null arm")
+    assert INSERT not in live
+    assert "Open Next" not in live
 
 
 def test_neither_module_declares_the_other_kind_of_row():

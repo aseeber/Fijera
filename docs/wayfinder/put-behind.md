@@ -135,6 +135,20 @@ a raise is unfalsifiable by construction.
 
 ## 5. (b) `Open Next` — why `YesNoCancelDialog` was not built in the same iteration
 
+> **(b) LANDED AS [#620](https://github.com/aseeber/PyFiji/issues/620), 2026-10-29, and the
+> table below was the ticket body.** Every row of it was re-read and either wired or
+> re-filed; the write-up is on that issue and the mechanism's own finding is in
+> `docs/wayfinder/the-message-box.md` §10. Three readings from here survived the landing
+> unchanged and one did not. **The `startsWith("Save")` warning was exactly right** and
+> `tests/test_file_rows.py` now asserts the word *Yes* appears on none of this row's three
+> buttons. **`IJ.setupDialog` was the biggest of them** and wiring it moved **no committed
+> cell**, because `:1262`'s macro-options test is above `:1271`'s box and all 424 reference
+> rows were driven through `IJ.run(label, options)` — nine rows of `command-effects.tsv`
+> carry a `dlg=` term and not one is a *Process Stack?*. What was wrong is the row for
+> `ij1/analyzer.py` and `ij1/text_window.py`: those two really are unreachable, and so the
+> landing re-filed them rather than paying them, which the column *what it names absent*
+> had no way to distinguish from the eight that were paid.
+
 The ticket prices it as *"build it **once, as a class**"* and lists five modules that name it:
 `analyzer.py`, `contrast_adjuster.py`, `filters.py`, `frame_commands.py` and `functions.py`.
 Measured over the tree, **two of those five are wrong and about a dozen others are missing**.

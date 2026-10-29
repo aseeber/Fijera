@@ -2352,7 +2352,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # `Batch` + `Measure.run`'s shape otherwise: the refusing class's own method,
             # named so the sentence can say where the row stops, on a class this port
             # transcribes down to the refusing line.
-            "Next" + "ImageOpener.open",
+            #
+            # **~~`Next` + `ImageOpener.open`~~ LEAVES AT
+            # [#620](https://github.com/aseeber/PyFiji/issues/620)**, by #596's plainest
+            # route and for the eighth time: the row runs, `NOT_TRANSCRIBED_SENTENCE` and
+            # `_refuse` are deleted, and a name with no sentence behind it is not residue.
+            #
+            # **The paragraph above loses its live instance and keeps its rule**, which is
+            # worth saying because the rule was built out of a *pair*. `Printer.` + `print`
+            # is absent because `ij1/printer.py` had to spend the name on a module-level
+            # `def` that would have shadowed a builtin; this one was present because a
+            # **method** could keep it. The contrast still holds and can no longer be read
+            # off this set, because the half that was present left for a reason that has
+            # nothing to do with the collision — the row started running. A rule drawn from
+            # one present member and one absent one is a rule that stops being observable
+            # the moment the present one is paid, and this set has no way to say which of
+            # its departures took an argument with them.
             # **#338's one, and it is the first member here named for a method whose ONLY
             # statement in this port is the refusal.** `Command` + `Lister.showList` reaches
             # the sentence because that is where the row stops -- `:83`'s

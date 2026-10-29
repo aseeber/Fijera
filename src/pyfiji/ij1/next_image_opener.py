@@ -55,27 +55,31 @@ Every statement down to `:92`. `IJ.getImage`, `ImagePlus.getOriginalFileInfo`, t
 is it — this row is its first caller, and its sibling `sortNumerically` had been transcribed
 there since `File > Import > Image Sequence...`.
 
-What is not built is the box. `ij.gui.YesNoCancelDialog` is a raw modal `java.awt.Dialog`
-(`YesNoCancelDialog.java:8`): three buttons, and the answer decides whether a file is written,
-replaced or left alone. So this row joins the `a modal message box` queue — the mechanism's
-third declared site (`tools/mechanism_reach.py:484`) and the first row to reach it through
-that site rather than through `MessageDialog`.
+**Everything after `:92` as well, since
+[#620](https://github.com/aseeber/PyFiji/issues/620).** What was not built was the box, and
+only the box: `ij.gui.YesNoCancelDialog` is a raw modal `java.awt.Dialog`
+(`YesNoCancelDialog.java:8`) with three buttons, and the answer decides whether a file is
+written, replaced or left alone. This row was the `a modal message box` queue's **last**
+label — the mechanism's third declared site (`tools/mechanism_reach.py:1327`) and the only
+row that ever reached it through that site rather than through `MessageDialog` — so the
+name left `command_survey.MECHANISM_NAMES` on the commit that built the class.
 
-**And since [#509](https://github.com/aseeber/PyFiji/issues/509) it is the *only* row left in
-that queue, which is the sharpest statement this module can make about what it is waiting
-for.** That ticket built `IJ.showMessage` and the entry's other three labels ran, because
-`IJ.java:816-817` is `else System.out.println(msg)` under a javadoc promising it (`:803`) and
-a headless PyFiji is the `ij==null` case. `YesNoCancelDialog` has no such arm: its constructor
-is unconditional at `NextImageOpener.java:92`, it takes `imp0.getWindow()` rather than the
-application as its parent, and there is no answer to print — the three buttons are the
-return value. The clause above that read *"unlike `IJ.showMessage`, it has no default to
-accept"* named the right difference for the wrong reason; the difference that decides it is
-not the number of buttons, it is that one method has a headless arm written into ij1 and the
-other has none. **The queue did not split.** `docs/wayfinder/the-message-box.md` §8 declined a
-split on the arithmetic that the queue holds one row under that name, and three labels landing
-is what made that true again rather than an argument for renaming what is left.
+**[#509](https://github.com/aseeber/PyFiji/issues/509) is why it was alone, and it also
+named exactly what would be owed.** That ticket built `IJ.showMessage` and the entry's
+other three labels ran, because `IJ.java:816-817` is `else System.out.println(msg)` under a
+javadoc promising it (`:803`) and a headless PyFiji is the `ij==null` case.
+`YesNoCancelDialog` has no such arm: its constructor is unconditional at
+`NextImageOpener.java:92`, it takes `imp0.getWindow()` rather than the application as its
+parent, and there is no answer to print — the three buttons *are* the return value. The
+clause before that one read *"unlike `IJ.showMessage`, it has no default to accept"* and
+named the right difference for the wrong reason; the difference that decides it is that one
+method has a headless arm written into ij1 and the other has none. Both readings stood up:
+the class was built with a `show_listener` seam and no fallback, and a port with no host
+installed raises a `RuntimeError` saying which of the two ways to install one has not run.
+**The queue did not split**, and `docs/wayfinder/the-message-box.md` §8's arithmetic for
+declining the split — one row under the name — is the same arithmetic that retired it.
 
-**The refusal is at `:92` and not at `:42`**, and both arms are here: `:42` is `IJ.error`
+**The refusal was at `:92` and not at `:42`**, and both arms are here: `:42` is `IJ.error`
 with a title, which is a stored message, a log line and a `Macro.abort`, and this port has
 all three.
 
@@ -109,9 +113,9 @@ from __future__ import annotations
 import os
 import pathlib
 
-from pyfiji.ij1 import folder_opener, opener
+from pyfiji.ij1 import (file_saver, folder_opener, hyper_stack_converter, opener,
+                        yes_no_cancel_dialog)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `:42` — `IJ.error("Next Image", ...)`, and the title is what makes it abort the caller's
@@ -127,39 +131,20 @@ DIALOG_TITLE = "ImageJ"
 #: `:88` — the length above which `:89` breaks the message over two lines. ij1's own number.
 LONG_TITLE = 22
 
-#: The mechanism this row waits on. One sentence, so that
-#: `tests/test_command_registry.py`'s disjointness assertion has exactly one
-#: `MECHANISM_NAMES` entry to match; which of `open`'s statements it stopped on is the class
-#: door's to say and the module docstring's to argue.
+#: ~~`NOT_TRANSCRIBED_SENTENCE`~~ and ~~`_refuse`~~ lived here from
+#: [#334](https://github.com/aseeber/PyFiji/issues/334) to
+#: [#620](https://github.com/aseeber/PyFiji/issues/620), which built
+#: `ij.gui.YesNoCancelDialog` and took the label off `a modal message box` — the last one
+#: that entry held, so the name left `command_survey.MECHANISM_NAMES` on the same commit.
+#: Deleted rather than struck through, which is `stack_inserter`'s precedent at #509: a
+#: raiser nothing calls is a door `tools/silent_arms.py` still counts.
 #:
-#: **Reworded by [#509](https://github.com/aseeber/PyFiji/issues/509)** so that it names a
-#: class rather than a method: `IJ.showMessage` is built and the sentence must not read as a
-#: claim about it. The distinguishing clause is now ij1's own fork and not a count of buttons.
-NOT_TRANSCRIBED_SENTENCE = (
-    "modal message box for the three-button save prompt NextImageOpener.open:92 raises over "
-    "an image whose changes flag is set -- ij.gui.YesNoCancelDialog is a raw java.awt.Dialog "
-    "with nothing here to draw it, and its constructor has no ij==null arm of the kind "
-    "IJ.java:816 gives a one-button notice: its three answers write the file, discard it, "
-    "or stop the row")
-
-
-def _refuse(title):
-    """The one raiser, taking the message ij1 would have shown.
-
-    `avi_reader._refuse`'s contract: `MENU_GAPS` hands `NOT_TRANSCRIBED_SENTENCE` to
-    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, so a second spelling inside
-    the method body is how the two drift. What differs between a run and a run is the image's
-    title, and that is data.
-
-    (The citation read `stack_inserter._refuse` until
-    [#509](https://github.com/aseeber/PyFiji/issues/509), which built that module's mechanism
-    and deleted its raiser. `avi_reader` is the same shape and is the one `stack_inserter` had
-    cited in turn.)
-    """
-    raise NotTranscribed(
-        f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet — "
-        f"NextImageOpener.java:92 is new YesNoCancelDialog(imp0.getWindow(), "
-        f'"{DIALOG_TITLE}", msg), with msg = {save_changes_message(title)}')
+#: The sentence had been reworded once, by #509, to name a *class* rather than a method,
+#: and that wording survived the landing intact: every clause of it was true at `:92` and
+#: the class really was absent. What it could not say — because `report_mechanism_queue`
+#: grades a refusal's lead and nothing after it — is that the two statements *below* the
+#: box were already built, so the whole bill for this row was the 142-line dialog and
+#: nothing of `open`'s tail.
 
 
 def save_changes_message(title):
@@ -320,9 +305,42 @@ class NextImageOpener:
         transcription of a dead local is a statement about ij1 that no test can tell from its
         absence — `stack_inserter.run`'s rule for `:48-49`.
 
-        Everything from `:93` on is **not transcribed**: the three answers, `FileSaver.save`,
-        the composite test at `:102` and `ImagePlus.setImage(ImagePlus)` at `:108`. They are
-        behind the refusal, and two of the three are themselves unbuilt here.
+        ~~*"Everything from `:93` on is **not transcribed**: the three answers,
+        `FileSaver.save`, the composite test at `:102` and `ImagePlus.setImage(ImagePlus)`
+        at `:108` ... two of the three are themselves unbuilt here."*~~ — **struck by
+        [#620](https://github.com/aseeber/PyFiji/issues/620), and the last clause was the
+        one that had gone stale.** `FileSaver.save` has run whole since
+        [#517](https://github.com/aseeber/PyFiji/issues/517) built `IJ.saveAs`'s
+        dispatcher, and `ImagePlus.set_image` has been a 40-statement transcription since
+        `File ▸ Revert` needed it. So the only thing missing from `open`'s tail was the box
+        itself, and all three of ij1's answers run here:
+
+        * **Cancel** (`:93-94`) returns `"Canceled"` with `changes` still set and neither
+          image touched. This is the arm the reference measured
+          (`docs/wayfinder/macro-fork.tsv:10`, `reference_arm = yes-no-cancel=cancelled`),
+          because `command_effects.js:807`'s `CANCEL_ORDER` tries `"cancel"` first.
+        * **Yes/Save** (`:95-99`) writes the *old* image through `FileSaver.save()` and
+          then falls through to the replacement. **`fs.save()` returning false is a second
+          `"Canceled"`** (`:97-98`) and it is a different cancel: the save chooser's, two
+          classes away, reached only when the title no longer matches the `FileInfo`.
+        * **No/Don't Save** (`:100`) clears `changes` and falls through. Nothing else — the
+          edited pixels are simply dropped, which is why this is the arm the dismisser must
+          not have taken for the cell to read `-` on every term.
+
+        **`:102`'s guard is asymmetric and that is ij1's own comment.** `!(imp0 instanceof
+        CompositeImage) && (imp2.isComposite() || imp2.isHyperStack())` — the *source* is
+        tested by class and the *destination* by predicate, because `:103` says
+        `setImage` does not work in that one direction. ADR 0007 has no `CompositeImage`
+        subclass, so the class test is `imp0.composite` here and
+        `hyper_stack_converter.is_composite` is the predicate's four conjuncts; see that
+        function for why the pair is not one field.
+
+        **The `:104-106` arm leaves `imp0` pointing at a different image**, which is the
+        only write to that field outside `run`. Nothing reads it afterwards — `open`
+        returns on the next statement and `run`'s retry at `:51` calls `open` again, which
+        re-reads the field — so the assignment is ij1 keeping an invariant no caller
+        checks. Transcribed because it is one statement and because dropping it would make
+        a second call on the retry path read the closed image.
         """
         n_images = len(WindowManager.images)                 # :76
         imp2 = IJ.open_image(next_path)                      # :77
@@ -331,9 +349,25 @@ class NextImageOpener:
                 return "ok"                                  # :80
             return None                                      # :82
         if self.imp0.changes:                                # :85
-            _refuse(self.imp0.title)                         # :86-92
-        # `:100-109`. See the docstring.
-        raise AssertionError("unreachable: :92 refuses")
+            d = yes_no_cancel_dialog.YesNoCancelDialog(      # :92
+                self.imp0.get_window(), DIALOG_TITLE,
+                save_changes_message(self.imp0.title))
+            if d.cancel_pressed:                             # :93
+                return "Canceled"                            # :94
+            if d.yes_pressed:                                # :95
+                fs = file_saver.FileSaver(self.imp0)         # :96
+                if not fs.save():                            # :97
+                    return "Canceled"                        # :98
+            self.imp0.changes = False                        # :100
+        if (not self.imp0.composite                          # :102
+                and (hyper_stack_converter.is_composite(imp2)
+                     or imp2.is_hyperstack())):
+            imp2.show()                                      # :104
+            self.imp0.close()                                # :105
+            self.imp0 = imp2                                 # :106
+        else:
+            self.imp0.set_image(imp2)                        # :108
+        return "ok"                                          # :109
 
     def get_next(self, path, image_name, forward):
         """getNext(String, String, boolean), NextImageOpener.java:113-167 — a ring walk.
@@ -409,9 +443,18 @@ class NextImageOpener:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one label this class answers. `MENU_GAPS` and not `MENU_ROWS`, by `gel_analyzer.py`'s
-#: rule that the declaration follows *the arm the reference measured*: that arm is a modal
-#: dialog, so the row is a gap however much of the two methods in front of it is built.
-MENU_GAPS = {
-    "Open Next": NOT_TRANSCRIBED_SENTENCE,                   # menus.py:3189, shift-O
+#: The one label this class answers. `MENU_ROWS` and not `MENU_GAPS` as of
+#: [#620](https://github.com/aseeber/PyFiji/issues/620), under the same rule that put it in
+#: the other table and under `stack_inserter.MENU_ROWS`' precedent for making the move: the
+#: declaration follows *the arm the reference measured*, that arm is
+#: `yes-no-cancel=cancelled`, and it is now a statement this port executes rather than one
+#: it raises on.
+#:
+#: There is no `BUILT_LABELS` here because the module declares one label, which is
+#: `executer.ROW_DECLARATIONS`' rule: the tuple is required of a module registering more
+#: than one.
+MENU_ROWS = {
+    "Open Next": "",                                         # menus.py:3189, shift-O
 }
+
+MENU_COMMAND = NextImageOpener

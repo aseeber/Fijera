@@ -64,7 +64,7 @@ fourth caller and the first where the expression cannot be read as doing nothing
 | #194 | declined to split the vocabulary entry: *"the queue is a queue of rows and `MECHANISM_GAPS` holds one row"* | correct arithmetic, and it came back true |
 | #290 | `Select Next Lane` → the box; `Plot Lanes`, `Re-plot Lanes`, `Label Peaks` → `ij.gui.ProfilePlot` | the split was right and its arithmetic was not — §5 |
 | #336 | `Insert...` → the box, *"the split is one line of ij1"* | it was one line, and not the line named |
-| #334 | `Open Next` → the box, through `ij.gui.YesNoCancelDialog` | correct, and it is the one row left |
+| #334 | `Open Next` → the box, through `ij.gui.YesNoCancelDialog` | correct, and it is the one row left — until [#620](https://github.com/aseeber/PyFiji/issues/620) built the class and the entry retired |
 
 Three separate tickets each read `ij.py`'s ruling about `ij.gui.MessageDialog` as a ruling
 about `IJ.showMessage`, and `lut_editor.py` did it by quoting `contrast_enhancer.py`, which
@@ -184,6 +184,17 @@ whose `MENU_GAPS` is empty and whose `run` still raises five times, every raise 
 ---
 
 ## 6. `Open Next` stays, and the queue does not split
+
+> **`Open Next` LEFT AT [#620](https://github.com/aseeber/PyFiji/issues/620), 2026-10-29,
+> and the entry retired with it.** Everything below held for the 111 tickets it covered.
+> Two of its three bullets are now readings with an outcome. The first — *no site moves* —
+> was true and is the one that aged badly: the **three** nodes it counted included
+> `("ij.IJ", "showMessageWithCancel")`, which #167 had already ruled is a `GenericDialog`
+> two sections up this very page, so the entry's reach was inflated for 286 tickets by a
+> site contradicted in writing in the same document. The second bullet is the sharpest
+> confirmation available: all three `DERIVES` citations really did pin through that node,
+> which is why `Reset... ` is now re-pointed off `--witness` and the other two are deleted.
+> `the-message-box.md` §10 has the whole reading.
 
 `ij.gui.YesNoCancelDialog`'s constructor is unconditional at `NextImageOpener.java:92`, takes
 `imp0.getWindow()` rather than the application as its parent, and has **no `ij==null` arm**.

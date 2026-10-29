@@ -31,6 +31,15 @@ has no `YesNoCancelDialog` form to draw. So the leading disjunct is true at ever
 and the `YesNoCancelDialog` at `:438` is **unreachable rather than unbuilt** —
 `ij1/analyzer.reset_counter`'s arrangement, one class over, on the same dialog.
 
+> **THE REASON WENT STALE AND THE RULING DID NOT**
+> ([#620](https://github.com/aseeber/PyFiji/issues/620), 2026-10-29). The form is built.
+> #493's ruling stands unchanged, because what `ij!=null` asks at `:426` is whether there
+> is an `ij.ImageJ` instance and this port has none whatever it can draw — `ij.get_directory`'s
+> case, where the constant is the ruling and the sentence under it is the reason. What is
+> still absent at `:438-445` is the **cancel**: ij1's `close()` returns `false` and every
+> caller up the stack tests it, where `ui/image_window`'s Qt `closeEvent` has no return
+> value and nothing here reads one. `image_window.raise_save_prompt` is re-filed onto that.
+
 That is not a convenience. It is the difference between asking a user and discarding their
 work, so the arm is written as a refusal (`image_window.raise_save_prompt`) rather than as a
 silence, and the constant that decides it has a name (`image_window.HAS_APPLICATION`) so the

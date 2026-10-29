@@ -1450,7 +1450,14 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # count has seen took a name that gated two rows or seven or eighteen, so this is also
     # the only one where the pane's caution -- *one label here is one label that runs the
     # day that mechanism lands* -- came out exact rather than as an upper bound.
-    assert len(names) == 15
+    # 14 after #620 retired `a modal message box`, a **ninth** such landing and the
+    # second whose entry had named exactly one label for its whole working life -- #509
+    # to #620, after that ticket built `IJ.showMessage` and took the other three. So the
+    # pane's caution has now come out exact twice running, and both times for the same
+    # structural reason rather than by luck: an entry holding one label has nothing else
+    # in its bill, so the only case where this count can be read as a measure of size is
+    # the case where it is measuring one thing.
+    assert len(names) == 14
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

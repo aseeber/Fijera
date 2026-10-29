@@ -287,7 +287,20 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # eighteen: a toolbar is a `Component` inside the main window and the nineteen want a
     # top-level frame, so the departing entry is the nearest thing to a window yet that is
     # not one. The ledger's shape is unchanged and the count is what it is for.
-    assert len(names) == 15
+    #
+    # **14 since [#620](https://github.com/aseeber/PyFiji/issues/620)** retired
+    # `a modal message box` -- a **nineteenth**, and the first departure that is a window
+    # class this port now draws. Every miss above was argued by distance: an encoder has no
+    # window, a `Component` is not a frame, a manager pointing somewhere else is not a
+    # frame to show. This one **is** a top-level `java.awt.Dialog`, built, laid out and
+    # shown -- and the nineteen are untouched a nineteenth time, which is the sharpest the
+    # ledger's point has ever been: what those rows want is not *a window* but a
+    # `ij.plugin.frame.PlugInFrame` subclass with a `Window`-menu registration and a
+    # location preference, and a modal dialog has none of the three. Reached from this
+    # file's own subject too -- `RoiManager.delete:562` raises one -- so the entry retired
+    # without freeing the row that names it, which is `docs/wayfinder/printer-rows.md`'s
+    # shape and the second instance of it.
+    assert len(names) == 14
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):
@@ -722,14 +735,21 @@ def test_a_second_add_of_the_same_selection_is_refused_as_a_duplicate(staged):
 
 
 @pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
-def test_delete_with_a_selection_removes_it_and_delete_with_none_refuses_by_name(staged):
-    """delete(boolean), RoiManager.java:551-591 — two arms, and PyFiji reaches both.
+def test_delete_with_a_selection_removes_it_and_delete_with_none_asks_first(staged):
+    """delete(boolean), RoiManager.java:551-591 — three arms, and PyFiji reaches all three
+    as of [#620](https://github.com/aseeber/PyFiji/issues/620).
 
     With rows selected the method goes straight to the loop; with none it puts up a
-    `ij.gui.YesNoCancelDialog`, which `ij1/analyzer.py:152` and `ij1/filters.py:198` already
-    name as absent. `!IJ.isMacro() && !macro` at `:561` is what skips the dialog, so
-    `runCommand("delete")` empties the list without asking and the **button** does not.
+    `ij.gui.YesNoCancelDialog`, ~~*which `ij1/analyzer.py:152` and `ij1/filters.py:198`
+    already name as absent*~~ — built, so the three answers are driven here.
+    `!IJ.isMacro() && !macro` at `:561` is what skips the dialog, so `runCommand("delete")`
+    empties the list without asking and the **button** does not.
+
+    **Cancel and No both return false and only Cancel sets `canceled`** (`:563-566`), which
+    is the one observable that tells them apart and the whole reason that field exists.
     """
+    from pyfiji.ij1 import yes_no_cancel_dialog
+
     executer.run(MANAGER_ROW)
     manager = roi_manager.get_instance()
     for i in range(3):
@@ -741,11 +761,33 @@ def test_delete_with_a_selection_removes_it_and_delete_with_none_refuses_by_name
     assert [r.bounds_rect() for r in manager.get_rois_as_array()] == [(0, 0, 2, 2),
                                                                      (2, 2, 2, 2)]
 
-    manager.deselect()
-    with pytest.raises(NotTranscribed, match="YesNoCancelDialog"):
-        manager.action_performed("Delete")
-    assert manager.get_count() == 2, "nothing was deleted"
+    seen = []
 
+    def press(button):
+        def listener(d):
+            seen.append(d)
+            d.action_performed(button)
+        yes_no_cancel_dialog.show_listener = listener
+
+    manager.deselect()
+    press("cancel")
+    manager.action_performed("Delete")
+    assert seen[0].title == roi_manager.DELETE_DIALOG_TITLE
+    assert seen[0].msg == roi_manager.DELETE_QUESTION
+    assert manager.get_count() == 2, "nothing was deleted"
+    assert manager.canceled is True                              # :564
+
+    press("no")
+    manager.action_performed("Delete")
+    assert manager.get_count() == 2, "No deletes nothing either"
+    assert manager.canceled is False, ":560 clears it and :564 is the only writer"
+
+    press("yes")
+    manager.action_performed("Delete")
+    assert manager.get_count() == 0
+
+    for i in range(2):
+        manager.add_at(None, Roi(i, i, 2, 2), -1)
     manager.run_command("delete")                                # :561, macro skips it
     assert manager.get_count() == 0
 

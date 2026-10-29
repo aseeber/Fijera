@@ -197,6 +197,16 @@ So `setupDialog`'s 85 backlog rows are not waiting on their own mechanism; they 
 box's largest single customer, and the argument for paying `setupDialog` second was an argument
 for paying the modal box. It comes off the list of 38.
 
+> **THE MODAL BOX WAS PAID AT [#620](https://github.com/aseeber/PyFiji/issues/620),
+> 2026-10-29, AND THIS READING CAME OUT RIGHT.** `ij.gui.YesNoCancelDialog` landed for
+> **one** label, `File ▸ Open Next` — and the same commit wired `IJ.setupDialog`'s
+> `:1268-1293` whole, so the 85 rows this section counted stopped meeting a refusal on a
+> hand click and started meeting ij1's own question. The queue moved by one label and the
+> reach moved by eighty-five, which is this page's whole point measured: *one label here
+> is one label that runs*, and what a mechanism **gates** is a different quantity.
+> One caution from the landing: the entry's `mechanism_reach` site set was inflated the
+> whole time by a node that built a `GenericDialog` — `the-message-box.md` §10.
+
 ## 5. What is still an upper bound, and where the honest number comes from
 
 The candidates' own figures, measured live against the ticket's:

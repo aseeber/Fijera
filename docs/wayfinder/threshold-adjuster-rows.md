@@ -242,8 +242,12 @@ there itself.
   `StackStatistics` over the whole stack (or over one channel of a hyperstack through
   `ChannelSplitter.getChannel`) and `:1090-1095` writes it back as the display range;
   `IJ.setStackThreshold` (`IJ.java:1512-1550`) is the second half. Neither specimen ticks it.
-* **`Apply` on a 32-bit image** refuses by name: `ij.gui.YesNoCancelDialog`, a third modal
-  shape, and its *Set to NaN* answer runs a row that is not in this tree.
+* **`Apply` on a 32-bit image** refuses by name: ~~`ij.gui.YesNoCancelDialog`, a third modal
+  shape, and~~ — the box is built as of
+  [#620](https://github.com/aseeber/PyFiji/issues/620), so the entry names what the
+  answer reaches instead of the widget that asks — its *Set to NaN* answer runs
+  `ij.plugin.filter.NaNBackgrounder`, a row that is not in this tree, and its other arm
+  is the 8-bit mask conversion, a whole class away as well.
 * **Fifteen of the seventeen methods** refuse inside `get_threshold`'s switch (§3). The
   drop-down lists all seventeen because ij1's does.
 * **`Apply` on a stack reaches `Thresholder.convertStack`'s dialog**, not the mask — which

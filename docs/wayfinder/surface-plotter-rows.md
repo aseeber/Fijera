@@ -194,7 +194,12 @@ the refusal, so nothing here reaches the pixels.
 `ij1/ij.py`'s `setup_dialog` already refuses that by name when a **stack** is in front:
 *"a click with a N-slice stack in front reaches `IJ.setupDialog`'s `YesNoCancelDialog`
 (`IJ.java:1271-1272`) … a modal three-button message box PyFiji has no host for."* On that
-input the message box is met **first**, thirty statements above the axis. Both ADR 0014
+input the message box is met **first**, thirty statements above the axis.
+([#620](https://github.com/aseeber/PyFiji/issues/620) built the box, so the quoted
+refusal is gone and the click gets ij1's question instead; what it meets first is now an
+*answer*, and `NOT_TRANSCRIBED["stacks"]` is re-filed onto `run:63-82`, one statement
+later. The reading below about *which* input the reference cell was taken on is
+unchanged.) Both ADR 0014
 specimens are stacks, so the row's own reference cell was taken on exactly the input where
 the other answer would be right.
 

@@ -764,7 +764,19 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # which is the entry's own point a last time: the retired name was a toolbar's slot
     # arrays and these three want a form on the screen, and no amount of either brings the
     # other nearer.
-    assert len(cs.MECHANISM_NAMES) == 15
+    #
+    # **14 after [#620](https://github.com/aseeber/PyFiji/issues/620)**, a nineteenth
+    # landing, and it is the **nearest miss this entry will ever get** — nearer than the
+    # `IJ.selectWindow` one above, which the paragraph called the nearest yet. The retired
+    # name is `a modal message box` and the class built for it is `ij.gui.YesNoCancelDialog`,
+    # a top-level `java.awt.Dialog` that this port now lays out and shows. So for the first
+    # time in nineteen landings the thing that landed **is a form on the screen**, which is
+    # the exact words these three have been waiting in — and all three still refuse, because
+    # what they want is a `ij.plugin.frame.PlugInFrame` subclass with a `Window`-menu
+    # registration and a location preference, and a modal dialog has none of the three.
+    # The entry's point survives being tested against its own description: *a form on the
+    # screen* was never the specification, it was the shorthand.
+    assert len(cs.MECHANISM_NAMES) == 14
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

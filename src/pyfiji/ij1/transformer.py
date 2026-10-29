@@ -174,9 +174,10 @@ class Transformer:
 
         `IJ.setupDialog` is four ways out and a `YesNoCancelDialog`; `ij1/ij.py` has the
         three that decide without a widget — a null image, a single slice, and a macro whose
-        options do or do not contain `"stack "` — and refuses on the fourth, which is a
-        click on a stack. So the flips run end to end on a single image and under a macro,
-        and the stack-click arm stops in `ij.py` rather than here.
+        options do or do not contain `"stack "` — and ~~refuses on~~ **since
+        [#620](https://github.com/aseeber/PyFiji/issues/620) shows a box on** the fourth,
+        which is a click on a stack. So the flips run end to end on a single image and under
+        a macro, and the stack-click arm asks its question in `ij.py` rather than here.
         """
         from pyfiji.ij1.ij import setup_dialog
 

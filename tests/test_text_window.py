@@ -2132,7 +2132,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # refusals are accessors. The other two are `MacroInstaller.__init__` and `get_menus`.
     # Six `built` against ten `refuses` on one commit, and the discriminator is whether the
     # method touches the installer's own state or reaches the toolbar through it.
-    assert census["built"] == 883, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **883 -> 889 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, six, and
+    # they are a **ninth** cause and the cleanest one yet: the six are the whole public
+    # surface of `ij.gui.YesNoCancelDialog` and **every one of them is `built`**, because
+    # the class calls `IJ.is_windows`, `IJ.is_macintosh`, `IJ.reset_escape` and
+    # `MultiLineLabel` and no refusal is reachable from any of them. Six out of six is the
+    # first time a class has arrived entirely on this side of the census -- #615's six were
+    # six of sixteen -- and the reason is that a modal dialog's transcription touches no
+    # pixels: there is nothing in it for an unbuilt arm to be in. `refuses` moves by
+    # **zero** on the same commit, which is the sibling assertion's finding.
+    assert census["built"] == 889, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2470,7 +2480,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `--check`. This entry also named **one label for its whole life**, #147 to #615, so
     # it is the only departure in this list where the reach column had nothing but one row
     # to be about.
-    assert len(by) == 15, ("44 at #378, 48 at #493 (one retired, five declared), "
+    #
+    # **14 at [#620](https://github.com/aseeber/PyFiji/issues/620)** (one retired by
+    # landing, its ONE label running), and it adds a **fourth** way to inflate a
+    # `sealed` column that the triple above could not have predicted, because it is not
+    # a reading of ij1's graph at all. `a modal message box` was seeded on
+    # `("ij.IJ", "showMessageWithCancel")`, which builds a `GenericDialog` and is not a
+    # modal message box -- a ruling #167 made 286 tickets earlier and left in
+    # `ij1/ij.py`'s own docstring, where it has been correct ever since. The other three
+    # were defensible readings that measured the wrong thing; this site was **refuted in
+    # writing, in this tree, and not re-read**. And the confirmation is in the column
+    # beside it: all three `mechanism_reach.DERIVES` citations for this entry derived
+    # through that one node, green on every run, because a witness only has to find *a*
+    # path to *a* declared site.
+    assert len(by) == 14, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2523,7 +2546,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "running), and 18 at #606 (one retired by landing, its ONE "
                            "label running), the first retired by a landing that drove "
                            "NO JVM at all -- the mechanism was 2,057 lines of ij1 in "
-                           "build/ij1src and the payment was a reading")
+                           "build/ij1src and the payment was a reading, "
+                           "and 14 at #620 (one retired by landing, its ONE label "
+                           "running), the first whose declared SITE SET held a node "
+                           "that was never the mechanism at all")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

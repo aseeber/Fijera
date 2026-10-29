@@ -42,7 +42,15 @@ NOT TRANSCRIBED
   cell does not pin the text to the top. Nothing in PyFiji draws a dialog's message: `ui/`
   hands the text to a `QLabel`, which does its own wrapping.
 * **`setText` and `setFont`** (`:51-62`) — both re-`measure()` and `repaint()`. ij1 has one
-  caller for either, `ij.gui.YesNoCancelDialog`, which PyFiji does not build.
+  caller for either, `ij.gui.YesNoCancelDialog`, ~~*which PyFiji does not build*~~ — built
+  by [#620](https://github.com/aseeber/PyFiji/issues/620), and the item **survives the
+  class arriving**, which is worth a sentence. `YesNoCancelDialog.java:26-27` constructs the
+  label and sets its font on the next statement, so nothing has measured it yet: `measure()`
+  runs over `line_height == 0`, the re-measure is the measure, and `repaint()` has no peer to
+  repaint. `yes_no_cancel_dialog.YesNoCancelDialog.__init__` therefore stores the font and
+  calls neither, which is the same observable with one method fewer. A method with exactly
+  one caller can be absent and *correct* for that caller, which is not a case this list had
+  before.
 * **The two-argument constructor's `minimumWidth`** (`:22-25`) — `min_width` is in the
   arithmetic because `getPreferredSize` reads it, and the only `new MultiLineLabel(s, n)`
   in the 1.54p tree is `ij.plugin.frame.Recorder`'s. `GenericDialog.addMessage:794` takes

@@ -789,6 +789,23 @@ def place(dlg, gd):
         return gd.location
     if not gd.center_dialog:                            # :1565
         return None
+    return center_on_imagej_screen(dlg)
+
+
+def center_on_imagej_screen(dlg):
+    """`GUI.centerOnImageJScreen(win)`, GUI.java:38-40 — the tail of `place` on its own.
+
+    Factored out by [#620](https://github.com/aseeber/PyFiji/issues/620), which gave this
+    package a **second** caller: `ij.gui.YesNoCancelDialog:64` makes the same call with
+    none of `place`'s two escapes in front of it, because that class has no `setLocation`
+    and no `centerDialog` flag. In ij1 the two are literally the same statement; here they
+    were about to be two copies of `create()`/`frameGeometry()`/`gui.center`, and the
+    second copy is where the `create()` trap in `place`'s docstring would have been
+    re-learned.
+
+    Returns the frame origin it moved to, or `None` if it moved nothing — `gui.center`'s
+    own zero-width return and the no-screen case, both of which are ij1's `:25-30`.
+    """
     screen = _imagej_screen()
     if screen is None:                                  # no screen at all: nothing to do
         return None

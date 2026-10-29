@@ -3660,9 +3660,51 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: So this landing moves `REFUSING_DEFS` (which reads `raise` sites across `src/pyfiji`)
 #: and barely moves the census (which reads methods of credited classes), and the gap
 #: between the two numbers is exactly the module-not-a-class blind spot measured.
-MODULES = 304               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 339         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **883/1230/1 -> 889/1230/1 over 2114 -> 2120 methods with
+#: [#620](https://github.com/aseeber/PyFiji/issues/620)**: six arrived, none left, **none
+#: flipped**, and all six `built`. Measured the same way #615's was — `transcribed_methods()`
+#: dumped from a `git archive` of `HEAD` and from the branch, and the two sets diffed —
+#: which here settles something arithmetic could not: **`refuses` does not move at all.**
+#:
+#: The six are `ij.gui.YesNoCancelDialog`'s whole public surface: `<init>`,
+#: `action_performed`, `close_dialog`, `key_pressed`, `key_released`, `window_closing`.
+#: Every one is `built`, because the class calls `IJ.is_windows`, `IJ.is_macintosh`,
+#: `IJ.reset_escape` and `MultiLineLabel`, and no refusal is reachable from any of them.
+#:
+#: **A LANDING THAT RETIRED A MECHANISM AND MADE A ROW RUN MOVED `refuses` BY ZERO.** That
+#: is worth the paragraph because the landing deleted **four** `raise NotTranscribed` sites
+#: in four different classes — `NextImageOpener._refuse`, `Histogram.setupDialog`'s box,
+#: `IJ.setupDialog`'s box and `RoiManager.delete`'s box — and the `refuses` column did not
+#: notice, for three separate reasons that happen to agree:
+#:
+#: * `IJ.setupDialog` is `ij1/ij.py`'s **module-level function**, not a method of a credited
+#:   class, so it was never in the population — the same module-not-a-class blind spot #615
+#:   measured one landing earlier, now caught on the single statement ~85 rows reach.
+#: * `NextImageOpener.open` was `refuses` before and is `refuses` after, because what it
+#:   now reaches is `FileSaver.save`'s overwrite prompt and `GenericDialog.layout`'s
+#:   column-growth pass.
+#: * `Histogram.setup_dialog` and `RoiManager.delete` likewise swap one refusal for a
+#:   reachable other.
+#:
+#: So the column that is supposed to say *how much still refuses* is flat across a landing
+#: that paid a 142-line class and freed a menu row, and the honest reading is the one #613's
+#: paragraph reached from the other end: this census measures **methods of credited
+#: classes**, and a mechanism paid underneath that population is invisible to it in both
+#: directions. #615 found the population missing new work; this finds it missing work
+#: *removed*.
+#:
+#: `MODULES` 304 -> **306** on two new modules (`ij1/yes_no_cancel_dialog.py` and
+#: `ui/yes_no_cancel_dialog.py`, one in each layer), `REFUSING_DEFS` 339 -> **335** and
+#: `WHOLE_BODY_REFUSALS` 83 -> **82**. Four raisers left and **none arrived** — the first
+#: landing in this ledger with a one-way move on that count — and exactly one of the four
+#: was a door: `next_image_opener._refuse`, whose whole body was the raise. The other three
+#: are branch refusals with ij1's own statements above them. The new class raises too, but a
+#: `RuntimeError` naming an uninstalled seam is not a `NotTranscribed` and neither count
+#: sees it, which is `ij1/generic_dialog.show_dialog`'s arrangement exactly and is the
+#: distinction these two numbers are for.
+MODULES = 306               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 335         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

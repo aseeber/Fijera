@@ -182,6 +182,10 @@ non-composite 8-bit and 16-bit images.
 * **`stack`** — `ij.gui.YesNoCancelDialog` (`:689-690`), a third modal shape beside
   `GenericDialog` and `IJ.showMessageWithCancel`, with three outcomes where both of those have
   two. `Apply` on a single-slice 8- or 16-bit image is built.
+  ([#620](https://github.com/aseeber/PyFiji/issues/620) built the box, so the entry is
+  **re-filed one statement on**: what the Yes answer reaches is `:694-712`'s per-slice
+  `applyTable` loop, which wants the same `snapshotPixels` storage the `rgb` entry above
+  declines. The box was never the wall; it was in front of it.)
 * **`propagate`** — `CompositeImage.getChannelLut(c)` per channel over every open image
   (`:962-979`). The non-composite arm (`:980-990`) is built.
 

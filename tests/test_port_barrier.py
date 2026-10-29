@@ -343,13 +343,22 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     six that remain are the same wrong answer one entry shorter. A reader checking this pin
     should ask which of the two causes moved it, and the answer here is the honest one for
     the first time.
+
+    **SIX -> FIVE WITH [#620](https://github.com/aseeber/PyFiji/issues/620), THE SECOND
+    MECHANISM-PAID SHRINK AND THE SECOND IN SEVEN LANDINGS.** `a modal message box` leaves
+    for `IJ.selectWindow`'s exact reason: `File ▸ Open Next` runs, the entry is retired from
+    `command_survey.MECHANISM_NAMES`, and no refusal anywhere names it for the walk to
+    reach. Two real retirements in a row, and the pair is what the paragraph above asked a
+    reader to check — **neither** of the two blindnesses moved either time, so this set is
+    now measurably falling for the right reason and measurably not for the wrong one. The
+    five that remain are the same wrong answer two entries shorter, and the collision
+    through `Graph._by_name` is exactly where #604 left it.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
     behind = pb.mechanisms_behind(cls, method)
     assert behind == {
         "IJ.setAutoThreshold",
-        "a modal message box",
         "a non-image top-level window",
         "ij.gui.RoiProperties",
         "ij.macro.Interpreter",

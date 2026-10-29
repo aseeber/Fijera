@@ -29,8 +29,16 @@ WHO CALLS IT
 `GUI.java` itself, and `GenericDialog.java:1566` is one of them — the rest are
 `MessageDialog`, `YesNoCancelDialog`, `HTMLDialog`, `SaveChangesDialog`,
 `WaitForUserDialog`, `TextWindow`, `ControlPanel` and eleven `PlugInFrame`s. PyFiji has
-built one of them, so this module has one caller; the rule is shared and the module is
-where the next twenty will find it.
+built **two** of them as of [#620](https://github.com/aseeber/PyFiji/issues/620) —
+`GenericDialog` and `YesNoCancelDialog` — so this module has two callers; the rule is
+shared and the module is where the next nineteen will find it.
+
+**The second caller is what made the sharing real rather than predicted.** For 578 tickets
+this was one function with one caller, which is indistinguishable from a function inlined
+into `ui/generic_dialog.place`; the second site is `ui/generic_dialog.center_on_imagej_screen`,
+factored out on that commit, and it carries the `create()`-before-`frameGeometry()` trap
+that `place`'s own docstring warns about. A rule with one user is a rule nobody has had to
+state twice.
 
 The image window is *not* one of them in the usual case:
 `ImageWindow.java:143` calls `GUI.center(this)` only under the static
