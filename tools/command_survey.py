@@ -5196,7 +5196,7 @@ def roi_string(roi):
     `Edit ▸ Selection ▸ Create Selection` records `9:0,0,64,64:de892129` on the 8-bit
     specimen and `4:0,0,96,64:5aab2559` on the 16-bit one (`command-effects.tsv:112`), and
     the fork between them is `ShapeRoi.trySimplify` — the same threshold, the same tracer,
-    two subpaths on one specimen and one on the other. So this function answers that row
+    five subpaths on one specimen and one on the other. So this function answers that row
     twice through two different masks, and a defect in either arm shows on exactly one
     specimen. The two sentences above each record a *refusal* going stale; this one records
     the opposite shape, a widening whose oracle existed before the widening did.

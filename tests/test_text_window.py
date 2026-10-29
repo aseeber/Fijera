@@ -2159,7 +2159,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # six of sixteen -- and the reason is that a modal dialog's transcription touches no
     # pixels: there is nothing in it for an unbuilt arm to be in. `refuses` moves by
     # **zero** on the same commit, which is the sibling assertion's finding.
-    assert census["built"] == 889, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **889 -> 893 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, four, against
+    # four on the `refuses` side -- an even split, where the entry above is six-for-six and
+    # #615's was six of sixteen. The four `built` are the two constructors,
+    # `ThresholdToSelection.setup` and `set_show_status`; the four `refuses` are the two
+    # `run`s, `convert` and `create_selection_from_mask`. The discriminator is **arity of
+    # effect**, not size: a method that only stores its arguments is `built`, and every
+    # method that walks a plane reaches `ij1/shape_roi.py`'s parser, five of whose branches
+    # raise. So a landing whose product is two byte-exact digests splits this census down
+    # the middle, and the half that refuses is the half that does the work.
+    assert census["built"] == 893, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

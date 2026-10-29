@@ -1542,7 +1542,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # records nothing at all. `Recorder` appears nowhere in `YesNoCancelDialog.java`, and the
     # two `recordOption` calls this landing did transcribe (`IJ.setupDialog:1287,1291`) are in
     # `ij1/ij.py`, a module that already knew the word.
-    assert (recorder_hits, total) == (81, 306)
+    # **(81, 306) -> (81, 308) with [#621](https://github.com/aseeber/PyFiji/issues/621)**,
+    # the denominator alone and by two again — a **third** consecutive landing in which this
+    # ratio's numerator does not move, and the first where ij1's own class *does* name the
+    # recorder and the transcription still does not. `ij/plugin/Selection.java` names
+    # `Recorder` **twenty-six** times — `:647`'s
+    # `Recorder.recordCall("mask = imp.createThresholdMask();")` is the nearest, three
+    # statements above the arm this landing built — and every one of the twenty-six sits in a
+    # **different argument** of the same twenty-one-way chain, so `ij1/selection.py`
+    # transcribes one arm of a thoroughly recording class and comes out at zero mentions. The
+    # two entries above are classes that never say the word; this is
+    # the first module here that is a *fraction* of a class that does, and the ratio cannot
+    # tell the two apart. It gets one mention the day somebody builds `"threshold"`.
+    assert (recorder_hits, total) == (81, 308)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

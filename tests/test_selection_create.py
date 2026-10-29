@@ -7,10 +7,15 @@ different answers**:
     specimen b (96x64x16, 16-bit, thr=61259-62009) img.roi=4:0,0,96,64:5aab2559
 
 `9` is `Roi.COMPOSITE` and `4` is `Roi.TRACED_ROI`, so one row drives **both arms of
-`ShapeRoi.trySimplify`** — the same tracer, the same threshold predicate, a shape with two
-subpaths on one specimen and one on the other. A defect in either arm shows on exactly one
-of them, which is why every assertion here is parameterised over both and why neither
-digest can stand in for the other.
+`ShapeRoi.trySimplify`** — the same tracer, the same threshold predicate, a shape the
+tracer leaves in **five** subpaths on one specimen and in **one** on the other. A defect in
+either arm shows on exactly one of them, which is why every assertion here is parameterised
+over both and why neither digest can stand in for the other.
+
+(`9` and `4` are `Roi` **type** constants and not counts, which is a confusion worth naming
+because both sit in the same cell as a subpath count that decides them: it is the number of
+subpaths `parsePath` finds that lets `shapeToRoi` reduce the shape, and that number is five
+and one, measured below rather than read off the type.)
 
 WHAT THE TWO DIGESTS GRADE, WHICH IS MORE THAN THE TRACER
 ==========================================================
@@ -226,7 +231,13 @@ def test_one_row_drives_both_arms_of_trysimplify(which, arm):
     else:
         xs, _ys, _n = shape_roi.get_float_polygon(composite, shape_roi.FILL_FLATNESS,
                                                   True, False, False)
-        assert sum(1 for v in xs if np.isnan(v)) >= 2
+        # **Five, exactly**, and not `>= 2`: an inequality here passes for any shape with
+        # more than one outline, which is every shape that reaches the composite arm at all,
+        # so it grades the fork and not the tracer. The count is `separate_subpaths`' NaN
+        # separators plus one, derived off this specimen's own threshold — and it is the one
+        # quantity in this file that `de892129` cannot also check, because a tracer that
+        # merged two of the five would change the subpath count and not one filled pixel.
+        assert sum(1 for v in xs if np.isnan(v)) + 1 == 5
 
 
 @pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
@@ -421,6 +432,42 @@ def test_the_particle_analysers_composite_arm_no_longer_refuses():
     """
     assert "composite" not in particle_analyzer.NOT_TRANSCRIBED
     assert "show" in particle_analyzer.NOT_TRANSCRIBED
+
+
+@pytest.mark.parametrize("options,stops", [("clear", False),
+                                           ("clear composite", False),
+                                           ("clear overlay composite", True),
+                                           ("overlay", True)])
+def test_benchmarks_own_options_string_stops_on_one_word_and_it_is_not_composite(
+        options, stops, tmp_path):
+    """`Benchmark.analyzeParticles:101` passes `"clear overlay composite"`. Which word stops it?
+
+    The two dict assertions above are a statement about a **table**, and `ij1/benchmark.py`'s
+    re-pointed sentence is a statement about a **drive** — those are different claims and
+    only this one grades the sentence. Driven word by word so the answer names the word
+    rather than the string: `composite` completes and `overlay` does not, so the arm this
+    ticket paid is no longer what stops that row and `:937`'s `showOverlay` is.
+
+    Driven at the row's own class with options rather than through `Benchmark`, because
+    `:101` reaches `ParticleAnalyzer` through a **command string**, which #615 established is
+    not an edge in ij1's call graph — so there is no call here to follow and the options
+    string is the whole of what connects them.
+    """
+    cs.precondition("b", tmp_path / "b")
+    executer.register_menu_rows()
+    IJ.logs.clear()
+    macro.reset_abort()
+    threading.current_thread().name = "Run$_test_selection_create"
+    if not stops:
+        executer.run_with_options("Analyze Particles...", options)
+        return
+    with pytest.raises(NotTranscribed) as caught:
+        executer.run_with_options("Analyze Particles...", options)
+    # the `show` entry by its own words, not by its key: a re-worded entry that still
+    # refuses for the same reason should not fail this, and one that moved should.
+    assert "drawParticle" in str(caught.value)
+    assert particle_analyzer.NOT_TRANSCRIBED["show"].split("—")[0] in str(caught.value) \
+        or "seven output images" in str(caught.value)
 
 
 def test_the_composite_arm_builds_the_selection_it_replaces_the_traced_one_with():
