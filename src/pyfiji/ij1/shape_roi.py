@@ -85,15 +85,32 @@ NOT TRANSCRIBED, AND THE FIRST GROUP IS ONE ABSENCE WITH FOUR NAMES
   door into this class, a twelve-way dispatch over `Roi`'s own types ending in
   `Ellipse2D`/`Polygon`/`Line2D` objects this port has none of. `Duplicator.cropRoi:684-687`
   is ij1's caller and `ij1/duplicator.py` refuses there already.
-* **`shapeToRois`, `parsePath`, `getRois`, `shapeToRoi`, `trySimplify`, `guessType`,
+* ~~**`shapeToRois`, `parsePath`, `getRois`, `shapeToRoi`, `trySimplify`, `guessType`,
   `createRoi`** (`:421-605`, `:793-930`) — the parser that turns a shape back into ij1's
-  "classical" selections, with `MAXPOLY` and `forceTrace`/`forceAngle` deciding which of six
-  types each sub-path becomes. Nothing in this port asks a shape what it would have been.
-* **`getMask` and the `getFloatPolygon` family** (`:1034-1061`, `:1110-1199`) — a
-  `PathIterator` **flattened** at `FILL_FLATNESS` and handed to `ij.process.PolygonFiller`.
-  `ij1/plugin_filter_runner.py:304` and `ij1/polygon_filler.py:55` refuse by these names.
-  The flattener is the thing: a cubic becomes line segments at a declared deviation, and
-  guessing that subdivision would put a wrong pixel on every curve a `Circles` grid draws.
+  "classical" selections … Nothing in this port asks a shape what it would have been.~~
+  **FOUR OF THE SEVEN LANDED AT [#621](https://github.com/aseeber/PyFiji/issues/621)**, which
+  is the ticket that found something does ask: `ThresholdToSelection.java:412` is
+  `shape.trySimplify()`, the last statement of the class behind `Create Selection`, and
+  `command-effects.tsv:112` records its answer as `9:…` on one specimen and `4:…` on the
+  other — a composite and a `TRACED_ROI`, which is both arms of `trySimplify` in one row.
+  `parse_path`, `guess_type`, `create_roi`, `shape_to_roi` and `try_simplify` are below.
+  Still absent, and named at the statements that reach them: **`getRois`** and
+  **`shapeToRois`** (`ALL_ROIS`, which no caller here takes), **`makeShapeFromArray`** and
+  the curved-subpath arm at `:847-851`, **`getLength`** and `parsePath`'s `GET_LENGTH` task,
+  and `createRoi`'s three float arms — `ij.gui.Line` and `ij.gui.PolygonRoi`'s float
+  constructor.
+* ~~**`getMask` and the `getFloatPolygon` family** (`:1034-1061`, `:1110-1199`) — a
+  `PathIterator` **flattened** at `FILL_FLATNESS` … The flattener is the thing.~~
+  **`getMask` AND ONE `getFloatPolygon` LANDED AT #621, AND THE SENTENCE ABOVE WAS TRUE OF
+  THE CURVE CASE ONLY.** `java.awt.geom.FlatteningPathIterator` subdivides quadratics and
+  cubics and passes moves, lines and closes through unchanged, so for a path built out of
+  `java.awt.Polygon`s — which is every path `ThresholdToSelection` makes — the flattener is
+  the identity and `FILL_FLATNESS` decides nothing. The flattener itself is still absent and
+  `get_float_polygon` raises by its name on a `C` segment; `ij1/plugin_filter_runner.py:304`
+  keeps its refusal, which is about a `PlugInFilter`'s mask and not about this method.
+  `getSelectionCoordinates`, `getPolygon`, `getFloatConvexHull` and the three public
+  `getFloatPolygon` overloads (`:1110-1123`, `:1189-1202`) are not built: each is one call
+  into the method that is, with `FLATNESS` and `absoluteCoord=true`, and none has a caller.
 * **`draw(Graphics)`, `drawRoiBrush` and `drawPixels`** (`:932-1032`) — `g2d.draw` of an
   `AffineTransform`-ed shape, which is `docs/wayfinder/canvas-pixels.md`'s surface.
   `ij1/roi.draw_roi` refuses COMPOSITE and `roi.draw_pixels` refuses it at the end of its
@@ -116,6 +133,7 @@ import math
 import struct
 
 from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `ShapeRoi.java:24-45` — the five constants the class declares, transcribed whole although
 #: only the type is reached from here. `NO_TYPE` is `128` and is **not** a `Roi` type at all:
@@ -136,6 +154,36 @@ OR = 0
 AND = 1
 XOR = 2
 NOT = 3
+
+#: `java.awt.geom.Path2D.WIND_EVEN_ODD` and `WIND_NON_ZERO`. Here as of
+#: [#621](https://github.com/aseeber/PyFiji/issues/621), because `ThresholdToSelection.java:402`
+#: builds its path `new GeneralPath(GeneralPath.WIND_EVEN_ODD)` and a `Path` that forgot which
+#: rule it was built under could not be filled correctly by anything.
+#:
+#: **Nothing here implements a winding rule**, and the field is not decoration either: the one
+#: reader is `get_mask` below, whose filler is `ij.process.PolygonFiller`, and a scan-line
+#: filler's crossing **parity** *is* the even-odd rule. So the constant is checked rather than
+#: obeyed — `get_mask` refuses a `WIND_NON_ZERO` path by name, because filling one that way
+#: would silently drop every hole.
+WIND_EVEN_ODD = 1
+WIND_NON_ZERO = 0
+
+#: `:775` — `final static int ALL_ROIS=0, ONE_ROI=1, GET_LENGTH=2` and the pseudo segment type
+#: `parsePath` uses to break its own loop. Transcribed whole although `shape_to_roi` reaches
+#: only `ONE_ROI`: `getRois` (`ALL_ROIS`) and `getLength` (`GET_LENGTH`) are named absences
+#: below, and a reader checking `parse_path` against `:793-930` needs all three to be here.
+ALL_ROIS = 0
+ONE_ROI = 1
+GET_LENGTH = 2
+NO_SEGMENT_ANY_MORE = -1
+
+#: `java.awt.geom.PathIterator`'s five segment types, which `Path` below spells as letters.
+#: `parse_path` switches on the **number**, as ij1's `nCoords` and its switch both do.
+SEG_MOVETO, SEG_LINETO, SEG_QUADTO, SEG_CUBICTO, SEG_CLOSE = 0, 1, 2, 3, 4
+
+#: `Path`'s letters to those numbers. `Q` is absent from `Path` and present here, so that
+#: `n_coords` is `:400-414`'s whole table rather than the part this port happens to build.
+_SEG_TYPE = {"M": SEG_MOVETO, "L": SEG_LINETO, "C": SEG_CUBICTO, "Z": SEG_CLOSE}
 
 
 def f32(value: float) -> float:
@@ -190,8 +238,39 @@ class Path:
     `tools/grid_reference.js` reads back off a real `ShapeRoi`'s `getShape()`.
     """
 
-    def __init__(self):
+    def __init__(self, winding=WIND_NON_ZERO):
         self.segments: list[tuple] = []
+        #: `GeneralPath(int rule)`'s argument. `WIND_NON_ZERO` is `Path2D`'s own default and
+        #: is what `ij1/grid.py`'s `new GeneralPath()` (`Grid.java:88`, no argument) gets;
+        #: `ThresholdToSelection.java:402` passes `WIND_EVEN_ODD` explicitly. See the
+        #: constants above for the one reader.
+        self.winding = winding
+
+    def append_polygon(self, xs, ys, n):
+        """`GeneralPath.append(Polygon, false)`, which is `ThresholdToSelection.java:405`.
+
+        `java.awt.Polygon`'s `PathIterator` is a `moveTo`, `npoints-1` `lineTo`s and a
+        `closePath` — and `Path2D.append(PathIterator, connect=false)` copies them unchanged,
+        so one polygon is one closed subpath and the `connect` argument decides nothing here.
+
+        **A zero-point polygon appends nothing**, which is `PolygonPathIterator`'s
+        constructor: `if (poly.npoints == 0) index = 1`, and `isDone()` is `index > npoints`,
+        so the iterator is finished before it starts. `Outline.get_polygon` can return a
+        one-point polygon (a two-point outline whose wraparound test is trivially collinear),
+        and that one *does* append — a `moveTo` and a `closePath` — which is why the guard
+        below is `n <= 0` and not `n < 3`.
+
+        The coordinates are `int` on the way in and `float` on the way out, because
+        `Path2D.Float.moveTo(double,double)` narrows: every integer an image coordinate can
+        be is exact in a `float` up to 2^24, so the narrowing costs nothing at any image size
+        this port can open and is applied anyway, by `move_to`/`line_to`.
+        """
+        if n <= 0:
+            return
+        self.move_to(xs[0], ys[0])
+        for i in range(1, n):
+            self.line_to(xs[i], ys[i])
+        self.close_path()
 
     def move_to(self, x, y):
         self.segments.append(("M", f32(x), f32(y)))
@@ -265,8 +344,15 @@ class Path:
 
         The shift is a whole number of pixels and the intermediate is a `Path2D.Double`, so
         the arithmetic is exact and the narrowing happens once, on the way back into the float
-        path."""
-        out = Path()
+        path.
+
+        **The winding rule travels with the copy**, which is `new GeneralPath(Shape)`'s own
+        behaviour: `Path2D.Float(Shape, AffineTransform)` takes `s.getPathIterator(at)` and
+        that iterator reports the source path's `getWindingRule()`. A transform cannot change
+        a winding rule, and a `translated` that dropped it would turn every hole of a
+        `ThresholdToSelection` path into solid pixels at `get_mask`.
+        """
+        out = Path(self.winding)
         for seg in self.segments:
             if seg[0] == "Z":
                 out.segments.append(seg)
@@ -343,3 +429,488 @@ def get_shape(roi):
     sides of the diff.
     """
     return roi.shape
+
+
+# ---------------------------------------------------------------------------------------
+# The parser — `trySimplify` and what is under it, built by #621
+#
+# `ThresholdToSelection.java:412` is `shape.trySimplify()` and it was the last statement of
+# that class with nothing here behind it. What follows is `shapeToRoi` → `parsePath(ONE_ROI)`
+# → `guessType` → `createRoi`, in ij1's own order, plus `getMask` and the `getFloatPolygon`
+# it runs on. The module docstring's NOT TRANSCRIBED list is amended rather than appended to:
+# `getRois`, `shapeToRois`, `makeShapeFromArray` and `getLength` are still absent and are
+# named at the statements that would reach them.
+# ---------------------------------------------------------------------------------------
+
+
+def x_base(roi):
+    """`Roi.getXBase()`, Roi.java:2605-2610 — the float origin, or the integer one.
+
+        if (bounds!=null) return bounds.x; else return x;
+
+    Here rather than on `roi.Roi` because this module is the only caller: every `ShapeRoi`
+    this port builds comes through `new` above, which sets `bounds` to nothing, so the two
+    answers coincide today. Transcribed as the fork it is anyway — `createRoi` adds this to
+    every vertex (`:572-573`) and `get_mask` subtracts it (`:1056`), and a reader checking
+    either against ij1 needs to see which of the two origins is being used.
+    """
+    return roi.bounds[0] if roi.bounds is not None else roi.x
+
+
+def y_base(roi):
+    """`Roi.getYBase()`, Roi.java:2612-2617. See `x_base`."""
+    return roi.bounds[1] if roi.bounds is not None else roi.y
+
+
+def n_coords(segment_type):
+    """`nCoords(int)`, ShapeRoi.java:400-414 — how many floats a segment carries.
+
+    Two for a move or a line, four for a quadratic, six for a cubic, **zero for a close** —
+    and that last one is what makes `parse_path`'s `if n_coords > 0` the statement that
+    decides a closed subpath has as many vertices as it has corners rather than one more.
+
+    ij1 throws `RuntimeException("Invalid Segment Type: ...")` on anything else; a
+    `ValueError` is the nearest thing here with the same contract.
+    """
+    if segment_type in (SEG_MOVETO, SEG_LINETO):
+        return 2
+    if segment_type == SEG_QUADTO:
+        return 4
+    if segment_type == SEG_CUBICTO:
+        return 6
+    if segment_type == SEG_CLOSE:
+        return 0
+    raise ValueError(f"Invalid Segment Type: {segment_type}")
+
+
+def all_integer(values):
+    """`allInteger(float[])`, ShapeRoi.java:1207-1211 — `a[i] != (int)a[i]` for every element.
+
+    The cast truncates toward zero, so `-3.0` is integral and `-3.5` is not, which is what
+    `(int)` gives and what `float.is_integer()` gives; they agree on every finite value. On a
+    NaN they do not — `(int)NaN` is 0 in Java and `float('nan').is_integer()` is False here —
+    and the difference cannot be reached, because `parse_path` tests `isnan(uncal_length)`
+    first and a NaN coordinate can only come from a curve.
+    """
+    return all(float(v).is_integer() for v in values)
+
+
+def _java_div(numerator, denominator):
+    """`double / double` with Java's answer for a zero divisor, which Python raises on.
+
+    `guess_type`'s `polygonLength/(nSegments*Math.sqrt(nSegments))` divides by zero when the
+    subpath has no vertices at all, and Java gives `NaN` for `0.0/0.0` and an infinity
+    otherwise — both of which compare `>= 2` to a definite answer, where Python stops with a
+    `ZeroDivisionError`. The branch is reachable only from an empty subpath, which no path
+    this port builds contains; it is written out because *"cannot happen"* and *"raises a
+    different exception than ij1"* are two different claims and only the first is true.
+    """
+    if denominator == 0.0:
+        if numerator == 0.0:
+            return float("nan")
+        return math.copysign(float("inf"), numerator) * math.copysign(1.0, denominator)
+    return numerator / denominator
+
+
+def guess_type(n_segments, polygon_length, horizontal_vertical_int_only, force_trace,
+               closed, force_angle=False, self_force_trace=False):
+    """`guessType`, ShapeRoi.java:528-553 — *"the rules of conversion from
+    `java.awt.geom.GeneralPath` to `ij.gui.Roi`"*.
+
+    ij1's own comment on `longEdges` is the rule nobody would guess: *"For more segments,
+    they should be longer to qualify for a polygon with handles: the threshold for the
+    average segment length is 4.0 for 4 segments, 16.0 for 64 segments, 32.0 for 256
+    segments"* — `polygonLength/(nSegments*sqrt(nSegments)) >= 2`.
+
+    **This is the statement that decides the type of `Create Selection`'s whole cell.**
+    `command-effects.tsv:112` records `9:…` on the 8-bit specimen and `4:…` on the 16-bit
+    one, and `4` is `TRACED_ROI` — the arm at `:546-547`, taken because a traced outline of
+    a noisy threshold has thousands of one-pixel edges and `longEdges` is therefore false.
+    A region whose outline is four long sides takes `:544-545` instead and comes back a plain
+    `RECTANGLE`.
+
+    `forceAngle` and `this.forceTrace` are ij1 instance fields with public setters
+    (`setForceAngle`, `setForceTrace`) that nothing in this port calls; they are parameters
+    here, defaulting to ij1's own `false`, rather than module state nobody writes.
+    """
+    roi_type = roi_module.RECTANGLE                                     # :529
+    if math.isnan(polygon_length):                                      # :530
+        roi_type = roi_module.COMPOSITE                                 # :531
+    else:
+        long_edges = _java_div(                                         # :535
+            polygon_length, n_segments * math.sqrt(n_segments)) >= 2
+        if n_segments < 2:                                              # :536
+            roi_type = NO_TYPE                                          # :537
+        elif n_segments == 2:                                           # :538
+            roi_type = NO_TYPE if closed else roi_module.LINE           # :539
+        elif n_segments == 3 and not closed and force_angle:            # :540
+            roi_type = roi_module.ANGLE                                 # :541
+        elif (n_segments == 4 and closed and horizontal_vertical_int_only
+                and long_edges and not force_trace and not self_force_trace):   # :542
+            roi_type = roi_module.RECTANGLE                             # :543
+        elif (closed and horizontal_vertical_int_only
+                and (not long_edges or force_trace or self_force_trace)):       # :544
+            roi_type = roi_module.TRACED_ROI                            # :545
+        elif n_segments <= MAXPOLY or long_edges:                       # :546
+            roi_type = roi_module.POLYGON if closed else roi_module.POLYLINE    # :547
+        else:
+            roi_type = roi_module.FREEROI if closed else roi_module.FREELINE    # :549
+    return roi_type                                                     # :552
+
+
+def create_roi(roi, x_points, y_points, roi_type):
+    """`createRoi`, ShapeRoi.java:562-589 — *"creates a 'classical' (non-Shape) Roi object"*.
+
+    The two statements before the switch are `Tools.addToArray(xPoints, (float)getXBase())`
+    and its `y` twin, which put the subpath's selection-relative coordinates back into image
+    coordinates. They are the mirror of the `ShapeRoi(Shape)` constructor's translate, and
+    `new` above is where that translate is.
+
+    **Two of the five arms are built and three refuse by name.** `RECTANGLE` and `TRACED_ROI`
+    are the two a `ThresholdToSelection` path can produce — every vertex is an integer pixel
+    corner, so `guess_type` reaches `:542` or `:544` and never the float arms — and the three
+    left want `ij.gui.Line` and `ij.gui.PolygonRoi`'s **float** constructor
+    (`PolygonRoi.java:148-158` and `makePolygonRelative:1552-1566`), which is a sub-pixel
+    `bounds` and a vertex store relative to it. `ij1/roi.py:2240-2258` has that arithmetic for
+    one caller (`line_area_mask`) and does not have the constructor, which is the difference
+    between an arm this port could reach and one it has.
+
+    The `RECTANGLE` arm's four `(int)` casts truncate toward zero and are **not** the
+    bounding box of the vertices rounded: `(int)max - (int)min` can differ from
+    `(int)(max-min)` and ij1 writes the first.
+    """
+    if roi_type == NO_TYPE or roi_type == roi_module.COMPOSITE:         # :563
+        return None
+    if (not x_points or not y_points
+            or len(x_points) != len(y_points)):                         # :565
+        return None
+    xb, yb = f32(x_base(roi)), f32(y_base(roi))
+    x_points = [f32(v + xb) for v in x_points]                          # :567, Tools.addToArray
+    y_points = [f32(v + yb) for v in y_points]                          # :568
+    if roi_type == roi_module.RECTANGLE:                                # :571
+        x_min, x_max = min(x_points), max(x_points)                     # :572-573
+        y_min, y_max = min(y_points), max(y_points)
+        return roi_module.Roi(int(x_min), int(y_min),                   # :574-575
+                              int(x_max) - int(x_min), int(y_max) - int(y_min))
+    if roi_type == roi_module.TRACED_ROI:                               # :577
+        return _polygon_roi(roi_module.to_int_r(x_points),              # :578
+                            roi_module.to_int_r(y_points), roi_type)
+    raise NotTranscribed(
+        "PyFiji has no ij.gui.Line and no float ij.gui.PolygonRoi constructor, which is "
+        f"what ShapeRoi.createRoi:576 and :580 want for a roi of type {roi_type} — the "
+        "sub-pixel bounds of PolygonRoi.makePolygonRelative:1552-1566 and the vertex store "
+        "relative to it. Only a shape with a non-integer or diagonal edge reaches them, "
+        "which ThresholdToSelection's axis-parallel outlines never are")
+
+
+def _polygon_roi(xs, ys, roi_type):
+    """`new PolygonRoi(int[], int[], int, int)` reduced to its three load-bearing lines.
+
+    `finishPolygon` (`PolygonRoi.java:569-584`) takes `new Polygon(xp, yp, n).getBounds()` and
+    keeps it; `java.awt.Polygon.getBounds()` is `width = maxX - minX` and **not** `+1`, which
+    is right for vertices that are pixel *corners* and would be wrong for a point list.
+    `ij1/polygon_filler.traced_polygon_mask` is the same three lines for the other caller and
+    its docstring is the longer account; this one does not build a mask, so the two are not
+    the same function.
+
+    PyFiji's `Roi.xs`/`ys` are **absolute image pixels** (`roi.Roi`'s own docstring) where
+    `PolygonRoi` stores them relative to the box, so the subtraction ij1 makes at `:583` is
+    not made here — `command_survey.roi_string` is the reader that makes it instead.
+    """
+    x0, y0 = min(xs), min(ys)
+    return roi_module.Roi(x0, y0, max(xs) - x0, max(ys) - y0, type=roi_type,
+                          xs=tuple(xs), ys=tuple(ys))
+
+
+def parse_path(roi, task, rois):
+    """`parsePath`, ShapeRoi.java:793-930 — *"parses the geometry of this ROI's shape by means
+    of the shape's PathIterator"*.
+
+    One loop over the segments with a **pseudo segment** after the last one
+    (`NO_SEGMENT_ANY_MORE`), so the block that finishes a subpath is written once and reached
+    both from a `moveTo` and from the end of the path.
+
+    **`uncalLength` is never reset on `SEG_MOVETO` and that is observable.** `:877-886` clears
+    `xPoints`, `yPoints`, `shapeArray`, `pathLength`, `closed` and `horVertOnly`, and leaves
+    the uncalibrated length accumulating across every subpath of the shape. So the second
+    subpath of a two-subpath path is offered to `guess_type` with the *first* subpath's
+    perimeter added to its own, which makes `longEdges` likelier the further into the shape
+    you are. It is transcribed as ij1 has it; whether it is a defect is not this port's
+    ruling to take, and no row's committed cell can see it — `ONE_ROI` bails at the second
+    subpath before a third can exist.
+
+    **`coords` is only filled under `GET_LENGTH`** (`:830-833`), so every `startCalX`,
+    `lastCalX` and `pathLength` below is arithmetic over the zeros Java left in that array.
+    It is written out rather than skipped because `totalLength` is returned only for
+    `GET_LENGTH` and a reader who could not see the dead arithmetic would not know that.
+
+    Two arms refuse by name, both of them above `ONE_ROI`'s reach: the curved-subpath arm at
+    `:847-851` (`makeShapeFromArray` and the flattener) and the length arm at `:862-866`
+    (`Roi.getLength`, which for a traced roi is *"ImageJ's better algorithm"* and not the path
+    length). `shapeArray` itself is not accumulated here, because the curved arm is the only
+    reader of it and it raises before it would look.
+    """
+    segments = roi.shape.segments if roi.shape is not None else []
+    if not segments:                                                    # :794
+        return 0.0
+    xb, yb = f32(x_base(roi)), f32(y_base(roi))                         # :802-803
+    x_points: list = []                                                 # :805-806
+    y_points: list = []
+    get_length = task == GET_LENGTH                                     # :808
+    n_sub_paths = 0                                                     # :809
+    hor_vert_only = True                                                # :810
+    closed = False                                                      # :811
+    fcoords = [0.0] * 6                                                 # :813
+    coords = [0.0] * 6                                                  # :814, zeros unless GET_LENGTH
+    start_cal_x = start_cal_y = 0.0                                     # :815-816
+    last_cal_x = last_cal_y = 0.0                                       # :817-818
+    path_length = 0.0                                                   # :819
+    total_length = 0.0                                                  # :820
+    uncal_length = 0.0                                                  # :821
+    done = False                                                        # :822
+    index = 0
+    while True:                                                         # :823
+        if done:                                                        # :824
+            seg_type = NO_SEGMENT_ANY_MORE
+        else:
+            segment = segments[index]
+            seg_type = _SEG_TYPE[segment[0]]
+            fcoords = list(segment[1:]) + [0.0] * (6 - (len(segment) - 1))
+        count = 0                                                       # :825
+        if not done:                                                    # :826
+            count = n_coords(seg_type)                                  # :827
+            if get_length:                                              # :828
+                raise NotTranscribed(
+                    "PyFiji has no ShapeRoi.getLength: :830-833's calibrated coordinates "
+                    "and :862-866's per-roi Roi.getLength are the two halves of it, and "
+                    "the second is ij1's own traced-outline perimeter rather than the "
+                    "path's")
+            index += 1                                                  # :834
+            done = index >= len(segments)                               # :835
+        if (seg_type == NO_SEGMENT_ANY_MORE
+                or (seg_type == SEG_MOVETO and len(x_points) > 0)):     # :839
+            closed = closed or (len(x_points) > 0                       # :841
+                                and x_points[0] == x_points[-1]
+                                and y_points[0] == y_points[-1])
+            xpf = list(x_points)                                        # :842-843
+            ypf = list(y_points)
+            if (math.isnan(uncal_length)                                # :844-845
+                    or not all_integer(xpf) or not all_integer(ypf)):
+                hor_vert_only = False
+            force_trace = get_length and ((not done) or n_sub_paths > 0)    # :846
+            roi_type = guess_type(len(x_points), uncal_length,          # :847
+                                  hor_vert_only, force_trace, closed)
+            made = None                                                 # :848
+            if roi_type == roi_module.COMPOSITE and rois is not None:   # :849
+                raise NotTranscribed(
+                    "PyFiji has no ShapeRoi.makeShapeFromArray and no flattening "
+                    "PathIterator, which :850-852 runs on a subpath holding a quadratic or "
+                    "a cubic to turn it into a FREEROI. Only a shape with a curve in it "
+                    "reaches this; ThresholdToSelection builds none")
+            if roi_type != NO_TYPE:                                     # :853
+                made = create_roi(roi, xpf, ypf, roi_type)              # :854
+            if rois is not None and made is not None:                   # :856
+                rois.append(made)
+            if task == ONE_ROI:                                         # :858
+                if len(rois) > 1:                                       # :859
+                    rois.clear()                                        # :860
+                    rois.append(roi)                                    # :861
+                    return 0.0                                          # :862
+            total_length += path_length                                 # :869
+        if seg_type == NO_SEGMENT_ANY_MORE:                             # :871
+            return total_length if get_length else 0                    # :872
+        closed = False                                                  # :874
+        if seg_type == SEG_MOVETO:                                      # :876
+            x_points.clear()                                            # :877
+            y_points.clear()                                            # :878
+            n_sub_paths += 1                                            # :880
+            path_length = 0                                             # :881
+            start_cal_x = coords[0]                                     # :882
+            start_cal_y = coords[1]                                     # :883
+            closed = False                                              # :884
+            hor_vert_only = True                                        # :885
+        elif seg_type == SEG_LINETO:                                    # :887
+            path_length += math.sqrt((last_cal_y - coords[1]) ** 2      # :888
+                                     + (last_cal_x - coords[0]) ** 2)
+        elif seg_type in (SEG_QUADTO, SEG_CUBICTO):                     # :890, :896
+            uncal_length = float("nan")                                 # :895, :901
+        elif seg_type == SEG_CLOSE:                                     # :903
+            path_length += math.sqrt((last_cal_x - start_cal_x) ** 2    # :904
+                                     + (last_cal_y - start_cal_y) ** 2)
+            fcoords[0] = x_points[0]                                    # :905
+            fcoords[1] = y_points[0]                                    # :906
+            closed = True                                               # :907
+        if len(x_points) > 0 and seg_type in (SEG_LINETO, SEG_CLOSE):   # :912
+            dx = f32(fcoords[0] - x_points[-1])                         # :913
+            dy = f32(fcoords[1] - y_points[-1])                         # :914
+            uncal_length += math.sqrt(dx * dx + dy * dy)                # :915
+            if dx != 0.0 and dy != 0.0:                                 # :916
+                hor_vert_only = False
+        if count > 0:                                                   # :918
+            x_points.append(fcoords[count - 2])                         # :919
+            y_points.append(fcoords[count - 1])                         # :920
+            last_cal_x = coords[count - 2]                              # :921
+            last_cal_y = coords[count - 1]                              # :922
+
+
+def shape_to_roi(roi):
+    """`shapeToRoi`, ShapeRoi.java:501-511 — *"attempts to convert this ShapeRoi into a single
+    non-composite Roi"*.
+
+        PathIterator pIter = shape.getPathIterator(new AffineTransform());
+        ArrayList rois = new ArrayList();
+        parsePath(pIter, ONE_ROI, rois);
+        if (rois.size() == 1) return (Roi)rois.get(0); else return null;
+
+    **The identity transform is not a no-op in Java and is one here.** `getPathIterator(new
+    AffineTransform())` hands back the segments with an identity applied — `Path2D`'s iterator
+    checks `at == null || at.isIdentity()` and copies the coordinates either way — so what
+    `parse_path` walks is the segment list, which is what `Path.segments` is.
+
+    `rois.size() == 1` is true in two different ways and both are ij1's: one subpath that
+    became a classical roi, **or** `parse_path`'s `ONE_ROI` bail, which clears the list and
+    puts `this` in it. So this returns the `ShapeRoi` itself for a multi-subpath shape, and
+    `try_simplify`'s `null` test never sees it.
+    """
+    if roi.shape is None or not isinstance(roi.shape, Path):            # :502
+        return None
+    rois: list = []                                                     # :504
+    parse_path(roi, ONE_ROI, rois)                                      # :506
+    return rois[0] if len(rois) == 1 else None                          # :507-510
+
+
+def try_simplify(roi):
+    """`trySimplify`, ShapeRoi.java:518-521 — the last statement of
+    `ThresholdToSelection.getRoi`.
+
+        Roi roi = shapeToRoi();
+        return (roi==null) ? this : roi;
+
+    *"an ij.gui.Roi object, which is either the non-composite roi, or this ShapeRoi (if such a
+    conversion is not possible) or null if this is an empty roi"* — and the javadoc's third
+    case cannot happen through `shapeToRoi`, which answers `null` only for a shape that is not
+    a `GeneralPath` or a `rois` list of some size other than one.
+
+    **`copyAttributes` is ij1's own caveat and is not called here**: its javadoc says *"for
+    showing as a Roi, one should apply copyAttributes"*, and `ThresholdToSelection:412` does
+    not — so the stroke colour, fill colour and name of the composite are dropped on the floor
+    by ij1 too, and a port that copied them would be the one diverging.
+    """
+    simplified = shape_to_roi(roi)                                      # :519
+    return roi if simplified is None else simplified                    # :520
+
+
+def get_float_polygon(roi, flatness, separate_subpaths, add_point_for_close,
+                      absolute_coord):
+    """`getFloatPolygon(Shape, double, boolean, boolean, boolean)`, ShapeRoi.java:1124-1163.
+
+    *"Returns a FloatPolygon with all vertices of the flattened shape, i.e., the shape
+    approximated by straight line segments."* Returns `(xs, ys, n)` — `FloatPolygon`'s three
+    fields — because PyFiji has no `FloatPolygon` class.
+
+    **The flattener is the one thing this does not have, and for this port's one caller it is
+    the identity.** `getFlatteningPathIterator` (`:628-630`) is
+    `s.getPathIterator(new AffineTransform(), fl)`, and `java.awt.geom.FlatteningPathIterator`
+    subdivides **only** quadratic and cubic segments — a path of moves, lines and closes comes
+    out of it segment for segment, whatever `flatness` is. `ThresholdToSelection` builds
+    exactly such a path, so `FILL_FLATNESS` decides nothing about `Create Selection`'s pixels
+    and the module docstring's *"the flattener is the thing"* is **true of the curve case and
+    not of this one**. A `C` segment raises by the flattener's name rather than being walked.
+
+    `separate_subpaths` puts a NaN between subpaths, which `ij.process.PolygonFiller`'s float
+    arm reads as *"close this subpath and start another"* (`PolygonFiller.java:122-127`,
+    `ij1/polygon_filler.build_edge_table`). That is the whole mechanism by which a composite
+    selection's holes survive into its mask.
+
+    **`SEG_MOVETO` falls through to `SEG_LINETO` in ij1** (`:1137-1143`, no `break`), so the
+    move's own point is added like any vertex; the `subPathStart` assignment is the only thing
+    the move does on its own.
+    """
+    if roi.shape is None:                                               # :1125
+        return None
+    xp: list = []                                                       # :1127-1128
+    yp: list = []
+    sub_path_start = 0                                                  # :1131
+    for segment in roi.shape.segments:                                  # :1132
+        seg_type = _SEG_TYPE[segment[0]]                                # :1133
+        if seg_type in (SEG_QUADTO, SEG_CUBICTO):
+            raise NotTranscribed(
+                "PyFiji has no java.awt.geom.FlatteningPathIterator, which "
+                "ShapeRoi.getFlatteningPathIterator:628-630 runs over a curved segment at "
+                f"a declared deviation of {flatness}. Only a shape built from a quadratic "
+                "or a cubic reaches it; ThresholdToSelection's are moves, lines and closes")
+        if seg_type == SEG_MOVETO:                                      # :1135
+            if (separate_subpaths and len(xp) > 0                       # :1136
+                    and not math.isnan(xp[-1])):
+                xp.append(float("nan"))                                 # :1137
+                yp.append(float("nan"))                                 # :1138
+            sub_path_start = len(xp)                                    # :1140
+            xp.append(segment[1])                                       # :1142, the fallthrough
+            yp.append(segment[2])                                       # :1143
+        elif seg_type == SEG_LINETO:                                    # :1141
+            xp.append(segment[1])                                       # :1142
+            yp.append(segment[2])                                       # :1143
+        else:                                                           # :1145, SEG_CLOSE
+            is_closed = (xp[-1] == xp[sub_path_start]                   # :1146
+                         and yp[-1] == yp[sub_path_start])
+            if add_point_for_close and not is_closed:                   # :1147
+                xp.append(xp[sub_path_start])                           # :1148
+                yp.append(yp[sub_path_start])                           # :1149
+            elif is_closed:                                             # :1150
+                xp.pop()                                                # :1151
+                yp.pop()                                                # :1152
+            if (separate_subpaths and len(xp) > 0                       # :1154
+                    and not math.isnan(xp[-1])):
+                xp.append(float("nan"))                                 # :1155
+                yp.append(float("nan"))                                 # :1156
+    if absolute_coord:                                                  # :1163
+        xb, yb = f32(x_base(roi)), f32(y_base(roi))
+        xp = [f32(v + xb) for v in xp]                                  # :1164
+        yp = [f32(v + yb) for v in yp]                                  # :1165
+    n = len(xp)                                                         # :1167
+    if n > 0 and math.isnan(xp[n - 1]):                                 # :1168
+        n -= 1
+    return xp, yp, n                                                    # :1169
+
+
+def get_mask(roi):
+    """`getMask`, ShapeRoi.java:1034-1060 — the composite selection's byte mask.
+
+        FloatPolygon fpoly = getFloatPolygon(FILL_FLATNESS, true, false, false);
+        PolygonFiller pf = new PolygonFiller(fpoly.xpoints, fpoly.ypoints, fpoly.npoints,
+                                             (float)(getXBase()-x), (float)(getYBase()-y));
+        mask = pf.getMask(width, height);
+
+    **ij1 used to do this with `Graphics2D.fill` and stopped**, and the commented-out block it
+    left behind at `:1043-1056` says why in its own words: *"would in principle work, but is
+    very inaccurate … For near-vertical polygon edges of 1000 pixels length, the deviation can
+    be >0.8 pixels in x. Thus, approximating the shape by a polygon and using the PolygonFiller
+    is more accurate (and roughly equally fast). --ms Jan 2018"*. That comment is the reason
+    this method is reachable here at all: `java.awt.Graphics2D`'s rasteriser is a mechanism
+    this port names as absent, and ij1 took it out of this path eight years ago.
+
+    `cachedMask` (`:1036-1039`) is not transcribed — PyFiji's `Roi` is a value object with no
+    mutable cache, and the cache is keyed on the box it was built at, so a caller that asked
+    twice would get the same answer either way.
+
+    The offsets are `getXBase()-x` and `getYBase()-y`, which are **zero** for every ShapeRoi
+    `new` above builds: that constructor takes the shape's integer bounds, so the float origin
+    and the integer one are the same number. They are passed anyway, because `bounds` is a
+    field a future caller can set and a hard-coded zero would be a claim about the class
+    rather than about today's callers.
+    """
+    if roi.shape is None:                                               # :1035
+        return None
+    if roi.shape.winding != WIND_EVEN_ODD:
+        raise NotTranscribed(
+            "PyFiji fills a composite selection with ij.process.PolygonFiller, whose "
+            "scan-line crossing parity is the even-odd rule, and this path declares "
+            "WIND_NON_ZERO. java.awt.geom.Area is what ij1 would need to tell the two "
+            "apart and ADR 0007 section 6 declines it")
+    from pyfiji.ij1.polygon_filler import PolygonFiller
+
+    xp, yp, n = get_float_polygon(roi, FILL_FLATNESS, True, False, False)   # :1057
+    filler = PolygonFiller()                                            # :1058
+    filler.set_polygon_float(xp, yp, n,
+                             f32(x_base(roi) - roi.x), f32(y_base(roi) - roi.y))
+    return filler.get_mask(roi.width, roi.height)                       # :1059

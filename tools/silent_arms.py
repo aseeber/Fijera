@@ -2489,9 +2489,18 @@ ROW_EXPOSURE = 214
 #: only to say the absence is **conditional on it**. The lead has the subject; the live call
 #: is the condition. That is the whole distinction this gate encodes, arriving for once with
 #: no ambiguity about which of the two it is.
+#:
+#: **`subject` went 11 -> 12 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, on
+#: `ij1/shape_roi.py:70` — the struck half of a correction whose lead lists seven parser
+#: methods and whose successor says four of them landed. `shape_to_roi` is now a live
+#: function of that module, so the raw candidate fires on a method the sentence names in
+#: order to say it is **no longer** absent. The gate reads the lead and the lead is the
+#: subject, which is right; what the specimen adds to the eleven before it is the first case
+#: where the sentence is a *historical* one rather than a conditional one, so the gate is
+#: now doing two jobs under one name and that is worth a reader's suspicion.
 GATED = {
     "bounded": 5,
-    "subject": 11,
+    "subject": 12,
     "corrected": 6,
     "arity": 0,
 }

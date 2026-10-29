@@ -5191,6 +5191,16 @@ def roi_string(roi):
     shape a third time: **a refusal naming an absence goes stale silently, because nothing
     checks the reason a raise gives.**
 
+    **The composite arm arrived with [#621](https://github.com/aseeber/PyFiji/issues/621),
+    and it is the first one whose own row needed both it and the arm below.**
+    `Edit ▸ Selection ▸ Create Selection` records `9:0,0,64,64:de892129` on the 8-bit
+    specimen and `4:0,0,96,64:5aab2559` on the 16-bit one (`command-effects.tsv:112`), and
+    the fork between them is `ShapeRoi.trySimplify` — the same threshold, the same tracer,
+    two subpaths on one specimen and one on the other. So this function answers that row
+    twice through two different masks, and a defect in either arm shows on exactly one
+    specimen. The two sentences above each record a *refusal* going stale; this one records
+    the opposite shape, a widening whose oracle existed before the widening did.
+
     The line and point types still raise, and for a different reason that is not about
     evidence: `ij.gui.Line` and `ij.gui.PointRoi` have no mask in ij1 at all. A type this
     cannot answer raises rather than returning a shortened string, because an `img.roi`
@@ -5200,7 +5210,7 @@ def roi_string(roi):
     (`PolygonRoi.java:555-568`) and not this tool's convention: PyFiji's `Roi.xs`/`ys` are
     absolute image pixels, so the subtraction below is the conversion ij1 never has to make.
     """
-    from pyfiji.ij1 import oval_mask, polygon_filler, roi as roi_module
+    from pyfiji.ij1 import oval_mask, polygon_filler, roi as roi_module, shape_roi
 
     if roi is None:
         return "none"
@@ -5211,12 +5221,25 @@ def roi_string(roi):
         # `OvalRoi.getMask()` (`OvalRoi.java:403-425`), which `ij1/oval_mask.py` is, and
         # which takes the box and nothing else — an oval has no vertices to shift.
         return f"{box}:{hex8(hashlib.sha256(oval_mask.get_mask(roi.width, roi.height).tobytes()).digest())}"
+    if roi.type == roi_module.COMPOSITE:
+        # `ShapeRoi.getMask()` (`ShapeRoi.java:1034-1060`), which `ij1/shape_roi.get_mask`
+        # is: the shape walked into a NaN-separated float polygon and handed to the same
+        # `PolygonFiller` the arm below uses, at the offsets `:1057` passes. Arrived with
+        # [#621](https://github.com/aseeber/PyFiji/issues/621) and `command-effects.tsv:112`
+        # is what grades it — `Create Selection` records `9:0,0,64,64:de892129` on the 8-bit
+        # specimen, a composite with holes, and `4:0,0,96,64:5aab2559` on the 16-bit one,
+        # where `trySimplify` reduced the same shape to a `TRACED_ROI` and the arm below
+        # answers instead. **One row, two arms, two digests**, which is why neither arm can
+        # be checked by the other.
+        return (f"{box}:"
+                f"{hex8(hashlib.sha256(shape_roi.get_mask(roi).tobytes()).digest())}")
     if roi.type not in _MASKED_BY_POLYGON_FILLER:
         raise Unmeasured(
             f"roiStr appends a mask digest for a non-rectangular Roi (type "
-            f"{roi.type}), and PyFiji builds a mask for the polygon family only — "
-            f"ij.gui.OvalRoi.getMask has ij1/oval_mask.py behind it and no measured cell "
-            f"to check it against, and the line and point types have no mask in ij1")
+            f"{roi.type}), and PyFiji builds a mask for the polygon family and the "
+            f"composite only — ij.gui.OvalRoi.getMask has ij1/oval_mask.py behind it and "
+            f"no measured cell to check it against, and the line and point types have no "
+            f"mask in ij1")
     filler = polygon_filler.PolygonFiller()
     filler.set_polygon([v - roi.x for v in roi.xs],
                        [v - roi.y for v in roi.ys], len(roi.xs))

@@ -1694,7 +1694,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `--method Toolbar.add_tool` answers `refuses` with 318 behind it, because `barrier`
     # falls back to the bare name -- so the tool's population and its resolver disagree,
     # which neither the #613 case nor this one could show alone.
-    assert census["refuses"] == 1230, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1230 -> 1234 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, four, and
+    # the whole landing is eight methods: `ThresholdToSelection.convert`/`run` and
+    # `Selection.run`/`create_selection_from_mask` refuse, their two `__init__`s and
+    # `setup`/`set_show_status` are `built`. Measured against a worktree at `HEAD`: eight
+    # arrived, **none left and none flipped**.
+    #
+    # **AND THE MODULE-NOT-A-CLASS BLIND SPOT GAINS A THIRD MEMBER ON THE SAME COMMIT.**
+    # Five of this landing's methods are in `ij1/shape_roi.py` -- `parse_path`,
+    # `guess_type`, `create_roi`, `try_simplify` and `get_mask`, which is `ShapeRoi`'s
+    # parser and the half of the row's digest the tracer does not produce -- and **not one
+    # of them is in the eight**, because that module has been free functions over
+    # `roi.Roi` since #548 (ADR 0007 section 6's ruling for the eleven `Roi` subclasses).
+    # #613 found the blind spot on a class that renamed itself, #615 on one that stopped
+    # being a class, and this is the first on a class that was **never** one here by
+    # decision -- so the disagreement set is now `toolbar`, `colors`, `menus`, `prefs`,
+    # `undo`, `macro_installer` and `shape_roi`, and three different causes put files in it.
+    assert census["refuses"] == 1234, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "

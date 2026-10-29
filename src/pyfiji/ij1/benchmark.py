@@ -111,7 +111,19 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   `particle_analyzer.NOT_TRANSCRIBED["composite"]`, one of ten arms *inside* a row that
   runs. So `Benchmark` is the second row in a row to show that building a mechanism in full
   frees nothing here, and the obstacle it would name next is not a class but a checkbox.
-* `:102-116` — the overlay walk, `imp.getStatistics()` and the guard that compares three
+
+  **[#621](https://github.com/aseeber/PyFiji/issues/621) built that class and this row moved
+  by one word of the same string.** The `composite` arm runs — driving `"clear composite"`
+  through `executer.run_with_options` on the 16-bit specimen now completes — and `"overlay"`
+  stops it one statement later, at `:937`'s `showOverlay`, which is
+  `particle_analyzer.NOT_TRANSCRIBED["show"]`: seven output images, `drawParticle`
+  (`:1012-1021`) and the five `draw*` methods under it. **Three consecutive tickets have now
+  priced this row by the thing *under* it, named the thing correctly, and been wrong about
+  the distance** — #527 moved it off `ImagePlus.paste`, #564 off `ParticleAnalyzer` the
+  class, #621 off `ThresholdToSelection` the class — and each time what stopped it next was
+  another arm of the row that was already running. The lead is unchanged for the reason #615
+  gave, and `NOT_TRANSCRIBED_SENTENCE`'s tail is re-pointed from `composite` to `show`.
+* `:102-116`— the overlay walk, `imp.getStatistics()` and the guard that compares three
   constants against it. `ij.process.ImageStatistics` is named in `ij1/fft.py`'s and
   `ij1/analyzer.py`'s headers as the engine PyFiji has not built.
 * `:48`, `:52` — `Median...` is built (`ij1/rank_filters.py`, nine of ten rows run since
@@ -194,10 +206,10 @@ NOT_TRANSCRIBED_SENTENCE = (
     "ip.setAutoThreshold(ISODATA2, RED_LUT) fallback. Benchmark.analyzeParticles:98 and "
     ":100 take NEITHER — they pass \"Default\", which is the :1502 arm #555 built — so this "
     "row is two statements past this sentence, and :101's own options string now stops it "
-    "inside a row that runs, on the Composite ROIs arm of ij1/particle_analyzer's "
-    "NOT_TRANSCRIBED. The queue cannot be re-pointed at either: a command string is not an "
-    "edge in ij1's call graph. See the entry in command_survey.MECHANISM_NAMES for the "
-    "price of that re-filing")
+    "inside a row that runs, on the Show: arm of ij1/particle_analyzer's NOT_TRANSCRIBED. "
+    "The queue cannot be re-pointed at either: a command string is not an edge in ij1's "
+    "call graph. See the entry in command_survey.MECHANISM_NAMES for the price of that "
+    "re-filing")
 
 
 def _refuse():
