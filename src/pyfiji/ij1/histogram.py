@@ -146,9 +146,8 @@ mode under any options string without `slice` in it.
 
 NOT TRANSCRIBED
 ===============
-Four sites, and **none of them names a mechanism**, because the row runs:
+Three sites, and **none of them names a mechanism**, because the row runs:
 
-    modal     :170            ij.gui.YesNoCancelDialog        the stack question
     record    :175-180        ij.plugin.frame.Recorder        two recordOption calls
     alt       :35             IJ.setKeyUp                     clears a modifier, then repaints
     range16   :51             ImagePlus.getDefault16bitRange  a static nothing here can set
@@ -156,15 +155,23 @@ Four sites, and **none of them names a mechanism**, because the row runs:
 `plot` is gone: it named `ij.gui.HistogramWindow` and
 [#569](https://github.com/aseeber/PyFiji/issues/569) built it.
 
-**`modal` is still above everything else on a stack of more than one slice**, and that is
-the one thing about this row a reader must not lose. `setupDialog:170` asks *Include all N
-images?* through a modal box PyFiji has no path to, so a **hand** click on either of ADR
-0014's specimens stops there, one statement before the histogram. A click that arrives with
-a macro options string takes `:164` instead and never sees the box, which is the arm
-`command-effects.tsv:356` drove and the arm `classify_row` grades. Its sentence is here
-rather than in a `MENU_GAPS` entry because `ij1/ij.py:547` already refuses at the same
-widget for the shared helper, and a second entry on the same door would be the same gap
-counted twice.
+~~**`modal` is still above everything else on a stack of more than one slice**~~ --
+**paid by [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the paragraph it
+replaces is worth keeping as a shape. It said `setupDialog:170` asks *Include all N
+images?* through a modal box PyFiji had no path to, so a **hand** click on either of ADR
+0014's specimens stopped there, one statement before the histogram; a click arriving with a
+macro options string takes `:164` instead and never sees the box, which is the arm
+`command-effects.tsv:356` drove and the arm `classify_row` grades.
+
+Both halves were true and the first one has stopped being. `ij.gui.YesNoCancelDialog` is
+built, so this method's `:170-181` is transcribed whole -- the box, the three answers and
+the two `Recorder.recordOption` calls -- and a hand click on a stack now gets ij1's own
+question. **What that exposes is how little of this copy was ever ij1's shared helper**:
+`IJ.setupDialog` has nine statements this one has not (the `hotkey` escape, the composite
+arm, `hideProcessStackDialog`, the Undo note, the virtual-stack refusal), and the only
+thing the two had in common was the widget. The old sentence pointed at `ij1/ij.py` to
+avoid *"the same gap counted twice"*, which was right about the gap and is what made the
+drift invisible: two doors onto one absence look like one door until the absence is paid.
 
 `alt` is the smallest of the five and the only one that is a *write*: `:35` is
 `IJ.setKeyUp(KeyEvent.VK_ALT)`, which sets `altDown=false` and calls `updateStatus()`
@@ -575,11 +582,22 @@ class Histogram:
         match and neither does `stack=1`, while `restack ` does. That is the same substring
         test `IJ.setupDialog:1265` makes, and it is the one place the copy did not drift.
 
-        The `YesNoCancelDialog` at `:170` is not transcribed — see the module docstring's
-        `modal` entry — and neither are `:175-180`'s two `Recorder.recordOption` calls, which
-        are the only writes in this method and are what makes the answer reproducible from a
-        recorded macro afterwards.
+        **`:170`'s box is built as of [#620](https://github.com/aseeber/PyFiji/issues/620)**
+        and so are `:175-180`'s two `Recorder.recordOption` calls, which are the only writes
+        in this method and are what makes the answer reproducible from a recorded macro
+        afterwards. Both are behind `IJ.recording()`, which is false with no recorder
+        window, so the `record` entry in the module docstring is about a *call site* that
+        exists and cannot fire rather than about a method that does not.
+
+        **The title is `"Histogram"` and not `"Process Stack?"`**, and the question is
+        *Include all N images?* rather than *Process all N images?* -- the copy's two
+        visible differences from `IJ.setupDialog`, and the reason this method exists at all.
+        Neither message begins with `Save`, so both boxes take `YesNoCancelDialog.java:38`'s
+        `else` and show Yes / No / Cancel.
         """
+        from pyfiji.ij1 import recorder, yes_no_cancel_dialog
+        from pyfiji.ij1.ij import IJ as _IJ
+
         stack_size = imp.stack_size()                             # :161
         if stack_size > 1:                                        # :162
             macro_options = macro.get_options()                   # :163
@@ -587,7 +605,18 @@ class Histogram:
                 if macro_options.find("stack ") >= 0:             # :165
                     return flags + plugin_filter.DOES_STACKS      # :166
                 return flags                                      # :168
-            raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['modal']} yet")   # :170-180
+            # `:170-171` passes `IJ.getInstance()`; PyFiji has no `ij.ImageJ`, so the parent
+            # is null exactly as it is in a headless ij1.
+            d = yes_no_cancel_dialog.YesNoCancelDialog(           # :170-171
+                None, STACK_QUESTION_TITLE, f"Include all {stack_size} images?")
+            if d.cancel_pressed:                                  # :172
+                return plugin_filter.DONE                         # :173
+            if d.yes_pressed:                                     # :174
+                if _IJ.recording():                               # :175
+                    recorder.record_option("stack")               # :176
+                return flags + plugin_filter.DOES_STACKS          # :177
+            if _IJ.recording():                                   # :179
+                recorder.record_option("slice")                   # :180
         return flags                                              # :182
 
 
@@ -598,15 +627,17 @@ class Histogram:
 #: Four sites, one row, and **no `MENU_GAPS`**: the row runs, so none of these may name a
 #: mechanism. The readings about the field, the heading and the drifted copy are in this
 #: module's docstring, never inside a refusal.
+#: `Histogram.java:171` -- the box's title, and it is **not** `IJ.setupDialog`'s. A
+#: constant because `tests/test_histogram.py` grades it against ij1's own literal and
+#: because the pair of titles is the cheapest evidence that this method is a copy rather
+#: than a call.
+STACK_QUESTION_TITLE = "Histogram"
+
 NOT_TRANSCRIBED: dict[str, str] = {
-    "modal": (
-        "a modal message box for ij.gui.YesNoCancelDialog (Histogram.java:170), the Include "
-        "all N images? question this class asks instead of calling IJ.setupDialog. "
-        "ij1/ij.py:547 already refuses at the same widget for the shared helper and names it "
-        "the same way, which is deliberate: a hand click on a stack stops at this box "
-        "whichever of the two methods reached it, and a driven one takes :164's macro arm "
-        "and never sees it. :172-180's three arms -- cancelPressed, yesPressed and the "
-        "fall-through -- are the whole of what a click decides here"),
+    # ~~`"modal"`~~ -- `ij.gui.YesNoCancelDialog` built and `:170-181` transcribed whole by
+    # [#620](https://github.com/aseeber/PyFiji/issues/620). The entry had been here since
+    # the row landed and was one of the two doors onto one absence; see the module
+    # docstring for what paying it showed about the other.
     "record": (
         "ij.plugin.frame.Recorder (Histogram.java:175-180), the two recordOption calls that "
         "write stack or slice into the macro a user is recording. ij1/recorder.py:199 "

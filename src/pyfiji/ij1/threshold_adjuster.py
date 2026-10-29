@@ -755,11 +755,12 @@ NOT_TRANSCRIBED = {
               "display range; ij1/stack_statistics.py has the class and declines a custom "
               "bin count, and IJ.setStackThreshold (IJ.java:1512-1550) is the second half, "
               "saving and restoring Analyzer.getMeasurements around its own StackStatistics"),
-    "nan": ("ij.gui.YesNoCancelDialog, which ThresholdAdjuster.java:844-845 puts up to ask "
-            "whether Apply on a 32-bit image should convert to an 8-bit mask or set the "
-            "background to NaN — a third modal shape beside GenericDialog and the file "
-            "chooser, and the `Set to NaN` answer then runs the NaN Background row, which is "
-            "ij.plugin.filter.NaNBackgrounder and is not in this tree"),
+    "nan": ("ij.plugin.filter.NaNBackgrounder, which the `Set to NaN` answer to "
+            "ThresholdAdjuster.java:844-845's box runs as a command, and which is not in "
+            "this tree. The box is ij.gui.YesNoCancelDialog and is built as of #620, so "
+            "this entry names what the answer reaches rather than the widget that asks: "
+            "both of its arms are a whole class away, the other being the 8-bit mask "
+            "conversion"),
     "method": ("fifteen of ij.process.AutoThresholder's seventeen histogram algorithms, "
                "which auto_thresholder.get_threshold refuses by name because "
                "command-effects.tsv:158 grades Default and nothing else — the drop-down "

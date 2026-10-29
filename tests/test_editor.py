@@ -1527,7 +1527,19 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # which of the two the work is in either, and `mechanism_reach` had the same blind spot
     # from the other side — it seeded `ij.plugin.tool.PlugInTool.<init>`, a base class with
     # eleven subclasses the one label touched none of.
-    assert len(live) == 24
+    #
+    # **23 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, one label:
+    # `File ▸ Open Next`, and it is the **first point on this axis that is exactly where
+    # the sentence put it**. `a modal message box`'s bill was 142 lines of
+    # `ij.gui.YesNoCancelDialog` and one call site; the sentence said *a raw
+    # `java.awt.Dialog` with nothing here to draw it*, and that is what it cost. Three of
+    # the four points above are correct sentences that mis-sized their rows; this one is a
+    # correct sentence that sized its row, and the only reason anyone can say so is that
+    # the entry held **one label from #509 to #620**, so there was nothing else in the bill
+    # to confuse it with. Which is the honest reading of the whole axis: this count has no
+    # column for size, and the one time it looks like it does is the one time the entry had
+    # a single label.
+    assert len(live) == 23
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1782,7 +1794,19 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # (#613), and now a node in ij1 that the row's own path never enters — three ways to
     # inflate a `sealed` column, all three invisible to `--check`, because a site set is
     # authored.
-    assert len(declared) == 15
+    #
+    # **14 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the **eleventh**
+    # reading is the seed one a fourth time, in the one shape the other three could not be:
+    # `a modal message box` was seeded with `("ij.IJ", "showMessageWithCancel")`, which
+    # builds a **`GenericDialog`** and is not a modal message box at all. #614's seed was
+    # too narrow, #613's too wide, #615's outside the label's reach — all three defensible
+    # readings of ij1's graph that turned out to measure the wrong thing. This one was
+    # refuted in writing, in this tree, by `ij1/ij.py`'s own docstring, 286 tickets before
+    # the name retired. So the eleventh reading is that a site set goes stale the way a
+    # prose number does, and nothing re-reads it: `--check` grades the *keys* of `SITES`
+    # against `MECHANISM_NAMES` and never asks whether a site still builds the class the
+    # entry is named after.
+    assert len(declared) == 14
 
 
 # ===========================================================================

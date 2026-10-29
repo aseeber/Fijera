@@ -623,17 +623,24 @@ def test_first_match_wins_when_two_patterns_do_compete():
     #148's precedent for an inert branch: plant the case rather than leave the branch
     untested, and pin *why* it was inert in the test above. Reordering the tuple has to
     change the answer, or `mechanism_named` is a dictionary lookup wearing a loop.
+
+    **The planted pair was `a modal message box` and `a non-image top-level window` until
+    [#620](https://github.com/aseeber/PyFiji/issues/620)** retired the first name. The
+    replacement is the two entries that are now adjacent in the tuple at that point, which
+    keeps the plant where the real competition would be: the window entry's pattern is a
+    three-way alternation and `ij.macro.Interpreter`'s is a class name, so a sentence naming
+    both is exactly the shape a real refusal could take.
     """
-    both = ("a modal message box for IJ.showMessage, hosted in a "
+    both = ("ij.macro.Interpreter running inside a "
             "non-image top-level window")
-    assert cs.mechanism_named(both) == "a modal message box"
+    assert cs.mechanism_named(both) == "a non-image top-level window"
     order = [name for name, _pattern in cs.MECHANISM_NAMES]
-    assert order.index("a modal message box") \
-        < order.index("a non-image top-level window")
+    assert order.index("a non-image top-level window") \
+        < order.index("ij.macro.Interpreter")
     flipped = tuple(sorted(cs.MECHANISM_NAMES,
-                           key=lambda nb: nb[0] != "a non-image top-level window"))
+                           key=lambda nb: nb[0] != "ij.macro.Interpreter"))
     assert next(name for name, pattern in flipped if re.search(pattern, both)) \
-        == "a non-image top-level window"
+        == "ij.macro.Interpreter"
 
 
 def test_an_undeclared_mechanism_makes_the_pane_red_and_names_the_row(monkeypatch):
@@ -2338,7 +2345,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # two above it, `IJ.setAutoThreshold`, is where that caution is false by two statements;
     # the two read together are this count's clearest statement that a queue entry's size
     # and a queue entry's reach are different quantities.
-    assert sum(counts) == len(live) == 24, (
+    #
+    # **24 -> 23 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, one label:
+    # `File > Open Next`, and `a modal message box` with it — the vocabulary 15 -> 14, a
+    # **fifth** consecutive one-and-one, which is now the longest run of those this count
+    # has had by two.
+    #
+    # The **fourteenth** shape, and it is the first where the entry's *site set* was the
+    # thing that was wrong. #613's entry was accurate and mis-sized, #615's was accurate and
+    # correctly sized; this one's lead sentence was accurate, its size was exact for a second
+    # time (142 lines of `ij.gui.YesNoCancelDialog`, one label, one landing), and one of its
+    # three declared sites — `IJ.showMessageWithCancel` — had been **the wrong class since
+    # #167**, 286 tickets earlier, with the correction written into `ij1/ij.py`'s own
+    # docstring the whole time. So a queue entry can be right in everything a reader checks
+    # and wrong in the one table nobody re-reads, and the three `mechanism_reach.DERIVES`
+    # citations that graded themselves green on every run all derived through that very
+    # site.
+    assert sum(counts) == len(live) == 23, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

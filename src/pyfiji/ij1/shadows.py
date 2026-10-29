@@ -195,10 +195,11 @@ class Shadows:
         answer.
 
         **A click with a stack in front then reaches `IJ.setupDialog`'s modal
-        `YesNoCancelDialog`**, which `ij.setup_dialog` refuses by name — the same refusal
-        `Gaussian Blur...`, `Multiply...` and every other `DOES_ALL` filter reaches, and a
-        mechanism already on the queue rather than a new one. A single-plane image takes
-        `IJ.java:1293`'s bare return and the row runs end to end.
+        `YesNoCancelDialog`** -- the same box `Gaussian Blur...`, `Multiply...` and every
+        other `DOES_ALL` filter reaches. ~~*"which `ij.setup_dialog` refuses by name"*~~:
+        **built by [#620](https://github.com/aseeber/PyFiji/issues/620)**, so the arm asks
+        *Process all N images?* and answers `DONE`, `flags|DOES_STACKS` or `flags`. A
+        single-plane image takes `IJ.java:1293`'s bare return and never sees it.
         """
         from pyfiji.ij1.ij import IJ, setup_dialog
 

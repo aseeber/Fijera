@@ -337,16 +337,24 @@ def test_a_single_plane_never_reaches_the_process_stack_box():
     assert ij.setup_dialog(None, 7) == 7, "the imp==null arm, `:1251-1254`"
 
 
-def test_a_stack_takes_the_macro_arm_or_refuses_by_name():
+def test_a_stack_takes_the_macro_arm_or_opens_the_box():
     """The two arms above the dialog, and the reference took the first of them.
 
     `macroOptions!=null` is tested **before** the `YesNoCancelDialog` (`:1262`), so an options
     string with no `stack ` in it returns `flags` and the filter processes one plane of a
     stack — which is how all 90 of the reference's `setupDialog` rows were recorded and is
     [#144](https://github.com/aseeber/PyFiji/issues/144)'s finding. With no options at all a
-    click reaches the box, and that is the refusal.
+    click reaches the box, and since [#620](https://github.com/aseeber/PyFiji/issues/620)
+    the box is built: three answers rather than a refusal, and the message carries this
+    stack's own slice count.
+
+    **`:1270`'s note is a capability test and not a question about the image.** A filter
+    declaring `NO_CHANGES` writes nothing, so there is nothing to undo and the warning is
+    dropped — two calls over the same stack, differing only in the flag word, differ in the
+    message.
     """
     import numpy as np
+    from pyfiji.ij1 import yes_no_cancel_dialog
 
     stack = image_plus.ImagePlus.from_array("st", np.zeros((3, 4, 4), np.uint8))
     macro.set_options("path=x.tif")
@@ -354,29 +362,57 @@ def test_a_stack_takes_the_macro_arm_or_refuses_by_name():
     macro.set_options("stack path=x.tif")
     assert ij.setup_dialog(stack, 7) == 7 | plugin_filter.DOES_STACKS
     macro.set_options(None)
-    with pytest.raises(NotTranscribed) as exc:
-        ij.setup_dialog(stack, 7)
-    assert "Process all 3 images?" in str(exc.value), "the box, with this stack's own count"
-    assert "YesNoCancelDialog" in str(exc.value)
+
+    seen = []
+
+    def press(button):
+        def listener(d):
+            seen.append(d)
+            d.action_performed(button)
+        yes_no_cancel_dialog.show_listener = listener
+
+    press("cancel")
+    assert ij.setup_dialog(stack, 7) == plugin_filter.DONE               # :1273-1274
+    assert seen[0].title == ij.PROCESS_STACK_TITLE
+    assert "Process all 3 images?" in seen[0].msg, "the box, with this stack's own count"
+    assert "no Undo" in seen[0].msg                                      # :1270
+    press("yes")
+    assert ij.setup_dialog(stack, 7) == 7 | plugin_filter.DOES_STACKS    # :1288
+    press("no")
+    assert ij.setup_dialog(stack, 7) == 7                                # :1293
+
+    press("cancel")
+    ij.setup_dialog(stack, plugin_filter.NO_CHANGES)
+    assert seen[-1].msg == "Process all 3 images?", "NO_CHANGES drops the note"
 
 
 @pytest.mark.parametrize("label,arg", LIFTED)
-def test_the_click_refuses_by_name_with_a_stack_and_no_options(label, arg, tmp_path):
-    """The row's own answer to the arm it does not have — through a **shown** dialog.
+def test_the_click_asks_process_stack_and_cancel_moves_no_pixel(label, arg, tmp_path):
+    """The row's own answer to the arm it does not have — through **two** shown dialogs.
 
     The precondition's specimens are stacks (17 and 16 slices), so this is the click a user
-    takes today with the reference's own image in front of them: the dialog opens, OK is
-    pressed, and *then* the *Process all N images?* box is named. What a user must not get is
-    silence or one plane processed as if they had said no.
+    takes today with the reference's own image in front of them: the filter's own dialog
+    opens, OK is pressed, and *then* the *Process all N images?* box is raised. Cancel is
+    `PlugInFilter.DONE`, which `PlugInFilterRunner` reads as *do nothing* — so not a pixel
+    moves, which is the assertion that used to be made about a refusal and is now made
+    about an answer ([#620](https://github.com/aseeber/PyFiji/issues/620)).
 
     Macro options are cleared for exactly this reason — with them set, `IJ.setupDialog`
     returns at `:1266` and never reaches the box, which is the arm the reference recorded and
-    the arm the cells above assert. So the dialog has to be really shown, which means the
-    door and the measurer stubs `test_new_image.py` established: `crude` is 7 px a character
+    the arm the cells above assert. So both dialogs have to be really shown, which means the
+    doors and the measurer stubs `test_new_image.py` established: `crude` is 7 px a character
     and not one assertion here is a coordinate.
     """
+    from pyfiji.ij1 import yes_no_cancel_dialog
+
     def ok(gd):
         gd.was_oked = True
+
+    seen = []
+
+    def cancel(d):
+        seen.append(d)
+        d.action_performed("cancel")
 
     saved = (generic_dialog.show_listener, generic_dialog.measurer)
     directory = tmp_path / "a"
@@ -388,13 +424,14 @@ def test_the_click_refuses_by_name_with_a_stack_and_no_options(label, arg, tmp_p
     try:
         generic_dialog.show_listener = ok
         generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
-        with pytest.raises(NotTranscribed) as exc:
-            executer.run(label)
+        yes_no_cancel_dialog.show_listener = cancel
+        executer.run(label)
     finally:
         generic_dialog.show_listener, generic_dialog.measurer = saved
-    assert "Process all 17 images?" in str(exc.value)
-    assert "YesNoCancelDialog" in str(exc.value)
-    assert cs.snapshot()["img.px"] == before, "refused before a pixel moved"
+    assert len(seen) == 1, "one Process Stack? box per click"
+    assert seen[0].title == ij.PROCESS_STACK_TITLE
+    assert "Process all 17 images?" in seen[0].msg
+    assert cs.snapshot()["img.px"] == before, "DONE, so not a pixel moved"
 
 
 # ---------------------------------------------------------------------------

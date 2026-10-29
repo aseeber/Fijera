@@ -5472,7 +5472,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # and the transcription behind it is two whole methods —
                                   # which is why `- UNBUILT_ARMS` does not move either: there
                                   # is one arm, and it is the one that refuses.
-                                  - len(next_image_opener.MENU_GAPS)
+                                  #
+                                  # **The table changed at
+                                  # [#620](https://github.com/aseeber/PyFiji/issues/620) and
+                                  # the value did not** — `MENU_GAPS` to `MENU_ROWS`, one
+                                  # either way — which is `about_box`'s note two terms down
+                                  # happening a third time, and the first time it has
+                                  # happened to a term whose own paragraph argued that the
+                                  # transcription behind it was already two whole methods.
+                                  # That paragraph is why the move cost nothing here: the
+                                  # row had been off `NotBuilt` since #334 and the only
+                                  # thing #620 changed was which side of
+                                  # `NeedsMechanism`/`runs` it sits on, and this expression
+                                  # does not look there.
+                                  - len(next_image_opener.MENU_ROWS)
                                   # [#315](https://github.com/aseeber/PyFiji/issues/315)'s
                                   # two, and they are the third shape this chain has seen:
                                   # two modules of one row each, like #319's pair, but the
@@ -8114,6 +8127,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # an empty dict beside a `MENU_ROWS` that now holds the same
                                # label is a reader's trap rather than a landing point.
                                + len(orthogonal_views.MENU_ROWS)
+                               # **`+ len(next_image_opener.MENU_ROWS)` as of
+                               # [#620](https://github.com/aseeber/PyFiji/issues/620)**, one
+                               # row, and it is the **fifth** term whose rows are read out of
+                               # the same dict on both sides of this expression — the
+                               # `NotBuilt` subtraction twenty screens up is written against
+                               # this module too, and #620 re-pointed it from `MENU_GAPS` to
+                               # `MENU_ROWS` without changing its size, exactly as #614 did
+                               # for `orthogonal_views` directly above. `MENU_GAPS` is
+                               # **deleted** rather than kept empty, for that term's reason.
+                               #
+                               # What this one adds to that one is the other table: `grid`'s
+                               # note nine screens up calls a `+1` here beside a `-1` in
+                               # `MECHANISM_NAMES` *"the same row counted in two tables"*,
+                               # and `stack_plotter`'s calls that the special case. This is
+                               # the second instance of the special case being the ordinary
+                               # one — `a modal message box` held exactly this label and
+                               # retired with it — so of the three terms that have had a
+                               # mechanism to lose, two lost it and one did not, and the
+                               # deciding fact each time is how many **other** labels the
+                               # name was holding.
+                               + len(next_image_opener.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8734,7 +8768,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #:
 #: `Window` is the **third** submenu to hold no backlog group at all, after `Process > Batch`
 #: and `Image > Stacks`, and it is the first to get there on a single row.
-BACKLOG_GROUPS = 22
+#:
+#: **22 -> 21 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, on a one-row
+#: group a **third** time in four landings -- `File @ invariant`, whose row was
+#: `Open Next`. The paragraph above predicted this in as many words: *the key is becoming a
+#: row count by attrition*, and three one-row groups out of the last four is the attrition.
+#: What stops it being a fourth repetition of the same note is which submenu: `File` is the
+#: **largest** submenu in the menu bar and it is now empty at the invariant tier while
+#: still holding `specimen-dependent` rows, so for the first time a group has cleared out
+#: of a submenu the backlog is not finished with. `Process > Batch`, `Image > Stacks` and
+#: `Window` each emptied whole; this one emptied a tier.
+BACKLOG_GROUPS = 21
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10165,7 +10209,18 @@ BACKLOG_GROUPS = 22
 #: covers, which is that **the refusal was right and the work it implied was not the work**.
 #: Four causes now, all of them *a label leaving a table*, and the pin still cannot tell any
 #: of them apart.
-BACKLOG_ROWS = 64
+#:
+#: **65 -> 64 with [#615](https://github.com/aseeber/PyFiji/issues/615)** and **64 -> 63 with
+#: [#620](https://github.com/aseeber/PyFiji/issues/620)**, one row each. The second is
+#: `File > Open Next`, and it is a **fifth** reading for the column this pin has no room
+#: for -- and the one the four above were missing. #605's row left with the mechanism
+#: unpaid, #607's because it had been paid and misnamed, #614's because what was paid was
+#: not an ij1 class, #613's because the refusal was right and implied the wrong work. This
+#: one leaves because the refusal was right, named an ij1 class, and the class is what it
+#: cost: 142 lines, one call site, and the row ran on the first drive. Five causes now, all
+#: of them *a label leaving a table*, and the pin still cannot tell any of them apart --
+#: which is the point, because the fifth is the only one a reader would call *ordinary*.
+BACKLOG_ROWS = 63
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11769,9 +11824,21 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: it. So this is the first landing to take a class key off a class with **one** row, and it
 #: is the `spanning` clause's complement: `BatchProcessor` had two rows and no class key
 #: because it does not measure; this had one row and a class key because it does.
-TICKETS = 19
+#:
+#: **19 -> 18 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, onto the
+#: **submenu** half (11 -> 10) with the class half flat at 8 -- so the two halves have now
+#: alternated across six of the last seven landings. `ij.plugin.NextImageOpener` backs one
+#: row and its cell is `invariant`, so it satisfies neither clause and never had a class
+#: key; what goes is `File @ invariant`, the submenu key, and the row under it is the last
+#: one that submenu had at that tier.
+#:
+#: Read beside #614 directly above, the pair is the rule's two clauses separated as cleanly
+#: as this tree can separate them: **same submenu, same tier, one row each, and opposite
+#: halves move**. `Orthogonal_Views` measures and `NextImageOpener` does not, and that is
+#: the only difference between them that the rule can see.
+TICKETS = 18
 TICKETS_BY_CLASS = 8
-TICKETS_BY_SUBMENU = 11
+TICKETS_BY_SUBMENU = 10
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12652,7 +12719,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # cleared whole; this moves it because a group with one class cleared at all. The
     # fifteen no-ops were the middle case — a class leaving a group somebody else is still
     # in — and the two ends have now both been seen.
-    assert len(span_only) == 18
+    #
+    # **18 -> 17 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, by #614's case
+    # exactly: `ij.plugin.NextImageOpener` does not span (one row, one submenu), `span_only`
+    # keys it by `File @ invariant`, and that group was its alone. Two instances of the
+    # one-class-group end in seven landings, against fifteen consecutive no-ops before them
+    # — which is the attrition `BACKLOG_GROUPS`' own ledger records from the other side: a
+    # backlog made mostly of one-row groups is a backlog where the two keying schemes agree
+    # about almost everything, so they now move together more often than they used to.
+    assert len(span_only) == 17
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -13615,7 +13690,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # left owes the same ticket it owed before. Thirteen divergences now, and this block no
     # longer needs a new entry to make the argument -- the next one will only measure
     # another class's spread.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (22, 12)
+    #
+    # **#620 is the next one and it measures exactly that** -- `(22, 12)` to `(21, 12)`,
+    # against a chosen rule that falls `TICKETS` 19 -> 18. `File @ invariant` empties on its
+    # one row, so a line goes; `ij.plugin.NextImageOpener` was that line's only class and
+    # keys **nowhere else**, so C(1,2)=0 pairs go with it. Fourth consecutive one-row group,
+    # and the series is now **0, 2, 3, 0** -- back where it started, because the fourth
+    # class has the first one's spread.
+    #
+    # What makes it worth a line rather than the predicted nothing is that this is the
+    # first of the four where the **chosen rule moves and the rival's pair count does not**.
+    # The three above were all `chosen 0, rival something`; here the chosen rule loses the
+    # submenu key `File @ invariant` and the rival loses a line and no pairs, so for one
+    # landing the two instruments disagree in the *opposite* direction. That is the strongest
+    # form of the argument this block makes: the rival is not merely noisier, it is
+    # uncorrelated. Fourteen divergences now.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (21, 12)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -14048,7 +14138,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # and tier. Ten agreements, five distinct routes, and the one thing none of the ten has
     # produced is a landing where the two rules disagree about the *count* — which is what
     # the pair census is for and what it keeps declining to find.
-                 else (r["submenu"], r["tier"])) == (21, 3)
+    #
+    # **(21, 3) -> (20, 3) with [#620](https://github.com/aseeber/PyFiji/issues/620)**,
+    # one key and **no pair**, and the rival agrees for the eleventh consecutive landing --
+    # by #580's identity route rather than the entry above's. `ij.plugin.NextImageOpener`
+    # is in neither `spanning` nor `measuring` (one row, one submenu, an invariant cell), so
+    # this rival and the chosen rule key its row by the **same** key, `File @ invariant`,
+    # and there is no split to be invisible.
+    #
+    # Eleven agreements, five routes, and still no disagreement about the count. Read
+    # against the *first* rival's entry for this same landing -- which moves its line count
+    # and not its pairs while the chosen rule moves -- the pair of ledgers now says
+    # something neither says alone: on one landing the submenu-and-tier rival diverged from
+    # the chosen rule and the spanning-aware one did not, so the clause that closes the gap
+    # is `spanning`, measured rather than argued.
+                 else (r["submenu"], r["tier"])) == (20, 3)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

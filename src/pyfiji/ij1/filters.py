@@ -195,8 +195,10 @@ class Filters:
         invariant refusal to reproduce. What can stop a click is the *runner*: `DOES_8C` is
         subtracted, so an 8-bit colour image is refused by `PlugInFilterRunner`'s type check
         (`plugin_filter_runner.wrong_type`), and `IJ.setupDialog`'s stack arm is a modal
-        `YesNoCancelDialog` that `ij.setup_dialog` refuses by name. Both are somebody else's
-        refusal, which is why this method has no vocabulary of its own.
+        `YesNoCancelDialog` that asks *Process all N images?* and can answer `DONE`
+        (~~*"that `ij.setup_dialog` refuses by name"*~~ until
+        [#620](https://github.com/aseeber/PyFiji/issues/620) built the box). Both are
+        somebody else's, which is why this method has no vocabulary of its own.
 
         **`DOES_ALL-DOES_8C+SUPPORTS_MASKING` is 93.** Written as the subtraction ij1 writes
         rather than as the number, because the number is only meaningful beside `Shadows`' 95

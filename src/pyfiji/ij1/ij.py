@@ -714,6 +714,31 @@ def free_memory(in_use=None, max_bytes=None):
     return f"{in_use_str} of {max_bytes // 1048576}MB ({percent_str}%)"
 
 
+#: `IJ.java:1272` — the box's title. A constant because
+#: `tests/test_plugin_filter_runner.py` grades it against ij1's own literal and because it
+#: is the one string of this arm that a `dlg=` cell would carry if any cell had one.
+PROCESS_STACK_TITLE = "Process Stack?"
+
+#: `IJ.java:55` — `public static boolean hideProcessStackDialog`, a bare static with no
+#: initialiser, so `false` at class load. Transcribed as a module global because `:1268` is
+#: a real guard with real writers in ij1, and **named** here rather than wired because this
+#: port has neither writer:
+#:
+#: * `ij.plugin.Options:74` — `Edit ▸ Options ▸ Misc...`'s *Hide "Process Stack?" dialog*
+#:   checkbox, which `ij1/histogram.py:127` already cites and which no built row reaches;
+#: * `ij.macro.Functions.restoreSettings:2956`, the macro `restoreSettings()` built-in,
+#:   which puts back whatever `saveSettings:2917` read — so a macro cannot *set* it either,
+#:   only restore it.
+#:
+#: **The comment this replaces named `Batch`/`BatchProcessor` as the setters and `setOption`
+#: as the macro route, and all three are wrong**: `grep -rn hideProcessStackDialog ij/`
+#: finds six lines in three files and neither batch class is among them. It had stood since
+#: [#144](https://github.com/aseeber/PyFiji/issues/144), unchecked for the reason
+#: [#598](https://github.com/aseeber/PyFiji/issues/598) gives — it was the statement
+#: immediately above a `raise`, so nothing ever executed it.
+hide_process_stack_dialog = False
+
+
 def setup_dialog(imp, flags):
     """`IJ.setupDialog(ImagePlus, int)`, IJ.java:1250-1295 — *"Process all N images?"*.
 
@@ -746,9 +771,26 @@ def setup_dialog(imp, flags):
     `tools/command_effects.js`'s options string carries `path=` and no `stack `, so all 90
     of the reference's `setupDialog` rows were recorded on the `return flags` arm at
     `:1266` — one plane of a 17-slice stack. That arm is transcribed, so PyFiji reproduces
-    the recorded cells exactly; the arm a **click** on a stack takes is the refusal below.
+    the recorded cells exactly.
     Two of #144's 19 candidate classes get their answer from this transcription rather
     than from a probe: `GaussianBlur` and `ImageMath` both end `showDialog` here.
+
+    **AND THAT IS WHY WIRING THE DIALOG MOVED NO COMMITTED CELL**
+    ([#620](https://github.com/aseeber/PyFiji/issues/620)). `:1262`'s `macroOptions!=null`
+    is **above** `:1271`, and every one of `command-effects.tsv`'s 422 rows was driven
+    through `IJ.run(label, options)`, which sets `Macro.setOptions` for the calling thread
+    (`command_effects.js:82-88`). So the reference's dismisser never saw this box on any
+    row — the derivation is in the table itself rather than in this sentence: **nine** rows
+    of that file carry a `dlg=` term and not one of them is a `Process Stack?`, over
+    specimens that are a 17-slice and a 16-slice stack. `tests/test_plugin_filter_runner
+    .py` asserts that count against the committed table, so the claim goes red if a later
+    walk ever records one.
+
+    What the wiring *does* change is what a **click** reaches, which is #525's question and
+    the one no cell answers: before it, a click on a stack raised `NotTranscribed` naming
+    this dialog from ten modules' sentences; now it lays the box out and takes one of the
+    three answers. The `IJ.error` at `:1278-1283` is reachable for the first time with it,
+    and it is the only `IJ.error` in this class whose message is **four** lines.
 
     `hotkey` (`:1251-1253`) is `ImageJ`'s one-shot *"this command came from a keystroke, do
     not ask"* flag, set by `ImageJ.keyPressed` and cleared here. PyFiji's accelerators go
@@ -761,8 +803,8 @@ def setup_dialog(imp, flags):
     the only writer). So the arm is transcribed with the mode test intact rather than
     named, because the test is the part that decides it and PyFiji can evaluate the test.
     """
-    from pyfiji.ij1 import composite_image, macro, plugin_filter
-    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1 import (composite_image, macro, plugin_filter, recorder,
+                            yes_no_cancel_dialog)
 
     if imp is None:                                                  # :1251-1254
         # `ij.hotkey` is the second disjunct and is the named absence above.
@@ -777,16 +819,42 @@ def setup_dialog(imp, flags):
             if "stack " in macro_options:
                 return flags | plugin_filter.DOES_STACKS
             return flags
-        # `:1268-1269`'s `hideProcessStackDialog` is a public static with no preference
-        # bit and no setter inside ij1 — `Batch`/`BatchProcessor` set it around a run and
-        # macros reach it through `setOption`. False in every session ij1 itself starts.
-        raise NotTranscribed(                                        # :1271-1292
-            f"a click with a {stack_size}-slice stack in front reaches "
-            f"IJ.setupDialog's YesNoCancelDialog (IJ.java:1271-1272), 'Process all "
-            f"{stack_size} images?' — a modal three-button message box PyFiji has no host "
-            f"for. It also decides Undo (the note at :1270), refuses a virtual stack "
-            f"with a size estimate (:1276-1285) and records the `stack` and `slice` "
-            f"options (:1286-1291). A single-plane image takes the :1293 return instead")
+        if hide_process_stack_dialog:                                # :1268-1269
+            return flags
+        # `:1270` — the note, and it is a **capability** test rather than a question about
+        # this image: a filter that declares `NO_CHANGES` writes nothing, so there is
+        # nothing to undo and nothing to warn about. The newline puts *"no Undo if you
+        # select \"Yes\"."* on its own `MultiLineLabel` row.
+        note = ("" if (flags & plugin_filter.NO_CHANGES)
+                else " There is\nno Undo if you select \"Yes\".")
+        # `:1271` passes `getInstance()`, the application frame. PyFiji has no `ij.ImageJ`
+        # (`ij1/commands.py` gives that reading), so the parent is null exactly as it is in
+        # a headless ij1 — and `YesNoCancelDialog` carries its parent without using it.
+        d = yes_no_cancel_dialog.YesNoCancelDialog(                  # :1271-1272
+            None, PROCESS_STACK_TITLE, f"Process all {stack_size} images?{note}")
+        if d.cancel_pressed:                                         # :1273
+            return plugin_filter.DONE                                # :1274
+        if d.yes_pressed:                                            # :1275
+            # `:1276` — `imp.getStack().isVirtual()`, which this port asks of the plane
+            # source (`image_stack.is_virtual`'s seam), and the same `NO_CHANGES` test as
+            # the note: a filter that writes nothing may read a virtual stack freely.
+            if imp.planes.is_virtual() and not (flags & plugin_filter.NO_CHANGES):  # :1276
+                # `:1277` — the estimate, and `+524288` is a **round-half-up** written as
+                # arithmetic: half of 1048576 added before an integer division. So a stack
+                # needing 0.4 MB reports 0 and one needing 0.6 MB reports 1.
+                size = (stack_size * imp.width * imp.height
+                        * imp.bytes_per_pixel() + 524288) // 1048576  # :1277
+                IJ.error(                                             # :1278-1283
+                    "Use the Process>Batch>Virtual Stack command\n"
+                    "to process a virtual stack or convert it into a\n"
+                    "normal stack using Image>Duplicate, which\n"
+                    f"will require {size}MB of additional memory.")
+                return plugin_filter.DONE                             # :1284
+            if IJ.recording():                                        # :1286
+                recorder.record_option("stack")                       # :1287
+            return flags | plugin_filter.DOES_STACKS                  # :1288
+        if IJ.recording():                                            # :1290
+            recorder.record_option("slice")                           # :1291
     return flags                                                     # :1293
 
 

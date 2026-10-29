@@ -246,11 +246,11 @@ NOT_TRANSCRIBED = {
     # atlas and the blend, built `drawString` over them, and all four statements it named
     # -- `:303`, `:306`, `:313` and `:319` -- now draw.
     "stacks": (
-        "IJ.setupDialog's Process-all-images arm, which SurfacePlotter.run:57 asks for "
-        "and :63-82 spends: ij1/ij.py's setup_dialog refuses the YesNoCancelDialog at "
-        "IJ.java:1271-1272 by name, so a click with a stack in front stops one statement "
-        "after the dialog and never reaches makeSurfacePlot. A single-plane image takes "
-        "IJ.java:1293's return and the row goes on"),
+        "SurfacePlotter.run:63-82's own statements, which a click with a stack in front "
+        "reaches once IJ.setupDialog has answered: the Process-all-images box at "
+        "IJ.java:1271-1272 is built as of #620, so the stack arm now stops one statement "
+        "later, inside :63-82, and never reaches makeSurfacePlot. A single-plane image "
+        "takes IJ.java:1293's return and the row goes on"),
 }
 
 
