@@ -116,7 +116,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         printer, profiler, projector, rank_filters, raw, resizer,
                         roi_defaults_dialog,
                         roi_enlarger, roi_scaler, roi_writer, rotator, salt_and_pepper,
-                        scale_bar, scale_dialog, scaler, slicer, specify_roi, straightener,
+                        scale_bar, scale_dialog, scaler, selection, slicer, specify_roi,
+                        straightener,
                         simple_commands, stack_combiner, stack_editor, stack_labeler,
                         stack_plotter,
                         stack_reducer,
@@ -6701,6 +6702,26 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 40 → 39 still somebody's
                                   # to build.
                                   - len(orthogonal_views.MENU_ROWS)
+                                  # **`- len(selection.MENU_ROWS)` as of
+                                  # [#621](https://github.com/aseeber/PyFiji/issues/621)**,
+                                  # one row, and it is the **smallest fraction of a class**
+                                  # any term here has ever subtracted: `ij.plugin.Selection`
+                                  # backs twenty rows and this takes one off `NotBuilt`.
+                                  # Every class-sized term above moves its class entire —
+                                  # `SIMPLE_COMMANDS_ROWS` twenty-four, `IMAGE_MATH_ROWS_307`
+                                  # seventeen, `zoom.MENU_ROWS` eight, and even the ones that
+                                  # split (4/20, 1/6, 3/4) split rows the class had *all*
+                                  # left `NotBuilt` with. This one does not: the other
+                                  # nineteen stay `NotBuilt` with no sentence, which is ADR
+                                  # 0018 §3's rule that a row nothing has walked gets no
+                                  # mechanism name. So `- 1` here is a claim about one
+                                  # `arg.equals` branch (`Selection.java:62`, `"from"`) and
+                                  # not about a file, and the matching `+ 1` below is the
+                                  # same branch — `len(selection.BUILT_LABELS)` rather than
+                                  # `len(MENU_ROWS)` there, because a module that registers
+                                  # one of twenty rows is exactly where those two dicts
+                                  # could drift apart.
+                                  - len(selection.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -8148,6 +8169,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # deciding fact each time is how many **other** labels the
                                # name was holding.
                                + len(next_image_opener.MENU_ROWS)
+                               # **`+ len(selection.BUILT_LABELS)` as of
+                               # [#621](https://github.com/aseeber/PyFiji/issues/621)**, one
+                               # row — `Edit ▸ Selection ▸ Create Selection` — and it is the
+                               # first term on this side whose module registers **one row of
+                               # a twenty-row class**. Every `BUILT_LABELS` term above it
+                               # (`simple_commands`, `browser_launcher`, `gel_analyzer`,
+                               # `clipboard`, `overlay_commands`, `rank_filters`,
+                               # `analyzer`) is spelled that way because its class *split*
+                               # between `runs` and a refusing bucket after the whole class
+                               # moved off `NotBuilt`. This one is spelled that way for the
+                               # opposite reason: nineteen of the twenty never left
+                               # `NotBuilt` at all, so `MENU_ROWS` and `BUILT_LABELS` hold
+                               # the same single label here and the subtraction twenty
+                               # screens up is the same `1`. The day a second argument lands
+                               # they come apart in whichever direction that argument goes,
+                               # and the two spellings are what makes that visible.
+                               + len(selection.BUILT_LABELS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -10220,7 +10258,25 @@ BACKLOG_GROUPS = 21
 #: cost: 142 lines, one call site, and the row ran on the first drive. Five causes now, all
 #: of them *a label leaving a table*, and the pin still cannot tell any of them apart --
 #: which is the point, because the fifth is the only one a reader would call *ordinary*.
-BACKLOG_ROWS = 63
+#:
+#: **63 -> 62 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, one row:
+#: `Edit > Selection > Create Selection`. No `<popup>` twin -- `<roipopup>`'s four
+#: `ij.plugin.Selection` rows are `Add to ROI Manager`, `Fit Spline`, `ROI Properties...`
+#: and `Create Mask`, none of them this label -- so the collision ledger holds a sixth time.
+#:
+#: **AND IT IS THE FIRST ROW TO LEAVE THIS COUNT FROM `NotBuilt` RATHER THAN FROM
+#: `NeedsMechanism` SINCE THE FIVE CAUSES ABOVE WERE WRITTEN.** Every one of those five is a
+#: row whose refusal **named** something: a guard, a misnamed mechanism, six AWT methods, an
+#: accurate sentence implying the wrong work, an ij1 class that cost what it said. This row
+#: had no sentence at all, because ADR 0018 section 3 forbids one for an argument nothing has
+#: walked -- so the five readings share a premise the sixth does not have, and `BACKLOG_ROWS`
+#: cannot see that either. What it means for the number is the thing worth writing down:
+#: `BACKLOG_GROUPS` stays at **21** and `TICKETS` at **18**, because `Edit > Selection @
+#: invariant` loses one of eighteen rows and keeps seventeen. A row leaving `NeedsMechanism`
+#: empties its group often enough that four of the five landings above moved both counts;
+#: a row leaving a twenty-row class's `NotBuilt` block cannot, and this is the first landing
+#: that shows the two numbers coming apart for **that** reason rather than for #613's.
+BACKLOG_ROWS = 62
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
