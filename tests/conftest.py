@@ -230,7 +230,7 @@ def _fresh_menu_bar():
 
 @pytest.fixture(autouse=True)
 def _no_leaked_dialog_door():
-    """Shut `generic_dialog`'s two process-wide doors after every test.
+    """Shut the **modal dialogs'** three process-wide doors after every test.
 
     **`CONTEXT.md`'s fifty-eighth caution prescribed this fixture and #93 is what needed it.**
     That caution says a suite whose subject can open a modal dialog needs an autouse fixture
@@ -250,12 +250,26 @@ def _no_leaked_dialog_door():
 
     After rather than before, like `_fresh_menu_bar`, so a test that installed a listener can
     still inspect what it captured.
+
+    **Three globals as of [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the
+    third is the one this caution is most exactly about. `ij.gui.YesNoCancelDialog` has
+    **no** escape: `GenericDialog.showDialog` disposes without showing under macro options
+    (`GenericDialog.java:1509-1512`) and `IJ.showMessage` prints to the console with no
+    application (`IJ.java:816-817`), so either of those two can leak and still finish.
+    This one cannot — its three buttons *are* its return value — so a leaked listener is a
+    real modal window and a `wait()` that only a person can end. Left `None`, the
+    constructor raises a `RuntimeError` naming both ways to install one, which is a test
+    failure a reader can act on.
+
+    `ij1/ij.setup_dialog`'s stack arm reaches it, which is why this matters beyond the one
+    row that names the class: **every** `PlugInFilter` clicked on a stack ends there.
     """
-    from pyfiji.ij1 import generic_dialog
+    from pyfiji.ij1 import generic_dialog, yes_no_cancel_dialog
 
     yield
     generic_dialog.show_listener = None
     generic_dialog.measurer = None
+    yes_no_cancel_dialog.show_listener = None
 
 
 @pytest.fixture(autouse=True)

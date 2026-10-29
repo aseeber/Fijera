@@ -531,18 +531,40 @@ def test_java_halves_toward_zero_and_nothing_in_the_reference_can_tell():
 # 3. The named absences
 # ---------------------------------------------------------------------------
 
-def test_a_stack_click_refuses_through_setup_dialog_and_a_single_image_does_not():
-    """The one refusal a click on this row can reach, and it is not this class's.
+def test_a_stack_click_asks_process_stack_and_a_single_image_does_not():
+    """The one *dialog* a click on this row can reach, and it is not this class's.
 
     `setup` ends in `IJ.setupDialog(imp, DOES_8G+DOES_8C+SUPPORTS_MASKING)`, whose stack arm
-    is a modal `YesNoCancelDialog` that `ij.setup_dialog` refuses by name — the same refusal
-    every other `DOES_*` filter reaches, and a mechanism already on the queue rather than one
-    this ticket added. The reference could not measure it (a dialog is a window) and it is
-    reachable here, so this is where it is pinned.
+    is a modal `YesNoCancelDialog` — the same box every other `DOES_*` filter reaches.
+    **Built as of [#620](https://github.com/aseeber/PyFiji/issues/620)**, so what was a
+    refusal here is now three answers, and all three are driven: Cancel is
+    `PlugInFilter.DONE`, Yes adds `DOES_STACKS` to the flag word, and No returns the flags
+    unchanged — which is exactly what the reference's macro thread got from `:1266` without
+    a box, and is why no committed cell moved.
+
+    The reference could not measure this (a dialog is a window) and it is reachable here,
+    so this is where it is pinned.
     """
+    from pyfiji.ij1 import plugin_filter, yes_no_cancel_dialog
+
     stack = sps._image("plain8", 17)
-    with pytest.raises(NotTranscribed, match="YesNoCancelDialog"):
-        salt_and_pepper.SaltAndPepper().setup("", stack)
+    seen = []
+
+    def press(button):
+        def listener(d):
+            seen.append(d)
+            d.action_performed(button)
+        yes_no_cancel_dialog.show_listener = listener
+
+    press("cancel")
+    assert salt_and_pepper.SaltAndPepper().setup("", stack) == plugin_filter.DONE
+    assert seen[0].title == "Process Stack?"
+    assert seen[0].msg.startswith("Process all 17 images?")
+    press("yes")
+    assert salt_and_pepper.SaltAndPepper().setup("", stack) == 67 | plugin_filter.DOES_STACKS
+    press("no")
+    assert salt_and_pepper.SaltAndPepper().setup("", stack) == 67
+    # A single plane never reaches `:1256`'s guard, so these two need no listener at all.
     assert salt_and_pepper.SaltAndPepper().setup("", sps._image("plain8", 1)) == 67
     assert salt_and_pepper.SaltAndPepper().setup("", None) == 67
 

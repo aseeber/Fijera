@@ -103,10 +103,12 @@ by `tools/salt_and_pepper_survey.py --compare`. Findings in
 `docs/wayfinder/salt-and-pepper-rows.md`.
 
 **The one thing it cannot reach is the dialog**, and this class does not own it:
-`IJ.setupDialog`'s stack arm is a modal `YesNoCancelDialog` that `ij.setup_dialog` refuses by
-name — the same refusal every `DOES_*` filter reaches with a stack in front of it, and a
-mechanism already on the queue rather than a new one. A single-plane image takes
-`IJ.java:1293`'s bare return and the row runs end to end.
+`IJ.setupDialog`'s stack arm is a modal `YesNoCancelDialog`, the same box every `DOES_*`
+filter reaches with a stack in front of it. ~~*"that `ij.setup_dialog` refuses by name"*~~
+— **built by [#620](https://github.com/aseeber/PyFiji/issues/620)**, so the arm now asks
+*Process all 17 images?* and takes one of three answers, and
+`tests/test_salt_and_pepper.py` drives all three. A single-plane image takes
+`IJ.java:1293`'s bare return and never sees it.
 """
 from __future__ import annotations
 
@@ -163,8 +165,9 @@ class SaltAndPepper:
         mask, and nothing in ij1's version does either.
 
         **A click with a stack in front then reaches `IJ.setupDialog`'s modal
-        `YesNoCancelDialog`**, which `ij.setup_dialog` refuses by name. A single-plane image
-        takes `IJ.java:1293`'s bare return and the row runs end to end.
+        `YesNoCancelDialog`**, built since #620: Cancel is `DONE`, Yes adds `DOES_STACKS`,
+        No returns these flags unchanged. A single-plane image takes `IJ.java:1293`'s bare
+        return and the row runs end to end without it.
         """
         from pyfiji.ij1.ij import setup_dialog
 

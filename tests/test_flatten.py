@@ -708,7 +708,18 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # true sentence has now produced both the cheapest label this count has lost and one of
     # the dearer ones, within three landings, and nothing in the sentence distinguished
     # them.
-    assert len(live) == 24, (
+    #
+    # **23 after [#620](https://github.com/aseeber/PyFiji/issues/620)**, one label, and it
+    # closes the paragraph above with the case it was missing. `a modal message box` was
+    # accurate in every clause *and* its cost is exactly what its sentence implied: a raw
+    # `java.awt.Dialog` with nothing here to draw it, 142 lines, one call site, and the row
+    # ran on the first drive. So within five landings a true sentence has produced the
+    # cheapest label this count has lost, one of the dearer ones, and one priced **exactly**
+    # — and the only reason the third can be said at all is that the entry held one label
+    # from #509 to #620, so there was nothing else in the bill to confuse it with. This
+    # count has no column for size, and the one time it looks like it does is the one time
+    # the entry had a single label.
+    assert len(live) == 23, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -732,7 +743,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "SECOND ticket paying a SECOND constructor of the same class, twenty-nine apart, "
         "and 32 after #599's three-of-three, "
         "and 31 after #604's one of four with the name kept, which paid a bill in full and "
-        "made the survivors cheaper by nothing")
+        "made the survivors cheaper by nothing, "
+        "and 23 after #620's one-and-one -- the entry whose published caution came out "
+        "EXACT for the second time, because it held one label for its whole life")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -773,7 +786,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # ij1's own 12,805 bytes, byte-identical to the jar's, and without it the 280 lines of
     # slot arrays would have had nothing to install. Five axes, and the only thing they
     # have in common is still that each was invisible from the entry's own sentence.)
-    assert len(cs.MECHANISM_NAMES) == 15, (
+    #
+    # **14 after [#620](https://github.com/aseeber/PyFiji/issues/620)**, one retired and none
+    # declared, its one label freed — and it is the first entry this vocabulary has lost
+    # whose declared **site set** turned out to be the thing that was wrong. The lead
+    # sentence was accurate and the size was exact; one of the three nodes
+    # `mechanism_reach.SITES` listed for it, `IJ.showMessageWithCancel`, builds a
+    # `GenericDialog` and had been ruled so at #167, 286 tickets earlier, in a docstring this
+    # tree carried the whole time. A **sixth** axis for the paragraph above, and the first
+    # that is not about what the entry cost: it is about what the entry *reached*, which no
+    # sentence in the vocabulary has ever been able to say.
+    assert len(cs.MECHANISM_NAMES) == 14, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -811,7 +834,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "TWO different constructors of the same class: ij.gui.HistogramWindow held "
         "Analyze > Histogram, which left at #569 through the one constructor that "
         "draws nothing, and Analyze > Distribution..., which leaves here through the "
-        "one that draws everything)")
+        "one that draws everything), "
+        "and 14 after #620 (one retired, none declared, its ONE label freed -- "
+        "and the FIRST entry this vocabulary has lost whose declared SITE SET was "
+        "wrong: ij.IJ.showMessageWithCancel builds a GenericDialog and #167 ruled "
+        "so 286 tickets earlier)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

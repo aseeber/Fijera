@@ -616,8 +616,10 @@ class TextWindow(QWidget):
         `ij1/text_window.is_results_title` has already stripped a `(Results)` suffix off, so
         the only title that can satisfy it is `Results` itself and that title never reaches
         this arm (`close:315` took it four lines earlier). The arm is therefore unreachable
-        rather than unbuilt, and `ij.gui.YesNoCancelDialog` and `TextPanel.saveAs` are named
-        here instead of stubbed.
+        rather than unbuilt, and `TextPanel.saveAs` is named here instead of stubbed —
+        `ij.gui.YesNoCancelDialog` was named beside it until
+        [#620](https://github.com/aseeber/PyFiji/issues/620) built it, and the arm did not
+        move, because every conjunct that stops it is a title or a null and none is a widget.
 
         **`unsavedLines` decides the first conjunct and `ResultsTable.show` never sets it.**
         `appendWithoutUpdate` (`TextPanel.java:226-232`) is the one append that leaves the flag

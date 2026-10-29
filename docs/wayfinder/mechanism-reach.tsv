@@ -29,12 +29,6 @@ Menus.uninstallPlugin	method	7	415	422
 Menus.uninstallPlugin	guarded	1	421	422
 Menus.uninstallPlugin	partial	1	421	422
 Menus.uninstallPlugin	sealed	1	421	422
-a modal message box	name	405	17	422
-a modal message box	class	422	0	422
-a modal message box	method	422	0	422
-a modal message box	guarded	421	1	422
-a modal message box	partial	404	18	422
-a modal message box	sealed	375	47	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422

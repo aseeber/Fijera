@@ -416,8 +416,10 @@ def test_activation_writes_the_static_and_close_clears_it(app):
 def test_close_takes_ij1s_own_no_prompt_arm_because_changes_is_false(app):
     """`close:1295`'s five conjuncts, and the one that decides is not the missing dialog.
 
-    ij1 prompts before closing a dirty editor with a `YesNoCancelDialog` this port has no form
-    for — the same absence #493 recorded at `TextWindow.saveContents:350`. It is unreachable
+    ij1 prompts before closing a dirty editor with a `YesNoCancelDialog` — a form this port
+    had none of when #493 recorded the same absence at `TextWindow.saveContents:350`, and
+    one [#620](https://github.com/aseeber/PyFiji/issues/620) built. **The test did not
+    move**, which is the whole of why it was written this way: it is unreachable
     here for a **different** reason: `changes` is the second conjunct and it is false on every
     editor this port opens, because the `TextListener` that would set it
     (`textValueChanged:1061-1085`) is not built. So the arm is skipped by ij1's own condition
@@ -1527,7 +1529,19 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # which of the two the work is in either, and `mechanism_reach` had the same blind spot
     # from the other side — it seeded `ij.plugin.tool.PlugInTool.<init>`, a base class with
     # eleven subclasses the one label touched none of.
-    assert len(live) == 24
+    #
+    # **23 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, one label:
+    # `File ▸ Open Next`, and it is the **first point on this axis that is exactly where
+    # the sentence put it**. `a modal message box`'s bill was 142 lines of
+    # `ij.gui.YesNoCancelDialog` and one call site; the sentence said *a raw
+    # `java.awt.Dialog` with nothing here to draw it*, and that is what it cost. Three of
+    # the four points above are correct sentences that mis-sized their rows; this one is a
+    # correct sentence that sized its row, and the only reason anyone can say so is that
+    # the entry held **one label from #509 to #620**, so there was nothing else in the bill
+    # to confuse it with. Which is the honest reading of the whole axis: this count has no
+    # column for size, and the one time it looks like it does is the one time the entry had
+    # a single label.
+    assert len(live) == 23
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1782,7 +1796,19 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # (#613), and now a node in ij1 that the row's own path never enters — three ways to
     # inflate a `sealed` column, all three invisible to `--check`, because a site set is
     # authored.
-    assert len(declared) == 15
+    #
+    # **14 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the **eleventh**
+    # reading is the seed one a fourth time, in the one shape the other three could not be:
+    # `a modal message box` was seeded with `("ij.IJ", "showMessageWithCancel")`, which
+    # builds a **`GenericDialog`** and is not a modal message box at all. #614's seed was
+    # too narrow, #613's too wide, #615's outside the label's reach — all three defensible
+    # readings of ij1's graph that turned out to measure the wrong thing. This one was
+    # refuted in writing, in this tree, by `ij1/ij.py`'s own docstring, 286 tickets before
+    # the name retired. So the eleventh reading is that a site set goes stale the way a
+    # prose number does, and nothing re-reads it: `--check` grades the *keys* of `SITES`
+    # against `MECHANISM_NAMES` and never asks whether a site still builds the class the
+    # entry is named after.
+    assert len(declared) == 14
 
 
 # ===========================================================================
@@ -1997,7 +2023,19 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # class, so `claim_audit.transcribed_classes` moves by one — and the landing's other
     # 280 lines went into `ij1/toolbar.py`, an existing module, so the count that reports
     # where transcription grows moved by one on the smallest file of the two.
-    assert port_barrier.MODULES == 304
+    #
+    # **304 -> 306 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, two at once
+    # and **one in each layer** — `ij1/yes_no_cancel_dialog.py` and
+    # `ui/yes_no_cancel_dialog.py` — which is #614's shape with the one difference that
+    # entry said could not happen to it: the `ij1/` half **does** transcribe an ij1 class,
+    # so `claim_audit.transcribed_classes` moves by one where #614's pair moved it by
+    # nothing. So the three pair-arrivals this pin has seen are now one of each kind: #606's
+    # both inside `ij1/` because one file calls the other, #614's straddling the boundary
+    # with no ij1 class on either side, and this one straddling it with a class on the ij1
+    # side and a Qt widget on the other. The boundary the note above is about is the
+    # toolkit, and a `java.awt.Dialog` is the one thing in ij1 that lands on both sides of
+    # it at once.
+    assert port_barrier.MODULES == 306
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2290,7 +2328,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # census cannot** -- `ij1/toolbar.py` holds free functions, not a class named after
     # `ij.gui.Toolbar` -- so this count moves by five where the barrier census moves by
     # zero over the same code, which is the widest those two have been apart.
-    assert port_barrier.REFUSING_DEFS == 339
+    # **339 -> 335 with [#620](https://github.com/aseeber/PyFiji/issues/620)**: four raisers
+    # left and **none arrived**, which is the first one-way move this count has had. The four
+    # are `next_image_opener._refuse`, `Histogram.setup_dialog`'s box, `IJ.setup_dialog`'s box
+    # and `RoiManager.delete`'s -- one door and three branch refusals, so
+    # `WHOLE_BODY_REFUSALS` falls by one. And the class that arrived raises too: its
+    # constructor raises a `RuntimeError` naming an uninstalled seam, which neither count
+    # sees, because a seam nobody installed is not a statement of ij1 nobody transcribed.
+    # That is `generic_dialog.show_dialog`'s arrangement exactly and is the distinction
+    # these two numbers exist to draw.
+    assert port_barrier.REFUSING_DEFS == 335
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2500,7 +2547,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # has ij1's own statements transcribed above it. A landing that pays a mechanism and
     # opens four guarded arms inside it moves the total by more than the doors, which is
     # the opposite shape to the row-starts-running entries above.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 83
+    # **83 -> 82 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, -1 against
+    # `REFUSING_DEFS`' -4, and it is the entry above run backwards: four raisers leave and
+    # exactly **one** of them is a door. `next_image_opener._refuse` is the door and its
+    # whole body was the raise; the three inside `Histogram.setup_dialog`,
+    # `IJ.setup_dialog` and `RoiManager.delete` each sat under ij1's own statements, so
+    # paying the box narrowed three methods and deleted one function. A landing that pays a
+    # mechanism **underneath** several arms takes less off this count than off the other,
+    # which is #615's split with its sign reversed and the first time both directions of it
+    # have been measured on the same pair of numbers.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 82
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2846,7 +2902,15 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # per file, and the one site that arrived is in `ij1/control_panel.py`, a module this
     # landing built nothing in. A raise is not one of this tool's sites, so two new modules
     # and five raisers moved the corpus by zero.
-    assert silent_arms.ROW_EXPOSURE == 213
+    # **213 -> 214 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, one row --
+    # `File > Open Next` -- and it is the plainest instance this streak has had after two
+    # consecutive hub classes: `--rows` prints `next_image_opener 1 Open Next`, one row on
+    # a module that backs nothing else. The corpus moved **only where the landing built**
+    # (567 -> 573 over 178 -> 179 files, per file, every other file flat), which is #615's
+    # entry above exactly inverted -- there it moved only where the landing did not. And
+    # the new module is in `--rows`' *backing no row* list, so a mechanism paid as a class
+    # raises the corpus and cannot raise this number, whatever it unblocks.
+    assert silent_arms.ROW_EXPOSURE == 214
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

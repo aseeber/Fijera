@@ -868,7 +868,25 @@ MECHANISM_NAMES = (
     # off a class graph is also a name nothing in this tree can price, and the queue carried
     # it for twenty-nine tickets at whatever size its sentence implied — during which the one
     # thing nobody did was open an archive ij1 had written.
-    ("a modal message box", r"modal message box"),
+    # ~~`("a modal message box", r"modal message box")`~~ — **retired by
+    # [#620](https://github.com/aseeber/PyFiji/issues/620)**, which built
+    # `ij.gui.YesNoCancelDialog` and freed `File ▸ Open Next`, the last of the four labels
+    # this name ever held. #509 took the other three with `IJ.showMessage`, so the entry
+    # spent 111 tickets naming one row, and that is what made it the sharpest specimen this
+    # table has of its own published meaning — *one label here is one label that runs the
+    # day that mechanism lands* — coming out **exact** for the second time (the first was
+    # `the toolbar's macro-tool slots`, #615).
+    #
+    # **And it is the first entry retired while two of its three declared sites are still
+    # absent.** `mechanism_reach.SITES` listed `IJ.showMessageWithCancel`,
+    # `MessageDialog.<init>` and `YesNoCancelDialog.<init>`; the middle one is genuinely
+    # unbuilt and reached only through `IJ.showMessage`'s `ij!=null` arm, which no headless
+    # row takes, and the **first was never this mechanism at all** —
+    # `IJ.java:876-881` is four statements over a `GenericDialog` and #167 found that, so a
+    # built method of a different class sat in this name's reach for 286 tickets. A site
+    # set is authored; three landings in a row (#613, #614, #615) have now found a way to
+    # inflate one, and this is the fourth and the only one where the wrong site was already
+    # contradicted in writing elsewhere in the tree.
     ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
     ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
     # **The pattern was the bare class name until

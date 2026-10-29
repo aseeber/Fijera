@@ -149,10 +149,14 @@ NOT TRANSCRIBED, each named rather than dropped
     fields are here because `doSetDialog` writes them and `isRedirectImage` is public API
     two other classes read, but the two methods that *use* a redirect are behind the same
     `ImageStatistics` the measuring half is.
-  * **The save prompt inside `resetCounter`** (`:945-953`) — `ij.gui.YesNoCancelDialog` and
-    `ij.plugin.MeasurementsWriter`. Unreachable here because two of its six conjuncts are
-    false for want of a `TextPanel` and an `ImageJ` instance, and named rather than stubbed
-    for that reason: a stub would be a branch no test could enter.
+  * **The save prompt inside `resetCounter`** (`:945-953`) — ~~*`ij.gui.YesNoCancelDialog`
+    and*~~ `ij.plugin.MeasurementsWriter`, the box having been built by
+    [#620](https://github.com/aseeber/PyFiji/issues/620). Unreachable here because two of
+    its six conjuncts are false for want of a `TextPanel` and an `ImageJ` instance, and
+    named rather than stubbed for that reason: a stub would be a branch no test could
+    enter. **The item is one name shorter and not one item fewer**, which is the shape to
+    notice — an unreachable arm naming two absences loses nothing a click can see when one
+    of them lands, and would have gone on reading true for either.
   * **`RoiManager.resetMultiMeasureResults()`** (`:956`) — two static fields on
     `ij.plugin.frame.RoiManager`, a `PlugInFrame` PyFiji has no window for. Nothing here
     writes them, so clearing them would be clearing a state that does not exist.
@@ -625,8 +629,10 @@ def reset_counter() -> bool:
 
     `lineCount` reads a `TextPanel` that does not exist here, so it is 0; `IJ.getInstance()`
     is null for the reason `ij1/commands.py` gives about `File > Quit`. So the branch is
-    unreachable rather than unbuilt, and `YesNoCancelDialog` and
-    `ij.plugin.MeasurementsWriter` are named in the header instead of stubbed.
+    unreachable rather than unbuilt, and `ij.plugin.MeasurementsWriter` is named in the
+    header instead of stubbed — `YesNoCancelDialog` was named beside it until
+    [#620](https://github.com/aseeber/PyFiji/issues/620) built it, which changed nothing
+    here, because `ij!=null` is the conjunct that stops this and no widget answers it.
 
     **The reference falsified a third**, and differently: `command-effects.tsv`'s cell for
     this row ran on a thread named `Run$_cef`, so `IJ.macroRunning()` was true. Three

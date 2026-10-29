@@ -185,7 +185,7 @@ remember their position in three different places and **none of the three cells 
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import macro, window_manager
+from pyfiji.ij1 import macro, window_manager, yes_no_cancel_dialog
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -212,6 +212,18 @@ MULTI_CROP_DIR = "multi-crop.dir"
 #: `wins=Results|ROI Manager`. `fitter.WINDOW_TITLE` is the same distinction twice over and
 #: `sync_windows.WINDOW_TITLE` is the one row of this submenu where it does not arise.
 WINDOW_TITLE = "ROI Manager"
+
+#: `:562`'s title, which is the window's own title spelled a second time as a literal rather
+#: than read off `this`. Kept separate from `WINDOW_TITLE` because they are two statements in
+#: ij1 and a port that shared one constant would hide a rename of either
+#: ([#620](https://github.com/aseeber/PyFiji/issues/620)).
+DELETE_DIALOG_TITLE = "ROI Manager"
+
+#: `:557` and `:559` — the two messages `delete` chooses between, and the choice is
+#: `replacing` rather than anything about the list. Neither begins with `Save`, so
+#: `YesNoCancelDialog.java:38`'s `else` arm gives both boxes Yes / No / Cancel.
+DELETE_QUESTION = "Delete all items on the list?"
+REPLACE_QUESTION = "Replace items on the list?"
 
 #: `:33`, `private static final int BUTTONS = 11`, and **the name undercounts by two on
 #: purpose or by accident and either way the reading is the same**: `showWindow:136-144` makes
@@ -1143,11 +1155,23 @@ class RoiManager:
     def delete(self, replacing):
         """delete(boolean), RoiManager.java:551-591 — the Delete button.
 
-        Three arms and PyFiji reaches two of them. With a selection and `replacing` false the
-        method goes straight to the loop; with none, or with `replacing` true over more than
-        one entry, ij1 asks *"Delete all items on the list?"* in a `ij.gui.YesNoCancelDialog`
-        — a class `ij1/analyzer.py:152` and `ij1/filters.py:198` already name as absent, and
-        the refusal here names it too.
+        Three arms and PyFiji reaches all three as of
+        [#620](https://github.com/aseeber/PyFiji/issues/620). With a selection and
+        `replacing` false the method goes straight to the loop; with none, or with
+        `replacing` true over more than one entry, ij1 asks *"Delete all items on the
+        list?"* in a `ij.gui.YesNoCancelDialog` — ~~*a class `ij1/analyzer.py:152` and
+        `ij1/filters.py:198` already name as absent*~~, built, and the three answers are
+        transcribed.
+
+        **`canceled` is written on the Cancel arm only** (`:559`, `:564`), and the
+        distinction is the whole reason the field exists: Cancel and No both return `False`
+        and only Cancel leaves the flag set, so `runCommand("delete")`'s caller can tell a
+        user who said *no* from one who said *stop*. `:559`'s `canceled = false` runs above
+        the macro guard, so a scripted delete clears it too.
+
+        **The message is `"Replace items on the list?"` when `replacing` is true** (`:558`),
+        and neither spelling begins with `Save`, so `YesNoCancelDialog.java:38`'s `else`
+        gives both boxes Yes / No / Cancel.
 
         **`!IJ.isMacro() && !macro` is what skips the dialog** (`:561`), so `runCommand
         ("delete")` deletes everything without asking and the button does not. `self.macro`
@@ -1162,11 +1186,18 @@ class RoiManager:
             return self.error("The ROI Manager is empty.")        # :554
         index = self.get_selected_indexes()                       # :555
         if len(index) == 0 or (replacing and count > 1):          # :556
+            msg = DELETE_QUESTION                                 # :557
+            if replacing:                                         # :558
+                msg = REPLACE_QUESTION                            # :559
+            self.canceled = False                                 # :560
             if not IJ.is_macro() and not self.macro:              # :561
-                raise NotTranscribed(                             # :562
-                    "PyFiji has no ij.gui.YesNoCancelDialog, the three-button modal "
-                    "RoiManager.delete puts up to ask \"Delete all items on the list?\" "
-                    "before it empties the list (RoiManager.java:562-566) yet")
+                d = yes_no_cancel_dialog.YesNoCancelDialog(       # :562
+                    self, DELETE_DIALOG_TITLE, msg)
+                if d.cancel_pressed:                              # :563
+                    self.canceled = True                          # :564
+                    return False
+                if not d.yes_pressed:                             # :565
+                    return False
             index = self.get_all_indexes()                        # :568
         if count == len(index) and not replacing:                 # :570
             self.rois.clear()                                     # :571

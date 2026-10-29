@@ -60,6 +60,14 @@ class Marshal(QObject):
     #: `do_command` and a synchronous `executer.run` — see `ui/generic_dialog.py`,
     #: which owns the waiting and explains why.
     dialog = Signal(object)
+    #: `(YesNoCancelDialog, box)` — a backwards seam of `dialog`'s exact shape, and
+    #: separate from it for `file_dialog`'s reason: the payload is not a
+    #: `GenericDialog`, there is nothing to lay out from a cell list, and the answer
+    #: that comes back is one of **three** rather than OK-or-Cancel. `ij.gui
+    #: .YesNoCancelDialog` is a raw `java.awt.Dialog` in ij1 too and shares no code
+    #: with `GenericDialog` there either
+    #: ([#620](https://github.com/aseeber/PyFiji/issues/620)).
+    yes_no_cancel = Signal(object)
     #: `(ImagePlus, box)` — the second backwards seam, and the one that showed the
     #: pattern generalises. `ImagePlus.show` has to *make* a Qt window from a
     #: command's own thread and then hand it back, so like `dialog` it emits and

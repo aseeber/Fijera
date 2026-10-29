@@ -105,7 +105,12 @@ LOC_KEY = "image.loc"
 
 #: `IJ.getInstance()!=null` as `ImageWindow.close` asks it at `:426` — the **save-prompt**
 #: reading of `ij!=null`, which [#493](https://github.com/aseeber/PyFiji/issues/493) ruled
-#: PyFiji answers in the negative because it has no `YesNoCancelDialog` form to draw. The
+#: PyFiji answers in the negative. The ruling was argued from the absence of a
+#: `YesNoCancelDialog` form to draw; that form is built as of
+#: [#620](https://github.com/aseeber/PyFiji/issues/620) and **the ruling does not move**,
+#: because what `ij!=null` asks at `:426` is whether there is an `ij.ImageJ` instance and
+#: PyFiji has none whatever it can draw. A reason going stale under a ruling that survives
+#: it is `ij.get_directory`'s case; the constant is the ruling and this is the reason. The
 #: other reading of the same test — *is there an application to hang a window off* — is
 #: `IJ.getTextPanel:731`'s and is answered by a `show_listener` being installed; that one is
 #: true in a running PyFiji and this one is not, which is the whole of why the constant is
@@ -139,12 +144,13 @@ def prompts_before_closing(imp, has_application, batch_mode, macro_running):
     own first disjunct rather than anything missing here. `IJ.getInstance()` is null in
     PyFiji — `ij1/commands.py` gives that reading for `File ▸ Quit`, and
     [#493](https://github.com/aseeber/PyFiji/issues/493) ruled that `ij!=null` read as one
-    conjunct of a **save prompt** is the reading PyFiji answers in the negative, because it
-    has no `YesNoCancelDialog` form to draw. So `has_application` is `False` at every call
-    site in this tree, the `if` at `:426` fires whatever the four terms above it computed,
-    and `ij.gui.YesNoCancelDialog` and `ij.io.FileSaver.save` at `:438-444` are
-    **unreachable rather than unbuilt** — `ij1/analyzer.reset_counter`'s arrangement, one
-    class over, on the same dialog.
+    conjunct of a **save prompt** is the reading PyFiji answers in the negative. So
+    `has_application` is `False` at every call site in this tree, the `if` at `:426` fires
+    whatever the four terms above it computed, and `:438-444` is **unreachable rather than
+    unbuilt** — `ij1/analyzer.reset_counter`'s arrangement, one class over, on the same
+    dialog. Both of the things it reaches are built as of
+    [#620](https://github.com/aseeber/PyFiji/issues/620); what is not is the *cancel*, and
+    `raise_save_prompt` below says so.
 
     The parameter is here anyway, and named, for `analyzer.reset_counter`'s reason: the
     disjunction is ij1's and a port that hard-coded the outcome would lose the statement
@@ -190,19 +196,29 @@ def raise_save_prompt(imp):
     same `GenericDialog`-shaped absence: a message built from the title, a warning line when
     the image is locked, and three buttons.
 
-    `ij.gui.YesNoCancelDialog` (`:438`) is a modal form this port has none of — which is why
-    `a modal message box` is a `command_survey.MECHANISM_NAMES` entry in its own right — and
-    `ij.io.FileSaver.save` (`:442-443`) is built but is reached here through a **cancel**
-    protocol `close()` has nowhere to report: ij1's `close()` returns `false` and every
-    caller up the stack tests it.
+    ~~*`ij.gui.YesNoCancelDialog` (`:438`) is a modal form this port has none of — which is
+    why `a modal message box` is a `command_survey.MECHANISM_NAMES` entry in its own
+    right*~~ — **built by [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the
+    name retired with its last label on the same commit. So the refusal is **re-filed onto
+    what is left**, which is the half the sentence after it already named: `ij.io.FileSaver
+    .save` (`:442-443`) is built, and what `close()` has no way to do is **report a
+    cancel** — ij1's `close()` returns `false` and every caller up the stack tests it, where
+    `ui/image_window`'s Qt `closeEvent` has no return value and nothing here reads one.
+
+    That re-filing changes nothing a click can see, because `HAS_APPLICATION` is `False` and
+    the arm is unreachable either way. It is made anyway, for the reason #598 gives about
+    statements above a refusal: an arm that is dead *and* misdescribed is an arm nobody will
+    re-read when it stops being dead.
     """
     from pyfiji.ij1.shortfall import NotTranscribed
 
     raise NotTranscribed(
-        "ImageWindow.close:428-445 asks before closing an image with unsaved changes, "
-        "through a modal message box — ij.gui.YesNoCancelDialog (:438) over a message "
-        "built at :430-436 — and saves through ij.io.FileSaver.save (:442) when the answer "
-        "is yes. Only a window belonging to an ij.ImageJ instance reaches it; "
+        "a cancellable close: ImageWindow.close:428-445 asks before closing an image with "
+        "unsaved changes and returns false when the answer is Cancel (:439-440), which "
+        "every caller up the stack tests — and ui/image_window's Qt closeEvent has no "
+        "return value and no reader for one. The box itself (ij.gui.YesNoCancelDialog, "
+        ":438) and the save behind it (ij.io.FileSaver.save, :442) are both built. Only a "
+        "window belonging to an ij.ImageJ instance reaches any of it; "
         "image_window.HAS_APPLICATION says why this port has none")
 
 

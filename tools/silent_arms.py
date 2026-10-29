@@ -2320,7 +2320,29 @@ POPULATION_FLOOR = 482
 #: alongside it; this is the first landing on which the two are visibly independent — the
 #: thing that moved `ROW_EXPOSURE` was a *registration*, and the thing that moved the corpus
 #: was a reader finding a stale sentence three submenus away from the row that ran.
-ROW_EXPOSURE = 213
+#:
+#: **213 -> 214 with [#620](https://github.com/aseeber/PyFiji/issues/620)**, a **fifteenth**
+#: consecutive landing whose arriving row is the row the landing made run: `File ▸ Open Next`
+#: left `next_image_opener.MENU_GAPS`, and `--rows` prints `next_image_opener 1 Open Next`.
+#: One row, one module, and the module backs nothing else — the plainest instance this
+#: streak has had, after two consecutive hub classes reaching all of their rows at once.
+#:
+#: **The corpus rose 567 -> 573 over 178 -> 179 files, and all six sites are in the new
+#: module** — measured per file against the previous commit, every other file byte-flat.
+#: That is the first landing in this ledger where the corpus moved **only** where the
+#: landing built, and it is the exact complement of #615, where it moved only where the
+#: landing did not. The six are `ij.gui.YesNoCancelDialog`'s own absences: `paint`,
+#: `GUI.scale`, the six empty `WindowListener` methods, `Prefs.dialogCancelButtonOnRight`,
+#: and `IJ.setKeyDown`/`setKeyUp` — a pair with no store at all in this port, which is why
+#: `key_released`'s whole body is one of them.
+#:
+#: **And `ij1/yes_no_cancel_dialog.py` is in `--rows`' *backing no row* list**, so it adds
+#: six sites and nothing to this count. #606 found that discriminator from the other side —
+#: a row whose class is not its own worker is exposed on a module that is not the one naming
+#: the absences — and this is the sharper form of the same fact: the module naming them
+#: backs **no** row at all, because a dialog is not a menu item. A mechanism paid as a class
+#: raises the corpus and cannot raise this number, whatever it unblocks.
+ROW_EXPOSURE = 214
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

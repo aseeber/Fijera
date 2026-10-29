@@ -30,6 +30,7 @@ from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui import open_dialog as open_dialog_ui
 from pyfiji.ui import save_dialog as save_dialog_ui
 from pyfiji.ui import screen_grabber as screen_grabber_ui
+from pyfiji.ui import yes_no_cancel_dialog as yes_no_cancel_ui
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
@@ -271,6 +272,14 @@ class MainWindow(QWidget):
         # back. `ui/generic_dialog` owns both ends because the reason for the hop is
         # Qt's thread affinity, which is a `ui/` fact and not ij1's.
         generic_dialog_ui.install(self)
+        # The **ninth** backwards seam and the fourth modal one: `ij.gui
+        # .YesNoCancelDialog`, the three-button box eleven ij1 files construct and the one
+        # dialog class in this application with **no** way out that is not a window — no
+        # macro arm the way `GenericDialog.showDialog` has (`:1509-1512`) and no `ij==null`
+        # arm the way `IJ.showMessage` has (`IJ.java:816-817`). Separate from
+        # `generic_dialog`'s seam because the payload shares no code with a `GenericDialog`
+        # in ij1 either and because the answer that comes back is one of three. #620.
+        yes_no_cancel_ui.install(self)
         # The **third** backwards seam, and the second modal one: `File ▸ Open...`'s file
         # dialog. Separate from `generic_dialog`'s because the payload is three strings
         # rather than a laid-out `GenericDialog` — #61 measured that ij1 hands this whole

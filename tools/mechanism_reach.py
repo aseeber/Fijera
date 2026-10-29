@@ -1219,7 +1219,25 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: base class of eleven ij1 tools, and the one label behind the name touched none of them.
 #: It reached the slots through `MacroToolRunner`, which is a `PlugInTool` and is the only
 #: one this port has a line of. Three causes, one symptom, and `--check` saw none of them.
-DIGEST = "ac29a9c839f33f0727a2ec68b83e55b7f3819dc2f6ded685028f06b0b949b6a6"
+#:
+#: **[#620](https://github.com/aseeber/PyFiji/issues/620) makes it `0 6` an ELEVENTH
+#: consecutive time**, by the same cause a fifth time: 15 entries fall to 14, `a modal
+#: message box`' six readings go with it, every surviving line is byte-identical, and the
+#: landing added no ij1 node -- `ij1/yes_no_cancel_dialog.py` is a transcription of a class
+#: `ij/gui/YesNoCancelDialog.java` already had, as is every statement it wired into
+#: `IJ.setupDialog`, `NextImageOpener.open` and `Histogram.setupDialog`.
+#:
+#: **And the entry that left is the fourth in five to be mis-seeded, in a fourth distinct
+#: way: a site that was not this mechanism at all.** `("ij.IJ", "showMessageWithCancel")`
+#: builds a `GenericDialog`, not a modal message box, and
+#: [#167](https://github.com/aseeber/PyFiji/issues/167) established that 286 tickets before
+#: this landing -- after which `ij1/ij.py`'s docstring carried the correction and this
+#: table did not. The previous three were defensible readings of ij1's graph that turned
+#: out to measure the wrong thing; this one was a reading **already contradicted in
+#: writing, in this tree**. So the seed to add is not *look harder at the call graph* but
+#: *re-read a site set when the thing it names is corrected anywhere*, and there is no
+#: instrument here that would have asked.
+DIGEST = "efe1046d8dd10f6f376d552c9a3a882ce800114df403f88552b0b5a330ccfd8f"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1321,11 +1339,32 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # stand-in's claim being *confirmed* — and the comment it replaced predicted exactly that
     # in as many words: *"the walk reaches the mechanism exactly when it reaches the one
     # statement that needs it."*
-    "a modal message box": frozenset({
-        ("ij.IJ", "showMessageWithCancel"),                   # IJ.java:876
-        ("ij.gui.MessageDialog", "<init>"),                   # MessageDialog.java:13
-        ("ij.gui.YesNoCancelDialog", "<init>"),               # YesNoCancelDialog.java:13,17
-    }),
+    # ~~`"a modal message box"`~~ — **retired by
+    # [#620](https://github.com/aseeber/PyFiji/issues/620)** with its last label, and its
+    # three sites are worth a tombstone because they were not three of a kind:
+    #
+    #     ("ij.IJ", "showMessageWithCancel"),       # IJ.java:876
+    #     ("ij.gui.MessageDialog", "<init>"),       # MessageDialog.java:13
+    #     ("ij.gui.YesNoCancelDialog", "<init>"),   # YesNoCancelDialog.java:13,17
+    #
+    # The third is what `File ▸ Open Next` reached and what the landing built. The second is
+    # genuinely absent and genuinely this mechanism, reached only through `IJ.showMessage`'s
+    # `ij!=null` arm, which a headless PyFiji does not take. **The first was never this
+    # mechanism at all**: `IJ.java:876-881` is `new GenericDialog(title)`, `addMessage`,
+    # `showDialog`, `!wasCanceled()` — four statements over a class this port has built
+    # since #42 — and [#167](https://github.com/aseeber/PyFiji/issues/167) found exactly
+    # that, after which `ij1/ij.py`'s own docstring has said *"**this** one is not that
+    # class and never was"*. The site survived the correction by 286 tickets, inflating
+    # every reading of this entry, and `--check` could not see it because a site set is
+    # authored rather than derived.
+    #
+    # That makes a fourth distinct way to misstate a site set, after #613's (both overloads
+    # where the row reached one), #614's (first callers standing in for a subject ij1's
+    # graph has no node for) and #615's (a base class the one label never touches). This
+    # one is new in kind: **the site was contradicted in writing, in this tree, by a
+    # docstring that has been correct for 286 tickets** — so the defect was not unreachable,
+    # it was unread. The seed for it is the question those four share and `--check` does not
+    # ask: *does this method still build the class this entry is named after?*
     "ij.macro.Interpreter": frozenset({
         ("ij.macro.Interpreter", "<init>"),
         ("ij.macro.Interpreter", "run"),                      # Interpreter.java:80,145,167
@@ -2763,8 +2802,11 @@ GROUND_TRUTH: dict[str, tuple[int, int]] = {
 }
 
 #: The witnesses that must keep deriving, `label -> (mechanism, the hop the citation turns on)`.
-#: Four of #150's five hand-written citations, re-derived. `--check` asserts the *hop*, not the
-#: whole path, because BFS may legitimately route round a tie and the hop is what the citation is.
+#: Four of #150's five hand-written citations, re-derived -- **one since
+#: [#620](https://github.com/aseeber/PyFiji/issues/620)**; see the tombstone below for what
+#: happened to the other three and why it is the clearest evidence this landing produced.
+#: `--check` asserts the *hop*, not the whole path, because BFS may legitimately route round a
+#: tie and the hop is what the citation is.
 DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
     # **`Tiff...`/`ij.io.SaveDialog` stood here from #150 to
     # [#482](https://github.com/aseeber/PyFiji/issues/482)**, deriving through
@@ -2780,9 +2822,30 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
     # `("ij.io.FileSaver", "saveAsJpeg")` — the dispatcher, so its own witness would end *at*
     # the barrier and derive nothing, which is `SEALED_KEEPS`' recorded reason for rejecting
     # `Gif...` as a witness and is the same disqualification one column over.
-    "Reset... ": ("a modal message box", ("ij.plugin.Options", "reset")),
-    "Remove Shortcut...": ("a modal message box", ("ij.plugin.Hotkeys", "removeHotkey")),
-    "Stack to Images": ("a modal message box", ("ij.plugin.StackEditor", "convertStackToImages")),
+    # **All three of the entries that stood here cited `a modal message box`, and all three
+    # derived through the one site that was never that mechanism** --
+    # `IJ.showMessageWithCancel`, which builds a `GenericDialog`
+    # ([#167](https://github.com/aseeber/PyFiji/issues/167), 286 tickets before the name
+    # retired at [#620](https://github.com/aseeber/PyFiji/issues/620)). That is the
+    # sharpest confirmation of the mis-seeding available: the three citations this file
+    # grades on every run were each *correct about the hop* and each wrong about what the
+    # hop led to, and nothing went red for 286 tickets because a witness only has to find
+    # **a** path to **a** declared site.
+    #
+    # `Reset... ` survives, re-pointed off `--witness` rather than typed: its six-hop path
+    # to `a non-image top-level window` passes `("ij.plugin.Options", "reset")` -- the same
+    # hop #150 wrote by hand, with a different destination two nodes further on
+    # (`IJ.log:88 > TextWindow.<init>:557`). So the citation is unchanged in the part
+    # `--check` asserts.
+    #
+    # The other two are **deleted and not re-pointed**, because `--witness` says their
+    # shortest paths to every surviving mechanism route *round* their hops:
+    # `Remove Shortcut...` reaches a window in two hops through `Executer.run:26` and
+    # `Stack to Images` in four through `IJ.getImage:17`, neither touching
+    # `Hotkeys.removeHotkey` or `StackEditor.convertStackToImages`. Pinning a hop BFS does
+    # not take would be pinning a tie-break, which is the thing this dict's own docstring
+    # says it must not do.
+    "Reset... ": ("a non-image top-level window", ("ij.plugin.Options", "reset")),
 }
 
 #: The row whose witness the `sealed` reading **keeps**, and the mechanism it keeps it for. Named
@@ -3914,7 +3977,7 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
                         f"by definition, so one of the two walks is wrong -- this control exists "
                         f"because the first draft of the other one was")
 
-    # ---- the four citations that must keep deriving
+    # ---- the citations that must keep deriving (#150 wrote four; #620 left one)
     by_label = {r["label"]: r for r in population}
     for label, (mechanism, hop) in sorted(DERIVES.items()):
         row = by_label.get(label)
@@ -4147,7 +4210,7 @@ def _say(findings: list[str], *, rederived: bool) -> None:
     for finding in findings:
         print(finding)
     print(f"\n{len(findings)} finding(s)")
-    print("checked the vocabulary, the sites, the blob, the four citations that derive and the "
+    print("checked the vocabulary, the sites, the blob, the citation that derives and the "
           "one that does not,")
     print("the calibration's digest, and #193's three: the witness `sealed` must keep, the port's "
           "own refusal")

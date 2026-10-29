@@ -1220,12 +1220,19 @@ def test_the_sealed_keeps_clause_fires_when_the_boundary_reroutes_the_citation(t
     [#482](https://github.com/aseeber/PyFiji/issues/482)**, whose whole subject was building
     what `FileSaver.getPath` reaches. The pin's shipped pair — `Raw Data...` and
     `ij.io.ImageWriter` — has exactly **one** route and therefore nothing to reroute to, so
-    the mechanism is substituted here as well as the hop: `a modal message box` is reached
-    from the same row through `ImageWriter`'s virtual-stack arm, and sealing that arm sends it
-    round by `Opener.openImage` and `AVI_Reader` instead. Eleven hops to the same site by a
-    different route, which is the shape the clause is about.
+    the mechanism is substituted here as well as the hop.
+
+    **The substitute was `a modal message box` until
+    [#620](https://github.com/aseeber/PyFiji/issues/620) retired that name**, and the
+    replacement is chosen off `--witness "Raw Data..."` rather than typed:
+    `AVI_Reader's RIFF demuxer` is reached from the same row through the same
+    `ImageWriter.write8BitVirtualStack` arm, and sealing that arm sends it round by
+    `write16BitVirtualStack` — nine hops to the same site by a different route, which is the
+    shape the clause is about. The reroute is one method sideways rather than a different
+    subsystem, which makes it a *stronger* plant than the one it replaces: a pin that only
+    asked "is there a path" would see no change at all.
     """
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", "a modal message box"))
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", "AVI_Reader's RIFF demuxer"))
     real = mr.barrier
     hop = ("ij.io.ImageWriter", "write8BitVirtualStack")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))

@@ -273,10 +273,11 @@ module in a row to arrive that way, and the first to do it while answering nine 
 
 And one refusal a click can reach, which is not this class's: `setup` ends in
 `IJ.setupDialog(imp, DOES_ALL+SUPPORTS_MASKING)` (`:20`), whose stack arm is a modal
-`YesNoCancelDialog`. `ij.setup_dialog` refuses it by name — the same refusal
-`Gaussian Blur...` and every other `DOES_ALL` filter reaches, and a mechanism already on the
-queue rather than one this ticket added. A single-plane image takes `IJ.java:1293`'s bare
-return and the row runs end to end.
+`YesNoCancelDialog`. ~~`ij.setup_dialog` refuses it by name~~ — **built by
+[#620](https://github.com/aseeber/PyFiji/issues/620)**, so the arm asks *Process all N
+images?* and answers `DONE`, `flags|DOES_STACKS` or `flags`; it is still not this class's,
+and it is what `Gaussian Blur...` and every other `DOES_ALL` filter reaches. A single-plane
+image takes `IJ.java:1293`'s bare return and never sees it.
 
 ## 9. What the reference's `setup` group is the suppressed arm of
 

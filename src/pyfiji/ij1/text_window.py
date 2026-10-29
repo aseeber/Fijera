@@ -121,8 +121,12 @@ WHAT IS NOT HERE
   `File ▸ Import ▸ Text File... ` run. §THE FOURTH CONSTRUCTOR IS NOT `create` below is the
   finding that came out of it.
 * **`saveContents`** (`:346-363`), which is `close`'s one reachable conditional arm — a
-  `YesNoCancelDialog` over `textPanel.getLineCount()` measurements. Its guard needs
-  `textPanel.rt` non-null, which nothing here can produce; see §CLOSE IS A TITLE SWITCH.
+  `YesNoCancelDialog` over `textPanel.getLineCount()` measurements, and `TextPanel.saveAs`
+  behind it. The box has been built since
+  [#620](https://github.com/aseeber/PyFiji/issues/620) and this item did not move, because
+  its guard needs `textPanel.rt` non-null, which nothing here can produce: the arm is
+  **unreachable** rather than unbuilt and a built widget changes nothing about that. See
+  §CLOSE IS A TITLE SWITCH.
 * **`rename`** (`:342-344`), which delegates to `TextPanel.rename` — a command of its own.
 * **`itemStateChanged`** (`:296-306`) and `saveSettings` (`:401-405`), the font menu's two
   writers, both of which end in `Prefs.set`.

@@ -505,13 +505,16 @@ def test_the_sentences_name_one_mechanism_each_or_none():
         resolved[key] = [name for name, pattern in cs.MECHANISM_NAMES
                          if re.search(pattern, sentence)]
     assert "plot" not in histogram.NOT_TRANSCRIBED
-    assert resolved["modal"] == ["a modal message box"]
+    # ~~`resolved["modal"] == ["a modal message box"]`~~ -- the entry and the name both left
+    # on [#620](https://github.com/aseeber/PyFiji/issues/620), which built the box and
+    # transcribed `:170-181` whole. Asserted as an absence so the pair cannot come back
+    # half-way: a `modal` entry with no live mechanism would pass the loop below in silence.
+    assert "modal" not in histogram.NOT_TRANSCRIBED
     assert resolved["record"] == []
     assert resolved["alt"] == []
     assert resolved["range16"] == []
     # The site sentences still name their classes, so a reader finds the door; what they do
     # not do is claim a queue position the label already has through `plot`.
-    assert "ij.gui.YesNoCancelDialog" in histogram.NOT_TRANSCRIBED["modal"]
     assert "ij.plugin.frame.Recorder" in histogram.NOT_TRANSCRIBED["record"]
 
 
@@ -716,16 +719,38 @@ def test_a_single_slice_image_never_reads_the_options_at_all():
     assert histogram.Histogram().setup_dialog(imp, 0) == 0
 
 
-def test_a_stack_with_no_options_refuses_at_the_modal_above_the_plot():
-    """`:170` is a `YesNoCancelDialog` and it is **above** `run:70`, so a stack refuses twice
-    on one click and the first refusal is not the one `MENU_GAPS` names.
+def test_a_stack_with_no_options_asks_include_all_n_images():
+    """`:170` is a `YesNoCancelDialog` and it is **above** `run:70`, so a stack meets it
+    first on one click -- and since [#620](https://github.com/aseeber/PyFiji/issues/620) it
+    is a question with three answers rather than a refusal.
+
+    **The title and the question are this class's own and not `IJ.setupDialog`'s**, which
+    is the cheapest evidence that `setupDialog` here is a copy rather than a call: ij1 asks
+    *Include all N images?* under the title *Histogram* where the shared helper asks
+    *Process all N images?* under *Process Stack?*.
     """
+    from pyfiji.ij1 import ij as ij_module
+    from pyfiji.ij1 import plugin_filter, yes_no_cancel_dialog
+
     imp = sv._image("g8")
     macro.set_options(None)
-    with pytest.raises(shortfall.NotTranscribed) as exc:
-        histogram.Histogram().setup_dialog(imp, 0)
-    assert histogram.NOT_TRANSCRIBED["modal"] in str(exc.value)
-    assert "YesNoCancelDialog" in str(exc.value)
+    seen = []
+
+    def press(button):
+        def listener(d):
+            seen.append(d)
+            d.action_performed(button)
+        yes_no_cancel_dialog.show_listener = listener
+
+    press("cancel")
+    assert histogram.Histogram().setup_dialog(imp, 0) == plugin_filter.DONE      # :172-173
+    assert seen[0].title == histogram.STACK_QUESTION_TITLE
+    assert seen[0].title != ij_module.PROCESS_STACK_TITLE
+    assert seen[0].msg == f"Include all {imp.stack_size()} images?"
+    press("yes")
+    assert histogram.Histogram().setup_dialog(imp, 0) == plugin_filter.DOES_STACKS
+    press("no")
+    assert histogram.Histogram().setup_dialog(imp, 0) == 0                       # :182
 
 
 # ===========================================================================
@@ -972,17 +997,25 @@ def test_a_multi_slice_click_stops_above_the_plot_and_never_reaches_pending():
     which is why `MENU_GAPS` naming `plot` is a claim about the *label* and not about every
     click on it. A single-plane image is the case above, and it is one refusal deep.
     """
-    from pyfiji.ij1 import window_manager
+    from pyfiji.ij1 import plugin_filter, window_manager, yes_no_cancel_dialog
 
     imp = sv._image("g8")
     IJ.set_macro_running(False)
     macro.set_options(None)
     window_manager.WindowManager.set_temp_current_image(imp)
     plugin = histogram.Histogram()
-    with pytest.raises(shortfall.NotTranscribed) as exc:
-        plugin.run("")
-    assert "YesNoCancelDialog" in str(exc.value)
-    assert MECHANISM not in str(exc.value)
+    seen = []
+
+    def cancel(d):
+        seen.append(d)
+        d.action_performed("cancel")
+
+    yes_no_cancel_dialog.show_listener = cancel
+    # Cancel is `PlugInFilter.DONE`, which `:48` turns into a bare `return` -- so the row
+    # stops at exactly the statement the refusal used to mark, now reached by answering.
+    assert plugin.run("") is None
+    assert plugin_filter.DONE == 4096, "the value :48 tests for"
+    assert len(seen) == 1 and seen[0].title == histogram.STACK_QUESTION_TITLE
     assert plugin.pending is None
 
 
