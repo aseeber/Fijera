@@ -26,7 +26,12 @@ from pyfiji.ij1.window_manager import WindowManager
 #: `utilities*` entries and `docs/wayfinder/command-inventory.tsv`; the assertions below
 #: derive everything else from the registry.
 ROWS = {
-    "Control Panel...": (control_panel, "refuses"),      # utilities01
+    # **`refuses` -> `runs` with [#631](https://github.com/aseeber/PyFiji/issues/631)**, which
+    # built `TreePanel` — the `javax.swing.JFrame` and the `JTree` in it — as
+    # `ui/control_panel.py`. The submenu's **fourth** running row, and the first whose window
+    # is a Swing one; `tests/test_control_panel.py` is the evidence, and #321's eight-`len()`
+    # term in `tests/test_menus.py` holds across the move for #535's reason.
+    "Control Panel...": (control_panel, "runs"),         # utilities01
     "Find Commands...": (command_finder, "runs"),        # utilities02
     # **`refuses` -> `runs` with [#535](https://github.com/aseeber/PyFiji/issues/535)**, which
     # writes the `PlugInFrame` subclass body #406 left. This submenu's **second** running row
@@ -77,13 +82,17 @@ def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
                    for label in ROWS)
 
 
-def test_the_six_refusals_name_three_mechanisms_and_four_rows_share_one():
+def test_the_five_refusals_name_three_mechanisms_and_three_rows_share_one():
     """#321's headline, derived — **and it is one row smaller as of
     [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is why the name changed.
 
-    The tally is the finding. Four of the seven rows stop at **the same** absence — a window
-    that is not an image — which is why a submenu of eight unrelated classes costs the
-    mechanism vocabulary a single name.
+    The tally is the finding. Four of the seven rows stopped at **the same** absence — a
+    window that is not an image — which is why a submenu of eight unrelated classes costs the
+    mechanism vocabulary a single name. **Two of the four are left** as of
+    [#631](https://github.com/aseeber/PyFiji/issues/631), and the two that went were paid by
+    two different window classes (#535's `PlugInFrame` subclass, #631's `javax.swing.JFrame`)
+    — which is `docs/wayfinder/non-image-windows.md` §1's reading arriving twice: the name is
+    one absence to the queue and seven window classes to a ticket.
 
     **~~*And the one that is new here is the one nothing else in the tree names*~~** until
     [#375](https://github.com/aseeber/PyFiji/issues/375), which put
@@ -122,7 +131,15 @@ def test_the_six_refusals_name_three_mechanisms_and_four_rows_share_one():
     named = {label: survey.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_, outcome) in ROWS.items() if outcome == "refuses"}
     assert named == {
-        "Control Panel...": "a non-image top-level window",
+        # **`Control Panel...` left this dict with
+        # [#631](https://github.com/aseeber/PyFiji/issues/631)**, the second of these window
+        # rows to run and the first whose window is Swing's. The name stays and the sharers
+        # go **three to two**, so #321's finding — *a submenu of eight unrelated classes
+        # costs the vocabulary a single name* — now holds at half its original weight, and
+        # what paid it was `ControlPanel`'s own `TreePanel` rather than a shared frame class.
+        # **The row's own refusal sentence is gone and its second half outlived it**: the
+        # window is built and still registers nowhere, so this row's cell stays empty —
+        # `tests/test_control_panel.py` asserts both halves in one test.
         # **`Commands...` left this dict with
         # [#535](https://github.com/aseeber/PyFiji/issues/535)**, the first of these four
         # window rows to run. The name stays and the sharers go **four to three**, so #321's
@@ -546,19 +563,33 @@ def test_an_empty_submenu_is_still_a_node_and_reload_plugins_is_dead_on_this_ins
         {"Reload Plugins": control_panel.RELOAD_PLUGINS_ACTION}
 
 
-def test_the_control_panel_row_reaches_its_window_and_stops_and_the_guard_is_reachable():
-    """`load`'s four transcribed statements run, and the fifth refuses.
+def test_the_control_panel_row_reaches_its_window_and_the_guard_is_still_reachable():
+    """**All seven of `load`'s statements run** as of
+    [#631](https://github.com/aseeber/PyFiji/issues/631), and the door is the only thing
+    that can stop them.
+
+    This test said *"`load`'s four transcribed statements run, and the fifth refuses"* for
+    the 252 tickets since #363, and it was the oracle that caught two wrong figures in the
+    module's own prose at [#615](https://github.com/aseeber/PyFiji/issues/615) — `load` has
+    seven statements and the ledger listed four. What it asserts now is the shape of the
+    seam rather than the count: with no `show_listener` installed the row raises a
+    `RuntimeError` naming the door, which is a **wiring** fault and deliberately not a
+    `NotTranscribed` (`ij1/text_window.open_window`'s ruling). The window itself is
+    `tests/test_control_panel.py`.
 
     The `root==null || getChildCount()==0` guard (`:77`) is reachable rather than defensive:
     an empty bar returns without touching the window, which is what a `MenuBar()` nobody has
-    filled is.
+    filled is — and it is the one arm that still answers with the door shut.
     """
     executer._register_command_modules()
-    with pytest.raises(NotTranscribed) as excinfo:
+    assert control_panel.show_listener is None, "conftest shuts this door"
+    with pytest.raises(RuntimeError) as excinfo:
         control_panel.ControlPanel().run("")
-    assert "TreePanel" in str(excinfo.value)
-    assert "setWindow" in str(excinfo.value)
+    assert not isinstance(excinfo.value, NotTranscribed), (
+        "a missing door is the application's wiring, not a shortfall in the port")
+    assert "control_panel.show_listener" in str(excinfo.value)
     assert control_panel.root_from_menus(menus.MenuBar()) == ("Control Panel", [])
+    assert "Control Panel..." not in executer.MECHANISM_GAPS
 
 
 # ---------------------------------------------------------------------------

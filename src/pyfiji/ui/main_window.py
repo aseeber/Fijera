@@ -14,7 +14,8 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster, editor,
+from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster,
+                        control_panel, editor,
                         executer, fitter, frame_commands, gui, histogram_window, image_canvas,
                         image_plus, imagej, line_width_adjuster, lut_window,
                         macro_installer, menus, paste_controller, recorder, roi_manager,
@@ -456,6 +457,16 @@ class MainWindow(QWidget):
         # ImageCanvas(imp), ip)` directly and never calls `ImagePlus.show()`, so routing it
         # through `image_plus.show_listener` would run machinery that path skips.
         lut_window.show_listener = self._open_lut_window
+        # The twentieth, [#631](https://github.com/aseeber/PyFiji/issues/631)'s, and the
+        # **sixth window class** under the mechanism name `a non-image top-level window`:
+        # `ControlPanel`'s `TreePanel`, a `javax.swing.JFrame` and the first Swing window in
+        # the queue to land. It shares `Marshal.plug_in_frame` for the reason the paragraphs
+        # above give — the payload is a factory — and the four constructor arguments are
+        # closed over in `_open_control_panel`. **One row, and the panel it opens can open
+        # more of itself**: a branch dragged out of the tree is a second `TreePanel`, built
+        # through `ControlPanel.new_panel` and therefore through this same seam, which is
+        # the first window here that is reached from inside another window of its own class.
+        control_panel.show_listener = self._open_control_panel
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1350,6 +1361,24 @@ class MainWindow(QWidget):
         from pyfiji.ui.line_width_adjuster import LineWidthAdjusterWindow
 
         return self._open_plug_in_frame(LineWidthAdjusterWindow)
+
+    def _open_control_panel(self, node, pcp, is_main_panel, location):
+        """`control_panel.show_listener` — `Plugins ▸ Utilities ▸ Control Panel...`.
+
+        `new TreePanel(root, pcp, main, location)` (`ControlPanel.java:699-708`), built on the
+        GUI thread through the slot `_open_plug_in_frame` already owns. The import is inside
+        for `_open_line_width_adjuster`'s reason.
+
+        **This one is called back into from the GUI thread as well as from a command's.**
+        `TreePanel.tear_off` runs on a mouse event and asks `ControlPanel.new_panel` for
+        another panel, so the emit here is a same-thread one — delivered directly, which is
+        the case `_open_plug_in_frame`'s docstring already covers for ADR 0009's two entry
+        points and which no earlier seam has exercised from a widget.
+        """
+        from pyfiji.ui.control_panel import TreePanel
+
+        return self._open_plug_in_frame(
+            lambda parent: TreePanel(node, pcp, is_main_panel, location, parent))
 
     def _open_paste_controller(self):
         """`paste_controller.show_listener` — `Edit ▸ Paste Control...`.

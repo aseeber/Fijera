@@ -133,12 +133,18 @@ def test_the_entry_it_leaves_is_the_widest_in_the_queue_and_keeps_its_name():
     five before it.
 
     `a non-image top-level window` is the entry `Fonts...` was filed under, and it is the one
-    name in `MECHANISM_NAMES` that no single landing can retire: nine labels still carry it
+    name in `MECHANISM_NAMES` that no single landing can retire: nine labels still carried it
     after this one. Five consecutive landings before this took a one-label entry and the name
     with it; this is the first in six that takes a row off an entry with slack.
+
+    **Seven as of [#631](https://github.com/aseeber/PyFiji/issues/631)**, which took two off
+    it in one landing — `Control Panel...` by running and `Open as Panel` by re-filing onto
+    `a preference write` — and the name is still here, which is this test's whole subject.
+    The count is a pin and not the claim: what it says is that an entry wide enough to
+    survive #623 was wide enough to survive a landing twice that size.
     """
     named = [cs.mechanism_named(s) for s in cs.live_refusals().values()]
-    assert named.count("a non-image top-level window") == 9
+    assert named.count("a non-image top-level window") == 7
     assert "a non-image top-level window" in [n for n, _p in cs.MECHANISM_NAMES]
 
 

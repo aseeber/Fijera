@@ -871,6 +871,26 @@ def file_keys() -> tuple[str, ...]:
     return tuple(sorted(_file))
 
 
+def get_control_panel_properties() -> dict[str, str]:
+    """`Prefs.getControlPanelProperties`, `Prefs.java:718-720` — `return ijPrefs`.
+
+    **It returns the whole table and not the panel's keys**, which is the only thing about
+    this accessor worth saying: its name promises a filter its three callers each apply for
+    themselves (`ControlPanel.loadProperties:406-408`, `clearProperties:437-439`, and
+    nothing else in `ij/`). So `ij1/control_panel.py` does the `".Control_Panel."` test in
+    its own loop, as ij1 does, rather than being handed a subset here.
+
+    A **copy** of `_file`, where ij1 hands back the live `Properties`. The difference is
+    reachable in ij1 and never taken: `clearProperties` (`:435-442`) removes keys through
+    this reference — the one mutation any caller performs — and
+    [ADR 0011](../../../docs/adr/0011-preferences.md) rules it out, so a port that handed
+    out the table would be offering a door it has decided nobody may open. The read side is
+    unaffected: `Prefs.get(key, null)` is `ijPrefs.getProperty("."+key)` (`:265-271`), which
+    is `file_value` here, and both see the same strings.
+    """
+    return dict(_file)
+
+
 def get_images_url() -> str:
     """`Prefs.getImagesURL`, `Prefs.java:365-366` — where the sample images live.
 

@@ -1120,7 +1120,16 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # re-filed from `java.awt.Graphics2D's own rasterisation` onto a name already here. For
     # the pair below that is the one case it had never seen, the vocabulary moving alone,
     # and it is now the third shape rather than the third instance of two.
-    assert len(cs.MECHANISM_NAMES) == 13
+    # **13 -> 14 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, a ninth
+    # consecutive bystander move and a seventh that moves the vocabulary -- and the first
+    # that moves it **up**. `Open as Panel` re-filed off `a non-image top-level window` onto
+    # `a preference write` once that window was built, so the queue fell by one (a different
+    # label ran) while the alphabet grew by one. For the pair below that is a fourth shape:
+    # the two moving in **opposite** directions on one landing. `java.awt.Robot` is still
+    # here, and what is worth one line is that the arriving name is the second in this
+    # vocabulary whose subject is a *ruling* rather than an absence -- which is `Robot`'s own
+    # shape read from the other side: that one cannot be hosted, this one will not be.
+    assert len(cs.MECHANISM_NAMES) == 14
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1181,7 +1190,16 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # alone: the queue falls by one, the vocabulary holds, and the *reason* it holds is a
     # name leaving and a name arriving rather than a name keeping its labels. A third number
     # — which names moved — is what would tell those two apart, and nothing here is it.
-    assert len(cs.live_refusals()) == 21
+    #
+    # **21 -> 20 with [#631](https://github.com/aseeber/PyFiji/issues/631), AND THE
+    # VOCABULARY GOES UP** -- 13 -> 14, so the pair discriminates a third time and in the one
+    # direction neither of the two entries above imagined. The queue falls because
+    # `Control Panel...` ran; the vocabulary **grows** because the *other* label on that
+    # entry, `Open as Panel`, re-filed onto a name that had to be coined for it. So the two
+    # numbers move in opposite directions on one landing, and the third number the entry
+    # above asks for -- *which names moved* -- would read `+1, -0` here where it read
+    # `+1, -1` at #629 and `0, 0` at #623.
+    assert len(cs.live_refusals()) == 20
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

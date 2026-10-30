@@ -1699,7 +1699,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # every other entry here arrived because somebody wrote a sentence and nobody read it
         # back, and this one arrived and was gone inside the hour.
         "Bench" + "mark.analyzeParticles",
-        "Control" + "Panel", "Window" + "Manager",
+        # **~~`"Control" + "Panel"`~~ AND ~~`"Window" + "Manager"`~~ LEFT TOGETHER with
+        # [#631](https://github.com/aseeber/PyFiji/issues/631)**, and the pair is this set's
+        # first **double** departure out of one landing where the two entries had different
+        # shapes. `ControlPanel` was the fourth shape without a method and had arrived twice
+        # over — `control_panel`'s own sentence and `simple_commands`' `opencp` — and both
+        # went: the first was deleted when the row ran, the second was re-filed onto
+        # `a preference write`, which names no class this port transcribes. `WindowManager`
+        # was `ImagePlus`' shape, *named as where something is*, and it left on the first of
+        # those two sentences alone, because nothing else in the tree owed the bare name.
+        #
+        # **The departure that is worth reading is the second one.** `opencp`'s sentence did
+        # not lose its name by the gap being paid, the way every departure above it did — the
+        # gap *was* paid, and the sentence moved **forward** to two statements standing in
+        # front of the paid window. So this set has a third departure cause: a refusal that
+        # outlives the mechanism it named and stops naming it. A reader of the two entries
+        # above would predict a name leaves when its row runs or when its sentence is
+        # deleted; here the row still refuses and the sentence is still a sentence.
         "IJ." + "currentMemory",
         # #358's two -- and it is one now.
         #

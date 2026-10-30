@@ -417,6 +417,28 @@ def _no_leaked_text_window_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_control_panel_door():
+    """Shut `ControlPanel`'s `TreePanel` door after every test
+    ([#631](https://github.com/aseeber/PyFiji/issues/631)).
+
+    `_no_leaked_text_window_door`'s hazard one seam over, with a **narrower reach and a
+    longer reach-through**: one label comes through `control_panel.show_listener`, and the
+    window it opens can open more windows of its own class — a branch dragged out of the tree
+    is a second `TreePanel` through the same door. So a leak here is the first on this list
+    that could paint more than one window off one click.
+
+    There is no static to clear beside it. `ControlPanel` keeps its registry of panels on the
+    **instance** (`ControlPanel.java:33`) and `IJ.runPlugIn` builds one per click, which is
+    why two clicks leave two windows (`docs/wayfinder/window-census.order.tsv:7-8`) and why
+    there is nothing process-wide for a test to leave behind.
+    """
+    from pyfiji.ij1 import control_panel
+
+    yield
+    control_panel.show_listener = None
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_editor_door():
     """Shut `ij.plugin.frame.Editor`'s door after every test
     ([#495](https://github.com/aseeber/PyFiji/issues/495)).

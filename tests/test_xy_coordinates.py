@@ -951,7 +951,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # `Edit > Options > Fonts...`, the eleventh fall and the first where the label was never
     # on the right entry -- `Text.showDialog:49` builds an `ij.gui.GenericDialog` subclass,
     # not a window. The entry is still the queue's largest by a wide margin.
-    assert by_mechanism["a non-image top-level window"] == 9
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**: two labels in one
+    # landing, `Control Panel...` by its window being built and `Open as Panel` by re-filing
+    # onto `a preference write`. The second is the paragraph above's *changed identity* in
+    # its sharpest form yet -- there a label's last obstacle swapped between two absent
+    # things, and here it swapped from an absence that got **paid** to a ruling that never
+    # can be. The entry is still the queue's largest.
+    assert by_mechanism["a non-image top-level window"] == 7
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -1060,7 +1066,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # with the leader fixed at nine throughout, which is the clearest form of the
     # entry above's point: *largest* has been a true statement about this entry for
     # four landings in which its own size never changed.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (9, 1)
+    # **(9, 1) -> (7, 1) with [#631](https://github.com/aseeber/PyFiji/issues/631)**, and
+    # for the first time in five landings it is the **leader** that moves: two labels off it
+    # at once, one by running and one by re-filing onto a name coined for it. The runner-up
+    # is untouched at one. So the entry above's point survives inverted -- *largest* was a
+    # true statement about this entry for four landings in which its size never changed, and
+    # it is still true on the landing that finally changed it, by a margin of seven to one.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (7, 1)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():
