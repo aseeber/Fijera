@@ -2714,8 +2714,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # font) and the file holding the **measurement** (`TextRoi.java:544-547`, which consumes
     # it). A refusal that cites both ends of a data flow cites two files, and retiring it
     # drops both at once however far apart they are in ij1's tree.
+    # **`Java2.java` arrives with [#622](https://github.com/aseeber/PyFiji/issues/622)**, and
+    # it is the first member this set has gained for a file the refusing row **does not
+    # execute a line of**. `Show LUT`'s new sentence cites `Java2.java:26` to say what its
+    # own hint is *not*: `LutViewer.java:50` names the greyscale `VALUE_TEXT_ANTIALIAS_ON`,
+    # `Java2.setAntialiasedText` names `VALUE_TEXT_ANTIALIAS_LCD_HRGB`, and the second is
+    # the arm `ij1/glyph_pixels.txt` measured — so a reader who checks only the font and
+    # the size concludes the table covers this row. The citation is there to stop that
+    # reading, which means this set now holds a file cited as a **contrast** rather than as
+    # a location. `LutViewer.java` does not arrive beside it, for #526's own reason: the
+    # sentence spells `:116-118` and `:50` against a class it identifies by name.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "ImageCanvas.java",
+                       "Java2.java",
                        "AVI_Reader.java",
                        # ~~`Editor.java`~~ **left with
                        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it took

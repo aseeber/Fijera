@@ -1976,7 +1976,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # which would land first, which is the right answer and worth having confirmed: a
         # residue entry is a statement about **where a name sits in a sentence** and never
         # about how far the row is from running.
-        "Lut" + "Viewer",
+        #
+        # ~~`"Lut" + "Viewer"`~~ **LEFT with
+        # [#622](https://github.com/aseeber/PyFiji/issues/622), and the row still refuses** —
+        # which is the paragraph above tested from the one side it had not been. `Chan` +
+        # `nels` left because its sentence was deleted; this one leaves because its sentence
+        # was **rewritten**, and the rewrite moved the class name from the bare subject into
+        # a citation. *"LutViewer draws a 326x188 image"* became *"LutViewer.java:116-118
+        # asks for three times"*, which is exactly `Color Picker...`' shape — the name
+        # appears only inside a filename — so the third of #335's refusals has now occupied
+        # both sides of the boundary this set draws, without the row moving an inch towards
+        # running. The fourth shape's boundary is a property of English, and a landing that
+        # makes a refusal *more* precise can cross it in either direction.
         # #340's four -- see the docstring. Three are the refusing class's own method
         # and the fourth is the mechanism's factory, which is the first entry here that
         # is a method of a class **neither** refusing nor missing: `ij.gui.GUI` is built

@@ -222,6 +222,20 @@ The name is still right — #335 named the *rasterisation* and not a class, deli
 a queue keyed by a name cannot say that the labels under it want different work. After #571
 the entry keeps **one** label, `Show LUT`, and it is the one that wants the greyscale mode.
 
+> **The entry is gone as of [#622](https://github.com/aseeber/PyFiji/issues/622), and this
+> table is why it could go.** The row above the line — *`Show LUT` reaches a raw
+> `Graphics2D` and wants `VALUE_TEXT_ANTIALIAS_ON`* — was right and was read as a statement
+> about the *surface*. It is also a statement about the **hints**, and the second reading
+> is the one that pays: a `Graphics2D` on which only `KEY_TEXT_ANTIALIASING` is set keeps
+> `VALUE_ANTIALIAS_OFF` for its shapes, and `flatten-reference.tsv`'s un-antialiased column
+> is two colours for all eleven primitives. So the `drawRect`, the 768 `drawLine`s and the
+> colour bar in between were never the obstacle; `ij1/lut_viewer.py` draws them through
+> `pyfiji/raster_painter.py` and stops at `:116`. The row re-files onto
+> `Java2D's antialiased coverage`, whose own labels resolve their hints the opposite way
+> round and land on the same greyscale rasteriser. A live ImageJ frame is not needed
+> either: `:48`'s `createImage` is a raster, and what it starts as is read off the JDK in
+> `lut_viewer.CREATED_IMAGE_PIXEL`.
+
 **And *one statement away* was wrong about `Label...`, which is the useful half of this
 table.** The column was reading what the row *stops at*, and a refusal's statement number is
 not a price: #571 paid four more things — a fifth atlas size (above), `drawLabel:202-219`'s

@@ -353,6 +353,22 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     now measurably falling for the right reason and measurably not for the wrong one. The
     five that remain are the same wrong answer two entries shorter, and the collision
     through `Graph._by_name` is exactly where #604 left it.
+
+    **FIVE -> FOUR WITH [#622](https://github.com/aseeber/PyFiji/issues/622), A THIRD
+    CONSECUTIVE RETIREMENT AND THE FIRST WITH NO ROW RUNNING.**
+    `java.awt.Graphics2D's own rasterisation` leaves `command_survey.MECHANISM_NAMES`
+    because the label it held re-filed onto `Java2D's antialiased coverage`, not because
+    anything it named got clicked — so this set falls for the *third* time in a row for the
+    right reason, and for a third distinct version of that reason. The two before it were
+    entries paid by a row running; this one is an entry paid by a row being **re-read**
+    after the picture behind it was built. A reader auditing the two blindnesses will find
+    both exactly where #604 left them: the `Graph._by_name` collision is untouched and the
+    four that remain are the same wrong answer three entries shorter.
+
+    Worth one line because it is the pin's own limit showing: this reading cannot tell a
+    name that left because its mechanism landed from one that left because its mechanism
+    turned out to be another name. Both look like a smaller set here, and the difference is
+    only visible in the queue's label count, which did not move.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
@@ -362,7 +378,6 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
         "a non-image top-level window",
         "ij.gui.RoiProperties",
         "ij.macro.Interpreter",
-        "java.awt.Graphics2D's own rasterisation",
     }, ("the set of mechanisms this reading can see behind the witness has moved — read "
         "the docstring before repinning, and check whether a NAME collision moved it "
         "rather than a refusal")

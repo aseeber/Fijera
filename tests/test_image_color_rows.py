@@ -28,6 +28,7 @@ WHAT EACH SECTION GRADES
         that empties what it was handed                             arithmetic
     §4  `getChannel`'s two guards and its frame-then-slice walk     arithmetic
     §5  `Show LUT`'s frame, derived here and measured there         command-effects.tsv
+    §5b `Show LUT`'s picture, every pixel of it but the glyphs      flatten-reference.tsv
     §6  the three refusals, two mechanisms, one of them new         MECHANISM_GAPS
     §7  what the three running rows stop at one call further in     the refusals
     §8  the home `ChannelSplitter.splitRGB` moved to                filters3d
@@ -430,9 +431,191 @@ def test_the_rgb_guard_is_the_one_statement_of_this_row_that_answers():
     assert lut_viewer.LutViewer().run(imp.processor()) is None
     assert logged() == ["RGB images do not have LUTs."]
 
+    # The other arm draws the whole picture and stops at `:116`, so the sentence that comes
+    # back is `RasterPainter`'s and not this module's: after
+    # [#622](https://github.com/aseeber/PyFiji/issues/622) the refusal is raised where
+    # Java2D would have drawn, which is one frame below `LutViewer.run`.
     grey = ImagePlus("g", np.zeros((1, 1, 1, 2, 2), dtype=np.uint8), GRAY8)
-    with pytest.raises(NotTranscribed, match="rasterisation"):
-        lut_viewer.LutViewer().run(grey.processor())
+    viewer = lut_viewer.LutViewer()
+    viewer.setup("", grey)                      # `:19`, and `:37` reads the field it sets
+    with pytest.raises(NotTranscribed, match="antialiased coverage of a glyph"):
+        viewer.run(grey.processor())
+
+
+# ===========================================================================
+# 5b. `Show LUT`'s picture — every pixel of it but the glyphs
+# ===========================================================================
+
+def _picture():
+    """The raster `LutViewer.run` has drawn when `:116` stops it, on a grayscale LUT.
+
+    Reaching into a buffer the row throws away is deliberate and is the opposite of
+    `test_a_refused_shape_leaves_no_half_painted_image_behind` in `tests/test_flatten.py`:
+    that test asserts no *caller* can see a half-inked image, and this one is not a caller.
+    The spy is on the constructor because that is the only handle — `run`'s painter is a
+    local, exactly as `flatten`'s is.
+    """
+    from pyfiji import raster_painter
+
+    captured = {}
+    original = raster_painter.RasterPainter.__init__
+
+    def spy(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        captured["painter"] = self
+
+    raster_painter.RasterPainter.__init__ = spy
+    try:
+        imp = ImagePlus("g", np.zeros((1, 1, 1, 8, 8), dtype=np.uint8), GRAY8)
+        viewer = lut_viewer.LutViewer()
+        viewer.setup("", imp)
+        with pytest.raises(NotTranscribed):
+            viewer.run(imp.processor())
+    finally:
+        raster_painter.RasterPainter.__init__ = original
+    return captured["painter"]
+
+
+def test_the_picture_is_drawn_under_the_two_hints_lut_viewer_actually_sets():
+    """`:49-51`, which is where the whole of this row's cost turned out to live.
+
+    `KEY_ANTIALIASING` is never named in `LutViewer.java`, so Java2D's own
+    `VALUE_ANTIALIAS_OFF` stands and every shape below is in `flatten-reference.tsv`'s
+    two-colour column. `KEY_TEXT_ANTIALIASING` *is* named, in the greyscale arm, which is
+    the one thing the picture needs and this tree has not measured.
+    """
+    painter = _picture()
+    assert (painter.width, painter.height) == (lut_viewer.IMAGE_WIDTH,
+                                               lut_viewer.IMAGE_HEIGHT)
+    assert painter.antialias is False
+    assert painter.text_antialias is True
+    assert painter.text_antialiased() is True
+
+
+def test_the_white_fill_starts_one_pixel_left_of_the_image_and_so_misses_a_column():
+    """`:53`'s `fillRect(-1, 0, imageWidth, imageHeight)` — ij1's own off-by-one.
+
+    326 columns of fill starting at `-1` cover `-1..324`, so column **325** is never
+    painted and keeps whatever `IJ.getInstance().createImage` handed over. That is 188
+    pixels of `command-effects.tsv:173`'s digest this port has read off the JDK rather than
+    measured, and it is named in `lut_viewer.CREATED_IMAGE_PIXEL` rather than hidden.
+    """
+    painter = _picture()
+    assert set(np.unique(painter.buffer[:, 325]).tolist()) == \
+        {lut_viewer.CREATED_IMAGE_PIXEL}
+    # Column 324 is the last one the fill reaches, and it is white above the frame.
+    assert painter.buffer[0, 324] == 0xFFFFFFFF
+    assert painter.buffer[0, 0] == 0xFFFFFFFF
+
+
+def test_the_frame_and_the_colour_bar_land_where_the_arithmetic_says():
+    """`:55` and `:112`, read off the raster rather than off the call.
+
+    The frame is `drawRect(35, 19, 257, 129)`, which in Java spans `w+1` by `h+1` — so its
+    top edge runs `x=35..292` at `y=19`. The bar is `drawColorBar(g, 35, 150, 256, 12)`,
+    whose black box is `width+1` wide and whose colours start **one pixel inside it**
+    (`LookUpTable.java:78-81` says so in the javadoc): entry 0 lands at `x=36` and entry
+    255 at `x=291`, with the box's own edges at 35 and 292.
+
+    The box is also drawn *after* the blit, so `y=150` is black across the bar rather than
+    the first row of colour — eleven rows of LUT in a bar asked for as twelve.
+    """
+    painter = _picture()
+    buf = painter.buffer
+    row = buf[19]
+    assert [x for x in range(lut_viewer.IMAGE_WIDTH - 1) if row[x] == 0xFF000000] == \
+        list(range(35, 293))
+
+    bar_y = lut_viewer.Y_MARGIN + lut_viewer.HEIGHT + 2
+    assert bar_y == 150
+    assert buf[bar_y, 35] == 0xFF000000 and buf[bar_y, 292] == 0xFF000000
+    assert set(np.unique(buf[bar_y, 36:292]).tolist()) == {0xFF000000}, \
+        "the box's top edge overwrites the bar's first row"
+    for i in (0, 1, 128, 254, 255):
+        assert buf[bar_y + 5, 36 + i] == 0xFF000000 | (i << 16) | (i << 8) | i
+    assert buf[bar_y + 11, 36] == 0xFF000000, "eleven rows of colour, 151..161"
+    assert buf[bar_y + 12, 36] == 0xFF000000, "and the box's bottom edge at 162"
+
+
+def test_the_grayscale_polyline_is_one_pixel_per_entry_and_the_colour_arms_are_dead():
+    """`:62-76`, with `isGray` true — which is both specimens' LUT.
+
+    `command-effects.tsv:173` records `img.lut=256:f3a25aa9` on the image *before* the
+    click, and that digest is the identity ramp; `LookUpTable.isGrayscale` is therefore
+    true, so `:78-108`'s green and blue passes never run and the plot is drawn once in
+    black. `scaledX(i)` advances exactly one pixel per entry, so no segment of this
+    polyline has an interior step at all.
+    """
+    painter = _picture()
+    buf = painter.buffer
+    inked = {(x, y)
+             for y in range(lut_viewer.Y_MARGIN, lut_viewer.Y_MARGIN + lut_viewer.HEIGHT)
+             for x in range(lut_viewer.X_MARGIN + 1, lut_viewer.X_MARGIN + 1 + 256)
+             if buf[y, x] == 0xFF000000}
+    expected = {(lut_viewer.scaled_x(i), lut_viewer._plot_y(i)) for i in range(256)}
+    assert inked == expected
+    assert lut_viewer._plot_y(0) == 147 and lut_viewer._plot_y(255) == 20
+    assert lut_viewer.scaled_x(0) == 36 and lut_viewer.scaled_x(255) == 291
+    # Two entries to a row, which is the `/2` in `:65` and the reason a 256-entry ramp
+    # fits a 128 pixel box.
+    assert len({y for _x, y in expected}) == 128
+
+    import hashlib
+
+    assert hashlib.sha256(bytes(range(256)) * 3).hexdigest()[:8] == "f3a25aa9"
+
+
+def test_draw_color_bars_bands_tile_the_bar_exactly_at_every_size_it_can_be_asked():
+    """The licence for dropping `LookUpTable.java:84`'s scratch `ColorProcessor`.
+
+    ij1 fills bands into a `width` x `height` processor and blits it; this port addresses
+    the same bands at the blit's offset. The two agree only if every pixel of that
+    processor is written by exactly one band, which is a statement about
+    `round(i*scale)` for `i` in `0..mapSize` and is derived here over the whole grid rather
+    than asserted at the one size `Show LUT` uses.
+    """
+    from pyfiji.ij1.image_plus import java_round_to_int
+
+    for map_size in (1, 2, 7, 16, 100, 255, 256):
+        for width in (0, 1, 2, 17, 100, 255, 256, 300):
+            scale = width / float(map_size)
+            covered = []
+            for i in range(map_size):
+                lo = java_round_to_int(i * scale)
+                hi = java_round_to_int((i + 1) * scale)
+                assert hi >= lo, (map_size, width, i)
+                covered.extend(range(lo, hi))
+            assert covered == list(range(width)), (map_size, width)
+
+
+def test_what_is_left_of_this_row_is_three_strings_and_one_column():
+    """**The gap, stated as the two things that are not derived.**
+
+    The strings are known exactly — `"0"` at `(31, 177)`, `"255"` at `(281, 177)` and
+    `"255"` at `(7, 24)`, all black on white, SansSerif PLAIN 12 — and their coverage is
+    not, because `:50` asks for the greyscale arm and `ij1/glyph_pixels.txt` measured the
+    LCD one. The second absence is column 325, above.
+
+    `docs/wayfinder/text-java2d-grey-12.png` is the one greyscale size-12 reference this
+    tree holds, and it is asserted here to be the *wrong* sample rather than merely absent:
+    it carries no `0`, which is the single character that makes it unusable for this row.
+    """
+    assert lut_viewer.X_MARGIN - 4 == 31
+    assert lut_viewer.X_MARGIN + lut_viewer.WIDTH - 10 == 281
+    assert lut_viewer.Y_MARGIN + lut_viewer.HEIGHT + 2 + lut_viewer.BAR_HEIGHT + 15 == 177
+    assert lut_viewer.Y_MARGIN + 4 == 24
+
+    reference = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
+                 / "text-java2d-grey-12.png")
+    assert reference.exists(), "the greyscale size-12 reference `tools/java_text_ref.js` wrote"
+    sample = (pathlib.Path(__file__).resolve().parent.parent / "tools"
+              / "java_text_ref.js").read_text(encoding="utf-8")
+    assert '[12, "512x512 pixels; 8-bit; 256K"]' in sample
+    assert "0" not in "512x512 pixels; 8-bit; 256K", (
+        "two of the three characters this row needs are in that sample and the third is "
+        "not, which is the whole of what a future headful round has to add")
+    for character in "25":
+        assert character in "512x512 pixels; 8-bit; 256K"
 
 
 # ===========================================================================
@@ -455,8 +638,15 @@ def test_the_two_refusals_name_two_mechanisms_and_exactly_one_is_new():
     """
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_m, outcome) in OWNED.items() if outcome == "refuses"}
+    # **And the twenty-ninth name is gone as of
+    # [#622](https://github.com/aseeber/PyFiji/issues/622), with the row still refusing.**
+    # That landing built everything `LutViewer.run` draws except three `drawString`s, and
+    # what is left is the table `Analyze ▸ Tools ▸ Calibration Bar...` waits on — so this
+    # submenu's one surviving refusal names a mechanism it did not coin and the vocabulary
+    # falls without a row moving. `tests/test_flatten.py` is where that ledger entry lives,
+    # because the surviving name is that file's.
     assert named == {
-        "Show LUT": "java.awt.Graphics2D's own rasterisation",
+        "Show LUT": "Java2D's antialiased coverage",
     }
     # **One refusal and one mechanism as of #535**, which built `Channels Tool...`' window.
     # The vocabulary did not move in either direction, and that is this table's third reading
@@ -485,11 +675,27 @@ def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree
     above say `Show LUT`'s are not. The narrowness belonged to the site and not to the name,
     and `mechanism_reach.NARROW`'s own entry is where that is argued.
     """
+    #
+    # **[#622](https://github.com/aseeber/PyFiji/issues/622) retired the name and
+    # `drawColorBar` with it, by building the method.** `ij1/lut.draw_color_bar` is
+    # `LookUpTable.java:82-94` drawn through `pyfiji/raster_painter.py`, which is allowed to
+    # draw it because `LutViewer.java:49-51` never sets `KEY_ANTIALIASING` and the
+    # un-antialiased column of `flatten-reference.tsv` is two colours in every row. So the
+    # site set did not shrink — it *went*, and the row's new entry seeds on `scaledX`,
+    # which is the nearest node a walk can see on a path whose remaining statement belongs
+    # to `java.awt.Graphics2D`. Everything the paragraphs above say about #445's two nodes
+    # is still true of `Image ▸ Stacks ▸ Label...`; what changed is that neither of them was
+    # still an absence when this entry was re-read.
     name = "java.awt.Graphics2D's own rasterisation"
-    assert dict(cs.MECHANISM_NAMES)[name]
-    assert ("ij.LookUpTable", "drawColorBar") in mr.SITES[name]
-    assert len(mr.SITES[name]) == 3
+    assert name not in dict(cs.MECHANISM_NAMES)
+    assert name not in mr.SITES
     assert name not in mr.NARROW
+    assert ("ij.plugin.filter.LutViewer", "scaledX") in \
+        mr.SITES["Java2D's antialiased coverage"]
+
+    from pyfiji.ij1 import lut as lut_module
+
+    assert callable(lut_module.draw_color_bar)
 
 
 def test_the_two_window_rows_are_plug_in_dialogs_and_neither_says_so_any_more():
@@ -537,14 +743,35 @@ def test_the_two_window_rows_are_plug_in_dialogs_and_neither_says_so_any_more():
 
 @pytest.mark.parametrize("label", ["Show LUT"])
 def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
-    """The class door and the row door, one string apart — `gel_analyzer._refuse`'s
-    contract. A module whose class raised a different sentence from its `MENU_GAPS` entry
-    would give a macro caller and a clicker two different accounts of one absence."""
+    """The class door and the row door — and after #622 they are **not one string apart**.
+
+    `gel_analyzer._refuse`'s contract is that a module whose class raises a different
+    sentence from its `MENU_GAPS` entry gives a macro caller and a clicker two different
+    accounts of one absence. The contract holds and the *mechanism* is what it is about:
+    `lut_viewer` has no `_refuse` any more, because the statement its row stops at is
+    `Graphics2D.drawString` and `pyfiji.raster_painter` is where that is refused — one
+    frame below, which is `raster_painter`'s own rule that a primitive raises *where Java2D
+    would have drawn*. `ImagePlus.flatten` has had exactly this shape since #526 and it is
+    the reason the painter's sentence is written to be true of whichever caller built it.
+
+    So the assertion is on `mechanism_named` rather than on string equality: the two doors
+    have to agree about the mechanism, and the clicker's account is allowed to be the more
+    specific of the two.
+    """
     module = OWNED[label][0]
     assert executer.MECHANISM_GAPS[label] == module.NOT_TRANSCRIBED_SENTENCE
+    assert not hasattr(module, "_refuse")
+
+    imp = ImagePlus("g", np.zeros((1, 1, 1, 4, 4), dtype=np.uint8), GRAY8)
+    viewer = module.LutViewer()
+    assert viewer.setup("", imp) == module.SETUP_FLAGS
     with pytest.raises(NotTranscribed) as raised:
-        module._refuse()
-    assert str(raised.value) == f"PyFiji has no {module.NOT_TRANSCRIBED_SENTENCE} yet"
+        viewer.run(imp.processor())
+    assert cs.mechanism_named(str(raised.value)) == \
+        cs.mechanism_named(module.NOT_TRANSCRIBED_SENTENCE)
+    assert "VALUE_TEXT_ANTIALIAS_ON" in str(raised.value), (
+        "the clicker is told which of the two text hints is unmeasured, which the row "
+        "door's sentence also says and `mechanism_named` cannot see")
 
 
 # ===========================================================================

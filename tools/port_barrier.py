@@ -3768,9 +3768,40 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: the `Fonts` window is a `GenericDialog` and `ui/generic_dialog.py` already renders those.
 #: That is the whole of why this row's mechanism entry was mispriced; see
 #: `simple_commands.NOT_TRANSCRIBED`'s struck `"fonts"` comment.
+#: **[#622](https://github.com/aseeber/PyFiji/issues/622) moves exactly one of the three,
+#: and it is the one that has never moved alone**: `WHOLE_BODY_REFUSALS` 83 -> **82** with
+#: `MODULES` and `REFUSING_DEFS` both flat, over a barrier census that is byte-identical —
+#: 894/1237/1 over 2132 methods, nothing arrived, nothing left, nothing flipped.
+#:
+#: The decomposition is **two** `def`s and it was measured rather than counted by hand —
+#: `Graph(<head>/src/pyfiji)` against the working tree, the same move the barrier census
+#: uses, after #623 recorded that a flat `REFUSING_DEFS` can mean *one in, one out* and
+#: that the number has no way to say so. It does here: out `ij1/lut_viewer.py::_refuse`,
+#: in `pyfiji/raster_painter.py::_bresenham`, and nothing else in either direction.
+#: `_refuse` went because the row's refusal is now raised one frame down, in the painter —
+#: a transcription that draws every statement of its own picture does not need a door —
+#: and `_bresenham`'s raise is a **branch** (the half-integer step no measured slope
+#: produces), so it lands in `REFUSING_DEFS` and not in `WHOLE_BODY_REFUSALS`. One
+#: whole-body out, none in: 83 -> 82.
+#:
+#: **And the landing's other three raises are invisible to both counts**, which is worth
+#: knowing before the next reader tries the arithmetic. `_refusal_raises` matches a `raise`
+#: whose exception is spelled `NotTranscribed`; `raster_painter.py` raises
+#: `_not_transcribed(...)`, a helper that *returns* one, so **none** of that module's
+#: eleven refusals has ever been in `REFUSING_DEFS` — only `_bresenham`, which spells the
+#: class. `RasterPainter.set_font` therefore left the refusing set without moving a pin,
+#: and `draw_string` gained a second arm without moving one either. The count is of a
+#: **spelling**, not of a refusal, and that is true of it on every past landing too.
+#:
+#: And the barrier census not moving at all is a second reading of #615's blind spot from
+#: the other side: `ij1/lut.draw_color_bar` is 14 statements of `LookUpTable.java:82-94`
+#: arriving, and `transcribed_methods` cannot see it, because it wants a Python **class**
+#: named after the ij1 class and `lut.py` holds `ij.LookUpTable`'s methods as module
+#: functions beside `ij.process.LUT`'s dataclass. A method that lands inside another
+#: class's module is invisible to this census by construction.
 MODULES = 309               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 342         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

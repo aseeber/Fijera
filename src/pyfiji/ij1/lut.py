@@ -297,6 +297,56 @@ def palette_bytes(lut) -> np.ndarray:
     return lut.palette
 
 
+def draw_color_bar(lut, painter, x: int, y: int, width: int, height: int) -> None:
+    """`LookUpTable.drawColorBar`, `LookUpTable.java:82-94` — the bar and its black box.
+
+        double scale = width/(double)mapSize;
+        ColorProcessor cp = new ColorProcessor(width, height);
+        for (int i = 0; i<mapSize; i++) {
+            cp.setColor(new Color(rLUT[i]&0xff,gLUT[i]&0xff,bLUT[i]&0xff));
+            int xloc0 = (int)Math.round(i*scale);
+            int xloc1 = (int)Math.round((i+1)*scale);
+            cp.fillRect(xloc0, 0, xloc1-xloc0, height);
+        }
+        g.drawImage(cp.createImage(), x+1, y, null);
+        g.setColor(Color.black);
+        g.drawRect(x, y, width+1, height);
+
+    **The scratch `ColorProcessor` is dropped and its `fillRect`s are addressed at the
+    blit's offset instead**, which is a divergence in the statements and in nothing a
+    caller can see, for a reason that is arithmetic rather than taste: the bands
+    `[round(i*scale), round((i+1)*scale))` tile `[0, width)` without a gap or an overlap
+    for every `mapSize >= 1` and every `width >= 0`, so every pixel of `cp` is written by
+    exactly one band and the opaque blit at `x+1` is `width` columns of known colour.
+    `tests/test_lut_viewer.py` derives that tiling over the whole grid of sizes rather
+    than asserting it at 256, because the equality is what licenses dropping the buffer.
+
+    Two details the signature hides. `x` is *"the coordinate of the field for the lowest
+    LUT color"* and the bar itself starts one pixel to the right of it (`:91`), so the
+    black box at `:93` is `width+1` wide and encloses the colours rather than overlapping
+    them on the left. And the box is drawn **after** the bar, so its top edge at `y`
+    overwrites the bar's first row — `LutViewer` asks for `height=12` and gets eleven rows
+    of colour.
+
+    `drawUnscaledColorBar` is the sibling `HistogramPlot.java:140` reaches and it is not
+    here: it draws onto an `ImageProcessor` with `moveTo`/`lineTo` rather than onto a
+    `Graphics`, and `ij1/histogram_plot.py:786` names it by itself.
+    """
+    from pyfiji.ij1.image_plus import java_round_to_int
+
+    size = map_size(lut)
+    scale = width / float(size)                                # :83
+    palette = palette_bytes(lut)
+    for i in range(size):                                      # :85-90
+        painter.set_color((int(palette[i][0]),                 # :86
+                           int(palette[i][1]), int(palette[i][2])))
+        xloc0 = java_round_to_int(i * scale)                   # :87
+        xloc1 = java_round_to_int((i + 1) * scale)             # :88
+        painter.fill_rect(x + 1 + xloc0, y, xloc1 - xloc0, height)   # :89, :91
+    painter.set_color((0, 0, 0))                               # :92
+    painter.draw_rect(x, y, width + 1, height)                 # :93
+
+
 def luts_differ(imp1, imp2) -> bool:
     """LUT.LutsDiffer(ImagePlus, ImagePlus), LUT.java:112-136 — **and it answers `false`
     for every pair that is not two composites**.

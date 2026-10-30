@@ -257,6 +257,110 @@ def test_the_selection_path_draws_eight_handles_and_the_overlay_path_draws_none(
     assert "\t\tif (clipboard==null && !overlay) {" in body
 
 
+def test_the_un_antialiased_column_is_two_colours_in_every_row_and_nothing_had_read_it():
+    """The left-hand column of `raster_painter.py`'s table, which existed and had no reader.
+
+    Every assertion this file made about the `java2d` group until
+    [#622](https://github.com/aseeber/PyFiji/issues/622) was about the hint being **on**,
+    because `flatten` is the only caller that sets it. With it off, all eleven primitives
+    are two colours — the pen at full coverage — so the refusals above are properties of
+    `flatten`'s `Graphics2D` and not of the primitives. `LutViewer.java:49-51` is the
+    caller that reads the other column: it sets `KEY_TEXT_ANTIALIASING` and nothing else.
+    """
+    cases = _cases("java2d")
+    primitives = {primitive for (hint, primitive) in cases}
+    assert len(primitives) == 11
+    for primitive in sorted(primitives):
+        assert cases[("off", primitive)]["colors.n"] == "2", primitive
+
+    body = _source("plugin/filter/LutViewer.java")
+    assert ("g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, "
+            "RenderingHints.VALUE_TEXT_ANTIALIAS_ON);") in body
+    assert "KEY_ANTIALIASING" not in body, (
+        "the shape hint is never named, so Java2D's own VALUE_ANTIALIAS_OFF stands")
+
+
+def test_the_un_antialiased_line_rasteriser_is_graded_by_all_three_measured_slopes():
+    """`_bresenham` against `drawLine(2,8,13,8)`, `(2,2,13,13)` and `(2,3,13,11)`.
+
+    The third is the one with information in it: a horizontal line and a 45 degree line
+    agree with almost any rounding rule, and the 8-in-11 slope does not. Derived from the
+    reference rather than from `sun.java2d.loops.DrawLine`, whose loop is native, and
+    asserted as the *set of inked pixels* so that a rule which merely happened to produce
+    the right count would fail.
+
+    Reversal is asserted beside it because a polyline draws every interior vertex twice and
+    a rasteriser that answered differently by direction would leave a visible seam.
+    """
+    from pyfiji.raster_painter import _bresenham
+
+    cases = _cases("java2d")
+    measured = {
+        "drawLine-h": (2, 8, 13, 8),
+        "drawLine-diag": (2, 2, 13, 13),
+        "drawLine-odd": (2, 3, 13, 11),
+    }
+    for primitive, (x1, y1, x2, y2) in measured.items():
+        raster = _raster(cases[("off", primitive)])
+        ink = {(x, y)
+               for y, line in enumerate(raster)
+               for x in range(len(line) // 6)
+               if line[x * 6:x * 6 + 6] != "000000"}
+        assert set(_bresenham(x1, y1, x2, y2)) == ink, primitive
+        assert set(_bresenham(x2, y2, x1, y1)) == ink, f"{primitive} reversed"
+
+    # The 8-in-11 slope spelled out, because it is the only one of the three that could
+    # have come out differently: `Math.round(i*8/11)` is half **up**, where Python's
+    # builtin is half-to-even.
+    assert [y - 3 for _x, y in _bresenham(2, 3, 13, 11)] == \
+        [0, 1, 1, 2, 3, 4, 4, 5, 6, 7, 7, 8]
+
+
+def test_a_half_integer_step_is_refused_because_the_reference_has_no_such_slope():
+    """#18's rule, at the one place `_bresenham` cannot read an answer off the measurement.
+
+    A tie needs `2*i*minor % (2*major) == major`; `drawLine(0,0,2,1)`'s middle step is one,
+    and not one of the three measured slopes produces one. So the rule is not extrapolated
+    — and the caller that matters never reaches it, because `LutViewer`'s polyline steps
+    one LUT entry at a time and `scaledX` advances exactly one pixel between entries.
+    """
+    from pyfiji.raster_painter import _bresenham
+
+    with pytest.raises(NotTranscribed, match="exactly halfway"):
+        _bresenham(0, 0, 2, 1)
+    assert len(_bresenham(0, 0, 1, 1)) == 2, "dx=1 has no interior step to round"
+
+
+def test_the_glyph_the_two_callers_wait_on_is_greyscale_and_the_shipped_atlas_is_not():
+    """**The #622 finding, read off two committed assets and nothing else.**
+
+    `java2d/on/drawString`'s 32 colours are every one of them R=G=B. That is the signature
+    of `VALUE_TEXT_ANTIALIAS_ON` — Java2D's greyscale arm — and the reference never named a
+    text hint at all, so `VALUE_TEXT_ANTIALIAS_DEFAULT` followed `KEY_ANTIALIASING` into it.
+    `ij1/glyph_pixels.txt`'s antialiased arm is `VALUE_TEXT_ANTIALIAS_LCD_HRGB`, which the
+    asset says in its own header and which needs a per-pixel `c` mode because its three
+    channels disagree. Two different rasterisers, so the atlas cannot stand in for either
+    `Flatten`'s glyph or `Show LUT`'s.
+    """
+    cases = _cases("java2d")
+    histogram = cases[("on", "drawString")]["colors"].split()
+    assert len(histogram) == 32
+    for entry in histogram:
+        rgb = entry.split(":")[0]
+        assert rgb[0:2] == rgb[2:4] == rgb[4:6], f"{rgb} is not a grey"
+    assert cases[("off", "drawString")]["colors.n"] == "2", "a stencil with the hint off"
+
+    atlas = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij1"
+             / "glyph_pixels.txt").read_text(encoding="utf-8").split("\n")
+    header = "\n".join(line for line in atlas if line.startswith("#"))
+    assert "VALUE_TEXT_ANTIALIAS_LCD" + "_HRGB" in header
+    # And the atlas does carry the face and size `Show LUT` draws, which is why the gap is
+    # the hint and not the grid: a reader who checked only the size would call this covered.
+    from pyfiji.ij1 import fonts
+
+    assert fonts.glyph_pixels(12, "PLAIN", antialiased=True) is not None
+
+
 def test_an_even_stroke_width_is_refused_and_an_odd_one_is_drawn():
     """The odd/even split, which is the clearest single specimen of `STROKE_NORMALIZE`.
 
@@ -805,7 +909,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # tree carried the whole time. A **sixth** axis for the paragraph above, and the first
     # that is not about what the entry cost: it is about what the entry *reached*, which no
     # sentence in the vocabulary has ever been able to say.
-    assert len(cs.MECHANISM_NAMES) == 14, (
+    #
+    # **13 after [#622](https://github.com/aseeber/PyFiji/issues/622), one retired, none
+    # declared, and NO label freed** — the first entry this vocabulary has lost without a
+    # row running, and a **seventh** axis. The six above are all ways of paying a name; this
+    # one was not paid, it was *re-read*. `java.awt.Graphics2D's own rasterisation` priced a
+    # `Graphics2D` and #622 built every statement of the picture behind it except three
+    # `drawString`s, at which point the one label it held was waiting on a table
+    # `Java2D's antialiased coverage` already named. The ledger's own operational test is
+    # what decided it: one label here is one label that runs the day that mechanism lands,
+    # and `Show LUT` and `Calibration Bar...` now land on the same day.
+    assert len(cs.MECHANISM_NAMES) == 13, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -847,7 +961,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 14 after #620 (one retired, none declared, its ONE label freed -- "
         "and the FIRST entry this vocabulary has lost whose declared SITE SET was "
         "wrong: ij.IJ.showMessageWithCancel builds a GenericDialog and #167 ruled "
-        "so 286 tickets earlier)")
+        "so 286 tickets earlier), "
+        "and 13 after #622 (one retired, none declared, and NO label freed -- the first "
+        "entry lost to being RE-READ rather than paid: java.awt.Graphics2D's own "
+        "rasterisation named a Graphics2D, #622 built all of it but three drawStrings, "
+        "and its one label re-filed onto a name already here)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)
@@ -859,26 +977,45 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # the name being touched. A bet settled by one side of it running is a shape the ledger
     # above has no entry for, which is why this is a sentence and not a bump.
     assert by_name["an ImageIO encoder"] == 1
-    assert by_name["Java2D's antialiased coverage"] == 1
+    # **Two as of [#622](https://github.com/aseeber/PyFiji/issues/622)**, and the second is
+    # `Show LUT` arriving rather than `Flatten`'s old partner coming back. #526's bet was
+    # that a shared *statement* meant a shared mechanism and #572 settled it against;
+    # #622's claim is narrower and is about a shared *hint resolution* — two rows whose
+    # `Graphics2D` is configured oppositely and whose glyphs rasterise identically.
+    assert by_name["Java2D's antialiased coverage"] == 2
     assert sum(by_name.values()) == len(live)
 
 
-def test_the_new_name_is_not_a_second_spelling_of_the_older_rasterisation_entry():
-    """Two names about Java2D, and the site sets are the argument that they are two.
+def test_the_older_rasterisation_entry_is_retired_and_its_label_came_here():
+    """#526 ruled two Java2D names apart; #622 is the landing that collapsed them.
 
-    `java.awt.Graphics2D's own rasterisation` (#335) seeds on `ImageProcessor.drawString`
-    and `LookUpTable.drawColorBar` — drawing **into a processor** — and its comment says the
-    difficulty is that PyFiji *has* the API and not the pixels. #526 narrowed that premise:
-    `RasterPainter` reproduces four Java2D primitives byte for byte, so the absence is no
-    longer the rasteriser but the **coverage** of the shapes `STROKE_NORMALIZE` does not
-    snap. Asserted as disjointness of the two site sets, which is the half a rename could
-    not fake.
+    The old argument was the site sets: `java.awt.Graphics2D's own rasterisation` seeded on
+    `ImageProcessor.drawString` and `LookUpTable.drawColorBar` — drawing **into a
+    processor** — against this name's `ImageCanvas.drawRoi` and `TextRoi.drawText`. Both
+    halves of it expired. `drawColorBar` is built (`ij1/lut.draw_color_bar`), and
+    `ImageProcessor.drawString` had been built since #563, so by the time #622 read the set
+    two of its three nodes named methods that were no longer absent.
+
+    What is asserted here is the three things a reader would check: the name is gone from
+    both tools, the label it held is on this one, and the arriving site is the degenerate
+    seed the entry's own comment argues for.
     """
-    older = mr.SITES["java.awt.Graphics2D's own rasterisation"]
+    assert "java.awt.Graphics2D's own rasterisation" not in dict(cs.MECHANISM_NAMES)
+    assert "java.awt.Graphics2D's own rasterisation" not in mr.SITES
+
+    from pyfiji.ij1 import lut_viewer
+
+    assert cs.mechanism_named(lut_viewer.MENU_GAPS["Show LUT"]) == \
+        "Java2D's antialiased coverage"
     newer = mr.SITES["Java2D's antialiased coverage"]
-    assert not (older & newer)
-    assert {klass for klass, _m in older} == {"ij.LookUpTable", "ij.process.ImageProcessor"}
-    assert {klass for klass, _m in newer} == {"ij.gui.ImageCanvas", "ij.gui.TextRoi"}
+    assert {klass for klass, _m in newer} == {
+        "ij.gui.ImageCanvas", "ij.gui.TextRoi", "ij.plugin.filter.LutViewer"}
+    # The two methods that stopped being absences, named so that a future reader of the
+    # retired set does not have to re-derive why it was wrong.
+    from pyfiji.ij1 import image_processor
+
+    assert callable(image_processor.draw_string)
+    assert callable(image_processor.get_string_width)
 
 
 def test_the_calibration_bar_stops_at_its_text_labels_and_not_at_the_bar():

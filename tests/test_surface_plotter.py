@@ -248,7 +248,26 @@ def test_the_row_runs_and_the_props_file_does_not_key_it():
         MENUS.read_text(encoding="utf-8")
     # The mechanism this row used to wait on is still a live name — two other labels sit
     # on it — so the right assertion is that this row is no longer one of them.
-    assert MECHANISM in dict(cs.MECHANISM_NAMES)
+    #
+    # **It stopped being a live name at
+    # [#622](https://github.com/aseeber/PyFiji/issues/622)**, and the assertion flips
+    # rather than going: `java.awt.Graphics2D's own rasterisation` had one label left by
+    # then (`Show LUT`), that label re-filed onto `Java2D's antialiased coverage`, and the
+    # entry retired with nothing freed. This row is unaffected either way — it runs — and
+    # what the flip pins is that a retirement does not quietly take a *running* row's old
+    # sentence with it. This module spells the retired phrase twice and both are **prose** —
+    # `:123` and `:224`, the paragraphs recording why `label` and `text` had to be one key
+    # and not two — because #563 paid `NOT_TRANSCRIBED["label"]` and deleted it. Two other
+    # modules still spell it inside a live `NotTranscribed`, and that is allowed:
+    # `live_refusals` reads `MENU_GAPS`, those sentences are arms of **built** rows, and
+    # `command_survey.MECHANISM_NAMES`' closing note is the ruling — a mechanism name is
+    # bought by a label, and an arm of a built row has no label to pay with.
+    assert MECHANISM not in dict(cs.MECHANISM_NAMES)
+    assert not any(MECHANISM in sentence
+                   for sentence in surface_plotter.NOT_TRANSCRIBED.values())
+    module_source = (ROOT / "src" / "pyfiji" / "ij1" / "surface_plotter.py"
+                     ).read_text(encoding="utf-8")
+    assert module_source.count(MECHANISM) == 2, "both of them prose"
 
 
 def test_no_surviving_sentence_names_a_mechanism():
