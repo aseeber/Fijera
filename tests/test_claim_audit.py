@@ -2917,7 +2917,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # re-reads four sentences honestly adds four names here and pays four
                 # debts elsewhere.
                 "IJ." + "runMacroFile", "Macro_" + "Runner.runMacro",
-                "ij.plugin.frame." + "Editor"}) - frozenset({
+                "ij.plugin.frame." + "Editor",
+                # **`R` + `oi` ARRIVES WITH
+                # [#629](https://github.com/aseeber/PyFiji/issues/629)**, a **sixth-shape**
+                # entry — a name a ruling gives as the thing PyFiji already has — with a
+                # twist the instances before it did not have.
+                # `calibration_bar.NOT_TRANSCRIBED` names it not to say which half is paid
+                # but to say **why there is nowhere to put the half that is not**: ADR 0007
+                # section 6 makes a Roi one class carrying a subtype where ij1 has a
+                # hierarchy, so `ImageCanvas.java:418-419`'s fork into `TextRoi.drawText`
+                # has no override to land in, and the refusal has to be a subtype test
+                # inside the one class.
+                #
+                # So the name is owed by the sentence, the class is built, and the debt is
+                # **an ADR's** rather than a method's. `Text` + `Roi` above is the ordinary
+                # half of the same ruling — the class the fork goes to, which this port does
+                # not have — and the two arriving by different routes is what this set
+                # measures: one is named because it is missing, the other because the
+                # decision that it should not exist separately is what makes the first
+                # unreachable.
+                "R" + "oi"}) - frozenset({
                 # Subtracted from the WHOLE union rather than from the group above it,
                 # because `|` binds looser than `-` in Python and a `- {...}` written
                 # inline would have applied to `{"ij." + "Macro"}` alone. The first draft

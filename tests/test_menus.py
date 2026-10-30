@@ -3330,21 +3330,31 @@ IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
 #: What the queue knew and the prediction did not is that the two `PlugInDialog` rows were one
 #: ticket's worth of work and `Show LUT` is a rasteriser — a prediction keyed on *which gap
 #: looks smallest* loses to one keyed on *which gaps share a wall*.
+#: **And five became six with [#629](https://github.com/aseeber/PyFiji/issues/629)**, which
+#: is the prediction four paragraphs up coming true at last — for the row it named and on
+#: the mechanism it named, six tickets and two wrong guesses later. The submenu has no gap
+#: left, so the two constants below are now the same six `len()`s and
+#: `IMAGE_COLOR_ROWS_335 == IMAGE_COLOR_ROWS_335_RUN`. **That is the thing to be careful
+#: of**: the pair was written in two pieces so a label moving out of a gap would change one
+#: and not the other, and with no gap left a mutation that dropped a term from *both* would
+#: pass. `tests/test_image_color_rows.py` is what covers that from the other side — it
+#: derives the six off the registry and asserts there is no refusing row.
 IMAGE_COLOR_ROWS_335 = (len(channel_splitter.MENU_ROWS)
                         + len(channel_arranger.MENU_ROWS)
                         + len(rgb_stack_converter.MENU_ROWS)
                         + len(channels.MENU_ROWS)
                         + len(color_picker.MENU_ROWS)
-                        + len(lut_viewer.MENU_GAPS))
+                        + len(lut_viewer.MENU_ROWS))
 
-#: The **five** of those six that run, spelled as the same five `len()`s so that a label
+#: The **six** of those six that run, spelled as the same six `len()`s so that a label
 #: moving out of a gap changes this and not `IMAGE_COLOR_ROWS_335`. Three until #499, four
-#: until #535.
+#: until #535, five until #629.
 IMAGE_COLOR_ROWS_335_RUN = (len(channel_splitter.MENU_ROWS)
                             + len(channel_arranger.MENU_ROWS)
                             + len(rgb_stack_converter.MENU_ROWS)
                             + len(channels.MENU_ROWS)
-                            + len(color_picker.MENU_ROWS))
+                            + len(color_picker.MENU_ROWS)
+                            + len(lut_viewer.MENU_ROWS))
 
 #: `Process ▸ Batch`'s four rows, [#340](https://github.com/aseeber/PyFiji/issues/340) — the
 #: **fourth** submenu term in this arithmetic after #321's, #331's and #335's, and the first
@@ -10300,7 +10310,7 @@ BACKLOG_GROUPS = 21
 #: block and this one out of a multi-row submenu group, and both are the same fact about this
 #: pair of numbers — a row leaves, and whether the *group* follows is decided by the menu
 #: around it rather than by anything the landing did.
-BACKLOG_ROWS = 61
+BACKLOG_ROWS = 60
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11929,9 +11939,9 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: as this tree can separate them: **same submenu, same tier, one row each, and opposite
 #: halves move**. `Orthogonal_Views` measures and `NextImageOpener` does not, and that is
 #: the only difference between them that the rule can see.
-TICKETS = 18
+TICKETS = 17
 TICKETS_BY_CLASS = 8
-TICKETS_BY_SUBMENU = 10
+TICKETS_BY_SUBMENU = 9
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12820,7 +12830,13 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # — which is the attrition `BACKLOG_GROUPS`' own ledger records from the other side: a
     # backlog made mostly of one-row groups is a backlog where the two keying schemes agree
     # about almost everything, so they now move together more often than they used to.
-    assert len(span_only) == 17
+    #
+    # **17 -> 16 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, by the same
+    # case a third time in ten landings: `ij.plugin.filter.LutViewer` backs one row in one
+    # submenu, so it does not span, `span_only` keys it by `Image > Color @ invariant`, and
+    # that group was its alone — the last of the six rows #335 raised. Three one-class-group
+    # endings now, against the fifteen consecutive no-ops that preceded the first.
+    assert len(span_only) == 16
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14259,7 +14275,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # something neither says alone: on one landing the submenu-and-tier rival diverged from
     # the chosen rule and the spanning-aware one did not, so the clause that closes the gap
     # is `spanning`, measured rather than argued.
-                 else (r["submenu"], r["tier"])) == (20, 3)
+    #
+    # **(20, 3) -> (19, 3) with [#629](https://github.com/aseeber/PyFiji/issues/629)**,
+    # one key and **no pair**, and the rival agrees for the twelfth consecutive landing —
+    # by #620's identity route a second time. `ij.plugin.filter.LutViewer` is in neither
+    # `spanning` nor `measuring` (one row, one submenu, an invariant cell), so this rival
+    # and the chosen rule key its row by the same `Image > Color @ invariant` and there is
+    # no split to be invisible. It is also the key's **last** row, so both rules lose a key
+    # rather than a member of one.
+    #
+    # Twelve agreements, five routes, and still no disagreement about the count. What the
+    # twelfth adds is a reading of the run itself: two consecutive landings have now agreed
+    # by the *identity* route, which is the one route where agreement is forced rather than
+    # observed — a backlog thinning toward one-row, one-class groups makes the rival a
+    # worse experiment every time it passes.
+                 else (r["submenu"], r["tier"])) == (19, 3)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

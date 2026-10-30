@@ -1320,7 +1320,55 @@ MECHANISM_NAMES = (
     # hints, and the same missing table — which is also why the `drawString` histogram in
     # the `java2d` group is 32 **greys**, where the LCD arm `ij1/glyph_pixels.txt`
     # measured needs three channels per pixel to say what it means.
-    ("Java2D's antialiased coverage", r"Java2D's antialiased coverage"),
+    #
+    # ~~`Java2D's antialiased coverage`~~ **WAS HERE FROM #526 UNTIL
+    # [#629](https://github.com/aseeber/PyFiji/issues/629) MEASURED THE TABLE, AND IT IS
+    # THE SECOND CONSECUTIVE RETIREMENT ON THIS PAIR OF ROWS.** #622 retired
+    # `java.awt.Graphics2D's own rasterisation` with no label freed; this one retires its
+    # successor with **one** freed, which is the shape the paragraph above predicted and
+    # the half of it that came out wrong is which label the other one would go to.
+    #
+    # `src/pyfiji/ij1/glyph_pixels_grey.txt` is the table, measured under `jjs` by
+    # `tools/glyph_grey_reference.js`: the greyscale `VALUE_TEXT_ANTIALIAS_ON` coverage of
+    # every code point 32..255 at the five sizes `glyph_pixels.txt` carries, with the two
+    # hint settings this name's labels reach it by measured against each other at **0
+    # differing pixels of 1,658,880** — so the *same missing table* above is now a
+    # measurement rather than a reading, and it is one table rather than two.
+    #
+    # `Show LUT` **runs**: `command-effects.tsv:173`'s `img.px=2c623b95` is reproduced on
+    # both specimens, and `tools/lut_picture_reference.js` hashes the same picture to the
+    # same digest in a JVM with no Fiji in it.
+    #
+    # `Calibration Bar...` re-files onto `ij.gui.TextRoi.drawText` below, and the move is
+    # #290's rule rather than bookkeeping: with the coverage built, what that row waits on
+    # is an ij1 **method** it has no override for — `ImageCanvas.java:418-419` forks a
+    # `TextRoi` out of the overlay walk, and ADR 0007 §6's one-Roi-with-a-subtype leaves
+    # nowhere for the fork to land. Measured rather than argued: with the greyscale table
+    # in, `ImagePlus.flatten` over that row's own 136-element overlay returned a digest
+    # instead of raising, because five `TextRoi`s went down `roi.draw_roi`'s RECTANGLE arm
+    # and drew their boxes. That silent arm is now a raise.
+    #
+    # **The entry retires with the thing it named paid and the row it named still refusing**,
+    # which is the opposite shape from every retirement above: `ij.io.SaveDialog` freed
+    # eighteen labels at once and `IJ.getDirectory` freed seven four ways. Here the
+    # mechanism was real, was built, and one of its two labels turned out to be waiting on
+    # something else behind it — which #502's finding (*a refusal sentence is evidence about
+    # the sentence*) predicts and which only building the mechanism can show.
+    #
+    # `Analyze ▸ Tools ▸ Calibration Bar...`, the one label. **Named for an ij1 method**
+    # where the entry it replaces was named for a rasterisation, and the swap is the whole
+    # content of #629's re-filing: `TextRoi.drawText` sets the font and the justification,
+    # fills the label's background where one is set, rotates by `getAngle` and then draws
+    # each line through `Graphics2D.drawString` — and the last of those five is the only one
+    # the retired name covered. Four fifths of the statement was never about antialiasing.
+    #
+    # The port has no class to override, which is the second half of why this is a mechanism
+    # and not a gap: ADR 0007 §6 makes a `Roi` one class carrying a subtype, so a `TextRoi`
+    # arrives at `roi.draw_roi` as a `RECTANGLE` and the refusal has to be a subtype test.
+    # `image_canvas._draw_roi`'s docstring has said since #526 that this fork is *"refused
+    # one level down"*; it was not refused anywhere until #629, and the sentence was a
+    # prediction read as a statement for 103 tickets.
+    ("ij.gui.TextRoi.drawText", r"ij\.gui\.TextRoi\.drawText"),
     # `File ▸ Save As ▸ PNG...` and `Jpeg...`. #517 retired `ij.plugin.PNG_Writer` and
     # `ij.plugin.JpegWriter` into `ImagePlus.flatten` on the finding that both writers
     # flatten before they encode; #526 built the flatten and both rows stopped one statement

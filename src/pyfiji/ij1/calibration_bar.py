@@ -458,15 +458,19 @@ def stats_is_dead():
 #: plain rectangles and `:310` is a horizontal `Line`, all of which `raster_painter` draws
 #: exactly. It is the text alone that stops the row.
 NOT_TRANSCRIBED = (
-    "Java2D's antialiased coverage of a glyph, which CalibrationBar.run:132 reaches through "
-    "the overlay updateColorBar assembled one statement earlier: :371 hangs a TextRoi per "
-    "label on it, and ImageCanvas.java:418-419 forks that element out to TextRoi.drawText. "
-    "docs/wayfinder/flatten-reference.tsv measures a glyph at 32 distinct colours with "
-    "KEY_ANTIALIASING on against 2 with it off, where the bar's other two element kinds -- "
-    "the rectangles at :247 and :318 and the horizontal line at :310 -- come out "
-    "byte-identical either way. The arm IJ.isMacro() forces at :106-107 is the only one "
-    "docs/wayfinder/command-effects.tsv:372 has ever recorded, and :149's Separate Image "
-    "arm paints a second overlay carrying the same labels"
+    "ij.gui.TextRoi.drawText, which CalibrationBar.run:132 reaches through the overlay "
+    "updateColorBar assembled one statement earlier: :371 hangs a TextRoi per label on it, "
+    "and ImageCanvas.java:418-419 forks that element out to TextRoi.drawText -- a method "
+    "that sets the font and the justification, fills the label's background where one is "
+    "set, rotates by getAngle and then draws each line through Graphics2D.drawString. "
+    "PyFiji's Roi is one class with a subtype where ij1 has a hierarchy (ADR 0007 section "
+    "6), so there is no override to put it in and roi.draw_roi refuses on the subtype. The "
+    "glyph coverage under it is no longer the wall: #629 measured the greyscale table into "
+    "src/pyfiji/ij1/glyph_pixels_grey.txt and pyfiji/raster_painter.py draws through it, "
+    "which is what the bar's other two element kinds -- the rectangles at :247 and :318 "
+    "and the horizontal line at :310 -- never needed. The arm IJ.isMacro() forces at "
+    ":106-107 is the only one docs/wayfinder/command-effects.tsv:372 has ever recorded, "
+    "and :149's Separate Image arm paints a second overlay carrying the same labels"
 )
 
 

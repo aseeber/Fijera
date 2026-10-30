@@ -1568,7 +1568,20 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # paid because it was never owed. So the axis this comment has been drawing needs a
     # second question in front of it: not *how big is the bill* but *is the bill for the
     # right thing*, and the queue can answer neither.
-    assert len(live) == 22
+    #
+    # **21 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, one label:
+    # `Image ▸ Color ▸ Show LUT`, and it is the entry above's second question answered
+    # the *other* way. There the bill was for the wrong thing; here the bill was for
+    # exactly the right thing, it was paid in full — Java2D's greyscale glyph coverage,
+    # measured into `src/pyfiji/ij1/glyph_pixels_grey.txt` — and the entry's **other**
+    # label still refused afterwards, on `ij.gui.TextRoi.drawText` behind it.
+    #
+    # So the axis needs a third question after the second: not *how big* and not *for the
+    # right thing* but **is it the last thing**, and that one is answerable by exactly one
+    # method — building the mechanism and watching what the row does next. Here
+    # `ImagePlus.flatten` over `Calibration Bar...`'s own overlay returned a digest
+    # instead of raising, which is a sentence no amount of reading produces.
+    assert len(live) == 21
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2100,7 +2113,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # nothing; this one has none because its product was already drawable — and the queue
     # had the row filed under *a non-image top-level window* for 87 tickets on exactly that
     # misreading.
-    assert port_barrier.MODULES == 309
+    #
+    # **309 -> 311 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, two
+    # modules for one row -- `ij1/lut_window.py` and `ui/lut_window.py` -- and the pair
+    # is the entry above's shape with both halves present, which this ledger had not had
+    # since the two entries that each have one. `LutWindow` is an `ImageWindow` subclass
+    # with a button panel, so there is arithmetic for `ij1/` and a widget for `ui/`, and
+    # ADR 0002 puts them in two files.
+    #
+    # The ledger's own point survives: what moved this pin is where the *class* lives and
+    # not what the row cost. The row cost a 323 KB table of glyph coverage measured under
+    # `jjs`, which is in neither module and raises this number by nothing.
+    assert port_barrier.MODULES == 311
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2413,7 +2437,21 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # with a different cause, and the third distinct cause for the same blind spot.
     # So this count moves by seven where the barrier census moves by four over the same
     # code, and their intersection is one def.
-    assert port_barrier.REFUSING_DEFS == 342
+    #
+    # **342 -> 343 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, one def --
+    # and it is a def that was **already refusing**, which this ledger has not had.
+    # `raster_painter.draw_string` raised twice before that landing and was in neither
+    # count, because both raises were `raise _not_transcribed(...)` and the predicate
+    # matches the exception spelled `NotTranscribed`; it now **draws text** and adds three
+    # raises that are spelled it (no face set, an unmeasured size, a code point outside
+    # the atlas). So the pin went **up** on the landing that made the method work.
+    #
+    # And `roi.draw_roi` gained a whole mechanism on the same commit and moved this number
+    # by zero, because the count is of *defs*: it already had a reachable raise, so the
+    # subtype fork that stopped it drawing a `TextRoi`'s box in silence is invisible here.
+    # Two raises arrived, the count moved by one, and the one it moved for is not the one
+    # that stopped a wrong answer.
+    assert port_barrier.REFUSING_DEFS == 343
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3026,7 +3064,14 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # stopped having a `MECHANISM_GAPS` entry to be subtracted by, so what moved is the gap
     # between this pin and its upper bound. The sixteen entries above each read a rise as
     # *a row joined the blind spot*, which is right sixteen times out of seventeen.
-    assert silent_arms.ROW_EXPOSURE == 216
+    # **216 -> 217 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, one row --
+    # `Image > Color > Show LUT`, an eighteenth consecutive landing whose arriving row is
+    # the row it made run, and the **second** consecutive one where `--rows`' own total
+    # does not move (233 before, 233 after). So the reading the sixteen entries above take
+    # is now right seventeen times out of eighteen and wrong on each of the last two --
+    # which is what an entry predicting its own staleness looks like when the prediction
+    # comes true twice running rather than once.
+    assert silent_arms.ROW_EXPOSURE == 217
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

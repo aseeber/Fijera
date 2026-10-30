@@ -2401,7 +2401,25 @@ POPULATION_FLOOR = 482
 #: consecutive landings walking into that trap in *this ledger*; this is the first to meet it
 #: in the transcription tree, where a strikethrough is the house idiom and does not help —
 #: the fix is to paraphrase, and the paraphrase says so.
-ROW_EXPOSURE = 216
+#:
+#: **216 -> 217 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, an
+#: **eighteenth** consecutive landing whose arriving row is the row the landing made run:
+#: `Image ▸ Color ▸ Show LUT` left `lut_viewer.MENU_GAPS`, and `--rows` already printed it
+#: as that module's one row. So this is the **second** consecutive landing where `--rows`'
+#: own total does not move — the warning one entry up, that a rise is *a row joined*
+#: sixteen times out of seventeen, is now seventeen times out of eighteen and has been
+#: wrong on each of the last two. The corpus is **flat at 586 over 182 files**, which is
+#: the first landing in four where it does not move at all: the two new modules
+#: (`ij1/lut_window.py`, `ui/lut_window.py`) are transcription that declines nothing, so
+#: neither carries a site this sweep can see.
+#:
+#: **And writing that sentence is how this entry met the trap one line below it for a fifth
+#: consecutive landing.** The first draft spelled the inline marker to say the two modules
+#: have none, which puts `tools/silent_arms.py` into its own corpus on a claim about its own
+#: corpus; `tests/test_silent_arms.py`'s *neither file CAN be its own hit* caught it. #605,
+#: #613, #615 and #623 are the four before it, and the phrase is still the natural English
+#: for the thing — which is the whole reason the property is asserted rather than trusted.
+ROW_EXPOSURE = 217
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

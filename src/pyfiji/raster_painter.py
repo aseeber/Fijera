@@ -72,19 +72,27 @@ pixel per step of the major axis with the minor axis at `Math.round(i*minor/majo
 `_bresenham` below is that expression and `tests/test_flatten.py` grades it against all
 three rather than against an authored list.
 
-**Text is the one primitive the shape hint does not decide**, and it is why `Show LUT` still
-refuses after its picture is built. `java2d/off/drawString` is 2 colours like everything
-else in that column — but it got there because the reference set no text hint, so Java2D's
-`VALUE_TEXT_ANTIALIAS_DEFAULT` followed `KEY_ANTIALIASING` down. `LutViewer.java:50` sets
-`KEY_TEXT_ANTIALIASING` to the greyscale `VALUE_TEXT_ANTIALIAS_ON` **explicitly**, so its
-glyphs are antialiased on a `Graphics2D` whose shapes are not, and the pair of hints is two
-flags here rather than one. The 32 colours the table records for `drawString` on are
-every one of them a grey (`000000`, `494949`, `a2a2a2`, …, R=G=B in all 32), which is the
-same measurement from the other end: `flatten` leaves `KEY_TEXT_ANTIALIASING` at
-`VALUE_TEXT_ANTIALIAS_DEFAULT`, that follows `KEY_ANTIALIASING`, and the result is greyscale
-coverage rather than the `VALUE_TEXT_ANTIALIAS_LCD_HRGB` of `Java2.java:26` that
-`ij1/glyph_pixels.txt` measured. **So both callers wait on the same missing table**, and the
-atlas five other rows rasterise text through is not it.
+**Text is the one primitive the shape hint does not decide**, and it is the only one here
+that is drawn from a table rather than from coordinates. `java2d/off/drawString` is 2
+colours like everything else in that column — but it got there because the reference set no
+text hint, so Java2D's `VALUE_TEXT_ANTIALIAS_DEFAULT` followed `KEY_ANTIALIASING` down.
+`LutViewer.java:50` sets `KEY_TEXT_ANTIALIASING` to the greyscale `VALUE_TEXT_ANTIALIAS_ON`
+**explicitly**, so its glyphs are antialiased on a `Graphics2D` whose shapes are not, and
+the pair of hints is two flags here rather than one. The 32 colours the table records for
+`drawString` on are every one of them a grey (`000000`, `494949`, `a2a2a2`, …, R=G=B in all
+32), which is the same measurement from the other end: `flatten` leaves
+`KEY_TEXT_ANTIALIASING` at `VALUE_TEXT_ANTIALIAS_DEFAULT`, that follows `KEY_ANTIALIASING`,
+and the result is greyscale coverage rather than the `VALUE_TEXT_ANTIALIAS_LCD_HRGB` of
+`Java2.java:26` that `ij1/glyph_pixels.txt` measured.
+
+**So both callers resolved to the same table, and
+[#629](https://github.com/aseeber/PyFiji/issues/629) measured it**:
+`src/pyfiji/ij1/glyph_pixels_grey.txt`, every code point 32..255 at five sizes in two
+styles, taken under `jjs` with the two hint settings driven against each other at **0
+differing pixels of 1,658,880**. `draw_string` below composites from it and
+`fonts.grey_blend` is the compositing rule, which is a formula and not a table — the exact
+opposite of `text_blend.txt`'s own finding one rasteriser over, where Java2D gamma-corrects
+and nothing fits.
 """
 from __future__ import annotations
 
@@ -347,12 +355,25 @@ class RasterPainter(Painter):
         raise _not_transcribed("a path", "44 distinct colours for drawPolygon")
 
     def draw_string(self, s: str, x: int, y: int) -> None:
-        """Both callers reach this and neither gets past it, by two different hints.
+        """`Graphics.drawString(String,int,int)` — `x, y` is the pen at the **baseline**.
 
+        Both callers arrive here with `text_antialiased()` true, by two different hints:
         `flatten` leaves `KEY_TEXT_ANTIALIASING` at its deferring default under a
         `KEY_ANTIALIASING` it sets ON; `LutViewer.java:50` names the greyscale
-        `VALUE_TEXT_ANTIALIAS_ON` under a `KEY_ANTIALIASING` it leaves OFF.
-        `text_antialiased` is where those two meet, and they meet at `True`.
+        `VALUE_TEXT_ANTIALIAS_ON` under a `KEY_ANTIALIASING` it leaves OFF. Measured over
+        1,658,880 pixels, those two settings produce **0 differing pixels**
+        (`glyph-grey-env.tsv`'s `hint.showlutVsFlatten`), so one table serves both and
+        `fonts.glyph_pixels_grey` is it.
+
+        The pen walks **every** character whether or not it has ink, which is
+        `image_processor._text_glyphs`' rule and for its reason: a character skipped rather
+        than advanced past is a wrong answer wearing a right one. Glyphs composite **in
+        order** rather than as one merged coverage map, which is what Java2D does and what
+        `tools/glyph_grey_reference.js` graded — 0 of 1,500 strings differ between a whole
+        `drawString` and the per-glyph version at the running advance.
+
+        **The un-antialiased arm still refuses**, and it is declared rather than built: no
+        caller reaches it, because `flatten` and `LutViewer` both resolve the hint to on.
         """
         if not self.text_antialiased():
             raise _not_transcribed(
@@ -361,13 +382,68 @@ class RasterPainter(Painter):
                 "ij1/glyph_pixels.txt has measured at this size. Nothing asks for it: "
                 "every caller here resolves KEY_TEXT_ANTIALIASING to on, so the arm is "
                 "declared rather than built", self.hints)
-        raise _not_transcribed(
-            "a glyph",
-            "32 distinct colours for drawString, every one of them a grey -- so this is "
-            "the greyscale VALUE_TEXT_ANTIALIAS_ON coverage and not the "
-            "VALUE_TEXT_ANTIALIAS_LCD_HRGB of Java2.java:26 that ij1/glyph_pixels.txt "
-            "measured",
-            self.hints)
+        from pyfiji.ij1 import fonts
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if self._font is None:
+            raise NotTranscribed(
+                "PyFiji has no face for a Graphics2D whose setFont was never called: "
+                "java.awt.Graphics starts at the component's font and this raster has no "
+                "component, so there is nothing to read. Both callers set one "
+                "(LutViewer.java:51, TextRoi.drawText) and a third would have to say what "
+                "it inherits")
+        size, bold = self._font
+        style = "BOLD" if bold else "PLAIN"
+        grey = fonts.glyph_pixels_grey(size, style)
+        adv = fonts.advances(size, style)
+        if grey is None or adv is None:
+            raise NotTranscribed(
+                f"PyFiji has no greyscale glyph coverage for SansSerif {style} {size} yet: "
+                f"src/pyfiji/ij1/glyph_pixels_grey.txt carries "
+                f"{', '.join(str(n) for n in sorted({k[1] for k in fonts._load_grey()}))} "
+                f"and #18's rule is that a missing row is not the nearest one -- widening "
+                f"it means running tools/glyph_grey_survey.py --measure rather than "
+                f"interpolating")
+        first, glyphs = grey
+        adv_first, widths = adv
+        pen = int(x)
+        for ch in s:
+            i, j = ord(ch) - first, ord(ch) - adv_first
+            if not (0 <= i < len(glyphs) and 0 <= j < len(widths)):
+                raise NotTranscribed(
+                    f"PyFiji has no greyscale glyph coverage for {ch!r} yet: "
+                    f"src/pyfiji/ij1/glyph_pixels_grey.txt carries code points "
+                    f"{first} to {first + len(glyphs) - 1} and {s!r} reaches one outside "
+                    f"it")
+            if glyphs[i] is not None:
+                self._composite_glyph(glyphs[i], pen, int(y))
+            pen += widths[j]
+
+    def _composite_glyph(self, glyph, pen: int, baseline: int) -> None:
+        """One glyph's coverage over the raster, clipped, in the pen colour.
+
+        Coverage 0 needs no special case: `grey_blend(0, bg, fg)` is
+        `MUL8(fg,0) + MUL8(bg,255)`, and `MUL8(bg,255)` is `bg` for every `bg` in 0..255
+        because `127 < 255` — so a blank subpixel of a glyph's bounding box is the identity
+        and writing it back is the same answer as leaving it alone.
+        """
+        gx, gy, gw, gh, coverage = glyph
+        x0, y0 = pen + gx, baseline + gy
+        sx0, sy0 = max(0, -x0), max(0, -y0)
+        dx0, dy0 = max(0, x0), max(0, y0)
+        dx1, dy1 = min(self.width, x0 + gw), min(self.height, y0 + gh)
+        if dx1 <= dx0 or dy1 <= dy0:
+            return
+        from pyfiji.ij1 import fonts
+
+        block = np.frombuffer(coverage, dtype=np.uint8).reshape(gh, gw)
+        cov = block[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)].astype(np.int64)
+        dst = self.buffer[dy0:dy1, dx0:dx1].astype(np.int64)
+        out = dst.copy()
+        for shift, ink in ((16, self._rgb[0]), (8, self._rgb[1]), (0, self._rgb[2])):
+            channel = fonts.grey_blend(cov, (dst >> shift) & 0xFF, ink)
+            out = (out & ~(0xFF << shift)) | (channel << shift)
+        self.buffer[dy0:dy1, dx0:dx1] = out.astype(np.uint32)
 
     # -- the one write --------------------------------------------------------
     def _fill(self, x: int, y: int, w: int, h: int) -> None:

@@ -352,7 +352,24 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # construction* rather than by a landing having got most of the way there. #304's
     # original observation was about a class the port already builds; this is the limit of
     # it, a seed chosen because nothing closer to the absence exists to point at.
-    assert len(held) == 4, held
+    #
+    # **4 -> 3 with [#629](https://github.com/aseeber/PyFiji/issues/629), and the purest
+    # specimen is the one that left.** `Java2D's antialiased coverage` retires because
+    # that rasteriser's coverage was measured into `src/pyfiji/ij1/glyph_pixels_grey.txt`,
+    # `Show LUT` runs, and `LutViewer.scaledX` goes out of `mechanism_reach.SITES` with
+    # it. The successor name `ij.gui.TextRoi.drawText` does **not** arrive here, and the
+    # reason is the whole of what this set measures: its two seeds are
+    # `ImageCanvas.drawRoi` and `TextRoi.drawText`, and `transcribes` credits neither --
+    # the first because the fork at `:418-419` is not built and the second because this
+    # port has no `TextRoi` class at all (ADR 0007 section 6).
+    #
+    # So a seed set can be replaced wholesale on one commit and this count fall by one,
+    # which is a **fifth** cause: not a name leaving, not a def being built, but a name
+    # leaving and its successor being seeded on methods the port does not have. The
+    # paragraph above calls `scaledX` the limit case of #304's observation -- a built
+    # method seeded because nothing closer existed -- and the successor is the opposite
+    # limit, two unbuilt methods seeded because both are exactly the absence.
+    assert len(held) == 3, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and

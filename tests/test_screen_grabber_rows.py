@@ -1169,7 +1169,19 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # the first time since #605: the queue falls, the name count does not, and five
     # consecutive one-and-ones end. The argument for keeping both numbers is no longer an
     # argument.
-    assert len(cs.live_refusals()) == 22
+    #
+    # **22 -> 21 with [#629](https://github.com/aseeber/PyFiji/issues/629), AND THE
+    # VOCABULARY HOLDS AT 13** — so the pair discriminates a second time, two landings after
+    # the first, and by a route the entry above did not describe. There a label came off a
+    # name with slack. Here a **one-label-each-way swap** keeps the count still:
+    # `Java2D's antialiased coverage` retires with its mechanism measured, `Show LUT` runs,
+    # and `Calibration Bar...` arrives on the new `ij.gui.TextRoi.drawText`.
+    #
+    # That is the case these two numbers were kept for and the one neither of them can see
+    # alone: the queue falls by one, the vocabulary holds, and the *reason* it holds is a
+    # name leaving and a name arriving rather than a name keeping its labels. A third number
+    # — which names moved — is what would tell those two apart, and nothing here is it.
+    assert len(cs.live_refusals()) == 21
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
