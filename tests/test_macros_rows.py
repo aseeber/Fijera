@@ -375,7 +375,14 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # `ij.gui.GenericDialog` subclass built at #536. This test's own subject is sharpened by
     # it: the entry holds more labels than it holds window classes, and at least one of the
     # nine remaining may hold none.
-    assert len(on_entry) == 9
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, two at once and
+    # both from outside this submenu: `Control Panel...` ran on `ui/control_panel.TreePanel`
+    # and `Open as Panel` re-filed onto `a preference write`. The entry above says one of the
+    # nine may hold no window class at all; this landing says something the test can see from
+    # the other end — the two that left **shared one window class between them**, so the
+    # entry's labels and its window classes came apart by two in a single commit and
+    # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` lost a whole key.
+    assert len(on_entry) == 7
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -1576,7 +1583,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # window into two files, so a *window* costs this ratio twice what a plugin costs
     # it, and the drift the entry above calls *the common case* is partly a count of
     # how many windows this port has built rather than of how ij1 is written.
-    assert (recorder_hits, total) == (81, 311)
+    # **311 -> 312 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, one module
+    # and no mention — `ui/control_panel.py` — and it is the entry above's *split* claim
+    # meeting its first counter-example: a window that costs this ratio **once**, because
+    # `ij1/control_panel.py` has been in the denominator since #321 and what arrived in it
+    # this time was methods. So a window costs the denominator two files or one depending on
+    # when its ij1 half landed, which is a property of the campaign's order and not of ADR
+    # 0002 — and the entry above reads the two-file case as though it were the rule.
+    assert (recorder_hits, total) == (81, 312)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

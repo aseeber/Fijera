@@ -3837,9 +3837,38 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: a class that has no file of its own in ij1. The first three are about this port's shape
 #: and the fourth is about **ij1's**, which is the one a reader of those three would not
 #: have predicted.
-MODULES = 311               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 343         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **[#631](https://github.com/aseeber/PyFiji/issues/631) moves all three, and it is the
+#: first landing in nine where the two refusal pins move *together and downwards*.**
+#: `MODULES` 311 -> **312**, `REFUSING_DEFS` 343 -> **342**, `WHOLE_BODY_REFUSALS`
+#: 82 -> **81**, decomposed against a `git archive HEAD` tree rather than reasoned:
+#:
+#:     modules   in  `pyfiji/ui/control_panel.py`;        out none
+#:     refusing  in  none;   out `ij1/control_panel.py::_refuse`
+#:
+#: One `def` left and it was a whole-body raise, so both counts fall by exactly one and no
+#: other module moves a figure — measured per file, not inferred from the totals, which is
+#: what the two entries above this one each had to learn.
+#:
+#: **And the census is NOT byte-identical, for the first time in four landings: 894/1237/1
+#: over 2132 -> 899/1254/1 over 2154.** Twenty-two methods arrive, **none leaves and none
+#: flips**, and every one of the twenty-two is a method of `ControlPanel`. `TreePanel` — the
+#: window this landing actually built, 350 lines of `ui/control_panel.py` — contributes
+#: **zero**, for the fourth cause the entry above names and the second instance of it: the
+#: class is package-private inside `ControlPanel.java`, so `claim_audit.transcribed_classes`
+#: has no `TreePanel.java` citation to key on. Two consecutive landings have now built a
+#: window whose ij1 class shares a file with its plugin, and both were invisible here.
+#:
+#: **Seventeen of the twenty-two read `refuses` and not one of them raises anything**, which
+#: is the name fallback priced by `--census --strict` showing up in a shape worth recording:
+#: `ControlPanel.p_str_to_key` calls `keyword.split(",")` — a **Python string method** — and
+#: `split` resolves by name to `ChannelSplitter.split`, which refuses. So a builtin's method
+#: name colliding with a transcribed ij1 method name puts 321 refusals behind a function that
+#: does string arithmetic. The fallback is declared and counted; what is new is that the
+#: colliding name need not be a method of anything in this port at all.
+MODULES = 312               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 342         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

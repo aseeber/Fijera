@@ -1268,7 +1268,24 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: it is the second consecutive landing on these two rows where `sealed` moves by one in
 #: opposite directions: #622 took it 374 -> 375 by adding a label to the name, and this
 #: takes it back by freeing one.
-DIGEST = "7a08760d2ac489946d8a0ae4904ab292c0caa3cfa1fe3c7d9e9326b1cf7f35a6"
+#:
+#: **[#631](https://github.com/aseeber/PyFiji/issues/631) moved it a fourth time, and this
+#: one is a pure addition — the first since #406 that takes nothing away.** `Control Panel...`
+#: runs, so `a non-image top-level window` loses a label; its six readings are
+#: **byte-identical** across that, which is the opposite of #629's finding one ticket earlier
+#: and is the more informative half of the pair. The reason is in `SITES`: that entry is
+#: sited on four ij1 constructors and the row that left was waiting on a fifth window class
+#: with **no site of its own** — `TreePanel` is package-private inside `ControlPanel.java`,
+#: so no `(class, method)` pair could ever have named it. A reading that does not move when
+#: a label leaves is this table saying it never saw that label, and it is the same shape as
+#: `claim_audit.transcribed_classes` being unable to credit `LutWindow` at #629: **a class
+#: with no `.java` file of its own is invisible to an instrument keyed on class names**, now
+#: measured in two instruments for two different ij1 classes.
+#:
+#: The six lines that arrive are `a preference write`'s, and they are the widest in the
+#: table: `name 244`, `class 422`, `method 422`, `guarded 421`, `partial 398`, `sealed 375`.
+#: `SITES` says why that is honest rather than sloppy.
+DIGEST = "59bd946bcf6ca57204d935caaa84082036a039870185c6b95f671e104dfad6fd"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2200,6 +2217,20 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # statement -- because the statement is ij1's and is right there in `install`.
     "a plugins directory PyFiji may write into": frozenset({
         ("ij.Menus", "getPlugInsPath"),                       # Menus.java:1329
+    }),
+    # `Help > Examples > Open as Panel`, [#631](https://github.com/aseeber/PyFiji/issues/631),
+    # and it is the **widest** site set this table has — the exact opposite of the entry below
+    # it, which `NARROW` is for. `Prefs.set(String,String)` is ij1's one door into the dotted
+    # preference namespace and something like half the classes with a dialog walk through it,
+    # so `class` and `method` will read in the hundreds where every other entry reads in the
+    # ones. That is the honest siting all the same: the row stops at `:189`, the statement is
+    # `Prefs.set`, and this table's rule is to site a mechanism where the row reaches it.
+    #
+    # What the width costs is the second-reading clause's usefulness here and nothing else: a
+    # wide site set cannot rule a row *out*, so for this name the walk says little, and the
+    # thing that says a great deal is the cell — `prefs=` and nothing else, measured.
+    "a preference write": frozenset({
+        ("ij.Prefs", "set"),                                  # Prefs.java:226-233
     }),
     # `Plugins > Shortcuts > Remove Shortcut...`, same ticket. **One method with one caller
     # in the tree**, and that caller is `Hotkeys.removeHotkey` (`:117`) — the narrowest site

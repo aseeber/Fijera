@@ -184,8 +184,14 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
     # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
     # (`keyPressed` is `:1086-1088`, body a commented-out line).
-    assert len(still) == 9, (
-        "the entry keeps its name because nine other rows still want it; 22 before "
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, two labels at
+    # once: `Control Panel...` ran on `ui/control_panel.TreePanel` and `Open as Panel`
+    # re-filed onto `a preference write`. Neither of this submenu's two rows moved again,
+    # which is what the test is for -- and this is the first landing in the ledger where the
+    # entry lost a label to a **new name** rather than to a row running, so *the entry keeps
+    # its name because N other rows still want it* now has two ways of being true.
+    assert len(still) == 7, (
+        "the entry keeps its name because seven other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
         "17 before #547, which took `Synchronize Windows`, 16 before #554, which took "
@@ -194,7 +200,9 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
         "before #586, which gave `Interactive Interpreter...` back, and 13 before #588, "
         "which took `Curve Fitting...`, and 10 before #623, which took `Fonts...` -- the "
         "first of them all whose sentence named this mechanism and whose row wanted an "
-        "ij.gui.GenericDialog subclass instead")
+        "ij.gui.GenericDialog subclass instead, and 9 before #631, which took TWO -- "
+        "`Control Panel...` by running and `Open as Panel` by re-filing onto a "
+        "preference write once the window its sentence named was built")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():
@@ -635,9 +643,18 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # it: the statement sits three lines above a `raise`, so no run ever reached the line
     # that would have falsified it. That is the shape this list should watch for next --
     # not a missing caller, but a caller declared missing inside an arm that never runs.
+    # **A twelfth with [#631](https://github.com/aseeber/PyFiji/issues/631)**,
+    # `ui/control_panel.py`, and it is the first caller on this list whose window is in **no
+    # registry at all**. `TreePanel.window_activated` is `ControlPanel.java:952-954`, the
+    # only `WindowManager` call that class makes in 1092 lines, and `setWindow` fills no
+    # list -- so this window becomes the front one and `getNonImageTitles()` never answers
+    # with it. Every caller above is a window `addWindow` also knows about; this one is the
+    # proof that the two halves of `WindowManager` really are separate, and it is why
+    # `command-effects.tsv:389` is empty with the row running.
     assert callers == ["ij1/ij.py", "ij1/image_window.py",
                        "ij1/non_blocking_generic_dialog.py",
-                       "ij1/results_table.py", "ui/contrast_adjuster.py", "ui/editor.py",
+                       "ij1/results_table.py", "ui/contrast_adjuster.py",
+                       "ui/control_panel.py", "ui/editor.py",
                        "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
                        "ui/recorder.py", "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))

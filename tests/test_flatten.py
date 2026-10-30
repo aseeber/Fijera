@@ -842,7 +842,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # being *paid* still left a label behind it, so the two readings this number can carry
     # -- *a mechanism was built* and *a label was freed* -- come apart by one for the first
     # time in the direction nobody had written down.
-    assert len(live) == 21, (
+    # **21 -> 20 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, one label:
+    # `Plugins > Utilities > Control Panel...`, and the **vocabulary goes up** -- 13 -> 14,
+    # the first widening this count has recorded beside a fall. The entry it came off fell
+    # by **two**, because the second label moved to the arriving name instead of leaving, so
+    # the queue and its largest entry disagree by one on the same landing. The entry above
+    # says this count has no column for whether a bill is for the right thing; this one says
+    # it has no column for whether the bill is the **first** one either -- `Open as Panel`
+    # named the window, the window was built, and the row stops two statements before it.
+    assert len(live) == 20, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -872,7 +880,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 22 after #623's one label with the name kept, the first in six landings to "
         "come off an entry with slack, "
         "and 21 after #629's one-and-one -- the first entry this queue has lost whose "
-        "mechanism was PAID and whose other label kept refusing, on something behind it")
+        "mechanism was PAID and whose other label kept refusing, on something behind it, "
+        "and 20 after #631's one label against a vocabulary that GREW, where the entry "
+        "fell by two because the second label re-filed onto the arriving name")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -933,7 +943,14 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # `Java2D's antialiased coverage` already named. The ledger's own operational test is
     # what decided it: one label here is one label that runs the day that mechanism lands,
     # and `Show LUT` and `Calibration Bar...` now land on the same day.
-    assert len(cs.MECHANISM_NAMES) == 13, (
+    # **13 -> 14 with [#631](https://github.com/aseeber/PyFiji/issues/631)**: NONE retired,
+    # ONE declared, and one label freed off an entry that keeps its name. Every movement in
+    # the ledger below is a retirement, with or without a declaration beside it; this is the
+    # first entry to arrive on a landing that retired nothing at all. What it names is a
+    # **ruling** rather than an absence -- `a preference write`, ADR 0011 -- so it is the
+    # second name here whose subject is a decision, and the only one of the fourteen that
+    # cannot be retired by writing code.
+    assert len(cs.MECHANISM_NAMES) == 14, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -984,7 +1001,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "the first entry this vocabulary has retired with the thing it named PAID and "
         "a label still refusing: Java2D's antialiased coverage was measured into "
         "src/pyfiji/ij1/glyph_pixels_grey.txt, Show LUT runs on it, and Calibration "
-        "Bar... turned out to be waiting on ij.gui.TextRoi.drawText behind it)")
+        "Bar... turned out to be waiting on ij.gui.TextRoi.drawText behind it), "
+        "and 14 after #631 (NONE retired, ONE declared, ONE label freed -- the first "
+        "arrival on a landing that retired nothing, and the only name here that cannot "
+        "be retired by writing code: a preference write is ADR 0011's ruling)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

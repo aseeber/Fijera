@@ -1726,7 +1726,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `shape_roi` as the second member put there by that ADR rather than by a rename, and
     # the set is now `toolbar`, `colors`, `menus`, `prefs`, `undo`, `macro_installer`,
     # `shape_roi` and `text_roi`.
-    assert census["refuses"] == 1237, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1237 -> 1254 with [#631](https://github.com/aseeber/PyFiji/issues/631)**,
+    # **seventeen** -- the largest single move this figure has had since #578's 1016, and
+    # not one of the seventeen contains a raise. They are `ControlPanel`'s property and
+    # geometry methods, and what puts them here is the **name fallback**:
+    # `ControlPanel.p_str_to_key` calls `keyword.split(",")`, a Python builtin's method, and
+    # `split` resolves to `ChannelSplitter.split`, which refuses. So 321 refusals sit behind
+    # a function doing string arithmetic. Every entry above reads a rise here as *the port
+    # named more absences*; this one is the column measuring a **resolution** rather than a
+    # refusal, and `--census --strict` is what prices it. Measured against a worktree at
+    # `HEAD`: twenty-two arrived, **none left and none flipped**.
+    #
+    # **AND THE MODULE-NOT-A-CLASS BLIND SPOT GAINS NOTHING WHILE A WHOLE WINDOW LANDS.**
+    # `ui/control_panel.py` is 350 lines transcribing `TreePanel`, and not one of its
+    # methods is in the twenty-two -- because `TreePanel` is **package-private inside
+    # `ControlPanel.java`** and `claim_audit.transcribed_classes` keys on a `<ClassName>.java`
+    # citation. That is #629's `LutWindow` cause a second time, and the two of them are the
+    # only members of this family that are about **ij1's** shape rather than this port's.
+    assert census["refuses"] == 1254, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1742,7 +1759,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1086 at #587, 1094 at #588, 1095 at #589, "
                                       "1111 at #596 and 1118 at #597, "
                                       "1172 at #605, 1179 at #606, 1187 at #614, "
-                                      "1220 at #613, 1230 at #615 and 1234 at #621")
+                                      "1220 at #613, 1230 at #615, 1234 at #621 "
+                                      "and 1237 at #623")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2195,7 +2213,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # window arrives here almost wholly on the refusing side even though the row it backs
     # runs, because every statement after the constructor goes through a module 1,237 of
     # these methods cannot clear.
-    assert census["built"] == 894, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **894 -> 899 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, **five**
+    # against seventeen on the refusing side, and the discriminator is the entry above read
+    # once more: the five are the methods that touch nothing but their own fields and the
+    # preference table -- `<init>`, `command_for`, `has_visible_panels`, `load_properties`
+    # and `new_panel`. `load_properties` reads `ij1/prefs.py`, which clears; `register_panel`
+    # does not, because it calls the key helper whose `split` the name fallback sends into
+    # `ChannelSplitter`. So on this landing the split is decided less by *arity of effect*
+    # than by which methods happen to call a function whose name collides with ij1's, which
+    # is the sharpest thing this pair has said about its own derivation.
+    assert census["built"] == 899, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2555,7 +2582,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # kept naming them for 59 tickets. Same blindness, two causes — and it is also the first
     # departure here that freed **no label**, because the one it held re-filed onto
     # `Java2D's antialiased coverage`.
-    assert len(by) == 13, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **14 at [#631](https://github.com/aseeber/PyFiji/issues/631)**, and it is the first
+    # **arrival** this ledger records with no retirement beside it: `a preference write`,
+    # sited on `(ij.Prefs, set)`. It is also the **widest** site set in the table -- `name`
+    # reads 244 of 422 where every other entry reads in the tens -- and the comment in
+    # `mechanism_reach.SITES` says why that is honest rather than sloppy: half of ij1 writes
+    # a preference, and what makes it *this row's* barrier is that the committed cell is made
+    # of nothing else. A site set can be wide and correct, which every entry above assumes
+    # away by being narrow.
+    assert len(by) == 14, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2615,7 +2650,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "and 13 at #622 (one retired by RE-READING, its ONE label "
                            "re-filed and NOT running), the first departure here that "
                            "frees no label and the first whose site set held two nodes "
-                           "the port had already BUILT")
+                           "the port had already BUILT, "
+                           "and 14 at #631 (NONE retired, ONE declared, a label re-filed "
+                           "onto it when the window its old name promised was built), "
+                           "the first arrival here with no departure beside it and the "
+                           "widest site set in the table")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

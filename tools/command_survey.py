@@ -1829,6 +1829,27 @@ MECHANISM_NAMES = (
     # reach for the row to be waiting on this at all.
     ("a plugins directory PyFiji may write into",
      r"plugins directory PyFiji may write into"),
+    # **The second entry here whose subject is a decision rather than a thing**, arriving with
+    # [#631](https://github.com/aseeber/PyFiji/issues/631) and filed next to the first on
+    # purpose: both are rows that stop at a *write* PyFiji has ruled out, and the entry above
+    # says why that is spelled for the statement the row reaches rather than for the ruling.
+    #
+    # One label, `Help > Examples > Open as Panel`. It was on `a non-image top-level window`
+    # until #631 built that window, and the move is what ADR 0018's lie rule requires: with
+    # `ui/control_panel.TreePanel` in the tree, a sentence sending a reader after `TreePanel`
+    # names a transcription that exists. What is left is `SimpleCommands.java:189-190`, two
+    # `Prefs.set` calls whose keys are the whole of the row's committed cell
+    # (`prefs=(+.Control_Panel.@Main=…, +.Control_Panel.Help.Examples=…)`). `Prefs.set` puts
+    # into `ijPrefs` and `Prefs.savePreferences` copies that to `IJ_Prefs.txt` at quit
+    # (`Prefs.java:674-680`), so the in-memory half ij1 does on the click is the first half of
+    # a file write [ADR 0011](../docs/adr/0011-preferences.md) rules out for good.
+    #
+    # **This is the broadest site in `mechanism_reach.SITES` and it is honest rather than
+    # sloppy**: half of ij1 writes a preference, so the `class` and `method` readings for this
+    # name are large where every other entry's are small. What makes it *this row's* barrier
+    # is not narrowness, it is that the cell is made of nothing else — the window the row
+    # opens is invisible to the instrument for `Control Panel...`'s own reason.
+    ("a preference write", r"preference write"),
     # The second is `Remove Shortcut...`'s, and the pair is worth reading together: they are
     # the two doors ij1 has to a post-build menu and they are **not** halves of one thing.
     # `uninstallPlugin` never touches a menu at all -- it removes one element from

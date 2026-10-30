@@ -616,7 +616,14 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # ordinary reason plus an extra one -- that label named **no** window class. Its sentence
     # said *a non-image top-level window for ij.plugin.Text*, and `Text.showDialog:49` builds
     # a `GUI.newNonBlockingDialog`, an `ij.gui.GenericDialog` subclass built at #536.
-    assert per_name[MECHANISM] == 9
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**: two labels in
+    # one landing, which this entry has done only once before (#495's eight). One ran —
+    # `Plugins > Utilities > Control Panel...`, on `ui/control_panel.TreePanel` — and one
+    # left without running, `Help > Examples > Open as Panel`, re-filed onto
+    # `a preference write`. `WINDOW_CLASSES` loses the `ControlPanel` key entirely, which is
+    # the second entry that table has removed and the first removed by one commit taking
+    # both of its members.
+    assert per_name[MECHANISM] == 7
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -844,7 +851,23 @@ WINDOW_CLASSES = (
     # has no way to describe that: its prediction fires once per class and this class fired
     # twice. #547's entry under `PlugInFrame` says the group comes off one *body* at a time;
     # this says one body can be more rows than the group has, and the remainder waits.
-    ("Control" + "Panel", 2),
+    #
+    # **~~`("Control" + "Panel", 2)`~~ 2 -> 0 with
+    # [#631](https://github.com/aseeber/PyFiji/issues/631), and the group is GONE for the
+    # #555 reason above — but it is the first to empty with its two members leaving by two
+    # different routes on one commit.** `Control Panel...` ran, on the window this group is
+    # named for; `Open as Panel` **re-filed**, onto `a preference write`, because the window
+    # being built left it stopped at the two `Prefs.set` calls in front of the call that
+    # reaches it (`SimpleCommands.java:189-190`).
+    #
+    # So #483's corrected rule gets the number right and the mechanism wrong. It predicted a
+    # fall of two — neither sentence named a second class — and the fall is two, of which
+    # **one is not a payment at all**. `docs/wayfinder/non-image-windows.md` §1 says *a fall
+    # of a different size means a sentence was pointing at the wrong class*; here the size
+    # agrees and one of the two sentences was pointing at the right class and the **wrong
+    # statement**, which no reading of the size can distinguish. That is the sharpest
+    # correction this table has made to its own rule: the rule counts what a sentence names
+    # and cannot ask whether what it names is the first thing in the way.
     # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
     # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
     # `Text...`' -- so the group grows and `TWO_WINDOWS` stays the one exemption.
@@ -1058,7 +1081,16 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # claim's strongest instance, because the departing label belonged to **no** window
     # class at all. The nine that stay still name seven, so a label leaving the entry and
     # the entry's class vocabulary are now provably independent in both directions.
-    assert len(still) == 9
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, two labels, and
+    # the `PlugInFrame` group's single remaining label is unmoved for a **third** consecutive
+    # landing. This one tests the standing claim from the other side: #623's departure
+    # belonged to no window class, and these two belong to a class of their own
+    # (`ControlPanel`'s `TreePanel`) whose group this landing removed outright. So a landing
+    # can empty a window class's group, free a label, re-file another, and still move nothing
+    # under `PlugInFrame` — which is as independent as the two can be shown to be.
+    assert len(still) == 7
+    assert "Control Panel..." not in still, "#631, by running"
+    assert "Open as Panel" not in still, "#631, by re-filing onto a preference write"
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
@@ -1145,7 +1177,13 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # emptied it, #586 put `Interactive Interpreter...` back, and [#607](https://github.com/aseeber/PyFiji/issues/607) empties it
     # again. So `WINDOW_CLASSES` is seven classes over ten labels and one of the seven
     # now contributes zero, which this sum has not had before.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 9
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)** and **9 -> 7 with
+    # [#631](https://github.com/aseeber/PyFiji/issues/631)**. #631 takes two labels and one
+    # whole key, so `WINDOW_CLASSES` is **six** classes over seven labels — the second
+    # removal this table has had and the first where the removed group's two labels left by
+    # different routes (one ran, one re-filed). The partition still holds, which is the only
+    # thing this sum can say and is what makes the removal readable at all.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 7
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 1, (
         "the frame this ticket built answered six of the entry until #537, #535, #547, "
         "#588 and #597 built five of their contents -- #406's body said most")

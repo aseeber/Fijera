@@ -308,7 +308,16 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # but the departure is worth the line for the *kind* of event it is. Every retirement
     # this ledger has recorded was a name being paid; this one is a name being found to
     # describe the wrong thing once the picture behind it was built.
-    assert len(names) == 13
+    # **14 since [#631](https://github.com/aseeber/PyFiji/issues/631)** declared
+    # `a preference write` -- a **twenty-first** movement and the first that is not a
+    # departure. The nineteen are untouched a twenty-first time, and for once the argument
+    # is not about windows at all: what arrived names a *ruling*, ADR 0011's refusal to
+    # write `IJ_Prefs.txt`, which the nineteen could not be waiting on if they tried.
+    # The entry above says every retirement before #622 was a name being paid and #622's was
+    # a name describing the wrong thing; this one adds the third kind of event this ledger
+    # can see -- a name arriving for a row whose sentence moved **forward** past a mechanism
+    # that had just been built.
+    assert len(names) == 14
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

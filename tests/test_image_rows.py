@@ -566,7 +566,12 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # thing it needed was an `ij.gui.GenericDialog` subclass built at #536. `Show Info...`
     # is still on the entry and its eight collaborators above it are still untouched; what
     # left this time is a label that was never on the right entry at all.
-    assert len(on_the_window) == 9
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**: `Control Panel...`
+    # ran and `Open as Panel` re-filed onto `a preference write`, two labels in one landing.
+    # `Show Info...` is still on the entry and its eight collaborators above it are still
+    # untouched for the fourth landing running — which is this ledger's point, and the first
+    # time it has been made against a landing that built a window class of its own.
+    assert len(on_the_window) == 7
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

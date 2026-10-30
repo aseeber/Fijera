@@ -369,7 +369,21 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # paragraph above calls `scaledX` the limit case of #304's observation -- a built
     # method seeded because nothing closer existed -- and the successor is the opposite
     # limit, two unbuilt methods seeded because both are exactly the absence.
-    assert len(held) == 3, held
+    #
+    # **3 -> 4 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, and it is the
+    # first *arrival* this count has had with no departure beside it. The triple is
+    # `("a preference write", 'Prefs', 'set')`: `ij1/prefs.py` transcribes `ij.Prefs` and
+    # `transcribes` credits `Prefs.set` — the method exists here, session-scoped, and what
+    # `Open as Panel` is short of is the **file** write ADR 0011 forbids.
+    #
+    # So this set gains a **sixth** cause, and it is the sharpest statement #304's
+    # observation can be given: every specimen above is a seed on a method the port has
+    # most of the way to, or has by construction, or does not have at all. This one is a
+    # seed on a method the port has **completely**, deliberately stopping one call short of
+    # a decision. A site that is a built def because somebody decided it would never be
+    # anything else is not the same thing as a site that is a built def by accident of how
+    # far a landing got, and nothing in this count can tell them apart.
+    assert len(held) == 4, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and

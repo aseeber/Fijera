@@ -1464,7 +1464,16 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # count of names can fall by one with the queue's label count flat, and the caution --
     # *one label here is one label that runs the day that mechanism lands* -- is not wrong
     # here so much as silent: the mechanism never landed, the name did.
-    assert len(names) == 13
+    # **14 after [#631](https://github.com/aseeber/PyFiji/issues/631) DECLARED
+    # `a preference write`**, and it is the first movement in this ledger that is not a
+    # retirement at all. Every one of the ten landings above took a name away; this one
+    # added one, because `Open as Panel` came off `a non-image top-level window` when that
+    # window was built and landed on the ruling standing in front of it (ADR 0011, two
+    # `Prefs.set` calls at `SimpleCommands.java:189-190`). The pane's caution — *one label
+    # here is one label that runs the day that mechanism lands* — is **false** of the
+    # arriving name in a new way: that mechanism cannot land, because what it names is a
+    # decision this project has taken and not a thing it has yet to build.
+    assert len(names) == 14
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

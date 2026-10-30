@@ -975,7 +975,13 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # has therefore been an over-count for 87 tickets by at least one, and nothing in the
     # queue could have said so: a mechanism's size is the number of sentences that match its
     # pattern, and a sentence matches whether or not it is true.
-    assert ranked[MECHANISM] == 9
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, two labels at
+    # once and a **fifth** way to lose one: `Control Panel...` leaves the ordinary way, by
+    # its window being built, and `Open as Panel` leaves by its sentence **moving forward**
+    # past the window onto the two `Prefs.set` calls in front of the call that reaches it.
+    # The fourth way above is a label that never belonged here; this is a label that did
+    # belong here, was right to, and stopped belonging without its row moving an inch.
+    assert ranked[MECHANISM] == 7
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
@@ -989,10 +995,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # window it named got built. The arithmetic does not distinguish those, which is the
     # comment above `ranked[MECHANISM]`'s own point: 31 is a count of sentences that once
     # matched the pattern, and one of the 31 matched it wrongly for its whole life here.
-    assert 31 - ranked[MECHANISM] == 22, (
+    # 22 -> 24 with [#631](https://github.com/aseeber/PyFiji/issues/631), **two** labels in
+    # one term for the first time since #554's three, and the two left by different routes:
+    # `Control Panel...` ran and `Open as Panel` re-filed onto `a preference write`. The
+    # arithmetic cannot distinguish those either — it is the same count of sentences that
+    # once matched the pattern — and the entry above says why that is the honest form:
+    # the subtraction is history, and history is where a label went, not why.
+    assert 31 - ranked[MECHANISM] == 24, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
-        "#554's three, #555's one, #586's returning one, #588's one, #607's one "
-        "and #623's one")
+        "#554's three, #555's one, #586's returning one, #588's one, #607's one, "
+        "#623's one and #631's two")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1581,7 +1593,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # method — building the mechanism and watching what the row does next. Here
     # `ImagePlus.flatten` over `Calibration Bar...`'s own overlay returned a digest
     # instead of raising, which is a sentence no amount of reading produces.
-    assert len(live) == 21
+    #
+    # **20 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, one label out of the
+    # queue — `Control Panel...` — while the entry it came off falls by **two**, because the
+    # second label moved to a new name instead of leaving. So the queue and its largest entry
+    # move by different amounts on one landing for the first time since #495, and the reason
+    # is the third question above answered a third way: the bill was for the right thing, it
+    # was paid, and for one of the two labels the thing behind it was not another mechanism
+    # at all but a **ruling** — a preference write ADR 0011 forbids.
+    assert len(live) == 20
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1866,7 +1886,21 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # #536's re-filing — and the two are not the same event: there the name was paid in
     # full and its labels moved; here the name was *not* paid, and the label moved because
     # the name stopped describing what it was waiting for.
-    assert len(declared) == 13
+    #
+    # **13 -> 14 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, and it is the
+    # **first widening since #507** — one name declared, none retired. `a preference write`
+    # arrives carrying `Open as Panel`, which moved off `a non-image top-level window` when
+    # that entry's window was built; the pair of pins reads `+1, -1` (the vocabulary grows,
+    # the queue falls), which is a combination this ledger has not recorded.
+    #
+    # **The reading it adds is about what a mechanism name may be.** Every entry declared by
+    # refutation or by re-measurement above names something ij1 has and PyFiji has not. This
+    # one names something PyFiji **will not do**: `Prefs.set` is three lines and perfectly
+    # transcribable, and ADR 0011 rules out the file write it is the first half of. So the
+    # second entry in this vocabulary whose subject is a ruling (`a plugins directory PyFiji
+    # may write into` is the first) arrives the same way the first did — a row re-filed onto
+    # the decision standing in front of it — and that is now a shape rather than an incident.
+    assert len(declared) == 14
 
 
 # ===========================================================================
@@ -2124,7 +2158,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # The ledger's own point survives: what moved this pin is where the *class* lives and
     # not what the row cost. The row cost a 323 KB table of glyph coverage measured under
     # `jjs`, which is in neither module and raises this number by nothing.
-    assert port_barrier.MODULES == 311
+    #
+    # **311 -> 312 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, one module
+    # for one row — `ui/control_panel.py` — and it is the entry above's shape with the
+    # **other** half missing: this landing has no new `ij1/` module at all, because
+    # `ij1/control_panel.py` has existed since #321 and what arrived in it is methods. So
+    # the three readings this ledger now has are a landing with no `ui/` half, one with
+    # both, and one with no `ij1/` half, and the ledger's own point survives all three:
+    # the pin counts files, so the 350-line window raises it by one and the twenty-two
+    # methods beside it raise it by nothing.
+    assert port_barrier.MODULES == 312
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2451,7 +2494,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # subtype fork that stopped it drawing a `TextRoi`'s box in silence is invisible here.
     # Two raises arrived, the count moved by one, and the one it moved for is not the one
     # that stopped a wrong answer.
-    assert port_barrier.REFUSING_DEFS == 343
+    #
+    # **343 -> 342 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, one def —
+    # `control_panel._refuse` — and it is the ordinary one-raiser departure #529's entry
+    # above describes, arriving after two consecutive landings where this pin did anything
+    # but. Worth one line for the contrast: the two entries above are a pin that rose on the
+    # landing that made a method work and a mechanism that arrived moving nothing, and this
+    # is the shape they are exceptions to — a row lands, its one door goes, the number falls
+    # by one. Measured per file against a `git archive HEAD` tree, not inferred.
+    assert port_barrier.REFUSING_DEFS == 342
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2691,7 +2742,15 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # without changing how many there are. Measured rather than counted:
     # `Graph(<git archive HEAD>)` against the working tree, which is #623's recommendation
     # taken and the only thing that explained the pin.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 82
+    #
+    # **82 -> 81 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, -1 against
+    # `REFUSING_DEFS` **also -1**, which is the pair moving together for the first time in
+    # nine landings. `control_panel._refuse` was a whole-body raise and a door, so it counts
+    # once in each — the plainest reading this pair has, and it is here because the three
+    # entries above are each an explanation of why the two numbers *disagreed*. The gap this
+    # pair measures is how much of a landing is inside methods it built; this landing built
+    # twenty-two methods that raise nothing at all, so the gap does not move.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 81
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3071,7 +3130,15 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # is now right seventeen times out of eighteen and wrong on each of the last two --
     # which is what an entry predicting its own staleness looks like when the prediction
     # comes true twice running rather than once.
-    assert silent_arms.ROW_EXPOSURE == 217
+    # **217 -> 218 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, one row --
+    # `Plugins > Utilities > Control Panel...`, a nineteenth consecutive landing whose
+    # arriving row is the row it made run, and the **third** consecutive one where `--rows`'
+    # own total does not move (233 before, 233 after). Sixteen of nineteen now, and three in
+    # a row on the wrong side: the reading *a rise means a row joined the blind spot* has
+    # stopped being the common case for this pin, and what replaced it is *a row stopped
+    # being excused*. The corpus rose 586 -> 590 over 182 -> 183 files, all four arriving
+    # sites in the two files this landing wrote.
+    assert silent_arms.ROW_EXPOSURE == 218
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

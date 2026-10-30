@@ -550,7 +550,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # tree since #536. So the nine that remain are nine sentences that *match the pattern*,
     # and at least one of them matched it wrongly for 87 tickets with no instrument able to
     # say so.
-    assert ranked[MECHANISM] == 9
+    # **9 -> 7 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, two labels in one
+    # landing and neither of them one of this submenu's three. `Control Panel...` ran on
+    # `ui/control_panel.TreePanel` and `Open as Panel` re-filed onto `a preference write`,
+    # which is the first time a label has left this entry **without its row moving**: the
+    # window it named was built and the row stops two statements earlier, at
+    # `SimpleCommands.java:189-190`. The entry above says nine sentences matched the pattern
+    # and one of them matched it wrongly; this one says a sentence can match it *rightly* and
+    # still not name the thing in front of the row.
+    assert ranked[MECHANISM] == 7
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which
@@ -789,7 +797,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # untouched by it in a way the run above cannot be: the retirement happened in
     # `Analyze ▸ Tools`' own submenu — `Calibration Bar...` gained a second label on its
     # mechanism — and `a non-image top-level window` neither gained nor lost one.
-    assert len(cs.MECHANISM_NAMES) == 13
+    #
+    # **14 after [#631](https://github.com/aseeber/PyFiji/issues/631)**, a twenty-first
+    # landing and the first in nineteen to move this number **up**. `a preference write`
+    # arrives carrying `Open as Panel`, which came off these three's own entry when
+    # `ControlPanel`'s window was built — so for the second landing running this number
+    # moves while the three are untouched, and for the first time ever it moves because a
+    # label *left* their entry rather than because one of their neighbours gained a name.
+    # What the new entry names is a **ruling** and not an absence, which is the one kind of
+    # name these three can never be waiting on: ADR 0011 forbids a write, and a form on the
+    # screen is not a write.
+    assert len(cs.MECHANISM_NAMES) == 14
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
