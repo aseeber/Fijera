@@ -1457,7 +1457,14 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # structural reason rather than by luck: an entry holding one label has nothing else
     # in its bill, so the only case where this count can be read as a measure of size is
     # the case where it is measuring one thing.
-    assert len(names) == 14
+    # 13 after #622 retired `java.awt.Graphics2D's own rasterisation`, a **tenth** such
+    # landing and the first where the pane's caution comes out **neither exact nor an upper
+    # bound**: that entry also named exactly one label for its whole working life, #335 to
+    # #622, and the label did not run. It moved to `Java2D's antialiased coverage`. So a
+    # count of names can fall by one with the queue's label count flat, and the caution --
+    # *one label here is one label that runs the day that mechanism lands* -- is not wrong
+    # here so much as silent: the mechanism never landed, the name did.
+    assert len(names) == 13
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

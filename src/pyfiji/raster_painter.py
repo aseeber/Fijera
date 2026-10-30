@@ -2,9 +2,10 @@
 
 The third implementation of `pyfiji.painter.Painter`, beside `pyfiji.ui.painter.QtPainter`
 and the tests' `RecordingPainter`, and the only one whose output is **pixels a command
-returns** rather than pixels a viewer looks at. `ImagePlus.flatten` is its one caller:
-`ImagePlus.java:3231-3232` makes a `TYPE_INT_ARGB` `BufferedImage` and takes its
-`Graphics2D`, and this class is that pair.
+returns** rather than pixels a viewer looks at. It has two callers:
+`ImagePlus.flatten` (`ImagePlus.java:3231-3232` makes a `TYPE_INT_ARGB` `BufferedImage` and
+takes its `Graphics2D`, and this class is that pair) and `LutViewer.run`
+(`LutViewer.java:48-49`, an `IJ.getInstance().createImage` and its `Graphics2D`).
 
 So this is the one place `pyfiji.ij1` names a Painter implementation, which `painter.py`'s
 seam otherwise forbids. It is not an exception to the rule: ij1's own `flatten` names
@@ -50,6 +51,40 @@ is a local of `flatten`: an exception discards it whole, so there is no half-ink
 anybody to see — which is the hazard #527 paid for by asking `getMask()` before a blit
 rather than during one, and is not a hazard here for a reason worth writing down rather
 than re-deriving.
+
+EVERY ONE OF THOSE REFUSALS IS A PROPERTY OF THE HINT AND NOT OF THE PRIMITIVE
+==============================================================================
+The table's middle column is `KEY_ANTIALIASING` **ON**, which is `flatten`'s setting and
+was the only setting this class had a caller for until
+[#622](https://github.com/aseeber/PyFiji/issues/622). Its left-hand column is the same
+eleven primitives with the hint OFF, and it reads **2 in every row** — the measurement is
+already in the same file and nothing here had ever read it. `LutViewer.java:49-51` takes a
+`Graphics2D` and sets exactly one rendering hint, `KEY_TEXT_ANTIALIASING`; `KEY_ANTIALIASING`
+keeps Java2D's own default, which is `VALUE_ANTIALIAS_OFF`. So that caller's frame, its 255
+polyline segments and its colour bar are all in the left-hand column, **including the
+slanted lines `flatten` refuses**, and `antialias` — recorded and never read since #526 —
+is the flag that tells the two apart.
+
+What the AA-off arm needs that the AA-on arm never did is a line rasteriser with a slope.
+`java2d/off/drawLine-h`, `/drawLine-diag` and `/drawLine-odd` are three measured 16x16
+rasters of `drawLine(2,8,13,8)`, `(2,2,13,13)` and `(2,3,13,11)`, and all three are one
+pixel per step of the major axis with the minor axis at `Math.round(i*minor/major)` —
+`_bresenham` below is that expression and `tests/test_flatten.py` grades it against all
+three rather than against an authored list.
+
+**Text is the one primitive the shape hint does not decide**, and it is why `Show LUT` still
+refuses after its picture is built. `java2d/off/drawString` is 2 colours like everything
+else in that column — but it got there because the reference set no text hint, so Java2D's
+`VALUE_TEXT_ANTIALIAS_DEFAULT` followed `KEY_ANTIALIASING` down. `LutViewer.java:50` sets
+`KEY_TEXT_ANTIALIASING` to the greyscale `VALUE_TEXT_ANTIALIAS_ON` **explicitly**, so its
+glyphs are antialiased on a `Graphics2D` whose shapes are not, and the pair of hints is two
+flags here rather than one. The 32 colours the table records for `drawString` on are
+every one of them a grey (`000000`, `494949`, `a2a2a2`, …, R=G=B in all 32), which is the
+same measurement from the other end: `flatten` leaves `KEY_TEXT_ANTIALIASING` at
+`VALUE_TEXT_ANTIALIAS_DEFAULT`, that follows `KEY_ANTIALIASING`, and the result is greyscale
+coverage rather than the `VALUE_TEXT_ANTIALIAS_LCD_HRGB` of `Java2.java:26` that
+`ij1/glyph_pixels.txt` measured. **So both callers wait on the same missing table**, and the
+atlas five other rows rasterise text through is not it.
 """
 from __future__ import annotations
 
@@ -64,16 +99,66 @@ from pyfiji.painter import Painter
 OPAQUE = 0xFF000000
 
 
-def _not_transcribed(what: str, measured: str):
+#: The hints a refusal names when the caller is not asked — `flatten`'s, because it was
+#: this class's only caller when the sentence was written and it is still the only one that
+#: sets `KEY_ANTIALIASING`. A refusal raised from an instance names that instance's hints
+#: instead (`RasterPainter.hints`): a sentence citing a statement its own caller never
+#: executed is a citation nobody can check, and with two callers that is now reachable.
+FLATTEN_HINTS = ("ImagePlus.flatten:3233-3234 sets KEY_ANTIALIASING to ON and leaves "
+                 "KEY_STROKE_CONTROL at STROKE_NORMALIZE")
+
+
+def _not_transcribed(what: str, measured: str, hints: str = FLATTEN_HINTS):
     from pyfiji.ij1.shortfall import NotTranscribed
 
     return NotTranscribed(
         f"Java2D's antialiased coverage of {what} is not transcribed. "
-        f"ImagePlus.flatten:3233-3234 sets KEY_ANTIALIASING to ON and leaves "
-        f"KEY_STROKE_CONTROL at STROKE_NORMALIZE, and under those two hints "
+        f"{hints}, and under those hints "
         f"docs/wayfinder/flatten-reference.tsv measures {measured} -- a blended edge, "
         f"not a pen colour at full coverage, so reproducing it means reproducing "
         f"Java2D's rasteriser rather than its coordinates")
+
+
+def _bresenham(x1: int, y1: int, x2: int, y2: int):
+    """Java2D's un-antialiased `drawLine`, one pixel per step of the major axis.
+
+    Derived from the measurement rather than from `sun.java2d.loops.DrawLine`, because the
+    loop is native and the reference is in the tree: `java2d/off/drawLine-h`,
+    `/drawLine-diag` and `/drawLine-odd` are 16x16 rasters of `drawLine(2,8,13,8)`,
+    `(2,2,13,13)` and `(2,3,13,11)`, and the third is the one with information in it —
+    its twelve pixels step `0,1,1,2,3,4,4,5,6,7,7,8` against `Math.round(i*8/11)` of
+    `0,1,1,2,3,4,4,5,6,7,7,8`. `(2*i*minor + major) // (2*major)` is that expression in
+    integers, half rounding **up**, which is `Math.round`'s rule and not Python's.
+
+    **The half-integer step is refused rather than guessed.** A tie needs
+    `2*i*minor % (2*major) == major`, which none of the three measured lines produces, so
+    the reference cannot say whether Java2D's native loop breaks it up or down. #18's rule
+    is that a missing row is not the nearest one, and the one caller that draws slanted
+    lines here never reaches one: `LutViewer`'s polyline steps `dx=1` between consecutive
+    LUT entries, where `i` is 0 or 1 and `i*minor/major` is an integer both times.
+    """
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    dx, dy = x2 - x1, y2 - y1
+    ax, ay = abs(dx), abs(dy)
+    major, minor = (ax, ay) if ax >= ay else (ay, ax)
+    sx = 1 if dx > 0 else -1
+    sy = 1 if dy > 0 else -1
+    points = []
+    for i in range(major + 1):
+        if (2 * i * minor) % (2 * major) == major:
+            raise NotTranscribed(
+                f"PyFiji has no rounding rule for step {i} of the un-antialiased line "
+                f"({x1},{y1})-({x2},{y2}) yet: it falls exactly halfway between two "
+                f"pixels, and docs/wayfinder/flatten-reference.tsv measures three slopes "
+                f"of which not one produces a half-integer step, so nothing here can say "
+                f"which way sun.java2d.loops.DrawLine breaks the tie")
+        step = (2 * i * minor + major) // (2 * major)
+        if ax >= ay:
+            points.append((x1 + sx * i, y1 + sy * step))
+        else:
+            points.append((x1 + sx * step, y1 + sy * i))
+    return points
 
 
 class RasterPainter(Painter):
@@ -97,15 +182,64 @@ class RasterPainter(Painter):
         #: `Graphics2D.setStroke(new BasicStroke())` — 1.0 wide (`painter.py`'s note on the
         #: cap and join, which only matters once a width other than 1 is drawn).
         self._stroke_width = 1
-        #: Recorded and never read: the measurement above is that both settings produce the
-        #: same bytes for every primitive this class implements, so honouring the flag
-        #: would mean honouring it by doing nothing differently. Kept so a caller can be
-        #: asserted to have set it, which `tests/test_flatten.py` does.
+        #: `RenderingHints.KEY_ANTIALIASING`, and **Java2D's own default is OFF** — which
+        #: is what `LutViewer.java:49-51` leaves it at, because that caller sets only the
+        #: text hint. `flatten` sets it ON (`ImagePlus.java:3233-3234`). Recorded and never
+        #: read until #622, when the second caller arrived: it decides whether a slanted
+        #: line is Bresenham or a blend, which is the whole of the table above.
         self.antialias = False
+        #: `RenderingHints.KEY_TEXT_ANTIALIASING`, whose default is
+        #: `VALUE_TEXT_ANTIALIAS_DEFAULT` — *follow `KEY_ANTIALIASING`*, which is `None`
+        #: here rather than a second boolean so that the default is the deferral and not a
+        #: guess at what it defers to. `flatten` never sets it; `LutViewer.java:50` does.
+        self.text_antialias = None
+        #: `Graphics.setFont`'s argument, `(pixel_size, bold)`. Recorded and read by
+        #: nothing, because every `draw_string` this class is asked for raises before the
+        #: face would be needed — kept so `set_font` is a statement and not a no-op.
+        self._font = None
 
     # -- state -------------------------------------------------------------
     def set_antialias(self, on: bool) -> None:
         self.antialias = bool(on)
+
+    def set_text_antialias(self, on: bool) -> None:
+        """`KEY_TEXT_ANTIALIASING`, which is a *second* hint and not a view of the first.
+
+        `LutViewer.java:50` is the one caller that sets it, and it sets it to the greyscale
+        `VALUE_TEXT_ANTIALIAS_ON` while leaving `KEY_ANTIALIASING` at Java2D's OFF. Passing
+        `False` here is `VALUE_TEXT_ANTIALIAS_OFF` and not a return to the default: once a
+        caller has named the hint, the deferral is over.
+        """
+        self.text_antialias = bool(on)
+
+    @property
+    def hints(self) -> str:
+        """The two rendering hints in force, spelled the way a refusal has to cite them.
+
+        Derived rather than passed, so that a sentence this class raises is true of the
+        `Graphics2D` it is standing in for whoever built it — the alternative was a
+        constant naming `ImagePlus.flatten:3233-3234`, which was right for one caller and
+        became a false citation the moment there were two.
+        """
+        shape = "ON" if self.antialias else "OFF, which is Java2D's own default"
+        if self.text_antialias is None:
+            text = ("KEY_TEXT_ANTIALIASING at VALUE_TEXT_ANTIALIAS_DEFAULT, which follows "
+                    "it")
+        else:
+            text = ("KEY_TEXT_ANTIALIASING at VALUE_TEXT_ANTIALIAS_"
+                    + ("ON" if self.text_antialias else "OFF"))
+        return f"this Graphics2D has KEY_ANTIALIASING {shape} and {text}"
+
+    def text_antialiased(self) -> bool:
+        """What `KEY_TEXT_ANTIALIASING` resolves to, deferral included.
+
+        `VALUE_TEXT_ANTIALIAS_DEFAULT` means *use the `KEY_ANTIALIASING` setting*, so an
+        unset text hint under `flatten`'s ON gives antialiased glyphs — which is why
+        `java2d/on/drawString` is 32 colours although that reference never named a text
+        hint, and why `flatten` and `LutViewer` wait on the same missing table by two
+        different routes.
+        """
+        return self.antialias if self.text_antialias is None else self.text_antialias
 
     def set_color(self, rgb) -> None:
         self._rgb = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
@@ -125,7 +259,15 @@ class RasterPainter(Painter):
         self._stroke_width = int(width)
 
     def set_font(self, pixel_size: int, bold: bool = False) -> None:
-        raise _not_transcribed("a glyph", "32 distinct colours for drawString")
+        """`Graphics.setFont`, which inks nothing and therefore refuses nothing.
+
+        It raised until #622, and the raise was in the wrong statement: this class's own
+        rule is that a primitive refuses **where Java2D would have drawn**, and
+        `LutViewer.java:51` sets the font sixty-five lines before the first `drawString`.
+        Keeping the raise here would have moved that row's refusal above its frame, its
+        polyline and its colour bar — all of which are built.
+        """
+        self._font = (int(pixel_size), bool(bold))
 
     # -- the primitives that reproduce --------------------------------------
     def fill_rect(self, x: int, y: int, w: int, h: int) -> None:
@@ -157,9 +299,20 @@ class RasterPainter(Painter):
         self._fill(ix + iw, iy, k, ih)                        # right band
 
     def draw_line(self, x1: int, y1: int, x2: int, y2: int) -> None:
-        """`Graphics.drawLine`, inclusive of both endpoints, axis-aligned only."""
+        """`Graphics.drawLine`, inclusive of both endpoints.
+
+        **Axis-aligned only while `KEY_ANTIALIASING` is ON**, which is `flatten`'s hint and
+        was this class's only caller until #622: a 45 degree line is 7 colours there and any
+        other slope is 18, so the slope is the thing that cannot be reproduced and the
+        refusal names the measurement.
+
+        With the hint OFF every slope is 2 colours — measured, in the same three rows of
+        the same file — and `_bresenham` draws it. That is not a relaxation of the refusal;
+        it is the refusal read with its condition attached, which is what `antialias` was
+        recorded for.
+        """
         x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)
-        if x1 != x2 and y1 != y2:
+        if x1 != x2 and y1 != y2 and self.antialias:
             raise _not_transcribed(
                 f"the line ({x1},{y1})-({x2},{y2})",
                 "7 distinct colours for a 45 degree line and 18 for any other slope, "
@@ -167,9 +320,12 @@ class RasterPainter(Painter):
         if y1 == y2:
             lo, hi = min(x1, x2), max(x1, x2)
             self._fill(lo, y1, hi - lo + 1, 1)
-        else:
+        elif x1 == x2:
             lo, hi = min(y1, y2), max(y1, y2)
             self._fill(x1, lo, 1, hi - lo + 1)
+        else:
+            for px, py in _bresenham(x1, y1, x2, y2):
+                self._fill(px, py, 1, 1)
 
     # -- the primitives that do not ------------------------------------------
     def draw_oval(self, x: int, y: int, w: int, h: int) -> None:
@@ -191,7 +347,27 @@ class RasterPainter(Painter):
         raise _not_transcribed("a path", "44 distinct colours for drawPolygon")
 
     def draw_string(self, s: str, x: int, y: int) -> None:
-        raise _not_transcribed("a glyph", "32 distinct colours for drawString")
+        """Both callers reach this and neither gets past it, by two different hints.
+
+        `flatten` leaves `KEY_TEXT_ANTIALIASING` at its deferring default under a
+        `KEY_ANTIALIASING` it sets ON; `LutViewer.java:50` names the greyscale
+        `VALUE_TEXT_ANTIALIAS_ON` under a `KEY_ANTIALIASING` it leaves OFF.
+        `text_antialiased` is where those two meet, and they meet at `True`.
+        """
+        if not self.text_antialiased():
+            raise _not_transcribed(
+                "a glyph",
+                "2 distinct colours for drawString with the hint off -- a stencil "
+                "ij1/glyph_pixels.txt has measured at this size. Nothing asks for it: "
+                "every caller here resolves KEY_TEXT_ANTIALIASING to on, so the arm is "
+                "declared rather than built", self.hints)
+        raise _not_transcribed(
+            "a glyph",
+            "32 distinct colours for drawString, every one of them a grey -- so this is "
+            "the greyscale VALUE_TEXT_ANTIALIAS_ON coverage and not the "
+            "VALUE_TEXT_ANTIALIAS_LCD_HRGB of Java2.java:26 that ij1/glyph_pixels.txt "
+            "measured",
+            self.hints)
 
     # -- the one write --------------------------------------------------------
     def _fill(self, x: int, y: int, w: int, h: int) -> None:

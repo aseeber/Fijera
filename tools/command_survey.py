@@ -1308,6 +1308,18 @@ MECHANISM_NAMES = (
     # `docs/wayfinder/flatten-reference.tsv` is the evidence and it is committed whole —
     # every flattened raster for twenty selections, so a future ticket arguing that some
     # shape is reachable has a table to argue against rather than a sentence.
+    #
+    # **`Image ▸ Color ▸ Show LUT` joined it at
+    # [#622](https://github.com/aseeber/PyFiji/issues/622)**, by two labels on one name
+    # rather than by a row arriving: `java.awt.Graphics2D's own rasterisation` is retired
+    # below and the paragraph there is why. It is worth reading the pair as a statement
+    # about *which* antialiasing, because all three labels this name has ever held land on
+    # the same word by different routes. `Flatten` and `Calibration Bar...` set
+    # `KEY_ANTIALIASING` ON and leave the text hint deferring to it; `Show LUT` sets the
+    # greyscale `VALUE_TEXT_ANTIALIAS_ON` and leaves `KEY_ANTIALIASING` OFF. Opposite
+    # hints, and the same missing table — which is also why the `drawString` histogram in
+    # the `java2d` group is 32 **greys**, where the LCD arm `ij1/glyph_pixels.txt`
+    # measured needs three channels per pixel to say what it means.
     ("Java2D's antialiased coverage", r"Java2D's antialiased coverage"),
     # `File ▸ Save As ▸ PNG...` and `Jpeg...`. #517 retired `ij.plugin.PNG_Writer` and
     # `ij.plugin.JpegWriter` into `ImagePlus.flatten` on the finding that both writers
@@ -2064,7 +2076,37 @@ MECHANISM_NAMES = (
     # site over-reports because it is reached without being the whole mechanism, and here
     # it under-reports because most of the mechanism is below ij1 entirely. Both are said
     # rather than hidden.
-    ("java.awt.Graphics2D's own rasterisation", r"Graphics2D's own rasterisation"),
+    #
+    # ~~`("java.awt.Graphics2D's own rasterisation", r"Graphics2D's own rasterisation")`~~
+    # **left this table at [#622](https://github.com/aseeber/PyFiji/issues/622), with no
+    # label running** — the third retirement of a name and the first that is not a payment.
+    # The two before it (`GridBagLayout's column-growth pass`, `ij.gui.MultiLineLabel`) went
+    # because the thing they named got built; this one went because the row it named stopped
+    # waiting on *it* and started waiting on a name already in the table.
+    #
+    # What #622 found is that the paragraphs above price a `Graphics2D` and the row needs a
+    # `drawString`. `LutViewer.java:49-51` sets **one** rendering hint and it is the text
+    # one, so `KEY_ANTIALIASING` keeps Java2D's `VALUE_ANTIALIAS_OFF` — and in that arm
+    # `flatten-reference.tsv`'s `java2d` group measures all eleven primitives at two
+    # colours, the slanted `drawLine`s included. `ij1/lut_viewer.py` draws the frame, the
+    # 255 polyline segments and `LookUpTable.drawColorBar` through
+    # `pyfiji/raster_painter.py` and stops at `:116`, where the remaining absence is the
+    # greyscale `VALUE_TEXT_ANTIALIAS_ON` coverage of three glyphs — which is
+    # `Java2D's antialiased coverage` below, reached by a second route.
+    #
+    # **The operational test is the one that decided it**: this table's own note says one
+    # label here is one label that runs the day that mechanism lands, and after #622
+    # `Show LUT` and `Calibration Bar...` land on the *same* day, because one measurement
+    # unblocks both. #526 ruled the two names apart on the ground that this one's sites
+    # *"draw into a processor"* — and that ground is gone twice over: `Show LUT` reaches
+    # `Graphics2D.drawString` directly and never `ImageProcessor.drawString`, and
+    # `ImageProcessor.drawString` itself stopped being an absence at #563 when the atlas
+    # landed. Two of this entry's three sites were naming built methods.
+    #
+    # The sentences in `ij1/filler.py`, `ij1/roi.py` and `ij1/surface_plotter.py` still
+    # spell the retired phrase and are left alone: all three are **arms of built rows**,
+    # which `live_refusals` does not read and which this table's closing note says cannot
+    # buy a name in the first place.
     # [#340](https://github.com/aseeber/PyFiji/issues/340)'s **two**, over three of
     # `Process > Batch`'s four rows -- and the finding is that the four do not share one.
     # `Measure...` waits on `IJ.getDirectory's unbuilt arms`, declared since this table

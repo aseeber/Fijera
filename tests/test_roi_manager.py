@@ -300,7 +300,15 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # file's own subject too -- `RoiManager.delete:562` raises one -- so the entry retired
     # without freeing the row that names it, which is `docs/wayfinder/printer-rows.md`'s
     # shape and the second instance of it.
-    assert len(names) == 14
+    # **13 since [#622](https://github.com/aseeber/PyFiji/issues/622)** retired
+    # `java.awt.Graphics2D's own rasterisation` -- a **twentieth**, and the first departure
+    # that frees no label at all: `Show LUT` re-filed onto `Java2D's antialiased coverage`,
+    # which this list already held. The nineteen are untouched a twentieth time and the
+    # argument is the shortest it has been -- a rasteriser is not a window by any reading --
+    # but the departure is worth the line for the *kind* of event it is. Every retirement
+    # this ledger has recorded was a name being paid; this one is a name being found to
+    # describe the wrong thing once the picture behind it was built.
+    assert len(names) == 13
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

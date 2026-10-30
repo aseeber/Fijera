@@ -337,7 +337,22 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # to lose is held by a def that refuses, so the set can only shrink the way it has just
     # shrunk three times -- which means the interesting reading has moved to the pair of
     # counts below, and specifically to the single two-def name that keeps them apart.
-    assert len(held) == 5, held
+    # **5 -> 4 with [#622](https://github.com/aseeber/PyFiji/issues/622), and the gap the
+    # paragraphs below have been watching CLOSED**, exactly where they said it would.
+    # `java.awt.Graphics2D's own rasterisation` was the one two-def name -- `drawString`
+    # and `getStringWidth`, both credited by `transcribes` since #563 -- and it retired
+    # whole, taking two triples. One arrives: `("Java2D's antialiased coverage",
+    # 'LutViewer', 'scaledX')`, the seed that name took on with `Show LUT`. So the set
+    # falls by one and the *names* do not move at all, which is a fourth cause and the
+    # first in which a departure and an arrival land on the same commit.
+    #
+    # The arrival is also this set's purest specimen. `lut_viewer.scaled_x` has been
+    # transcribed since #335 and the mechanism behind it is `java.awt.Graphics2D`'s glyph
+    # rasteriser, which has no ij1 node at all -- so the site is a built method *by
+    # construction* rather than by a landing having got most of the way there. #304's
+    # original observation was about a class the port already builds; this is the limit of
+    # it, a seed chosen because nothing closer to the absence exists to point at.
+    assert len(held) == 4, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and
@@ -361,7 +376,14 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # Three landings ago that gap was one of seven names; it is now one of four, so the
     # paragraph above's *when that one goes* is nearer than it was, and the reading it
     # prescribes — retire both assertions together — is the one to take when it does.
-    assert len({name for name, _c, _m in held}) == 4, held
+    # **4 and 4 with [#622](https://github.com/aseeber/PyFiji/issues/622): it went, and the
+    # two numbers are one number.** The prescription above said retire both assertions when
+    # that happened. Half of it is taken: the second assertion stops being a second count
+    # and becomes the statement the pair was *for* — **no name in this set holds two defs**
+    # — which is still falsifiable in the one direction that matters, because a future
+    # mechanism seeded on two built methods reopens the gap and fails here. Deleting it
+    # outright would have thrown away the only thing that notices.
+    assert len({name for name, _c, _m in held}) == len(held), held
     assert not any(name == "a floating paste selection" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.

@@ -1041,7 +1041,15 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # named a window class and `Text.showDialog:49` builds an `ij.gui.GenericDialog`
     # subclass. The margin narrows for the first time since #607 and the entry above's
     # reading holds -- *largest* is still a statement about the queue's shape.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (9, 1)
+    # **(9, 1) -> (9, 2) with [#622](https://github.com/aseeber/PyFiji/issues/622)**, and it
+    # is the **runner-up** that moves for the first time in this ledger: the leader is
+    # untouched and `Java2D's antialiased coverage` goes from one label to two, because
+    # `Show LUT` re-filed onto it without running. So the margin narrows a second time
+    # running and by the opposite mechanism -- #623 took a label off the leader, this takes
+    # none and adds one to the field. That is the case the entry above could not distinguish
+    # while the runner-up sat at one: *largest* is a statement about the queue's shape, and
+    # the shape can change at either end.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (9, 2)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():
