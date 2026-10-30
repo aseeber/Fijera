@@ -719,7 +719,14 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # from #509 to #620, so there was nothing else in the bill to confuse it with. This
     # count has no column for size, and the one time it looks like it does is the one time
     # the entry had a single label.
-    assert len(live) == 23, (
+    # **23 -> 22 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, one label:
+    # `Edit > Options > Fonts...`, and the **vocabulary does not move** -- the first landing
+    # in six to take a row off an entry with slack rather than to retire a one-label name.
+    # It is also the first point this count has recorded where the sentence named the wrong
+    # *kind* of thing, so the paragraph above is answered from a direction it did not
+    # anticipate: it says this count has no column for size, and this one says it has no
+    # column for whether the bill is for the right thing either.
+    assert len(live) == 22, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -745,7 +752,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 31 after #604's one of four with the name kept, which paid a bill in full and "
         "made the survivors cheaper by nothing, "
         "and 23 after #620's one-and-one -- the entry whose published caution came out "
-        "EXACT for the second time, because it held one label for its whole life")
+        "EXACT for the second time, because it held one label for its whole life, "
+        "and 22 after #623's one label with the name kept, the first in six landings to "
+        "come off an entry with slack")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a

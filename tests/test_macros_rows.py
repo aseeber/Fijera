@@ -369,7 +369,13 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`. It is the only one of the
     # entry's labels this file's own submenu held, so `Plugins > Macros` now has
     # `Startup Macros...` alone on this name.
-    assert len(on_entry) == 10
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)**:
+    # `Edit > Options > Fonts...`, and it is the one departure from this entry that was never
+    # a window at all -- `Text.showDialog:49` builds a `GUI.newNonBlockingDialog`, an
+    # `ij.gui.GenericDialog` subclass built at #536. This test's own subject is sharpened by
+    # it: the entry holds more labels than it holds window classes, and at least one of the
+    # nine remaining may hold none.
+    assert len(on_entry) == 9
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -1554,7 +1560,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # two entries above are classes that never say the word; this is
     # the first module here that is a *fraction* of a class that does, and the ratio cannot
     # tell the two apart. It gets one mention the day somebody builds `"threshold"`.
-    assert (recorder_hits, total) == (81, 308)
+    # **308 -> 309 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, one module
+    # and no mention: `ij1/text.py` is `ij.plugin.Text`, 120 lines of ij1 that name the
+    # recorder nowhere, so the numerator holds at 81 and the denominator moves. The entry
+    # above is about a module that is a *fraction* of a recording class; this one is about a
+    # whole class that simply does not record, which is the common case and is why this ratio
+    # drifts down on most landings.
+    assert (recorder_hits, total) == (81, 309)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

@@ -176,6 +176,7 @@ are fixed and not gated.
 from __future__ import annotations
 
 import pathlib
+import threading
 
 from pyfiji.ij1 import (browser_launcher, generic_dialog, image_plus, opener,
                         outside, results_table, undo)
@@ -333,8 +334,31 @@ NOT_TRANSCRIBED = {
     # [#509](https://github.com/aseeber/PyFiji/issues/509): `show_missing_plugins_message`
     # calls `ij.show_message` now. It had no label, so no queue ever counted it — which is
     # why the entry could sit here for eleven tickets without any instrument naming it.
-    "fonts": ("a non-image top-level window for ij.plugin.Text, started on its own thread "
-              "(SimpleCommands.java:65-68)"),
+    # ~~`"fonts"`~~ -- **removed by
+    # [#623](https://github.com/aseeber/PyFiji/issues/623)**, and it is the **fifth**
+    # sentence of this dict to be deleted and the first whose *lead* was simply wrong about
+    # what kind of thing the label needs. It read
+    #
+    #     a non-image top-level window for ij.plugin.Text, started on its own thread
+    #     (SimpleCommands.java:65-68)
+    #
+    # and the second conjunct was exact -- `:64-68` is the `Thread` and `ij1/text.py` makes
+    # one. The first was not: `Text.showDialog:49` is `GUI.newNonBlockingDialog("Fonts")`,
+    # an `ij.gui.GenericDialog` subclass this port has had since
+    # [#536](https://github.com/aseeber/PyFiji/issues/536), and *not* a window class at all.
+    # **The misreading is older than the sentence and is written down twice in this
+    # repository as a prediction**: #536's own entry in `docs/map/decisions.md` says
+    # `Fonts...` *"is not freed ... paying it costs `Colors.colors2`, `Colors.getColors`,
+    # `Colors.colorToString2` and eight `TextRoi` statics before `Text.java:55` stops it
+    # anyway on `GenericDialog.addSlider`"*. Three of those four names were right and the
+    # fourth had already been paid when that was written -- `generic_dialog.add_slider` is
+    # built, so `:55` stops nothing -- which is why the bill came to one new module, seven
+    # `TextRoi` statics, one colour table and **no window**.
+    #
+    # So this entry is the counter-example to `"magic"`'s below: that one left with both
+    # conjuncts true and gave no hint which was expensive; this one left with the expensive
+    # conjunct **false**, and the thing that made it false was a landing six tickets earlier
+    # that explicitly said it had freed nothing.
     # **The dotted class name is gone as of
     # [#321](https://github.com/aseeber/PyFiji/issues/321)**, which transcribed
     # `ij.plugin.ControlPanel` — so *"ij.plugin.ControlPanel's tree window"* became ADR 0018's
@@ -766,11 +790,55 @@ class SimpleCommands:
         one that is an **instrument gap** rather than an identity arm. #148's fifteenth-caution
         argument in one row: an empty cell is absence of evidence, not evidence of inertness.
 
+        **`docs/wayfinder/settle-and-sweep.tsv:17-19` is what grades it instead**, and the
+        gap this docstring described is a number there: `ms` of 2, 0 and 0 against
+        `latency_ms` of 217, 179 and 190, with `dlg=NonBlockingGenericDialog[Fonts]` on 3
+        of 3 drives and `wins_after=Fonts`. So the sentence above was right and the
+        measurement that proves it was taken two years later, by the sweep
+        [#187](https://github.com/aseeber/PyFiji/issues/187) built for a different reason.
+        `ij1/text.py`'s module docstring reads the four columns out.
+
         `synchronized` on `:64` is on the method, not the thread body, and guards nothing
         this arm touches — recorded because a reader looking for what it protects will not
-        find it either.
+        find it either. **And neither does the one on `Text.run`**, which is the sharper
+        version of the same observation and is the thing this arm makes true: the threads
+        started here each construct their own `ij.plugin.Text`, so `synchronized` there locks
+        a different object per click and the `gd` static it appears to protect is racy in
+        ij1. `text.Text.__init__`'s `_lock` is that monitor transcribed at its real scope;
+        `text.Text.run`'s docstring is where the race is written down.
+
+        **The `Thread` is transcribed rather than collapsed**, which is
+        `drag_and_drop.start`'s precedent for a `threading.Thread` made inside `ij1/` under
+        ADR 0009's decision 2 — and here it is load-bearing twice: the empty cell *is* the
+        thread, and a synchronous call would block the click on
+        `NonBlockingGenericDialog.show_dialog`'s monitor, which does not return until the
+        dialog is dismissed.
+
+        Three things about it, all of them divergences or their absence:
+
+        * **daemon where ij1's is not**, which is `drag_and_drop.start`'s divergence and
+          its reason: a Java non-daemon thread keeps the JVM alive and ij1 relies on it; a
+          Qt loop exiting should not wait on a dialog nobody can dismiss any more.
+        * **unnamed**, because ij1's is. `drag_and_drop` names its thread only because
+          `DragAndDrop.java:80` passes a literal; `:64-68` passes none, so Java calls it
+          `Thread-N` and anything here that reads a thread name sees a name ij1 did not
+          choose either.
+        * **returned rather than dropped.** ij1's `t` is a local nothing reads; returning
+          it is what lets a test join the thread instead of sleeping, and `show_fonts` has
+          no other caller — `run`'s `elif` at `:47-48` discards it exactly as ij1 does.
+
+        `IJ.runPlugIn("ij.plugin.Text", "")` is resolved **by import** rather than by
+        reflection, which is `lut_applier.py:157-162`'s precedent and `installation`'s two
+        hundred lines below: *"ij1 resolves the class by name through the command table's
+        reflection; PyFiji resolves it by import."*
         """
-        self.refuse("fonts")                                        # :66
+        from pyfiji.ij1 import text
+
+        t = threading.Thread(                                       # :64-68
+            target=lambda: text.Text().run(""),                     # :66
+            daemon=True)
+        t.start()                                                   # :69
+        return t
 
     def installation(self):
         """installation, SimpleCommands.java:119-128 — three platform arms, no menu row, and
@@ -1425,18 +1493,33 @@ MENU_ROWS = {
     # -- a registered window answering to a title -- and the row's whole behaviour afterwards
     # is `ui/editor.Editor.key_released`, which no cell of this reference can see.
     "Interactive Interpreter...": "interactive",   # IJ_Props.txt macros05
+    # [#623](https://github.com/aseeber/PyFiji/issues/623) -- `ij.plugin.Text`, and the only
+    # row of this class whose committed cell is `-` on both specimens **and** has a second
+    # reference that grades it. `command-effects.tsv:133` is empty because `show_fonts`
+    # returns before the dialog exists; `docs/wayfinder/settle-and-sweep.tsv:17-19` drove the
+    # same label three times behind a settle loop and recorded
+    # `dlg=NonBlockingGenericDialog[Fonts]` on all three, `wins_after=Fonts`, and a third
+    # drive that opened no second window. `Search...` two entries up is the other `-` row and
+    # has no such re-take, which is why that one is graded by the dialog it lays out alone.
+    "Fonts...": "fonts",                      # IJ_Props.txt options07
 }
 
 MENU_COMMAND = SimpleCommands
 
-#: All twenty of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: Every key of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
-#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The four labels
-#: this class does not run are not in `MENU_ROWS` at all — they are `MENU_GAPS`, registered
+#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The labels this
+#: class does not run are not in `MENU_ROWS` at all — they are `MENU_GAPS`, registered
 #: as `NeedsMechanism` by `executer.register_menu_rows` — so this tuple has nothing to
-#: exclude. Which is the shape #141 wanted: the split between running and refusing is drawn
+#: exclude. (*"The four labels"*, until
+#: [#623](https://github.com/aseeber/PyFiji/issues/623) read it beside a `MENU_GAPS` of
+#: three and a heading above it saying *"All twenty"* over twenty-one entries. Both were
+#: running totals in prose and both had gone stale on a landing that moved the table and
+#: not the sentence, which is this file's own `MENU_GAPS` lesson applied to the paragraph
+#: next to it: `tests/test_simple_commands.py` derives all three counts and nothing here
+#: should restate one.) Which is the shape #141 wanted: the split between running and refusing is drawn
 #: at the *registration*, and `BUILT_LABELS` is the second opinion that says so.
 #:
 #: **Most of the `Show Folder` rows run and answer with an error, and that is running.** On
@@ -1452,7 +1535,7 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "About This Submenu...",
                 "Results... ", "Table... ", "Image to Results", "Results to Image",
                 "Invert LUTs", "Measure Stack...", "Search...",
-                "Interactive Interpreter...", "Magic Montage Tools")
+                "Interactive Interpreter...", "Magic Montage Tools", "Fonts...")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
@@ -1524,14 +1607,17 @@ MENU_GAPS = {
     # it was never one mechanism. It was four statics of two classes under one English
     # phrase, which is what a group keyed by *what a user is waiting for* looks like when
     # the wait turns out to have four causes.
-    # One non-image top-level window each — **two now, and they were three.**
+    # One non-image top-level window each — **one now, and it was three.**
     # `Interactive Interpreter...` left for `MENU_ROWS` at
     # [#607](https://github.com/aseeber/PyFiji/issues/607), and it is the first label of this
     # group to leave by its *window being built* rather than by its sentence turning out to
-    # name the wrong thing. The two that remain want two different windows — `ij.plugin.Text`'s
-    # and `ControlPanel`'s `TreePanel` — which is why one English phrase covered three rows
-    # and covers two, and why emptying it needs two more tickets rather than one.
-    "Fonts...": NOT_TRANSCRIBED["fonts"],
+    # name the wrong thing. `Fonts...` left at
+    # [#623](https://github.com/aseeber/PyFiji/issues/623) and is the **second** of the three
+    # ways: its sentence named a window and the thing it needed was a dialog, so the phrase
+    # that covered three rows was never true of it at all. ~~*"The two that remain want two
+    # different windows — `ij.plugin.Text`'s and `ControlPanel`'s `TreePanel` — which is why
+    # one English phrase covered three rows and covers two, and why emptying it needs two
+    # more tickets rather than one."*~~ One ticket, and the group is one row from empty.
     # One each. `About This Submenu...` was the third entry of this group until
     # [#509](https://github.com/aseeber/PyFiji/issues/509) moved it to `MENU_ROWS`; it is the
     # second line of this table to empty rather than shrink, after `File ▸ Show Folder` above.

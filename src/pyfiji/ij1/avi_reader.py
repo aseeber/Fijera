@@ -192,6 +192,53 @@ DEMUXER_SENTENCE = (
     "repository's evidence, so ADR 0012's rule applies before a transcriber does: the "
     "1,634 lines need a purpose-built reference first")
 
+#: **THE COMMITTED CELL FOR THIS ROW NEVER ENTERS THE DEMUXER, AND NO PORT CAN EVER
+#: REPRODUCE IT.** Read for [#623](https://github.com/aseeber/PyFiji/issues/623), which was
+#: raised to account for this label and leaves it refusing on the sentence above — the
+#: sentence is right about the row and this is what it does not say about the *cell*.
+#:
+#: `command-effects.tsv:58` is two keys, identical on both specimens:
+#: `wins=Results|Log` and a `log=` beginning *"AVI Reader: An error occurred reading the AVI
+#: file."*. That is the error arm. `run:307` calls `openAndReadHeader`, whose fourth statement
+#: — and first that can throw — is `new RandomAccessFile(file, "r")` (`:633`, three lines in);
+#: the dismisser supplied a path that does not exist, the constructor threw
+#: `FileNotFoundException`, and `:308-311` caught it, called `exceptionMessage` and returned —
+#: so `outcome` is `OK` and **not one line of the RIFF walk ran**. The 1,634 lines this entry
+#: is priced at would change nothing about either key.
+#:
+#: What stands between this port and that cell is three things, and the demuxer is none of
+#: them:
+#:
+#: 1. **`exceptionMessage:1479-1486` is `e + "\\n" + e.getStackTrace()[0] + "\\n" +
+#:    e.getStackTrace()[1]`** — `Throwable.toString()` and two `StackTraceElement`s. The cell
+#:    therefore contains `java.io.FileNotFoundException`, `java.io.RandomAccessFile.open0(
+#:    Native Method)` and `java.io.RandomAccessFile.open(RandomAccessFile.java:316)`: a class
+#:    name Python has no equivalent of and a **line number inside a JDK build**. The one
+#:    precedent for this territory (`tests/test_cache_samples.py:525-546`, over
+#:    `CacheSamples.java:183`'s `""+e`) reproduces the *shape* — class name, colon, message —
+#:    and declares the divergence. Two frames of someone else's stack have no shape to
+#:    reproduce.
+#: 2. **`log` is outside `command_survey.PRODUCED`** (`:4914`) and so is `wins` (`:4908-4913`),
+#:    the second by a standing ruling rather than a gap. So even an exact message could not be
+#:    compared by the instrument that owns the cell.
+#: 3. The click arm stops **nine statements earlier**, in `GenericDialog`'s column-growth
+#:    pass, which `NOT_TRANSCRIBED_SENTENCE` above already names and which `classify_row`
+#:    asks about rather than the macro arm.
+#:
+#: So the honest filing is: the entry's name is right for what a *successful* `File ▸ Import
+#: ▸ AVI...` needs and the committed cell is not evidence for it. Not re-filed, because the
+#: queue ranks what a row needs and this row does need the demuxer; recorded here, because
+#: the one artefact anybody would check the entry against cannot grade it either way.
+CELL_IS_THE_ERROR_ARM = (
+    "command-effects.tsv:58 records AVI_Reader.run's catch at :308-311, not its demuxer: "
+    "openAndReadHeader's first throwing statement is new RandomAccessFile(file, \"r\") "
+    "(:633) and it threw FileNotFoundException on a path the dismisser supplied. "
+    "exceptionMessage:1484 "
+    "then spells Throwable.toString() and two StackTraceElements, so the cell names "
+    "java.io.RandomAccessFile.open(RandomAccessFile.java:316) -- a frame inside a JDK build. "
+    "No transcription produces that, and command_survey keeps both of the cell's keys "
+    "(log, wins) outside PRODUCED besides")
+
 
 def _refuse():
     """One raiser, so the class door and the row door say the same sentence.

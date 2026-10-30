@@ -260,3 +260,26 @@ Three consequences, and the third is the one that outlives this ticket — [#291
   `GridBagLayout` (`GenericDialog.java:1002-1016`), which is the pair `addTextAreas`' refusal
   already says `arrange_grid` has never been shown. Taking that measurement is a JVM probe,
   which is a ticket with a desktop on it.
+
+**All three consequences were graded by [#623](https://github.com/aseeber/PyFiji/issues/623),
+which built `ij.plugin.Text` and made the row run. Two held and one was already false when it
+was written.**
+
+* The first holds exactly. The mechanism really did free no label at #536, and the label it
+  did not free took 87 further tickets to leave.
+* The second is **false in its first clause and right in its bill**. *"That is still the right
+  name: the port has no line of `ij.plugin.Text`"* — the second half was true and the first did
+  not follow from it. `Text.showDialog:49` builds a `GUI.newNonBlockingDialog`, which is a
+  `GenericDialog` subclass and not a window, so `a non-image top-level window` was never the
+  right name for this row however much of `ij.plugin.Text` was missing. The bill underneath it
+  was right in three of four names — `Colors.colors2`, `Colors.getColors` and
+  `Colors.colorToString2` all had to be written, and the `TextRoi` statics came to **seven**
+  rather than eight (`defaultFont` has no reader on this path).
+* The third is **false and was false on the day it was written**: `addSlider` was built at
+  [#545](https://github.com/aseeber/PyFiji/issues/545), eight tickets before this document
+  said `Fonts...` was *"really behind"* it, and `docs/wayfinder/awt-peer-metrics.tsv` grew its
+  `SliderPanel` rows on the same landing. The JVM probe this bullet called for had already been
+  taken. So the row spent 78 tickets filed behind a mechanism of the wrong kind and described
+  as waiting on a second one that existed — which is the sharpest thing this page has to say
+  about queue entries: **a name and a bill both go stale silently, and only transcribing the
+  class reads them.**

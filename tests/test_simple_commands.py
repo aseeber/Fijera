@@ -214,7 +214,17 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # *look* checkable and change nothing. So the honest state of these two sentences is
     # that they are hand counts beside a pin, the pin is this line, and #615 moved them by
     # hand for the fourth consecutive time.
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (21, 3)
+    #
+    # **(21, 3) -> (22, 2) with [#623](https://github.com/aseeber/PyFiji/issues/623)**, which
+    # found the fifth consecutive lapse and a **second** sentence lapsing beside the first:
+    # the `BUILT_LABELS` heading read *All twenty of `MENU_ROWS`* over twenty-one entries and
+    # the paragraph under it read *The four labels this class does not run* over a `MENU_GAPS`
+    # of three. Both were running totals in words, both stale since #615, and both are now
+    # phrases with no number in them at all — *every key of `MENU_ROWS`*, *the labels this
+    # class does not run*. That is the repair the three tickets above could not find: not
+    # *cite the pin* and not *spell it in digits*, but **stop stating the quantity**, which is
+    # the only form `prose_pins` cannot be wrong about because there is nothing left to read.
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (22, 2)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -263,7 +273,17 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # expensive half. What the derived-bill ordering still could not say is *which of the
     # two conjuncts* the cost was in, and a sentence naming two mechanisms has no column
     # for that in any instrument here.
-    assert len(gaps) == 3
+    # **Three -> two with [#623](https://github.com/aseeber/PyFiji/issues/623)**, a **ninth**
+    # shape and the one that breaks the derived-bill ordering from the other end. The seventh
+    # shape was a bill *wrong about which method it was for*; this one is a bill whose lead
+    # names a mechanism of the wrong **kind** — *a non-image top-level window* for a row whose
+    # window is an `ij.gui.GenericDialog` subclass, built at #536. Its second conjunct, *started
+    # on its own thread*, was exact. So an ordering by cost ranked this row behind eight other
+    # labels waiting on a window class, when what it was actually short of was one module and
+    # seven `TextRoi` statics. Two of the nine shapes are now *the sentence was wrong about
+    # what it named*, and they are the two the ordering cannot be rescued from — the other
+    # seven are all about size or about who pays.
+    assert len(gaps) == 2
     assert not any("showMessage" in m for m in gaps.values())
     #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
     #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)

@@ -8,11 +8,21 @@ font. So for a text overlay the numbers in the TIFF are not the numbers Fiji sho
 in the file against `370,490,`**`271`**`,21` in the recorded cell — *same origin*,
 different size, and `updateBounds` is the only thing on the path between them.
 
-**Only `updateBounds` is here.** `TextRoi.java` is 743 lines and nearly all of them decide
-*appearance* — the drawing, the angle transform, the text tool's mouse handling, the macro
-recorder. What a reopened overlay needs is a box, so this transcribes the method that
-computes one and stops. `roi_decoder`'s docstring records the same discipline for the same
-reason: a field nothing reads and no test pins is a claim about ij1 that never gets checked.
+~~*"**Only `updateBounds` is here.**"*~~ — true from #22 until
+[#623](https://github.com/aseeber/PyFiji/issues/623), which added **the seven statics and
+their nine accessors** because `ij.plugin.Text` reads or writes every one of them. The
+sentence's reason has not changed and is worth keeping as the rule the addition obeys:
+`TextRoi.java` is 743 lines and nearly all of them decide *appearance* — the drawing, the
+angle transform, the text tool's mouse handling, the macro recorder. What a reopened
+overlay needs is a box, so this transcribed the method that computes one and stopped; what
+`Edit ▸ Options ▸ Fonts...` needs is the shared state the text tool and that widget read,
+so this now also holds `name`/`size`/`style`, `antialiasedText`, `globalJustification`,
+`defaultFillColor` and `defaultAngle`. Everything between those two — the instance half —
+is still absent, and `roi.py:1001-1003` is the ruling that keeps it absent: PyFiji's one
+`Roi` has no text subclass, so every `instanceof TextRoi` arm in this file's statics is
+dead and is named rather than written. `roi_decoder`'s docstring records the same
+discipline for the same reason: a field nothing reads and no test pins is a claim about
+ij1 that never gets checked.
 
 ## Everything vertical was already here, and that is worth saying
 
@@ -71,6 +81,200 @@ MAX_LINES = 50
 #: future caller that *has* no font would need it, and so it is not re-guessed:
 #: `SansSerif`, `PLAIN`, 18.
 DEFAULT_FAMILY, DEFAULT_STYLE, DEFAULT_SIZE = "SansSerif", "PLAIN", 18
+
+#: `java.awt.Font.PLAIN`, `BOLD` and `ITALIC` — `0`, `1` and `2`, and the fourth style is
+#: `BOLD|ITALIC == 3`. Needed here because `TextRoi`'s `style` static is an **int** where
+#: `DEFAULT_STYLE` above is the string `"PLAIN"`, and the two spellings are not a
+#: duplication: `fonts.advances` keys its measured table by a name, and `java.awt.Font`'s
+#: own member is a bit pair. `roi_decoder._FONT_STYLE` and `stack_labeler._STYLE_NAMES`
+#: are the map between them, declared twice already and not needed by this module —
+#: `ij.plugin.Text` indexes `styles[style]` and never measures a glyph.
+PLAIN, BOLD, ITALIC = 0, 1, 2
+
+#: `TextRoi.java:24-26`, `:28-30` and `:36` — **the seven statics the text tool and the
+#: `Fonts` widget share**, as module state rather than as class attributes, because this
+#: module is free functions by its own ruling at the top of the file and `roi.Roi` has no
+#: text subclass for them to hang off (`roi.py:1001-1003`).
+#:
+#: Here since [#623](https://github.com/aseeber/PyFiji/issues/623), which built
+#: `ij.plugin.Text` — every one of the seven is read by `Text.showDialog` or written by
+#: `Text.dialogItemChanged`, and before that ticket nothing in this port had a reader for
+#: any of them. `DEFAULT_FAMILY`/`DEFAULT_STYLE`/`DEFAULT_SIZE` above stay as the
+#: *initialisers*, spelled the way `update_bounds` wants them; these are the live values.
+#:
+#: `defaultFont` (`:40`, `IJ.font12`) is deliberately **not** among them: its only writers
+#: are `setDefaultFont`/`setDefaultFontSize`, whose only callers in ij1's tree are
+#: `ij.plugin.Options.lineWidth` and the macro function `setFont`, and its only reader is
+#: `setFontSize` on an instance. No row here reaches any of the three.
+_name = DEFAULT_FAMILY                                       # :24
+_size = DEFAULT_SIZE                                         # :26
+_style = PLAIN                                               # :25
+_antialiased_text = True                                     # :28
+_global_justification = LEFT                                 # :29
+_default_fill_color = None                                   # :30
+_default_angle = 0.0                                         # :36
+
+
+def get_default_font_name():
+    """`TextRoi.getDefaultFontName()`, TextRoi.java:332-334 — `return name`."""
+    return _name                                             # :333
+
+
+def get_default_font_size():
+    """`TextRoi.getDefaultFontSize()`, TextRoi.java:338-340 — `return size`."""
+    return _size                                             # :339
+
+
+def get_default_font_style():
+    """`TextRoi.getDefaultFontStyle()`, TextRoi.java:344-346 — `return style`.
+
+    An `int` in `java.awt.Font`'s encoding, which is what `Text.java:51`'s
+    `styles[style]` indexes with.
+    """
+    return _style                                            # :345
+
+
+def is_antialiased():
+    """`TextRoi.isAntialiased()`, TextRoi.java:367-369 — `return antialiasedText`.
+
+    ij1's own javadoc calls this *"the global 'antialiasedText' variable, which is used
+    by the 'Fonts' widget"*, and that widget is the one reader this port has.
+    """
+    return _antialiased_text                                 # :368
+
+
+def set_antialiased_text(antialiased):
+    """`TextRoi.setAntialiasedText(boolean)`, TextRoi.java:372-374.
+
+    **Not reached by `Fonts`**, which writes the same static through `set_font`'s fourth
+    argument (`Text.java:106`). Built because it is the only *named* writer and a reader
+    looking for one would otherwise find the assignment buried in `set_font`.
+    """
+    global _antialiased_text
+    _antialiased_text = antialiased                          # :373
+
+
+def get_global_justification():
+    """`TextRoi.getGlobalJustification()`, TextRoi.java:404-406."""
+    return _global_justification                             # :405
+
+
+def set_global_justification(justification):
+    """`TextRoi.setGlobalJustification(int)`, TextRoi.java:389-401 — clamp, then a redraw.
+
+        if (justification<0 || justification>RIGHT) justification = LEFT;
+        globalJustification = justification;
+        ImagePlus imp = WindowManager.getCurrentImage();
+        if (imp!=null) {
+            Roi roi = imp.getRoi();
+            if (roi instanceof TextRoi) {
+                ((TextRoi)roi).setJustification(justification);
+                imp.draw();
+            }
+        }
+
+    **The clamp is not dead and `Fonts` is why it is not.** `Text.dialogItemChanged:95`
+    passes `gd.getNextChoiceIndex()`, which is 0..2 by construction — but `:107` is not
+    the only caller: the macro function `setJustification` reaches the same static with
+    whatever a script wrote. Transcribed as ij1 has it rather than as the one live
+    caller needs it.
+
+    NOT TRANSCRIBED: `:393-400`'s tail, **by a ruling this port already took and states
+    in the same words one module over.** `roi.py:1001-1003` — *"PyFiji's one `Roi` has
+    no text subclass to be an instance of, and `roi_decoder` refuses the subtype on the
+    way in"* — so `roi instanceof TextRoi` can only answer false and the three statements
+    inside it (`setJustification`, `updateBounds` through it, `imp.draw()`) have no object
+    to run on. Writing the fetch and the dead test would be an `if` on a condition this
+    port decides rather than evaluates, which is `gui.new_non_blocking_dialog_without_image`'s
+    reason for leaving out ij1's headless arm.
+    """
+    global _global_justification
+
+    if justification < 0 or justification > RIGHT:           # :390-391
+        justification = LEFT                                 # :391
+    _global_justification = justification                    # :392
+
+
+def set_font(font_name, font_size, font_style, antialiased=True):
+    """`TextRoi.setFont(String,int,int,boolean)`, TextRoi.java:431-447 — **and `:425-427`.**
+
+        name = fontName; size = fontSize; style = fontStyle;
+        globalJustification = LEFT;
+        antialiasedText = antialiased;
+        ...
+        public static void setFont(String fontName, int fontSize, int fontStyle) {
+            setFont(fontName, fontSize, fontStyle, true);
+        }
+
+    The three-argument overload is the default argument, which is `calibration
+    .get_c_value_int`'s rule read the other way: two overloads that differ only in a
+    constant are one method with a default, where two that differ in their *guards* are
+    two methods.
+
+    **`globalJustification = LEFT` at `:435` is the statement worth noticing**, because
+    `Text.dialogItemChanged` calls this at `:106` and then `setGlobalJustification` at
+    `:107`. So choosing a font resets the justification and the next statement puts it
+    back — and a reader who transcribed only `:107` would have the same visible result
+    with the order reversed, which is wrong the moment anything else calls this.
+
+    NOT TRANSCRIBED: `:437-445`'s tail, which is `set_global_justification`'s and is left
+    out by the same ruling.
+    """
+    global _name, _size, _style, _global_justification, _antialiased_text
+
+    _name = font_name                                        # :432
+    _size = font_size                                        # :433
+    _style = font_style                                      # :434
+    _global_justification = LEFT                             # :435
+    _antialiased_text = antialiased                          # :436
+
+
+def get_default_fill_color():
+    """`defaultFillColor` (`TextRoi.java:30`) read back.
+
+    **ij1 has no getter for it** — the field is private and its readers are `init:147`
+    and `setDefaultFillColor` itself. This exists because `Text.showDialog:35` sets it to
+    `null` and a test has to be able to say that it did, and because the alternative is a
+    test reaching into a module-private name. Named as the addition it is rather than
+    cited as a line that is not there.
+    """
+    return _default_fill_color
+
+
+def set_default_fill_color(fill_color):
+    """`TextRoi.setDefaultFillColor(Color)`, TextRoi.java:460-462."""
+    global _default_fill_color
+    _default_fill_color = fill_color                         # :461
+
+
+def get_default_angle():
+    """`defaultAngle` (`TextRoi.java:36`) read back — `get_default_fill_color`'s twin, and
+    not a method ij1 has either."""
+    return _default_angle
+
+
+def set_default_angle(angle):
+    """`TextRoi.setDefaultAngle(double)`, TextRoi.java:465-467."""
+    global _default_angle
+    _default_angle = float(angle)                            # :466
+
+
+def reset_statics():
+    """Put the seven back where `TextRoi`'s own initialisers leave them.
+
+    Not ij1's — ij1 has no such method, because a JVM gets its initialisers by loading
+    the class once. PyFiji's tests share a process, and `Text.dialogItemChanged` writes
+    five of the seven, so a test that drives the `Fonts` dialog would otherwise leave the
+    next one reading its values. `tests/conftest.py`'s door-clearing fixtures are the
+    same problem one layer up, and this is the smallest thing that answers it.
+    """
+    global _name, _size, _style, _antialiased_text
+    global _global_justification, _default_fill_color, _default_angle
+    _name, _size, _style = DEFAULT_FAMILY, DEFAULT_SIZE, PLAIN
+    _antialiased_text = True
+    _global_justification = LEFT
+    _default_fill_color = None
+    _default_angle = 0.0
 
 
 class NotTranscribed(shortfall.NotTranscribed):
