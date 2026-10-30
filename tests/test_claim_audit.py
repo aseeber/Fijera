@@ -375,9 +375,21 @@ def test_the_index_maps_a_class_only_to_the_module_named_after_it():
     # The sentence above was wrong about which kind of thing `ij.io.SaveDialog` was: a
     # mechanism is a class somebody eventually transcribes, and the only question was who.
     # So the derived slot does the work now and one hard-coded name is left.
+    #
+    # **[#621](https://github.com/aseeber/PyFiji/issues/621) settled the last one and lost
+    # that bet too**, by transcribing `ij.plugin.Selection` for one of its twenty rows. So
+    # the practice of planting a hard-coded name here is **0 for 4** — `ChannelSplitter`
+    # (#335), `HyperStackReducer` (#317), `SaveDialog` (#482), `Selection` (#621) — and the
+    # paragraph above has twice explained *which kind* of name is safe to plant and been
+    # wrong both times. The honest conclusion is not a fifth guess: the plant is **retired**
+    # and the derived slot is the whole of it. `_an_absent_class()` reads the live tree, so
+    # it cannot go stale, and what it costs is that this assertion no longer pins a
+    # particular name — which is exactly the property the four settled bets show was never
+    # worth having. `index["SaveDialog"]` stays, because a name the index *does* carry is a
+    # positive control and nothing can settle it the wrong way.
     assert index["SaveDialog"] == "ij1/save_dialog.py"
-    for absent in ("Selection", _an_absent_class()):
-        assert absent not in index
+    assert index["Selection"] == "ij1/selection.py"
+    assert _an_absent_class() not in index
 
 
 def test_a_method_claim_needs_the_method_and_not_just_the_class():

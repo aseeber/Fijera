@@ -2035,7 +2035,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # side and a Qt widget on the other. The boundary the note above is about is the
     # toolkit, and a `java.awt.Dialog` is the one thing in ij1 that lands on both sides of
     # it at once.
-    assert port_barrier.MODULES == 306
+    #
+    # **306 -> 308 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, two at once
+    # and **both in `ij1/`** — `ij1/threshold_to_selection.py` and `ij1/selection.py` — which
+    # is #606's shape (one file calls the other) and the first pair since it to put nothing
+    # in `ui/` at all. The reason is worth the line because it is a property of the subject
+    # and not of the ticket: the landing's product is a **selection**, which has no widget,
+    # so there was nothing for a `ui/` half to be. Four pair-arrivals now, and the four
+    # causes are distinct: both-in-`ij1` because one calls the other (#606), straddling with
+    # no ij1 class either side (#614), straddling with a class on one side and a widget on
+    # the other (#620), and both-in-`ij1` because the thing built draws nothing (this).
+    assert port_barrier.MODULES == 308
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2337,7 +2347,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # sees, because a seam nobody installed is not a statement of ij1 nobody transcribed.
     # That is `generic_dialog.show_dialog`'s arrangement exactly and is the distinction
     # these two numbers exist to draw.
-    assert port_barrier.REFUSING_DEFS == 335
+    # **335 -> 342 with [#621](https://github.com/aseeber/PyFiji/issues/621)**: seven raisers
+    # arrived and none left, which is #620's one-way move in the other direction one landing
+    # later. The seven are `selection._refuse` (the one door), `Selection.run`'s nineteen-of-
+    # twenty-one branch, `threshold_to_selection._values`' packed-processor branch, and four
+    # branches of `ij1/shape_roi.py`'s parser (`parse_path`, `create_roi`,
+    # `get_float_polygon`, `get_mask`). **Four of the seven are in a module the census cannot
+    # see** -- `shape_roi` is free functions over `roi.Roi` by ADR 0007 section 6's ruling,
+    # not a class named after `ij.gui.ShapeRoi` -- which is the #615 entry above repeated
+    # with a different cause, and the third distinct cause for the same blind spot.
+    # So this count moves by seven where the barrier census moves by four over the same
+    # code, and their intersection is one def.
+    assert port_barrier.REFUSING_DEFS == 342
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2556,7 +2577,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # mechanism **underneath** several arms takes less off this count than off the other,
     # which is #615's split with its sign reversed and the first time both directions of it
     # have been measured on the same pair of numbers.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 82
+    # **82 -> 83 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, +1 against
+    # `REFUSING_DEFS`' +7, and it is the **widest** this split has ever been: seven raisers
+    # arrive and exactly one of them, `selection._refuse`, is a door. The other six each sit
+    # under ij1's own statements -- one in `Selection.run`'s argument chain, one in
+    # `threshold_to_selection._values`, four in `ij1/shape_roi.py`'s parser -- which is the
+    # #615 entry's shape (a mechanism paid, with guarded arms left inside it) at twice the
+    # ratio, because a 427-line tracer and a path parser are mostly arms. Read with the two
+    # entries above, the pair now has the same reading at +2/+5, -1/-4 and +1/+7: the gap
+    # between these numbers measures how much of a landing is **inside** methods it built,
+    # and nothing else does.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 83
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -2910,7 +2941,18 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # entry above exactly inverted -- there it moved only where the landing did not. And
     # the new module is in `--rows`' *backing no row* list, so a mechanism paid as a class
     # raises the corpus and cannot raise this number, whatever it unblocks.
-    assert silent_arms.ROW_EXPOSURE == 214
+    # **214 -> 215 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, one row --
+    # `Edit > Selection > Create Selection`, `--rows` prints `selection 1 Create Selection`
+    # -- a sixteenth consecutive landing whose arriving row is the row it made run. The
+    # entry above states a rule off one new module; this landing has **two**, built on the
+    # same commit for the same row, and they fall on opposite sides of it:
+    # `ij1/selection.py` is the row's backing class and raises this number, while
+    # `ij1/threshold_to_selection.py` is the mechanism and prints under *backing no row*.
+    # So the rule is separated within one landing rather than across two. The corpus rose
+    # 573 -> 579 over 179 -> 181 files and all six sites are in the three files the landing
+    # wrote code in -- including `ij1/shape_roi.py` (1 -> 3), which is **not** a new module,
+    # so the corpus follows the lines written rather than the files created.
+    assert silent_arms.ROW_EXPOSURE == 215
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -2342,7 +2342,39 @@ POPULATION_FLOOR = 482
 #: the absences — and this is the sharper form of the same fact: the module naming them
 #: backs **no** row at all, because a dialog is not a menu item. A mechanism paid as a class
 #: raises the corpus and cannot raise this number, whatever it unblocks.
-ROW_EXPOSURE = 214
+#:
+#: **214 -> 215 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, a **sixteenth**
+#: consecutive landing whose arriving row is the row the landing made run: `Edit ▸ Selection
+#: ▸ Create Selection` left `selection.MENU_GAPS`, and `--rows` prints
+#: `selection 1 Create Selection`.
+#:
+#: **AND IT IS THE FIRST LANDING TO ADD TWO MODULES WHERE ONE RAISES BOTH COUNTS AND THE
+#: OTHER RAISES ONLY THE CORPUS.** The entry above states the discriminator as a rule — a
+#: mechanism paid as a class raises the corpus and cannot raise this number — on a landing
+#: that had one new module to test it against. This one has two, built on the same commit for
+#: the same row: `ij1/selection.py` is the row's own backing class and takes this number to
+#: 215, while `ij1/threshold_to_selection.py` is the mechanism and prints in `--rows`'
+#: *backing no row* list beside `ij1/shape_roi.py`. So the rule's two halves are now
+#: separated **within** one landing rather than across two, which is the only arrangement in
+#: which neither half can be a property of the ticket.
+#:
+#: What this number cannot see, and the reason it reads 1 rather than 20: `ij.plugin.Selection`
+#: backs twenty rows and nineteen of them are still `NotBuilt` with no sentence, under ADR
+#: 0018 §3. A module is exposed per **registered** row, so a class transcribed for one of its
+#: arguments arrives here at one-twentieth of its eventual weight. Every hub class in this
+#: ledger so far (`commands 10`, `simple_commands 24`) arrived whole and could only stop
+#: growing; this is the first that will keep growing for nineteen more landings without a
+#: single new absence being named.
+#:
+#: **The corpus rose 573 -> 579 over 179 -> 181 files, and all six sites are in the three
+#: files the landing wrote code in** — measured per file against the previous commit, every
+#: other file byte-flat: `selection.py` 0 -> 1, `threshold_to_selection.py` 0 -> 3, and
+#: `shape_roi.py` 1 -> 3. That is #620's shape again and not quite its repeat: there all six
+#: were in the one new module, and here two are in a file that has existed since #548 and
+#: that this landing extended by 582 lines. Between them they say the corpus follows the
+#: **lines written**, not the files created — which is what separates both from #615, where
+#: it followed neither and moved only in a module the landing built nothing in.
+ROW_EXPOSURE = 215
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2489,9 +2521,18 @@ ROW_EXPOSURE = 214
 #: only to say the absence is **conditional on it**. The lead has the subject; the live call
 #: is the condition. That is the whole distinction this gate encodes, arriving for once with
 #: no ambiguity about which of the two it is.
+#:
+#: **`subject` went 11 -> 12 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, on
+#: `ij1/shape_roi.py:70` — the struck half of a correction whose lead lists seven parser
+#: methods and whose successor says four of them landed. `shape_to_roi` is now a live
+#: function of that module, so the raw candidate fires on a method the sentence names in
+#: order to say it is **no longer** absent. The gate reads the lead and the lead is the
+#: subject, which is right; what the specimen adds to the eleven before it is the first case
+#: where the sentence is a *historical* one rather than a conditional one, so the gate is
+#: now doing two jobs under one name and that is worth a reader's suspicion.
 GATED = {
     "bounded": 5,
-    "subject": 11,
+    "subject": 12,
     "corrected": 6,
     "arity": 0,
 }
