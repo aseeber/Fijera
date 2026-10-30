@@ -22,7 +22,7 @@ the class is scattered and the submenu is the only coherent unit*.
 | `Stack to RGB` | `ij.plugin.RGBStackConverter` | none on the measured arm | **runs** | — |
 | `Channels Tool...` | `ij.plugin.frame.Channels` | `super("Channels")`, `:53` | refuses | a non-image top-level window |
 | `Color Picker...` | `ij.plugin.frame.ColorPicker` | `super("CP")`, `:25` | refuses | a non-image top-level window |
-| `Show LUT` | `ij.plugin.filter.LutViewer` | `IJ.getInstance().createImage`, `:48` | refuses | `java.awt.Graphics2D`'s own rasterisation |
+| `Show LUT` | `ij.plugin.filter.LutViewer` | `g.drawString("0", …)`, `:116` | refuses | Java2D's antialiased coverage |
 
 **Six rows, three built, three refusals, and one new mechanism name.** Read the figures off
 `.venv/Scripts/python.exe tools/command_survey.py --pane mechanism`; the table above is what
@@ -120,6 +120,28 @@ mechanism is named for the rasterisation and not for the interface, which is #29
 *a mechanism is named for what a row waits on* — applied to a case where naming the class
 would price a seam this project built.
 
+> **CORRECTION ([#622](https://github.com/aseeber/PyFiji/issues/622)): the paragraph above
+> prices a `Graphics2D` and the row needs a `drawString`.** It is right that Qt is the
+> wrong adapter and wrong that the whole picture is out of reach, because it never asked
+> which hints `LutViewer` sets. `:50` sets **one** — `KEY_TEXT_ANTIALIASING`, in the
+> greyscale `VALUE_TEXT_ANTIALIAS_ON` arm — so `KEY_ANTIALIASING` keeps Java2D's own
+> `VALUE_ANTIALIAS_OFF`, and `docs/wayfinder/flatten-reference.tsv`'s `java2d` group
+> measures **all eleven** primitives at two colours in that arm, the slanted `drawLine`s
+> included. There is a third adapter, `pyfiji/raster_painter.py`, which writes pixels
+> rather than widgets and is graded against those rasters; `ij1/lut_viewer.py` now draws
+> the frame, the 255 polyline segments and `ij1/lut.draw_color_bar` through it and stops at
+> `:116`.
+>
+> What is left is three glyphs — `0`, `255`, `255` in SansSerif PLAIN 12, black on white —
+> and `ij1/glyph_pixels.txt` is **not** their table: its antialiased arm is
+> `VALUE_TEXT_ANTIALIAS_LCD_HRGB` (`Java2.java:26`), a different rasteriser, which is why
+> that asset needs a per-pixel three-channel mode and why `flatten-reference.tsv`'s 32
+> `drawString` colours are every one of them a grey. The row therefore re-files onto
+> `Java2D's antialiased coverage` — `Calibration Bar...`'s name — and
+> `java.awt.Graphics2D's own rasterisation` leaves the vocabulary with **no label
+> running**, the first entry to do so. §6b is what is left and what a future headful round
+> has to add.
+
 `mechanism_reach.SITES` points at `ij.LookUpTable.drawColorBar`, and that site is
 **deliberately narrower than its mechanism**: it is the one method on the path that ij1
 itself writes and that takes a `Graphics`, and `grep -rn drawColorBar ij/` finds exactly two
@@ -133,6 +155,16 @@ therefore nodes the walk can point at where the paragraph above says `Show LUT`'
 so the site set went from one member to three and the mechanism stopped being narrow. The
 under-reporting this section records was real and was about the *site*; the membership it
 justified was about the *name*, and the two came apart the first time a second row arrived.
+
+**And the whole set went with the name at #622, three nodes for three reasons.**
+`drawColorBar` is **built** — `ij1/lut.draw_color_bar`, `LookUpTable.java:82-94` drawn
+through the raster painter. `getStringWidth` and `drawString` had been built since
+[#563](https://github.com/aseeber/PyFiji/issues/563) landed the glyph atlas and were still
+seeded here for the 59 tickets between: `mechanism_reach --check` asks whether a site is
+*reachable* and never whether it is still *missing*, so an authored site set can keep
+naming a method that stopped being an absence. The row's new entry seeds on
+`LutViewer.scaledX`, which is the degenerate case — the statement it really stops at is
+`java.awt.Graphics2D.drawString`, and that has no ij1 node at all.
 
 **One half of the row is derivable without the pixels and it checks.** `imageWidth = width +
 2*xMargin` and `imageHeight = height + 3*yMargin` over `256`, `35`, `128` and `20` give
@@ -175,6 +207,37 @@ seven and moved four — and nowhere near #321's seven, where all but one of eig
 refused. The reason is not the classes: it is that `Image > Color` is half windows and
 pictures and half arithmetic, and only the arithmetic half was ever this ticket's to
 build.
+
+## 6b. What `Show LUT` still owes, measured ([#622](https://github.com/aseeber/PyFiji/issues/622))
+
+Of the 61,288 pixels `command-effects.tsv:173` digests, two sets are not derived and the
+rest are. The point of writing them down as *two* is that only one of them is the mechanism.
+
+**The glyphs.** Three strings, at pen positions the arithmetic gives exactly: `"0"` at
+`(31, 177)`, `"255"` at `(281, 177)` and `"255"` at `(7, 24)` — `:116-118` with `guiScale`
+1 — all black on the white `:53` laid down, in SansSerif PLAIN 12. Their coverage needs a
+greyscale `VALUE_TEXT_ANTIALIAS_ON` measurement, and this tree has exactly one:
+`docs/wayfinder/text-java2d-grey-12.png`, written by `tools/java_text_ref.js`. It draws
+`512x512 pixels; 8-bit; 256K` over a `(237,237,237)` background. Two of the three
+characters this row needs are in that sample — `2` and `5` — and **`0` is not**, which is
+the single fact that makes the reference unusable here rather than merely inconvenient. A
+headful round that adds a `0` to that sample at a white background, or a greyscale arm to
+`tools/glyph_pixels_reference.js`'s grid, is the whole remaining bill.
+
+**Column 325.** `:53` is `fillRect(-1, 0, imageWidth, imageHeight)` — 326 columns of white
+starting one pixel left of the origin — so the last column is never painted and keeps
+whatever `IJ.getInstance().createImage` handed over. `lut_viewer.CREATED_IMAGE_PIXEL` reads
+that as opaque black off the JDK (`WComponentPeer.createImage` →
+`Win32GraphicsConfig.createAcceleratedImage` → a zero-filled `OffScreenImage`) and says so;
+it is 188 pixels nobody here has driven, and it is a *reading* beside a *measurement*. Any
+round that re-takes the glyphs can settle it in the same launch by dumping the raster
+before the fill.
+
+Everything else checks against the arithmetic and is asserted pixel by pixel in
+`tests/test_image_color_rows.py` §5b: the frame's `x=35..292` at `y=19`, the colour bar's
+entry *i* at `x=36+i` with the box's own edges at 35 and 292 and its top edge overwriting
+the bar's first row, and the polyline's 256 points at `(36+i, 147 - round((i-0.5)/2))` —
+one pixel per LUT entry, two entries to a row, 128 rows for 256 entries.
 
 ## 7. Two things this ticket moved that were not its rows
 

@@ -1114,7 +1114,13 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # departing name was the nearest thing to this file's own entry the vocabulary has
     # held: a class in a toolkit package that a port must either host or decline whole,
     # which is exactly `Robot`'s shape. It left by being hosted; `Robot` cannot be.
-    assert len(cs.MECHANISM_NAMES) == 14
+    # **14 -> 13 with [#622](https://github.com/aseeber/PyFiji/issues/622)**, an eighth
+    # consecutive bystander move and a sixth that moves the vocabulary — and the first on
+    # which the *queue* does not move with it, because no label was freed: `Show LUT`
+    # re-filed from `java.awt.Graphics2D's own rasterisation` onto a name already here. For
+    # the pair below that is the one case it had never seen, the vocabulary moving alone,
+    # and it is now the third shape rather than the third instance of two.
+    assert len(cs.MECHANISM_NAMES) == 13
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.

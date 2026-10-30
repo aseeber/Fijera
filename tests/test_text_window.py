@@ -2547,7 +2547,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # beside it: all three `mechanism_reach.DERIVES` citations for this entry derived
     # through that one node, green on every run, because a witness only has to find *a*
     # path to *a* declared site.
-    assert len(by) == 14, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **13 at [#622](https://github.com/aseeber/PyFiji/issues/622)**, and it is the entry
+    # above's successor rather than its repetition: `java.awt.Graphics2D's own rasterisation`
+    # retired holding three sites of which **two had stopped being absences** at #563, when
+    # the glyph atlas built `ImageProcessor.drawString` and `getStringWidth`. #620's site was
+    # never the mechanism; these two *were* the mechanism and then were paid, and the entry
+    # kept naming them for 59 tickets. Same blindness, two causes — and it is also the first
+    # departure here that freed **no label**, because the one it held re-filed onto
+    # `Java2D's antialiased coverage`.
+    assert len(by) == 13, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2603,7 +2611,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "build/ij1src and the payment was a reading, "
                            "and 14 at #620 (one retired by landing, its ONE label "
                            "running), the first whose declared SITE SET held a node "
-                           "that was never the mechanism at all")
+                           "that was never the mechanism at all, "
+                           "and 13 at #622 (one retired by RE-READING, its ONE label "
+                           "re-filed and NOT running), the first departure here that "
+                           "frees no label and the first whose site set held two nodes "
+                           "the port had already BUILT")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

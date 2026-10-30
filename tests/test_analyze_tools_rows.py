@@ -783,7 +783,13 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # registration and a location preference, and a modal dialog has none of the three.
     # The entry's point survives being tested against its own description: *a form on the
     # screen* was never the specification, it was the shorthand.
-    assert len(cs.MECHANISM_NAMES) == 14
+    #
+    # **13 after [#622](https://github.com/aseeber/PyFiji/issues/622)**, a twentieth landing
+    # and the first that moved this number without freeing a label. These three are
+    # untouched by it in a way the run above cannot be: the retirement happened in
+    # `Analyze ▸ Tools`' own submenu — `Calibration Bar...` gained a second label on its
+    # mechanism — and `a non-image top-level window` neither gained nor lost one.
+    assert len(cs.MECHANISM_NAMES) == 13
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -22,7 +22,7 @@ Java2D's antialiased coverage	class	422	0	422
 Java2D's antialiased coverage	method	422	0	422
 Java2D's antialiased coverage	guarded	421	1	422
 Java2D's antialiased coverage	partial	397	25	422
-Java2D's antialiased coverage	sealed	374	48	422
+Java2D's antialiased coverage	sealed	375	47	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422
@@ -65,12 +65,6 @@ ij.macro.Interpreter	method	422	0	422
 ij.macro.Interpreter	guarded	421	1	422
 ij.macro.Interpreter	partial	397	25	422
 ij.macro.Interpreter	sealed	374	48	422
-java.awt.Graphics2D's own rasterisation	name	280	142	422
-java.awt.Graphics2D's own rasterisation	class	422	0	422
-java.awt.Graphics2D's own rasterisation	method	422	0	422
-java.awt.Graphics2D's own rasterisation	guarded	421	1	422
-java.awt.Graphics2D's own rasterisation	partial	397	25	422
-java.awt.Graphics2D's own rasterisation	sealed	376	46	422
 java.awt.print.PrinterJob	name	7	415	422
 java.awt.print.PrinterJob	class	422	0	422
 java.awt.print.PrinterJob	method	2	420	422

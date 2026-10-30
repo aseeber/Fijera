@@ -1237,7 +1237,25 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: writing, in this tree**. So the seed to add is not *look harder at the call graph* but
 #: *re-read a site set when the thing it names is corrected anywhere*, and there is no
 #: instrument here that would have asked.
-DIGEST = "efe1046d8dd10f6f376d552c9a3a882ce800114df403f88552b0b5a330ccfd8f"
+#:
+#: **[#622](https://github.com/aseeber/PyFiji/issues/622) moved it again, and this is the
+#: first landing on which a *name* left this table with no label running.**
+#: `java.awt.Graphics2D's own rasterisation`'s six lines go, `Java2D's antialiased
+#: coverage` gains the label and moves by **one** reading — `sealed` 374 -> 375 — and every
+#: other line in the file is byte-identical, `name` at 84 included. That last figure is a
+#: choice and is argued at the site set: seeding the arriving row on `LutViewer.run`, the
+#: method that literally contains the statement, takes `name` to **417 of 422**, because
+#: the name scan cannot tell this mechanism's `run` from every other `PlugIn`'s.
+#:
+#: And the three nodes that left are the mis-seeding tally's **fifth** entry and its fifth
+#: distinct cause: not a wrong site, not a wrong edge and not a contradiction in writing,
+#: but *sites that had stopped being absences*. `ImageProcessor.getStringWidth` and
+#: `ImageProcessor.drawString` were seeded at #445 and built at #563, and they sat here for
+#: the 59 tickets between that landing and this one. `--check` asks whether a site is
+#: reachable and never whether it is still missing, so this is a blindness the ratchet has
+#: by construction rather than a lapse in it — the pairing worth adding is
+#: `claim_audit.transcribes` read over `SITES`, which no clause does today.
+DIGEST = "d86e77f26fce292b61cc29d53aa5ac535d8d38c4c14725c0c53409716887dae6"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1525,11 +1543,25 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # and the second term wins 10 times, all of them at the default click's font and depth.
     # A site set that named only `drawString` would price that row at the statement it does
     # not reach.
-    "java.awt.Graphics2D's own rasterisation": frozenset({
-        ("ij.LookUpTable", "drawColorBar"),                   # LookUpTable.java:82
-        ("ij.process.ImageProcessor", "getStringWidth"),      # ImageProcessor.java:1602
-        ("ij.process.ImageProcessor", "drawString"),          # ImageProcessor.java:1425
-    }),
+    # ~~`"java.awt.Graphics2D's own rasterisation": {("ij.LookUpTable", "drawColorBar"),
+    # ("ij.process.ImageProcessor", "getStringWidth"), ("ij.process.ImageProcessor",
+    # "drawString")}`~~ **left this table with its `MECHANISM_NAMES` entry at
+    # [#622](https://github.com/aseeber/PyFiji/issues/622)**, and the three nodes went out
+    # for three different reasons, which is the thing worth keeping.
+    #
+    # `drawColorBar` is **built** — `ij1/lut.draw_color_bar`, drawn through
+    # `pyfiji/raster_painter.py` under the un-antialiased hint `LutViewer.java:49-51`
+    # actually sets. `getStringWidth` and `drawString` had been built since
+    # [#563](https://github.com/aseeber/PyFiji/issues/563) landed the glyph atlas, and were
+    # still seeded here: a site set that is authored rather than derived can name a method
+    # that stopped being an absence two hundred tickets ago, and `--check` cannot see it
+    # because its question is about reach and not about whether the node is still missing.
+    # Three nodes out, **none in**, and the one row that bought the name moved to
+    # `Java2D's antialiased coverage` below rather than running.
+    #
+    # The paragraphs above are left standing because #445's reading of them is still true
+    # of `Image ▸ Stacks ▸ Label...`; what changed is that the row they were written for
+    # does not reach any of the three.
     # `Process ▸ Batch`'s two new names, [#340](https://github.com/aseeber/PyFiji/issues/340).
     # Both are ij1 methods with a node in the graph, so neither has the growth pass's problem.
     #
@@ -1797,9 +1829,34 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # a claim about the fork rather than about the glyph. The `second-reading:` clause is
     # what found this, for the fourth time and in its usual shape: the port said the row was
     # waiting and the walk said it could not get there.
+    #
+    # **A third site arrived with `Show LUT` at
+    # [#622](https://github.com/aseeber/PyFiji/issues/622), and it is the degenerate one.**
+    # That row reaches the same missing table by the opposite pair of hints —
+    # `LutViewer.java:50` names the greyscale `VALUE_TEXT_ANTIALIAS_ON` and leaves
+    # `KEY_ANTIALIASING` at Java2D's OFF, where `flatten` does the reverse — and the
+    # statement it stops at is `java.awt.Graphics2D.drawString`, which has **no ij1 node at
+    # all** — not a missing edge this time but a missing node, which no extractor could
+    # recover because the method is not ij1's. It is seeded anyway rather than omitted,
+    # because `--check`'s `second-reading:` clause reads the port's own refusal ruling
+    # against this walk and a name whose row the walk cannot reach is a finding: that
+    # clause has now fired five times, after #321's bare `super(`, #331's
+    # package-qualified name, #315's second door and `drawText`'s cast receiver.
+    #
+    # **`scaledX` and not `run`, and the difference was measured rather than argued.**
+    # `run` is the method that contains the three `drawString`s and is the obvious seed;
+    # seeded on it, this mechanism's `name` reading goes **84 -> 417 of 422**, because that
+    # reading is a scan for the site's method name and every `PlugIn` in the population
+    # declares one called `run`. `scaledX` is private to `LutViewer`, is called only from
+    # the polyline loop inside `run` (`:64`, `:67`, `:80`, `:83`, `:95`, `:98`), and `:116`
+    # is unconditional below every one of those calls — so reaching it is reaching the
+    # glyph, and the name scan stays a measurement of this mechanism instead of a
+    # measurement of the word *run*. Both seeds answer one row under `sealed`; only one of
+    # them leaves the other five readings worth printing.
     "Java2D's antialiased coverage": frozenset({
         ("ij.gui.ImageCanvas", "drawRoi"),                    # ImageCanvas.java:410
         ("ij.gui.TextRoi", "drawText"),                       # TextRoi.java:274
+        ("ij.plugin.filter.LutViewer", "scaledX"),            # LutViewer.java:125
     }),
     # `File ▸ Save As ▸ PNG...` and `Jpeg...`,
     # [#526](https://github.com/aseeber/PyFiji/issues/526). **The two writer classes #517

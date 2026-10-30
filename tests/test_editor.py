@@ -1835,7 +1835,25 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # prose number does, and nothing re-reads it: `--check` grades the *keys* of `SITES`
     # against `MECHANISM_NAMES` and never asks whether a site still builds the class the
     # entry is named after.
-    assert len(declared) == 14
+    #
+    # **13 with [#622](https://github.com/aseeber/PyFiji/issues/622)**, and it is the
+    # **twelfth** reading taken off the seeds — this time the one the eleventh predicted.
+    # `java.awt.Graphics2D's own rasterisation` retired holding three sites, and **two of
+    # them had stopped being absences at #563**: `ImageProcessor.getStringWidth` and
+    # `ImageProcessor.drawString` were seeded at #445 and built when the glyph atlas landed,
+    # and sat here for the 59 tickets between. The eleventh reading says *a site set goes
+    # stale the way a prose number does*; this is that sentence with a measurement under it,
+    # and with the specific query named — `claim_audit.transcribes` over `SITES`, which no
+    # clause runs today and which would have fired on both nodes the morning after #563.
+    #
+    # The departure itself is a **seventh** shape and the one this ledger had no row for:
+    # paid by neither building nor refutation, but by the picture behind the name being
+    # **built except for three statements**, after which the one label left was waiting on
+    # an entry this table already had. The pair of pins reads `-1, 0` — the same numbers as
+    # #536's re-filing — and the two are not the same event: there the name was paid in
+    # full and its labels moved; here the name was *not* paid, and the label moved because
+    # the name stopped describing what it was waiting for.
+    assert len(declared) == 13
 
 
 # ===========================================================================
@@ -2624,7 +2642,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # entries above, the pair now has the same reading at +2/+5, -1/-4 and +1/+7: the gap
     # between these numbers measures how much of a landing is **inside** methods it built,
     # and nothing else does.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 83
+    # **83 -> 82 with [#622](https://github.com/aseeber/PyFiji/issues/622)**, -1 against
+    # `REFUSING_DEFS` **flat**, which is a ratio this pair has not shown before: one raiser
+    # leaves and one arrives, and only the one that leaves is a door. `lut_viewer._refuse`
+    # was a door and went because that row's refusal moved one frame down into
+    # `pyfiji/raster_painter.py`; `raster_painter._bresenham` arrives with ij1's own line
+    # arithmetic above its raise and so is not one. Every entry above measures how much of a
+    # landing is *inside* methods it built; this one measures something the pair could
+    # always have shown and never had to — a landing that moves a refusal **between files**
+    # without changing how many there are. Measured rather than counted:
+    # `Graph(<git archive HEAD>)` against the working tree, which is #623's recommendation
+    # taken and the only thing that explained the pin.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 82
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
