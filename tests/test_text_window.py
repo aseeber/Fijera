@@ -1711,7 +1711,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # being a class, and this is the first on a class that was **never** one here by
     # decision -- so the disagreement set is now `toolbar`, `colors`, `menus`, `prefs`,
     # `undo`, `macro_installer` and `shape_roi`, and three different causes put files in it.
-    assert census["refuses"] == 1234, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1234 -> 1237 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, three, and
+    # the whole landing is four methods: `Text.run`, `Text.show_dialog` and
+    # `Text.dialog_item_changed` refuse and `Text.<init>` is `built`. Measured against a
+    # worktree at `HEAD`: four arrived, **none left and none flipped**.
+    #
+    # **AND THE BLIND SPOT GAINS NOTHING, ON A LANDING THAT ADDED A MODULE OF FREE
+    # FUNCTIONS TO IT.** `ij1/text_roi.py` grew nine accessors over seven `TextRoi` statics
+    # and not one of them is in the four, for the same reason the three entries above give.
+    # What is new is *why* that module is free functions: `roi.py:1001-1003` rules that this
+    # port's one `Roi` has no text subclass, so `TextRoi` is not a class here by the same
+    # ADR 0007 section 6 decision `shape_roi` is in the set under. So `text_roi` joins
+    # `shape_roi` as the second member put there by that ADR rather than by a rename, and
+    # the set is now `toolbar`, `colors`, `menus`, `prefs`, `undo`, `macro_installer`,
+    # `shape_roi` and `text_roi`.
+    assert census["refuses"] == 1237, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1727,7 +1742,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1086 at #587, 1094 at #588, 1095 at #589, "
                                       "1111 at #596 and 1118 at #597, "
                                       "1172 at #605, 1179 at #606, 1187 at #614, "
-                                      "1220 at #613 and 1230 at #615")
+                                      "1220 at #613, 1230 at #615 and 1234 at #621")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2169,7 +2184,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # method that walks a plane reaches `ij1/shape_roi.py`'s parser, five of whose branches
     # raise. So a landing whose product is two byte-exact digests splits this census down
     # the middle, and the half that refuses is the half that does the work.
-    assert census["built"] == 893, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **893 -> 894 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, **one**,
+    # against three on the `refuses` side -- the most lopsided split a four-method class has
+    # produced here, and the discriminator is the entry above's read the other way. The one
+    # `built` is `Text.<init>`, whose six statements only read statics; `run` and
+    # `show_dialog` refuse because `GenericDialog`'s own tree has raises in it, and
+    # `dialog_item_changed` refuses on a raise of its own. So *arity of effect* holds and
+    # says something sharper on a dialog than on a filter: a class whose entire product is a
+    # window arrives here almost wholly on the refusing side even though the row it backs
+    # runs, because every statement after the constructor goes through a module 1,237 of
+    # these methods cannot clear.
+    assert census["built"] == 894, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2181,7 +2207,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "797 again at #572, 824 at #570, 849 at #578, 850 at #580, "
                                     "859 at #581, 857 at #586, 861 at #587 "
                                     "880 at #588, 881 at #596, 877 at #597, 859 at #605, 869 at #606, "
-                                    "876 at #614, 877 at #613 and 883 at #615")
+                                    "876 at #614, 877 at #613, 883 at #615 "
+                                    "and 893 at #621")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)

@@ -966,7 +966,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # is the widest that margin has ever been and the least informative it has ever been:
     # the runner-up has been drained to a single label by three other tickets, so *largest*
     # now says more about the queue's shape than about this entry.
-    assert ranked[MECHANISM] == 10
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, `Fonts...`, and
+    # it is a **fourth** way to lose a label from this entry: not the window being built, and
+    # not a re-file onto another name, but the label turning out never to have belonged here.
+    # `Text.showDialog:49` builds a `GUI.newNonBlockingDialog`, a `GenericDialog` subclass
+    # built at #536 — so the sentence that put this label on *a non-image top-level window*
+    # named the wrong kind of thing from the day it was written. The entry's own population
+    # has therefore been an over-count for 87 tickets by at least one, and nothing in the
+    # queue could have said so: a mechanism's size is the number of sentences that match its
+    # pattern, and a sentence matches whether or not it is true.
+    assert ranked[MECHANISM] == 9
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
@@ -974,9 +983,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # term list below keeps that entry and gains this one rather than cancelling it. The
     # arithmetic is one term longer for the tenth time and 31 is still the figure that
     # would move if somebody re-ran history.
-    assert 31 - ranked[MECHANISM] == 21, (
+    # 21 -> 22 with [#623](https://github.com/aseeber/PyFiji/issues/623), `Fonts...` — the
+    # eleventh term, and the only one of the twelve tickets in this list whose label left
+    # because the entry had **never** been the right name for it rather than because the
+    # window it named got built. The arithmetic does not distinguish those, which is the
+    # comment above `ranked[MECHANISM]`'s own point: 31 is a count of sentences that once
+    # matched the pattern, and one of the 31 matched it wrongly for its whole life here.
+    assert 31 - ranked[MECHANISM] == 22, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
-        "#554's three, #555's one, #586's returning one, #588's one and #607's one")
+        "#554's three, #555's one, #586's returning one, #588's one, #607's one "
+        "and #623's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1541,7 +1557,18 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # to confuse it with. Which is the honest reading of the whole axis: this count has no
     # column for size, and the one time it looks like it does is the one time the entry had
     # a single label.
-    assert len(live) == 23
+    #
+    # **22 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, one label:
+    # `Edit ▸ Options ▸ Fonts...`, and it is the **first point that is not on the axis
+    # because the sentence was not about the right thing**. The five above are each a
+    # correct sentence that sized its row badly or well; this one's lead named *a non-image
+    # top-level window* for a row whose window is an `ij.gui.GenericDialog` subclass, built
+    # at #536 and sitting in the tree while the entry went on counting the label. Its second
+    # conjunct — *started on its own thread* — was exact, and the bill it implied was never
+    # paid because it was never owed. So the axis this comment has been drawing needs a
+    # second question in front of it: not *how big is the bill* but *is the bill for the
+    # right thing*, and the queue can answer neither.
+    assert len(live) == 22
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2045,7 +2072,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # causes are distinct: both-in-`ij1` because one calls the other (#606), straddling with
     # no ij1 class either side (#614), straddling with a class on one side and a widget on
     # the other (#620), and both-in-`ij1` because the thing built draws nothing (this).
-    assert port_barrier.MODULES == 308
+    #
+    # **308 -> 309 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, one module
+    # and it is in `ij1/`: `ij1/text.py`, `ij.plugin.Text`'s 120 lines plus the two
+    # `ij.plugin.Colors` statics only that class reads. **No `ui/` half, and the absence is
+    # the ticket's whole finding**: the `Fonts` window is a `GUI.newNonBlockingDialog`, so
+    # `ui/generic_dialog.py` already renders it and there was nothing left for a second file
+    # to be. The entry above records a landing with no `ui/` half because its product draws
+    # nothing; this one has none because its product was already drawable — and the queue
+    # had the row filed under *a non-image top-level window* for 87 tickets on exactly that
+    # misreading.
+    assert port_barrier.MODULES == 309
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2952,7 +2989,15 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # 573 -> 579 over 179 -> 181 files and all six sites are in the three files the landing
     # wrote code in -- including `ij1/shape_roi.py` (1 -> 3), which is **not** a new module,
     # so the corpus follows the lines written rather than the files created.
-    assert silent_arms.ROW_EXPOSURE == 215
+    # **215 -> 216 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, one row --
+    # `Edit > Options > Fonts...`, a seventeenth consecutive landing whose arriving row is
+    # the row it made run -- and the **first where `--rows`' own total does not move at
+    # all**: 233 before and 233 after, every module's count identical, measured against a
+    # worktree at `HEAD`. The row was already one of the 233 and all that changed is that it
+    # stopped having a `MECHANISM_GAPS` entry to be subtracted by, so what moved is the gap
+    # between this pin and its upper bound. The sixteen entries above each read a rise as
+    # *a row joined the blind spot*, which is right sixteen times out of seventeen.
+    assert silent_arms.ROW_EXPOSURE == 216
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

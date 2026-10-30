@@ -500,7 +500,7 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # **32 -> 31 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, which builds
     # `ij.text.TextWindow` and is the **first landing since #406 to make this number fall**:
     # every arrival in between grew it. It falls by **one** where the group it pays is five,
-    # and `test_the_twenty_four_that_stay_name_seven_different_window_classes` below is where
+    # and `test_the_labels_that_stay_name_several_different_window_classes` below is where
     # that is read against #406's own prediction.
     # **31 -> 24 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, which builds
     # `ij.plugin.frame.Editor` -- the entry's **largest** group and the second fall it has ever
@@ -611,7 +611,12 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # `Record...` stops at `Recorder.java:50`'s `super("Recorder")`, so this is the ordinary
     # motion: the label leaves and `WINDOW_CLASSES` keeps all six entries.
     # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`.
-    assert per_name[MECHANISM] == 10
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)**:
+    # `Edit > Options > Fonts...`, and `WINDOW_CLASSES` keeps all its entries for the
+    # ordinary reason plus an extra one -- that label named **no** window class. Its sentence
+    # said *a non-image top-level window for ij.plugin.Text*, and `Text.showDialog:49` builds
+    # a `GUI.newNonBlockingDialog`, an `ij.gui.GenericDialog` subclass built at #536.
+    assert per_name[MECHANISM] == 9
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -884,7 +889,20 @@ WINDOW_CLASSES = (
     # it did not touch. The rule's useful half — *the fall is the number of sentences whose
     # extra you paid* — survives a landing that paid an extra rather than a class.
     ("ij.text." + "TextWindow", 2),
-    ("ij.plugin." + "Text,", 1),
+    # **`ij.plugin.Text,` IS GONE, AND IT IS THE FIRST ENTRY THIS TABLE HAS LOST BECAUSE THE
+    # CLASS IT NAMED IS NOT A WINDOW CLASS** ([#623](https://github.com/aseeber/PyFiji/issues/623)).
+    # Its one label was `Fonts...`, whose sentence read *a non-image top-level window for
+    # ij.plugin.Text* — and `Text.showDialog:49` is `GUI.newNonBlockingDialog("Fonts")`, an
+    # `ij.gui.GenericDialog` subclass built at #536. So this table, whose whole subject is
+    # *which window classes the entry's labels are waiting on*, had a key for 476 issue
+    # numbers that was never a window at all.
+    #
+    # The rule the two entries above spent four landings refining — *a group's size is an
+    # upper bound on the fall, and the fall is the number of sentences whose extra you paid*
+    # — is untouched by it and cannot see it: that rule is about what a sentence names
+    # **past** the class, and this is a sentence wrong about the class. The entry is removed
+    # rather than written as `0`, for the reason given above `ij.text.TextWindow`: the
+    # assertion derives this dict from the live sentences.
 )
 
 #: ~~The one label whose sentence names two of the seven, and the two it names.~~ **`None`
@@ -903,9 +921,17 @@ WINDOW_CLASSES = (
 TWO_WINDOWS = None
 
 
-def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
+def test_the_labels_that_stay_name_several_different_window_classes(app):
     """**The honest half of the landing, and the half this ticket had wrong when it was
     raised.**
+
+    **Renamed at [#623](https://github.com/aseeber/PyFiji/issues/623)**, which is #147's
+    precedent in `tests/test_menus.py` applied to a name that had been stale for longer: it
+    said *twenty-four* over ten labels and *seven* over five classes, and both numbers had
+    been wrong for several landings. A count in a name cannot be read off anything, so it
+    goes stale silently and a grep for the old figure finds a test asserting a different
+    one. The claim that survives is the one the body was always about — the entry is one
+    name over *several* window classes — and `WINDOW_CLASSES` is where the figures live.
 
     #406's body says *"`ij.plugin.frame.PlugInFrame` **is** the mechanism for most of the
     25"*. Derived off the sentences themselves, it is the mechanism for **six of the
@@ -1027,7 +1053,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # `PlugInFrame` group's single remaining label is unmoved, which is this test's
     # standing claim: a landing that empties another window class's group frees
     # nothing here.
-    assert len(still) == 10
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)**: `Fonts...`
+    # leaves and the `PlugInFrame` group is again unmoved -- and this one is the standing
+    # claim's strongest instance, because the departing label belonged to **no** window
+    # class at all. The nine that stay still name seven, so a label leaving the entry and
+    # the entry's class vocabulary are now provably independent in both directions.
+    assert len(still) == 9
     assert "Text..." not in still and "Text File... " not in still, "#528"
     assert "ROI Manager..." not in still, "#537"
     assert "Commands..." not in still, "#535"
@@ -1114,7 +1145,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # emptied it, #586 put `Interactive Interpreter...` back, and [#607](https://github.com/aseeber/PyFiji/issues/607) empties it
     # again. So `WINDOW_CLASSES` is seven classes over ten labels and one of the seven
     # now contributes zero, which this sum has not had before.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 10
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 9
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 1, (
         "the frame this ticket built answered six of the entry until #537, #535, #547, "
         "#588 and #597 built five of their contents -- #406's body said most")

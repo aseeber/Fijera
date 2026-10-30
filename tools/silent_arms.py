@@ -2374,7 +2374,34 @@ POPULATION_FLOOR = 482
 #: that this landing extended by 582 lines. Between them they say the corpus follows the
 #: **lines written**, not the files created — which is what separates both from #615, where
 #: it followed neither and moved only in a module the landing built nothing in.
-ROW_EXPOSURE = 215
+#:
+#: **215 -> 216 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, a
+#: **seventeenth** consecutive landing whose arriving row is the row the landing made run:
+#: `Edit ▸ Options ▸ Fonts...` left `simple_commands.MENU_GAPS`, and `--rows` already
+#: printed it among that module's twenty-four.
+#:
+#: **AND THIS IS THE FIRST ONE WHERE `--rows`' OWN TOTAL DOES NOT MOVE AT ALL.** Measured
+#: against the previous commit module by module: `233` before and `233` after, with **every
+#: module's row count identical**. The sixteen landings above each brought a row into the
+#: exposed set from outside it; this one brought nothing in. `Fonts...` was already one of
+#: the 233 — `ij1/simple_commands.py` carries sites of both kinds and has backed that row
+#: since #147 — and all that changed is that it stopped having a `MECHANISM_GAPS` entry to be
+#: subtracted by. So what moved is the gap between this pin and its own upper bound, and the
+#: pin cannot tell a row that **joined** the blind spot from one that was in it all along
+#: and stopped being excused. Reading a rise as *a row joined* is right sixteen times out of
+#: seventeen, which is about the rate at which a reader stops checking.
+#:
+#: **The corpus rose 579 -> 586 over 181 -> 182 files**, measured per file against the
+#: previous commit, every other file byte-flat: `ij1/text.py` 0 -> 5 and `ij1/text_roi.py`
+#: 1 -> 3. Both are files the landing wrote transcription in, which is #620's and #621's
+#: shape a third time — and the third is the one that had to be *made* that shape. The first
+#: draft took `ij1/roi_defaults_dialog.py` 2 -> 3 by quoting the refusal it had just retired,
+#: struck through and whole; the quotation carries the inline marker, so the file stayed in
+#: the corpus on a sentence the same commit made false. The entry four above counts three
+#: consecutive landings walking into that trap in *this ledger*; this is the first to meet it
+#: in the transcription tree, where a strikethrough is the house idiom and does not help —
+#: the fix is to paraphrase, and the paraphrase says so.
+ROW_EXPOSURE = 216
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

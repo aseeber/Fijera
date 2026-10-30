@@ -1745,6 +1745,22 @@ class GenericDialog:
         #: `dialogpos-env.tsv` shows by moving the frame between monitors and watching
         #: the dialog follow it.
         self.center_dialog = True                                    # :78
+        #: `private boolean hideCancelButton` (`:77`) — the flag `_add_buttons` reads
+        #: twice, at `:1536` and `:1542`, and `:1519` a third time to skip the two
+        #: listeners. False on a fresh dialog, which is Java's default for the field.
+        #:
+        #: **The field is the setter, for `center_dialog`'s reason one declaration up.**
+        #: ij1 has `hideCancelButton()` at `:1148-1150` and a private field of the same
+        #: name; Python cannot spell both, and nothing here reads the flag back through
+        #: a getter — ij1 has none either.
+        #:
+        #: One caller in the whole tree reaches it: `ij.plugin.Text.showDialog:69`, the
+        #: `Fonts` dialog, whose OK button is relabelled `Close` one statement earlier.
+        #: So a dialog with no Cancel is also a dialog with no *answer* — `was_canceled`
+        #: stays false whatever the user does, and `Text` reads its controls through
+        #: `dialogItemChanged` instead of after `showDialog` returns.
+        #: [#623](https://github.com/aseeber/PyFiji/issues/623).
+        self.hide_cancel_button = False                              # :77
         #: `:70-72` and `:71` — the preview half. `preview_checkbox` is the `Cell`
         #: `add_preview_checkbox` made, `pfr` the `PlugInFilterRunner` that will be told to
         #: listen in `show_dialog`, and `dialog_listeners` the veto chain
@@ -1785,6 +1801,34 @@ class GenericDialog:
         #: `ij.gui.NonBlockingGenericDialog:17` clears it and `ui/generic_dialog.py`
         #: has to read it before it builds a `QDialog`. One writer, `set_modal`.
         self.modal = True                                            # :106
+        #: `java.awt.Component.visible`, which `GenericDialog` never names and twice
+        #: moves: `showDialog:1568`'s `setVisible(true)` sets it and `dispose:1940`'s
+        #: `super.dispose()` — `java.awt.Window.dispose()` — clears it.
+        #:
+        #: **Here because one caller reads it and no window exists at this layer to ask.**
+        #: `ij.plugin.Text.run:24` is `if (gd!=null && gd.isVisible()) gd.toFront();`, the
+        #: re-invocation guard that stops a second `Edit ▸ Options ▸ Fonts...` opening a
+        #: second dialog. `gd is not None` cannot stand in for it: ij1 never nulls that
+        #: static, so after one dismissal the first conjunct is true for the rest of the
+        #: session and the whole decision is this field.
+        #:
+        #: **No committed reference grades the arm**, and that was read rather than
+        #: assumed. `docs/wayfinder/settle-and-sweep.tsv:19` drives the row a third time with
+        #: `wins_before=Fonts` and answers `wins_after=Fonts` — which looks like the guard
+        #: holding and is not: its `latency_ms` is 190, and `command_effects.js:2795-2812`'s
+        #: latency loop only breaks when a *new* non-image window or a *new* dialog sighting
+        #: appears, so a new dialog arrived. The dismisser had closed the previous one, so
+        #: `isVisible()` was false and ij1 took the `showDialog` arm; the registry nets to
+        #: one because the sweep disposes the old window inside the same drive, after
+        #: `wins_before` was read. `empty-cells.tsv:23` says the same thing from the other
+        #: side — *"`wins` moved in 2 of 6 measured drives … because the dismisser destroys
+        #: the window while ij1's registry can keep the title"*. So this field is
+        #: transcribed from `Text.java:24` and graded by nothing.
+        #:
+        #: `ui/generic_dialog.py` does not read it: Qt owns the widget's own visibility and
+        #: this is ij1's record of it, kept so that `ij1/` can answer the question ij1
+        #: answers without a toolkit. [#623](https://github.com/aseeber/PyFiji/issues/623).
+        self.visible = False
 
     # -- the one getter with a side effect ---------------------------------
     @property
@@ -3210,6 +3254,19 @@ class GenericDialog:
         calls `enableYesNoCancel("OK", "Remove Scale Bar")` **only if** the image already
         carries a bar this plugin drew, so the same row builds a two-button dialog and a
         three-button one depending on what is on screen.
+
+        **`hideCancelButton` is read at `:1536` and `:1542` and removes the button from
+        both platform arms**, which is why the test is here and not in the Windows branch
+        alone. `Edit ▸ Options ▸ Fonts...` is the one caller in ij1's tree
+        ([#623](https://github.com/aseeber/PyFiji/issues/623)), and the button it leaves
+        is a *relabelled OK* — so the row's dialog has one button reading `Close` and the
+        panel is 45 px narrower than the two-button row above, by `BUTTON_HGAP` plus
+        `CANCEL_LABEL`'s own width.
+
+        ij1's third read of the flag is `:1519-1522`, which skips `cancel`'s
+        `addActionListener`/`addKeyListener`. Nothing here corresponds: this method emits
+        `Cell`s and `ui/generic_dialog.py` wires whichever buttons it is handed, so a
+        button that is not in `labels` has no listener by construction.
         """
         if self.same_row:                                            # :1545-1546
             gridx = RELATIVE
@@ -3219,7 +3276,8 @@ class GenericDialog:
         labels = [self.ok_label]                                     # :1533-1538
         if self.no_label is not None:                                # :1522-1525
             labels.append(self.no_label)
-        labels.append(CANCEL_LABEL)
+        if not self.hide_cancel_button:                              # :1536, :1542
+            labels.append(CANCEL_LABEL)
         if self.help_url is not None:                                # :1528, :1537
             labels.append(HELP_LABEL)
         panel = Cell("Panel", gridx=gridx, gridy=self._gridy,
@@ -3363,6 +3421,7 @@ class GenericDialog:
                 "generic_dialog.show_listener is unset and no macro options are "
                 "set for this thread. Install ui/generic_dialog (the application "
                 "does) or set macro options (a test does).")
+        self.visible = True                                          # :1568
         show_listener(self)                                          # :1568
         # `dispose()` is ij1's, called from the OK/Cancel action listener before
         # `setVisible(true)` returns (`:1741`, `:1758`) — so by the time `showDialog`'s
@@ -3476,7 +3535,14 @@ class GenericDialog:
         `show_dialog` returns the ones that write the macro. ij1 follows it with
         `IJ.wait(25)`, a sleep this port does not take: it is there for AWT's dispose to
         settle and Qt's `hide()` is synchronous.
+
+        **`super.dispose()` (`:1940`) is `java.awt.Window.dispose()` and its one observable
+        effect here is `visible`**, the field declared in `__init__` for
+        `ij.plugin.Text.run:24`'s sake. `instance = null` (`:1941`) is the other half of the
+        same line and stays absent: `GenericDialog.instance` is a static this port does not
+        keep, as `non_blocking_generic_dialog`'s module docstring records.
         """
+        self.visible = False                                         # :1940
         if not self.macro:                                           # :1943
             self.recorder_on = recorder.recording                    # :1944
         self.reset_counters()                                        # :1947

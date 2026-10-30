@@ -561,7 +561,12 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # the last of `Analyze > Tools`' three.
     # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`.
-    assert len(on_the_window) == 10
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)**:
+    # `Edit > Options > Fonts...`, which left because its sentence named a window and the
+    # thing it needed was an `ij.gui.GenericDialog` subclass built at #536. `Show Info...`
+    # is still on the entry and its eight collaborators above it are still untouched; what
+    # left this time is a label that was never on the right entry at all.
+    assert len(on_the_window) == 9
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

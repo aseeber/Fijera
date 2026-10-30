@@ -543,7 +543,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # still refuse under this name.
     # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`.
-    assert ranked[MECHANISM] == 10
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)**:
+    # `Edit > Options > Fonts...`, and it is the first label to leave this entry **without
+    # the entry ever having been the right name for it** -- `Text.showDialog:49` builds a
+    # `GUI.newNonBlockingDialog`, an `ij.gui.GenericDialog` subclass that has been in the
+    # tree since #536. So the nine that remain are nine sentences that *match the pattern*,
+    # and at least one of them matched it wrongly for 87 tickets with no instrument able to
+    # say so.
+    assert ranked[MECHANISM] == 9
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

@@ -606,6 +606,22 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     *running* is the right way to lose one, and saying which grip was lost is the point of
     this paragraph: nothing in this file now exercises *migration*, only the tie-break one
     test down and the one-name case here.
+
+    **AND THE SUBSTITUTE IS GONE TOO, AT
+    [#623](https://github.com/aseeber/PyFiji/issues/623), WHICH BUILT THAT ROW AS WELL** —
+    the second specimen in sixteen tickets to be retired by the thing it stood for running.
+    `Open as Panel` is the third, and it is the only label left in this class on that
+    mechanism. It is **stronger than `Fonts...` was** and weaker than the original in a
+    different place: its sentence spells both *a non-image top-level window* and
+    `ControlPanel`, which are two alternatives of **one** pattern, so it exercises the
+    alternation inside an entry where `Fonts...` exercised only a single literal — and it
+    still cannot show migration, because one pattern matching twice is not two patterns
+    matching.
+
+    Worth keeping the count: this assertion has now been re-pointed three times and each
+    time by a landing, never by a reading. A test that pins *the mapping is total* has to
+    name a live refusal, and a tree whose whole purpose is to retire those will keep taking
+    its specimens away.
     """
     live = cs.live_refusals()
     ambiguous = {label: [name for name, pattern in cs.MECHANISM_NAMES
@@ -614,7 +630,8 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     assert all(len(names) == 1 for names in ambiguous.values()), \
         {k: v for k, v in ambiguous.items() if len(v) != 1}
     assert "Interactive Interpreter..." not in live
-    assert cs.mechanism_named(live["Fonts..."]) == "a non-image top-level window"
+    assert "Fonts..." not in live
+    assert cs.mechanism_named(live["Open as Panel"]) == "a non-image top-level window"
 
 
 def test_first_match_wins_when_two_patterns_do_compete():
@@ -2361,7 +2378,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # and wrong in the one table nobody re-reads, and the three `mechanism_reach.DERIVES`
     # citations that graded themselves green on every run all derived through that very
     # site.
-    assert sum(counts) == len(live) == 23, (
+    #
+    # **23 -> 22 with [#623](https://github.com/aseeber/PyFiji/issues/623)**, one label:
+    # `Edit > Options > Fonts...`. **And the vocabulary does not move**, which ends a run of
+    # five consecutive one-and-ones — `a non-image top-level window` still names nine labels,
+    # the widest entry in the queue, and this is the first landing in six to take a row off
+    # an entry with any slack in it.
+    #
+    # The **fifteenth** shape, and the first where the entry's *lead* was wrong about the
+    # kind of thing the label needed. The four before it each got that right and were wrong
+    # about size (#613), about reach (#615), or about a site (#620); this one named *a
+    # non-image top-level window* for a row whose window is an `ij.gui.GenericDialog`
+    # subclass this port has had since #536 — a class, not a window, and one already in the
+    # tree. So an entry can be mis-filed under a mechanism that is not merely paid but was
+    # never the right category, and the queue's own arithmetic cannot see that: `Fonts...`
+    # counted one against this entry for 476 issue numbers and the thing it was waiting for
+    # had arrived 87 of them ago.
+    assert sum(counts) == len(live) == 22, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
