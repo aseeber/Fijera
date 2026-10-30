@@ -112,10 +112,27 @@ def test_a_row_that_waits_for_a_ticket_still_gets_the_other_sentence():
     a row, which turns the sentence above from an incident into this test's standing
     hazard: a control chosen from the refusing set is a control chosen from the set this
     project is actively emptying, and both of `Help`'s rows have now run out of it. The
-    successor is `Image ▸ Color ▸ Show LUT`, deliberately picked from a **different** menu
+    successor was `Image ▸ Color ▸ Show LUT`, deliberately picked from a **different** menu
     and a different mechanism — `java.awt.Graphics2D's own rasterisation`, whose absence is
     a rasteriser's pixels rather than a line of a table, so it cannot be discharged by
     running an instrument the way #589 discharged the last one.
+
+    **IT LANDED AT [#629](https://github.com/aseeber/PyFiji/issues/629), AND THE SENTENCE
+    ABOVE IS WHY IT IS WORTH RE-READING RATHER THAN DELETING.** A third control in a row,
+    and this one was chosen with a *reason* attached: that a rasteriser's pixels cannot be
+    discharged by running an instrument. They were — `tools/glyph_grey_reference.js` under
+    `jjs`, one JVM with one jar on it, writing a 323 KB table of greyscale glyph coverage.
+    So the hazard is not that this project empties the refusing set; it is that **a
+    prediction about which refusals are hard is the thing that keeps being wrong**, and a
+    control picked by that prediction inherits the error.
+
+    The successor is `File ▸ Print...`, and it is picked **without** such a reason on
+    purpose. What can be said about it is only what is true today: `java.awt.print.
+    PrinterJob` is a JDK subsystem with a device at the end of it, and no instrument in
+    `tools/` addresses one. If that turns out to be discharged too, the lesson is this
+    paragraph and not the next successor — at which point the right change is a control
+    derived from `cs.live_refusals()` rather than named, and the reason it is named today
+    is the sentence two paragraphs down about `entry is None`.
 
     Deliberately a *refusing* row and not a label with no entry at all. Both take the same
     arm, but a label `COMMANDS` has never held takes it through `entry is None`, so a control
@@ -123,12 +140,12 @@ def test_a_row_that_waits_for_a_ticket_still_gets_the_other_sentence():
     """
     from pyfiji.ij1.ij import IJ
 
-    assert executer.COMMANDS["Show LUT"][0] in executer.REFUSALS
+    assert executer.COMMANDS["Print..."][0] in executer.REFUSALS
     IJ.logs.clear()
     IJ.statuses.clear()
-    executer.report_shortfall("Show LUT",
+    executer.report_shortfall("Print...",
                               NotTranscribed("ij1 answers this row with x"))
-    assert IJ.statuses[-1] == "Not built yet: Show LUT"
+    assert IJ.statuses[-1] == "Not built yet: Print..."
     assert "is not transcribed" in IJ.logs[-1]
 
 

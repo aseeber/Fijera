@@ -1255,7 +1255,20 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: reachable and never whether it is still missing, so this is a blindness the ratchet has
 #: by construction rather than a lapse in it — the pairing worth adding is
 #: `claim_audit.transcribes` read over `SITES`, which no clause does today.
-DIGEST = "d86e77f26fce292b61cc29d53aa5ac535d8d38c4c14725c0c53409716887dae6"
+#:
+#: **[#629](https://github.com/aseeber/PyFiji/issues/629) moved it a third time and the
+#: move is a *rename of part of a set*, which this table has not had before.**
+#: `Java2D's antialiased coverage`'s six lines are replaced by `ij.gui.TextRoi.drawText`'s
+#: six, in alphabetical place; the site set loses `LutViewer.scaledX` because `Show LUT`
+#: runs and keeps `ImageCanvas.drawRoi` and `TextRoi.drawText` because `Calibration Bar...`
+#: does not. Five of the six readings are byte-identical across the rename —
+#: `name` 84, `class` 422, `method` 422, `guarded` 421, `partial` 397 — and **`sealed` goes
+#: 375 -> 374**, one row, which is the row that left. A reading that moves by exactly the
+#: number of labels freed is the strongest form of this table agreeing with the queue, and
+#: it is the second consecutive landing on these two rows where `sealed` moves by one in
+#: opposite directions: #622 took it 374 -> 375 by adding a label to the name, and this
+#: takes it back by freeing one.
+DIGEST = "7a08760d2ac489946d8a0ae4904ab292c0caa3cfa1fe3c7d9e9326b1cf7f35a6"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1853,10 +1866,24 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # glyph, and the name scan stays a measurement of this mechanism instead of a
     # measurement of the word *run*. Both seeds answer one row under `sealed`; only one of
     # them leaves the other five readings worth printing.
-    "Java2D's antialiased coverage": frozenset({
+    # ~~`Java2D's antialiased coverage`~~ **LEFT THIS TABLE WITH ITS `MECHANISM_NAMES`
+    # ENTRY AT [#629](https://github.com/aseeber/PyFiji/issues/629)**, which measured the
+    # coverage, and the three nodes split two to one: `LutViewer.scaledX` goes because
+    # `Show LUT` runs, and the other two stay — under a new key, because what the surviving
+    # label waits on is the **fork** rather than the rasteriser under it.
+    #
+    # `Analyze ▸ Tools ▸ Calibration Bar...`, the one label.
+    # **The site set shrinks by the row that left and keeps the two the row that stayed
+    # reaches**, which is the first time a retirement here has been a rename of part of a
+    # set rather than a deletion of all of it. `drawRoi` is the fork
+    # (`ImageCanvas.java:418-419`) and `drawText` is where it forks to; the seed is both,
+    # because a reading of either alone answers the wrong question — `drawRoi` is reached by
+    # every row that flattens an overlay and `drawText` is reached by nothing in this port at
+    # all, which is `--check`'s `second-reading:` clause firing on a cast receiver for the
+    # sixth time.
+    "ij.gui.TextRoi.drawText": frozenset({
         ("ij.gui.ImageCanvas", "drawRoi"),                    # ImageCanvas.java:410
         ("ij.gui.TextRoi", "drawText"),                       # TextRoi.java:274
-        ("ij.plugin.filter.LutViewer", "scaledX"),            # LutViewer.java:125
     }),
     # `File ▸ Save As ▸ PNG...` and `Jpeg...`,
     # [#526](https://github.com/aseeber/PyFiji/issues/526). **The two writer classes #517

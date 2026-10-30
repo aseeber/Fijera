@@ -792,3 +792,118 @@ def text_blend_key_background(antialiased=True):
     """
     _load_blend()
     return _KEY_BG[bool(antialiased)]
+
+
+# ---------------------------------------------------------------------------
+# The fifth table: greyscale glyph coverage, and the blend that is a formula
+# ---------------------------------------------------------------------------
+# `glyph_pixels.txt` is `VALUE_TEXT_ANTIALIAS_LCD_HRGB`, which is what
+# `ij.util.Java2.setAntialiasedText` sets (`Java2.java:26`) and therefore what every caller
+# of `ImageProcessor.drawString` gets. **Two rows reach Java2D's text without going through
+# that helper**, and they get a different rasteriser: `LutViewer.java:50` names the
+# greyscale `VALUE_TEXT_ANTIALIAS_ON` literally, and `ImagePlus.flatten:3233` sets
+# `KEY_ANTIALIASING` ON and never names the text hint at all, so it stays at
+# `VALUE_TEXT_ANTIALIAS_DEFAULT` and follows the shape hint down to the same place.
+# `tools/glyph_grey_reference.js` measured those two settings against each other over
+# **1,658,880 pixels and found 0 differing**, which is what makes this one table rather
+# than two ([#629](https://github.com/aseeber/PyFiji/issues/629)).
+#
+# **AND THE LCD HINT IS ONLY LCD ON AN OPAQUE SURFACE**, which is the finding that reaches
+# furthest. `SurfaceData.canRenderLCDText` requires `getTransparency() == OPAQUE`, so on a
+# `TYPE_INT_ARGB` image `SunGraphics2D.getTextPipe` falls back to the greyscale renderer
+# without saying so: the same reference measured `VALUE_TEXT_ANTIALIAS_LCD_HRGB` against
+# `VALUE_TEXT_ANTIALIAS_ON` at **0 differing pixels on a translucent surface and 47,230 on
+# an opaque one**, 39,420 of those with their three channels disagreeing. `flatten` makes
+# exactly a `TYPE_INT_ARGB` (`ImagePlus.java:3231`), so **no overlay element drawn through
+# it can be sub-pixel text whatever hint its own drawing code sets** — and `glyph_pixels.txt`
+# is unreachable from there however the call gets made.
+#
+# **The encoding is a coverage byte and not a level index**, which is where this table parts
+# company with its sibling's shape. The LCD rasteriser emits 8 distinct coverage curves, so
+# one base-36 digit indexes a row of `text_blend.txt`; the greyscale one emits 253 distinct
+# values over the probe set, which no single character can index.
+#
+# **And there is no blend table, because the blend is a formula** — the exact opposite of
+# `text_blend.txt`'s own finding one rasteriser over, where Java2D gamma-corrects and no
+# power law fits. `grey_blend` below is that formula and `blend.residual.srcOverMul8` in
+# `docs/wayfinder/glyph-grey-env.tsv` is its worst residual over 35,389,440 measured cells.
+
+_GREY_ASSET = pathlib.Path(__file__).with_name("glyph_pixels_grey.txt")
+
+_GREY: dict | None = None
+
+
+def _load_grey():
+    global _GREY
+    if _GREY is None:
+        table = {}
+        with _GREY_ASSET.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("#") or line.startswith("style\t"):
+                    continue
+                style, size, first, payload = line.rstrip("\n").split("\t")
+                glyphs = []
+                for token in payload.split("|"):
+                    if token == "-":
+                        glyphs.append(None)
+                        continue
+                    head, coverage = token.split(":")
+                    x, y, w, h = (int(v) for v in head.split(","))
+                    glyphs.append((x, y, w, h, bytes.fromhex(coverage)))
+                table[(style, int(size))] = (int(first), tuple(glyphs))
+        _GREY = table
+    return _GREY
+
+
+def glyph_pixels_grey(size, style="PLAIN"):
+    """`(first_code_point, per-code-point glyph or None)`, or `None` if unmeasured.
+
+    A glyph is `(x, y, w, h, coverage)`. `x, y` are the ink box's top-left **relative to the
+    pen at the baseline**; `coverage` is one byte per pixel in row-major order, 0 for no ink
+    and 255 for full, which is Java2D's own glyph mask rather than a value recovered through
+    a blend — `tools/glyph_grey_reference.js` draws each glyph **white on black**, where
+    every candidate compositing rule reduces to `255*a/255` and has nothing to round. The
+    black-on-white recovery agrees with it on all 11,520 probe pixels, which is measured
+    rather than assumed because the first draft of that script recovered the other way and
+    every blend candidate came back wrong by one.
+
+    **The domain is `glyph_pixels`' domain**, and deliberately the same one: `SansSerif`,
+    `PLAIN` and `BOLD`, sizes 9, 12, 14, 15 and 18, code points 32 to 255. `None` outside
+    it, and the caller raises — #18's rule that a missing row is not the nearest one.
+    """
+    return _load_grey().get((style, int(size)))
+
+
+def mul8(x, y):
+    """libawt's `MultiplyAlpha` — `(x*y + 127) / 255`, integer.
+
+    Written out because the obvious alternative is wrong by one on cells a glyph's edge is
+    made of, and `tools/glyph_grey_reference.js` ran four of them to say so: a single rounded
+    lerp `round(bg + (fg-bg)*a/255)` is out by one at coverage 19 over a background of 1 with
+    a mid-grey ink, and so are Python's half-to-even on the same expression, the truncating
+    integer form, and the `>> 8` approximation. Worst residuals over 35,389,440 measured
+    cells: 1, 1, 1, 1 — and **0** for the rule `grey_blend` uses.
+
+    Numpy-friendly: an array in, an array out, because the one caller composites a glyph box
+    at a time.
+    """
+    return (x * y + 127) // 255
+
+
+def grey_blend(coverage, background, foreground):
+    """What Java2D leaves where greyscale coverage `a` was composited over a background.
+
+        out = MUL8(fg, a) + MUL8(bg, 255 - a)
+
+    `SrcOver` over premultiplied operands, which is two independent roundings added — not an
+    interpolation between two colours that is rounded once. One channel at a time; every
+    argument may be an array. Measured exact over every background 0..255 at four inks and
+    253 distinct coverages, `blend.residual.srcOverMul8` in
+    `docs/wayfinder/glyph-grey-env.tsv`.
+
+    **Any ink, unlike `text_blend`.** That table is measured for two foregrounds and answers
+    `None` for a third because an LCD blend is gamma-corrected and cannot be extrapolated;
+    this one is arithmetic, so a `Calibration Bar...` label in the user's chosen colour costs
+    no new measurement.
+    """
+    return mul8(foreground, coverage) + mul8(background, 255 - coverage)

@@ -287,9 +287,74 @@ that agreed on 1,842 cells was wrong on the only case that could have said so, a
 could not run. **That is the gate's cost as well as its value**: it held a measurement in
 escrow and it hid a defect in the thing that would eventually read it.
 
+## 7b. The fifth table, and the second rasteriser ([#629](https://github.com/aseeber/PyFiji/issues/629))
+
+| | what it is | rows | ticket |
+|---|---|---|---|
+| **`src/pyfiji/ij1/glyph_pixels_grey.txt`** | **the same coverage under `VALUE_TEXT_ANTIALIAS_ON`** | **10** | **#629** |
+
+`glyph_pixels.txt` is `VALUE_TEXT_ANTIALIAS_LCD_HRGB`, which is what
+`ij.util.Java2.setAntialiasedText` sets (`Java2.java:26`) and therefore what every caller of
+`ImageProcessor.drawString` gets. Two rows reach Java2D's text through a `Graphics2D`
+instead and never touch that helper — `LutViewer.java:50` names the greyscale value, and
+`ImagePlus.flatten:3233` sets `KEY_ANTIALIASING` ON and leaves the text hint deferring to
+it. **Measured, those two settings give 0 differing pixels of 1,658,880**, so they are one
+rasteriser and this is one table.
+
+Four things came out of that round, and only the first was asked for.
+
+**1. Coverage is a byte, not a level index.** The LCD rasteriser emits 8 distinct coverage
+curves, so one base-36 digit indexes a row of `text_blend.txt`. The greyscale one emits 253
+distinct values over the probe set, which no single character can index — so this asset
+carries two hex digits per pixel and has no blend table at all.
+
+**2. The blend is a formula, which is `text_blend.txt`'s own finding inverted.** That header
+says *a table and not a formula* because Java2D gamma-corrects LCD text and no power law
+fits. Greyscale does not gamma-correct, and the rule is libawt's `MultiplyAlpha` applied
+twice and summed — `SrcOver` over premultiplied operands:
+
+    MUL8(x, y) = (x*y + 127) / 255      integer
+    out        = MUL8(fg, a) + MUL8(bg, 255 - a)
+
+It is **not** a rounded interpolation. Four candidates were evaluated over 35,389,440
+(coverage, background, channel) cells at four inks and every background 0..255, and
+`round(bg + (fg-bg)*a/255)`, Python's half-to-even on the same expression, the truncating
+integer form and the `>> 8` approximation are each out by **one** somewhere — at coverage 19
+over a background of 1 with a mid-grey ink, which is a cell a glyph's edge is made of.
+
+**3. The decoding background is black and the ink is white, which is not the obvious way
+round.** `glyph_pixels.txt` decodes over 254 because its faintest level composites over 255
+to 255 and is lost. Here a glyph drawn white on black leaves `255*a/255` under every
+candidate above — an exact integer with nothing to round — so the coverage comes back
+whatever the compositing rule turns out to be. The first draft of
+`tools/glyph_grey_reference.js` recovered black-on-white and **every blend candidate came
+back with a residual of 1**, not because the blend is non-linear but because the coverage it
+was fed had rounded. The asset records `blend.coverRoundTrip` at 0 over 11,520 probe pixels
+so that the two recoveries agreeing is a measurement rather than a paragraph.
+
+**4. The LCD hint is only LCD on an opaque surface.** `SurfaceData.canRenderLCDText`
+requires `Transparency.OPAQUE`, so on a `TYPE_INT_ARGB` image `SunGraphics2D.getTextPipe`
+falls back to the greyscale renderer without saying so: measured, `VALUE_TEXT_ANTIALIAS_LCD_HRGB`
+differs from `VALUE_TEXT_ANTIALIAS_ON` in **0** pixels there and **47,230** on a
+`TYPE_INT_RGB`, 39,420 of those with their three channels disagreeing.
+`ImagePlus.flatten:3231` makes exactly a `TYPE_INT_ARGB` — so **no overlay element drawn
+through `flatten` can be sub-pixel text whatever hint its own drawing code sets**, and
+`glyph_pixels.txt` is unreachable from there however the call gets made. The first draft of
+the reference measured the LCD arm on `TYPE_INT_ARGB` only, reported 0 differing pixels, and
+that reads as *the two rasterisers agree*. It is the opposite, and it is the kind of
+agreement a measurement can manufacture by asking on the wrong surface.
+
 ## 8. Declared and not paid
 
-- **`Show LUT`** — a different rasteriser and a different antialiasing mode; §6.
+- ~~**`Show LUT`** — a different rasteriser and a different antialiasing mode; §6.~~
+  **It runs** ([#629](https://github.com/aseeber/PyFiji/issues/629)), through the fifth
+  table in §7b: three strings at SansSerif PLAIN 12 black on white, drawn by
+  `pyfiji/raster_painter.py` and graded by `command-effects.tsv:173`'s whole-picture digest
+  on both specimens.
+- **`Calibration Bar...`** — the same rasteriser, and it is no longer what that row waits
+  on. `ImageCanvas.java:418-419` forks a `TextRoi` out of the overlay walk into
+  `TextRoi.drawText`, and ADR 0007 §6's one-Roi-with-a-subtype leaves nowhere to put the
+  override; `ij.gui.TextRoi.drawText` is the queue entry.
 - ~~**`Histogram`, `Distribution...`** — `ij.gui.HistogramWindow`, a different queue entry;
   the cost is in §6.~~ **Both run** ([#569](https://github.com/aseeber/PyFiji/issues/569),
   [#598](https://github.com/aseeber/PyFiji/issues/598)), and the atlas covered them: eleven
@@ -304,5 +369,7 @@ escrow and it hid a defect in the thing that would eventually read it.
   pins. A scaled Fiji asks for sizes this atlas has no row for, and would get a refusal
   naming the asset rather than a wrong glyph.
 
-No launch, no desktop lock, no capture. Three `jjs` rounds: the atlas, the axis reference,
-and the per-channel blend probe.
+No launch, no desktop lock, no capture. Five `jjs` rounds: the atlas, the axis reference,
+the per-channel blend probe, and #629's two — the greyscale atlas
+(`tools/glyph_grey_reference.js`) and `Show LUT`'s whole picture
+(`tools/lut_picture_reference.js`).

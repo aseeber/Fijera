@@ -1,0 +1,41 @@
+key	value
+jar	ij-1.54p.jar
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+family	SansSerif
+firstChar	32
+lastChar	255
+sizes	9,12,14,15,18
+styles	2
+hint.pixels	1658880
+hint.showlutVsFlatten	0
+hint.lcdOnTranslucentVsGrey	0
+hint.lcdOnOpaqueVsGrey	47230
+hint.lcdOnOpaqueNonGrey	39420
+hint.argbVsRgbSurface	0
+hint.nonGrey	0
+atlas.rows	10
+atlas.chars	2240
+atlas.clipped	0
+atlas.nonGrey	0
+blend.cells	35389440
+blend.coverageValues	253
+blend.coverPixels	11520
+blend.coverRoundTrip	0
+blend.residual.roundHalfUp	1
+blend.worstCell.roundHalfUp	size=9 ink=8421504 bg=1 a=19 got=11 said=10
+blend.residual.roundHalfEven	1
+blend.worstCell.roundHalfEven	size=9 ink=8421504 bg=1 a=19 got=11 said=10
+blend.residual.truncDiv	1
+blend.worstCell.truncDiv	size=9 ink=0 bg=1 a=151 got=0 said=1
+blend.residual.mul8	1
+blend.worstCell.mul8	size=9 ink=0 bg=2 a=64 got=1 said=2
+blend.residual.srcOverMul8	0
+blend.worstCell.srcOverMul8	-
+decompose.tested	1500
+decompose.failed	0
+grade.rows	223
+prefs.keysBefore	0
+prefs.keysAfter	0
+prefs.foreign	-
+ij.instance	false
+headless	false

@@ -2394,7 +2394,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # never the right category, and the queue's own arithmetic cannot see that: `Fonts...`
     # counted one against this entry for 476 issue numbers and the thing it was waiting for
     # had arrived 87 of them ago.
-    assert sum(counts) == len(live) == 22, (
+    #
+    # **22 -> 21 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, one
+    # label: `Image > Color > Show LUT`. **And the vocabulary does not move**, one
+    # name out and one in -- but it is a one-and-one of a shape this list has not
+    # had, and it is the **sixteenth**: the retiring entry's mechanism was *paid*
+    # and one of its two labels kept refusing anyway. `Java2D's antialiased
+    # coverage` was measured into `src/pyfiji/ij1/glyph_pixels_grey.txt`, `Show LUT`
+    # runs on it, and `Calibration Bar...` turned out to be waiting on
+    # `ij.gui.TextRoi.drawText` behind it -- an ij1 method, where the retired name
+    # was a rasterisation.
+    #
+    # So the fifteenth shape's lesson arrives inverted. There an entry was wrong
+    # about the *kind* of thing the label needed; here the entry was right about the
+    # kind, right about the thing, and still not the last wall -- which no amount of
+    # re-reading could have shown, because the only way to find it was to build the
+    # mechanism and watch `ImagePlus.flatten` return a digest instead of raising.
+    assert sum(counts) == len(live) == 21, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2724,9 +2740,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # reading, which means this set now holds a file cited as a **contrast** rather than as
     # a location. `LutViewer.java` does not arrive beside it, for #526's own reason: the
     # sentence spells `:116-118` and `:50` against a class it identifies by name.
+    #
+    # **~~`Java2.java`~~ LEAVES with [#629](https://github.com/aseeber/PyFiji/issues/629)**,
+    # seven tickets after it arrived, and it is the shortest stay this set has recorded.
+    # The paragraph above is the reason it could be: a file cited as a **contrast** is
+    # cited to stop a reader concluding that an existing table covers the row, and the
+    # moment the right table exists there is nothing left to contrast with. #629 measured
+    # the greyscale arm into `src/pyfiji/ij1/glyph_pixels_grey.txt`, `Show LUT` runs, and
+    # its sentence goes with the row.
+    #
+    # So a contrast citation has a *shorter* half-life than #556's six-lines-over kind,
+    # and for a sharper reason: that one prices its own retirement, this one **is** the
+    # retirement condition written down. A sentence saying *the table you are thinking of
+    # is the wrong one* cannot outlive the right one arriving.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
                        "ImageCanvas.java",
-                       "Java2.java",
                        "AVI_Reader.java",
                        # ~~`Editor.java`~~ **left with
                        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it took
@@ -3048,7 +3076,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # repaired above, because the two paragraphs read together are the
                        # finding: a set that records *why* a member stayed is only as good as
                        # the reason, and this one held an untested reason for one ticket.
-                       "LutViewer.java",
+                       #
+                       # **~~`LutViewer.java`~~ LEAVES with
+                       # [#629](https://github.com/aseeber/PyFiji/issues/629)**, and it
+                       # is the last of #335's three. All three came in as the
+                       # `ThreadLister` convention -- the refusing class being its own
+                       # sentence's subject -- and all three leave by their rows running,
+                       # 164, 200 and 294 issue numbers apart. What the trio says in
+                       # retrospect is that *a row stopping at statement one has nowhere
+                       # else to cite* is a statement about the **queue** and not about
+                       # the work: two of the three were one superclass away and this one
+                       # was a 323 KB table of glyph coverage, and the citation set could
+                       # not tell them apart because the citation was identical.
                        # **Thirty-four as of
                        # [#340](https://github.com/aseeber/PyFiji/issues/340)**, whose four
                        # rows add **one**, and it is #304's shape a third time: a sentence

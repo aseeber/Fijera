@@ -1,0 +1,16 @@
+key	value
+jar	ij-1.54p.jar
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+surface	BufferedImage.TYPE_INT_RGB, seeded with the colour createAcceleratedImage leaves
+frameBackground	java.awt.Color[r=237,g=237,b=237]
+offscreenProbe	sun.awt.image.OffScreenImage background=null pixel=0xffffffff
+imageWidth	326
+imageHeight	188
+mapSize	256
+isGrayscale	true
+drawSteps	false
+barHeight	12
+textBaseline	177
+digest	2c623b95
+lastColumn	-1184275
+png	docs/wayfinder/lut-viewer-picture.png

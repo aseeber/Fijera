@@ -3799,8 +3799,46 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: named after the ij1 class and `lut.py` holds `ij.LookUpTable`'s methods as module
 #: functions beside `ij.process.LUT`'s dataclass. A method that lands inside another
 #: class's module is invisible to this census by construction.
-MODULES = 309               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 342         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **[#629](https://github.com/aseeber/PyFiji/issues/629) moves two of the three and the
+#: pair reads as a correction to the paragraph above it.** `MODULES` 309 -> **311**,
+#: `REFUSING_DEFS` 342 -> **343**, `WHOLE_BODY_REFUSALS` **flat at 82** — decomposed the
+#: same way, `git archive HEAD` against the working tree:
+#:
+#:     modules   in  `pyfiji/ij1/lut_window.py`, `pyfiji/ui/lut_window.py`;  out none
+#:     refusing  in  `pyfiji/raster_painter.py::draw_string`;                out none
+#:
+#: **The arriving refusal is a `def` that was already refusing**, which is the spelling
+#: finding above arriving from the other side. `draw_string` raised twice before this
+#: landing and was in neither count, because both raises were `raise _not_transcribed(...)`;
+#: it now draws text, keeps one of those arms, and adds three raises spelled
+#: `NotTranscribed` for the absences a rasteriser has (no face set, an unmeasured size, a
+#: code point outside the atlas). So the def went from *refusing and invisible* to
+#: *drawing and visible*, and the pin moved **up** on a landing that made the method work.
+#: A count of a spelling cannot report that, and this is the clearest instance of it the
+#: tool has had.
+#:
+#: **And `roi.draw_roi` gained a raise and moved nothing**, which is the same blindness in
+#: its other direction: the pin counts *defs*, so a function that already had a reachable
+#: `raise NotTranscribed` can grow a second mechanism — here `ij.gui.TextRoi.drawText`, the
+#: subtype fork that had been drawing a label's box in silence — without the number
+#: twitching. Two raises arrived in this landing's `src/`; the count moved by one, and the
+#: one it moved for is not the one that stopped a silent wrong answer.
+#:
+#: **And the barrier census is byte-identical again — 894/1237/1 over 2132 — for a FOURTH
+#: distinct reason.** `ij1/lut_window.py` is a Python class named `LutWindow` transcribing
+#: an ij1 class named `LutWindow`, which is exactly the shape `transcribed_methods` wants,
+#: and `--method LutWindow.list` still answers *not a class `claim_audit.transcribed_classes`
+#: credits*. The index keys on a `<ClassName>.java` citation in the module's docstring head
+#: and `LutWindow` is **package-private inside `LutViewer.java`** — ij1 has no
+#: `LutWindow.java` for it to cite, so no module can ever be credited with it. The family
+#: now has four causes and one symptom: #613's class that renamed itself, #615's module that
+#: stopped being a class, #621's module that was never a class here by an ADR, and this —
+#: a class that has no file of its own in ij1. The first three are about this port's shape
+#: and the fourth is about **ij1's**, which is the one a reader of those three would not
+#: have predicted.
+MODULES = 311               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 343         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

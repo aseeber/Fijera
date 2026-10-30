@@ -1566,7 +1566,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # above is about a module that is a *fraction* of a recording class; this one is about a
     # whole class that simply does not record, which is the common case and is why this ratio
     # drifts down on most landings.
-    assert (recorder_hits, total) == (81, 309)
+    # **309 -> 311 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, two
+    # modules and no mention, and the pair is the **first split across the two layers**
+    # this ratio has had. `ij1/lut_window.py` and `ui/lut_window.py` are the two halves
+    # of `LutWindow`, which `LutViewer.java` names the recorder nowhere near; the
+    # numerator holds at 81 again and the denominator moves by two for one class.
+    #
+    # Worth one line because it is the denominator's own blind spot: ADR 0002 splits a
+    # window into two files, so a *window* costs this ratio twice what a plugin costs
+    # it, and the drift the entry above calls *the common case* is partly a count of
+    # how many windows this port has built rather than of how ij1 is written.
+    assert (recorder_hits, total) == (81, 311)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1774,7 +1784,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **by the same file**, which is the clearest case yet of what the paragraph above says
     # these counts are: a word search over sentences, where a module that uses a class names
     # it as readily as a module that lacks one. Neither number has ever measured absence.
-    assert interpreter_hits == 56
+    #
+    # **56 -> 57 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, one file --
+    # `ij1/lut_window.py` -- and it names the class to transcribe a **guard it takes**:
+    # `ImageWindow.java:146` sends a window to the batch table when
+    # `Interpreter.isBatchMode()`, so the module cites it three times in a method that
+    # implements it. That is the entry above's reading at its sharpest: this half of
+    # the pair rose on a module that **has** the thing it names, and the search cannot
+    # tell that from a module declaring it absent.
+    assert interpreter_hits == 57
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2149,7 +2167,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # refusal sentence rather than in transcribed code. Six readings, five relationships,
     # and the newest one is a call named by a refusal that names it precisely because the
     # port cannot make it.
-    assert (before, before_interp) == (67, 50)
+    #
+    # **(67, 50) -> (67, 51) with [#629](https://github.com/aseeber/PyFiji/issues/629)**,
+    # the **interpreter half alone for the first time in this ledger**, and the gap
+    # narrows to 16. The module is `ij1/lut_window.py` and the cause is a sixth: a guard
+    # this port **takes**. `ImageWindow.java:146` sends a window to the batch table when
+    # `Interpreter.isBatchMode()`, and `open_window` transcribes that disjunct and runs
+    # it, so the class is named three times by a module that implements what it names.
+    #
+    # Seven readings, six relationships, and the first in which the word tracks a
+    # *capability* rather than an absence, a caller, a note or an unreachable call. The
+    # pin has now been raised by every relationship a word can have to the work it names
+    # except the one a reader assumes it counts.
+    assert (before, before_interp) == (67, 51)
     assert recorder_hits > interpreter_hits
 
 

@@ -369,6 +369,21 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     name that left because its mechanism landed from one that left because its mechanism
     turned out to be another name. Both look like a smaller set here, and the difference is
     only visible in the queue's label count, which did not move.
+
+    **FOUR -> FIVE WITH [#629](https://github.com/aseeber/PyFiji/issues/629), AND IT IS A
+    RISE THAT IS NOT A REGRESSION.** `ij.gui.TextRoi.drawText` arrives because that is where
+    `Calibration Bar...` re-filed when the coverage #622 was waiting on got measured —
+    `roi.draw_roi` now refuses on the subtype `ImageCanvas.java:418-419` forks, where before
+    it drew the label's box in silence. So the set grows by a refusal that **stopped a wrong
+    answer** rather than by one that was always there, and the three consecutive falls above
+    do not become four.
+
+    That is the paragraph above arriving from its other side. It says this reading cannot
+    tell a mechanism landing from a mechanism being renamed; this says it also cannot tell a
+    *new* refusal from a *moved* one, and #629 is both at once — `Java2D's antialiased
+    coverage` left the vocabulary and `ij.gui.TextRoi.drawText` entered it on the same
+    commit, with the queue's label count falling by one. Four of the five remain the same
+    wrong answer the collision gives.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
@@ -377,6 +392,7 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
         "IJ.setAutoThreshold",
         "a non-image top-level window",
         "ij.gui.RoiProperties",
+        "ij.gui.TextRoi.drawText",
         "ij.macro.Interpreter",
     }, ("the set of mechanisms this reading can see behind the witness has moved — read "
         "the docstring before repinning, and check whether a NAME collision moved it "

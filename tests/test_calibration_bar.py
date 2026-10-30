@@ -59,7 +59,17 @@ PATH = "Analyze > Tools > " + LABEL
 #: `docs/wayfinder/flatten-reference.tsv` measures `drawString` under `KEY_ANTIALIASING` ON
 #: at 32 distinct colours against 2 with it off. The bar's rectangles (`:247`, `:318`) and
 #: its horizontal `Line` (`:310`) are all reproducible; the labels are not.
-MECHANISM = "Java2D's antialiased coverage"
+#:
+#: **Re-filed a FOURTH time by [#629](https://github.com/aseeber/PyFiji/issues/629)**, and
+#: this one is a filing the row kept rather than a wall it reached: that ticket measured the
+#: coverage into `src/pyfiji/ij1/glyph_pixels_grey.txt`, and `ImagePlus.flatten` over this
+#: row's own 136-element overlay then returned a **digest** instead of raising — five
+#: `TextRoi`s down `roi.draw_roi`'s RECTANGLE arm, drawing their boxes, because ADR 0007
+#: section 6 makes a `Roi` one class with a subtype and `ImageCanvas.java:418-419`'s fork
+#: into `TextRoi.drawText` had nowhere to land. So the rasterisation #526 priced is paid and
+#: four fifths of the statement the row waits on — the font, the justification, the
+#: background fill, the `getAngle` rotation — was never about antialiasing at all.
+MECHANISM = "ij.gui.TextRoi.drawText"
 
 EFFECTS = {r["label"]: r for r in cs.effects()}
 
@@ -772,6 +782,10 @@ def test_run_reaches_the_flatten_and_stops_there(measured, driven):
     assert MECHANISM in str(excinfo.value)
     assert "ImagePlus.flatten" not in str(excinfo.value)
     assert "addCheckboxGroup" not in str(excinfo.value)
+    # And a third negative as of #629: the sentence no longer prices the labels by their
+    # colour count, because that table is measured. A sentence still carrying the number
+    # would be naming a mechanism this tree has.
+    assert "32 distinct colours" not in str(excinfo.value)
     assert bar.flatten is True                               # `:107`, not a default
     assert imp.overlay is not None
     assert bar.win_width == 61

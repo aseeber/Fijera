@@ -17,12 +17,6 @@ ImageJ.quit	method	10	412	422
 ImageJ.quit	guarded	1	421	422
 ImageJ.quit	partial	1	421	422
 ImageJ.quit	sealed	1	421	422
-Java2D's antialiased coverage	name	84	338	422
-Java2D's antialiased coverage	class	422	0	422
-Java2D's antialiased coverage	method	422	0	422
-Java2D's antialiased coverage	guarded	421	1	422
-Java2D's antialiased coverage	partial	397	25	422
-Java2D's antialiased coverage	sealed	375	47	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422
@@ -59,6 +53,12 @@ ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	397	25	422
 ij.gui.RoiProperties	sealed	374	48	422
+ij.gui.TextRoi.drawText	name	84	338	422
+ij.gui.TextRoi.drawText	class	422	0	422
+ij.gui.TextRoi.drawText	method	422	0	422
+ij.gui.TextRoi.drawText	guarded	421	1	422
+ij.gui.TextRoi.drawText	partial	397	25	422
+ij.gui.TextRoi.drawText	sealed	374	48	422
 ij.macro.Interpreter	name	416	6	422
 ij.macro.Interpreter	class	422	0	422
 ij.macro.Interpreter	method	422	0	422

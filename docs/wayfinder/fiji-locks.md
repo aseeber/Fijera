@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 79 |
+| neither | nothing shared | 81 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1389,3 +1389,28 @@ arms making them harmless.
 in this census records: the `cell` group runs `ImageMath.applyMacro`, whose `:257` is
 `Prefs.set(MACRO_KEY, macro)`. #89's witness is therefore read as *exactly one key arrived*
 and not as *none did* — a run that left it at zero would mean the arm never fired.
+
+**79 → 81 with [#629](https://github.com/aseeber/PyFiji/issues/629)**, two at once and the
+pair is worth reading together, because one of them is a reference for a row whose own
+window this port now opens.
+
+`tools/glyph_grey_reference.js` is the plainest member of this bucket: `BufferedImage`,
+`Graphics2D`, `Font` and nothing else, with `ij-1.54p.jar` on the classpath only so the
+header matches its sibling's. It is `glyph_pixels_reference.js`'s shape one rasteriser over.
+
+`tools/lut_picture_reference.js` is not plain, and it is the **second** instrument here that
+could have reached the toolkit and was stopped by what it declines to call. It draws
+`LutViewer.run:23-119` statement for statement, and `:48` is
+`IJ.getInstance().createImage(w, h)` — a `Component` method on a realised peer. The script
+reads `ij.ImageJ.backgroundColor` instead, a `public static` field, because what that
+statement *decides* is one colour; it constructs a bare `java.awt.Frame` for the
+`createAcceleratedImage` probe and never calls `addNotify`, `pack` or `setVisible` on it, so
+no native window exists at any point. `offscreenProbe` in
+`docs/wayfinder/lut-viewer-picture.tsv` is that probe's own account of itself, and it
+records `background=null` — an unrealised component — which is the measurement saying the
+peer was never made.
+
+So the sixth reason to land in this bucket (`macro_reference.js`'s guard) has a seventh
+beside it: **an instrument that replaced a toolkit call with a field read**. The digest it
+produces is `command-effects.tsv:173`'s own, which is the evidence that the substitution
+costs nothing.

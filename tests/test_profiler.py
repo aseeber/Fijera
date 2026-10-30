@@ -332,7 +332,14 @@ def test_neither_mechanism_is_new_vocabulary():
     # is a call PyFiji makes, and the row stops at the `TextRoi` labels inside it. Three
     # filings, and only the last two were measured rather than read off a line number.
     assert "ImagePlus.flatten" not in by_mechanism, "built by #526"
-    assert "Calibration Bar..." in by_mechanism["Java2D's antialiased coverage"]
+    # **And a FOURTH filing with [#629](https://github.com/aseeber/PyFiji/issues/629)**,
+    # which measured the rasterisation #526 priced: with the coverage built,
+    # `ImagePlus.flatten` over that row's overlay returns a digest rather than raising,
+    # because `roi.draw_roi` had no subtype test and five `TextRoi`s drew their boxes. So
+    # the row stops at `ImageCanvas.java:418-419`'s fork into `TextRoi.drawText` — four
+    # filings, each one closer to the statement, and the last two measured.
+    assert "Java2D's antialiased coverage" not in by_mechanism, "measured by #629"
+    assert "Calibration Bar..." in by_mechanism["ij.gui.TextRoi.drawText"]
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 

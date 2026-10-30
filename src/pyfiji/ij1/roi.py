@@ -1953,6 +1953,30 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
     if roi.type == LINE:
         _draw_line_roi(p, roi, sx, sy, sw, sh, mag, show_handles)
         return
+    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+
+    if roi.subtype == roi_decoder.SUBTYPE_TEXT:
+        # **A `TextRoi` is a RECTANGLE and slips past the type test below**, which is why
+        # this raise is a `subtype` test and sits above it. ADR 0007 §6 makes a Roi one
+        # class with a subtype where ij1 has a hierarchy, so `roi.type` for a `TextRoi` is
+        # `RECTANGLE` and every arm after this line would have drawn the label's **box**
+        # and no glyphs. It did, silently, until
+        # [#629](https://github.com/aseeber/PyFiji/issues/629):
+        # `image_canvas._draw_roi`'s docstring has said since #526 that `:418-419`'s fork
+        # is *"refused one level down"*, and one level down was this function, which had
+        # no test for it. Measured on a `Calibration Bar...` overlay: 5 of its 136 elements
+        # are `TextRoi`s and `ImagePlus.flatten` returned a digest for all five of them
+        # rather than raising.
+        raise NotTranscribed(                                 # ImageCanvas.java:418-419
+            "ij.gui.TextRoi.drawText is not transcribed. ImageCanvas.drawRoi:418-419 forks "
+            "a TextRoi out of the overlay walk and into TextRoi.drawText, which sets the "
+            "font and the justification, fills the label's background where one is set, "
+            "rotates by TextRoi.getAngle and then draws each line through "
+            "Graphics2D.drawString -- and PyFiji's Roi is one class with a subtype where "
+            "ij1 has a hierarchy (ADR 0007 section 6), so there is no override to put it "
+            "in. The glyph rasterisation under it is built: "
+            "src/pyfiji/ij1/glyph_pixels_grey.txt is the greyscale coverage a flatten "
+            "resolves to and pyfiji/raster_painter.py draws through it")
     if roi.type != RECTANGLE:
         raise NotTranscribed(                                 # Roi.java:1301
             f"Roi.draw for a {roi.type_as_string()} selection is one of ij1's eight "

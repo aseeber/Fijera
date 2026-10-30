@@ -540,6 +540,14 @@ class ImageCanvas(awt_listener.ListenerRegistries):
         `:411-412`'s `setImage` pair and `:429-432`'s restore are ij1 lending the Roi an
         image for the duration; PyFiji's `Roi` is a value object that never holds one.
         `:418-419`'s `TextRoi` fork and `:424-427`'s label are refused one level down.
+
+        **That sentence was a prediction read as a statement for 103 tickets**, and
+        [#629](https://github.com/aseeber/PyFiji/issues/629) made it true. One level down is
+        `roi.draw_roi`, which had no test for the subtype at all: ADR 0007 §6 makes a `Roi`
+        one class carrying a subtype, so a `TextRoi` arrives there as a `RECTANGLE` and went
+        down the rectangle arm and drew the label's **box**. Measured on a
+        `Calibration Bar...` overlay — 5 of its 136 elements are `TextRoi`s and
+        `ImagePlus.flatten` returned a digest rather than raising.
         """
         x, y, w, h = element.bounds_rect()
         roi.draw_roi(p, self.screen_x(x), self.screen_y(y),
