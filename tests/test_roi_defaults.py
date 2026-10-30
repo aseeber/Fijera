@@ -615,9 +615,39 @@ def test_an_unnamed_colour_opens_this_dialog_on_yellow_and_accepting_it_changes_
     assert rdd.get_color_name((17, 34, 51), "yellow") == "yellow"
     assert rdd.get_color_name(None, "yellow") == "yellow"
     assert rdd.get_color_name((192, 192, 192), "yellow") == "lightgray"
-    with pytest.raises(NotTranscribed) as exc:
-        rdd.get_color_name((255, 255, 0), "Yellow")
-    assert "colors2" in str(exc.value)
+
+
+def test_the_capitalised_table_is_selected_by_the_defaults_case_and_by_the_flag():
+    """`Colors.getColorName`'s two overloads, both of them — and the second arrived with a
+    reader rather than with a decision.
+
+    ~~*the capitalised arm raises, and `"colors2" in str(exc.value)`*~~ — true from #302
+    until [#623](https://github.com/aseeber/PyFiji/issues/623), whose `ij.plugin.Text` is the
+    reader the refusal said the table would not have. What that refusal claimed is now
+    asserted the other way round: the public overload derives the flag from the default's
+    case (`Colors.java:82`) and the private one is handed it (`:88`), and
+    `text.color_to_string2` needs the second because its default is `null` — which always
+    derives *false* and could never reach `colors2` by derivation.
+
+    `lightGray` and `darkGray` are the two entries that make this a table rather than a
+    `capitalize()`, and they are asserted by position against `COLOR_NAMES` so the two
+    tuples cannot drift out of step.
+    """
+    colors = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+              / "ImageJ-1.54p" / "ij" / "plugin" / "Colors.java").read_text()
+    declared = colors.split("String[] colors2 = {")[1].split("}")[0]
+    assert tuple(re.findall(r'"([A-Za-z]+)"', declared)) == rdd.COLORS2
+    assert len(rdd.COLORS2) == len(rdd.COLOR_NAMES) == len(rdd.AWT_COLORS)
+    assert rdd.COLORS2[rdd.COLOR_NAMES.index("lightgray")] == "lightGray"
+    assert rdd.COLORS2[rdd.COLOR_NAMES.index("darkgray")] == "darkGray"
+    # derived, by the public overload: the default's case decides the table
+    assert rdd.get_color_name((255, 255, 0), "Yellow") == "Yellow"
+    assert rdd.get_color_name((255, 255, 0), "yellow") == "yellow"
+    # passed, by the private one: `null` default, capitalised answer
+    assert rdd.get_color_name((255, 255, 0), None, capitalized=True) == "Yellow"
+    assert rdd.get_color_name((255, 255, 0), None) == "yellow"
+    # and an unnamed colour still falls through to the default, whichever table
+    assert rdd.get_color_name((17, 34, 51), None, capitalized=True) is None
 
 
 def test_getColor_is_a_substring_chain_and_the_grey_arm_is_nested():

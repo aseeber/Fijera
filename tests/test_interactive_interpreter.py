@@ -141,14 +141,23 @@ def test_the_committed_cell_is_one_window_and_the_row_produces_exactly_it():
 def test_the_label_left_the_mechanism_queue_and_its_two_neighbours_did_not():
     """The queue fell by this label and by nothing else on this name.
 
-    `Fonts...` and `Open as Panel` are the other two `SimpleCommands` rows that named
-    `a non-image top-level window`; they want `ij.plugin.Text`'s window and `ControlPanel`'s
-    `TreePanel`, which is why one English phrase covered three rows and now covers two.
+    `Fonts...` and `Open as Panel` were the other two `SimpleCommands` rows that named
+    `a non-image top-level window`; they wanted `ij.plugin.Text`'s window and `ControlPanel`'s
+    `TreePanel`, which is why one English phrase covered three rows.
+
+    **One of the two is gone and it never wanted a window at all**
+    ([#623](https://github.com/aseeber/PyFiji/issues/623)): `Text.showDialog:49` is
+    `GUI.newNonBlockingDialog("Fonts")`, an `ij.gui.GenericDialog` subclass built at #536, so
+    the phrase was never true of that row. This test's subject is unaffected — the claim is
+    that *this* landing took one label and no others — and the clause about the neighbours is
+    kept with the correction attached, because what it was evidence for is that one English
+    phrase can cover rows wanting different things, and *wanting nothing of the sort* is the
+    sharper version of the same point.
     """
     live = cs.live_refusals()
     assert LABEL not in live
-    for still in ("Fonts...", "Open as Panel"):
-        assert cs.mechanism_named(live[still]) == "a non-image top-level window"
+    assert "Fonts..." not in live
+    assert cs.mechanism_named(live["Open as Panel"]) == "a non-image top-level window"
     assert LABEL not in simple_commands.MENU_GAPS
     assert simple_commands.MENU_ROWS[LABEL] == "interactive"
     assert "interactive" not in simple_commands.NOT_TRANSCRIBED

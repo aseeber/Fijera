@@ -1156,7 +1156,14 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # takes a label off a multi-label name. There are fourteen names and the queue holds
     # twenty-three labels, so such a landing is still available -- which is the one
     # reason to keep both numbers rather than collapse them.
-    assert len(cs.live_refusals()) == 23
+    # **23 -> 22 with [#623](https://github.com/aseeber/PyFiji/issues/623), AND THE
+    # VOCABULARY HOLDS AT 14** -- the landing the entry above said was still available, two
+    # tickets after it said so. `Edit > Options > Fonts...` comes off
+    # `a non-image top-level window`, which keeps nine labels, so the pair discriminates for
+    # the first time since #605: the queue falls, the name count does not, and five
+    # consecutive one-and-ones end. The argument for keeping both numbers is no longer an
+    # argument.
+    assert len(cs.live_refusals()) == 22
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

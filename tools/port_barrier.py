@@ -3743,7 +3743,32 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `MODULES` 306 -> **308** on two new modules, both in `ij1/`
 #: (`threshold_to_selection.py`, `selection.py`) — the first pair in a while with none in
 #: `ui/`, because a selection has no widget.
-MODULES = 308               # .py files under src/pyfiji that parse
+#:
+#: **893/1234/1 -> 894/1237/1 over 2128 -> 2132 methods with
+#: [#623](https://github.com/aseeber/PyFiji/issues/623)**: four arrived, none left, **none
+#: flipped**, measured rather than inferred — `transcribed_methods(Graph(<head>/src/pyfiji))`
+#: against the same call on the working tree, with `<head>` a `git archive HEAD src` unpacked
+#: into `build/`. The four are one class entire: `Text.<init>` (`built`) with `Text.run`,
+#: `Text.show_dialog` and `Text.dialog_item_changed` (`refuses`).
+#:
+#: **AND `REFUSING_DEFS` IS FLAT AT 342 BECAUSE IT GAINED ONE AND LOST ONE**, which is the
+#: first landing in this ledger where that number holds still over a *moving* population
+#: rather than over a still one. The gain is `ij1/text.py::Text.dialog_item_changed`, a
+#: branch on the `Color:` choice naming `Toolbar.setForegroundColor`; the loss is
+#: `ij1/roi_defaults_dialog.py::get_color_name`, whose `Colors.colors2` raise said in as many
+#: words that the table it wanted *"would have no reader"* — and the reader arrived in the
+#: same commit, three modules over, as `text.color_to_string2`. `WHOLE_BODY_REFUSALS` is
+#: flat at 83 and both of those are branches, so the pair's usual split does not even get a
+#: chance to show: what this landing demonstrates instead is that a flat `REFUSING_DEFS` can
+#: mean *one in, one out* and the count has no way to say so. The decomposition above is a
+#: hand count of two `raise` statements, one added and one deleted, and it is the only
+#: evidence this entry has for the claim.
+#:
+#: `MODULES` 308 -> **309** on one new module, `ij1/text.py`, with none in `ui/` — because
+#: the `Fonts` window is a `GenericDialog` and `ui/generic_dialog.py` already renders those.
+#: That is the whole of why this row's mechanism entry was mispriced; see
+#: `simple_commands.NOT_TRANSCRIBED`'s struck `"fonts"` comment.
+MODULES = 309               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 342         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 

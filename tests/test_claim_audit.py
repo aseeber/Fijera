@@ -655,16 +655,29 @@ def test_the_module_labels_include_the_rows_that_refuse():
     """
     rows = ca.module_rows()["simple_commands"]
     assert rows & ca.gapped_rows()
-    assert "Fonts..." in rows                          # a MENU_GAPS row, not a MENU_ROWS one
+    # `Open as Panel` since [#623](https://github.com/aseeber/PyFiji/issues/623), which made
+    # `Fonts...` run and so took the specimen out of `MENU_GAPS`. Two of this class's twenty
+    # gaps are left and this is the one whose sentence names a window; see the three tests
+    # below, which moved for the same reason on the same commit.
+    assert "Open as Panel" in rows                     # a MENU_GAPS row, not a MENU_ROWS one
 
 
 @pytest.mark.parametrize("verb", ["needs", "refuses at"])
 def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, verb):
     """The gate's off switch, and the reason there is no allowlist.
 
-    `Fonts...` is in `MECHANISM_GAPS`, so a sentence saying that row needs something stands
-    however transcribed that something is — and the day the table stops naming the row, this
-    falls silent by itself rather than being edited.
+    `Open as Panel` is in `MECHANISM_GAPS`, so a sentence saying that row needs something
+    stands however transcribed that something is — and the day the table stops naming the
+    row, this falls silent by itself rather than being edited.
+
+    **The specimen was `Fonts...` until
+    [#623](https://github.com/aseeber/PyFiji/issues/623)**, which made that row run — so the
+    sentence above came true exactly as written, on its own specimen, and the fix was to pick
+    another live gap rather than to touch `audit`. Worth the line because the claim *"this
+    falls silent by itself rather than being edited"* is about the **tool** and not about the
+    test: the gate stopped standing the sentence down, which is right, and the assertion that
+    it does so had to follow the table. A specimen chosen from a shrinking set is a test that
+    will keep needing this edit.
 
     **Parametrised over both verbs by #171, and that is the whole of its change to `audit`.**
     This oracle was reachable from `WANT` only: #153 built the row gate while widening the
@@ -673,7 +686,7 @@ def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, v
     requires a row and `CLAIM` still judges the class alone, which is asserted either side of
     this by #96's two founding specimens and by the residue test at the end of the file.
     """
-    text = f'"""A note.\n\n`Fonts...` {verb} `{_GD}` before it can draw.\n"""\n'
+    text = f'"""A note.\n\n`Open as Panel` {verb} `{_GD}` before it can draw.\n"""\n'
     planted = _plant(tmp_path, "planted.py", text)
     assert not ca.audit([planted]).findings
 
@@ -862,9 +875,16 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     the specimen expiring in the one way a row-keyed exemption can: the row ran, so it left
     `gapped_rows`, so the sentence that named it stopped being exempt and started being a
     finding. That is the gate working — a claim about a row that no longer waits *is* stale
-    — and it is why the fixture now names a row whose own module is still eight arms short.
-    `Fonts...` is `SimpleCommands`' and waits on a non-image top-level window for
-    `ij.plugin.Text`.
+    — and it is why the fixture now names a row whose own module is still some arms short.
+    `Open as Panel` is `SimpleCommands`' and waits on a non-image top-level window for
+    `ControlPanel`'s `TreePanel`.
+
+    **The specimen expired a second time at
+    [#623](https://github.com/aseeber/PyFiji/issues/623)**, which built `Fonts...` — the row
+    that replaced `Results... ` here. Twice is what makes the paragraph above a *rule* rather
+    than an account of one ticket: a fixture keyed on *a row that still waits* is a fixture
+    with a shelf life, and the shelf is this project's own backlog. `Open as Panel` is the
+    third and this class has one other gap left.
 
     **The class moved with it and for the same reason.** `ResultsTable` left
     `owed_by_a_prose_ruling()` on that commit too — the four sentences that named it went
@@ -881,7 +901,7 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     the other end of the same clause.
     """
     rt = "Over" + "lay"
-    named = f'"""A note.\n\n`Fonts...` refuses at `{rt}`.\n"""\n'
+    named = f'"""A note.\n\n`Open as Panel` refuses at `{rt}`.\n"""\n'
     assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
         "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
         "an oracle #153 already built, not with a rule that reads prose")

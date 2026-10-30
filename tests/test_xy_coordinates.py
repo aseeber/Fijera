@@ -947,7 +947,11 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # still the queue's largest.
     # 12 -> 11 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # **11 -> 10 with [#607](https://github.com/aseeber/PyFiji/issues/607)**: `Plugins > Macros > Interactive Interpreter...`, which ran at [#607](https://github.com/aseeber/PyFiji/issues/607) -- its class was built at #495 and what it was short of was one statement, `Editor.java:163`'s `ta.addKeyListener(this)`, described by four documents as `keyPressed:1135` when `:1135` is inside `keyReleased:1126-1137`.
-    assert by_mechanism["a non-image top-level window"] == 10
+    # **10 -> 9 with [#623](https://github.com/aseeber/PyFiji/issues/623)**:
+    # `Edit > Options > Fonts...`, the eleventh fall and the first where the label was never
+    # on the right entry -- `Text.showDialog:49` builds an `ij.gui.GenericDialog` subclass,
+    # not a window. The entry is still the queue's largest by a wide margin.
+    assert by_mechanism["a non-image top-level window"] == 9
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -1032,7 +1036,12 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # The margin is now 10 to 1, the widest this pair has recorded and the least
     # informative -- the runner-up was drained to one label by three other tickets, so
     # *largest* describes the queue's shape rather than this entry's size.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (10, 1)
+    # **(10, 1) -> (9, 1) with [#623](https://github.com/aseeber/PyFiji/issues/623)**, and
+    # the runner-up does not move: `Edit > Options > Fonts...` leaves because its sentence
+    # named a window class and `Text.showDialog:49` builds an `ij.gui.GenericDialog`
+    # subclass. The margin narrows for the first time since #607 and the entry above's
+    # reading holds -- *largest* is still a statement about the queue's shape.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (9, 1)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

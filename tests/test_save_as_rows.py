@@ -184,15 +184,17 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # `Editor.java:163`'s `ta.addKeyListener(this)` -- its class was built at #495 and four
     # documents named its door `keyPressed:1135`, which is inside `keyReleased:1126-1137`
     # (`keyPressed` is `:1086-1088`, body a commented-out line).
-    assert len(still) == 10, (
-        "the entry keeps its name because twelve other rows still want it; 22 before "
+    assert len(still) == 9, (
+        "the entry keeps its name because nine other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
         "17 before #547, which took `Synchronize Windows`, 16 before #554, which took "
         "`ij.plugin.frame.ContrastAdjuster`'s three at once, 13 before #555, which took "
         "`Threshold...` -- the last `ij.plugin.frame.PlugInDialog` label of all -- and 12 "
         "before #586, which gave `Interactive Interpreter...` back, and 13 before #588, "
-        "which took `Curve Fitting...`")
+        "which took `Curve Fitting...`, and 10 before #623, which took `Fonts...` -- the "
+        "first of them all whose sentence named this mechanism and whose row wanted an "
+        "ij.gui.GenericDialog subclass instead")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():

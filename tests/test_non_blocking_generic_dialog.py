@@ -218,7 +218,23 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     # weakening it: the sentence that would have stopped `Fonts...` second has been paid, so
     # the window is now the only thing in front of this row and the line-order assertion in
     # the test above is measuring a distance to a statement that would no longer refuse.
-    assert cs.mechanism_named(refusals["Fonts..."]) == "a non-image top-level window"
+    #
+    # **~~`Fonts...` did not move~~ — it moved at
+    # [#623](https://github.com/aseeber/PyFiji/issues/623), and the paragraph above is why
+    # it could.** Both halves of that correction were right and the conclusion drawn from
+    # them was not: `addSlider` *was* paid at #545, the window *was* then the only name in
+    # front of the row — and the window was never in front of it at all. `Text.java:49` is
+    # `GUI.newNonBlockingDialog("Fonts")`, this file's own subject, so the thing #536
+    # declared it had freed nothing by building is the thing that row needed. The distance
+    # this module measures (six statements from the constructor to `:55`) is still exactly
+    # right and is now a distance between two built statements.
+    #
+    # So the label leaves by neither of the two ways the entries above record. Not *the
+    # mechanism was paid and the row ran* and not *the sentence named the wrong statement*:
+    # the sentence named the wrong **kind of thing**, a window for a dialog, and no amount of
+    # re-reading the statement it stops at would have caught that. What caught it was
+    # transcribing the class.
+    assert "Fonts..." not in refusals
     counts = {}
     for sentence in refusals.values():
         name = cs.mechanism_named(sentence)

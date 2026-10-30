@@ -1245,6 +1245,53 @@ class FileSaver:
 #: in front of them — a transcription, not a measurement. So of the three entries this table
 #: has had since #494, one was a JDK subsystem that yielded to `jjs` (#572), one was ij1's
 #: own code all along, and the one left is the only true JDK encoder among them.
+#:
+#: **WHAT THE ENCODER IS ACTUALLY ASKED FOR, READ OFF `JpegWriter.java` FOR
+#: [#623](https://github.com/aseeber/PyFiji/issues/623)** — which was raised to account for
+#: this label and leaves it refusing on the name below, with the settings written down so the
+#: next reader does not have to find them. Every line here is the source of record,
+#: `build/ij1src/ImageJ-1.54p`, and **none of it is driven**: nothing in this repository has
+#: run `javax.imageio`'s JPEG writer, so this is a reading and a drive could still contradict
+#: it. Five decisions, and only one of them is a free parameter:
+#:
+#: * **the surface.** `:46-53` builds a `BufferedImage` of `TYPE_INT_RGB` unless the
+#:   processor has a default LUT and the image is not composite, not thresholded and carries
+#:   no shown overlay — then `TYPE_BYTE_GRAY`. **Both committed specimens carry `ovl=1`**
+#:   (`command-effects.tsv:72`'s `pre_a`/`pre_b`), so `overlay` is true and **both take the
+#:   colour arm**. That answers the question #606 asked for `Gif...` in the other direction:
+#:   the file is RGB, three components, and the greyscale path is unexercised by this cell.
+#: * **the flatten.** `:58-59` replaces the image with `imp.flatten()` when the overlay is
+#:   shown and not temporary — built at #526, which is why this row's refusal is *one
+#:   statement past* it.
+#: * **quality**, the only free parameter: `FileSaver.getJpegQuality()` (`:834`), which is
+#:   `get_jpeg_quality` below reading `prefs.JPEG`. **85 on this install and not
+#:   `JpegWriter.DEFAULT_QUALITY`'s 75** — derived, `prefs.get(prefs.JPEG)` answers 85 and
+#:   the `Key`'s own declaration says so, which is the figure a reader would get wrong by
+#:   taking the constant at `JpegWriter.java:21`. It reaches the writer as
+#:   `param.setCompressionQuality(quality/100f)` under `MODE_EXPLICIT` (`:75-76`).
+#: * **chroma subsampling**, which is derived from quality and not set: `disableSubsampling
+#:   = quality>=90` (`:80`). At 85 it is false, so the image goes through `new IIOImage(bi,
+#:   null, null)` (`:84`) and the writer's own default — **YUV420** — applies. 85 is five
+#:   below the branch, which is the one place this reading is sensitive to a preference: an
+#:   install at 90 writes 4:4:4 and a different file, and the committed cell would not say
+#:   so. The 90-and-up branch rewrites the `SOF` marker's
+#:   `HsamplingFactor`/`VsamplingFactor` to 1 through the metadata tree (`:90-122`).
+#:   `enhanceQuality` (`:152-155`) can override it and has no caller on this path.
+#: * **`setSourceSubsampling(1, 1, 0, 0)` at quality 100 only** (`:77-78`), which is the
+#:   identity and is there to stop a default being applied.
+#:
+#: Which fixes the **encoder** and not the bytes. What is left is IJG libjpeg 6b as compiled
+#: into the JDK — `jccolor`'s RGB-to-YCbCr, `jcsample`'s 2x2 box filter, `jfdctint`'s
+#: `JDCT_ISLOW` integer DCT, `jcdctmgr`'s quantisation off the baseline tables scaled by the
+#: quality, `jchuff`'s standard Huffman tables and `jcmarker`'s JFIF header. That is the
+#: bill, and `command-effects.tsv:72`'s `files=o.tif:<len>:<digest>` is what would grade it —
+#: **1953 bytes on the 8-bit specimen and 1017 on the 16-bit one**, each with a digest, so
+#: every stage has to be right at once and a near-miss is indistinguishable from a wrong one.
+#: (The two digests are deliberately not spelled here: `tools/sampled_cells.py` forbids a file
+#: asserting a value that is a *draw* on some other row, and both of these are.)
+#: `png_writer`'s precedent
+#: does not transfer — PNG's four free choices fell to one `jjs` round because PNG is
+#: lossless and a wrong filter choice still decodes to the same pixels.
 _OTHER_FORMATS = {
     "save_as_jpeg": ("saveAsJpeg", ":388-393",
                      "an ImageIO encoder, which JpegWriter.saveAsJpeg reaches at "

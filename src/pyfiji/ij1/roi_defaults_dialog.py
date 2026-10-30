@@ -182,7 +182,6 @@ from __future__ import annotations
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1 import toolbar
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Colors.colors`, `ij/plugin/Colors.java:14` — the thirteen names the Choice offers, in
 #: ij1's order, which is *not* alphabetical and is what `getNextChoice` reads back
@@ -196,6 +195,23 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: methods (`getColorName`'s pair of overloads and `getColor`), about fifty lines.
 COLOR_NAMES = ("red", "green", "blue", "magenta", "cyan", "yellow", "orange", "black",
                "white", "gray", "lightgray", "darkgray", "pink")
+
+#: `Colors.java:15` — `private static final String[] colors2`, the **second** table, in
+#: `COLOR_NAMES`' order and one-to-one with it. Two of the thirteen are camel-cased rather
+#: than capitalised (`lightGray`, `darkGray`), which is why this is a table and not
+#: `name.capitalize()` applied to the one above.
+#:
+#: **It was a named absence from #539 until
+#: [#623](https://github.com/aseeber/PyFiji/issues/623)**, and the sentence that declared
+#: it was right about why: *"transcribing it would add a table with no reader"*. The reader
+#: arrived with `ij.plugin.Text`, whose `:48` is `Colors.colorToString2(color)` — the
+#: three-argument `getColorName` with `useCapitalizedName` already true — and whose `:53`
+#: and `:54` hand every one of these thirteen strings to a `Choice`. So the absence was
+#: discharged by a label needing it rather than by anybody deciding the table was cheap,
+#: which is this file's own rule about where a foreign constant lives, applied in time
+#: rather than in space.
+COLORS2 = ("Red", "Green", "Blue", "Magenta", "Cyan", "Yellow", "Orange", "Black",
+           "White", "Gray", "lightGray", "darkGray", "Pink")
 
 #: The `Color` constants `get_color_name` compares against, in `COLOR_NAMES`' order —
 #: `java.awt.Color`'s thirteen public statics as RGB. The three greys are the triple worth
@@ -228,17 +244,36 @@ GRAY = AWT_COLORS[COLOR_NAMES.index("gray")]
 YELLOW = AWT_COLORS[COLOR_NAMES.index("yellow")]
 
 
-def get_color_name(color, default_name):
+def get_color_name(color, default_name, capitalized=None):
     """`Colors.getColorName(Color, String)`, Colors.java:80-104 — the two overloads.
 
     **The capitalisation branch is the interesting half.** `:82` reads the *default's* first
     character and, if it is upper case, answers out of a second table (`colors2`, `:15`)
     whose entries are `Red`, `Green`, … `lightGray`, `darkGray` — so the case of the
     fallback decides the case of the answer, and two of the thirteen are camel-cased rather
-    than capitalised. `RoiDefaultsDialog:18` passes `"yellow"`, so this row takes the
-    lower-case table and `colors2` is a **named absence**: transcribing it would add a
-    table with no reader, and the branch that would use it is one `Character.isUpperCase`
-    away for whoever needs it.
+    than capitalised. `RoiDefaultsDialog:18` passes `"yellow"`, so **this row still takes
+    the lower-case table**; what changed at
+    [#623](https://github.com/aseeber/PyFiji/issues/623) is that the other branch is now
+    live rather than a raise. The refusal it replaced declared `colors2` missing and said
+    *"transcribing it would add a table with no reader, and the branch that would use it is
+    one `Character.isUpperCase` away for whoever needs it"* — right in every clause and
+    discharged exactly as written: the reader is `text.color_to_string2`, the branch was one
+    test, and `COLORS2` above is the table. (Paraphrased rather than quoted whole, because
+    the sentence it replaced carried `silent_arms`' inline marker and a struck-through
+    quotation of it would keep that file in the corpus on a claim the same commit made
+    false. That is the trap this ledger has recorded three landings running, met here in
+    its one shape a strikethrough does not fix.)
+
+    **Both overloads, and the third parameter is the private one.** `Colors` has a public
+    `getColorName(Color,String)` (`:80-84`) that *derives* the flag from the default's case
+    and a private `getColorName(Color,String,boolean)` (`:88-104`) that is *passed* it;
+    `colorToString2:220` calls the private one with `(c, null, true)`, which no derivation
+    can produce — a `null` default always derives `false`. So `capitalized` defaults to
+    `None` meaning *derive*, which is the public overload, and `True`/`False` is the
+    private one. One function with a defaulted argument because the two differ in a
+    constant and not in a guard, which is `calibration.get_c_value_int`'s rule read the
+    way round that keeps them together, and the same shape as `text_roi.set_font`'s fourth
+    argument one module over.
 
     `null` is answered before anything else (`:81`), which matters because `Roi.getColor()`
     can be `null` in ij1 — `setColor(null)` is reachable from a macro — and the Choice then
@@ -252,13 +287,10 @@ def get_color_name(color, default_name):
     """
     if color is None:                                            # :81
         return default_name
-    if default_name and default_name[0].isupper():               # :82
-        raise NotTranscribed(
-            "PyFiji has no Colors.colors2 (Colors.java:15), the capitalised name table "
-            "Colors.getColorName:89 selects when the default name starts upper case; "
-            "RoiDefaultsDialog:18 passes the lower-case yellow and no other caller here "
-            "is built, so the table would have no reader")
-    for name, rgb in zip(COLOR_NAMES, AWT_COLORS):               # :90-102
+    if capitalized is None:                                      # :82, the public overload
+        capitalized = bool(default_name) and default_name[0].isupper()
+    names = COLORS2 if capitalized else COLOR_NAMES              # :89
+    for name, rgb in zip(names, AWT_COLORS):                     # :90-102
         if tuple(color) == rgb:
             return name
     return default_name                                          # :103

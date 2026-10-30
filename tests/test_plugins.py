@@ -706,12 +706,20 @@ def test_a_refusal_row_still_says_not_built_yet_and_names_itself():
     **refutation**, which is the case the previous paragraph did not imagine, and the
     substitute is named for the same reason the last one was.
 
-    `Fonts...` is `Plugins > Utilities`' own and is
+    **And it was `Fonts...` until [#623](https://github.com/aseeber/PyFiji/issues/623)**,
+    which is the **third** substitution and the first by a row leaving because its refusal
+    named the wrong *kind* of thing: that sentence said *a non-image top-level window for
+    `ij.plugin.Text`*, and `Text.showDialog:49` builds an `ij.gui.GenericDialog` subclass
+    that had been in the tree since #536. Three substitutions, three different ways for a
+    named row to stop being one — built, refuted, mis-filed — and the assertion caught all
+    three the same way, by going red on the commit.
+
+    `Open as Panel` is `Plugins > Utilities`' own and is
     [#147](https://github.com/aseeber/PyFiji/issues/147)'s — a non-image top-level window
-    for `ij.plugin.Text` — so the next ticket to take a row out from under this assertion has
-    one sentence to write and knows where.
+    for `ControlPanel`'s `TreePanel`, which really is a window class — so the next ticket to
+    take a row out from under this assertion has one sentence to write and knows where.
     """
-    label = "Fonts..."
+    label = "Open as Panel"
     assert not executer.is_built(executer.COMMANDS[label][0], label), (
         f"{label} is built now; point this test at another NotBuilt row and say which ticket "
         f"moved it")
