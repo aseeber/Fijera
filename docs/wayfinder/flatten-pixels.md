@@ -204,6 +204,28 @@ A row filed under the older name would now read as waiting on a thing this port 
 `tests/test_flatten.py::test_the_new_name_is_not_a_second_spelling_of_the_older_rasterisation_entry`
 asserts the two site sets are disjoint, which is the half a rename could not fake.
 
+> **BOTH NAMES ARE RETIRED NOW, AND THE SECOND ONE WENT WITH THE THING IT NAMED PAID.**
+> #622 took `java.awt.Graphics2D's own rasterisation` by re-reading it; and
+> [#629](https://github.com/aseeber/PyFiji/issues/629) measured the coverage — the
+> greyscale `VALUE_TEXT_ANTIALIAS_ON` table, `src/pyfiji/ij1/glyph_pixels_grey.txt`, 0
+> differing pixels of 1,658,880 between the two hint settings its labels reach it by — so
+> `Show LUT` runs and `Java2D's antialiased coverage` is gone too.
+>
+> `Calibration Bar...` did **not** run, and that is the finding. With the rasteriser built,
+> `ImagePlus.flatten` over that row's own 136-element overlay returned a digest instead of
+> raising: five `TextRoi`s went down `roi.draw_roi`'s RECTANGLE arm and drew their **boxes**,
+> because ADR 0007 §6 makes a `Roi` one class with a subtype and `ImageCanvas.java:418-419`'s
+> fork had nowhere to land. The sentence `image_canvas._draw_roi` had carried since #526 —
+> *"`:418-419`'s `TextRoi` fork is refused one level down"* — was a prediction read as a
+> statement for 103 tickets, and one level down had no test for the subtype at all. The row
+> re-files onto `ij.gui.TextRoi.drawText`, which keeps two thirds of this name's site set,
+> and the silent arm is now a raise.
+>
+> **So the table above is right about where this row stops and wrong about why.** #526 priced
+> the labels at *32 distinct colours against 2*, and that price was real and is paid; what is
+> left is four fifths of a method — the font, the justification, the background fill and the
+> `getAngle` rotation — that was never about antialiasing at all.
+
 ---
 
 ## 5. Two things the walk could not see, written down rather than worked around

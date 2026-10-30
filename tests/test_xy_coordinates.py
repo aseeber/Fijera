@@ -1049,7 +1049,18 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # none and adds one to the field. That is the case the entry above could not distinguish
     # while the runner-up sat at one: *largest* is a statement about the queue's shape, and
     # the shape can change at either end.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (9, 2)
+    # **(9, 2) -> (9, 1) with [#629](https://github.com/aseeber/PyFiji/issues/629)**,
+    # and the runner-up moves a second consecutive time -- back to one, by the label
+    # that arrived at #622 **running**. `Show LUT` was the second label on
+    # `Java2D's antialiased coverage`; that entry's mechanism is measured and gone,
+    # `Calibration Bar...` re-filed onto `ij.gui.TextRoi.drawText`, and the field is
+    # back to a one-label runner-up under an untouched leader.
+    #
+    # So this pair has now watched the runner-up go 1 -> 2 -> 1 across two landings
+    # with the leader fixed at nine throughout, which is the clearest form of the
+    # entry above's point: *largest* has been a true statement about this entry for
+    # four landings in which its own size never changed.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (9, 1)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

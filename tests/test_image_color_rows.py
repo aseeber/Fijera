@@ -69,7 +69,11 @@ OWNED = {
     # window. So the two rows differed by a ticket rather than by a kind of thing.
     "Channels Tool...": (channels, "runs"),                       # color05
     "Stack to RGB": (rgb_stack_converter, "runs"),                # color07
-    "Show LUT": (lut_viewer, "refuses"),                          # color09
+    # **`refuses` -> `runs` with [#629](https://github.com/aseeber/PyFiji/issues/629)**,
+    # which measured the greyscale glyph coverage `:50`'s hint resolves to. With that, all
+    # six rows of this submenu run and `OWNED` has no `refuses` left in it — the first time
+    # since #335 raised the set.
+    "Show LUT": (lut_viewer, "runs"),                             # color09
     # **`refuses` -> `runs` with [#499](https://github.com/aseeber/PyFiji/issues/499)**,
     # which builds `ij.plugin.frame.PlugInDialog` — the class this row and `Channels Tool...`
     # both stop at `super(...)` on. One of the two came back and the other did not, and §6 is
@@ -431,15 +435,24 @@ def test_the_rgb_guard_is_the_one_statement_of_this_row_that_answers():
     assert lut_viewer.LutViewer().run(imp.processor()) is None
     assert logged() == ["RGB images do not have LUTs."]
 
-    # The other arm draws the whole picture and stops at `:116`, so the sentence that comes
-    # back is `RasterPainter`'s and not this module's: after
-    # [#622](https://github.com/aseeber/PyFiji/issues/622) the refusal is raised where
-    # Java2D would have drawn, which is one frame below `LutViewer.run`.
+    # The other arm draws the whole picture and finishes. `None` is what `run` answered on
+    # the guard's arm and an `ImagePlus` is what it answers here, which is the cheapest
+    # statement of the difference the two arms make and the one that would have caught a
+    # guard widened by accident.
+    from pyfiji.ij1 import lut_window
+
+    IJ.logs.clear()
     grey = ImagePlus("g", np.zeros((1, 1, 1, 2, 2), dtype=np.uint8), GRAY8)
     viewer = lut_viewer.LutViewer()
     viewer.setup("", grey)                      # `:19`, and `:37` reads the field it sets
-    with pytest.raises(NotTranscribed, match="antialiased coverage of a glyph"):
-        viewer.run(grey.processor())
+    saved = lut_window.show_listener
+    lut_window.show_listener = lambda window: window
+    try:
+        produced = viewer.run(grey.processor())
+    finally:
+        lut_window.show_listener = saved
+    assert produced is not None and produced.title == lut_viewer.IMAGE_TITLE
+    assert logged() == [], "the guard's arm is the only one that logs"
 
 
 # ===========================================================================
@@ -447,15 +460,19 @@ def test_the_rgb_guard_is_the_one_statement_of_this_row_that_answers():
 # ===========================================================================
 
 def _picture():
-    """The raster `LutViewer.run` has drawn when `:116` stops it, on a grayscale LUT.
+    """The raster `LutViewer.run` draws, on a grayscale LUT, as a `RasterPainter`.
 
-    Reaching into a buffer the row throws away is deliberate and is the opposite of
-    `test_a_refused_shape_leaves_no_half_painted_image_behind` in `tests/test_flatten.py`:
-    that test asserts no *caller* can see a half-inked image, and this one is not a caller.
     The spy is on the constructor because that is the only handle — `run`'s painter is a
-    local, exactly as `flatten`'s is.
+    local, exactly as `flatten`'s is — and it is still the way in now that the row finishes:
+    `run` returns the `ImagePlus`, and these tests read *the buffer* so that the geometry
+    assertions below stay about the drawing rather than about the wrapper.
+
+    `lut_window.show_listener` is given a stand-in for the duration, because `:122` opens a
+    window and this file puts none on anybody's screen. It answers nothing: these tests are
+    about pixels, and `tests/test_lut_window.py` is where the window is driven.
     """
     from pyfiji import raster_painter
+    from pyfiji.ij1 import lut_window
 
     captured = {}
     original = raster_painter.RasterPainter.__init__
@@ -465,14 +482,16 @@ def _picture():
         captured["painter"] = self
 
     raster_painter.RasterPainter.__init__ = spy
+    saved = lut_window.show_listener
+    lut_window.show_listener = lambda window: window
     try:
         imp = ImagePlus("g", np.zeros((1, 1, 1, 8, 8), dtype=np.uint8), GRAY8)
         viewer = lut_viewer.LutViewer()
         viewer.setup("", imp)
-        with pytest.raises(NotTranscribed):
-            viewer.run(imp.processor())
+        viewer.run(imp.processor())
     finally:
         raster_painter.RasterPainter.__init__ = original
+        lut_window.show_listener = saved
     return captured["painter"]
 
 
@@ -482,7 +501,9 @@ def test_the_picture_is_drawn_under_the_two_hints_lut_viewer_actually_sets():
     `KEY_ANTIALIASING` is never named in `LutViewer.java`, so Java2D's own
     `VALUE_ANTIALIAS_OFF` stands and every shape below is in `flatten-reference.tsv`'s
     two-colour column. `KEY_TEXT_ANTIALIASING` *is* named, in the greyscale arm, which is
-    the one thing the picture needs and this tree has not measured.
+    the one thing the picture needed and which
+    [#629](https://github.com/aseeber/PyFiji/issues/629) measured into
+    `src/pyfiji/ij1/glyph_pixels_grey.txt`.
     """
     painter = _picture()
     assert (painter.width, painter.height) == (lut_viewer.IMAGE_WIDTH,
@@ -496,16 +517,34 @@ def test_the_white_fill_starts_one_pixel_left_of_the_image_and_so_misses_a_colum
     """`:53`'s `fillRect(-1, 0, imageWidth, imageHeight)` — ij1's own off-by-one.
 
     326 columns of fill starting at `-1` cover `-1..324`, so column **325** is never
-    painted and keeps whatever `IJ.getInstance().createImage` handed over. That is 188
-    pixels of `command-effects.tsv:173`'s digest this port has read off the JDK rather than
-    measured, and it is named in `lut_viewer.CREATED_IMAGE_PIXEL` rather than hidden.
+    painted and keeps whatever `IJ.getInstance().createImage` handed over — 188 pixels of
+    `command-effects.tsv:173`'s digest.
+
+    **Grey 237 and not black**, which is
+    [#629](https://github.com/aseeber/PyFiji/issues/629)'s correction to a reading that had
+    stood since this module existed. `Component.createImage` is an `OffScreenImage`, whose
+    constructor ends in `initBackground()` and fills the raster with the **component's
+    background**; the component is the `ij.ImageJ` frame and that colour is a public static
+    of the class, measured `Color[r=237,g=237,b=237]` by `tools/lut_picture_reference.js`.
+    The old reading stopped one method short and called the raster zero-filled.
     """
     painter = _picture()
     assert set(np.unique(painter.buffer[:, 325]).tolist()) == \
         {lut_viewer.CREATED_IMAGE_PIXEL}
+    assert lut_viewer.CREATED_IMAGE_PIXEL == 0xFFEDEDED
+    assert 0xED == 237
     # Column 324 is the last one the fill reaches, and it is white above the frame.
     assert painter.buffer[0, 324] == 0xFFFFFFFF
     assert painter.buffer[0, 0] == 0xFFFFFFFF
+    # And the reference measured the same colour from the other end: `frameBackground` is
+    # the field read, `digest` is what the picture hashes to with it, and that digest is the
+    # cell. A wrong column 325 moves the digest and nothing else here would notice.
+    picture = dict(line.rstrip("\n").split("\t", 1)
+                   for line in (pathlib.Path(__file__).resolve().parent.parent / "docs"
+                                / "wayfinder" / "lut-viewer-picture.tsv")
+                   .read_text(encoding="utf-8").splitlines()[1:])
+    assert picture["frameBackground"] == "java.awt.Color[r=237,g=237,b=237]"
+    assert picture["digest"] == dict(cs.cell_keys(ROWS["Show LUT"]["after_a"]))["img.px"]
 
 
 def test_the_frame_and_the_colour_bar_land_where_the_arithmetic_says():
@@ -642,19 +681,28 @@ def test_the_two_refusals_name_two_mechanisms_and_exactly_one_is_new():
     # [#622](https://github.com/aseeber/PyFiji/issues/622), with the row still refusing.**
     # That landing built everything `LutViewer.run` draws except three `drawString`s, and
     # what is left is the table `Analyze ▸ Tools ▸ Calibration Bar...` waits on — so this
-    # submenu's one surviving refusal names a mechanism it did not coin and the vocabulary
-    # falls without a row moving. `tests/test_flatten.py` is where that ledger entry lives,
-    # because the surviving name is that file's.
-    assert named == {
-        "Show LUT": "Java2D's antialiased coverage",
-    }
+    # submenu's one surviving refusal named a mechanism it did not coin and the vocabulary
+    # fell without a row moving.
+    #
+    # **And the set is empty as of [#629](https://github.com/aseeber/PyFiji/issues/629)**,
+    # which measured that table: the submenu that #335 raised with six refusing rows now has
+    # none. The assertion is kept as an emptiness rather than deleted, because this file's
+    # own history is that labels come *back* into it — `Color Picker...` refused again
+    # between #335 and #499 — and an empty dictionary is the cheapest way to notice.
+    assert named == {}
+    # The name `Show LUT` was last filed under is retired in the same landing and its label
+    # count is what retired it: `Java2D's antialiased coverage` held two, one ran and one
+    # re-filed, so the vocabulary is flat and the queue fell by one. This submenu's rows
+    # account for exactly half of that, which is the fourth angle this table has had on the
+    # same fact — the first three are the comment below.
+    assert "Java2D's antialiased coverage" not in dict(cs.MECHANISM_NAMES)
     # **One refusal and one mechanism as of #535**, which built `Channels Tool...`' window.
     # The vocabulary did not move in either direction, and that is this table's third reading
     # of the same fact from a third angle: #499's departure shared its name with a label that
     # stayed, #535's departure *was* that label, and the name survives both because fifteen
     # other rows across the tree still wait on it. A table that tracked the vocabulary by its
     # own six rows would have retired the name twice and been wrong twice.
-    assert len(set(named.values())) == 1
+    assert len(set(named.values())) == 0
 
 
 def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree():
@@ -686,12 +734,24 @@ def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree
     # to `java.awt.Graphics2D`. Everything the paragraphs above say about #445's two nodes
     # is still true of `Image ▸ Stacks ▸ Label...`; what changed is that neither of them was
     # still an absence when this entry was re-read.
-    name = "java.awt.Graphics2D's own rasterisation"
-    assert name not in dict(cs.MECHANISM_NAMES)
-    assert name not in mr.SITES
-    assert name not in mr.NARROW
-    assert ("ij.plugin.filter.LutViewer", "scaledX") in \
-        mr.SITES["Java2D's antialiased coverage"]
+    #
+    # **And [#629](https://github.com/aseeber/PyFiji/issues/629) retired the successor the
+    # same way, one ticket later.** `Java2D's antialiased coverage` is gone from both tools
+    # and so is the `scaledX` seed; what survives is the *other* two thirds of that site
+    # set, under `ij.gui.TextRoi.drawText`, because the label that kept refusing is
+    # `Calibration Bar...` and the fork it waits on is `ImageCanvas.drawRoi`. So this row
+    # has had three mechanism names and has left all three behind, and each departure took a
+    # different part of a site set with it: #622 took all three nodes of one name, #629 took
+    # one node of the next.
+    for name in ("java.awt.Graphics2D's own rasterisation",
+                 "Java2D's antialiased coverage"):
+        assert name not in dict(cs.MECHANISM_NAMES)
+        assert name not in mr.SITES
+        assert name not in mr.NARROW
+    assert ("ij.plugin.filter.LutViewer", "scaledX") not in {
+        site for sites in mr.SITES.values() for site in sites}
+    assert mr.SITES["ij.gui.TextRoi.drawText"] == frozenset({
+        ("ij.gui.ImageCanvas", "drawRoi"), ("ij.gui.TextRoi", "drawText")})
 
     from pyfiji.ij1 import lut as lut_module
 
@@ -741,37 +801,28 @@ def test_the_two_window_rows_are_plug_in_dialogs_and_neither_says_so_any_more():
             assert cell["wins"].endswith(f"|{title}")
 
 
-@pytest.mark.parametrize("label", ["Show LUT"])
-def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
-    """The class door and the row door — and after #622 they are **not one string apart**.
+def test_this_submenu_has_no_refusing_row_left_and_no_sentence_standing():
+    """**The departure, as an absence somebody looks for** — this file's shape for one.
 
-    `gel_analyzer._refuse`'s contract is that a module whose class raises a different
-    sentence from its `MENU_GAPS` entry gives a macro caller and a clicker two different
-    accounts of one absence. The contract holds and the *mechanism* is what it is about:
-    `lut_viewer` has no `_refuse` any more, because the statement its row stops at is
-    `Graphics2D.drawString` and `pyfiji.raster_painter` is where that is refused — one
-    frame below, which is `raster_painter`'s own rule that a primitive raises *where Java2D
-    would have drawn*. `ImagePlus.flatten` has had exactly this shape since #526 and it is
-    the reason the painter's sentence is written to be true of whichever caller built it.
-
-    So the assertion is on `mechanism_named` rather than on string equality: the two doors
-    have to agree about the mechanism, and the clicker's account is allowed to be the more
-    specific of the two.
+    `Show LUT` was the last of the six to refuse, and the two things a retired refusal
+    leaves behind if nobody takes them out are a `MENU_GAPS` entry and a module-level
+    sentence. `test_the_two_window_rows_are_plug_in_dialogs_and_neither_says_so_any_more`
+    is the same probe over `Channels Tool...` and `Color Picker...`; this generalises it to
+    the whole submenu, so a seventh row arriving refused would fail here rather than
+    quietly.
     """
-    module = OWNED[label][0]
-    assert executer.MECHANISM_GAPS[label] == module.NOT_TRANSCRIBED_SENTENCE
-    assert not hasattr(module, "_refuse")
-
-    imp = ImagePlus("g", np.zeros((1, 1, 1, 4, 4), dtype=np.uint8), GRAY8)
-    viewer = module.LutViewer()
-    assert viewer.setup("", imp) == module.SETUP_FLAGS
-    with pytest.raises(NotTranscribed) as raised:
-        viewer.run(imp.processor())
-    assert cs.mechanism_named(str(raised.value)) == \
-        cs.mechanism_named(module.NOT_TRANSCRIBED_SENTENCE)
-    assert "VALUE_TEXT_ANTIALIAS_ON" in str(raised.value), (
-        "the clicker is told which of the two text hints is unmeasured, which the row "
-        "door's sentence also says and `mechanism_named` cannot see")
+    for label, (module, outcome) in OWNED.items():
+        assert outcome == "runs", label
+        assert label not in executer.MECHANISM_GAPS, label
+        assert getattr(module, "NOT_TRANSCRIBED_SENTENCE", None) is None, label
+    # `channels._refuse` survives its row running, and that is the one exception worth
+    # naming rather than excluding silently: `ACTIVE_CHANNELS_SENTENCE` is an arm of one
+    # checkbox and not a door, so the helper has a caller and no `MENU_GAPS` entry. The
+    # other five modules have no raiser at all.
+    assert hasattr(channels, "_refuse")
+    for module in (channel_splitter, channel_arranger, rgb_stack_converter, lut_viewer,
+                   color_picker):
+        assert not hasattr(module, "_refuse"), module.__name__
 
 
 # ===========================================================================

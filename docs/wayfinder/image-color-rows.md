@@ -208,6 +208,61 @@ refused. The reason is not the classes: it is that `Image > Color` is half windo
 pictures and half arithmetic, and only the arithmetic half was ever this ticket's to
 build.
 
+## 6c. Both bills paid, and one of the two readings was wrong ([#629](https://github.com/aseeber/PyFiji/issues/629))
+
+`Show LUT` **runs**. `command-effects.tsv:173`'s `img.px=2c623b95` is reproduced on both
+specimens, the row opens its window, and `tools/lut_picture_reference.js` hashes the same
+picture to the same digest in a JVM with no Fiji in it. §6b below is what #622 left and is
+kept as written, because one of its two paragraphs was right and the other was not.
+
+**The glyphs: right, and the sample was the wrong one to add a `0` to.** The bill was a
+greyscale coverage table and `tools/glyph_grey_reference.js` measured it — every code point
+32..255 at `glyph_pixels.txt`'s five sizes in both styles, written to
+`src/pyfiji/ij1/glyph_pixels_grey.txt`. Three things came out of that round that the
+paragraph below could not have predicted:
+
+* **The two hint settings are one rasteriser**, measured: `LutViewer.java:50`'s explicit
+  `VALUE_TEXT_ANTIALIAS_ON` and `ImagePlus.flatten`'s deferring default under
+  `KEY_ANTIALIASING` ON give **0 differing pixels of 1,658,880**. So one table serves both
+  rows, which is what #622 predicted and what nothing had measured.
+* **The LCD hint is only LCD on an opaque surface.** `SurfaceData.canRenderLCDText` requires
+  `Transparency.OPAQUE`, so on a `TYPE_INT_ARGB` image Java2D falls back to the greyscale
+  renderer without saying so — 0 differing pixels against `VALUE_TEXT_ANTIALIAS_ON` there
+  and 47,230 on a `TYPE_INT_RGB`. `ImagePlus.flatten:3231` makes exactly a `TYPE_INT_ARGB`,
+  so **no overlay element drawn through flatten can be sub-pixel text whatever hint its own
+  code sets**, and `glyph_pixels.txt` is unreachable from there.
+* **The blend is a formula and not the obvious one.** `MUL8(fg, a) + MUL8(bg, 255 - a)` with
+  `MUL8(x,y) = (x*y + 127) / 255` — two independent roundings added, not a rounded
+  interpolation. Four candidate rules were evaluated over 35,389,440 cells and each of the
+  four is out by one somewhere; `fonts.grey_blend` is the one that is not.
+
+**Column 325: wrong, and the committed cell is what said so.** `CREATED_IMAGE_PIXEL` read
+the `createImage` raster as opaque black off the JDK. It is **grey 237**:
+`OffScreenImage`'s constructor ends in `initBackground()`, which fills the raster with the
+*component's background colour*, and the component is the `ij.ImageJ` frame — whose
+background is a public static of that class, measured `Color[r=237,g=237,b=237]`. The
+reading stopped one method short of the one that fills.
+
+Three independent things agree on 237 and none of them is the constant: the jjs reference's
+digest is the cell's; a brute-force search over all 256 greys for the one that turns this
+port's picture into that digest returns exactly one; and **`tools/java_text_ref.js:44` reads
+`var BG = new Color(237, 237, 237);   // ImageJ.backgroundColor`**.
+
+> **The third one is this tree's own answer, written down and unread for the whole time the
+> wrong sentence stood.** A reference script written for a different ticket had the number
+> *and* the field it comes from, in a comment, on one line — and §6b below quotes that very
+> file's 237 as a property of the *sample* rather than as the thing `createImage` returns.
+> The old reading did not look for an answer the repo might already hold; it walked the JDK
+> from `Component.createImage` and stopped at the allocation, one method above the one that
+> fills.
+
+> **The lesson is the one #622 wrote one level up and did not apply here.** That ticket's
+> finding was *before pricing a drawing as unreachable, ask which hints the caller sets*. A
+> reading that walks a JDK call chain and stops at the allocation has the same shape as a
+> reading that stops at `KEY_ANTIALIASING`: it is a chain followed until it looks finished.
+> `OffScreenImage.initBackground` is one method past where the old sentence stopped, and the
+> committed digest had been able to say so for the whole time the sentence stood.
+
 ## 6b. What `Show LUT` still owes, measured ([#622](https://github.com/aseeber/PyFiji/issues/622))
 
 Of the 61,288 pixels `command-effects.tsv:173` digests, two sets are not derived and the

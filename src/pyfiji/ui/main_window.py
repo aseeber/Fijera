@@ -16,9 +16,9 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster, editor,
                         executer, fitter, frame_commands, gui, histogram_window, image_canvas,
-                        image_plus, imagej, line_width_adjuster, macro_installer, menus,
-                        paste_controller, recorder, roi_manager, sync_windows, text_window,
-                        threshold_adjuster)
+                        image_plus, imagej, line_width_adjuster, lut_window,
+                        macro_installer, menus, paste_controller, recorder, roi_manager,
+                        sync_windows, text_window, threshold_adjuster)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -450,6 +450,12 @@ class MainWindow(QWidget):
         # `image_plus.show_listener` would run machinery ij1 skips, and `open_image`'s
         # stack-size fork would then have had to learn an `ij1` class name to undo it.
         histogram_window.show_listener = self._open_histogram_window
+        # The nineteenth, [#629](https://github.com/aseeber/PyFiji/issues/629)'s, and the
+        # **second** image window with a seam of its own. The reason is the mirror image of
+        # the one above: `LutViewer.java:122` constructs `new LutWindow(imp, new
+        # ImageCanvas(imp), ip)` directly and never calls `ImagePlus.show()`, so routing it
+        # through `image_plus.show_listener` would run machinery that path skips.
+        lut_window.show_listener = self._open_lut_window
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1769,6 +1775,20 @@ class MainWindow(QWidget):
 
         return self._show_image(
             window.imp, lambda app, imp: HistogramWindow(app, window))
+
+    def _open_lut_window(self, window):
+        """`lut_window.show_listener` — `LutViewer.java:122`'s constructor.
+
+        The same emit-and-wait as `_open_histogram_window`, because it is the same
+        statement one subclass over: `LutWindow`'s `super(imp, ic)` reaches
+        `WindowManager.addWindow` through `ImageWindow`'s, so the registration this needs
+        is the registration every image window needs. `command-effects.tsv:173`'s
+        `nwin=2>3` and `front=Look-Up Table` are that registration measured.
+        """
+        from pyfiji.ui.lut_window import LutWindow
+
+        return self._show_image(
+            window.imp, lambda app, imp: LutWindow(app, window))
 
     # -- ImagePlus.show's two halves ---------------------------------------
     def _show_image(self, imp, factory=None):
