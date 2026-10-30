@@ -153,11 +153,21 @@ def test_the_label_left_the_mechanism_queue_and_its_two_neighbours_did_not():
     kept with the correction attached, because what it was evidence for is that one English
     phrase can cover rows wanting different things, and *wanting nothing of the sort* is the
     sharper version of the same point.
+
+    **And the second neighbour has moved off the phrase too**, at
+    [#631](https://github.com/aseeber/PyFiji/issues/631), by the opposite route: that
+    landing **built** `ControlPanel`'s `TreePanel`, so `Open as Panel` wanted exactly what
+    the phrase said and got it — and still refuses, on the two `Prefs.set` calls at
+    `SimpleCommands.java:189-190` that stand in front of the call reaching the window. So the
+    three rows one English phrase covered have now left it three different ways: this one by
+    running, `Fonts...` because the phrase was never true of it, and `Open as Panel` because
+    the phrase came true and was not the end of the row. The clause is kept with both
+    corrections attached for the reason the paragraph above gives.
     """
     live = cs.live_refusals()
     assert LABEL not in live
     assert "Fonts..." not in live
-    assert cs.mechanism_named(live["Open as Panel"]) == "a non-image top-level window"
+    assert cs.mechanism_named(live["Open as Panel"]) == "a preference write"
     assert LABEL not in simple_commands.MENU_GAPS
     assert simple_commands.MENU_ROWS[LABEL] == "interactive"
     assert "interactive" not in simple_commands.NOT_TRANSCRIBED

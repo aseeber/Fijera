@@ -16,7 +16,7 @@ share is something else, and it is the finding:
 | `Find Commands...` | `ij.plugin.CommandFinder` | none | **runs** | — |
 | `Commands...` | `ij.plugin.frame.Commands` | `super("Commands")`, `:32` | refuses | a non-image top-level window |
 | `Monitor Memory...` | `ij.plugin.frame.MemoryMonitor` | `super("Memory")`, `:29` | refuses | a non-image top-level window |
-| `Control Panel...` | `ij.plugin.ControlPanel` | `newPanel(root)`, `:80-81` | refuses | a non-image top-level window |
+| `Control Panel...` | `ij.plugin.ControlPanel` | ~~`newPanel(root)`, `:80-81`~~ none | **runs** ([#631](https://github.com/aseeber/PyFiji/issues/631)) | ~~a non-image top-level window~~, paid |
 | `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
 | `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `the JVM's own property table` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then) |
 | `Benchmark` | `ij.plugin.Benchmark` | `IJ.setAutoThreshold(imp, "Default")`, `:98` | refuses | `IJ.setAutoThreshold` ([#527](https://github.com/aseeber/PyFiji/issues/527); `imp.paste()` at `:97` and a floating paste selection until then) |
@@ -160,6 +160,20 @@ one measurement of the **instrument**:
   `WindowManager.setWindow` assigns `frontWindow`/`frontFrame` and touches no list
   (`WindowManager.java:436-450`). Its preferences are written by `saveProperties` from
   `windowClosing` (`:947-948`), which the dismissal does not reach either.
+
+  **The window is built as of [#631](https://github.com/aseeber/PyFiji/issues/631) and the
+  cell is still empty**, which is the strongest form this paragraph can take: the row runs,
+  `ui/control_panel.TreePanel` opens, and `WindowManager.get_non_image_titles()` answers with
+  nothing — asserted in one test, `tests/test_control_panel.py`'s first. So the reading above
+  was not a prediction about an unbuilt row; it was a statement about a registration, and
+  paying the window left it true word for word. The row's own refusal sentence said **both**
+  things at once and only the first half retired with it.
+
+  And `:80-81` turns out not to be where the row stops on this install either.
+  `docs/wayfinder/ij-prefs-fixture.txt:7` is `.Control_Panel.@Main=1212 247 136 402`, so
+  `restoreVisiblePanels` (`:79`) builds the panel and `panels` is not empty when `:80` asks —
+  the statement every sentence about this row pointed at for 310 tickets is the arm a fresh
+  install takes and this one does not.
 
 So the `silent` predicate in `--pane tier` marked this row as the cheap one in the ticket, and
 what it had actually found was a window registration. **A row whose cell is empty is a row

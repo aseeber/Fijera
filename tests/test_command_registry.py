@@ -622,6 +622,17 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     time by a landing, never by a reading. A test that pins *the mapping is total* has to
     name a live refusal, and a tree whose whole purpose is to retire those will keep taking
     its specimens away.
+
+    **AND THE FOURTH RE-POINTING IS THE FIRST THAT IS NOT A SPECIMEN LEAVING.**
+    [#631](https://github.com/aseeber/PyFiji/issues/631) built `ControlPanel`'s window, so
+    `Open as Panel` is still a live refusal and its sentence names a **different** mechanism:
+    `a preference write`, the two `Prefs.set` calls at `SimpleCommands.java:189-190` standing
+    in front of the call that reaches the now-built window. The grip this costs is the one
+    the paragraph above bought it for — the sentence no longer spells two alternatives of one
+    pattern, so the alternation inside an entry is exercised by nothing here — and the grip
+    it gains is new: this is the first time the assertion has had to be re-pointed because a
+    label **moved between entries while refusing**, which is the one event the three earlier
+    re-pointings could not produce.
     """
     live = cs.live_refusals()
     ambiguous = {label: [name for name, pattern in cs.MECHANISM_NAMES
@@ -631,7 +642,7 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
         {k: v for k, v in ambiguous.items() if len(v) != 1}
     assert "Interactive Interpreter..." not in live
     assert "Fonts..." not in live
-    assert cs.mechanism_named(live["Open as Panel"]) == "a non-image top-level window"
+    assert cs.mechanism_named(live["Open as Panel"]) == "a preference write"
 
 
 def test_first_match_wins_when_two_patterns_do_compete():
@@ -2410,7 +2421,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # kind, right about the thing, and still not the last wall -- which no amount of
     # re-reading could have shown, because the only way to find it was to build the
     # mechanism and watch `ImagePlus.flatten` return a digest instead of raising.
-    assert sum(counts) == len(live) == 21, (
+    #
+    # **21 -> 20 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, one label:
+    # `Plugins > Utilities > Control Panel...`. **And the vocabulary goes 13 -> 14**, which
+    # is the first *widening* on this list since #605 and the **seventeenth** shape: one
+    # label ran and a second, `Help > Examples > Open as Panel`, moved off the same entry
+    # onto a new name — so `a non-image top-level window` falls by **two** on a landing that
+    # built one window, and the queue by one.
+    #
+    # The shape is a refusal **moving forward past the thing it named**. `opencp`'s sentence
+    # said the row waited on `ControlPanel`'s window; the window is built and the row still
+    # refuses, on the two `Prefs.set` calls at `SimpleCommands.java:189-190` that stand in
+    # front of the call reaching it. Every earlier landing here either paid a mechanism and
+    # freed its labels or found the name mis-filed; this one paid the mechanism, freed one
+    # label, and found the other label's sentence had been pointing *past* its own next
+    # statement the whole time. A refusal sentence names where a reader should look, and
+    # nothing in this tree checks that it names the **first** thing in the way.
+    assert sum(counts) == len(live) == 20, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

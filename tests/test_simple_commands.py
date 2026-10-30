@@ -1345,7 +1345,16 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # the same call `Profiler.doOptions` and `Printer.pageSetup` make in
         # `tests/test_claim_audit.py`'s census. Not droppable: it is the only word in the
         # sentence that says which window.
-        "ControlPanel",
+        #
+        # **~~`"ControlPanel"`~~ LEFT WITH ITS SENTENCE AT
+        # [#631](https://github.com/aseeber/PyFiji/issues/631)**, and it is the **third** way
+        # an entry has left this set — different from the two above, which is what makes it
+        # worth the line. There the gap the sentence described was *paid*; here the gap was
+        # paid and the row **still refuses**, on two statements standing in front of the call
+        # that reaches the paid window (`SimpleCommands.java:189-190`, one `Prefs.set` each).
+        # So the name went because the sentence stopped needing to say which window, not
+        # because the row ran. Two ways to leave by payment and one by the refusal moving
+        # *forward* past the thing it named.
         # **[#578](https://github.com/aseeber/PyFiji/issues/578)'s three**, and they are
         # `ControlPanel`'s case at a different granularity. That one is a class PyFiji
         # transcribes whose *window* a row still waits on; these are a package PyFiji
@@ -1457,6 +1466,16 @@ def test_open_as_panel_is_the_trap_the_reference_caught(staged):
     itself and wrote the value back, so reproducing the cell means reproducing the window and
     the two visible cheap lines produce a value Fiji never leaves behind.
 
+    **THE WINDOW IS REPRODUCED AS OF [#631](https://github.com/aseeber/PyFiji/issues/631) AND
+    THE TRAP IS STILL HERE, WHICH IS THE SHARPEST FORM THIS TEST HAS HAD.**
+    `ui/control_panel.TreePanel` opens, `ControlPanel.record_geometry` computes exactly the
+    pair `:189` would have written back — `tests/test_control_panel.py` asserts
+    `("Control_Panel.@Main", "51 22 136 426")` off a panel at those bounds — and the row
+    still cannot run, because what it is graded by is the key being **in the file** and
+    ADR 0011 says PyFiji never writes one. So the three lines have come apart exactly as this
+    test said they would: the expensive one is paid, the two cheap ones are the refusal, and
+    the sentence `simple_commands.NOT_TRANSCRIBED["opencp"]` now names them.
+
     Asserted off the reference cell, because this is the kind of claim that reads as a review
     opinion until a measurement decides it.
     """
@@ -1464,7 +1483,8 @@ def test_open_as_panel_is_the_trap_the_reference_caught(staged):
     assert "51 22 92 426" in JAVA                                  # what the method writes
     assert "51 22 136 426" in cell                                 # what Fiji leaves behind
     assert "51 22 92 426" not in cell
-    with pytest.raises(NotTranscribed, match="ControlPanel"):
+    assert "prefs=" in cell, "the cell is preference keys and nothing else"
+    with pytest.raises(NotTranscribed, match="Prefs.savePreferences"):
         simple_commands.SimpleCommands().run("opencp")
 
 

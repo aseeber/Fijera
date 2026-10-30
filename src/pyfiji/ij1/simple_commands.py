@@ -366,9 +366,24 @@ NOT_TRANSCRIBED = {
     # window, which is what both rows on this class now wait on:
     # `control_panel.NOT_TRANSCRIBED_SENTENCE` says the same thing at more length, and one
     # spelling of one mechanism is `LADDER_GAPS["macro"]`'s rule.
-    "opencp": ("a non-image top-level window for ControlPanel's TreePanel, the JFrame its "
-               "load() reaches through newPanel(root) and which IJ.run would reach here "
-               "(SimpleCommands.java:191)"),
+    # **And the window is built as of
+    # [#631](https://github.com/aseeber/PyFiji/issues/631)**, so that rewording became the
+    # same lie one mechanism later: `ui/control_panel.TreePanel` is the JFrame the sentence
+    # named, `:191`'s `IJ.run("Control Panel...", "")` would now *run*, and this row still
+    # cannot be landed. What stops it is the **two lines above** the one that was being
+    # pointed at — `:189-190`, one `Prefs.set` each — and they are not decoration: the cell
+    # records `Control_Panel.@Main` ending at `51 22 136 426` where `:189` writes
+    # `51 22 92 426`, so the row's measured effect is a *file* this port never writes.
+    #
+    # Third sentence for one row, and the three are a shape worth naming: a class, then the
+    # window the class stops at, then the two statements in front of the call that reaches
+    # the window. Each was true when written and each was falsified by a landing that paid
+    # the thing it named — which is what ADR 0018's lie rule is for, and the only sentence of
+    # the three that can survive a landing is the one naming a ruling rather than an absence.
+    "opencp": ("a preference write: :189-190 put Control_Panel.@Main and "
+               "Control_Panel.Help.Examples into ijPrefs, which Prefs.savePreferences "
+               "copies to IJ_Prefs.txt at quit, and the two keys in that file are the whole "
+               "of this row's committed cell (SimpleCommands.java:189-190)"),
     # ~~`"magic"`~~ -- **removed by
     # [#615](https://github.com/aseeber/PyFiji/issues/615)**, which built both halves of it.
     # It read *"MacroInstaller.installFromIJJar and the toolbar's macro-tool slots

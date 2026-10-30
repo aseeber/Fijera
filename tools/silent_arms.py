@@ -2419,7 +2419,21 @@ POPULATION_FLOOR = 482
 #: corpus; `tests/test_silent_arms.py`'s *neither file CAN be its own hit* caught it. #605,
 #: #613, #615 and #623 are the four before it, and the phrase is still the natural English
 #: for the thing — which is the whole reason the property is asserted rather than trusted.
-ROW_EXPOSURE = 217
+#: **217 -> 218 with [#631](https://github.com/aseeber/PyFiji/issues/631)**, a nineteenth
+#: consecutive landing whose arriving row is the row it made run — `Control Panel...`,
+#: `--rows` prints `control_panel 1` — and the **third** where `--rows`' own total does not
+#: move at all (233 before, 233 after). The row was already in the blind spot and merely
+#: stopped being excused, which is #623's entry a second time; what is new is that the
+#: published caution now reads right sixteen of nineteen times and wrong on each of the last
+#: three, so *a rise means a row joined* has stopped being the common case for this pin.
+#:
+#: The corpus rose 586 -> **590** over 182 -> **183** files, and all four arriving sites are
+#: in the two files the landing wrote: `ij1/control_panel.py` names `IJ.debugMode`'s log
+#: lines and the write half of the persistence, `ui/control_panel.py` names the expanded-node
+#: restore, the `upIcon` and the `ComponentListener` it does not wire. Every one of those is
+#: an arm the code **takes anyway**, which is this tool's own subject and is why the module
+#: is in the corpus while the row runs.
+ROW_EXPOSURE = 218
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

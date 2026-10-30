@@ -47,6 +47,18 @@ entry, and three of the other six are not `PlugInFrame` subclasses at all:
 `ij.plugin.frame.PlugInDialog` is a `java.awt.Dialog`, `ij.text.TextWindow` extends `Frame`
 directly, and `ControlPanel`'s panel is Swing.
 
+> **ONE OF THE SEVEN GROUPS HAS LANDED AND ITS FALL WAS THE PREDICTED SIZE FOR THE WRONG
+> REASON** ([#631](https://github.com/aseeber/PyFiji/issues/631)). `ControlPanel`'s
+> `TreePanel` was 2 labels, the entry fell by 2 when it was built, and **one of the two did
+> not leave by being paid**: `Control Panel...` ran, and `Open as Panel` re-filed onto
+> `a preference write` — the two `Prefs.set` calls at `SimpleCommands.java:189-190` that
+> stand *in front of* the call reaching the now-built window. So the operational test below
+> — *a fall of a different size means a sentence was pointing at the wrong class* — passed
+> while one of its two sentences was pointing at the right class and the wrong **statement**.
+> The size cannot see that, and nothing else here can either: a refusal sentence says where
+> a reader should look and nothing in this tree asks whether it names the *first* thing in
+> the way.
+
 That is not a defect in `MECHANISM_NAMES`. The vocabulary keys on **what kind of thing is
 missing**, and every one of the seven is a top-level window that is not an image — which is
 exactly the right granularity for a queue whose job is to rank *what is in the way*, and the

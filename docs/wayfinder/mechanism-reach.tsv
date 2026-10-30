@@ -35,6 +35,12 @@ a plugins directory PyFiji may write into	method	422	0	422
 a plugins directory PyFiji may write into	guarded	421	1	422
 a plugins directory PyFiji may write into	partial	400	22	422
 a plugins directory PyFiji may write into	sealed	374	48	422
+a preference write	name	244	178	422
+a preference write	class	422	0	422
+a preference write	method	422	0	422
+a preference write	guarded	421	1	422
+a preference write	partial	398	24	422
+a preference write	sealed	375	47	422
 an ImageIO encoder	name	12	410	422
 an ImageIO encoder	class	422	0	422
 an ImageIO encoder	method	422	0	422
