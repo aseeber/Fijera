@@ -173,7 +173,14 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     assert "Analyze Particles..." not in MECHANISM_GAPS
     assert not hasattr(particle_analyzer, "NOT_TRANSCRIBED_SENTENCE")
     assert not hasattr(particle_analyzer, "ANALYSIS_ABSENT")
-    assert len(particle_analyzer.NOT_TRANSCRIBED) == 10
+    # **Ten → nine with [#621](https://github.com/aseeber/PyFiji/issues/621)**, which built
+    # `ij.plugin.filter.ThresholdToSelection` and so paid the `composite` arm. The paragraph
+    # above says the table is *retired rather than falsified* and reads the ten as a count of
+    # stopping points none of which is a queue entry; nine says the same thing with one fewer
+    # stopping point, and the reading that matters is that **this number can only fall** —
+    # the row has run since #564, so nothing can add an arm to it except a transcription that
+    # finds an option it cannot serve, and none has.
+    assert len(particle_analyzer.NOT_TRANSCRIBED) == 9
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():

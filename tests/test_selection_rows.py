@@ -559,7 +559,19 @@ def test_enlarge_rounds_half_up_where_python_rounds_half_to_even():
 
 def test_enlarge_refuses_every_route_that_needs_a_distance_map():
     """A polygon grown, and a rectangle shrunk past its own guard, both reach the same
-    sentence — four arms, two doors, one refusal."""
+    sentence — four arms, two doors, one refusal.
+
+    **The name asserted here changed with
+    [#621](https://github.com/aseeber/PyFiji/issues/621) and the refusal did not.** That
+    ticket built `ij.plugin.filter.ThresholdToSelection`, which this sentence had named as
+    *a class this tree holds no line of* — so the clause went false while the arm stayed
+    exactly as refused as it was, because what `:232` and `:242` really need is a
+    **processor-level threshold**, the field ADR 0007's #154 addendum moved onto the
+    `ImagePlus` and that a bare `ImageProcessor` has nowhere to write. Asserting the name of
+    a class is asserting something any landing can retire without touching this row;
+    asserting the mechanism is not, which is why the string checked here is now the one that
+    describes the obstacle rather than the one that described who had not arrived yet.
+    """
     polygon = roi_module.Roi(32, 32, 16, 16, type=roi_module.POLYGON,
                              xs=(32, 48, 48, 32), ys=(32, 32, 48, 48))
     for call in (lambda: roi_enlarger.enlarge(polygon, 15),
@@ -567,7 +579,8 @@ def test_enlarge_refuses_every_route_that_needs_a_distance_map():
                  lambda: roi_enlarger.enlarge255(polygon, -3)):
         with pytest.raises(NotTranscribed) as caught:
             call()
-        assert "ThresholdToSelection" in str(caught.value)
+        assert "processor-level threshold" in str(caught.value)
+        assert "ImageProcessor.invert" in str(caught.value)
         assert "ImageProcessor.invert" in str(caught.value)
 
 

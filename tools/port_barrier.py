@@ -3702,9 +3702,50 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `RuntimeError` naming an uninstalled seam is not a `NotTranscribed` and neither count
 #: sees it, which is `ij1/generic_dialog.show_dialog`'s arrangement exactly and is the
 #: distinction these two numbers are for.
-MODULES = 306               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 335         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **889/1230/1 -> 893/1234/1 over 2120 -> 2128 methods with
+#: [#621](https://github.com/aseeber/PyFiji/issues/621)**: eight arrived, none left, **none
+#: flipped**, split four `built` to four `refuses`. Measured the same way the two entries
+#: above were — `transcribed_methods()` dumped from a tree built out of `git show
+#: origin/main:<path>` and from the branch, and the two dicts diffed — because 4+4=8 is
+#: consistent with several flip patterns and arithmetic on totals cannot tell them apart.
+#:
+#: The eight are two classes entire: `Selection.<init>` (`built`), `Selection.run` and
+#: `Selection.create_selection_from_mask` (`refuses`), and `ThresholdToSelection`'s
+#: `<init>`, `setup`, `set_show_status` (`built`) with `convert` and `run` (`refuses`).
+#:
+#: **AND THE TWO COUNTS ON THIS PAGE MOVED BY FOUR AND BY SEVEN AND SHARE EXACTLY ONE
+#: MEMBER.** `REFUSING_DEFS` goes 335 -> **342** on seven arriving `raise NotTranscribed`
+#: sites, derived the same way:
+#:
+#: * `ij1/selection.py::_refuse` — the one door, and the whole of `WHOLE_BODY_REFUSALS`'
+#:   82 -> **83**;
+#: * `ij1/selection.py::Selection.run` — a branch, on nineteen of twenty-one arguments;
+#: * `ij1/threshold_to_selection.py::_values` — a branch, on one of four processor types;
+#: * `ij1/shape_roi.py::parse_path`, `create_roi`, `get_float_polygon` and `get_mask` —
+#:   four branches in the `ShapeRoi` parser.
+#:
+#: Only **`Selection.run`** is in both lists. The census's other three (`convert`, `run`,
+#: `create_selection_from_mask`) hold no `raise` of their own and are `refuses` because one
+#: is reachable below them; the other six raisers are either a free function or a method of
+#: a module that is not a credited class. So the clearest statement these two numbers have
+#: ever made about being different populations is a single landing where one moved by four,
+#: the other by seven, and their intersection is one def.
+#:
+#: **`ij1/shape_roi.py` IS THE THIRD MEMBER OF THE MODULE-NOT-A-CLASS BLIND SPOT AND THE
+#: FIRST BY DESIGN.** Five of this landing's refusing defs and eight of its built functions
+#: are in that file — `ShapeRoi`'s whole path parser, which produces half of the row's
+#: committed digest — and **not one of them is in the census's eight**, because the module
+#: has been free functions over `roi.Roi` since #548 (ADR 0007 §6's ruling for the eleven
+#: `Roi` subclasses). #613 found this blind spot on a class that renamed itself, #615 on one
+#: that stopped being a class, and this is the first on a class that was *never* one here,
+#: by a decision an ADR took. Three causes, one blind spot, and `--check` sees none of them.
+#:
+#: `MODULES` 306 -> **308** on two new modules, both in `ij1/`
+#: (`threshold_to_selection.py`, `selection.py`) — the first pair in a while with none in
+#: `ui/`, because a selection has no widget.
+MODULES = 308               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 342         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

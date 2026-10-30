@@ -135,13 +135,22 @@ def test_the_row_runs_and_declares_no_gap():
 
 
 def test_no_arm_of_the_running_row_buys_a_queue_entry():
-    """Ten named arms, none of them a mechanism. `_refuse` raises each by name and
+    """**Nine** named arms, none of them a mechanism. `_refuse` raises each by name and
     `command_survey.mechanism_named` must find nothing in any of them: a queue entry means a
     *label* waiting on a mechanism, and every one of these sits inside a row that runs —
     `threshold_adjuster.NOT_TRANSCRIBED`'s contract and `contrast_adjuster`'s shape.
+
+    **Ten → nine with [#621](https://github.com/aseeber/PyFiji/issues/621)**, which built
+    `ij.plugin.filter.ThresholdToSelection` and so paid `composite` — the first of these ten
+    to leave, after #564 wrote all ten on one commit. What leaving looks like is worth the
+    sentence, because this set is the only place it is visible: an arm does not get re-worded
+    or re-pointed when it lands, it is **deleted**, and the row it sat inside has run the
+    whole time either way. So this count is the one number in the file that distinguishes
+    *the row runs* from *the row runs on every option its reference drives*, and it falls
+    nine more times before those two sentences mean the same thing.
     """
     assert set(pa.NOT_TRANSCRIBED) == {
-        "show", "manager", "summary", "composite", "circularity", "redirect", "rgb",
+        "show", "manager", "summary", "circularity", "redirect", "rgb",
         "display", "insitu", "four"}
     for arm, sentence in pa.NOT_TRANSCRIBED.items():
         with pytest.raises(NotTranscribed) as raised:
@@ -156,16 +165,23 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
 #: why `four` and `in_situ` are not labels at all (`showDialog:299-304` reads them off the
 #: options string directly).
 #:
-#: Six of the ten, and the four that are missing are missing for reasons worth naming:
+#: Five of the nine, and the four that are missing are missing for reasons worth naming:
 #: `circularity` needs a **field** rather than a box, `redirect` needs *Set Measurements...*,
 #: `rgb` needs a thresholded RGB image this application cannot produce, and `show` is here
 #: twice over — once through `Show:` and once through *Overlay*, which is the pair
 #: `analyzeParticle:937-941` folds into one arm.
+#:
+#: **`composite` left this table with [#621](https://github.com/aseeber/PyFiji/issues/621)**,
+#: and it left by being *built* rather than by becoming unreachable — the keyword still
+#: reaches `analyzeParticle:915-921`, the statements there now run, and
+#: `tests/test_selection_create.py` is where that arm is graded. A keyword whose arm lands
+#: has to be deleted from here rather than left with its `pytest.raises`, which is the one
+#: maintenance step a table keyed by *what refuses* cannot be reminded of by anything but a
+#: red test.
 ARMS_BY_KEYWORD = {
     "display": "display",
     "add": "manager",
     "summarize": "summary",
-    "composite": "composite",
     "show=Outlines": "show",
     "four": "four",
 }
@@ -749,10 +765,22 @@ def test_benchmarks_own_options_string_stops_inside_the_row_that_now_runs():
     name — so the queue's `IJ.setAutoThreshold` entry stays where the walk stops for a third
     distinct reason. `tools/command_survey.py`'s comment on that entry carries the ruling
     and `ij1/benchmark.py`'s header carries the measurement.
+
+    **The arm is `show` and not `composite` as of
+    [#621](https://github.com/aseeber/PyFiji/issues/621)**, which built
+    `ij.plugin.filter.ThresholdToSelection` and paid the one this test was written for. The
+    string is unchanged, the row is unchanged, the wall moved **one word along the same
+    options string** — and that is the fourth distinct reason the queue's entry stays put,
+    after the three above it. A ticket aimed at this row by the thing under it has now been
+    wrong about the distance three times running (#527, #564, #621), each time naming the
+    obstacle correctly and each time finding another arm of the same running row behind it;
+    `tests/test_selection_create.py` drives the words one at a time, which is the reading
+    that says *which* word rather than *that* the string stops.
     """
     imp = thresholded(board(), 100, 255)
     WindowManager.add_image(imp)
     WindowManager.set_current_image(imp)
     with pytest.raises(NotTranscribed) as raised:
         executer.run_with_options(LABEL, "clear overlay composite", imp)
-    assert pa.NOT_TRANSCRIBED["composite"] in str(raised.value)
+    assert "composite" not in pa.NOT_TRANSCRIBED
+    assert pa.NOT_TRANSCRIBED["show"] in str(raised.value)

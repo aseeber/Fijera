@@ -124,7 +124,9 @@ from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.flood_filler import FloodFiller
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2, d2s
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32, NO_THRESHOLD
+from pyfiji.ij1 import shape_roi, threshold_to_selection
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD
+from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.polygon_filler import traced_polygon_mask
 from pyfiji.ij1.results_table import ResultsTable, d2s as rt_d2s
 from pyfiji.ij1.roi import TRACED_ROI, Roi
@@ -302,11 +304,16 @@ NOT_TRANSCRIBED = {
     # the `xAfterLowerRightCorner` pair that keeps an 8-connected NW–SE diagonal one
     # polygon) with no counterpart here at all. That is the arm's real bill and neither
     # half of it is a class.
-    "composite": (
-        "ij.plugin.filter.ThresholdToSelection.getRoi's outline tracer (:233-416) and the "
-        "ShapeRoi.trySimplify its last statement calls (:411-415), which analyzeParticle:917 "
-        "runs on the flood-filled mask to turn a particle with holes into one composite "
-        "selection. The Composite ROIs checkbox"),
+    #
+    # **PAID AT [#621](https://github.com/aseeber/PyFiji/issues/621), and the sentence above
+    # priced it right to the statement.** `ij1/threshold_to_selection.py` is the 180 lines
+    # and `shape_roi.try_simplify` is the parser under it; the entry is struck rather than
+    # reworded, because every clause of it was true when it was written and the arm it
+    # described now runs. What it did not say, and what the landing found, is that the two
+    # halves are **not** the same size: the tracer reproduced on its first drive and the
+    # parser took three more methods under it (`parse_path`, `guess_type`, `create_roi`).
+    # ~~"composite": the outline tracer and the ShapeRoi.trySimplify its last statement
+    # calls, which analyzeParticle:917 runs on the flood-filled mask…~~
     "circularity": (
         "ij.gui.PolygonRoi.getLength, the sum of a traced outline's segments, which "
         "analyzeParticle:924 divides into 4*pi*pixelCount to get circularity. "
@@ -1282,6 +1289,15 @@ class ParticleAnalyzer:
             return
         x0, y0, pmask = traced_polygon_mask(wand.xpoints, wand.ypoints, wand.npoints)  # :882
         r = (x0, y0, pmask.shape[1], pmask.shape[0])              # :883
+        # `:882` is one statement in ij1 — `Roi roi = new PolygonRoi(…, Roi.TRACED_ROI)` —
+        # and two here, because `traced_polygon_mask` above is the mask half of the same
+        # constructor. **Built at `:882` rather than at `:933` as of
+        # [#621](https://github.com/aseeber/PyFiji/issues/621)**: the Composite ROIs arm
+        # fifty lines below *replaces* this object, so a port that built it late had nothing
+        # for that arm to replace. Nothing between here and `save_results` reads it.
+        roi = Roi(x=r[0], y=r[1], width=r[2], height=r[3], type=TRACED_ROI,
+                  xs=tuple(wand.xpoints[:wand.npoints]),
+                  ys=tuple(wand.ypoints[:wand.npoints]))          # :882
         mask = None
         if r[2] > 1 and r[3] > 1:                                 # :884
             mask = pmask                                          # :886-887
@@ -1299,7 +1315,19 @@ class ParticleAnalyzer:
             if self.exclusion_roi is not None and include:        # :897
                 include = self._inside_exclusion_roi(work, wand, r)           # :898-912
         if composite_rois and flood_fill and mask is not None:    # :915
-            _refuse("composite")                                  # :916-922
+            # `:916`'s `mask.setThreshold(255, 255, NO_LUT_UPDATE)` and `:917`'s
+            # `new ThresholdToSelection().convert(mask)` are a write to a processor-level
+            # threshold and a read of it back. ADR 0007 keeps the threshold on the
+            # `ImagePlus`, so the pair is one call here with the two numbers as arguments —
+            # `ij1/threshold_to_selection.py`'s docstring is the account, and `255, 255` is
+            # what ij1 types at `:916`.
+            roi2 = threshold_to_selection.convert(                # :917
+                Plane(mask, GRAY8), 255, 255)
+            if roi2 is not None:                                  # :918
+                # `roi.getXBase()`/`getYBase()` — the traced roi's own origin, which is the
+                # particle's box; the composite was traced over a mask that starts at zero.
+                roi2.set_location(shape_roi.x_base(roi), shape_roi.y_base(roi))   # :919
+                roi = roi2                                        # :920
         if self.min_circularity > 0.0 or self.max_circularity != 1.0:         # :923
             _refuse("circularity")                                # :924-927
         if self.min_size <= stats.pixel_count <= self.max_size and include:   # :929
@@ -1310,9 +1338,6 @@ class ParticleAnalyzer:
             # `:611` and named here.
             stats.xstart = x                                      # :933
             stats.ystart = y
-            roi = Roi(x=r[0], y=r[1], width=r[2], height=r[3], type=TRACED_ROI,
-                      xs=tuple(wand.xpoints[:wand.npoints]),
-                      ys=tuple(wand.ypoints[:wand.npoints]))      # :882
             self.save_results(stats, roi)                         # :934
             if add_to_manager:                                    # :935
                 _refuse("manager")                                # :936

@@ -63,7 +63,15 @@ SETUP_SIGNATURE = re.compile(
 #: `return flags;` and whose transcription spells the bits out, which is a divergence this
 #: file cannot grade and a reader should know the size of. `java_only` is empty today and is
 #: counted anyway, because it is the group a *new* defect of #525's kind would land in.
-SETUP_PAIRS = {"compared": 10, "java_only": 0, "port_only": 2, "neither": 21}
+#:
+#: **`compared` 10 -> 11 with [#621](https://github.com/aseeber/PyFiji/issues/621)**, on
+#: `ij.plugin.filter.ThresholdToSelection`, and it is the easiest kind of arrival this pin
+#: can have: `:420` is a bare `return DOES_8G|DOES_16|DOES_32|NO_CHANGES;`, four named bits
+#: and nothing computed, so it folds on the Java side and the transcription spells the same
+#: four. The other three groups are flat, which is the whole claim — a filter that arrives
+#: in `compared` is a filter neither `port_only` nor `java_only` had to absorb, and this one
+#: is the control for the two asymmetric groups rather than a new member of them.
+SETUP_PAIRS = {"compared": 11, "java_only": 0, "port_only": 2, "neither": 21}
 
 
 def _mask_literals(text):

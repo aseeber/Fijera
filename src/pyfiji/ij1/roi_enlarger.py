@@ -78,10 +78,22 @@ one of the three of ij1's sixteen ops with no caller here — and `ip.fill(Roi)`
 
 Below those, two more absences that no route reaches first: `ip.setThreshold(...,
 NO_LUT_UPDATE)` is the `a processor-level threshold` mechanism ADR 0007 created by moving
-the threshold onto `ImagePlus`, and `ij.plugin.filter.ThresholdToSelection` is a class this
-tree holds no line of — wanted **twice** on each enlarge route (`:232`, `:242`). Named at
+the threshold onto `ImagePlus`, and ~~`ij.plugin.filter.ThresholdToSelection` is a class this
+tree holds no line of~~ — wanted **twice** on each enlarge route (`:232`, `:242`). Named at
 the arm rather than at the row, because the row's measured cell is a rectangle and reaches
 none of them.
+
+**CORRECTED BY [#621](https://github.com/aseeber/PyFiji/issues/621)**: the tree holds every
+line of that class now (`ij1/threshold_to_selection.py`), and the clause above went stale on
+the commit that built it. The arm is unchanged and so is the row's refusal, because both sit
+*above* this sentence — `ImageProcessor.invert` at `:151`/`:227` and `ip.fill(Roi)` at
+`:197`/`:258` are what a click reaches first, and the dialog is what stops the click before
+either. So this is a sentence whose last clause went false without its row moving by a
+statement, which is `ij1/shape_roi.py`'s rule — *a refusal that names a class rather than a
+statement goes stale the day the class lands* — found a second time and corrected on the
+day rather than 67 tickets later. What stays true, and is the whole reason the arm is still
+refused, is the **processor-level threshold**: `:232` and `:242` each write one and read it
+back, and ADR 0007 put that field somewhere a bare `ImageProcessor` cannot reach.
 
 NOT TRANSCRIBED, each named where it is: `dialogItemChanged`'s live half (`:102-116`) —
 `NO_EVENT_SOURCE` below, because the branch is guarded on `e.getSource()` and PyFiji
@@ -124,9 +136,11 @@ DISTANCE_MAP_ABSENT = (
     "(:197, :258). image_processor.process_table refuses INVERT as one of the three of "
     "ij1's sixteen ops with no caller here, and fill(Roi) reaches ij.gui.Roi.getMask "
     "through ImageProcessor.setRoi(Roi) (ImageProcessor.java:1747-1751), which ADR 0007's "
-    "Roi does not have. Below them the arm still wants a processor-level threshold and "
-    "ij.plugin.filter.ThresholdToSelection, twice each. Only a selection that is neither a "
-    "rectangle nor an oval, or any selection shrunk rather than grown, reaches it")
+    "Roi does not have. Below them the arm still wants a processor-level threshold, twice, "
+    "which is the field ADR 0007 moved onto the ImagePlus — ij1/threshold_to_selection.py "
+    "reads it back at :232 and :242 and a bare ImageProcessor has nowhere to write it. Only "
+    "a selection that is neither a rectangle nor an oval, or any selection shrunk rather "
+    "than grown, reaches it")
 
 
 #: `java.awt.Color.RED` — (255,0,0), the colour of the two-line warning at `:80`. Spelled

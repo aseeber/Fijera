@@ -71,9 +71,14 @@ rather than implied:
 * `autoSetThreshold` at `:961-1021`, which runs `ij.process.AutoThresholder` over each
   band's histogram — `ij1/auto_thresholder.py` **is** here, which is why this bullet names
   the *caller* and not the method;
-* `apply`/`applyStack`/`reset` (`:1121-1282`), `createSelection` through
-  `ij.plugin.filter.ThresholdToSelection` (`:588-601`), `generateMacro` (`:603-680`), and
-  `showHelp` (`:682-705`);
+* `apply`/`applyStack`/`reset` (`:1121-1282`), `createSelection` (`:588-601`),
+  `generateMacro` (`:603-680`), and `showHelp` (`:682-705`). **`createSelection`'s class is
+  no longer the missing part** ([#621](https://github.com/aseeber/PyFiji/issues/621)):
+  `ij1/threshold_to_selection.py` is here, `:594`'s `tts.showStatus(false)` is its one ij1
+  caller, and what those eight statements still want is the band-thresholded
+  `ByteProcessor` that `applyThreshold` builds out of the colour space above — which is the
+  bullet before this one. A re-read of this bullet that stops at the class name would now be
+  reading a sentence about an absence that is not there;
 * `Prefs.get("cthresholder.dark", true)` at `:402`, the *Dark background* checkbox's own
   preference, which is **not** in `ij1/prefs.py`: it is read only inside the constructor's
   widget section, so no built path here can reach it.
