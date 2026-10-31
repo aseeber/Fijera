@@ -1755,7 +1755,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # the singleton, and `window_manager.py` spells it `WindowManagerState` because
     # `WindowManager` is the instance. Two of the port's most-called classes have never had
     # a row here and every landing that touched them has been under-counted in silence.
-    assert census["refuses"] == 1255, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1255 -> 1277 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, twenty-two
+    # on the refusing side against nine built, thirty-one arriving in all, and **none left
+    # and none flipped** -- measured by diffing `transcribed_methods()` against a
+    # `git archive` of `origin/main`. Zero flips across a landing that built twelve macro
+    # built-ins is the reading worth keeping: these are leaves of a chain that already
+    # existed, so `Functions.draw_string` reaches `image_processor.draw_string`, which was
+    # `refuses` before and after. A slice that adds **callers** to an existing graph flips
+    # nothing; #614's listener flipped nine by subscribing a publisher to a callback that
+    # can refuse.
+    #
+    # **AND THE BLIND SPOT GAINS A SEVENTH AND EIGHTH MEMBER, BOTH OF THE PORT'S OWN
+    # MAKING.** `ij1/toolbar.py`'s six new colour functions and `ij1/colors.py`'s `to_color`
+    # and `get_color` are in none of the thirty-one, because `transcribed_methods` wants a
+    # Python *class* named after the ij1 class and both are modules of free functions.
+    # `ij.gui.Toolbar` and `ij.plugin.Colors` join `Ij` and `WindowManagerState` on the
+    # list of this port's own renamings the census cannot see.
+    assert census["refuses"] == 1277, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1773,7 +1790,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1172 at #605, 1179 at #606, 1187 at #614, "
                                       "1220 at #613, 1230 at #615, 1234 at #621 "
                                       "and 1237 at #623, 1254 at #631 "
-                                      "and 1255 at #630")
+                                      "and 1255 at #630, 1277 at #612")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2243,7 +2260,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # an unset listener -- and `Commands.quit` `refuses`, because `imagej.quit` starts a
     # thread whose body reaches `generic_dialog`. *Arity of effect* again, at an arity of
     # one: the built method does nothing but ask whether an application exists.
-    assert census["built"] == 900, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **900 -> 909 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, **nine**
+    # against twenty-two on the refusing side, which is the widest this pair has split
+    # toward `refuses` since #578 -- and *arity of effect* says why without needing a new
+    # rule. The nine are `Interpreter`'s batch-mode bookkeeping and `ImagePlus.set_roi`:
+    # methods that read or write their own fields and nothing else. The twenty-two are
+    # `Functions`' built-in arms, and a built-in's whole job is to reach the rest of ij1.
+    assert census["built"] == 909, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2257,7 +2281,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "880 at #588, 881 at #596, 877 at #597, 859 at #605, 869 at #606, "
                                     "876 at #614, 877 at #613, 883 at #615 "
                                     "and 893 at #621, 899 at #631 "
-                                    "and 900 at #630")
+                                    "and 900 at #630, 909 at #612")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2620,7 +2644,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # and the narrowest reading in the file **does not move**, because `Menus.uninstallPlugin`
     # ties it exactly. Read against the entry above -- the widest set arriving -- the pair
     # bounds what a site set may be, and neither bound is a defect.
-    assert len(by) == 13, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **12 at [#612](https://github.com/aseeber/PyFiji/issues/612)**, one retired by
+    # landing and its one remaining label running -- and it is the first departure here
+    # whose site set was **correct, reached and walked through**. Every mis-seeding this
+    # table has recorded was a reading of ij1's graph that measured the wrong thing: too
+    # narrow (#614), too wide within ij1 (#613), outside the label's reach (#615),
+    # contradicted in writing (#620). `ij.macro.Interpreter`'s two sites were ij1's own and
+    # `Display LUTs` really did reach `Interpreter.run`, at distance five. The row still
+    # could not run, because the gap was **thirteen statements past the site**, inside a
+    # macro file, at a class reached by a command string. A site set says where a walk
+    # *passes* and never where it *halts*, and `sealed` recorded this one at 374 of 422 --
+    # among the widest readings in the table, for a mechanism one row was behind.
+    assert len(by) == 12, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2689,7 +2724,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "running), the NARROWEST site set this table has held and the "
                            "one mechanism_reach.NARROW was invented for -- and the "
                            "narrowest reading in the file does not move when it goes, "
-                           "because Menus.uninstallPlugin ties it at 1 of 422")
+                           "because Menus.uninstallPlugin ties it at 1 of 422, "
+                           "and 12 at #612 (one retired by landing, its ONE REMAINING "
+                           "label running), the first departure here whose site set was "
+                           "correct and WALKED THROUGH -- the gap was thirteen statements "
+                           "past the site, in a macro file, at a class reached by a "
+                           "command string")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

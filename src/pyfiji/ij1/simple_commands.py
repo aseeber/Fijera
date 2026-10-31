@@ -11,20 +11,28 @@ Its own javadoc claims three commands (`:13-14`). It answers **twenty arguments*
 menu reaches all twenty-four rows: `arg.startsWith("showdir")` (`:55-56`) is one arm serving
 seven of them.
 
-21 ROWS RUN AND 3 REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
+22 ROWS RUN AND 2 REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
 =======================================================================
 Every arm here is short — the longest is 44 lines and most are under ten. What decides
-whether a row runs is not the arm; it is **what the arm reaches for**, and 3 of the 21
+whether a row runs is not the arm; it is **what the arm reaches for**, and 2 of the 22
 arms still reach straight out of this class into a mechanism ADR 0014 counts separately:
 
     rows  reaches                                          arms
        5  nothing PyFiji lacks                              rename, set, remove, reset, about
        7  `Desktop.open` — `ij1/outside.py`, built by #158   every `showdir*`
-       4  `IJ.runMacroFile` — the macro language             display, invert, search, measure
+       4  `IJ.runMacroFile` — the macro language, by #612    display, invert, search, measure
        4  four statics of two classes, built by #516         import, table, itor, rtoi
        1  `ij.plugin.frame.Editor`, built by #495            interactive
        2  a non-image top-level window                       fonts, opencp
        1  `openFromIJJar` and the tool slots, built by #615  magic
+
+**The macro-language line is the one worth re-reading.** It took four tickets and the
+last of them, [#612](https://github.com/aseeber/PyFiji/issues/612), paid a bill of twelve
+built-ins and then found `Display LUTs` stopping on something the line cannot express:
+`macros/ShowAllLuts.txt:16`'s `run("Select All")`, a **menu row** the macro drives, on a
+class in `Edit ▸ Selection`. So *what the arm reaches for* is the right question and this
+table answers it one level too shallow for a macro row — the arm reaches `runMacroFile`,
+and what the macro reaches is a second list no column here has.
 
 Both figures in that heading are **hand counts**, and the pin they answer to is
 `tests/test_simple_commands.py:196`'s `(len(MENU_ROWS), len(gaps))`. They are written in
@@ -320,16 +328,32 @@ NOT_TRANSCRIBED = {
     # the most it has ever lost at once**, and the four are not one mechanism: two statics
     # of `ij.measure.ResultsTable`, two of `ij.io.Opener`, and one shared chooser under
     # both of the second pair.
-    "display": ("ij.macro.Interpreter's built-in library. "
-                "IJ.runMacroFile('ij.jar:ShowAllLuts') (SimpleCommands.java:44) reaches "
-                "Macro_Runner.runMacroFromIJJar, which is built -- and then "
-                "macros/ShowAllLuts.txt's 37 lines call twelve built-ins "
-                "ij.macro.Functions does not have here: drawString, getList, "
-                "makeRectangle, newImage, rename, "
-                "selectWindow, setBackgroundColor, setBatchMode, setColor, setFont, "
-                "setForegroundColor and setJustification. Fifteen when #586 wrote this and "
-                "twelve now, both figures derived: #596's slice paid three of them from a "
-                "different row, and what is left is the drawing. Its floor is built"),
+    # ~~`"display"`~~ — **removed by
+    # [#612](https://github.com/aseeber/PyFiji/issues/612)**, which built the row. It read
+    #
+    #     ij.macro.Interpreter's built-in library. IJ.runMacroFile('ij.jar:ShowAllLuts')
+    #     (SimpleCommands.java:44) reaches Macro_Runner.runMacroFromIJJar, which is built
+    #     -- and then macros/ShowAllLuts.txt's 37 lines call twelve built-ins
+    #     ij.macro.Functions does not have here: drawString, getList, makeRectangle,
+    #     newImage, rename, selectWindow, setBackgroundColor, setBatchMode, setColor,
+    #     setFont, setForegroundColor and setJustification. Fifteen when #586 wrote this
+    #     and twelve now, both figures derived: #596's slice paid three of them from a
+    #     different row, and what is left is the drawing. Its floor is built
+    #
+    # and **every clause of it was true and it was still the wrong size.** The count was
+    # derived on every run (`tests/test_macro_language.py`) and went 15 -> 12 -> 0; the
+    # twelve are built and graded, and the macro then ran thirteen statements and stopped
+    # on its fourteenth — `:16`'s `run("Select All")`, a **menu command**, which no
+    # reading of the macro's built-ins could have named. `ij1/selection.py` is what paid
+    # it: forty lines around three statements of `ij.plugin.Selection`.
+    #
+    # Worth keeping beside `"magic"`'s tombstone above, because the two are the dict's
+    # cleanest pair. That one's two conjuncts were both true and both paid together, and
+    # the sentence gave no hint which was expensive; this one's single conjunct was true,
+    # was paid, and **was not the wall** — the thing that stopped the row was in a class
+    # the sentence never mentions and a submenu away. A refusal names the first thing
+    # missing, and a macro row's first thing missing is only the first thing it *calls*.
+
     # `"missing"` is **gone** as of
     # [#509](https://github.com/aseeber/PyFiji/issues/509): `show_missing_plugins_message`
     # calls `ij.show_message` now. It had no label, so no queue ever counted it — which is
@@ -502,7 +526,7 @@ class SimpleCommands:
         elif arg == "rtoi":                                    # :41-42
             self.results_to_image()
         elif arg == "display":                                 # :43-44
-            self.refuse("display")
+            self.display_luts()
         elif arg == "missing":                                 # :45-46
             self.show_missing_plugins_message()
         elif arg == "fonts":                                   # :47-48
@@ -1327,6 +1351,44 @@ class SimpleCommands:
             return
         IJ.run_macro_file("ij.jar:MeasureStack", None)              # :272
 
+    def display_luts(self):
+        """`SimpleCommands.java:43-44` — `Image ▸ Color ▸ Display LUTs`, which is **one
+        statement on the `case` label and no method of its own**.
+
+            else if (arg.equals("display"))
+                IJ.runMacroFile("ij.jar:ShowAllLuts", null);
+
+        A method here where ij1 has none, for `measure_stack`'s reason inverted: there the
+        `case` carries a two-arm method and here it carries one call, and the method exists
+        so that the docstring has somewhere to live. The call is the row.
+
+        **THE MACRO'S PRODUCT IS A FUNCTION OF THE INSTALL AND THE REFERENCE MEASURED THE
+        OTHER ONE.** `macros/ShowAllLuts.txt:5` is `getList("LUTs")`, which is `IJ.getLuts`
+        reading the live `Image ▸ Lookup Tables` menu (`IJ.java:2459-2475`); ij1's own
+        `IJ_Props.txt` puts twelve `ij.plugin.LutLoader` rows there and `Menus.addLuts`
+        adds one per `.lut` file in the install's `luts/` directory — 36 on ADR 0001's. So
+        the montage is 12 panels on this port's bar and 48 on the measured one, and
+        `command-effects.tsv:174` records the second: `img.w=1032` is `4*258` and holds on
+        both, `img.h=600` is `ceil(48/4)*50` where this bar gives 150.
+
+        **It is the only row of this class whose committed cell splits that way**, and the
+        split is clean rather than awkward: the width, the bit depth, the title, the window
+        count, the clipboard and the undo slot are all independent of how many LUTs there
+        are, and the height, the pixel digest, the labels digest, the magnification and the
+        window rectangle are not. `tests/test_simple_commands.py` asserts the first group
+        against the cell and derives the second from the count.
+
+        **The thirteen statements above `:16` were the last thing anybody priced**:
+        [#612](https://github.com/aseeber/PyFiji/issues/612) paid twelve built-ins and then
+        found the macro stopping on `run("Select All")` — `ij.plugin.Selection`, a class in
+        a different submenu that no count of built-ins could have named. Below it is
+        `Executer.loadLut`, which is what the 36 directory LUTs would need and which this
+        port's bar never asks for.
+
+        **`null` and not `""`**, as `measure_stack` above explains.
+        """
+        IJ.run_macro_file("ij.jar:ShowAllLuts", None)               # :44
+
     def search(self):
         """search, SimpleCommands.java:115-117 — one line, and the return value is the state.
 
@@ -1508,6 +1570,17 @@ MENU_ROWS = {
     # -- a registered window answering to a title -- and the row's whole behaviour afterwards
     # is `ui/editor.Editor.key_released`, which no cell of this reference can see.
     "Interactive Interpreter...": "interactive",   # IJ_Props.txt macros05
+    # [#612](https://github.com/aseeber/PyFiji/issues/612) -- the fourth and last of the
+    # macro rows, and **the only one whose product is a function of the install rather
+    # than of this port**. `macros/ShowAllLuts.txt:5` is `getList("LUTs")`, which is
+    # `IJ.getLuts` walking `Image > Lookup Tables`; the ADR 0001 install contributes 36
+    # `.lut` files to that menu and ij1's own `IJ_Props.txt` contributes twelve rows. So
+    # the montage is twelve panels four across on this port's bar and 48 on the measured
+    # one -- `command-effects.tsv:174`'s `img.w=1032` comes back and its `img.h=600` is
+    # `ceil(48/4)*50` where this bar gives 150. Read `tests/test_simple_commands.py` for
+    # which of the cell's eighteen keys that makes assertable and which it does not.
+    "Display LUTs": "display",                # IJ_Props.txt color08
+
     # [#623](https://github.com/aseeber/PyFiji/issues/623) -- `ij.plugin.Text`, and the only
     # row of this class whose committed cell is `-` on both specimens **and** has a second
     # reference that grades it. `command-effects.tsv:133` is empty because `show_fonts`
@@ -1550,7 +1623,7 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "About This Submenu...",
                 "Results... ", "Table... ", "Image to Results", "Results to Image",
                 "Invert LUTs", "Measure Stack...", "Search...",
-                "Interactive Interpreter...", "Magic Montage Tools", "Fonts...")
+                "Interactive Interpreter...", "Magic Montage Tools", "Fonts...", "Display LUTs")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
@@ -1605,15 +1678,25 @@ MENU_GAPS = {
     # on `MeasureStack`'s list and were on both of theirs, so the third slice paid part of
     # a fourth and a fifth without touching either row.
     #
-    # **AND THE TWO BILLS SHARED NOTHING**, which is why `Display LUTs` is still at twelve
+    # **AND THE TWO BILLS SHARED NOTHING**, which is why `Display LUTs` was still at twelve
     # after a ticket paid twelve: `Search.txt`'s were the file built-ins and
-    # `ShowAllLuts.txt`'s are the drawing, and the two lists have no name in common.
+    # `ShowAllLuts.txt`'s were the drawing, and the two lists had no name in common.
     # #596 paid three of this one's and two of the other's from a third macro; #604 paid
     # twelve of one and none of the other. So the overlap between two macros' bills is a
     # property of the macros and not of the slices, and a reader predicting the next
-    # payment from the last one has no rule to use. The number below is
-    # `tests/test_macro_language.py`'s and not this comment's.
-    "Display LUTs": NOT_TRANSCRIBED["display"],
+    # payment from the last one has no rule to use.
+    #
+    # ~~`"Display LUTs": NOT_TRANSCRIBED["display"]`~~ — **moved to `MENU_ROWS` by
+    # [#612](https://github.com/aseeber/PyFiji/issues/612)**, which paid the twelve and
+    # then found the row stopped on something no count of built-ins could have shown:
+    # `macros/ShowAllLuts.txt:16`'s `run("Select All")`, a **menu command** the macro's
+    # loop drives. `ij1/selection.py` is forty lines around three statements and the row
+    # runs. **This table is empty of macro rows now** — four when #578 wrote the group,
+    # none now — and the group's four tickets paid four different things: #586 a bill of
+    # built-ins, #596 another, #604 another, and #612 a bill *and* a class in a different
+    # submenu. The last one is the shape worth remembering: a macro's bill being empty is
+    # not the same as its row running, and nothing in this file could say so until a bill
+    # emptied while the row stayed.
     # **A live ResultsTable and its window held four rows here and holds none**, emptied by
     # [#516](https://github.com/aseeber/PyFiji/issues/516) — `Results... `, `Table... `,
     # `Image to Results` and `Results to Image`. It is the **third** line of this table to

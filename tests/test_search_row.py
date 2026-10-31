@@ -717,4 +717,12 @@ def test_the_fifteen_ids_this_ticket_added_are_twelve_names_and_three_passengers
     passengers = {"startsWith", "getDir", "write"}
     names = {mc.FUNCTION_NAMES[i] for i in functions.BUILT_IDS}
     assert billed <= names and passengers <= names
-    assert len(functions.BUILT_IDS) == 55
+    # **55 -> 67 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, whose twelve
+    # ids are `macros/ShowAllLuts.txt`'s whole bill and have **no passengers at all**:
+    # every one of them has a `case` of its own (`Functions.java:101`, `:110`, `:111`,
+    # `:112`, `:116`, `:125`, `:150`, `:151`, `:160`, `:164`, `:168`, `:302`). So the
+    # reading this test is named for -- *the bill was twelve and the slice is fifteen, and
+    # the gap is ij1's switch* -- has its control: a second twelve-name bill, paid whole,
+    # costing exactly twelve ids. The gap is a property of which `case` labels ij1 shares
+    # and of nothing about the ticket.
+    assert len(functions.BUILT_IDS) == 67

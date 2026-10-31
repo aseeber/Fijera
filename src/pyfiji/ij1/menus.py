@@ -757,6 +757,32 @@ def get_commands() -> dict[str, str]:
     return _plugins_table
 
 
+def get_imagej_menu(menu_path):
+    """`Menus.getImageJMenu(String)`, `Menus.java:835-844` — **the cache lookup that does
+    not build.**
+
+        if (menus==null && !GraphicsEnvironment.isHeadless()) IJ.init();
+        if (menus==null) return null;
+        if (menus.get(menuPath)!=null) return getMenu(menuPath, false);
+        else return null;
+
+    **`getMenu` creates a menu that is not there and this one answers `null`**, which is
+    the whole reason ij1 has both: `getMenu("Image>Nonesuch")` would attach an empty
+    drop-down to the menu bar as a side effect of being asked. The `menus.get(...)!=null`
+    test ahead of it is what makes this safe to call with a path from a plugin.
+
+    One caller here: `IJ.get_luts`, which asks for `Image>Lookup Tables` and must be able
+    to hear *no such menu* on an install that has none.
+
+    The headless test is not transcribed, for `get_commands`' reason one function up.
+    """
+    if _mbar is None:
+        add_menu_bar()                                               # :836-837
+    if _menus.get(menu_path) is not None:                            # :840
+        return get_menu(menu_path, False)                            # :841
+    return None                                                      # :843
+
+
 def find_menu(path):
     """The `Menu` at `path`, walking the built tree by the **titles on screen**.
 

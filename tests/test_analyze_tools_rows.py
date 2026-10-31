@@ -815,7 +815,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # name is the first these three have watched go whose *statements* were all true --
     # what kept it in the vocabulary was a clause quoting another ticket's ruling at a site
     # that ruling did not cover.
-    assert len(cs.MECHANISM_NAMES) == 13
+    #
+    # **12 after [#612](https://github.com/aseeber/PyFiji/issues/612)**, a twenty-third
+    # landing, and the retiring entry is `ij.macro.Interpreter` -- **the biggest name this
+    # table has ever lost**, `ij/macro/`'s 15,000 lines, retired with four fifths of the
+    # interpreter unbuilt because its last label stopped on something else. Nothing about
+    # these three moved, which the entry now says in its most general form: a mechanism's
+    # **size** is not evidence about these rows either. Twenty-three landings have taken away
+    # a window-shaped name, a listener registry, a codec, a toolbar's slot arrays, a modal
+    # box, a rasteriser and now a whole language, and these three still want a form on the
+    # screen.
+    assert len(cs.MECHANISM_NAMES) == 12
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -64,7 +64,11 @@ def test_the_reference_is_there_and_has_the_cases_we_think():
     assert (env["cases.str"], env["cases.pgm"]) == ("22", "8")
     # #586's three groups. `cases.lut` has no env key because the two specimens are
     # ADR 0014's and are named in the script rather than counted.
-    assert (env["cases.jar"], env["cases.builtin"]) == ("4", "61")
+    # 61 built-in cases at #604 and 98 now, #612's 37 — and **eleven of the 98 are
+    # gated** (`macro_survey.BUILTIN_GATES`), which is this number's first large gated
+    # fraction and is deliberate: a case that is measured and gated is a case the next
+    # ticket inherits already graded.
+    assert (env["cases.jar"], env["cases.builtin"]) == ("4", "98")
     assert env["rows.threw"] == "0"
     cases = ms.reference_cases()
     assert {g for g, _ in cases} == {"tok", "expr", "str", "pgm", "cell",
@@ -345,19 +349,29 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     **And the shelf life ran out again at
     [#604](https://github.com/aseeber/PyFiji/issues/604), on the exemplar #596 had just
     chosen**, which is the prediction above coming true on its own replacement two tickets
-    later: `print` is built. `drawString` takes its place in the statement band — one of
-    the twelve `macros/ShowAllLuts.txt` still waits on, so it is absent for as long as
-    `Display LUTs` refuses and no longer. That is the honest shelf life of any exemplar
-    here, and the reason this test's value is the *message shape* and not the coverage.
+    later: `print` is built. `drawString` took its place in the statement band — and
+    [#612](https://github.com/aseeber/PyFiji/issues/612) built *that* one too, **one
+    ticket later, which is the shortest shelf life any exemplar here has had.** #604 chose
+    it with its own expiry written down (*"absent for as long as `Display LUTs` refuses and
+    no longer"*) and the clause was right in its reasoning and wrong in its timing: the row
+    still refuses and the built-in is built, because the row's wall turned out to be a menu
+    command rather than the library.
+
+    `setLineWidth` replaces it, and it is chosen to **outlast** the band rather than to be
+    obscure: it is the one `PREDEFINED_FUNCTION` id this port names and does not build
+    (`functions.py`'s `globalLineWidth`), because `getProcessor:927-928` reads the field it
+    writes and ADR 0007 has no processor to set a line width on. So its expiry is an
+    architectural decision and not a queue position, which is the first exemplar here that
+    can say so.
     """
     from pyfiji.ij1.functions import Functions
 
     func = Functions(Interpreter(), program_module.Program())
     for identifier, spelling in ((mc.GET_PROFILE, "getProfile"),
                                  (4001, "Roi"),
-                                 (325, "drawString")):
+                                 (mc.SET_LINE_WIDTH, "setLineWidth")):
         with pytest.raises(NotTranscribed) as caught:
-            if identifier == 325:
+            if identifier == mc.SET_LINE_WIDTH:
                 func.do_function(identifier)
             elif identifier == 4001:
                 func.get_variable_function(identifier)
@@ -380,9 +394,16 @@ def test_the_remaining_interpreter_labels_in_simple_commands_want_a_macro_file()
     [#596](https://github.com/aseeber/PyFiji/issues/596) built `measure`'s and
     [#604](https://github.com/aseeber/PyFiji/issues/604) built `search`'s. The one left
     is still one statement — `IJ.runMacroFile("ij.jar:Name")` — and what it waits on
-    is no longer `Macro_Runner.runMacroFromIJJar`, which is built, but the built-ins their
-    macro file uses. `test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls`
-    derives those from the jar rather than trusting the sentence's list.
+    is no longer `Macro_Runner.runMacroFromIJJar`, which is built, nor the built-ins its
+    macro file uses, which [#612](https://github.com/aseeber/PyFiji/issues/612) built.
+    `test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls` derives the bill
+    from the jar rather than trusting the sentence's list, and the bill is now empty.
+
+    **So the set is empty and the test has become its own negation**, which is the honest
+    shape for it: the three clauses it used to assert — `ij.macro.Interpreter`,
+    `runMacroFile` and *"which is built"* in every sentence — described *the macro file is
+    reachable and the language is not*, and there is no sentence of that shape left to
+    assert them of.
 
     **The set is derived from `JAR_MACROS` and not written out**, which is what makes this
     test move on its own when the next slice lands: a key that is `None` there must be
@@ -392,17 +413,12 @@ def test_the_remaining_interpreter_labels_in_simple_commands_want_a_macro_file()
     from pyfiji.ij1 import simple_commands
 
     left = {key for key in JAR_MACROS.values() if key is not None}
-    assert left == {"display"}
+    assert left == set()
     assert left <= set(simple_commands.NOT_TRANSCRIBED)
-    for paid in ("invert", "measure"):
+    for paid in ("invert", "measure", "search", "display"):
         assert paid not in simple_commands.NOT_TRANSCRIBED, (
             "the sentence is paid and deleted rather than kept struck through — #573's "
             "rule: a refusal sentence carried by no label is outside every oracle here")
-    for key in sorted(left):
-        sentence = simple_commands.NOT_TRANSCRIBED[key]
-        assert "ij.macro.Interpreter" in sentence, key
-        assert "runMacroFile" in sentence, key
-        assert "which is built" in sentence, key
 
 
 # ------------------------------------------------- #586, the row and its eight built-ins
@@ -422,7 +438,21 @@ IJ_JAR = pathlib.Path("C:/Utility/Fiji.app/jars/ij-1.54p.jar")
 #: `None` here says the macro's *symbols* are all built and says nothing about the
 #: members — and `Search` is the first `None` whose macro still reaches a member
 #: refusal, on arms no committed cell takes (`File.open`, `print("[Title]", s)`).
-JAR_MACROS = {"InvertAllLuts": None, "ShowAllLuts": "display",
+#:
+#: **FOUR `None`s NOW**, with [#612](https://github.com/aseeber/PyFiji/issues/612), and
+#: the table is empty of refusals for the first time — so the arm below that grades a
+#: sentence has no case left and the one that asserts an empty bill has four.
+#:
+#: **`None` meant two things and #612 is where they came apart and back together.** It
+#: meant *this macro's bill of built-ins is empty* and it meant *this row runs*, and
+#: every entry had always satisfied both, so nothing here had ever had to say which.
+#: `ShowAllLuts`' bill went to zero on the commit that built the twelve and the row did
+#: **not** run: `:16`'s `run("Select All")` is a menu command, and
+#: `ij.plugin.Selection` is a class in another submenu. The same ticket built that too,
+#: so the distinction is recorded here rather than carried in the table — and it is the
+#: finding this file has to keep, because the next macro row will be priced off its bill
+#: by somebody reading the three entries above it.
+JAR_MACROS = {"InvertAllLuts": None, "ShowAllLuts": None,
               "MeasureStack": None, "Search": None}
 
 #: The jar's macro **sets**, which reach this package by the other door:
@@ -555,6 +585,13 @@ def test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls():
             assert missing == [], (name, "a running row's bill is paid in full")
             continue
         sentence = simple_commands.NOT_TRANSCRIBED[key]
+        # **Unreachable as of [#612](https://github.com/aseeber/PyFiji/issues/612)**, which
+        # emptied the table of `ij.jar:` refusals: every key in `JAR_MACROS` is `None`, so
+        # the loop takes the arm above four times and this one none. Kept rather than
+        # deleted because it is the grader for the *next* macro row — the one a future
+        # ticket queues behind its built-ins — and because deleting it would take with it
+        # the only written account of what a bill sentence has to look like.
+        #
         # Cut at the end of the list: each sentence then adds a clause naming what
         # *is* built, and a word in that clause is the opposite claim.
         named = sentence.split("does not have here:", 1)[1].split(". ", 1)[0]
@@ -565,6 +602,10 @@ def test_each_jar_refusal_names_exactly_the_built_ins_its_macro_calls():
         for word in named.replace(",", " ").replace(".", " ").split():
             if word in used:
                 assert word in missing, (key, word, "named but built")
+    # **The table is empty of refusals**, derived from the loop's own input rather than
+    # asserted beside it — so the day a macro row is queued again, the arm above wakes up
+    # and this line fails until the table says so.
+    assert {k for k in JAR_MACROS.values() if k is not None} == set()
 
 
 def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
@@ -600,13 +641,14 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
             if not refused:
                 seen.add(identifier)
     assert seen == set(BUILT_IDS)
-    # 16 at #578, 30 at #586, 40 at #596 and 55 now — #604's fifteen, which is the largest
-    # single slice so far by half again. **Twelve of the fifteen are the bill and three are
-    # not**: `startsWith`, `getDir` and `write` each share an ij1 `case` with a billed name
-    # (`:225`, `:263`, `:105`), so building the billed one builds them. A slice is therefore
-    # never the size of the bill it pays, and the gap is a property of ij1's switch rather
+    # 16 at #578, 30 at #586, 40 at #596, 55 at #604 and 67 now — #612's twelve.
+    # **#604's fifteen was the largest single slice and twelve of them were the bill**:
+    # `startsWith`, `getDir` and `write` each share an ij1 `case` with a billed name
+    # (`:225`, `:263`, `:105`), so building the billed one builds them. #612's twelve are
+    # the bill **exactly** — each of its ids has a `case` of its own — which is the first
+    # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    assert len(BUILT_IDS) == 55
+    assert len(BUILT_IDS) == 67
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -1369,6 +1411,245 @@ def test_requires_compares_version_strings_and_not_version_numbers():
     assert interp.get_variable2("v") == 1.0, "the statement after it never ran"
 
 
+# ------------------------------------------ #612, the drawing block and where it stops
+
+def _run_macro(src, imp=None):
+    """One macro body, run the way `Macro_Runner.runMacro` runs a file.
+
+    `run_with_argument` is the two-argument `Interpreter.run`, which is what the jar
+    reader reaches (`Macro_Runner.java:162-163`) and what turns batch mode on when there
+    is no ImageJ window. Returns the interpreter so a caller can read a variable.
+    """
+    from pyfiji.ij1 import image_plus
+    from pyfiji.ij1.window_manager import WindowManager
+
+    saved = image_plus.show_listener
+    image_plus.show_listener = None
+    try:
+        if imp is not None:
+            WindowManager.set_temp_current_image(imp)
+        interp = Interpreter()
+        interp.run_with_argument(src, None)
+        return interp
+    finally:
+        WindowManager.set_temp_current_image(None)
+        image_plus.show_listener = saved
+
+
+@pytest.mark.parametrize("justify", ["left", "center", "right"])
+def test_the_macro_drawing_block_reproduces_ij1s_own_pixels(justify):
+    """`setFont`, `setJustification`, `setColor` and `drawString` end to end, against
+    **`drawstring-reference.tsv`** — ij1's own 180x60 processors, digest for digest.
+
+    **This is here because `macro-reference.tsv` cannot grade it.** That oracle sets
+    `java.awt.headless=true` (`macro_reference.js:51`) so a macro error's modal dialog
+    throws instead of appearing on somebody's desktop, and the glyph references run with
+    it **false** (`glyph-pixels-env.tsv:29`, `glyph-ink-env.tsv:16`). Java2D's LCD text
+    rasterizer reads the desktop's font-smoothing hints, so the two JVMs do not draw the
+    same pixels: every `aa=true` row of `glyph_ink.txt` reproduces under a headful `jjs`
+    and **none** of them does under a headless one, while every `aa=false` row agrees
+    under both. `macro_survey.BUILTIN_GATES["drawstring_black"]` is the gate and this is
+    the test it points at.
+
+    So the grading goes the other way round: `glyph_pixels_survey.stage` builds the same
+    processor the non-headless reference drew on, the macro draws the same string at the
+    same place, and the digest is the reference's own `px`. Four built-ins and one atlas
+    in one assertion.
+
+    **The justification arm is the one worth having.** `drawString2:1455` takes the
+    antialiased arm only when `cxx>=0`, and `cxx` is `cx - w/2` or `cx - w` — so getting
+    `getStringWidth` wrong by one moves the box, changes which arm runs on some rows, and
+    changes the digest. A left-justified case alone would not see it.
+    """
+    import glyph_pixels_survey as gps
+
+    from pyfiji.ij1 import image_plus, image_processor
+
+    row = next(r for r in _reference_rows()
+               if r["processor"] == "color" and r["style"] == "PLAIN"
+               and r["size"] == "12" and r["aa_got"] == "true"
+               and r["justify"] == justify and r["string"] == "Mean: 127.500")
+    plane = gps.stage("color")
+    imp = image_plus.ImagePlus.from_array(
+        "stage", plane.pixels.copy(), image_type=image_plus.COLOR_RGB)
+    src = (f'setFont("SansSerif",{row["size"]},"antialiased");'
+           f' setJustification("{justify}");'
+           f' setColor(0,0,0);'
+           f' drawString("{row["string"]}",{row["x"]},{row["y"]});')
+    _run_macro(src, imp)
+    assert gps._digest(imp.processor().pixels) == row["px"], (justify, row["string"])
+    # And the port's own width agrees with the one ij1 recorded beside the digest, which
+    # is the number the justification arithmetic is made of.
+    assert image_processor.get_string_width(
+        plane, row["string"], 12, "PLAIN", True) == int(row["stringWidth"])
+
+
+def _reference_rows():
+    grade = ROOT / "docs" / "wayfinder" / "drawstring-reference.tsv"
+    with grade.open(encoding="utf-8", newline="") as fh:
+        lines = [line for line in fh if not line.startswith("#")]
+    return list(csv.DictReader(lines, delimiter="\t"))
+
+
+def test_get_list_luts_is_the_menu_and_not_a_table():
+    """`getList("LUTs")` is `IJ.getLuts`, which **walks the live menu**
+    (`IJ.java:2459-2475`).
+
+    The oracle cannot grade this one either, and for the other headless reason: a
+    headless ij1 has no `Menus` at all, so `Menus.getImageJMenu` returns null
+    (`Menus.java:836-839`) and `getLuts` answers `new String[0]`. The thing to assert is
+    therefore not a number but the **derivation**, and the derivation is where this row's
+    committed cell comes from: `command-effects.tsv:174` is a 1032x600 montage, which is
+    four columns of 258 and twelve rows of 50, which is `ceil(48/4)` — 48 being what the
+    ADR 0001 install answers, because `Menus.addLuts` adds one row per `.lut` file and
+    `C:/Utility/Fiji.app/luts` holds 36 of them.
+
+    **So the cell is a function of the install and not of the built-in**, which is the
+    second reason `Display LUTs` cannot be landed by paying its bill of built-ins alone,
+    and the one the ticket that raised it did not name. On PyFiji's own bar — ij1's
+    `IJ_Props.txt` and no install — the answer is the twelve `ij.plugin.LutLoader` rows,
+    so the same macro would lay out three rows and 258x150.
+
+    **All three of `:2468`'s exclusions are live and each is a different kind of thing**:
+    `-` is the separator `Menus.addLuts:502` writes unconditionally, `Invert LUT` is
+    `ij.plugin.filter.LutApplier`'s neighbour on this menu and `Apply LUT` is
+    `ij.plugin.filter.LutApplier` itself — two rows that sit among the LUTs and are
+    operations on one rather than one. Without those two names the built-in would hand a
+    macro two labels that `run(list[i])` would happily execute and that would change the
+    image instead of its palette.
+    """
+    from pyfiji.ij1 import menus
+    from pyfiji.ij1.ij import IJ
+
+    luts = IJ.get_luts()
+    menu = menus.get_imagej_menu("Image>Lookup Tables")
+    assert menu is not None
+    labels = [item.label for item in menu.items]
+    assert luts == [lab for lab in labels
+                    if lab not in ("-", "Invert LUT", "Apply LUT")]
+    for excluded in ("-", "Invert LUT", "Apply LUT"):
+        assert excluded in labels, (excluded, "an exclusion with nothing to exclude")
+        assert excluded not in luts
+    # Every name it returns is a LutLoader row or a row with no table entry at all, which
+    # is `:2471`'s two-way test and is the clause that lets the `luts/` directory in.
+    commands = menus.get_commands()
+    for name in luts:
+        entry = commands.get(name)
+        assert entry is None or entry.startswith("ij.plugin.LutLoader"), name
+    # And the macro built-in is this method and nothing else.
+    interp = _run_macro('a=getList("LUTs"); v=a.length; s=a[0];')
+    assert interp.get_variable2("v") == float(len(luts))
+    assert interp.get_string_variable("s") == luts[0]
+
+
+def test_make_rectangle_deletes_on_a_zero_width_and_keeps_a_zero_height():
+    """`IJ.makeRectangle:1299`'s two guards are **not the same test**.
+
+        if (width<=0 || height<0) getImage().deleteRoi();
+
+    `width<=0` and `height<0`, so a rectangle zero pixels **high** survives this method
+    and a zero-pixels-**wide** one does not. The survivor then meets
+    `ImagePlus.setRoi:2073`'s `bounds.width==0 && bounds.height==0`, which it fails
+    because its width is not zero — so `makeRectangle(0,0,10,0)` leaves a 10x0 selection
+    standing and `makeRectangle(0,0,0,10)` leaves none.
+
+    Graded here rather than in `macro-reference.tsv` because the only built-ins that can
+    read a selection back — `getSelectionBounds` and `selectionType` — are outside this
+    slice, so the oracle has no way to ask. The two line citations are what this test is
+    worth; the behaviour is ij1's and is asserted against `imp.roi` directly.
+    """
+    from pyfiji.ij1 import image_plus
+    import numpy as np
+
+    def roi_after(body):
+        imp = image_plus.ImagePlus.from_array(
+            "r", np.zeros((16, 16), dtype=np.uint8))
+        imp.roi = None
+        _run_macro(body, imp)
+        return imp.roi
+
+    assert roi_after("makeRectangle(1,2,3,4);").bounds_rect() == (1, 2, 3, 4)
+    # `(int)` on the way to the int overload is truncation toward zero, not rounding.
+    assert roi_after("makeRectangle(1.9,1.9,2.9,2.9);").bounds_rect() == (1, 1, 2, 2)
+    assert roi_after("makeRectangle(0,0,0,10);") is None, "width<=0 deletes"
+    kept = roi_after("makeRectangle(0,0,10,0);")
+    assert kept is not None and kept.bounds_rect() == (0, 0, 10, 0), (
+        "height<0 is the guard, not height<=0 -- and setRoi:2073 wants both zero")
+
+
+def test_select_all_is_one_of_two_built_arms_and_the_chain_is_covered_exactly():
+    """`ij.plugin.Selection.run`, `Selection.java:29-84` — the chain, and its asymmetries.
+
+    **`"add"` is tested before the null check and nothing else is** (`:31-34`), so
+    `Add to Manager` reaches `addToRoiManager(null)` with no image open where every other
+    argument returns at `:35-39`. And `:36`'s second disjunct is the chain's other
+    asymmetry: with no image, a macro's `"none"` returns **silently** and everything else
+    shows ij1's *"There are no images open"*.
+
+    The refusals are asserted to be exactly `run`'s **other** arguments, derived from ij1's
+    own chain rather than from the tuple — so an arm this port builds has to leave
+    `UNBUILT_ARGUMENTS`, and an argument ij1 adds has to join it.
+
+    **THE DERIVATION IS NOT DECORATION AND IT CAUGHT ONE.** This test was written by
+    [#612](https://github.com/aseeber/PyFiji/issues/612) against a module that built `"all"`;
+    [#621](https://github.com/aseeber/PyFiji/issues/621) wrote the same module independently
+    for `"from"`, and reconciling the two showed `UNBUILT_ARGUMENTS` was nineteen entries that
+    did **not** include `"rect"` — `fitRectangle` at `:82-83`, the chain's last branch. So an
+    argument ij1 answers fell through to the *"this is none of them"* raise, which said
+    something false about `Selection.java`. The union below is what noticed, and it is the one
+    form of this claim that cannot go stale: both halves are read, neither is spelled.
+    """
+    import re as _re
+
+    import numpy as np
+
+    from pyfiji.ij1 import selection
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1.window_manager import WindowManager
+
+    source = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin"
+              / "Selection.java")
+    if not source.exists():
+        pytest.skip("no build/ij1src")
+    body = "\n".join(source.read_text(encoding="utf-8", errors="replace")
+                     .splitlines()[28:84])
+    args = dict.fromkeys(_re.findall(r'arg\.equals\("(\w+)"\)', body))
+    built = set(selection.MENU_ROWS.values())
+    assert set(args) == set(selection.UNBUILT_ARGUMENTS) | built
+    assert len(args) == 21, "twenty-one arguments, two built"
+    assert built == {"all", "from"}
+    assert "rect" in selection.UNBUILT_ARGUMENTS, (
+        "Selection.java:82-83 is fitRectangle and is the chain's last branch")
+
+    sel = selection.Selection()
+    # `"add"` is above the null check, so with no image it refuses by its own name rather
+    # than returning.
+    WindowManager.set_current_image(None)
+    with pytest.raises(NotTranscribed) as caught:
+        sel.run("add")
+    assert "'add'" in str(caught.value) and "ij.plugin.Selection" in str(caught.value)
+    # And everything else returns, having shown ij1's own no-image error.
+    sel.run("hull")
+    sel.run("none")
+
+    imp = ImagePlus.from_array("t", np.zeros((6, 9), dtype=np.uint8))
+    WindowManager.set_current_image(imp)
+    try:
+        sel.run("all")
+        assert imp.roi.bounds_rect() == (0, 0, 9, 6)
+        for arg in sorted(selection.UNBUILT_ARGUMENTS):
+            if arg == "add":
+                continue
+            with pytest.raises(NotTranscribed):
+                sel.run(arg)
+        with pytest.raises(NotTranscribed) as unknown:
+            sel.run("nosuchthing")
+        assert "none of them" in str(unknown.value)
+    finally:
+        WindowManager.set_current_image(None)
+
+
 def test_the_queue_lost_two_labels_and_one_moved_within_it():
     """What `--pane mechanism` says after this landing, derived.
 
@@ -1411,7 +1692,17 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     #: label had ever left it — *the built-ins are built*, *the class is built* — are
     #: joined by *the refusal is behind a guard nobody had read*.
     assert "Macro... " not in live and "Virtual Stack..." not in live
-    assert set(by_name["ij.macro.Interpreter"]) == {"Display LUTs"}
+    #: **AND THE NAME IS GONE**, retired by
+    #: [#612](https://github.com/aseeber/PyFiji/issues/612), which built its last label.
+    #: `Display LUTs` left by a **fourth** way, after *the built-ins are built*, *the
+    #: class is built* and *the refusal is behind a guard nobody had read*: its bill of
+    #: built-ins went to zero, derived, and the row **still did not run** —
+    #: `macros/ShowAllLuts.txt:16`'s `run("Select All")` is a menu command, and
+    #: `ij.plugin.Selection` is a class in another submenu. So the fourth way is *the
+    #: mechanism was never what the row waited on*, and nothing in this tree could tell
+    #: until the thing in front of it was paid.
+    assert "ij.macro.Interpreter" not in by_name
+    assert "Display LUTs" not in live
     #: **And the label that moved *within* the vocabulary has now left it altogether**, with
     #: [#607](https://github.com/aseeber/PyFiji/issues/607). The docstring above records
     #: `Interactive Interpreter...` migrating from this name to `a non-image top-level
@@ -1425,8 +1716,11 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     assert "Interactive Interpreter..." not in live
     assert "Interactive Interpreter..." not in by_name["a non-image top-level window"]
     names = {n for n, _ in cs.MECHANISM_NAMES}
-    assert "ij.macro.Interpreter" in names, (
-        "the name keeps its entry because one label is still behind it")
+    assert "ij.macro.Interpreter" not in names, (
+        "#612 retired it: no refusal stops on a built-in any more")
+    assert "ij.plugin.Selection" not in names, (
+        "the class is NotBuilt for nineteen of its twenty rows and ij1/selection.py "
+        "registers the twentieth, so no row of it is in MECHANISM_GAPS")
     # 23 when #586 landed, 22 after #587 retired `ij.gui.Plot` and 21 after #589 retired
     # `an unmeasured Java2D advance` -- landings in other modules that this count could not
     # see coming, which is why the membership above carries this test's claim and the total
@@ -1479,7 +1773,18 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # that entry made about `ImageJ.java` was true; the clause that kept it here was
     # `IJ.getInstance() is null here`, #493's ruling quoted accurately at a site #493 did
     # not rule on. The pane's caution holds exactly for once -- one label, and it runs.
-    assert len(names) == 13
+    # **12 after [#612](https://github.com/aseeber/PyFiji/issues/612)** retired
+    # `ij.macro.Interpreter`, the twelfth retirement and **the biggest name this ledger has
+    # watched leave**: `ij/macro/` is 15,000 lines, `ij1/functions.py` answers 67 of the
+    # language's ~380 built-ins and `ij1/interpreter.py` is a fraction of 2,537 lines. The
+    # name went anyway, because what retires an entry is its last *label* running and not its
+    # mechanism being built. The pane's caution -- *one label here is one label that runs the
+    # day that mechanism lands* -- is true of the label and false of the mechanism, and this
+    # is the clearest case either way: the row ran, the mechanism did not land, and nothing
+    # in this count can tell the two apart. It is also the first retirement whose last label
+    # was freed by a class in **another submenu** (`ij.plugin.Selection`), which no sentence
+    # in the vocabulary has a way to say.
+    assert len(names) == 12
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

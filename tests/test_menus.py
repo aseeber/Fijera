@@ -8863,7 +8863,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: a reader who takes that as a majority and assumes the next departure empties its group is
 #: wrong about this one. The run of three one-row groups in four landings ends here, and it
 #: ends on a landing of exactly the same size as the three that made it.
-BACKLOG_GROUPS = 21
+#:
+#: **21 -> 20 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, which took **two**
+#: rows out of the backlog and emptied **one** group: `Image > Color @ invariant` goes, on
+#: `Display LUTs`, and `Edit > Selection @ invariant` stays, on the eighteen rows of
+#: `ij.plugin.Selection` that `Select All` leaves behind. That is the first landing in this
+#: ledger to move `BACKLOG_ROWS` by two and this pin by one, and it is the cleanest statement
+#: of what separates them: the row count is a count of labels and this is a count of *menus*,
+#: so the question a departure asks here is only ever **was that the last one**. `Image >
+#: Color` emptied because `Show LUT` had gone at #629, four landings earlier, on a different
+#: mechanism — so which landing empties a group is a fact about the landing *before* it as
+#: much as about the landing that does it.
+BACKLOG_GROUPS = 20
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10367,7 +10378,33 @@ BACKLOG_GROUPS = 21
 #: keeps `Print...`, so the group survives — and `TICKETS` falls **18 -> 17**, which is the
 #: first time in four that the two have disagreed. The row's own group is `File @ invariant`
 #: on the chosen rule's key rather than on the backlog's, and that one empties.
-BACKLOG_ROWS = 58
+#:
+#: **58 -> 56 with [#612](https://github.com/aseeber/PyFiji/issues/612), and it is the first
+#: landing to take TWO rows off this pin since #154's three.** They are
+#: `Image ▸ Color ▸ Display LUTs`, which left `NeedsMechanism`, and
+#: `Edit ▸ Selection ▸ Select All`, which left `NotBuilt` — two buckets, two submenus, two
+#: ij1 classes, and **one of them is a dependency of the other**. `macros/ShowAllLuts.txt:16`
+#: runs `Select All` once per LUT, so the ticket that set out to free one row had to build the
+#: other first.
+#:
+#: That is a **ninth** cause for this column and the one the eight above leave no room for: a
+#: row can leave this backlog because a *different* row's ticket needed it. Nothing in
+#: `command_survey`'s grouping can see that relation — it is a string inside a jar resource,
+#: resolved by `Menus.getCommands()` at run time — which is the same blind spot
+#: `mechanism_reach.SITES` has from the other side and which #555 parked on `Benchmark`.
+#:
+#: **`BACKLOG_GROUPS` falls 21 -> 20 and only one of the two rows moves it.** The group that
+#: empties is `Image > Color @ invariant`, and `Display LUTs` is its last backlog row —
+#: `Show LUT`, which shared that key, ran at #629. `Select All` empties nothing:
+#: `Edit > Selection @ invariant` survives on the rest of `ij.plugin.Selection`'s chain, which
+#: is the same eighteen rows `selection.UNBUILT_ARGUMENTS` leaves `NotBuilt`. So a landing that
+#: takes two rows moves the group count by one, and which of the two did it is not derivable
+#: from either number — the pin that falls by two and the pin that falls by one are measuring
+#: different rows, and a reader who assumed the second was a subset of the first would be
+#: right here only by accident. (The first draft of this paragraph said the pair held at 21,
+#: on the reading that `Calibration Bar...` kept `Image > Color` open; it is
+#: `Analyze > Tools @ specimen-dependent` and always has been.)
+BACKLOG_ROWS = 56
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10936,7 +10973,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # -- which is as settled as a two-outcome question gets. What is left is `Help > Examples
     # @ invariant` and `Image > Color @ invariant`, two rows and two groups, and the class
     # that named #147 is three landings past being a maximal-span class.
-    assert len(groups) == 2, "14 before #147; #185 put one back via URLOpener"
+    # **2 -> 1 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, the *first*
+    # outcome a seventh time: `Image > Color @ invariant` leaves this hub with `Display LUTs`
+    # and `BACKLOG_GROUPS` does **not** move, because `Calibration Bar...` is
+    # `ij.plugin.filter.CalibrationBar`'s and holds the group open. Seven instances, and the
+    # discriminator has been who else was in the submenu every single time. The prediction
+    # four entries up -- *"every further `SimpleCommands` row will take its group with it"* --
+    # has now been wrong three times since it was written, and the class that named #147 is
+    # down to **one** group and one row.
+    assert len(groups) == 1, "14 before #147; #185 put one back via URLOpener"
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
     # `MENU_GAPS` as the identity on the right says it must: the three
     # `File > Show Folder` rows left the gap table by running. The hub is still the
@@ -10995,7 +11040,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # mechanism of the wrong **kind**, a window for an `ij.gui.GenericDialog` subclass -- and
     # the identity cannot see that any more than it could see the other four. Two rows left
     # in the class that named #147.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 2 == len(simple_commands.MENU_GAPS)
+    # **2 -> 1 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, one row, and the
+    # identity on the right holds a **fifteenth** time: `Display LUTs` left `MENU_GAPS` by
+    # running. It is the sixth reason for a row to leave this hub and the first that is not
+    # about the sentence being wrong -- `display`'s bill of built-ins was derived on every run
+    # and was right every time, it went to zero, and what the row was actually short of was a
+    # menu command in another submenu. **One row left in the class that named #147, and it
+    # cannot leave**: `Open as Panel` waits on a preference write that ADR 0011 rules out, so
+    # the identity on the right is now pinned to a number that no transcription can move.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 1 == len(simple_commands.MENU_GAPS)
     # The other twenty are registered and running, which is the half the backlog cannot
     # show -- asserted here so the pair of numbers above is a partition of the 24 and not a
     # shrinkage. Twelve of them predate #516; the identity has held through every one of the
@@ -12036,9 +12089,26 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: separated the clauses on two different classes. Here **one class crosses from one clause
 #: to the other** because a row left it, and the unit stays the same size while both halves
 #: move — so the total is the one figure of the three that cannot see this at all.
+#:
+#: **[#612](https://github.com/aseeber/PyFiji/issues/612) does the identical thing one landing
+#: later, on a different class, and `TICKETS` is flat at 17 a second time**: the **class** half
+#: falls 7 -> **6** and the **submenu** half rises 10 -> **11**. `ij.plugin.SimpleCommands`
+#: backed two backlog rows — `Display LUTs` and `Open as Panel` — and a two-row class is a
+#: ticket of its own by the `spanning` clause. `Display LUTs` ran, so it backs one, and
+#: `Open as Panel`'s cell is `invariant`, so the `measuring` clause does not earn it a class
+#: key either. The key goes and the row falls back onto `Help > Examples @ invariant`, which
+#: had no key at this tier and now needs one.
+#:
+#: What the repetition adds to #630's entry is that the crossing is **not** a property of the
+#: class that happened to do it first. Two consecutive landings, two unrelated hubs, the same
+#: two clauses swapping in the same direction, and the same flat total — so a reader who
+#: watched `TICKETS` alone across both would have seen a pin that did not move while four of
+#: its members changed. The class half has now fallen on four of the last six landings and
+#: `ij.plugin.SimpleCommands`, which named #147 and was the backlog's widest class for six
+#: landings running, is no longer a ticket at all.
 TICKETS = 17
-TICKETS_BY_CLASS = 7
-TICKETS_BY_SUBMENU = 10
+TICKETS_BY_CLASS = 6
+TICKETS_BY_SUBMENU = 11
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -13949,7 +14019,23 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # chosen rule's **total** is as blind as the rival's line count, and the two halves that
     # are not blind are not what this block compares. Sixteen divergences, and the first
     # where the argument needs a number the comparison does not use.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (21, 9)
+    #
+    # **#612 scores `(21, 9)` -> `(20, 8)` against a chosen rule flat at `TICKETS` 17**, a
+    # seventeenth divergence, and it is the first in four where a line **does** go: two rows
+    # leave the backlog, `Image > Color @ invariant` empties on `Display LUTs`, and
+    # `Edit > Selection @ invariant` survives `Select All` on the eighteen rows of
+    # `ij.plugin.Selection` still waiting. The pair that goes with the line is
+    # `ij.plugin.SimpleCommands`' last one, which is the same class the entry three above
+    # watched lose two.
+    #
+    # **And the chosen rule is flat here for the same cancelling reason #630 was**, one
+    # landing later and on a different class: `TICKETS_BY_CLASS` 7 -> 6 while
+    # `TICKETS_BY_SUBMENU` 10 -> 11, because `ij.plugin.SimpleCommands` drops below the
+    # `spanning` clause and its remaining row falls back onto a submenu key created for it.
+    # Two consecutive landings where the chosen rule's total is as blind as the rival's line
+    # count, which is what turns #630's *first* into a pattern: the total is flat whenever a
+    # hub shrinks past two rows, and that is an ordinary event rather than a coincidence.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (20, 8)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

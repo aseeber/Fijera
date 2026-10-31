@@ -1011,6 +1011,32 @@ class Roi:
         when one is set, otherwise the preference."""
         return self.stroke_color if self.stroke_color is not None else ROI_COLOR
 
+    def is_drawing_tool(self):
+        """`Roi.isDrawingTool()`, `Roi.java:2323-2326` — **`false`, and the real test is
+        commented out one line above it.**
+
+            public boolean isDrawingTool() {
+                //return cornerDiameter>0;
+                return false;
+            }
+
+        Transcribed with the dead line kept, because the method reads as a predicate and
+        is a constant: a rounded rectangle has `cornerDiameter>0` and would have answered
+        true under the commented version, and in 1.54p it does not.
+
+        `Arrow.isDrawingTool` (`Arrow.java:311`) and `TextRoi.isDrawingTool`
+        (`TextRoi.java:659`) are the only two overrides in ij1, and **neither has a class
+        here to override it on**: `ij1/arrow.py` and `ij1/text_roi.py` are module-level
+        geometry, not `Roi` subclasses (ADR 0007 §4). So this port's answer is `False` for
+        every selection it can make, which is ij1's answer for every selection a drag
+        makes and is wrong only for the two a drawing tool makes.
+
+        Four callers in ij1 and [#612](https://github.com/aseeber/PyFiji/issues/612) built
+        the first one here: `Toolbar.setRoiColor` (`:1005`), which is why changing the
+        foreground colour recolours an arrow and leaves a rectangle alone.
+        """
+        return False                                              # :2325
+
     def on_plane(self, c, z, t):
         """Whether this Roi shows on plane (c, z, t). Zero means every plane."""
         return ((self.channel in (0, c)) and (self.slice in (0, z))

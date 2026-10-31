@@ -857,7 +857,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # column for whether the *reason* a sentence gives is still true. `ImageJ.quit`'s was a
     # correct quotation of #493's ruling at a site #493 did not rule on, and every statement
     # of ij1 in the same sentence checked out.
-    assert len(live) == 19, (
+    # **19 -> 18 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, one label:
+    # `Image > Color > Display LUTs`, with the vocabulary falling 13 -> 12 beside it. The
+    # three entries above give this count three missing columns -- whether a bill is for the
+    # right thing, whether it is the first thing in the way, whether its reason is still
+    # true. This landing adds a **fourth and worse** one: `display`'s bill was for the right
+    # thing, was the first thing in the way of every statement it named, had a reason that
+    # stayed true, and was **derived on every run** so it could not go stale -- and it went
+    # to zero with the row still refusing, because what stopped it was a menu command the
+    # macro runs rather than a built-in it calls. There is no column for whether the bill is
+    # the **whole** bill, and a derived one is exactly as blind to that as a hand-written one.
+    assert len(live) == 18, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -892,7 +902,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "fell by two because the second label re-filed onto the arriving name, "
         "and 19 after #630's one-and-one -- the first entry this queue has lost to a "
         "sentence whose every STATEMENT about ij1 was true and whose REASON was another "
-        "ticket's ruling applied to a site that ruling did not cover")
+        "ticket's ruling applied to a site that ruling did not cover, "
+        "and 18 after #612's one-and-one -- the only landing in this list whose derived "
+        "bill went to ZERO and whose row still did not run, because what stopped it was a "
+        "menu command the macro runs rather than a built-in it calls")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -969,7 +982,14 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # clause quoting ANOTHER ticket's ruling -- #493's `IJ.getInstance() is null` -- at a
     # site that ruling did not cover. So an entry can be retired by reading the document it
     # cites, and nothing in this tree asks that of a sentence that cites one.
-    assert len(cs.MECHANISM_NAMES) == 13, (
+    # **13 -> 12 with [#612](https://github.com/aseeber/PyFiji/issues/612)**: one retired,
+    # none declared, its one **remaining** label freed. `ij.macro.Interpreter` is the
+    # biggest name this vocabulary has lost -- `ij/macro/` is 15,000 lines and the entry
+    # went with four fifths of the interpreter unbuilt -- and it is a **ninth** axis: the
+    # eight above are ways a sentence can be wrong, and this one's sentence was right. What
+    # retires an entry is its last label running, and a label can run because a class in
+    # another submenu got transcribed, which no sentence in this vocabulary can say.
+    assert len(cs.MECHANISM_NAMES) == 12, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -1027,7 +1047,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 13 after #630 (one retired, none declared, its ONE label freed -- and the "
         "FIRST entry this vocabulary has lost to a sentence whose every STATEMENT "
         "about ij1 was true: what kept ImageJ.quit here was a clause quoting #493's "
-        "ruling at a site that ruling did not cover)")
+        "ruling at a site that ruling did not cover), "
+        "and 12 after #612 (one retired, none declared, its ONE REMAINING label freed -- "
+        "ij.macro.Interpreter, the biggest name this vocabulary has lost, retired with "
+        "four fifths of the interpreter unbuilt because the last row under it stopped on "
+        "a class in another submenu)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

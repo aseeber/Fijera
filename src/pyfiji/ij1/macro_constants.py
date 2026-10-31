@@ -103,22 +103,39 @@ KEYWORD_IDS = (MACRO, VAR, IF, ELSE, WHILE, DO, FOR, FUNCTION,
 #: `macros/MeasureStack.txt` calls that live in this band.
 #: [#604](https://github.com/aseeber/PyFiji/issues/604) added the three
 #: `macros/Search.txt` calls that live in it -- `print`, `showStatus` and `showProgress`.
+#: [#612](https://github.com/aseeber/PyFiji/issues/612) added the ten
+#: `macros/ShowAllLuts.txt` calls that live in it. Nine are the drawing block and one,
+#: `setLineWidth`, is a **passenger**: `setColor`'s `getProcessor()` latch
+#: (`Functions.java:924-936`) reads `globalLineWidth`, which only that built-in writes, so
+#: the id has to be named to say the field is still unwritten.
 RUN = 300
+SELECT_WINDOW = 302
 PRINT = 307
 #: `:34`. Named only because ij1 writes `case PRINT: case WRITE:` as one arm (`:105`) and a
 #: port that collapsed the two would be claiming a choice ij1 does not make.
 WRITE = 308
+SET_FOREGROUND_COLOR = 313
+SET_BACKGROUND_COLOR = 314
+MAKE_RECTANGLE = 317
 REQUIRES = 322
 UPDATE_DISPLAY = 324
+DRAW_STRING = 325
 SHOW_STATUS = 328
 SHOW_PROGRESS = 329
+SET_COLOR = 336
+SET_LINE_WIDTH = 337
 EXIT = 340
 GET_VOXEL_SIZE = 344
 GET_LUT = 348
 SET_LUT = 349
+SET_BATCH_MODE = 355
+SET_JUSTIFICATION = 357
 SAVE_SETTINGS = 362
 RESTORE_SETTINGS = 363
+SET_FONT = 366
 SET_SLICE = 369
+NEW_IMAGE = 370
+RENAME = 374
 SET_OPTION = 391
 GET_DIMENSIONS = 394
 
@@ -240,6 +257,7 @@ GET_PROFILE = 3000
 NEW_ARRAY = 3001
 SPLIT = 3002
 GET_FILE_LIST = 3003
+GET_LIST = 3006
 ARRAY_FUNC = 3007
 
 #: `:133-136`.

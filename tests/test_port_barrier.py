@@ -388,12 +388,20 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
     behind = pb.mechanisms_behind(cls, method)
+    # **ONE OUT AND ONE IN WITH [#612](https://github.com/aseeber/PyFiji/issues/612), AND
+    # NEITHER IS AN EDGE MOVING.** `ij.macro.Interpreter` leaves because the *name* was
+    # retired — its last label's row runs — and `the JVM's own property table` arrives
+    # because `Functions.get_list`'s `"java.properties"` arm is a new refusal on a path
+    # this witness already reached. So the set moves by two and the **graph** behind the
+    # witness is the same graph: one mechanism stopped existing and one started being
+    # named on a method that was already there, which are the two ways this reading moves
+    # without an edge changing.
     assert behind == {
         "IJ.setAutoThreshold",
         "a non-image top-level window",
         "ij.gui.RoiProperties",
         "ij.gui.TextRoi.drawText",
-        "ij.macro.Interpreter",
+        "the JVM's own property table",
     }, ("the set of mechanisms this reading can see behind the witness has moved — read "
         "the docstring before repinning, and check whether a NAME collision moved it "
         "rather than a refusal")

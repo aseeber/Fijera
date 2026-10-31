@@ -463,6 +463,16 @@ def test_the_arity_near_misses_still_exist_and_are_still_taken_by_the_earlier_ga
     takes it, and the live function's arity really does differ from the spelled one — so
     `arity` would be the gate if `subject` were not there, which is the whole claim the pin
     at zero rests on.
+
+    **The gate stopped being at zero with
+    [#612](https://github.com/aseeber/PyFiji/issues/612)** and these two near misses stay,
+    which is the arrangement the entry above was written against without expecting it.
+    That ticket gave `arity` its first live specimens in 400 tickets — a four-argument
+    `drawString` and a processor-level `setRoi`, each named absent beside a built
+    three-argument namesake the same ticket wrote — so the clause this test protects is no
+    longer resting on a pin at zero at all. The near misses are still asserted all the way
+    down because what they document is different: that the gate sits *behind* `subject`,
+    and therefore that a pin on `arity` alone could never have told the two apart.
     """
     assert len(sa.ARITY_NEAR_MISSES) == 2
     stale = sa.audit()["stale"]
@@ -477,7 +487,7 @@ def test_the_arity_near_misses_still_exist_and_are_still_taken_by_the_earlier_ga
         assert defs[hit[0].snake] != hit[0].args, (
             f"{near} spells the same arity the live def takes, so `arity` would not have "
             f"caught it either and it is no longer a near miss")
-    assert sa.GATED["arity"] == 0
+    assert sa.GATED["arity"] == 2
 
 
 def _def_arities(path):

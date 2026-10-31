@@ -224,7 +224,19 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # class does not run*. That is the repair the three tickets above could not find: not
     # *cite the pin* and not *spell it in digits*, but **stop stating the quantity**, which is
     # the only form `prose_pins` cannot be wrong about because there is nothing left to read.
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (22, 2)
+    #
+    # **(22, 2) -> (23, 1) with [#612](https://github.com/aseeber/PyFiji/issues/612)**, and
+    # the repair above is what made it a one-line change: #623 took the two running totals out
+    # of the prose and nothing in this module stated a quantity for this landing to lapse on.
+    # Six consecutive lapses, then the first landing with nothing to lapse — which is the
+    # repair being tested rather than merely described, and the only way that claim could have
+    # been tested was for the next ticket to move the pair again.
+    #
+    # The row that left is `Display LUTs`, the **last of the four macro rows**, so
+    # `MENU_GAPS`' macro-language line is empty and this class's one remaining refusal is a
+    # preference write (`Open as Panel`, ADR 0011). The hub that named #147 is one row from
+    # having no mechanism sentence at all, and the one left cannot be paid.
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (23, 1)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -283,7 +295,17 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # seven `TextRoi` statics. Two of the nine shapes are now *the sentence was wrong about
     # what it named*, and they are the two the ordering cannot be rescued from — the other
     # seven are all about size or about who pays.
-    assert len(gaps) == 2
+    # **Two -> one with [#612](https://github.com/aseeber/PyFiji/issues/612)**, a **tenth**
+    # shape and the one that breaks the derived-bill ordering outright. `display`'s bill was
+    # derived on every run, it was right every time, it went to **zero** — and the row still
+    # did not run. What stopped it was `macros/ShowAllLuts.txt:16`'s `run("Select All")`, a
+    # menu command the macro *drives*, in another submenu, on a class the sentence never
+    # named. So a derived bill can be right about the bill, right about the method and right
+    # about the cost, and still be ranking the wrong thing: a macro row's bill is what it
+    # **calls**, and what it **runs** is a second list nothing in this tree derives. Three of
+    # the ten shapes are now *the sentence was wrong about what it named*, and this is the
+    # only one of the three where the sentence was not wrong about anything it said.
+    assert len(gaps) == 1
     assert not any("showMessage" in m for m in gaps.values())
     #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
     #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)
@@ -1024,6 +1046,89 @@ def test_magic_montage_fills_all_seven_slots_and_moves_nothing_the_cell_watches(
     assert toolbar.get_tool_id() == toolbar.RECTANGLE
 
 
+#: The keys of `command-effects.tsv:174` that are **not** a function of how many LUTs the
+#: `Image ▸ Lookup Tables` menu holds, and so come back out of this port exactly. Written
+#: out rather than derived because the split is the finding and a derived one would have
+#: had to be derived from the answer. Nineteen of twenty-four.
+LUTS_CELL_INDEPENDENT = (
+    "clip", "front", "img.bd", "img.chg", "img.dims", "img.dmax", "img.dmin", "img.fi",
+    "img.lut", "img.mag", "img.n", "img.ovl", "img.roi", "img.thr", "img.title", "img.w",
+    "nimg", "nwin", "titles", "undo",
+)
+
+#: The five that are, and what each one is downstream of. `img.h` is the arithmetic;
+#: `img.win` is `img.h` through the window's own layout; the three digests are of content
+#: whose amount is the LUT count.
+LUTS_CELL_DEPENDENT = ("img.h", "img.win", "img.px", "img.labels", "img.prop")
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_display_luts_reproduces_every_term_of_its_cell_that_is_not_the_lut_count(staged):
+    """**The row, both specimens — `command-effects.tsv:174`, nineteen keys of
+    twenty-four.** [#612](https://github.com/aseeber/PyFiji/issues/612).
+
+    `macros/ShowAllLuts.txt` draws one panel per name `getList("LUTs")` returns, and that
+    built-in is `IJ.getLuts` walking the **live** `Image ▸ Lookup Tables` menu
+    (`IJ.java:2459-2475`). ij1's own `IJ_Props.txt` puts twelve `ij.plugin.LutLoader` rows
+    there; `Menus.addLuts` (`Menus.java:492-515`) adds one per `.lut` file in the install's
+    `luts/` directory, and ADR 0001's install has **36**. So the reference drew 48 panels
+    and this port's own menu bar draws 12, and the cell splits in two.
+
+    **The split is clean and that is worth more than a whole-cell match would have been.**
+    `:33-34` is `columns=4 rows=`ceil(n/4)` ... border=0`, so the montage's **width** is
+    `4*258` whatever `n` is and its **height** is `ceil(n/4)*50`. Everything that does not
+    follow from the height is identical: the title, the bit depth, the display range, the
+    direct colour model, the window and image counts, the undo slot, the selection, the
+    overlay, the threshold — and **the clipboard**, which is the one that could have gone
+    either way. `:17`'s `run("Copy")` copies the *ramp* window after `run(list[i])` has
+    applied a LUT to it, and a LUT is a colour model rather than pixels, so
+    `clip=256x32:8:dc404a61` is the same 256x32 ramp for every LUT and for every count of
+    them.
+
+    **The five that differ are asserted as differing**, and `img.h` is asserted as the
+    arithmetic rather than as a number: `ceil(48/4)*50` is the cell's 600 and `ceil(12/4)*50`
+    is this port's 150, from one expression. So the test says *why* they differ and would
+    fail if the menu grew and the montage did not.
+
+    What is **not** here: `prefs`, which the cell records as
+    `(~.resizer.zero=true>false)` — `Canvas Size...`' own preference write, and
+    `command_survey.PRODUCED` has no preference key for a row to be graded on.
+    """
+    import math
+
+    which, _ = staged
+    row = ROWS["Display LUTs"]
+    assert (row["klass"], row["arg"]) == ("ij.plugin.SimpleCommands", "display")
+    driven = {k.strip(): v for k, v in
+              (p.split("=", 1) for p in row[f"after_{which}"].split("; ") if "=" in p)}
+    luts = IJ.get_luts()
+
+    executer.run("Display LUTs")
+
+    seen = cs.observable(sorted(cs.PRODUCED))
+    got = {k.strip(): v for k, v in
+           (p.split("=", 1) for p in seen.split("; ") if "=" in p)}
+    for key in LUTS_CELL_INDEPENDENT:
+        assert got[key] == driven[key], (which, key)
+    # And the five that are the LUT count, named as differing so the split cannot rot into
+    # a quiet subset: a key that stopped differing would be a key this test had been
+    # excusing for nothing.
+    for key in LUTS_CELL_DEPENDENT:
+        assert got[key] != driven[key], (which, key, "no longer the LUT count")
+    # Every key of the cell is in exactly one of the two lists, bar `prefs` — see the
+    # docstring. So neither list can quietly shed a key.
+    assert (set(LUTS_CELL_INDEPENDENT) | set(LUTS_CELL_DEPENDENT) | {"prefs"}
+            == set(driven))
+    assert "prefs" not in got, "no key of command_survey.PRODUCED is a preference"
+    # `:30-34`'s own arithmetic, over both counts.
+    assert got["img.h"] == str(math.ceil(len(luts) / 4) * 50)
+    assert driven["img.h"] == str(math.ceil(48 / 4) * 50)
+    assert len(luts) == 12, "ij1's IJ_Props.txt alone, with no install's luts/ directory"
+    # The width is `4*258` and does not move, which is what makes the height the whole of
+    # the difference.
+    assert got["img.w"] == driven["img.w"] == "1032"
+
+
 def test_the_seven_tools_take_the_whole_custom_range_and_the_menu_tool_alone_gets_a_popup():
     """`Toolbar.installMenu` (`:1792-1822`) against `MacroInstaller.installPopupMenu`
     (`:306-323`) — one `getMenus()` table, two readers, two different keys.
@@ -1315,7 +1420,12 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
     `tests/test_claim_audit.py` uses: an exemption without a line is how a defect gets waved
     through.
     """
-    exempt = {
+    # The names this set has held, each with the reason it left. **It is now empty**, and
+    # [#612](https://github.com/aseeber/PyFiji/issues/612) is what emptied it: the last
+    # entry was `IJ.runMacroFile`, exempted on `display`'s sentence alone, and that row
+    # ran. So the `==` below now asserts that **no** sentence this module raises names
+    # anything PyFiji transcribes -- the strongest form of the claim, and the one the
+    # exemptions were always a concession against.
         # **`IJ.getDirectory` was the first entry here and is gone**, which is the
         # cleanest thing [#500](https://github.com/aseeber/PyFiji/issues/500) does to this
         # file. The exemption read: *"the class/arm gap #153 ruled on: PyFiji has
@@ -1378,7 +1488,16 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # now has"*. That row runs and the sentence is deleted, so the `==` below drops the
         # name the same way #596 dropped a bare `Functions`. It is the second firing of that
         # discipline and the first where the *whole key* went rather than one clause of it.
-        "ij.macro.Interpreter", "ij.macro.Functions",
+        # **And both of these left with
+        # [#612](https://github.com/aseeber/PyFiji/issues/612)**, out of `display`'s
+        # sentence, which is the only one that still carried them. That sentence used to
+        # say *the transport is built and the library is not*; it now names
+        # `ij.plugin.Selection("all")`, a class this port has no line of, so it credits
+        # nothing and needs no exemption. **Third firing of the `==` discipline and the
+        # first where the sentence survived**: #596 and #607 both dropped names because the
+        # *key* was deleted, and here the key is still in the dict with a different lead.
+        #
+        #     "ij.macro.Interpreter", "ij.macro.Functions",
         # **[#586](https://github.com/aseeber/PyFiji/issues/586)'s three**, and all three
         # arrive for the *same* reason as the five above and with the sign reversed: a
         # sentence that re-reads a paid mechanism has to name the thing PyFiji now has in
@@ -1409,9 +1528,14 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # **two** exemptions at once, which no earlier one has. The paragraph above said the
         # name was not droppable because *"it says which half is already paid"*; what retired
         # it is the other half being paid too, which is the only way a sentence of that shape
-        # can go. `IJ.runMacroFile` stays, on `display`'s sentence alone.
-        "IJ.runMacroFile",
-    }
+        # can go. ~~`IJ.runMacroFile` stays, on `display`'s sentence alone.~~ — **and it
+        # went too, with [#612](https://github.com/aseeber/PyFiji/issues/612)**: that
+        # sentence names the path as `SimpleCommands.java:44 -> Macro_Runner.
+        # runMacroFromIJJar` now, because what it has to say about the transport is where
+        # the macro comes from and no longer that the transport works.
+        #
+        #     "IJ.runMacroFile",
+    exempt: set[str] = set()
     import claim_audit as ca
 
     sentences = dict(simple_commands.NOT_TRANSCRIBED)

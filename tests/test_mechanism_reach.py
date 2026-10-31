@@ -524,10 +524,19 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     assert walked > named * SKETCH_GAP, (named, walked)
     # The retired subject is gone from the asset, which is the half of #507 this file sees.
     assert ("ij.gui." + "MultiLineLabel") not in {m for m, _reading in reaches}
-    # The scan over-reporting: a class named in 416 files that the walk reaches from nearly
-    # every row anyway, so the two agree to within a factor of ten and neither is wrong.
-    assert reaches[("ij.macro.Interpreter", "guarded")] < reaches[
-        ("ij.macro.Interpreter", "name")] * SKETCH_GAP
+    # The scan over-reporting: a class named in hundreds of files that the walk reaches
+    # from nearly every row anyway, so the two agree to within a factor of ten and neither
+    # is wrong.
+    #
+    # **The specimen was `ij.macro.Interpreter` until
+    # [#612](https://github.com/aseeber/PyFiji/issues/612) retired it** at `name 416`
+    # against `guarded 374` — the closest this half has had, and it went not because
+    # anybody built the interpreter but because its last label turned out to be stopping
+    # on a class in another submenu. `ij.gui.RoiProperties` replaces it at `327` against
+    # `421`, which is the same shape with more room: a class a third of the tree's files
+    # mention and the walk reaches from nearly all 422 rows.
+    assert reaches[("ij.gui.RoiProperties", "guarded")] < reaches[
+        ("ij.gui.RoiProperties", "name")] * SKETCH_GAP
     # And the inequality the other way round, which until
     # [#606](https://github.com/aseeber/PyFiji/issues/606) was `ij.plugin.GifWriter` at
     # `name 30` against `guarded 1` — the walk reaching a string-dispatch substitute from

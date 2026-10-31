@@ -1590,7 +1590,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # this time was methods. So a window costs the denominator two files or one depending on
     # when its ij1 half landed, which is a property of the campaign's order and not of ADR
     # 0002 — and the entry above reads the two-file case as though it were the rule.
-    assert (recorder_hits, total) == (81, 312)
+    # **312 -> 313 with [#612](https://github.com/aseeber/PyFiji/issues/612)**: the
+    # denominator moves by one on `ij1/colors.py` and the numerator does not move at all,
+    # which is the first landing of any size where it has not. `ij.plugin.Colors` names no
+    # recorder and neither does any of the twelve macro built-ins this landing transcribed
+    # -- so a slice of the **macro language**, the subsystem ij1's recorder exists to
+    # *write*, added no mention of it at all. `ij.plugin.Recorder` is written to by the
+    # things a user clicks and not by the language that replays them, and that is the
+    # cleanest statement of the drift this ratio measures: the numerator is a count of
+    # ij1's **click** surface and the denominator is a count of this port's files.
+    assert (recorder_hits, total) == (81, 313)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

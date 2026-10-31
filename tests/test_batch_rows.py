@@ -621,8 +621,20 @@ def test_the_surviving_mechanism_has_a_site_in_ij1s_class_graph_and_the_retired_
     # has **no line of** — the opposite end of the range from
     # `ij.gui.NonBlockingGenericDialog`'s single constructor, and the reason #290's ruling
     # is about a node existing rather than about how much work is behind it.
-    assert "ij.macro.Interpreter" in mechanism_reach.SITES
-    assert mechanism_reach.SITES["ij.macro.Interpreter"]
+    # **AND IT IS GONE AS OF
+    # [#612](https://github.com/aseeber/PyFiji/issues/612)**, which retired the name by
+    # building the last row under it — a row in another submenu entirely. These two rows'
+    # sentence still names `Interpreter.runBatchMacro` and is still true; what changed is
+    # that `MECHANISM_NAMES` is a vocabulary of what **live refusals** lead with, and
+    # `batch_processor.MENU_GAPS` has been `{}` since #605.
+    #
+    # So the paragraph above holds with its subject removed: #290's ruling is about a node
+    # existing, and the node still exists — `ij/macro/Interpreter.java:145` is where it
+    # always was. What no longer exists is a row waiting at it, which is a fact about this
+    # queue rather than about ij1.
+    assert "ij.macro.Interpreter" not in mechanism_reach.SITES
+    assert "ij.macro.Interpreter" in batch_processor.PROCESSING_ABSENT, (
+        "the sentence still names it; what it stopped being is a live refusal's lead")
     assert "GenericDialog.addTextAreas" not in mechanism_reach.SITES
     assert "ij.io.DirectoryChooser" not in mechanism_reach.SITES
     assert "GenericDialog.addPanel" not in mechanism_reach.SITES

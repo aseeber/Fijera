@@ -156,18 +156,26 @@ def test_the_row_runs_rather_than_refusing_by_name():
     assert cs.is_built(factory, LABEL)
 
 
-def test_the_other_nineteen_rows_of_this_class_stay_notbuilt_with_no_sentence():
+def test_the_other_eighteen_rows_of_this_class_stay_notbuilt_with_no_sentence():
     """ADR 0018 §3, asserted rather than described.
 
-    `ij.plugin.Selection` backs twenty rows and this module registers one. The other
-    nineteen must be `NotBuilt` — **not** `NeedsMechanism`, which would mean a sentence
+    `ij.plugin.Selection` backs twenty rows and this module registers **two**. The other
+    eighteen must be `NotBuilt` — **not** `NeedsMechanism`, which would mean a sentence
     claiming to know where their walk stopped, and nothing here has walked them.
+
+    **It was nineteen until [#612](https://github.com/aseeber/PyFiji/issues/612)**, which
+    built `"all"` for a macro in a different submenu — `macros/ShowAllLuts.txt:16` runs
+    `Select All` once per LUT, so `Image ▸ Color ▸ Display LUTs` could not finish without it.
+    The built set is read out of `selection.BUILT_LABELS` rather than spelled here, because
+    the next arm will arrive the same way: as a dependency of a row nowhere near this class.
     """
+    built = set(selection.BUILT_LABELS)
     labels = {r["label"] for r in cs.effects()
               if r["klass"] == "ij.plugin.Selection"}
-    assert LABEL in labels
+    assert LABEL in built <= labels
     assert len(labels) >= 20
-    for label in labels - {LABEL}:
+    assert len(labels - built) == 18
+    for label in labels - built:
         factory, _argument = executer.COMMANDS[label]
         assert factory.__name__ == "NotBuilt", label
         assert label not in executer.MECHANISM_GAPS

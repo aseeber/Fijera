@@ -427,10 +427,42 @@ class WindowManagerState:
         else:
             self._temp[thread] = imp
 
-    # -- WindowManager.getImageCount, WindowManager.java:70 ---------------
+    # -- WindowManager.getImageCount, WindowManager.java:133-139 ----------
     @property
     def images(self):
         return tuple(self._images)
+
+    def get_image_count(self):
+        """`getImageCount()`, `WindowManager.java:133-139` — **three sources, not one.**
+
+            int count = imageList.size();
+            count += Interpreter.getBatchModeImageCount();
+            if (count==0 && getCurrentImage()!=null) count = 1;
+            return count;
+
+        The first two are the window list and the batch table; the third is the one that
+        catches a `setTempCurrentImage` nobody has shown and nobody has registered, which
+        is how a `jjs` reference or a headless plugin puts an image in front of ij1. So
+        *no images open* here means no windows **and** no batch images **and** no temp
+        current image, and `len(images)` answers a narrower question.
+
+        **This was `len(self._images)` at two call sites until
+        [#612](https://github.com/aseeber/PyFiji/issues/612) measured the difference.**
+        `get_image` one method down tests it before the batch lookup, so reading only the
+        window list made every batch image unreachable by id — `selectWindow("ramp")`
+        inside `setBatchMode(true)` found nothing and errored. The reading that said
+        otherwise was taken off `:240` alone, without opening `getImageCount`, and
+        `docs/wayfinder/macro-reference.tsv`'s `builtin:selectwindow_batch` is what
+        caught it: ij1 answered with the 256x32 ramp and this port with the 256x48 sheet
+        it had never left.
+        """
+        from pyfiji.ij1.interpreter import Interpreter
+
+        count = len(self._images)                             # :134
+        count += Interpreter.get_batch_mode_image_count()     # :135
+        if count == 0 and self.current_image is not None:     # :136
+            count = 1                                         # :137
+        return count                                          # :138
 
     def add_image(self, imp):
         if imp not in self._images:
@@ -446,17 +478,31 @@ class WindowManagerState:
         `Analyzer.doSetDialog` is one of them (`Analyzer.java:153`) — a *"Redirect to:"*
         choice with the single entry `None` is what a null buys.
 
-        `Interpreter.getBatchModeImageIDs()` (`:162`) is the second half of the list and
-        is a **named absence**: `macro.is_batch_mode` exists but PyFiji has no interpreter
-        holding undisplayed images, so the batch half is empty and the sum is `nWindows`.
-        `ij1/image_plus.py`'s `show()` names the same gap from the other side.
+        ~~*"`Interpreter.getBatchModeImageIDs()` (`:162`) is the second half of the list
+        and is a **named absence**: `macro.is_batch_mode` exists but PyFiji has no
+        interpreter holding undisplayed images, so the batch half is empty and the sum is
+        `nWindows`."*~~ — **built by
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**. The batch half is
+        concatenated **after** the window half (`:172-173`), which is a fact two callers
+        depend on: `IJ.selectWindow(String)` walks this list in order, so a window beats a
+        batch image of the same title, and `getNthImageID` indexes it, so `nImages`
+        numbering puts hidden images last.
+
+        **The sum is what can be zero, not either half** (`:164-165`), so a macro holding
+        two batch images and no windows gets a list rather than `null`. `get_image` one
+        method down agrees, because **its** emptiness test is `getImageCount()`, which
+        counts the batch table too — see that method.
 
         Built for [#327](https://github.com/aseeber/PyFiji/issues/327), so that
         `Analyze > Set Measurements...` refuses on a widget rather than on a list.
         """
-        if not self._images:                                  # :164-165
+        from pyfiji.ij1.interpreter import Interpreter
+
+        batch_images = Interpreter.get_batch_mode_image_ids()  # :162
+        if not self._images and not batch_images:             # :164-165
             return None
-        return [imp.id for imp in self._images]               # :166-170
+        return ([imp.id for imp in self._images]              # :166-170
+                + list(batch_images))                         # :171-173
 
     def get_image(self, image_id):
         """`getImage(int)`, `:237-258` — ij1's own *"For IDs less than zero, returns the
@@ -470,15 +516,29 @@ class WindowManagerState:
         `redirectTarget`, which is 0 until the dialog sets it — and 0 is the third meaning,
         *nothing*.
 
-        `Interpreter.getBatchModeImage` (`:242`) is the same named absence `get_id_list`
-        has. The `getCurrentImage()` fallback at `:254-256` is transcribed: an image whose
+        ~~*"`Interpreter.getBatchModeImage` (`:242`) is the same named absence
+        `get_id_list` has."*~~ — **built by
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it sits **below**
+        `:240`'s emptiness test, which is why that test had to become
+        `get_image_count()`: it was `len(self._images)` here, and with the batch table in
+        place a `setBatchMode(true)` macro's own images were ids `get_id_list` returned
+        and this method answered `None` for. `getImageCount` counts the batch table and
+        the temp current image as well — so the order is safe in ij1 and was not here
+        until the count agreed.
+
+        The `getCurrentImage()` fallback at `:254-256` is transcribed: an image whose
         window has gone but which is still current answers here, which is how a redirect
         target survives its own window.
         """
+        from pyfiji.ij1.interpreter import Interpreter
+
         if image_id > 0:                                      # :238-239
             image_id = self.get_nth_image_id(image_id)
-        if image_id == 0 or not self._images:                 # :240-241
+        if image_id == 0 or self.get_image_count() == 0:      # :240-241
             return None
+        imp2 = Interpreter.get_batch_mode_image(image_id)     # :242
+        if imp2 is not None:                                  # :243-244
+            return imp2
         imp = None
         for imp2 in self._images:                             # :246-253
             if image_id == imp2.id:
@@ -530,13 +590,30 @@ class WindowManagerState:
         One-based, and the zero it returns for a bad index is what `get_image` above reads
         as *nothing* rather than as an error.
 
-        **Two arms that agree, and the batch one is the named absence.** `:264-269` walks
-        `getIDList()` and `:270-277` walks the window list; with no interpreter holding
-        undisplayed images the two lists are the same list, so the arm PyFiji takes is
-        `:271-276` and the other would answer identically if it were reachable.
+        **Two arms, and they stopped agreeing when the batch table arrived.** `:264-269`
+        walks `getIDList()` and `:270-277` walks the window list; while no interpreter
+        held undisplayed images the two lists were the same list and the arm PyFiji took
+        was `:271-276`. [#612](https://github.com/aseeber/PyFiji/issues/612) built the
+        other, and the difference is exactly the batch images `getIDList` appends — so
+        inside `setBatchMode(true)`, `nImages` and `selectImage(n)` count the macro's
+        hidden images and outside it they cannot.
+
+        **`:266`'s `n>list.length` dereferences `list` without a null test**, where the
+        window arm's `:271` reads a `Vector` that is never null. `getIDList` returns null
+        exactly when there are no images at all, and `n<=0` has already returned — so a
+        `selectImage(1)` with nothing open is a `NullPointerException` in 1.54p's batch
+        arm and a quiet zero in its window arm. Transcribed as ij1 has it, which here
+        means letting the `None` reach the comparison.
         """
+        from pyfiji.ij1.interpreter import Interpreter
+
         if n <= 0:                                            # :263
             return 0
+        if Interpreter.is_batch_mode():                       # :264
+            listing = self.get_id_list()                      # :265
+            if n > len(listing):                              # :266 — see the docstring
+                return 0                                      # :267
+            return listing[n - 1]                             # :269
         if n > len(self._images):                             # :271
             return 0
         return self._images[n - 1].id                         # :272-274
@@ -744,6 +821,34 @@ class WindowManagerState:
         against a method that cannot take the branch.
         """
         return tuple(self._non_image)                         # :209-217
+
+    def get_image_titles(self):
+        """`getImageTitles()`, `WindowManager.java:181-192` — the image half of the pair
+        `get_non_image_titles` below is the other side of.
+
+            int[] list = getIDList();
+            if (list==null) return new String[0];
+            String[] titles = new String[list.length];
+            for (int i=0; i<list.length; i++) {
+                ImagePlus img = getImage(list[i]);
+                titles[i] = img.getTitle();
+            }
+
+        **`img.getTitle()` is dereferenced with no null test** (`:189`), where
+        `getNonImageTitles` has nothing that can be null. It is safe because every id
+        `getIDList` produces is one `getImage` resolves — the batch half of the first is
+        the batch half of the second — and it is safe *only* because `getImageCount`
+        counts both lists; a port that made those two disagree would get a
+        `NullPointerException` here rather than a wrong title. Transcribed as ij1 has it,
+        which here means letting a `None` reach the attribute if they ever do.
+
+        Built for [#612](https://github.com/aseeber/PyFiji/issues/612), whose
+        `getList("image.titles")` arm is the only caller the macro language has.
+        """
+        listing = self.get_id_list()                          # :183
+        if listing is None:                                   # :184
+            return ()                                         # :185
+        return tuple(self.get_image(i).title for i in listing)   # :187-190
 
     def get_non_image_titles(self):
         """`getNonImageTitles()`, WindowManager.java:219-230 — **the reference's `wins=` term,
