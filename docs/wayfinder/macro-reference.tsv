@@ -1,4 +1,22 @@
 group	case	field	value
+builtin	batch_enter	outcome	OK
+builtin	batch_enter	src	setBatchMode(true); v=is("batch mode")
+builtin	batch_enter	v.bits	4607182418800017408
+builtin	batch_exit	outcome	OK
+builtin	batch_exit	src	setBatchMode(false); v=is("batch mode")
+builtin	batch_exit	v.bits	0
+builtin	batch_nonboolean	outcome	REFUSED
+builtin	batch_nonboolean	refusal	Boolean expression expected: 2.0
+builtin	batch_nonboolean	src	setBatchMode(2); v=1
+builtin	batch_roundtrip	outcome	OK
+builtin	batch_roundtrip	src	newImage("a","8-bit Ramp",8,8,1); setBatchMode(false); v=is("batch mode")
+builtin	batch_roundtrip	v.bits	0
+builtin	drawstring_background	outcome	OK
+builtin	drawstring_background	src	newImage("luts","RGB White",64,32,1); setColor(0,0,0); drawString("Fire",0,12,"white"); v=getPixel(2,8)
+builtin	drawstring_background	v.bits	-4616189618054758400
+builtin	drawstring_black	outcome	OK
+builtin	drawstring_black	src	newImage("luts","RGB White",64,32,1); setFont("SansSerif",12,"antialiased"); setJustification("center"); setColor(0,0,0); drawString("Fire",32,24); v=getPixel(32,20)*1e3+getPixel(0,0)
+builtin	drawstring_black	v.bits	-4544205553856937984
 builtin	getdims	f.bits	4607182418800017408
 builtin	getdims	outcome	OK
 builtin	getdims	src	getDimensions(w,h,c,s,f); v=w*1e6+h*1e4+c*1e2+s
@@ -6,6 +24,30 @@ builtin	getdims	v.bits	4710412480671645696
 builtin	getdims_order	outcome	OK
 builtin	getdims_order	src	getDimensions(a1,a2,a3,a4,a5); v=a4
 builtin	getdims_order	v.bits	4613937818241073152
+builtin	getlist_bad	outcome	REFUSED
+builtin	getlist_bad	refusal	Unvalid key
+builtin	getlist_bad	src	a=getList("nope"); v=1
+builtin	getlist_luts	outcome	OK
+builtin	getlist_luts	src	a=getList("LUTs"); v=a.length
+builtin	getlist_luts	v.bits	0
+builtin	getlist_props	outcome	OK
+builtin	getlist_props	src	a=getList("java.properties"); v=a.length>0
+builtin	getlist_props	v.bits	4607182418800017408
+builtin	getlist_threshold	outcome	OK
+builtin	getlist_threshold	src	a=getList("threshold.methods"); v=a.length
+builtin	getlist_threshold	v.bits	4625478292286210048
+builtin	getlist_titles	outcome	OK
+builtin	getlist_titles	src	a=getList("image.titles"); v=a.length
+builtin	getlist_titles	v.bits	0
+builtin	getlist_titles_after_new	outcome	OK
+builtin	getlist_titles_after_new	src	newImage("ramp","8-bit Ramp",8,8,1); a=getList("image.titles"); v=a.length
+builtin	getlist_titles_after_new	v.bits	4607182418800017408
+builtin	getlist_titles_name	outcome	OK
+builtin	getlist_titles_name	s.s	ramp
+builtin	getlist_titles_name	src	newImage("ramp","8-bit Ramp",8,8,1); a=getList("image.titles"); s=a[0]
+builtin	getlist_windows	outcome	OK
+builtin	getlist_windows	src	a=getList("window.titles"); v=a.length
+builtin	getlist_windows	v.bits	0
 builtin	getlut_grey	outcome	OK
 builtin	getlut_grey	src	getLut(r,g,b); v=(r[77]==g[77])+(g[77]==b[77])
 builtin	getlut_grey	v.bits	4611686018427387904
@@ -87,6 +129,24 @@ builtin	is_locked	v.bits	0
 builtin	is_virtual	outcome	OK
 builtin	is_virtual	src	v=is("virtual stack")
 builtin	is_virtual	v.bits	0
+builtin	makerect_arc	outcome	OK
+builtin	makerect_arc	src	makeRectangle(0,0,4,4,3); v=1
+builtin	makerect_arc	v.bits	4607182418800017408
+builtin	newimage_ramp	outcome	OK
+builtin	newimage_ramp	src	newImage("ramp","8-bit Ramp",256,32,1); getDimensions(w,h,c,s,f); v=w*1e4+h
+builtin	newimage_ramp	v.bits	4702752038205784064
+builtin	newimage_ramp_px	outcome	OK
+builtin	newimage_ramp_px	src	newImage("ramp","8-bit Ramp",256,32,1); v=getPixel(0,0)*1e6+getPixel(128,0)*1e3+getPixel(255,31)
+builtin	newimage_ramp_px	v.bits	4683550029699350528
+builtin	newimage_rgb_px	outcome	OK
+builtin	newimage_rgb_px	src	newImage("luts","RGB White",8,8,1); v=getPixel(0,0)
+builtin	newimage_rgb_px	v.bits	-4616189618054758400
+builtin	newimage_stack	outcome	OK
+builtin	newimage_stack	src	newImage("s","8-bit Ramp",8,8,3); v=nSlices
+builtin	newimage_stack	v.bits	4613937818241073152
+builtin	newimage_zero_w	outcome	REFUSED
+builtin	newimage_zero_w	refusal	Width or height < 1
+builtin	newimage_zero_w	src	newImage("z","8-bit Ramp",0,8,1); v=1
 builtin	prop_empty_removes	outcome	OK
 builtin	prop_empty_removes	s.s	
 builtin	prop_empty_removes	src	Property.set("k","one"); Property.set("k",""); s=Property.get("k")
@@ -126,6 +186,12 @@ builtin	prop_slicelabel_n	src	s=Property.getSliceLabel(2)
 builtin	prop_unrecognized	outcome	REFUSED
 builtin	prop_unrecognized	refusal	Unrecognized Property function
 builtin	prop_unrecognized	src	Property.nosuchthing(); v=1
+builtin	rename_old_gone	outcome	OK
+builtin	rename_old_gone	src	newImage("ramp","8-bit Ramp",8,8,1); rename("zz"); selectWindow("ramp"); v=1
+builtin	rename_old_gone	v.bits	4607182418800017408
+builtin	rename_then_select	outcome	OK
+builtin	rename_then_select	src	newImage("ramp","8-bit Ramp",8,8,1); rename("Lookup Tables"); selectWindow("Lookup Tables"); v=1
+builtin	rename_then_select	v.bits	4607182418800017408
 builtin	req_equal	outcome	OK
 builtin	req_equal	src	requires("1.54p"); v=2
 builtin	req_equal	v.bits	4611686018427387904
@@ -135,6 +201,51 @@ builtin	req_met	v.bits	4607182418800017408
 builtin	req_ten	outcome	OK
 builtin	req_ten	src	requires("1.6"); v=3
 builtin	req_ten	v.bits	9221120237041090560
+builtin	selectwindow_batch	outcome	OK
+builtin	selectwindow_batch	src	newImage("ramp","8-bit Ramp",256,32,1); newImage("luts","RGB White",256,48,1); selectWindow("ramp"); getDimensions(w,h,c,s,f); v=w*1e4+h
+builtin	selectwindow_batch	v.bits	4702752038205784064
+builtin	selectwindow_missing	outcome	OK
+builtin	selectwindow_missing	src	newImage("ramp","8-bit Ramp",8,8,1); selectWindow("nope"); v=1
+builtin	selectwindow_missing	v.bits	4607182418800017408
+builtin	setbg_triple	outcome	OK
+builtin	setbg_triple	src	setBackgroundColor(4,5,6); v=1
+builtin	setbg_triple	v.bits	4607182418800017408
+builtin	setcolor_badname	outcome	REFUSED
+builtin	setcolor_badname	refusal	'red', 'green', or '#0000ff' etc. expected
+builtin	setcolor_badname	src	setColor("chartreuse"); v=1
+builtin	setcolor_clamp	outcome	OK
+builtin	setcolor_clamp	src	setColor(-5,300,128); v=1
+builtin	setcolor_clamp	v.bits	4607182418800017408
+builtin	setcolor_hex	outcome	OK
+builtin	setcolor_hex	src	setColor("#0000ff"); v=1
+builtin	setcolor_hex	v.bits	4607182418800017408
+builtin	setcolor_name	outcome	OK
+builtin	setcolor_name	src	setColor("pink"); v=1
+builtin	setcolor_name	v.bits	4607182418800017408
+builtin	setcolor_triple	outcome	OK
+builtin	setcolor_triple	src	setColor(0,0,0); v=1
+builtin	setcolor_triple	v.bits	4607182418800017408
+builtin	setcolor_value	outcome	OK
+builtin	setcolor_value	src	setColor(128); v=1
+builtin	setcolor_value	v.bits	4607182418800017408
+builtin	setfg_packed	outcome	OK
+builtin	setfg_packed	src	setForegroundColor(255); v=1
+builtin	setfg_packed	v.bits	4607182418800017408
+builtin	setfg_triple	outcome	OK
+builtin	setfg_triple	src	setForegroundColor(1,2,3); v=1
+builtin	setfg_triple	v.bits	4607182418800017408
+builtin	setfont_anti	outcome	OK
+builtin	setfont_anti	src	setFont("SansSerif",12,"antialiased"); v=1
+builtin	setfont_anti	v.bits	4607182418800017408
+builtin	setfont_user	outcome	OK
+builtin	setfont_user	src	setFont("user"); v=1
+builtin	setfont_user	v.bits	4607182418800017408
+builtin	setjust_center	outcome	OK
+builtin	setjust_center	src	setJustification("center"); v=1
+builtin	setjust_center	v.bits	4607182418800017408
+builtin	setjust_typo	outcome	OK
+builtin	setjust_typo	src	setJustification("centre"); v=1
+builtin	setjust_typo	v.bits	4607182418800017408
 builtin	setlut_cast	outcome	OK
 builtin	setlut_cast	src	getLut(r,g,b); r[0]=255.9; r[1]=256; r[2]=-1; r[3]=0.9; r[4]=1e10; r[5]=-1e10; setLut(r,g,b); getLut(p,q,t); v=p[0]*1e10+p[1]*1e8+p[2]*1e5+p[3]*1e3+p[4]
 builtin	setlut_cast	v.bits	4792548856119359488

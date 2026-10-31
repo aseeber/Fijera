@@ -2,25 +2,51 @@
 
 1,106 lines and **twenty rows**, which makes it the third-largest class in Fiji's menu bar by
 rows backed (`command_survey --pane mechanism`: `URLOpener` 38, `SimpleCommands` 26, this 20).
-`run(String)`'s `arg.equals` chain at `:29-96` is twenty-one branches, and
-[#621](https://github.com/aseeber/PyFiji/issues/621) built **one** of them: `"from"`, which
-is `Edit ▸ Selection ▸ Create Selection` (`IJ_Props.txt:80`).
+`run(String)`'s `arg.equals` chain at `:29-84` is twenty-one branches, and **two** of them are
+built here: `"from"`, which is `Edit ▸ Selection ▸ Create Selection` (`IJ_Props.txt:80`,
+[#621](https://github.com/aseeber/PyFiji/issues/621)), and `"all"`, which is
+`Edit ▸ Selection ▸ Select All` (`IJ_Props.txt` selection01,
+[#612](https://github.com/aseeber/PyFiji/issues/612)).
 
-NINETEEN ROWS STAY `NotBuilt` WITH NO SENTENCE, WHICH IS ADR 0018 SECTION 3
+**THE TWO ARMS ARRIVED FOR UNRELATED REASONS AND NEITHER WOULD HAVE BUILT THE OTHER.** #621
+came here from `Create Selection`'s own menu row; #612 came here from
+`macros/ShowAllLuts.txt:16`, which is `run("Select All")` once per LUT inside a **macro in
+another submenu**, so `Image ▸ Color ▸ Display LUTs` could not finish without an arm of this
+class. A module can be a dependency of a row that is nowhere near it, and that is why
+`MENU_ROWS` below is read as a set of labels rather than as one submenu's worth.
+
+EIGHTEEN ROWS STAY `NotBuilt` WITH NO SENTENCE, WHICH IS ADR 0018 SECTION 3
 ============================================================================
-`MENU_ROWS` below holds one label and `BUILT_LABELS` the same one. The other nineteen are
+`MENU_ROWS` below holds two labels and `BUILT_LABELS` the same two. The other eighteen are
 **not** in `MENU_GAPS` either: ADR 0018 §3 is that a row with no transcription at all refuses
 as `NotBuilt` and gets no mechanism sentence, because a sentence is a claim about *where* a
 walk stopped and nothing here has walked them. `ij1/rotator.py:489`, `ij1/edm.py:87` and
 `ij1/straightener.py:23` are three modules that already name this class for rows of their own
-and they are unchanged by this landing.
+and they are unchanged by either landing.
 
 The arms this port has pieces of, so that the next ticket can price them rather than measure
-them again: `"all"`/`"none"`/`"restore"` are three `ImagePlus` methods (`:40-48`),
-`"inverse"` is `Roi.getInverse` (`:673-682`), `"tobox"` is `roi.getBounds()` (`:1006-1012`),
+them again: `"none"`/`"restore"` are two `ImagePlus` methods (`:45-49`), `"inverse"` is
+`Roi.getInverse` (`:673-682`), `"tobox"` is `roi.getBounds()` (`:1006-1012`),
 `"hull"`/`"circle"`/`"ellipse"` are geometry over a `FloatPolygon` this port has in pieces,
 and `"mask"`/`"properties"`/`"band"`/`"rotate"`/`"translate"` each want a class named in some
 other module's absence list (`ij.gui.RoiProperties` is a `MECHANISM_NAMES` entry of its own).
+
+WHAT `"all"` COSTS, AND THE ONE STATEMENT OF IT THAT CAN REFUSE
+===============================================================
+`:40-44` is three calls:
+
+    if (imp.okToDeleteRoi()) { imp.saveRoi(); imp.setRoi(0,0,imp.getWidth(),imp.getHeight()); }
+
+`okToDeleteRoi` and `saveRoi` were built before this module existed
+(`image_plus.py`'s own sections); `ImagePlus.setRoi` was **not**, and was a named absence in
+`ImagePlus.paste`'s docstring, which had written down its own expiry — *"the day
+`ImagePlus.setRoi` is transcribed, these are two of its call sites"*. It is, they are, and
+they stay assignments, because switching them would add a `draw()` and a `RoiListener.CREATED`
+that #613 ruled on at `hyper_stack_converter:234`.
+
+`okToDeleteRoi` (`:41`) is the one statement of this arm that can still refuse here: it raises
+by name for a multi-point selection on an image **with a window**, which a click on
+`Select All` can meet and which `macros/ShowAllLuts.txt` cannot.
 
 `"from"` — WHAT THE ROW IS, AND THE THREE WAYS IT ENDS
 ======================================================
@@ -69,11 +95,21 @@ NOT_A_MASK = ("This command creates a composite selection from\n"
 #: The nineteen arguments `run` answers for and this port does not build, as the **words ij1
 #: types** rather than as labels. `_refuse` raises on any of them so that a Python caller
 #: reaching the class by hand gets the same answer a click gets; a click does not reach them
-#: at all, because `MENU_ROWS` names one label and `executer.register_menu_rows` files the
+#: at all, because `MENU_ROWS` names two labels and `executer.register_menu_rows` files the
 #: rest as `NotBuilt`. See the module docstring on why there is no sentence per arm.
-UNBUILT_ARGUMENTS = ("add", "all", "none", "restore", "spline", "interpolate", "circle",
+#:
+#: **This tuple plus `MENU_ROWS`' two arguments is the chain, and that is asserted rather
+#: than counted**: `tests/test_macro_language.py` reads every `arg.equals` literal out of
+#: `Selection.java:29-84` and requires the union to be exactly the twenty-one. #621 landed
+#: this tuple with nineteen members and `"rect"` was not one of them — `fitRectangle` at
+#: `:82-83` is the chain's last branch — so an argument ij1 answers fell through to the
+#: *"this is none of them"* raise, which said something false about `Selection.java`.
+#: #612 added `"rect"` and removed `"all"`, which it built, and the count stayed 19 by
+#: coincidence; the derivation is what catches the next one.
+UNBUILT_ARGUMENTS = ("add", "none", "restore", "spline", "interpolate", "circle",
                      "ellipse", "hull", "mask", "inverse", "toarea", "toline",
-                     "properties", "band", "tobox", "rotate", "translate", "enlarge")
+                     "properties", "band", "tobox", "rotate", "translate", "enlarge",
+                     "rect")
 
 
 class Selection:
@@ -90,14 +126,21 @@ class Selection:
         self.imp = None
 
     def run(self, arg):
-        """`run(String)`, Selection.java:29-96 — the twenty-one-way chain.
+        """`run(String)`, Selection.java:29-84 — the twenty-one-way chain.
 
         The first three statements are not part of the chain and all three matter:
         `:30` takes the current image, `:31-34` answers `"add"` **before** the null check, and
         `:35-39` is the null check itself — whose own fork (`IJ.isMacro() && arg.equals
         ("none")`) is the one argument that is allowed to do nothing quietly with no image.
 
-        Everything below `"from"` refuses by argument rather than by label, which is
+        **`"add"` is the only arm tested above the null check**, so
+        `Edit ▸ Selection ▸ Add to Manager` reaches `addToRoiManager(null)` on an empty
+        desktop where every other argument returns at `:35-39`. ij1 does that because the ROI
+        Manager's *Add* is meaningful with no current image; the ordering is the behaviour and
+        is kept, which is why `_refuse("add")` sits in front of the `None` test here too.
+
+        The two built arms are in ij1's own chain order — `"all"` at `:40`, `"from"` at `:62`
+        — and everything else refuses by argument rather than by label, which is
         `UNBUILT_ARGUMENTS` above.
         """
         # `WindowManager.getCurrentImage()`. A property here rather than a getter, which is
@@ -113,12 +156,18 @@ class Selection:
             if not (IJ.is_macro() and arg == "none"):             # :36
                 IJ.no_image()                                     # :37
             return                                                # :38
+        if arg == "all":                                          # :40
+            if self.imp.ok_to_delete_roi():                       # :41
+                self.imp.save_roi()                               # :42
+                self.imp.set_roi_rect(                            # :43
+                    0, 0, self.imp.width, self.imp.height)
+            return                                                # :44
         if arg == "from":                                         # :62
             return self.create_selection_from_mask(self.imp)      # :63
-        if arg in UNBUILT_ARGUMENTS:                              # :40-96
+        if arg in UNBUILT_ARGUMENTS:                              # :45-83
             _refuse(arg)
         raise NotTranscribed(
-            f"ij.plugin.Selection has no {arg!r} argument: Selection.java:29-96 is a chain "
+            f"ij.plugin.Selection has no {arg!r} argument: Selection.java:29-84 is a chain "
             "of twenty-one and this is none of them")
 
     def create_selection_from_mask(self, imp):
@@ -195,16 +244,22 @@ def _refuse(arg):
     transcription and therefore no statement to name. See the module docstring.
     """
     raise NotTranscribed(
-        f"PyFiji has no ij.plugin.Selection {arg!r} arm yet: Selection.java:29-96 answers "
-        "twenty-one arguments and this port builds 'from' (Create Selection)")
+        f"PyFiji has no ij.plugin.Selection {arg!r} arm yet: Selection.java:29-84 answers "
+        "twenty-one arguments and this port builds 'all' (Select All) and 'from' "
+        "(Create Selection)")
 
 
-#: One label. `IJ_Props.txt:80` — `selection11="Create Selection",ij.plugin.Selection("from")`.
-#: The same label is **not** on `<roipopup>`: that menu's four `Selection` rows are
+#: Two labels of the class's twenty, each with `IJ_Props.txt`'s own argument. The other
+#: eighteen are deliberately not here: registering them would move eighteen rows out of
+#: `NotBuilt` and into `NeedsMechanism` on the strength of a class this port has two arms of,
+#: which is the reading ADR 0018 §3 exists to prevent.
+#:
+#: `Create Selection` is **not** on `<roipopup>`: that menu's four `Selection` rows are
 #: `Add to ROI Manager`, `Fit Spline`, `ROI Properties...` and `Create Mask`
-#: (`command_survey --pane backlog`), so this module registers one row and not two.
+#: (`command_survey --pane backlog`), so neither label is registered twice.
 MENU_ROWS = {
+    "Select All": "all",                              # IJ_Props.txt selection01 · Ctrl+A
     "Create Selection": "from",                       # IJ_Props.txt selection11
 }
 MENU_COMMAND = Selection
-BUILT_LABELS = ("Create Selection",)
+BUILT_LABELS = ("Select All", "Create Selection")

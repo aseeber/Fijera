@@ -653,22 +653,30 @@ def test_first_match_wins_when_two_patterns_do_compete():
     change the answer, or `mechanism_named` is a dictionary lookup wearing a loop.
 
     **The planted pair was `a modal message box` and `a non-image top-level window` until
-    [#620](https://github.com/aseeber/PyFiji/issues/620)** retired the first name. The
-    replacement is the two entries that are now adjacent in the tuple at that point, which
-    keeps the plant where the real competition would be: the window entry's pattern is a
-    three-way alternation and `ij.macro.Interpreter`'s is a class name, so a sentence naming
-    both is exactly the shape a real refusal could take.
+    [#620](https://github.com/aseeber/PyFiji/issues/620)** retired the first name, then
+    `ij.macro.Interpreter` and the window entry until
+    [#612](https://github.com/aseeber/PyFiji/issues/612) retired that one. The replacement is
+    whatever is now adjacent to the window entry in the tuple, which keeps the plant where the
+    real competition would be: the window entry's pattern is a three-way alternation and the
+    other is a dotted name, so a sentence naming both is the shape a real refusal could take.
+
+    **The plant has needed re-pointing on three of the last twelve landings, and that is the
+    finding rather than an annoyance.** This test's subject is the *tie-break*, which is a
+    property of the loop; its specimen is two members of a tuple that shrinks every time a row
+    runs. So the one assertion here that can never go stale is the two `order.index` reads,
+    because they name no member — `PARTNER` below is derived from the tuple's own order so the
+    next retirement re-points it rather than reddening this file.
     """
-    both = ("ij.macro.Interpreter running inside a "
-            "non-image top-level window")
-    assert cs.mechanism_named(both) == "a non-image top-level window"
     order = [name for name, _pattern in cs.MECHANISM_NAMES]
-    assert order.index("a non-image top-level window") \
-        < order.index("ij.macro.Interpreter")
+    window = order.index("a non-image top-level window")
+    partner = order[window + 1]
+    both = f"{partner} running inside a non-image top-level window"
+    assert cs.mechanism_named(both) == "a non-image top-level window"
+    assert order.index("a non-image top-level window") < order.index(partner)
     flipped = tuple(sorted(cs.MECHANISM_NAMES,
-                           key=lambda nb: nb[0] != "ij.macro.Interpreter"))
+                           key=lambda nb: nb[0] != partner))
     assert next(name for name, pattern in flipped if re.search(pattern, both)) \
-        == "ij.macro.Interpreter"
+        == partner
 
 
 def test_an_undeclared_mechanism_makes_the_pane_red_and_names_the_row(monkeypatch):
@@ -2452,7 +2460,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # that the expression is answered **per site**. So a refusal can be falsified by reading
     # the document it cites, which no landing here had done before and which nothing in this
     # tree asks of a sentence that cites one.
-    assert sum(counts) == len(live) == 19, (
+    #
+    # **19 -> 18 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, one label:
+    # `Image > Color > Display LUTs`, and the vocabulary 13 -> 12 with `ij.macro.Interpreter`
+    # going with it — a plain one-and-one, and the **biggest** name this queue has retired.
+    #
+    # The **nineteenth** shape, and it inverts #613's. That entry was accurate and mis-sized
+    # its row by an order of magnitude *upward*. This one's bill was **derived on every run**
+    # by `tests/test_macro_language.py`, so it could not go stale; it went 15 -> 12 -> **0**
+    # across #586, #596, #604 and this landing; and the row still did not move. What stopped
+    # it was `macros/ShowAllLuts.txt:16`'s `run("Select All")` — a menu command the macro
+    # *drives*, in another submenu, on a class the sentence never named. **A derived count of
+    # what a row calls is not a count of what it runs**, and this is the first shape here
+    # where the sentence was wrong about nothing it said. The three entries above are each a
+    # refusal that named the wrong thing; this is a refusal that named the right things and
+    # was not a complete list, which no instrument in this tree can ask about.
+    assert sum(counts) == len(live) == 18, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -3627,6 +3650,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # *six lines over parts the port already has* is a sentence that
                        # prices its own retirement. This set gains those citations and
                        # loses them faster than any other kind.
+                       #
+                       # **`Selection.java` NEARLY ARRIVED with
+                       # [#612](https://github.com/aseeber/PyFiji/issues/612) and the
+                       # near-miss is worth a line**, because it is a shape this set has
+                       # never had. That ticket's first landing re-pointed `Display LUTs`
+                       # onto `ij.plugin.Selection("all")` and cited
+                       # `Selection.java:40-44`, which would have been the first file here
+                       # put in by a **menu command** rather than by a call: nothing in
+                       # `ij.plugin.SimpleCommands` names `ij.plugin.Selection`, and the
+                       # only thing joining them is a string inside a macro the jar ships.
+                       #
+                       # It did not arrive, because the arm turned out to be three
+                       # statements and the ticket built it instead — so the row runs and
+                       # there is no sentence. The entry stays as a record of the rule it
+                       # would have broken: every member of this set is cited by a
+                       # sentence pointing at a **call**, and a refusal that pointed at a
+                       # command string would be the first that no walk of ij1's call
+                       # graph could have found.
                        }, sources
 
 

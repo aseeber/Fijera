@@ -76,10 +76,16 @@ NOT TRANSCRIBED
   what is absent is the two windows.
 * **`abort()`, `abortMacro`, `abortPrevious`, `abortAllMacroThreads` and `shutdown`**
   (`:2102-2157`) — the Escape-key protocol, which needs a second thread to abort from.
-* **`batchMode`, `imageTable`, `imageActivations`, `addBatchModeImage`** — the image table
-  a `setBatchMode(true)` macro accumulates. `run(String,String)` sets batch mode when
-  `IJ.getInstance()` is null and `finishUp` clears it; both are built as the **flag**
-  alone, because every reader of the table is a built-in this port does not have.
+* ~~**`batchMode`, `imageTable`, `imageActivations`, `addBatchModeImage`** — the image
+  table a `setBatchMode(true)` macro accumulates ... both are built as the **flag** alone,
+  because every reader of the table is a built-in this port does not have.~~ — **built by
+  [#612](https://github.com/aseeber/PyFiji/issues/612)**, which built the reader: the
+  `setBatchMode` built-in. The clause gave its own expiry condition and it expired exactly
+  as written. What the ticket also found is that the flag had been built **twice** —
+  `Interpreter.batchMode` here and `macro.batch_mode` there — for one ij1 static, with the
+  writes going to the copy `ImagePlus.show` does not read. The storage is now
+  `macro.batch_mode` alone and this class holds the two tables, which is where ij1
+  declares them.
 * **`Functions.updateDisplay`'s caller in `finishUp`, `func.writer`, `func.roiManager`,
   `func.resultsPending`, `func.unUpdatedTable` and `rgbWeights`** (`:2064-2099`) — five
   of `finishUp`'s eight statements, each one a built-in's cleanup.
@@ -182,8 +188,10 @@ class Interpreter:
     #: whether a macro is running, and `plot.py`/`histogram_plot.py` already read a
     #: `batch_mode` flag of the same shape.
     instance: "Interpreter | None" = None
-    #: `:41` — `public static boolean batchMode`.
-    batchMode = False
+    #: `:41`'s `public static boolean batchMode` is **`macro.batch_mode`**, not an attribute
+    #: here. It was both until [#612](https://github.com/aseeber/PyFiji/issues/612): this
+    #: class declared its own and `ImagePlus.show` read `macro`'s, so one ij1 static had two
+    #: copies and the writes went to the one nobody read. See `macro.batch_mode`.
 
     def __init__(self):
         self.pc = -1
@@ -280,14 +288,21 @@ class Interpreter:
         `IJ.getInstance()==null` at `:103` asks *is there an ImageJ window*, and this port
         answers it the way every other module does — `image_plus.show_listener` is unset
         until `ui/main_window` installs one. What the answer decides here is only the
-        `batchMode` **flag**, because the image table it gates is a named absence above.
+        `batchMode` **flag**, because the image table it gates was a named absence above
+        until [#612](https://github.com/aseeber/PyFiji/issues/612) built it.
+
+        **`:104` is `setBatchMode(true)` and not an assignment**, which is the one of
+        ij1's five writes of this static that goes through the setter. It makes no
+        difference here — the setter's extra statement only fires on `false` — and it is
+        spelled as the setter anyway, because a reader comparing the five sites should
+        find the same split ij1 has.
         """
         from pyfiji.ij1 import image_plus
 
         self.argument = argument
         self.calledMacro = True
         if image_plus.show_listener is None:                      # :103-104
-            Interpreter.batchMode = True
+            Interpreter.set_batch_mode(True)
         save_instance = Interpreter.instance
         self.run(macro)
         Interpreter.instance = save_instance
@@ -389,7 +404,15 @@ class Interpreter:
         self.callDepth = 0
         Interpreter.instance = self
         if not self.calledMacro:                                  # :150-153
-            Interpreter.batchMode = False
+            # `:151-152` is the flag **and** both tables, and the pair is spelled as a
+            # plain assignment in ij1 rather than as `setBatchMode(false)` — which does
+            # exactly these two things. Four of ij1's five writes are the long form and
+            # one is the setter; see `run_with_argument`.
+            from pyfiji.ij1 import macro as macro_module
+
+            macro_module.batch_mode = False                       # :151
+            Interpreter.imageTable = None                         # :152
+            Interpreter.imageActivations = None
         self.push_globals()
         if self.func is None:
             from pyfiji.ij1.functions import Functions
@@ -1663,7 +1686,11 @@ class Interpreter:
         # `IJ.showProgress(0, 0)` is the **two-argument** overload, which this port spells
         # `show_progress_index`; the one-argument `showProgress(double)` is `show_progress`.
         IJ.show_progress_index(0, 0)
-        Interpreter.batchMode = False
+        from pyfiji.ij1 import macro as macro_module
+
+        macro_module.batch_mode = False                           # :1368
+        Interpreter.imageTable = None                             # :1369
+        Interpreter.imageActivations = None
         WindowManager.set_temp_current_image(None)
         self.wasErrorFlag = True
         if not self.evaluating:
@@ -2281,13 +2308,24 @@ class Interpreter:
         "reset a counter": it is the only thing that takes a progress bar off the screen
         after a macro, and building `showProgress` without it would have left one there.
         """
+        from pyfiji.ij1 import macro as macro_module
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.window_manager import WindowManager
 
         Interpreter.instance = None
         if not self.calledMacro:
-            Interpreter.batchMode = False
-            WindowManager.set_temp_current_image(None)
+            # **`:2070-2071` is why a batch macro erases the progress bar and a plain one
+            # may not.** `showingProgress` is set *here*, from `batchMode`, one statement
+            # before the flag is cleared — so `setBatchMode(true)` alone arms `:2080`'s
+            # erase even for a macro that never called `showProgress`. Built with the
+            # built-in that sets the flag, which is #604's rule for `:2080-2081` applied
+            # to the statement that feeds it.
+            if macro_module.batch_mode:                           # :2070
+                self.showingProgress = True                       # :2071
+            macro_module.batch_mode = False                       # :2072
+            Interpreter.imageTable = None                         # :2073
+            Interpreter.imageActivations = None
+            WindowManager.set_temp_current_image(None)            # :2074
         if self.showingProgress:                                  # :2080-2081
             IJ.show_progress_index(0, 0)
 
@@ -2348,8 +2386,215 @@ class Interpreter:
 
     @staticmethod
     def is_batch_mode() -> bool:
-        """`isBatchMode()` — read by `ImageMath.applyMacro:224` to decide about progress."""
-        return Interpreter.batchMode
+        """`isBatchMode()`, `:2188-2190` — `batchMode && !tempShowMode`.
+
+        Delegates to `macro.is_batch_mode`, which is ij1's one static read from the module
+        fifteen non-macro callers can import. See `macro.batch_mode` for why the storage
+        is there and for the duplication
+        [#612](https://github.com/aseeber/PyFiji/issues/612) removed.
+        """
+        from pyfiji.ij1 import macro
+
+        return macro.is_batch_mode()
+
+    # -- the batch-mode image table, Interpreter.java:52-55, :2182-2264 -------------------
+    #: `:52` — `static Vector imageTable`, the images a `setBatchMode(true)` macro has
+    #: `show()`n and which have no window. **Null and not empty when batch mode is off**,
+    #: which is load-bearing three times: `addBatchModeImage` creates it lazily (`:2194`),
+    #: `setBatchMode(false)` drops it (`:2185`), and every reader tests it before the flag's
+    #: own value can matter.
+    imageTable = None
+    #: `:53` — `static Vector imageActivations`, the same images in **selection** order.
+    #: `getLastBatchModeImage` prefers this list's tail over `imageTable`'s (`:2258-2261`),
+    #: so a batch macro that selects an earlier image and then closes one gets the one it
+    #: selected rather than the one it made last.
+    imageActivations = None
+
+    @staticmethod
+    def set_batch_mode(b):
+        """`setBatchMode(boolean)`, `Interpreter.java:2182-2186`.
+
+            batchMode = b;
+            if (b==false) imageTable = imageActivations = null;
+
+        **Turning batch mode off throws the table away rather than draining it**, which is
+        why `Functions.setBatchMode` has to display the images *before* it calls this
+        (`Functions.java:3471-3473` is the other order for the one-image case and
+        `:3495-3502` walks the table first). A caller that reversed the two would silently
+        lose every window.
+        """
+        from pyfiji.ij1 import macro
+
+        macro.batch_mode = b                                      # :2183
+        if b is False:                                            # :2184
+            Interpreter.imageTable = None                         # :2185
+            Interpreter.imageActivations = None
+
+    @staticmethod
+    def set_temp_show_mode(b):
+        """`setTempShowMode(boolean)`, `Interpreter.java:2165-2167` — the one-`show()`
+        escape hatch `setBatchMode("show")` wraps a display in."""
+        from pyfiji.ij1 import macro
+
+        macro.temp_show_mode = b
+
+    @staticmethod
+    def add_batch_mode_image(imp):
+        """`addBatchModeImage(ImagePlus)`, `Interpreter.java:2192-2198`.
+
+            if (!batchMode || imp==null) return;
+            if (imageTable==null) imageTable = new Vector();
+            imageTable.add(imp);
+            activateImage(imp);
+
+        **The flag is tested and `tempShowMode` is not** — `:2193` reads the raw
+        `batchMode` where `isBatchMode()` would have read the conjunction. So an image
+        shown inside `setBatchMode("show")`'s two-statement window is displayed *and*
+        re-added to the table, which is exactly what that arm wants: the image goes on
+        screen and stays in the macro's list.
+
+        **`add` and not a set**, so a double `show()` on one image puts it in twice;
+        `activateImage` below is the one that de-duplicates, and only its own list.
+        """
+        from pyfiji.ij1 import macro
+
+        if not macro.batch_mode or imp is None:                   # :2193
+            return
+        if Interpreter.imageTable is None:                        # :2194
+            Interpreter.imageTable = []                           # :2195
+        Interpreter.imageTable.append(imp)                        # :2196
+        Interpreter.activate_image(imp)                           # :2197
+
+    @staticmethod
+    def remove_batch_mode_image(imp):
+        """`removeBatchModeImage(ImagePlus)`, `Interpreter.java:2200-2209`.
+
+            if (imageTable!=null && imp!=null) {
+                int index = imageTable.indexOf(imp);
+                if (index!=-1) {
+                    imageTable.remove(index);
+                    imageActivations.remove(imp);
+                    WindowManager.setTempCurrentImage(getLastBatchModeImage());
+                }
+            }
+
+        **`imageActivations` is dereferenced without a null test** (`:2205`) where every
+        other reader in this block guards it. It cannot be null here in practice —
+        `addBatchModeImage` is the only writer of `imageTable` and it calls
+        `activateImage` on the next line, which creates the second list — so the asymmetry
+        is safe and is ij1's, and a port that added the guard would be hiding the
+        invariant rather than keeping it.
+
+        `Vector.indexOf` and `Vector.remove(Object)` compare with `equals`, which
+        `ImagePlus` does not override, so both are identity — and `list.index`/`remove`
+        here use `__eq__`, which `ImagePlus` does not override either.
+        """
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if Interpreter.imageTable is not None and imp is not None:   # :2201
+            if imp in Interpreter.imageTable:                     # :2202-2203
+                Interpreter.imageTable.remove(imp)                # :2204
+                Interpreter.imageActivations.remove(imp)          # :2205
+                WindowManager.set_temp_current_image(             # :2206
+                    Interpreter.get_last_batch_mode_image())
+
+    @staticmethod
+    def activate_image(imp):
+        """`activateImage(ImagePlus)`, `Interpreter.java:2211-2218` — **move-to-end, not
+        add.**
+
+            if (imageTable!=null && imp!=null) {
+                if (imageActivations==null) imageActivations = new Vector();
+                imageActivations.remove(imp);
+                imageActivations.add(imp);
+            }
+
+        The `remove` before the `add` is what makes this list a most-recently-selected
+        order rather than a log, and `Vector.remove(Object)` on an absent element is a
+        silent `false` — which is the normal case, since every image reaches here once
+        from `addBatchModeImage` before it is ever selected. `list.remove` raises instead,
+        so the membership test is what makes the two agree (`IJ.remove_event_listener`'s
+        reason, in a second file).
+
+        **Guarded on `imageTable` and not on the flag** (`:2212`), so a `selectWindow`
+        outside batch mode is a no-op here because the table is null rather than because
+        anything asked.
+        """
+        if Interpreter.imageTable is not None and imp is not None:   # :2212
+            if Interpreter.imageActivations is None:              # :2213
+                Interpreter.imageActivations = []                 # :2214
+            if imp in Interpreter.imageActivations:               # :2215, Vector.remove
+                Interpreter.imageActivations.remove(imp)
+            Interpreter.imageActivations.append(imp)              # :2216
+
+    @staticmethod
+    def get_batch_mode_image_ids():
+        """`getBatchModeImageIDs()`, `Interpreter.java:2220-2230` — **an empty array and
+        never null**, which is the opposite of `WindowManager.getIDList`'s contract one
+        call up and is why `:162` can concatenate the two without a test."""
+        from pyfiji.ij1 import macro
+
+        if not macro.batch_mode or Interpreter.imageTable is None:   # :2221-2222
+            return []
+        return [imp.id for imp in Interpreter.imageTable]         # :2223-2229
+
+    @staticmethod
+    def get_batch_mode_image_count():
+        """`getBatchModeImageCount()`, `Interpreter.java:2232-2237`."""
+        from pyfiji.ij1 import macro
+
+        if not macro.batch_mode or Interpreter.imageTable is None:   # :2233-2234
+            return 0
+        return len(Interpreter.imageTable)                        # :2236
+
+    @staticmethod
+    def get_batch_mode_image(image_id):
+        """`getBatchModeImage(int)`, `Interpreter.java:2239-2248` — by id, over the table."""
+        from pyfiji.ij1 import macro
+
+        if not macro.batch_mode or Interpreter.imageTable is None:   # :2240-2241
+            return None
+        for imp in Interpreter.imageTable:                        # :2242-2246
+            if image_id == imp.id:
+                return imp
+        return None                                               # :2247
+
+    @staticmethod
+    def get_last_batch_mode_image():
+        """`getLastBatchModeImage()`, `Interpreter.java:2250-2264` — **the activation
+        list's tail, falling back to the table's.**
+
+            if (!batchMode || imageTable==null) return null;
+            ImagePlus imp2 = null;
+            try {
+                int size = imageTable.size();
+                if (size==0) return null;
+                if (imageActivations!=null && imageActivations.size()>0)
+                    imp2 = (ImagePlus)imageActivations.get(imageActivations.size()-1);
+                if (imp2==null) imp2 = (ImagePlus)imageTable.get(size-1);
+            } catch(Exception e) { }
+            return imp2;
+
+        **The `catch(Exception e) {}` is empty and swallows the `return null` inside the
+        `try`** — `:2257`'s `return null` is a normal exit and not an exception, so the
+        catch only ever fires on an index race between two threads, and when it does the
+        method answers `null` rather than throwing. Transcribed without the try: nothing
+        here is concurrent, and a bare `except Exception: pass` around four statements
+        would hide a real `AttributeError` in this port where it hides a race in ij1.
+        """
+        from pyfiji.ij1 import macro
+
+        if not macro.batch_mode or Interpreter.imageTable is None:   # :2251-2252
+            return None
+        imp2 = None                                               # :2253
+        size = len(Interpreter.imageTable)                        # :2255
+        if size == 0:                                             # :2256
+            return None                                           # :2257
+        if Interpreter.imageActivations:                          # :2258
+            imp2 = Interpreter.imageActivations[-1]               # :2259
+        if imp2 is None:                                          # :2260
+            imp2 = Interpreter.imageTable[size - 1]               # :2261
+        return imp2                                               # :2263
 
 
 def _parse_double(s: str | None, default: float = float("nan")) -> float:

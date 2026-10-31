@@ -705,6 +705,90 @@ def _no_leaked_event_listeners():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_drawing_colours():
+    """Put `Toolbar`'s two colours and two values back after every test
+    ([#612](https://github.com/aseeber/PyFiji/issues/612)).
+
+    **They were constants until #612 and they are statics now.**
+    `toolbar.FOREGROUND_COLOR` and `BACKGROUND_COLOR` are read once out of `IJ_Prefs.txt`
+    at import, and nothing could write them, so nothing had to put them back; the macro
+    built-ins `setForegroundColor(r,g,b)` and `setBackgroundColor(r,g,b)` opened
+    `Toolbar.setForegroundColor`/`setBackgroundColor` and with them the first door in this
+    port that changes what `Edit ▸ Fill`, `Edit ▸ Clear` and every `drawString` without an
+    explicit colour use.
+
+    The failure it prevents was real and was four tests away from its cause:
+    `macro-reference.tsv`'s `builtin:setbg_triple` case is `setBackgroundColor(4,5,6)`,
+    and after `--compare` ran it, `tests/test_clipboard.py`'s `Edit ▸ Cut` filled with
+    `(4,5,6)` on both specimens. A module-level constant that becomes writable is the same
+    hazard as a leaked registry entry — see `_no_leaked_event_listeners` — with the leak
+    one import away rather than one list away.
+
+    Saved on the way **in** rather than reset to a literal, because the right value is the
+    one `IJ_Prefs.txt` gave this session and a test that sets a preference should keep it.
+    """
+    from pyfiji.ij1 import toolbar
+
+    saved = (toolbar.FOREGROUND_COLOR, toolbar.BACKGROUND_COLOR,
+             toolbar.FOREGROUND_VALUE, toolbar.BACKGROUND_VALUE)
+    yield
+    (toolbar.FOREGROUND_COLOR, toolbar.BACKGROUND_COLOR,
+     toolbar.FOREGROUND_VALUE, toolbar.BACKGROUND_VALUE) = saved
+
+
+@pytest.fixture(autouse=True)
+def _no_leaked_interpreter_statics():
+    """Clear `Interpreter.instance`, `batchMode` and the two image lists after every test
+    ([#612](https://github.com/aseeber/PyFiji/issues/612)).
+
+    **The leak is ij1's own and the fixture exists because this suite is headless.**
+    `Interpreter.run(String,String):103-104` turns batch mode on when
+    `IJ.getInstance()==null`, and `finishUp:2069` only turns it off for a macro that is
+    *not* a called one — so every `IJ.runMacroFile` on a JVM with no ImageJ window leaves
+    the flag set, in 1.54p exactly as here. In the application that path never runs,
+    because `ui/main_window` installs `image_plus.show_listener` and the test at `:103` is
+    false. In this suite it runs on every row whose click reaches a macro: `Invert LUTs`
+    is one, and after it `ImagePlus.show` takes the batch arm for the rest of the session
+    and leaves `win` null.
+
+    **It had no observable until #612** and that is the finding rather than the fixture.
+    `ij1/interpreter.py` carried a second `batchMode` of its own from #578 to #612, so the
+    write went to a field `ImagePlus.show` does not read; unifying the two for
+    `setBatchMode`'s sake is what made an eight-ticket-old leak start failing tests. The
+    tests it failed were `test_measure_stack_reproduces_its_committed_cell_on_both_specimens`,
+    two files over from anything the landing touched.
+
+    The two lists go with the flag because `setBatchMode(false)` drops them in the same
+    statement (`Interpreter.java:2184-2185`); leaving them would let the next test's
+    `WindowManager.getImageCount` count images that are gone.
+
+    **`instance` is the fourth and it leaks for a reason that is this port's and not
+    ij1's.** `Interpreter.getInstance()` is the static every ij1 class reads to ask *is a
+    macro running*, and `IJ.isMacro()` is `macroRunning || getInstance()!=null` — a
+    predicate #612 completed, because `ij1/interpreter.py` has existed since #578 and the
+    second disjunct had been hard-coded false. `finishUp` clears it, and a
+    `NotTranscribed` propagating out of `run_program` skips `finishUp`, which ij1 has no
+    equivalent of: ij1's own `error` path clears it and this port's refusal does not. So a
+    test that drives a macro into an unbuilt built-in leaves `IJ.isMacro()` answering true
+    for the rest of the session, and the tests that notice are the ones with an
+    `IJ.isMacro` conjunct in them — `tests/test_xy_coordinates.py`'s legacy fork was the
+    one that did, seven cases of it, in a file nothing in #612 touched.
+
+    Nothing resets them *before* a test, which is this family's arrangement and its
+    reason — see `_no_leaked_event_listeners` above.
+    """
+    from pyfiji.ij1 import macro
+    from pyfiji.ij1.interpreter import Interpreter
+
+    yield
+    macro.batch_mode = False
+    macro.temp_show_mode = False
+    Interpreter.instance = None
+    Interpreter.imageTable = None
+    Interpreter.imageActivations = None
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

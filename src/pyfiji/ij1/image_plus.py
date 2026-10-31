@@ -2989,6 +2989,103 @@ class ImagePlus:
         self.roi = None                                        # :2200
         # `:2201-2202`'s ip.resetRoi() and `:2203`'s draw() — see the docstring.
 
+    def set_roi(self, new_roi, update_display=True):
+        """`ImagePlus.setRoi(Roi)` and `setRoi(Roi,boolean)`, `ImagePlus.java:2043-2095` —
+        **the method `paste`'s own docstring said this port did not have.**
+
+            if (newRoi==null) { deleteRoi(); return; }
+            if (IJ.recording()) { ... recorder.imageUpdated(this); }
+            Rectangle bounds = newRoi.getBounds();
+            if (newRoi.isVisible()) { ...clone if it belongs to another image... }
+            if (bounds.width==0 && bounds.height==0
+                    && !(newRoi.getType()==Roi.POINT||newRoi.getType()==Roi.LINE)) {
+                deleteRoi(); return; }
+            roi = newRoi;
+            if (ip!=null) { ip.setMask(null); if (roi.isArea()) ip.setRoi(bounds);
+                            else ip.resetRoi(); }
+            roi.setImage(this);
+            if ((roi instanceof PointRoi) && ((PointRoi)roi).addToOverlay()) { ... }
+            if (updateDisplay) draw();
+            if (roi!=null) roi.notifyListeners(RoiListener.CREATED);
+
+        **ONE DEFAULT ARGUMENT FOR TWO OVERLOADS AND IT IS SAFE**, because `:2043-2045` is
+        literally `setRoi(newRoi, true)` — there is no second body to lose. The *other*
+        pair, `setRoi(int,int,int,int)` and `setRoi(Rectangle)`, is `set_roi_rect` below,
+        kept apart for the reason `window_manager.get_image_by_title` is: Python has no
+        overloading and the argument means a different thing.
+
+        **`:2058`'s `isVisible()` IS `ic!=null` (`Roi.java:2362-2364`)**, the canvas back
+        reference — and this port's `Roi` is a value object with no canvas and no image,
+        which `delete_roi` above already argues. So the whole `:2058-2072` block is
+        skipped here on every call: the `Arrow`-under-construction early return, the
+        cross-image `clone()` and `setImage(null)`. The clone is the one with teeth —
+        ij1 copies a selection that is showing on *another* image rather than moving it,
+        and a port that assigned would alias two images to one `Roi`. It costs nothing
+        today because the only way a `Roi` becomes visible in ij1 is through a canvas, and
+        **every** caller here hands over a selection it has just built.
+
+        **The zero-size test at `:2073` is not `isVisible`-guarded and runs**, which is
+        where `IJ.makeRectangle(x,y,0,0)` turns into a `deleteRoi`, and the `POINT||LINE`
+        exemption is what lets a single point survive a zero-area bounding box.
+
+        **`CREATED` HAS A PUBLISHER NOW.** `delete_roi`'s paragraph above said *"`CREATED`
+        has no publisher at all"* and named this method as one of the three missing firing
+        sites; `:2094` is it, and [#612](https://github.com/aseeber/PyFiji/issues/612)
+        built it because `IJ.makeRectangle` needed `setRoi`. So `Monitor Events...` can
+        hear a selection made, and the remaining two sites (`createNewRoi`, `restoreRoi`)
+        are still absent.
+
+        NOT TRANSCRIBED, four of them and each for a reason already written down:
+        `:2053-2056`'s `Recorder.imageUpdated`, which has no recorder window to reach;
+        `:2078-2084`'s `ip.setMask(null)` / `ip.setRoi(bounds)` / `ip.resetRoi()`, the
+        processor's own ROI rectangle, which ADR 0007 passes as an argument instead of
+        latching (`image_processor.crop` takes the rect); `:2085`'s `roi.setImage(this)`,
+        the back reference this `Roi` does not carry; and `:2086-2090`'s `PointRoi`
+        `addToOverlay` arm, which needs the `PointRoi` subclass `roi_decoder` refuses on
+        the way in. `:2091-2092`'s `draw()` is `self.draw()` and is built.
+        """
+        from pyfiji.ij1 import roi as roi_module
+
+        if new_roi is None:                                    # :2049-2052
+            self.delete_roi()
+            return
+        # `:2053-2056`'s Recorder — see the docstring.
+        bounds = new_roi.bounds_rect()                         # :2057
+        # `:2058-2072` — `isVisible()` is `ic!=null` and this Roi has no canvas.
+        if (bounds[2] == 0 and bounds[3] == 0                  # :2073
+                and new_roi.type not in (roi_module.POINT, roi_module.LINE)):
+            self.delete_roi()                                  # :2074
+            return                                             # :2075
+        self.roi = new_roi                                     # :2077
+        # `:2078-2085` and `:2086-2090` — see the docstring.
+        if update_display:                                     # :2091
+            self.draw()                                        # :2092
+        if self.roi is not None:                               # :2093
+            # The image is handed over for `delete_roi`'s reason: ij1's
+            # `Roi.notifyListeners` reads its own `imp` back reference and this one has
+            # none.
+            self.roi.notify_listeners(roi_module.CREATED, self)   # :2094
+
+    def set_roi_rect(self, x, y, width, height):
+        """`ImagePlus.setRoi(int,int,int,int)` and `setRoi(Rectangle)`,
+        `ImagePlus.java:2098-2105` — **two overloads and one of them is the other's
+        argument list unpacked.**
+
+            public void setRoi(int x, int y, int width, int height) {
+                setRoi(new Rectangle(x, y, width, height));
+            }
+            public void setRoi(Rectangle r) {
+                setRoi(new Roi(r.x, r.y, r.width, r.height));
+            }
+
+        So the int form builds a `java.awt.Rectangle` only to take it apart again one
+        statement later, which is a allocation ij1 makes and this port does not; the
+        observable is identical and the `Rectangle` overload has no caller here.
+        """
+        from pyfiji.ij1 import roi as roi_module
+
+        self.set_roi(roi_module.Roi(x, y, width, height))      # :2099, :2104
+
     def save_roi(self):
         """ImagePlus.saveRoi, ImagePlus.java:2245-2259 — **the slot `Restore Selection` reads.**
 
@@ -4407,18 +4504,28 @@ class ImagePlus:
         the range `ShortProcessor.setPixels(1, fp)` stores on the `MULTIPLY`/`DIVIDE`-from-32-bit
         path, which `Edit > Paste Control...` can select and `Image > Calculator...` cannot.
 
-        `setRoi` IS AN ASSIGNMENT HERE, AND THE TWO STATEMENTS THAT COSTS ARE NAMED
-        ==========================================================================
-        `:2965` and `:2967` are `setRoi(Roi)` and `setRoi(int,int,int,int)`, and PyFiji has
-        neither method: the selection is the plain attribute `self.roi`, which is how
-        `revert` (`:2966`) and `slicer.py:741` already write it. Two observables of
-        `setRoi(Roi, true)` therefore do not happen on the centring arm — `draw()` at
-        `:2091-2092`, so ij1 repaints **twice** where this repaints once at `:2986`, and the
-        `bounds.width==0 && bounds.height==0` arm at `:2073-2076` that would `deleteRoi()`
-        instead, which no clipboard can reach because a crop is at least 1x1. Stated rather
-        than half-built: the day `ImagePlus.setRoi` is transcribed, these are two of its call
-        sites, and `tests/test_paste_controller.py` already counts repaints through
-        `imp.repaint_listener`, so the first is measurable the moment it exists.
+        `setRoi` IS STILL AN ASSIGNMENT HERE, AND THE REASON HAS CHANGED
+        ================================================================
+        `:2965` and `:2967` are `setRoi(Roi)` and `setRoi(int,int,int,int)`. This section
+        used to say *"PyFiji has neither method"*, which was true until
+        [#612](https://github.com/aseeber/PyFiji/issues/612) built both — `set_roi` and
+        `set_roi_rect`, because `IJ.makeRectangle` needed them — and the sentence named its
+        own expiry: *"the day `ImagePlus.setRoi` is transcribed, these are two of its call
+        sites."* They are, and they stay assignments, which is a **declared debt** rather
+        than an oversight.
+
+        **Switching them would change what this row does**, which is #613's rule
+        (`composite_converter:38` switched because its argument was provably null;
+        `hyper_stack_converter:234` did not because the image had a window). `set_roi`
+        calls `draw()` and fires `RoiListener.CREATED`; both are observable here —
+        `tests/test_paste_controller.py` counts repaints through `imp.repaint_listener`,
+        and ij1 would repaint **twice** where this repaints once at `:2986`. So the pair of
+        observables the old sentence named as missing is now measurable, and measuring it
+        is `Edit ▸ Paste`'s ticket and not this one.
+
+        The third of `setRoi`'s observables is still unreachable from here either way: the
+        `bounds.width==0 && bounds.height==0` arm at `:2073-2076`, which no clipboard can
+        reach because a crop is at least 1x1.
 
         NOT TRANSCRIBED: `paste(int,int)` and `paste(int,int,String)` (`:2996-3025`), the two
         overloads that take a location — no row and no transcribed statement calls either.
@@ -5181,15 +5288,28 @@ class ImagePlus:
         `setTempCurrentImage(this)` is the whole observable: a command that ends in
         `imp2.show()` leaves its result as the current image and a caller reads it back off
         `WindowManager` — which is what `Duplicator.run(String)`'s 62 reference rows do, and
-        what keeps `Prefs.useInvertingLut` at `:504` out of reach on that path. Only the
-        **second** disjunct is reachable here: `IJ.isMacro()` is `macroRunning ||
-        Interpreter.getInstance()!=null` and PyFiji has no interpreter, so a PyFiji
-        `executer.run` sets `macroRunning` but is not headless — the two halves cannot both be
-        true. Named as the condition rather than reduced to it.
+        what keeps `Prefs.useInvertingLut` at `:504` out of reach on that path.
+        ~~*"Only the **second** disjunct is reachable here: `IJ.isMacro()` is `macroRunning
+        || Interpreter.getInstance()!=null` and PyFiji has no interpreter, so a PyFiji
+        `executer.run` sets `macroRunning` but is not headless — the two halves cannot both
+        be true."*~~ — **both disjuncts are live as of
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**, and the first is the one
+        that matters: a macro running `newImage` with no `MainWindow` installed is
+        `IJ.isMacro()` (the interpreter's static `instance`, built at #578) **and**
+        headless (`show_listener is None`, which is this port's `ij==null`), so it takes
+        the batch path exactly as ij1 does rather than reaching the raise below. Measured
+        by `macro-reference.tsv`'s `builtin:batch_roundtrip`, where ij1 returns quietly
+        and this port threw.
 
-        Three lines inside it stay absent: `CompositeImage.reset()` (the `cip[]` cache ADR
-        0007's plane source replaces), `saveRoi` on the outgoing image (`Roi.state`, the same
-        gap `set_current_image` names), and `addBatchModeImage` (`ij1/macro.py` says why).
+        Two lines inside it stay absent: `CompositeImage.reset()` (the `cip[]` cache ADR
+        0007's plane source replaces) and `saveRoi` on the outgoing image (`Roi.state`, the
+        same gap `set_current_image` names). ~~*"and `addBatchModeImage` (`ij1/macro.py`
+        says why)"*~~ — **built by
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is `:501`, *below*
+        `:500`'s `setTempCurrentImage`. The order is the whole of how a batch macro's
+        images stay reachable: the temp current image is the one the next statement acts
+        on and the table is what `WindowManager.getIDList` concatenates, so
+        `selectWindow("ramp")` can find an image that has never had a window.
 
         **`notifyListeners(OPENED)` (`:535`) is built as of
         [#538](https://github.com/aseeber/PyFiji/issues/538)** and is the last statement of
@@ -5207,8 +5327,17 @@ class ImagePlus:
         if self.is_visible():                             # :493
             return
         self.win = None                                   # :495
-        if macro.is_batch_mode():                         # :496
+        from pyfiji.ij1.ij import IJ as _IJ
+
+        # `ij==null` is `show_listener is None`, which is the same test
+        # `Interpreter.run_with_argument:289` uses for `IJ.getInstance()==null`.
+        if (_IJ.is_macro() and show_listener is None) or macro.is_batch_mode():   # :496
+            from pyfiji.ij1.interpreter import Interpreter
+
+            # `:497`'s `CompositeImage.reset()` and `:498-499`'s outgoing `saveRoi` — see
+            # the docstring.
             WindowManager.set_temp_current_image(self)     # :500
+            Interpreter.add_batch_mode_image(self)         # :501
             return                                        # :502
         if show_listener is None:
             raise RuntimeError(
@@ -5240,9 +5369,15 @@ class ImagePlus:
         headless suite or a `jjs` reference builds — so the observable part is that the
         image stops being the current one.
 
-        What is not here: `deleteRoi` is transcribed as clearing the field, and
-        `Interpreter.removeBatchModeImage` has no counterpart (`ij1/macro.py` is deliberately
-        only the options protocol).
+        What is not here: `deleteRoi` is transcribed as clearing the field.
+        ~~*"`Interpreter.removeBatchModeImage` has no counterpart (`ij1/macro.py` is
+        deliberately only the options protocol)"*~~ — **built by
+        [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is `:481` and the
+        last statement of the arm. It does more than drop a row: `:2206` re-points the
+        temp current image at `getLastBatchModeImage()`, so closing the image a batch
+        macro is standing on hands it the one it selected before that rather than
+        `None` — which is the difference between `run("Close")` inside `setBatchMode(true)`
+        leaving a usable current image and leaving none.
 
         **The `win!=null` arm was the manager half of `ImageWindow.close()` until
         [#501](https://github.com/aseeber/PyFiji/issues/501) and is now the one statement ij1
@@ -5261,10 +5396,13 @@ class ImagePlus:
         if self.win is not None:                          # :474-476
             self.win.close()
             return
+        from pyfiji.ij1.interpreter import Interpreter
+
         if WindowManager.current_image is self:           # :478-479
             WindowManager.set_current_image(None)
         self.roi = None                                   # :480, `deleteRoi()`
-        WindowManager.remove_image(self)                  # `removeBatchModeImage`'s reach
+        WindowManager.remove_image(self)
+        Interpreter.remove_batch_mode_image(self)         # :481
 
     def set_ij_menu_bar(self, b):
         """ImagePlus.setIJMenuBar, ImagePlus.java:3494-3496 — one assignment.

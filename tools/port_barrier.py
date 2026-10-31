@@ -3905,9 +3905,51 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: and not one of `Ij`, `IJ`, `WindowManager`, `WindowManagerState` — so two of the port's
 #: most-called classes are permanently outside it, and every landing that touches them has
 #: been under-counted here without saying so.
-MODULES = 312               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 343         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **900/1255/1 over 2156 -> 909/1277/1 over 2187 with
+#: [#612](https://github.com/aseeber/PyFiji/issues/612)**: thirty-one arrive, none leaves,
+#: **none flips**, nine `built` and twenty-two `refuses`.
+#:
+#: **Zero flips across a landing that built twelve macro built-ins is the reading worth
+#: keeping**, and the reason is where the new refusals sit. #614's listener registry made
+#: nine methods flip `built` -> `refuses` by subscribing a *publisher* to a callback that can
+#: refuse; these thirty-one are leaves of a chain that already existed —
+#: `Functions.draw_string` reaches `image_processor.draw_string`, which was `refuses` before
+#: the landing and is `refuses` after — so the column grows and nothing already in it moves.
+#: A slice that adds **callers** to an existing graph flips nothing; one that adds a
+#: **listener** flips everything upstream of it.
+#:
+#: **AND THE MODULE-NOT-A-CLASS BLIND SPOT IS MEASURED AGAIN, ON TWO MORE MODULES.** The six
+#: colour functions this landing added to `ij1/toolbar.py` — `set_foreground_color`,
+#: `set_background_color`, their two value forms, `get_foreground_color`/
+#: `get_background_color` and `set_roi_color` — are **not** in the thirty-one, and neither is
+#: `ij1/colors.py`'s `to_color` or its refusing `get_color`, for #615's reason:
+#: `transcribed_methods` requires a Python *class* named after the ij1 class. `ij.gui.Toolbar`
+#: is a module here and `ij.plugin.Colors` is a module of two functions. So the disagreement
+#: set named in #615's entry — `toolbar`, `menus`, `prefs`, `undo`, `macro_installer`'s module
+#: half — gains `colors`, and this is the **seventh and eighth** instance of a blind spot
+#: #613, #615, #621, #629, #631 and #630 each recorded.
+#:
+#: `MODULES` 312 -> **313** on one new module, `ij1/colors.py`. The branch that carried this
+#: landing added two and this tree takes one, because `ij1/selection.py` arrived on main with
+#: #621 while #612 was open — the two tickets wrote the same module for different arms of the
+#: same chain, and reconciling them is where `"rect"` turned up missing from
+#: `selection.UNBUILT_ARGUMENTS`.
+#:
+#: `REFUSING_DEFS` 343 -> **353** and `WHOLE_BODY_REFUSALS` 82 -> **83**: ten raisers arrive,
+#: **none leaves**, and exactly **one** of the ten is a door — the widest this pair has ever
+#: split. Decomposed per def against the same `git archive` tree, the ten are
+#: `colors.get_color`, `color_picker.update`, `Ij.select_window_by_title` and seven of
+#: `Functions`: `set_color`, `set_font`, `make_rectangle`, `set_batch_mode`, `draw_string`,
+#: `get_list` and `_drawing_color`. `colors.get_color` is the door and the other nine each
+#: have ij1's own statements above them — `set_color`'s string arm and its triple arm run and
+#: only the one-argument arm raises, `set_font` parses every style word and raises only on
+#: `"user"`, `make_rectangle` parses five arguments and raises only on the rounded form,
+#: `set_batch_mode` runs four of its five arms. **Nine to one is what a transcription of a
+#: chain looks like**, as against the declarations of one that every entry above records.
+MODULES = 313               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 353         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

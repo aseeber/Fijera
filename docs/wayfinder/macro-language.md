@@ -801,3 +801,140 @@ stop stating the number or to make a test read the sentence.
   code from the Log arm.
 * **`IJ.openAsString`'s empty-path chooser** (`IJ.java:2224-2229`), unreachable from any
   caller in this tree.
+
+
+# The macro language, fifth slice: the drawing block, and a bill that emptied without the row moving
+
+[#612](https://github.com/aseeber/PyFiji/issues/612). `Image > Color > Display LUTs` runs,
+and `ij.macro.Interpreter` leaves `command_survey.MECHANISM_NAMES` with four fifths of the
+interpreter still unbuilt.
+
+## 29. The bill went to zero and the row did not move
+
+Four tickets priced this row as a bill of built-ins. #586 derived fifteen, #596 re-derived
+twelve after paying three of them from another macro, #604 confirmed twelve, and this slice
+paid all twelve: `getList`, `selectWindow`, `setForegroundColor`, `setBackgroundColor`,
+`setColor`, `makeRectangle`, `drawString`, `setBatchMode`, `setJustification`, `setFont`,
+`newImage` and `rename`. The count was **derived on every run** -- tokenize the jar's macro,
+partition its function symbols against `functions.BUILT_IDS` -- so it could not have been
+stale, and it was right every time.
+
+`macros/ShowAllLuts.txt` then ran thirteen statements and stopped on its fourteenth:
+`:16`'s `run("Select All")`, which is `ij.plugin.Selection("all")`. **A bill of built-ins
+is a count of what a macro calls, and a macro also runs commands.** Nothing in this tree
+derives the second list: `Executer` resolves a label through `Menus.getCommands()`, so the
+edge from `SimpleCommands.java:44` to `Selection.java:29` is a string inside a resource and
+not a call. `mechanism_reach.SITES` has the same blind spot from the other side and
+[#555](https://github.com/aseeber/PyFiji/issues/555) recorded it on `Benchmark`.
+
+The arm is three statements (`Selection.java:40-44`), so this slice built it:
+`ij1/selection.py` is the chain with one argument answered and twenty refusing by name, and
+it registers **one** of the class's twenty rows -- `Edit > Selection > Select All`, which is
+also the second row this ticket moved.
+
+## 30. `setFont`'s antialiasing flag is a Java precedence trap
+
+`Functions.java:3192` is
+
+    antialiasedText = IJ.isMacOSX()?true:false || size>=14;
+
+and `||` binds tighter than `?:`, so it is `isMacOSX() ? true : (false || size>=14)`. On
+macOS the size test is **dead**; on ADR 0001's Windows the whole expression is `size>=14`.
+A reader who grouped it the other way gets the same answer on Windows and the opposite
+reading of the author's intent. `macros/ShowAllLuts.txt:12` then passes `"antialiased"`,
+which contains `"anti"` and so turns the flag back on at a size where `:3192` had cleared
+it -- and the two words that would clear it again, `"non-"` and `"no-"`, are tested *after*,
+so the chain's order decides and the string's does not.
+
+## 31. The macro oracle is headless and the glyph atlas is not
+
+`tools/macro_reference.js:51` sets `java.awt.headless=true` so that a macro error's modal
+`GenericDialog` throws instead of appearing on somebody's desktop.
+`tools/glyph_ink_reference.js` and `tools/glyph_pixels_reference.js` run with it **false**
+(`glyph-ink-env.tsv:16`, `glyph-pixels-env.tsv:29`). Both decisions are right on their own
+and **they do not compose**, because two ij1 subsystems read the display:
+
+* `Menus.getImageJMenu` returns null with no display (`Menus.java:836-839`), so
+  `IJ.getLuts()` answers an empty array and `getList("LUTs")` cannot be graded there.
+* Java2D's **LCD text rasterizer reads the desktop's font-smoothing hints**. Measured:
+  every `aa=true` row of `src/pyfiji/ij1/glyph_ink.txt` reproduces exactly under a headful
+  `jjs` and **none** of them does under a headless one -- 100 to 190 of 224 code points per
+  row, over all ten (style, size) pairs -- while every `aa=false` row agrees under both.
+
+So the macro reference carries `builtin:drawstring_black` and `builtin:getlist_luts` as
+**gated** cases, measured and not compared, and the drawing block is graded instead against
+`docs/wayfinder/drawstring-reference.tsv`, which is the non-headless oracle:
+`tests/test_macro_language.py` stages the same 180x60 processor, draws the same string
+through the **macro** at the same place, and asserts the reference's own `px` digest for
+all three justifications.
+
+## 32. Two flags for one ij1 static, and the write went to the one nobody read
+
+`Interpreter.batchMode` is a `public static boolean`. This port had it **twice**:
+`ij1/macro.py`, where `ImagePlus.show` reads it, and `Interpreter.batchMode`, where
+`Interpreter.run(String,String)` wrote it. The duplication arrived at
+[#578](https://github.com/aseeber/PyFiji/issues/578) -- `macro.py`'s own comment said the
+flag lives there *"because `macro.py` is the `ij.macro` package's only module"*, which
+stopped being true on the commit that added `interpreter.py`.
+
+Nothing could see it. Two modules were each correct in isolation, no instrument in this
+tree looks for a field transcribed twice, and the only observable needed a built-in that
+shows an image -- which is what this slice built. Unified, and the unification immediately
+printed **two further defects the duplication had been hiding**:
+
+* `ImagePlus.show:496`'s first disjunct, `IJ.isMacro() && ij==null`, had been declared
+  unreachable on the ground that this port *"has no interpreter"*. It has had one since
+  #578, so a headless macro's `newImage` raised where ij1 returns quietly.
+* A headless `IJ.runMacroFile` leaves batch mode **on** -- ij1's own behaviour, since
+  `finishUp:2069` only clears it for a macro that is not a called one -- so every test
+  after `Invert LUTs` saw `ImagePlus.show` take the batch arm. `tests/conftest.py` grew
+  `_no_leaked_batch_mode` for it.
+
+## 33. `WindowManager.getImageCount` counts three things and this port counted one
+
+`WindowManager.java:133-139` is `imageList.size() + Interpreter.getBatchModeImageCount()`,
+and `1` if both are zero and there is a temp current image. `getImage:240` tests it before
+the batch lookup at `:242`, so a port that read only the window list answers `None` for
+every id `getIDList` just returned. That is what `selectWindow("ramp")` inside
+`setBatchMode(true)` does, and `macro-reference.tsv`'s `builtin:selectwindow_batch` is what
+caught it: ij1 answered with the 256x32 ramp and this port with the 256x48 sheet it had
+never left.
+
+## 34. An RGB pixel is a negative number
+
+`ColorProcessor.getPixel(int,int)` returns the packed `int` **with its alpha byte**, and
+`Functions.getPixel:983` widens that to a `double` -- so a white pixel is `0xFFFFFFFF` as a
+signed Java int, **-1**. This port's plane is `uint32` and the read was 4294967295. Every
+opaque RGB pixel was wrong by 2^32 and nothing could tell: `getPixel` is the only built-in
+that reads one, and until `newImage` landed the macro language had no way to put an RGB
+image in front of it.
+
+## What is declared and not paid
+
+* **`ij.plugin.Selection`'s other twenty arms**, named one by one in
+  `selection.NOT_TRANSCRIBED` and sized there: four delegate to another `PlugIn`, nine want
+  a `Roi` subclass or a mask, two are one statement, one is `ij.gui.RoiProperties` (a
+  mechanism of its own) and four are geometry on the selection's points.
+* **`Executer.loadLut`**, which is what the 36 `.lut` files in ADR 0001's install would
+  need. `Display LUTs`' montage is 12 panels on this port's own menu bar and 48 on the
+  measured one, so `command-effects.tsv:174`'s `img.w=1032` comes back and its `img.h=600`
+  is `ceil(48/4)*50` where this bar gives 150.
+* **`Functions.setColor(double)`** (`:794-875`), eighty lines of per-bit-depth range
+  checking that end in `ImageProcessor.setValue`, which ADR 0007's frozen `Plane` has
+  nowhere to latch. The three-argument arm is built.
+* **`Colors.decode`** and ij1's colour-name table, so `setColor("#0000ff")` refuses and the
+  thirteen names `Functions.getColor` knows do not. Those thirteen are **not**
+  `Colors.getColor`'s eleven: `pink`, `darkgray` and `lightgray` are in one table and not
+  the other.
+* **`setFont("user")`**, which reads four `TextRoi` statics this port's sizing half does
+  not carry; **`drawString`'s four-argument arm**, which fills `getStringBounds`' box with
+  a background colour; **`makeRectangle`'s rounded form**; **`setBatchMode("hide")`**,
+  which wants `ImagePlus.hide`; **`getList("java.properties")`** and
+  **`getList("threshold.methods")`**, each of which is already a `MECHANISM_NAMES` entry.
+* **`Functions.globalLineWidth`**, written only by the `setLineWidth` built-in, which is
+  the one `PREDEFINED_FUNCTION` id this slice names and does not build --
+  `getProcessor:927-928` reads it and ADR 0007 has no processor to set a line width on.
+* **`Toolbar.setForegroundColor`'s tail below `:943`'s `instance==null` return** is built
+  and unreachable without a widget: the `C123` icon loop, `ColorPicker.update`'s body,
+  `setRoiColor` (which is `!IJ.isMacro()`-guarded and so unreachable from the one door this
+  slice opened) and `fillColorSet`.

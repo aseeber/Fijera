@@ -2463,7 +2463,32 @@ POPULATION_FLOOR = 482
 #: down in that function's docstring, where the next reader of a trailing refusal will meet
 #: it. `reachable` fell 43 -> 42 with the move, which is the pair working as designed: the
 #: weak half followed the raise and the strong half stopped being wrong.
-ROW_EXPOSURE = 219
+#:
+#: **219 -> 221 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is the
+#: first landing in this ledger to move the count by **two** — a twenty-first consecutive one
+#: whose arriving rows are the rows it made run, and the first where there are two of them.
+#: `--rows` prints `selection 2 Create Selection, Select All` and `simple_commands 24`, so one
+#: row arrives on each of two modules: `Select All` on `ij1/selection.py` and `Display LUTs`
+#: on `ij1/simple_commands.py`.
+#:
+#: **`--rows`' own total moves by one where this count moves by two, and the gap is the whole
+#: of what this pin measures.** 233 -> 234: `selection` goes 1 -> 2 and `simple_commands`
+#: stays at 24, because `Display LUTs` did not *arrive* on that module — it moved from its
+#: `MENU_GAPS` half to its `MENU_ROWS` half, which `--rows` counts together and this count
+#: does not. So a fifth consecutive landing where a rise is not *a row joined the blind spot*;
+#: here half of the rise is a row that was already on the module and had a sentence excusing
+#: it, which is the same shape #623 found and the first time both halves have appeared at once.
+#:
+#: **The corpus rose 594 -> 607 over 184 -> 185 files, and one file went DOWN** — measured per
+#: file against a worktree at `origin/main`. Up: `ij1/functions.py` 10 -> 18, `ij1/toolbar.py`
+#: 0 -> 2 (the new file), `ij1/color_picker.py` 5 -> 6, `ij1/ij.py` 3 -> 4,
+#: `ij1/image_plus.py` 12 -> 13, `ij1/selection.py` 1 -> 2. Down: `ij1/window_manager.py`
+#: 8 -> **7**, because `WindowManager.getImageCount`'s absence sentence described a count this
+#: landing had to build — `:133-139` counts windows, the batch table *and* a temp current
+#: image, and `getImage:240` tests it before the batch lookup at `:242`. A corpus that falls
+#: on one file while rising on six is what a landing looks like when it pays an absence it did
+#: not set out to pay, and nothing in the aggregate figure says so.
+ROW_EXPOSURE = 221
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2619,18 +2644,41 @@ ROW_EXPOSURE = 219
 #: subject, which is right; what the specimen adds to the eleven before it is the first case
 #: where the sentence is a *historical* one rather than a conditional one, so the gate is
 #: now doing two jobs under one name and that is worth a reader's suspicion.
+#:
+#: **ALL FOUR GATES MOVE ON [#612](https://github.com/aseeber/PyFiji/issues/612)**, which has
+#: not happened before, and the cause is one landing writing absence sentences about **arms of
+#: methods it was building**. Twelve macro built-ins arrived together with
+#: `ImagePlus.setRoi` and `Toolbar.setForegroundColor`, and each one's docstring names the arm
+#: it does not take beside the arm it does — which is exactly the population these four gates
+#: exist to keep out of the `stale` list.
+#:
+#: `arity` **0 -> 2, and the gate has live specimens for the first time**; the paragraph below
+#: is its own account. `bounded` 5 -> 8, `corrected` 6 -> 7 and `subject` 12 -> 13 are the same
+#: shape on the other three rules: `setColor`'s one-argument arm, `setBatchMode`'s `"hide"`
+#: arm, `ColorPicker.update`'s body, `getWindow` named as a condition rather than a subject.
+#: **No gate rejected a candidate that was pointing at a real defect** — the two that were,
+#: in `ij1/ij.py`, this tool printed as `stale` and they were corrected on the same commit.
 GATED = {
-    "bounded": 5,
-    "subject": 12,
-    "corrected": 6,
-    "arity": 0,
+    "bounded": 8,
+    "subject": 13,
+    "corrected": 7,
+    "arity": 2,
 }
 
-#: `arity` is the one gate with **no live specimen**, and it is pinned at zero deliberately
-#: rather than deleted. A pin at zero is #226's vacuous pin unless something can still tell
-#: the clause from its deletion, so this one's positive control is a fixture rather than the
-#: tree, and the near misses are named here so a reader knows the gate is one edit of another
-#: module away from being live.
+#: `arity` **had no live specimen for its whole life and has two as of
+#: [#612](https://github.com/aseeber/PyFiji/issues/612)**. The paragraph below was written
+#: about a gate pinned at zero — *"one edit of another module away from being live"* — and
+#: that edit arrived as a ticket that built `ImageProcessor.drawString`'s three-argument
+#: arm and `ImagePlus.setRoi` while naming their four-argument and processor-level
+#: namesakes absent. The near misses below are kept: they are still near misses, they are
+#: still what tells a reader the gate is two rules deep, and the live pair does not replace
+#: them because `subject` rejects both of those one gate earlier.
+#:
+#: **What the two live specimens add is the thing the fixture could not say**: the gate's
+#: real population is *a port that has built one overload of a Java method and not
+#: another*, and nothing produces that except a transcription landing. A gate with no
+#: specimen for 400 tickets is not a gate nobody needs; it is a gate whose population the
+#: campaign had not reached.
 #:
 #: **It was one citation until [#426](https://github.com/aseeber/PyFiji/issues/426) and that
 #: was a defect of its own.** The named near miss was `polygon_filler.py:94` — the bullet

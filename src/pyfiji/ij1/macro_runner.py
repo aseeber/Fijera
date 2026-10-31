@@ -164,10 +164,24 @@ FALLBACK_EXTENSIONS = (".txt", ".ijm")
 #: is checkable rather than assumed. `.gitattributes` keeps the bytes out of git's
 #: line-ending machinery for the same reason `IJ_Props.txt` is kept out.
 #:
-#: **Four names and one file**, because this port commits a macro when a row runs it:
-#: `InvertAllLuts` is `Image ▸ Color ▸ Invert LUTs`, and `ShowAllLuts`, `MeasureStack` and
-#: `Search` are the three labels still queued behind their built-ins
-#: ([#586](https://github.com/aseeber/PyFiji/issues/586)).
+#: **Five names and five files**, because this port commits a macro when a row runs it and
+#: every row that runs one now does. `InvertAllLuts` is `Image ▸ Color ▸ Invert LUTs`,
+#: `MeasureStack` is `Image ▸ Stacks ▸ Measure Stack...`, `Search` is
+#: `Plugins ▸ Utilities ▸ Search...` and `ShowAllLuts` is `Image ▸ Color ▸ Display LUTs`;
+#: `MagicMontageTools` is here through the **other** door,
+#: `MacroInstaller.openFromIJJar`, and is a macro *set* rather than a macro.
+#:
+#: The sentence this replaces said *"four names and one file ... `ShowAllLuts`,
+#: `MeasureStack` and `Search` are the three labels still queued behind their built-ins"*
+#: and was stale in both directions for four tickets: #596 and #604 committed two of the
+#: three and #615 added a fifth name the sentence had never heard of. **It is a count of
+#: a directory written beside the directory**, which is the shape `CLAUDE.md`'s own
+#: `--check` sentence has spent its history being wrong in — and the oracle was already
+#: there, `tests/test_macro_language.py` deriving the set from `JAR_MACROS` and
+#: `INSTALLED_SETS` on every run. A prose count beside a derived one does not get
+#: checked by the derivation; it gets contradicted by it, silently.
+#: ([#586](https://github.com/aseeber/PyFiji/issues/586),
+#: [#612](https://github.com/aseeber/PyFiji/issues/612)).
 MACROS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "macros")
 
 #: `:221`'s `new InputStreamReader(is)` is the **platform default charset**, which on the

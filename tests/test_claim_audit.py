@@ -3066,7 +3066,28 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # which is this set's own rule (*it measures how rulings are phrased, not
                 # what the port is missing*) taken to the case where the phrasing is
                 # precise, honest and still points a reader at the wrong line.
-                "Inter" + "preter", "ij.plugin.frame." + "Editor"})
+                "Inter" + "preter", "ij.plugin.frame." + "Editor",
+                # **~~`IJ.runMacroFile`~~, ~~`ij.macro.Functions`~~ and
+                # ~~`ij.macro.Interpreter`~~ ALL LEAVE at
+                # [#612](https://github.com/aseeber/PyFiji/issues/612)**, the set's
+                # eighth, ninth and tenth departures and the **first trio on one commit**.
+                # All three were held by `simple_commands.NOT_TRANSCRIBED["display"]` and
+                # nothing else — the last of the three `ij.jar:` sentences #586's arrival
+                # paragraph names — and the key is deleted because the row runs.
+                #
+                # So #586's four arrived together and have now left in a pair and a trio,
+                # three tickets apart and by the same route: the sentence that had to say
+                # *which half is already paid* stopped existing. What the trio adds to the
+                # pair is a measurement of the arrival paragraph's own claim. It said the
+                # set *"grows when refusals get more precise"* and that a ticket which
+                # re-reads four sentences *"adds four names here and pays four debts
+                # elsewhere"*. Four names arrived; **six** left, over two commits, and the
+                # debts they stood for were not what the sentences said. `display`'s
+                # sentence was precise about all three names and the row was waiting on
+                # none of them — it stopped on `ij.plugin.Selection`, in another submenu,
+                # which no clause of it mentions.
+                "IJ." + "runMacroFile", "ij.macro." + "Functions",
+                "ij.macro." + "Interpreter"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

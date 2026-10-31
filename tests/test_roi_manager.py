@@ -324,7 +324,14 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # above is a fourth -- a name whose every statement about ij1 was right, retired
     # because the *reason* beside those statements was another ticket's ruling applied to
     # a site that ruling did not cover.
-    assert len(names) == 13
+    # **12 since [#612](https://github.com/aseeber/PyFiji/issues/612)** retired
+    # `ij.macro.Interpreter` -- a **twenty-third** movement, and the largest name this
+    # ledger has watched leave: `ij/macro/` is 15,000 lines and the entry went with four
+    # fifths of it unbuilt, because the one row left under it stopped on a class in
+    # another submenu. The nineteen are untouched a twenty-third time, and a landing that
+    # retires a *language* is the clearest case this ledger has that the count measures
+    # distance from a window and not size.
+    assert len(names) == 12
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

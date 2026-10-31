@@ -73,12 +73,16 @@ NOT TRANSCRIBED
   !=null && !isBatchMode() && getTempCurrentImage()==null` throws `MACRO_CANCELED`. Three
   of the four conjuncts have no counterpart in this port and the fourth is always false
   on the path `ImageMath.applyMacro` takes, which installs a temp current image at `:234`.
-* **`getProcessor`'s colour and line-width latching** (`:924-936`) — `globalLineWidth`,
-  `globalColor` and `globalValue`, which `setColor`, `setLineWidth` and `setForegroundColor`
-  write. All three setters are refused, so none of the three can be non-default.
-* **`resetImage`, `defaultImp`/`defaultIP` caching, `fontSet`, `writer`, `roiManager`,
-  `resultsPending`, `unUpdatedTable` and `plot`** — the state `Interpreter.finishUp` tears
-  down, named absent there as well.
+* **`getProcessor`'s latch**, half paid by
+  [#612](https://github.com/aseeber/PyFiji/issues/612). `globalColor` and `globalValue`
+  are fields now and `_drawing_color` is `:929-934`'s chain read as a value; what is
+  still absent is the *latching* — ADR 0007's `Plane` is frozen, so a drawing colour is
+  computed per call rather than left on a processor — and `globalLineWidth`, whose only
+  writer is the `setLineWidth` built-in and which therefore cannot be non-zero.
+* **`defaultImp`/`defaultIP` caching, `writer`, `roiManager`, `resultsPending`,
+  `unUpdatedTable` and `plot`** — the state `Interpreter.finishUp` tears down, named
+  absent there as well. `resetImage` and `fontSet` left this list at #612: the first is
+  built as the one statement of it this port can have and the second is a real field.
 
 THE THIRD SLICE IS ONE BUILT-IN AND NINE THAT CARRY IT
 =======================================================
@@ -93,9 +97,33 @@ now reachable from a macro. The other nine are what one real macro needs around 
 and it is why `macros/MeasureStack.txt` can turn the `Stack position` measurement bit on
 for seventeen measurements and leave the session's own word where it found it.
 
+THE FIFTH SLICE IS A DRAWING BLOCK AND IT HAS NO PASSENGERS
+===========================================================
+[#612](https://github.com/aseeber/PyFiji/issues/612) added `macros/ShowAllLuts.txt`'s
+twelve — `getList`, `selectWindow`, `setForegroundColor`, `setBackgroundColor`,
+`setColor`, `makeRectangle`, `drawString`, `setBatchMode`, `setJustification`, `setFont`,
+`newImage` and `rename` — and the slice is **exactly** the bill, where #604's was fifteen
+ids for twelve because three shared an ij1 `case`. Each of these has a `case` of its own.
+
+**Four of the twelve are one unit and the unit is a state block.** `setColor`, `setFont`,
+`setJustification` and `drawString` are useless apart: ij1 keeps the drawing state on the
+processor `getProcessor()` latches and ADR 0007 has no processor, so the state is fields
+on this object (`globalColor`, `font`, `justification`, `antialiasedText`) and
+`drawString` passes all four to `image_processor.draw_string` as arguments. That is the
+whole architectural content of the slice.
+
+**What it cost outside this file**: `Toolbar.setForegroundColor`/`setBackgroundColor` and
+their two value forms, `Colors.toColor`, `IJ.setForegroundColor`/`setBackgroundColor`/
+`makeRectangle`/`selectWindow(String)`/`getLuts`, `Menus.getImageJMenu`,
+`ImagePlus.setRoi` and `Roi.isDrawingTool`, and **the whole of `Interpreter`'s batch-mode
+image table** — which paid four named absences in `window_manager.py` and `image_plus.py`
+at once and uncovered a flag this port had built twice.
+
 [#578](https://github.com/aseeber/PyFiji/issues/578),
-[#586](https://github.com/aseeber/PyFiji/issues/586) and
-[#596](https://github.com/aseeber/PyFiji/issues/596). Findings in
+[#586](https://github.com/aseeber/PyFiji/issues/586),
+[#596](https://github.com/aseeber/PyFiji/issues/596),
+[#604](https://github.com/aseeber/PyFiji/issues/604) and
+[#612](https://github.com/aseeber/PyFiji/issues/612). Findings in
 `docs/wayfinder/macro-language.md`.
 """
 from __future__ import annotations
@@ -131,6 +159,32 @@ _STRING_MEMBERS = {
 }
 
 
+#: `Functions.getColor`'s thirteen names (`:654-679`), mapped to the `java.awt.Color`
+#: constants ij1 returns. **Not `ij.plugin.Colors`' table** — that one is eleven names and
+#: knows none of `darkgray`, `lightgray` or `pink`; see `Functions.get_color`.
+#:
+#: The three that are not what a reader guesses are `orange` (`255,200,0`, not the web
+#: `255,165,0`), `pink` (`255,175,175`) and the greys, which are 64/128/192 rather than
+#: anything derived from each other. `java.awt.Color`'s own constants, spelled out because
+#: there is no `java.awt` here to read them from.
+#: [#612](https://github.com/aseeber/PyFiji/issues/612).
+_AWT_COLORS = {
+    "black": (0, 0, 0), "white": (255, 255, 255), "red": (255, 0, 0),
+    "green": (0, 255, 0), "blue": (0, 0, 255), "cyan": (0, 255, 255),
+    "darkgray": (64, 64, 64), "gray": (128, 128, 128), "lightgray": (192, 192, 192),
+    "magenta": (255, 0, 255), "orange": (255, 200, 0), "yellow": (255, 255, 0),
+    "pink": (255, 175, 175),
+}
+
+#: `java.awt.Font`'s style bits as the atlas spells them. `setFont` accumulates `BOLD`
+#: (1) and `ITALIC` (2) with `+=` (`:3195-3196`), so the four combinations are 0..3 — and
+#: `src/pyfiji/ij1/glyph_pixels.txt` measures **two** of them, which is why the other two
+#: are names `image_processor.draw_string` will refuse by rather than an error here. The
+#: measurer is not the refuser (`image_processor.py:4675-4676`), and that rule applies to
+#: a style exactly as it does to a size.
+_FONT_STYLES = ("PLAIN", "BOLD", "ITALIC", "BOLDITALIC")
+
+
 #: Every built-in id the five dispatchers below answer, as **data**.
 #:
 #: Written out because a dispatcher is an `if` chain and an `if` chain cannot be asked a
@@ -151,12 +205,23 @@ BUILT_IDS = frozenset(
        mc.PARSE_INT,
        mc.D2S, mc.SUBSTRING, mc.TO_LOWER_CASE, mc.TO_UPPER_CASE, mc.DIALOG,
        mc.GET_STRING, mc.GET_DIRECTORY, mc.GET_DIR, mc.GET_ARGUMENT, mc.FILE,
-       mc.NEW_ARRAY, mc.SPLIT, mc.GET_FILE_LIST,
+       mc.NEW_ARRAY, mc.SPLIT, mc.GET_FILE_LIST, mc.GET_LIST,
        mc.PROPERTY, mc.TABLE,
        mc.REQUIRES, mc.UPDATE_DISPLAY, mc.GET_LUT, mc.SET_LUT, mc.GET_DIMENSIONS,
        mc.RUN, mc.EXIT, mc.GET_VOXEL_SIZE, mc.SAVE_SETTINGS, mc.RESTORE_SETTINGS,
        mc.SET_SLICE, mc.SET_OPTION,
-       mc.PRINT, mc.WRITE, mc.SHOW_STATUS, mc.SHOW_PROGRESS))
+       mc.PRINT, mc.WRITE, mc.SHOW_STATUS, mc.SHOW_PROGRESS,
+       # [#612](https://github.com/aseeber/PyFiji/issues/612)'s eleven. With `GET_LIST`
+       # on the array line above they are `macros/ShowAllLuts.txt`'s whole bill of
+       # twelve, and **there are no passengers**: #604's slice was fifteen ids for a bill
+       # of twelve because three shared an ij1 `case` with a billed name, and not one of
+       # these twelve does — each has a `case` of its own (`Functions.java:101`, `:110`,
+       # `:111`, `:112`, `:116`, `:125`, `:150`, `:151`, `:160`, `:164`, `:168`, `:302`).
+       # So this slice is the bill exactly, which has not happened before and is a
+       # property of ij1's switch rather than of the ticket.
+       mc.SELECT_WINDOW, mc.SET_FOREGROUND_COLOR, mc.SET_BACKGROUND_COLOR,
+       mc.SET_COLOR, mc.MAKE_RECTANGLE, mc.DRAW_STRING, mc.SET_BATCH_MODE,
+       mc.SET_JUSTIFICATION, mc.SET_FONT, mc.NEW_IMAGE, mc.RENAME))
 
 
 class Functions:
@@ -187,6 +252,44 @@ class Functions:
         #: declaration of which of the thirty-four this port has.
         self.saveSettingsCalled = False
         self._settings = {}
+        #: `:66-68` — `globalColor`, `globalValue` and `globalLineWidth`, the three fields
+        #: `getProcessor:924-936` latches onto a processor. `setColor` writes the first
+        #: two, `setLineWidth` the third, and `setForegroundColor` clears the first two
+        #: (`:741-742`). **Null and NaN are not the same "unset"**: a null colour falls
+        #: through to `globalValue` and a NaN value falls through to the toolbar's
+        #: foreground, so the three-way `else if` chain at `:929-934` is an ordering and
+        #: not a lookup. See `_drawing_color`.
+        self.globalColor = None
+        self.globalValue = float("nan")
+        #: Written by `setLineWidth` alone, which is **not built** — it is the one
+        #: `PREDEFINED_FUNCTION` id [#612](https://github.com/aseeber/PyFiji/issues/612)
+        #: named without building, because `:927-928`'s arm reads it and a reader of that
+        #: arm needs to see that the field exists and is zero. ADR 0007 has no processor
+        #: to set a line width on either.
+        self.globalLineWidth = 0
+        #: `:70-73` — the text state `setFont`, `setJustification` and `drawString` share.
+        #: `font` is `(family, style, size)` where ij1 has a `java.awt.Font`;
+        #: `image_processor.draw_string` takes those three apart again, so the tuple is
+        #: the argument list rather than an object.
+        self.font = None
+        #: `:71` — **`false` means "the processor has not been told yet"**, and `setFont`
+        #: sets it rather than clearing it (`:1122`). `resetImage` puts it back to false
+        #: (`:921`), so every built-in that switches images re-applies the font. The flag
+        #: is why `setFont(ip)` is idempotent across a loop of `drawString` calls on one
+        #: image and is not across two.
+        self.fontSet = False
+        #: `:72` — `ImageProcessor.LEFT_JUSTIFY`, and `setJustification` is its only writer.
+        self.justification = 0
+        #: `:73` — written by `setFont` (`:3188`, `:3192`, `:3198-3199`) and read by
+        #: `drawString` (`:1111`) and nothing else.
+        self.antialiasedText = False
+        #: `:74` — `setFont`'s `"nonscal"` style word. Read by `TextRoi` sizing in ij1 and
+        #: by nothing in this port; carried because `setFont` writes it.
+        self.nonScalableText = False
+        #: `:28` — `boolean autoUpdate = true`, flipped by the `autoUpdate` built-in
+        #: (`:123`), which is not built. `update_and_draw` reads it and takes the redraw
+        #: arm on every call here because nothing can clear it.
+        self.autoUpdate = True
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -261,6 +364,8 @@ class Functions:
             return self.split()                                   # :298
         if identifier == mc.GET_FILE_LIST:
             return self.get_file_list()                           # :299
+        if identifier == mc.GET_LIST:
+            return self.get_list()                                # :302
         self._refuse(identifier, "an array built-in")
         return []
 
@@ -343,6 +448,33 @@ class Functions:
             self.show_status()                                    # :128
         elif identifier == mc.SHOW_PROGRESS:
             self.show_progress()                                  # :129
+        elif identifier == mc.SELECT_WINDOW:
+            self.select_window()                                  # :101
+        elif identifier == mc.SET_FOREGROUND_COLOR:
+            self.set_foreground_color()                           # :110
+        elif identifier == mc.SET_BACKGROUND_COLOR:
+            self.set_background_color()                           # :111
+        elif identifier == mc.SET_COLOR:
+            self.set_color()                                      # :112
+        elif identifier == mc.MAKE_RECTANGLE:
+            self.make_rectangle()                                 # :116
+        elif identifier == mc.DRAW_STRING:
+            self.draw_string()                                    # :125
+        elif identifier == mc.SET_BATCH_MODE:
+            self.set_batch_mode()                                 # :150
+        elif identifier == mc.SET_JUSTIFICATION:
+            self.set_justification()                              # :151
+        elif identifier == mc.SET_FONT:
+            self.set_font()                                       # :160
+        elif identifier == mc.NEW_IMAGE:
+            self.new_image()                                      # :164
+        elif identifier == mc.RENAME:
+            # **The only one of the twelve with no method behind it**: `:168` is
+            # `case RENAME: getImage().setTitle(getStringArg()); break;`, the whole
+            # built-in on the `case` label. Kept inline for that reason — a
+            # `def rename` here would be a method ij1 does not have, and the next
+            # reader comparing the two files would go looking for it.
+            self.get_image().set_title(self.get_string_arg())     # :168
         else:
             self._refuse(identifier, "a built-in statement")
 
@@ -479,6 +611,21 @@ class Functions:
 
         Out of bounds answers 0 in both, which is `ImageProcessor.getPixel`'s own contract
         and not a guard added here.
+
+        **AN RGB PIXEL IS A NEGATIVE NUMBER AND THIS ANSWERED A POSITIVE ONE.**
+        `ColorProcessor.getPixel(int,int)` (`ColorProcessor.java:295-300`) returns the
+        packed `int` **with its alpha byte**, and `:983` widens that `int` to a `double`,
+        so a white pixel is `0xFFFFFFFF` as a signed Java int — **-1** — where the plane
+        here is `uint32` and `int(pixels[y, x])` is 4294967295. Every opaque RGB pixel was
+        wrong by 2^32 and nothing could tell: `getPixel` is the only built-in that reads
+        one, and until [#612](https://github.com/aseeber/PyFiji/issues/612) built
+        `newImage` the macro language had no way to put an RGB image in front of it.
+        #598's rule with the unit changed again — a statement no built-in can reach is a
+        statement no cell can check.
+
+        The 8- and 16-bit arms are unaffected: their planes are `uint8`/`uint16`, ij1's
+        `ByteProcessor`/`ShortProcessor` mask to `0xff`/`0xffff`, and both sides are
+        already unsigned.
         """
         from pyfiji.ij1 import image_plus
 
@@ -488,6 +635,8 @@ class Functions:
             return 0.0
         if plane.image_type == image_plus.GRAY32:
             return float(pixels[y, x])
+        if plane.image_type == image_plus.COLOR_RGB:
+            return float(java_math.int32(int(pixels[y, x])))             # :983
         return float(int(pixels[y, x]))
 
     def get_image(self):
@@ -506,9 +655,792 @@ class Functions:
         return imp
 
     def _get_plane(self):
-        """`getProcessor()`, `:924-940`, reduced to the plane — see the module docstring
-        for the three latched fields that are not here."""
+        """`getProcessor()`, `:924-937`, reduced to the plane.
+
+        `:925`'s `defaultIP==null` cache and `:927-934`'s latch are the parts a `Plane`
+        cannot hold: ADR 0007's processor is frozen and carries no drawing state, so the
+        colour the latch would have written is computed per call by `_drawing_color`
+        below and the line width is `globalLineWidth`, which nothing writes.
+        """
         return self.get_image().processor()
+
+    def _drawing_color(self):
+        """`getProcessor:929-934`'s three-way chain, as a value instead of a latch.
+
+            if (globalColor!=null) defaultIP.setColor(globalColor);
+            else if (!Double.isNaN(globalValue)) defaultIP.setValue(globalValue);
+            else defaultIP.setColor(Toolbar.getForegroundColor());
+
+        **The order is the method.** A macro that has called `setColor("red")` draws red;
+        one that has called `setColor(128)` on an 8-bit image draws with a *value* and
+        not a colour, which is a different thing on a LUT image; one that has called
+        neither draws in the toolbar's foreground, which is a preference. `setColor`'s
+        numeric-triple arm writes `globalColor` **and** NaNs `globalValue` (`:786-787`),
+        so the first two can never both be set.
+
+        Returns an `(r, g, b)` triple, which is what `image_processor.draw_string` takes.
+
+        NOT TRANSCRIBED: the `globalValue` arm's `setValue`, which on a greyscale
+        processor sets a raw pixel value rather than a colour and has no `(r, g, b)` to
+        return. `macros/ShowAllLuts.txt:22` is `setColor(0, 0, 0)` and takes the first
+        arm; the value arm is reachable from `setColor(n)` with one argument, which
+        `set_color` below routes to its own refusal before this method is asked.
+        """
+        from pyfiji.ij1 import toolbar
+
+        if self.globalColor is not None:                          # :929-930
+            return self.globalColor
+        if not math.isnan(self.globalValue):                      # :931
+            raise NotTranscribed(                                 # :932
+                "ImageProcessor.setValue (ImageProcessor.java:443-448), the middle arm "
+                "of Functions.getProcessor:929-934 — a macro that called setColor(value) "
+                "draws with a raw pixel value rather than a colour, and ADR 0007's frozen "
+                "Plane has nowhere to latch one")
+        return toolbar.get_foreground_color()                     # :934
+
+    def update_and_draw(self) -> None:
+        """`updateAndDraw()`, `:1076-1085` — **not `ImagePlus.updateAndDraw`.**
+
+            if (autoUpdate) {
+                ImagePlus imp = defaultImp;
+                if (imp==null) imp = getImage();
+                imp.updateChannelAndDraw();
+                imp.changes = true;
+            } else
+                updateNeeded = true;
+
+        Two names one character apart and the other one is `update_display` below, which
+        is the built-in. This is the private helper every *drawing* built-in ends in, and
+        the difference that matters is `:1082`: it sets `changes`, so a macro that draws
+        marks the image modified where `updateDisplay()` does not.
+
+        `defaultImp` is the `getImage` cache this port does not keep (module docstring),
+        so `:1078-1080` collapses to the `getImage()` it falls through to.
+        """
+        if self.autoUpdate:                                       # :1077
+            imp = self.get_image()                                # :1078-1080
+            # `:1081`'s `updateChannelAndDraw()` is `ImagePlus.java:386-388`, whose whole
+            # body is `updateAndDraw()`. `CompositeImage` overrides it to redraw one
+            # channel; no image this port makes is a `CompositeImage` through that class,
+            # so the base method is the one that runs and it is named here.
+            imp.update_and_draw()                                 # :1081
+            imp.changes = True                                    # :1082
+        else:
+            self.updateNeeded = True                              # :1084
+
+    def reset_image(self) -> None:
+        """`resetImage()`, `:918-922` — `defaultImp = defaultIP = null; fontSet = false`.
+
+        Two of the three are the `getImage`/`getProcessor` caches this port does not
+        keep, so what is left is the font flag — which is the whole observable: a
+        built-in that switches images makes the next `drawString` re-apply the macro's
+        font to the new processor.
+        """
+        self.fontSet = False                                      # :921
+
+    def get_color(self):
+        """`getColor()`, `:651-685` — **this class's own thirteen-name table, not
+        `Colors.getColor`.**
+
+            String color = getString().toLowerCase(Locale.US);
+            if (color.equals("black")) return Color.black;
+            ... twelve more ...
+            else if (color.startsWith("#")) return Colors.decode(color, Color.black);
+            else interp.error("'red', 'green', or '#0000ff' etc. expected");
+
+        **`ij.plugin.Colors` has a *different* table and this one does not use it.**
+        `Colors.getColor` (`Colors.java:109-137`) knows eleven names and `orange` is in
+        both; this one knows thirteen, including `darkgray`, `lightgray` and `pink`,
+        which `Colors.getColor` does not. So `setColor("pink")` works and
+        `Overlay`'s `setStrokeColor("pink")` does not, and a port that routed both
+        through one parser would have made the second work too.
+
+        The thirteen values are `java.awt.Color`'s own constants, which are not all the
+        obvious ones: `orange` is `(255,200,0)` and not `(255,165,0)`, `pink` is
+        `(255,175,175)`, and the three greys are 64, 128 and 192.
+
+        NOT TRANSCRIBED: `:680-681`'s `#rrggbb` arm, which is `Colors.decode` —
+        `ij1/colors.py` says what that is and what else wants it.
+        """
+        from pyfiji.ij1 import colors
+        from pyfiji.ij1.interpreter import _to_lower_us
+
+        color = _to_lower_us(self.get_string())                   # :652-653
+        named = _AWT_COLORS.get(color)                            # :654-679
+        if named is not None:
+            return named
+        if color.startswith("#"):                                 # :680
+            colors.get_color(color, (0, 0, 0))                    # :681 — raises
+        self.interp.error(                                        # :683
+            "'red', 'green', or '#0000ff' etc. expected")
+        return None                                               # :684
+
+    # -- the eleven drawing built-ins, #612 ----------------------------------------------
+
+    def get_list(self):
+        """`getList()`, `:4916-4955` — five keys, and only one of them is about images.
+
+            String key = getStringArg().toLowerCase();
+            if (key.equals("java.properties")) ... System.getProperties() ...
+            else if (key.equals("image.titles")) ... WindowManager.getImageTitles() ...
+            else if (key.equals("window.titles")) ... getNonImageTitles() ...
+            else if (key.equals("threshold.methods")) ... AutoThresholder.getMethods() ...
+            else if (key.equals("luts")) ... IJ.getLuts() ...
+            else interp.error("Unvalid key");
+
+        **The key is lower-cased and the macro spells it `"LUTs"`**, so the comparison at
+        `:4945` is against `"luts"` and a reader matching the macro's spelling would
+        never enter the arm. `"Unvalid key"` at `:4952` is ij1's spelling and is kept.
+
+        `java.properties` is `the JVM's own property table`, which is one of
+        `command_survey`'s own mechanism names (`Plugins ▸ Utilities ▸ ImageJ
+        Properties...`), so that arm refuses under the name the queue already uses rather
+        than inventing a second one for the same absence.
+        """
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import _to_lower_us
+        from pyfiji.ij1.window_manager import WindowManager
+
+        key = _to_lower_us(self.get_string_arg())                 # :4917
+        if key == "java.properties":                              # :4918
+            raise NotTranscribed(
+                "the JVM's own property table, which getList(\"java.properties\") walks "
+                "with System.getProperties() (Functions.java:4919-4926) — the same "
+                "mechanism Plugins > Utilities > ImageJ Properties... waits on")
+        if key == "image.titles":                                 # :4927
+            return [Variable(0, 0.0, t)                           # :4929-4932
+                    for t in WindowManager.get_image_titles()]
+        if key == "window.titles":                                # :4933
+            return [Variable(0, 0.0, t)                           # :4935-4938
+                    for t in WindowManager.get_non_image_titles()]
+        if key == "threshold.methods":                            # :4939
+            raise NotTranscribed(
+                "ij.process.AutoThresholder.getMethods (AutoThresholder.java:31-39), the "
+                "seventeen method names getList(\"threshold.methods\") returns "
+                "(Functions.java:4940) — the same class IJ.setAutoThreshold waits on")
+        if key == "luts":                                         # :4945
+            return [Variable(0, 0.0, name)                        # :4947-4950
+                    for name in IJ.get_luts()]                    # :4946
+        self.interp.error("Unvalid key")                          # :4952
+        return None                                               # :4953
+
+    def select_window(self) -> None:
+        """`selectWindow()`, `:709-718`.
+
+            String title = getStringArg();
+            if (resultsPending && "Results".equals(title)) {
+                ResultsTable rt = ResultsTable.getResultsTable();
+                if (rt!=null && rt.size()>0) rt.show("Results");
+            }
+            IJ.selectWindow(title);
+            resetImage();
+
+        **`"Results".equals(title)` and not the other way round**, so a null title is
+        false rather than a throw — which cannot happen here, because `getStringArg`
+        never returns null.
+
+        `resultsPending` is `setResult`'s flag, named absent in the module docstring with
+        the rest of `finishUp`'s teardown, and `setResult` is not built — so the arm is
+        unreachable and is spelled as the field test it is.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        title = self.get_string_arg()                             # :710
+        # `:711-715`'s `resultsPending` arm — see the docstring.
+        IJ.select_window_by_title(title)                          # :716
+        self.reset_image()                                        # :717
+
+    def set_foreground_color(self) -> None:
+        """`setForegroundColor()`, `:720-743`.
+
+            boolean isImage = WindowManager.getCurrentImage()!=null;
+            int lnWidth = 0;
+            if (isImage) lnWidth = getProcessor().getLineWidth();
+            int arg1 = (int)getFirstArg();
+            if (interp.nextToken()==')') { getRightParen();
+                red=(arg1&0xff0000)>>16; green=(arg1&0xff00)>>8; blue=arg1&0xff; }
+            else { red=arg1; green=(int)getNextArg(); blue=(int)getLastArg(); }
+            IJ.setForegroundColor(red, green, blue);
+            resetImage();
+            if (isImage) setLineWidth(lnWidth);
+            globalColor = null;
+            globalValue = Double.NaN;
+
+        **ONE ARGUMENT IS A PACKED INT AND THREE ARE CHANNELS**, decided by looking at
+        the token after the first expression (`:727`). So `setForegroundColor(0xff0000)`
+        is red and `setForegroundColor(255)` is **blue** — `255 & 0xff` — which is the
+        trap the three-argument form exists to avoid. No clamping here; `Colors.toColor`
+        does it one call down.
+
+        **The line width is read before and written after** (`:722-724`, `:740`) for a
+        reason the method does not say: `IJ.setForegroundColor` ends in
+        `ip.setColor(c)`, and `ImageProcessor.setColor` **resets the line width to 1**
+        (`ImageProcessor.java:417`), so without this round trip a macro that set a pen
+        width and then changed colour would silently get a one-pixel pen. In this port
+        both halves are inert — `globalLineWidth` has no writer and `setLineWidth` is not
+        built — so the pair is spelled as ij1 has it with the read answering 0.
+
+        **The last two statements undo the colour this method just set** (`:741-742`), so
+        `setForegroundColor` changes what the *toolbar* holds and clears what the *macro*
+        had armed; the next `drawString` falls through `_drawing_color`'s chain to the
+        toolbar and therefore does draw in the new colour, by a different route.
+        """
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.window_manager import WindowManager
+
+        is_image = WindowManager.current_image is not None        # :721
+        ln_width = 0                                              # :722
+        if is_image:                                              # :723
+            ln_width = self.globalLineWidth                       # :724, getLineWidth
+        red, green, blue = self._color_args()                     # :725-736
+        IJ.set_foreground_color(red, green, blue)                 # :737
+        self.reset_image()                                        # :738
+        if is_image:                                              # :739
+            # `:740`'s `setLineWidth(lnWidth)`. The built-in is not transcribed and the
+            # field it writes is this one; see `globalLineWidth`.
+            self.globalLineWidth = ln_width
+        self.globalColor = None                                   # :741
+        self.globalValue = float("nan")                           # :742
+
+    def set_background_color(self) -> None:
+        """`setBackgroundColor()`, `:745-760` — the same argument grammar and **none** of
+        the four statements around it.
+
+            int arg1 = (int)getFirstArg(); ... same packed-or-triple fork ...
+            IJ.setBackgroundColor(red, green, blue);
+            resetImage();
+
+        No line-width round trip, because `IJ.setBackgroundColor` does not touch a
+        processor; and no `globalColor = null`, because the background colour is not the
+        one a macro draws with. The asymmetry is the whole difference between the two
+        built-ins and it is three statements wide.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        red, green, blue = self._color_args()                     # :746-757
+        IJ.set_background_color(red, green, blue)                 # :758
+        self.reset_image()                                        # :759
+
+    def _color_args(self):
+        """`:726-736` and `:747-757`, the identical fork the two colour setters share.
+
+            int arg1 = (int)getFirstArg();
+            if (interp.nextToken()==')') { interp.getRightParen();
+                red = (arg1&0xff0000)>>16; green = (arg1&0xff00)>>8; blue = arg1&0xff; }
+            else { red = arg1; green = (int)getNextArg(); blue = (int)getLastArg(); }
+
+        Twelve lines written out twice in ij1, character for character. Named here rather
+        than repeated, which is this repo's rule for an expression ij1 duplicates; both
+        call sites cite their own range.
+
+        `(int)` on a double is Java's truncation toward zero, which `_jint` is.
+        """
+        arg1 = _jint(self.get_first_arg())                        # :726
+        if self.interp.next_token() == ord(')'):                  # :727
+            self.interp.get_right_paren()                         # :728
+            return ((arg1 & 0xFF0000) >> 16,                      # :729
+                    (arg1 & 0xFF00) >> 8,                         # :730
+                    arg1 & 0xFF)                                  # :731
+        return (arg1,                                             # :733
+                _jint(self.get_next_arg()),                       # :734
+                _jint(self.get_last_arg()))                       # :735
+
+    def set_color(self) -> None:
+        """`setColor()`, `:762-792` — **three argument shapes and this port has two.**
+
+            interp.getLeftParen();
+            if (isStringArg()) { globalColor = getColor(); globalValue = Double.NaN;
+                ... getProcessor().setColor(globalColor); fillColorSet(true); ...
+                interp.getRightParen(); return; }
+            double arg1 = interp.getExpression();
+            if (interp.nextToken()==')') { interp.getRightParen(); setColor(arg1); return; }
+            int red=(int)arg1, green=(int)getNextArg(), blue=(int)getLastArg();
+            if (red<0) red=0; ... if (blue>255) blue=255;
+            globalColor = new Color(red, green, blue);
+            globalValue = Double.NaN;
+            if (WindowManager.getCurrentImage()!=null) { ... setColor(globalColor); ... }
+
+        **The clamp here is `Colors.toColor`'s, written out again** (`:784-785`) — the
+        third spelling of one rule in this tree, after `Colors.java:242-243` and the
+        reading of it in `ij1/colors.py`. ij1 does not call its own helper on this path.
+
+        The one-argument arm (`:778-782`) is `setColor(double)` at `:794-875`, which sets
+        `globalValue` after range-checking against the image's bit depth; it is the arm
+        `_drawing_color` refuses, and it is refused **here** instead so that the error
+        names the built-in rather than a latch three calls away.
+
+        `overlayPath`'s `addDrawingToOverlay` (`:769-770`) is the overlay-recording mode
+        `Overlay.drawLine` and friends switch on; nothing in this port sets it and
+        `setLineWidth` names the same field.
+        """
+        self.interp.get_left_paren()                              # :763
+        if self.is_string_arg():                                  # :764
+            self.globalColor = self.get_color()                   # :765
+            self.globalValue = float("nan")                       # :766
+            # `:767-773` — `getProcessor().setColor` and `fillColorSet(true)` are the
+            # latch ADR 0007 has nowhere to put; `_drawing_color` reads `globalColor`
+            # at the point ij1 would have read the processor's.
+            self.interp.get_right_paren()                         # :774
+            return                                                # :775
+        arg1 = self.interp.get_expression()                       # :777
+        if self.interp.next_token() == ord(')'):                  # :778
+            self.interp.get_right_paren()                         # :779
+            raise NotTranscribed(                                 # :780
+                "Functions.setColor(double) (Functions.java:794-875), the one-argument "
+                "arm of setColor() — eighty lines of per-bit-depth range checking that "
+                "end in ImageProcessor.setValue, which ADR 0007's frozen Plane has "
+                "nowhere to latch. The three-argument arm is built")
+        red, green, blue = (_jint(arg1), _jint(self.get_next_arg()),   # :783
+                            _jint(self.get_last_arg()))
+        red = 0 if red < 0 else (255 if red > 255 else red)       # :784-785
+        green = 0 if green < 0 else (255 if green > 255 else green)
+        blue = 0 if blue < 0 else (255 if blue > 255 else blue)
+        self.globalColor = (red, green, blue)                     # :786
+        self.globalValue = float("nan")                           # :787
+        # `:788-791` — the processor latch again; see above.
+
+    def make_rectangle(self) -> None:
+        """`makeRectangle()`, `:877-902`.
+
+            Roi previousRoi = getImage().getRoi();
+            if (shiftKeyDown||altKeyDown) getImage().saveRoi();
+            double x = getFirstArg(); ... h = getNextArg();
+            int arcSize = 0;
+            if (interp.nextToken()==',') { interp.getComma();
+                arcSize = (int)interp.getExpression(); }
+            interp.getRightParen();
+            if (arcSize<1) IJ.makeRectangle(x, y, w, h);
+            else { getImage().setRoi(new Roi(x,y,w,h,arcSize)); }
+            Roi roi = getImage().getRoi();
+            if (previousRoi!=null && roi!=null) updateRoi(roi);
+            resetImage();
+            shiftKeyDown = altKeyDown = false;
+            IJ.setKeyUp(IJ.ALL_KEYS);
+
+        **The four coordinates are read as doubles and handed to the `int` overload**
+        (`:891`), so Java narrows each one at the call — truncation toward zero, not
+        rounding. `makeRectangle(1.9, 1.9, 2.9, 2.9)` is `(1,1,2,2)`.
+
+        **`previousRoi` is read before the arguments are parsed** (`:878`), which matters
+        because `getImage()` can error: a macro with no image open fails on the ROI read
+        rather than on the first argument.
+
+        NOT TRANSCRIBED, and none of the three is reachable from a macro this port runs:
+        `:879`'s shift/alt `saveRoi`, since `Functions.shiftKeyDown` is set by
+        `IJ.setKeyDown` and nothing here presses a key; `:892-895`'s rounded-rectangle
+        arm, which wants `Roi(x,y,w,h,arcSize)`'s corner diameter and the
+        `ij1/roi.py` drawing that goes with it; and `:896-898`'s `updateRoi`, which
+        repaints a canvas. `:901`'s `IJ.setKeyUp(ALL_KEYS)` is the same absence as `:879`.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        # `:878`'s `previousRoi` read and `:879`'s shift/alt arm — see the docstring.
+        self.get_image()                                          # :878
+        x = self.get_first_arg()                                  # :880
+        y = self.get_next_arg()                                   # :881
+        w = self.get_next_arg()                                   # :882
+        h = self.get_next_arg()                                   # :883
+        arc_size = 0                                              # :884
+        if self.interp.next_token() == ord(','):                  # :885
+            self.interp.get_comma()                               # :886
+            arc_size = _jint(self.interp.get_expression())        # :887
+        self.interp.get_right_paren()                             # :889
+        if arc_size < 1:                                          # :890
+            IJ.make_rectangle(_jint(x), _jint(y), _jint(w), _jint(h))   # :891
+        else:
+            raise NotTranscribed(                                 # :892-895
+                "Roi(x,y,width,height,cornerDiameter) (Roi.java:116-130), "
+                "makeRectangle's five-argument rounded-rectangle arm "
+                "(Functions.java:892-895) — ij1/roi.py carries corner_diameter and "
+                "nothing draws or masks with it")
+        # `:896-898`'s `updateRoi` — see the docstring.
+        self.reset_image()                                        # :899
+
+    def set_justification(self) -> None:
+        """`setJustification()`, `:1125-1133`.
+
+            String str = getStringArg().toLowerCase(Locale.US);
+            int just = ImageProcessor.LEFT_JUSTIFY;
+            if (str.equals("center")) just = ImageProcessor.CENTER_JUSTIFY;
+            else if (str.equals("right")) just = ImageProcessor.RIGHT_JUSTIFY;
+            justification = just;
+
+        **An unrecognised word is left-justified and not an error**, so
+        `setJustification("centre")` silently draws left — a spelling trap the macro
+        language has no way to report.
+        """
+        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1.interpreter import _to_lower_us
+
+        s = _to_lower_us(self.get_string_arg())                   # :1126
+        just = image_processor.LEFT_JUSTIFY                       # :1127
+        if s == "center":                                         # :1128
+            just = image_processor.CENTER_JUSTIFY                 # :1129
+        elif s == "right":                                        # :1130
+            just = image_processor.RIGHT_JUSTIFY                  # :1131
+        self.justification = just                                 # :1132
+
+    def set_font(self) -> None:
+        """`setFont()`, `:3180-3205` — **and `:3192` is a precedence trap.**
+
+            String name = getFirstString();
+            int size = 0, style = 0;
+            if (name.equals("user")) { ...TextRoi defaults...; getRightParen(); }
+            else {
+                size = (int)getNextArg();
+                antialiasedText = IJ.isMacOSX()?true:false || size>=14;
+                if (interp.nextToken()==',') {
+                    String styles = getLastString().toLowerCase();
+                    if (styles.contains("bold")) style += Font.BOLD;
+                    if (styles.contains("italic")) style += Font.ITALIC;
+                    if (styles.contains("nonscal")) nonScalableText=true;
+                    if (styles.contains("anti")) antialiasedText=true;
+                    if (styles.contains("non-")||styles.contains("no-")) antialiasedText=false;
+                } else interp.getRightParen();
+            }
+            font = new Font(name, style, size);
+            fontSet = false;
+
+        **`cond ? true : false || size>=14` parses as `cond ? true : (false || size>=14)`**
+        because `||` binds tighter than `?:` in Java. So on macOS the size test is dead
+        and antialiasing is always on, and on Windows — ADR 0001's platform — the whole
+        expression is `size>=14`. A reader who grouped it the other way would get
+        `(cond ? true : false) || size>=14`, which is the same answer on Windows and the
+        *opposite* reading of what the author meant on a Mac. Written out here with the
+        grouping Java gives it.
+
+        **`"antialiased"` contains `"anti"` and does not contain `"non-"` or `"no-"`**, so
+        `macros/ShowAllLuts.txt:12`'s `setFont("SansSerif", 12, "antialiased")` turns the
+        flag **on** at a size where `:3192` had just turned it off. The two style words
+        that switch it off are tested after the one that switches it on, so
+        `"anti non-"` is off and `"non- anti"` is off too — the order is the chain's, not
+        the string's.
+
+        **`style` is `+=` and not `|=`** (`:3195-3196`), which agrees only because
+        `Font.BOLD` is 1 and `Font.ITALIC` is 2; a third flag at the same bit would
+        double-count.
+
+        NOT TRANSCRIBED: `:3184-3189`'s `"user"` arm, which reads
+        `TextRoi.getDefaultFontName/Size/Style` and `TextRoi.isAntialiased` — four static
+        preferences `ij1/text_roi.py` does not carry (it is sizing, not state).
+        """
+        from pyfiji.ij1.interpreter import _to_lower_us
+
+        name = self.get_first_string()                            # :3181
+        style = 0                                                 # :3183
+        if name == "user":                                        # :3184
+            raise NotTranscribed(
+                "TextRoi.getDefaultFontName/getDefaultFontSize/getDefaultFontStyle and "
+                "isAntialiased (TextRoi.java:332-369), the four statics setFont(\"user\") "
+                "reads (Functions.java:3185-3188) — ij1/text_roi.py is the sizing half "
+                "and holds no defaults")
+        size = _jint(self.get_next_arg())                         # :3191
+        # `:3192`, grouped as Java groups it — see the docstring. ADR 0001 is Windows, so
+        # `IJ.isMacOSX()` is false and the ternary's false arm is what runs.
+        self.antialiasedText = size >= 14                         # :3192
+        if self.interp.next_token() == ord(','):                  # :3193
+            styles = _to_lower_us(self.get_last_string())         # :3194
+            if "bold" in styles:                                  # :3195
+                style += 1                                        # Font.BOLD
+            if "italic" in styles:                                # :3196
+                style += 2                                        # Font.ITALIC
+            if "nonscal" in styles:                               # :3197
+                self.nonScalableText = True
+            if "anti" in styles:                                  # :3198
+                self.antialiasedText = True
+            if "non-" in styles or "no-" in styles:               # :3199
+                self.antialiasedText = False
+        else:
+            self.interp.get_right_paren()                         # :3201
+        self.font = (name, style, size)                           # :3203
+        self.fontSet = False                                      # :3204
+
+    def _apply_font(self):
+        """`setFont(ImageProcessor ip)`, `:1119-1123` — the **other** `setFont`.
+
+            if (font!=null && !fontSet) ip.setFont(font);
+            fontSet = true;
+
+        Two methods of one name in one class, and only this one takes an argument. It is
+        called by `drawString` and by nothing else in the slice; the flag is what stops
+        it re-setting the font on every character of a loop, and `resetImage` clearing
+        the flag is what makes it happen again after an image switch.
+
+        Returns the `(family, style, size)` the processor would now be carrying, because
+        ADR 0007 has no processor to leave it on. **`None` is ij1's default font and not
+        an absence**: `ImageProcessor.setupFontMetrics:1409-1410` installs
+        `new Font("SansSerif", Font.PLAIN, 12)` when none has been set, which is why the
+        fall-through below spells those three values rather than raising.
+        """
+        if self.font is not None and not self.fontSet:            # :1120
+            self.fontSet = True                                   # :1122
+            return self.font                                      # :1121
+        self.fontSet = True                                       # :1122
+        return self.font if self.font is not None else ("SansSerif", 0, 12)
+
+    def draw_string(self) -> None:
+        """`drawString()`, `:1095-1117`.
+
+            interp.getLeftParen();
+            String str = getString();
+            interp.getComma();
+            int x = (int)(interp.getExpression()+0.5);
+            interp.getComma();
+            int y = (int)(interp.getExpression()+0.5);
+            Color background = null;
+            if (interp.nextToken()==',') { interp.getComma(); background = getColor(); }
+            interp.getRightParen();
+            ImageProcessor ip = getProcessor();
+            setFont(ip);
+            ip.setJustification(justification);
+            ip.setAntialiasedText(antialiasedText);
+            if (background!=null) ip.drawString(str, x, y, background);
+            else ip.drawString(str, x, y);
+            updateAndDraw();
+
+        **`(int)(expr+0.5)` is a floor-after-add and not a round** (`:1099`, `:1101`), so
+        a negative coordinate goes the wrong way: -1.5 becomes `(int)(-1.0)` = -1 where
+        `Math.round` gives -1 as well but -1.6 becomes `(int)(-1.1)` = **-1** against
+        `Math.round`'s -2. Spelled as ij1 has it.
+
+        **The four statements after `getProcessor()` are the whole reason this port
+        needed a drawing-state block.** ij1 pushes font, justification and antialiasing
+        onto the processor and then calls a no-argument `drawString`; ADR 0007's
+        `image_processor.draw_string` takes all three as arguments, so the same three
+        fields are read here and passed. The colour is `_drawing_color`'s chain, which is
+        what `getProcessor()` would have latched.
+
+        **The plane is written back** because `ImagePlus.processor()` is frozen: ij1
+        draws in place and this returns a new plane, so the pixels are copied into the
+        image the way `ImagePlus.copy` does (`image_plus.py:4310`).
+
+        NOT TRANSCRIBED: `:1113`'s four-argument `ip.drawString(str,x,y,background)`
+        (`ImageProcessor.java:1500-1514`), which fills the string's box with a background
+        colour before drawing — `image_processor.draw_string` has no background argument
+        and the box it would fill is `getStringBounds`, whose own refusal names
+        `glyph_ink.txt`. A macro that passes a fourth argument reaches it by name.
+        """
+        from pyfiji.ij1 import image_processor
+
+        self.interp.get_left_paren()                              # :1096
+        text = self.get_string()                                  # :1097
+        self.interp.get_comma()                                   # :1098
+        x = _jint(self.interp.get_expression() + 0.5)             # :1099
+        self.interp.get_comma()                                   # :1100
+        y = _jint(self.interp.get_expression() + 0.5)             # :1101
+        background = None                                         # :1102
+        if self.interp.next_token() == ord(','):                  # :1103
+            self.interp.get_comma()                               # :1104
+            background = self.get_color()                         # :1105
+        self.interp.get_right_paren()                             # :1107
+        imp = self.get_image()                                    # :1108, getProcessor
+        plane = imp.processor()
+        family, style, size = self._apply_font()                  # :1109
+        if background is not None:                                # :1112
+            raise NotTranscribed(
+                "ImageProcessor.drawString(String,int,int,Color) "
+                "(ImageProcessor.java:1500-1514), drawString's four-argument arm "
+                "(Functions.java:1113) — it fills getStringBounds' box with the "
+                "background colour before drawing, and image_processor.draw_string "
+                "takes no background")
+        out, _ = image_processor.draw_string(                     # :1115
+            plane, text, x, y, size,
+            style=_FONT_STYLES[style],
+            antialiased=self.antialiasedText,                     # :1111
+            color=self._drawing_color(),
+            justification=self.justification,                     # :1110
+            family=family)
+        imp.plane()[...] = out.pixels
+        self.update_and_draw()                                    # :1116
+
+    def set_batch_mode(self) -> None:
+        """`setBatchMode()`, `:3444-3504` — **four arms and a boolean.**
+
+            boolean enterBatchMode = false; String sarg = null;
+            interp.getLeftParen();
+            if (isStringArg()) sarg = getString();
+            else { double arg = interp.getBooleanExpression();
+                   interp.checkBoolean(arg); enterBatchMode = arg==1.0; }
+            interp.getRightParen();
+            if (!interp.isBatchMode()) interp.calledMacro = false;
+            resetImage();
+            if (enterBatchMode) {
+                if (interp.isBatchMode()) return;
+                interp.setBatchMode(true);
+                ImagePlus tmp = WindowManager.getTempCurrentImage();
+                if (tmp!=null) Interpreter.addBatchModeImage(tmp);
+                return; }
+            IJ.showProgress(0, 0);
+            ImagePlus imp2 = WindowManager.getCurrentImage();
+            WindowManager.setTempCurrentImage(null);
+            if (sarg==null) { interp.setBatchMode(false); roiManager = null;
+                              displayBatchModeImage(imp2); }
+            else if (sarg.equalsIgnoreCase("show")) { ... }
+            else if (sarg.equalsIgnoreCase("hide")) { ... }
+            else { ...walk imageTable, display all... }
+
+        **`:3456-3457` runs before any of the four arms and is the strangest statement in
+        the method**: *leaving* batch mode off clears `calledMacro`, which is the flag
+        `Interpreter.finishUp:2069` reads to decide whether to tear batch mode down. So
+        a `setBatchMode(false)` in a macro that was *not* in batch mode promotes that
+        macro to a top-level one for teardown purposes. Transcribed because it is
+        reachable from `macros/ShowAllLuts.txt:36`'s own `setBatchMode(false)`.
+
+        **The order on the way out is display-then-clear** (`:3473` before... no: `:3471`
+        clears and `:3473` displays) — and that is the one order that *works*, because
+        `Interpreter.setBatchMode(false)` throws the image table away (`:2185`) and
+        `displayBatchModeImage` takes the image it was handed at `:3468`, before the
+        clear. The multi-image arm at `:3495-3502` has to call `setBatchMode(false)`
+        first for the same reason and then walks a `Vector v` it captured at `:3492`.
+
+        `displayBatchModeImage` (`:3506-3518`) is `imp2.show()` for an image with no
+        window and `win.show()` plus `updateAndDraw()` for one that has a hidden one;
+        the ROI round trip at `:3515-3516` re-runs `setRoi`'s processor hand-off.
+
+        NOT TRANSCRIBED: `roiManager = null` (`:3472`, `:3496`), the batch-mode
+        `RoiManager` — `ij.plugin.frame.RoiManager` is its own `command_survey` mechanism
+        name; and the `"hide"` arm's `imp2.hide()`, which needs a window to hide.
+        """
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter
+        from pyfiji.ij1.window_manager import WindowManager
+
+        enter_batch_mode = False                                  # :3445
+        sarg = None                                               # :3446
+        self.interp.get_left_paren()                              # :3447
+        if self.is_string_arg():                                  # :3448
+            sarg = self.get_string()                              # :3449
+        else:
+            arg = self.interp.get_boolean_expression()            # :3451
+            self.interp.check_boolean(arg)                        # :3452
+            enter_batch_mode = arg == 1.0                         # :3453
+        self.interp.get_right_paren()                             # :3455
+        if not Interpreter.is_batch_mode():                       # :3456
+            self.interp.calledMacro = False                       # :3457
+        self.reset_image()                                        # :3458
+        if enter_batch_mode:                                      # :3459
+            if Interpreter.is_batch_mode():                       # :3460
+                return
+            Interpreter.set_batch_mode(True)                      # :3461
+            tmp = WindowManager.temp_current_image                # :3462
+            if tmp is not None:                                   # :3463
+                Interpreter.add_batch_mode_image(tmp)             # :3464
+            return                                                # :3465
+        IJ.show_progress_index(0, 0)                              # :3467
+        imp2 = WindowManager.current_image                        # :3468
+        WindowManager.set_temp_current_image(None)                # :3469
+        if sarg is None:                                          # :3470
+            Interpreter.set_batch_mode(False)                     # :3471
+            # `:3472`'s `roiManager = null` — see the docstring.
+            self._display_batch_mode_image(imp2)                  # :3473
+        elif sarg.lower() == "show":                              # :3474
+            if imp2 is not None:                                  # :3475
+                Interpreter.remove_batch_mode_image(imp2)         # :3476
+                Interpreter.set_temp_show_mode(True)              # :3477
+                self._display_batch_mode_image(imp2)              # :3478
+                Interpreter.set_temp_show_mode(False)             # :3479
+        elif sarg.lower() == "hide":                              # :3481
+            raise NotTranscribed(
+                "ImagePlus.hide (ImagePlus.java:456-469), setBatchMode(\"hide\")'s one "
+                "statement (Functions.java:3486) — it takes a shown image off the "
+                "screen and leaves the ImagePlus, which needs the window half "
+                "ij1/image_window.py reaches through #295's protocol and a hidden "
+                "window this port's WindowManager does not model")
+        else:
+            v = Interpreter.imageTable                            # :3492
+            if v is None:                                         # :3493
+                return
+            c_imp = imp2                                          # :3494
+            Interpreter.set_batch_mode(False)                     # :3495
+            # `:3496`'s `roiManager = null` — see the docstring.
+            for imp2 in list(v):                                  # :3497-3501
+                if imp2 is not None and imp2 is not c_imp:        # :3499
+                    self._display_batch_mode_image(imp2)          # :3500
+            self._display_batch_mode_image(c_imp)                 # :3502
+
+    def _display_batch_mode_image(self, imp2) -> None:
+        """`displayBatchModeImage(ImagePlus)`, `:3506-3518`.
+
+            if (imp2!=null) {
+                ImageWindow win = imp2.getWindow();
+                if (win==null) imp2.show();
+                else { if (!win.isVisible()) win.show(); imp2.updateAndDraw(); }
+                Roi roi = imp2.getRoi();
+                if (roi!=null) imp2.setRoi(roi);
+            }
+
+        **The ROI round trip at `:3515-3516` is not a no-op**: `setRoi` hands the
+        selection's bounds to the processor and fires `RoiListener.CREATED`, neither of
+        which happened while the image was hidden. It is `ImagePlus.setRoi`'s only caller
+        in this class.
+
+        NOT TRANSCRIBED: `:3512`'s `win.show()` for an image whose window exists and is
+        hidden, which is the `"hide"` arm's counterpart and wants the same absent half.
+        """
+        if imp2 is None:                                          # :3507
+            return
+        win = imp2.get_window()                                   # :3508
+        if win is None:                                           # :3509
+            imp2.show()                                           # :3510
+        else:
+            # `:3512`'s `if (!win.isVisible()) win.show()` — see the docstring.
+            imp2.update_and_draw()                                # :3513
+        roi = imp2.roi                                            # :3515
+        if roi is not None:                                       # :3516
+            imp2.set_roi(roi)
+
+    def new_image(self) -> None:
+        """`newImage()`, `:3558-3581`.
+
+            String title = getFirstString();
+            String type = getNextString();
+            int width = (int)getNextArg();
+            int height = (int)getNextArg();
+            int depth = (int)getNextArg();
+            int c=-1, z=-1, t=-1;
+            if (interp.nextToken()==')') interp.getRightParen();
+            else { c = depth; z = (int)getNextArg(); t = (int)getLastArg(); }
+            if (width<1 || height<1) interp.error("Width or height < 1");
+            if (c<0) IJ.newImage(title, type, width, height, depth);
+            else { ImagePlus imp = IJ.createImage(title,type,width,height,c,z,t); imp.show(); }
+            resetImage();
+
+        **The fifth argument changes meaning when there is a seventh** (`:3568`): `depth`
+        is the stack size in the five-argument form and the *channel count* in the
+        seven-argument one, and the method reassigns it rather than re-reading. So
+        `newImage(t, ty, w, h, 3)` is a three-slice stack and `newImage(t, ty, w, h, 3,
+        4, 5)` is a 3x4x5 hyperstack.
+
+        **The size check is after all seven arguments are parsed** (`:3572`), so a macro
+        with a bad width still consumes its whole argument list before erroring.
+
+        `macros/ShowAllLuts.txt:7-8` takes the five-argument arm twice, for
+        `"8-bit Ramp"` and `"RGB White"` — the two type strings `IJ.create_image`'s
+        else-if chain at `ij.py:2198-2206` reads.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        title = self.get_first_string()                           # :3559
+        type_string = self.get_next_string()                      # :3560
+        width = _jint(self.get_next_arg())                        # :3561
+        height = _jint(self.get_next_arg())                       # :3562
+        depth = _jint(self.get_next_arg())                        # :3563
+        c = -1                                                    # :3564
+        if self.interp.next_token() == ord(')'):                  # :3565
+            self.interp.get_right_paren()                         # :3566
+        else:
+            c = depth                                             # :3568
+            z = _jint(self.get_next_arg())                        # :3569
+            t = _jint(self.get_last_arg())                        # :3570
+        if width < 1 or height < 1:                               # :3572
+            self.interp.error("Width or height < 1")              # :3573
+        if c < 0:                                                 # :3574
+            IJ.new_image(title, type_string, width, height, depth)   # :3575
+        else:
+            imp = IJ.create_image_hyperstack(                     # :3577
+                title, type_string, width, height, c, z, t)
+            imp.show()                                            # :3578
+        self.reset_image()                                        # :3580
 
     # -- the five `macros/InvertAllLuts.txt` statements, #586 -----------------------------
 
@@ -557,7 +1489,11 @@ class Functions:
         """
         from pyfiji.ij1.window_manager import WindowManager
 
-        if self.updateNeeded and len(WindowManager.images) > 0:
+        # `getImageCount()` and not `len(images)`: it counts the batch table and the temp
+        # current image as well, which is the difference between a `setBatchMode(true)`
+        # macro's `updateDisplay()` redrawing and silently returning
+        # ([#612](https://github.com/aseeber/PyFiji/issues/612)).
+        if self.updateNeeded and WindowManager.get_image_count() > 0:
             self.get_image().update_and_draw()
             self.updateNeeded = False
 
@@ -2456,6 +3392,21 @@ class Functions:
         if index < lower or index > upper:
             self.interp.error(
                 f"Index ({index}) is outside of the {lower}-{upper} range")
+
+
+def _jint(v: float) -> int:
+    """`(int)aDouble` — the narrowing cast every argument in this file takes on its way
+    from the macro language's one numeric type to an ij1 `int`.
+
+    `java_math.cast_int` is the whole of it: round toward zero, saturate at
+    `Integer.MIN_VALUE`/`MAX_VALUE`, and NaN is 0. Python's `int()` agrees on the first
+    and raises on the other two, which is why this is a named function and not a builtin
+    at eighteen call sites.
+
+    Spelled apart from `_jbyte` below, which is this followed by a mask.
+    [#612](https://github.com/aseeber/PyFiji/issues/612).
+    """
+    return java_math.cast_int(v)
 
 
 def _jbyte(v: float) -> int:

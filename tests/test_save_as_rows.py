@@ -659,8 +659,16 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
                        "ui/recorder.py", "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                 if "set_window(None)" in io.open(p, encoding="utf-8").read()]
-    assert clearing == ["ij1/image_window.py", "ij1/window_manager.py",
-                        "ui/image_window.py"]
+    # **`ij1/ij.py` JOINS THE CLEARING LIST WITH
+    # [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is the first entry
+    # here that clears the slot without a window closing. `IJ.selectWindow(int)`'s batch
+    # arm is `:1588`'s `WindowManager.setWindow(null)` — ij1 clears the front *window*
+    # when it selects an image that has none, because under `setBatchMode(true)` the thing
+    # being selected is a row of `Interpreter.imageTable`. Every other member of this list
+    # clears the slot on a `dispose`; this one clears it on a **selection**, which is the
+    # distinction the list was added to be able to show.
+    assert clearing == ["ij1/ij.py", "ij1/image_window.py",
+                        "ij1/window_manager.py", "ui/image_window.py"]
 
 
 # ---------------------------------------------------------------- 8. the two committed cells

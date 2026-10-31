@@ -299,7 +299,14 @@ def test_the_two_batch_rows_refile_onto_add_panel_and_the_vocabulary_is_one_shor
     # and it moved by two at once off a name neither of them was going to leave by it
     # being paid. What is left is `Display LUTs`, one macro file, which the three
     # landings before this one could not reach either.
-    assert counts["ij.macro.Interpreter"] == 1
+    # **1 -> 0 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, and the name
+    # is gone from the vocabulary with it. `Display LUTs` was the last label and it left by
+    # a cause none of the five landings above has: its derived bill of built-ins went to
+    # **zero** and the row still did not run, because `macros/ShowAllLuts.txt:16` runs a
+    # menu command. So the entry these two rows watched shrink for five landings, never
+    # once because of them, ends on a sixth that is also not about them -- and the
+    # paragraph above is now complete rather than open.
+    assert "ij.macro.Interpreter" not in counts
     assert "GenericDialog.addTextAreas" not in counts, "retired by being built at #562"
     assert "ij.io.DirectoryChooser" not in counts, "retired by being built at #561"
     assert "GenericDialog.addPanel" not in counts, "retired by being built at #553"
@@ -350,7 +357,18 @@ def test_the_batch_refusals_stopped_telling_their_two_rows_apart():
     assert "addPanel(" not in sentence
     assert "NonBlocking" + "GenericDialog" not in sentence
     assert "DirectoryChooser" not in sentence
-    assert cs.mechanism_named(sentence) == "ij.macro.Interpreter"
+    # **And `mechanism_named` answers `None` as of
+    # [#612](https://github.com/aseeber/PyFiji/issues/612)**, which is not a defect in the
+    # sentence: `MECHANISM_NAMES` is a vocabulary of what **live refusals** lead with, that
+    # ticket retired `ij.macro.Interpreter` by building the last row under it, and
+    # `batch_processor.MENU_GAPS` is `{}` — these two rows stopped being live refusals at
+    # #605. So the sentence is still true, still names `runBatchMacro`, and is outside the
+    # vocabulary, which is exactly the state ADR 0018 describes for an absence a row no
+    # longer waits on. Asserted in both directions so that a ticket which re-queues these
+    # rows has to put the name back.
+    assert "ij.macro.Interpreter" in sentence
+    assert cs.mechanism_named(sentence) is None
+    assert "ij.macro.Interpreter" not in {name for name, _p in cs.MECHANISM_NAMES}
 
 
 # ------------------------------------------------------------------ 3. the monitor

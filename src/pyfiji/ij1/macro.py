@@ -57,21 +57,39 @@ MACRO_CANCELED = "Macro canceled"
 #: on every thread but the interpreter's — see `abort()`.
 _abort = False
 
-#: `Interpreter.batchMode` (`Interpreter.java:53`), a `public static boolean` — and the only
-#: piece of `ij.macro.Interpreter` PyFiji has. It lives here because `macro.py` is the
-#: `ij.macro` package's only module and because the one line that reads it is the same shape as
-#: everything else here: a command asking *"am I being scripted?"* and taking a different arm.
+#: `Interpreter.batchMode` (`Interpreter.java:53`), a `public static boolean`. It lives here
+#: rather than on `interpreter.Interpreter` because fifteen modules read it and **one** of
+#: them is the reason: `ImagePlus.show()` (`:496-503`) registers the image as the temp
+#: current one and **returns without a window**, and `ij1/image_plus.py` cannot import the
+#: interpreter. That is how every headless reference in this repo reads a command's output —
+#: `tools/duplicator_reference.js`' `cmd` group sets it and takes the answer off
+#: `WindowManager` — and it is why `Prefs.useInvertingLut` at `:504` is out of reach on that
+#: path.
 #:
-#: `ImagePlus.show()` is that line (`:496-503`): in batch mode it registers the image as the
-#: temp current one and **returns without a window**. That is how every headless reference in
-#: this repo reads a command's output — `tools/duplicator_reference.js`' `cmd` group sets it
-#: and takes the answer off `WindowManager` — and it is why `Prefs.useInvertingLut` at `:504`
-#: is out of reach on that path.
+#: ~~*"the only piece of `ij.macro.Interpreter` PyFiji has … It lives here because `macro.py`
+#: is the `ij.macro` package's only module"*~~ — **false since
+#: [#578](https://github.com/aseeber/PyFiji/issues/578)**, which added `ij1/interpreter.py`
+#: and, with it, a *second* `batchMode` class attribute for one ij1 static. The two were
+#: never reconciled: `Interpreter.run_with_argument:289-290` wrote one and
+#: `ImagePlus.show` read the other, so **a headless macro could set batch mode and still
+#: open a window** — unreachable only because nothing had yet called a built-in that shows
+#: an image. [#612](https://github.com/aseeber/PyFiji/issues/612) deleted the duplicate and
+#: left this as ij1's one static; the finding is a duplication that two correct modules
+#: produced independently, which no instrument in this tree looks for.
 #:
-#: NOT transcribed: `addBatchModeImage`/`getBatchModeImage` (`:2192-2230`), the image table an
-#: interpreter would drain at the end of a macro. There is no interpreter to drain it, and a
-#: table nothing reads would be a store pretending to be a mechanism.
+#: NOT transcribed: nothing of the batch block any more. `imageTable`, `imageActivations`,
+#: `addBatchModeImage` and the five statics around them (`:2192-2264`) are
+#: `interpreter.Interpreter`'s, where ij1 declares them, and `setBatchMode` is the built-in
+#: that drives them.
 batch_mode = False
+
+#: `Interpreter.tempShowMode` (`Interpreter.java:54`), the flag that lets **one** `show()`
+#: escape batch mode. `Functions.setBatchMode("show")` is the only writer in ij1
+#: (`Functions.java:3477`/`:3479`, set and cleared around a single
+#: `displayBatchModeImage`) and `is_batch_mode` below is the only reader. Beside
+#: `batch_mode` because `isBatchMode` is the conjunction of the two and a reader of that
+#: method should find both fields together.
+temp_show_mode = False
 
 
 def abort() -> None:
@@ -193,19 +211,37 @@ def is_batch_mode() -> bool:
 
         return batchMode && !tempShowMode;
 
-    `tempShowMode` is the flag `Image ▸ Show` sets around one `show()` so that a single image
-    escapes batch mode; nothing in PyFiji sets it, so the conjunct is named here rather than
-    stored — the same treatment `_is_virtual` gets in `duplicator.py`.
+    ~~*"`tempShowMode` is the flag `Image ▸ Show` sets around one `show()` so that a single
+    image escapes batch mode; nothing in PyFiji sets it, so the conjunct is named here
+    rather than stored."*~~ — **stored as of
+    [#612](https://github.com/aseeber/PyFiji/issues/612)**, because
+    `Functions.setBatchMode("show")` (`Functions.java:3474-3480`) is the thing that sets
+    it and that built-in now exists. It is still false on every path a *click* takes; the
+    conjunct is live only inside the three statements of that one macro arm.
     """
-    return batch_mode
+    return batch_mode and not temp_show_mode
 
 
 def reset():
-    """Not ij1's. Empties the table, for a test that must not leak into the next."""
-    global batch_mode
+    """Not ij1's. Empties the table, for a test that must not leak into the next.
+
+    **It clears `Interpreter`'s two batch lists as well**, which `setBatchMode(false)`
+    does in ij1 (`Interpreter.java:2184-2185`) — so this is not a liberty, it is the
+    statement that has to accompany clearing the flag. Without it a test that left batch
+    mode on leaves images in `imageTable`, `WindowManager.getImageCount` counts them, and
+    the *next* test's `getImage` resolves an id to an image from the one before: found by
+    [#612](https://github.com/aseeber/PyFiji/issues/612) as a `test_macro_language`
+    failure that only appeared when the file was run whole.
+    """
+    global batch_mode, temp_show_mode
+
+    from pyfiji.ij1.interpreter import Interpreter
 
     _table.clear()
     batch_mode = False
+    temp_show_mode = False
+    Interpreter.imageTable = None
+    Interpreter.imageActivations = None
 
 
 def trim_key(key):

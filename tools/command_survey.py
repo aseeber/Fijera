@@ -888,7 +888,33 @@ MECHANISM_NAMES = (
     # inflate one, and this is the fourth and the only one where the wrong site was already
     # contradicted in writing elsewhere in the tree.
     ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
-    ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
+    # ~~`("ij.macro.Interpreter", r"ij\.macro\.Interpreter")`~~ — **retired by
+    # [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is the entry this
+    # table watched shrink from the inside: four labels at #586, three at #596, two at
+    # #604, one at #607, none now. **Not one of the four left because this name was
+    # built** — `Measure Stack...` and `Search...` left because their *bills of built-ins*
+    # were paid, `Interactive Interpreter...` because the method the refusal named was the
+    # wrong one, and `Display LUTs` because its bill emptied and the thing actually in the
+    # way turned out to be one arm of a class in another submenu, which the same ticket
+    # built.
+    # `ij1/functions.py` answers 67 of the language's ~380 built-ins today; what retired
+    # the name is that no row's refusal stops on a built-in any more.
+    #
+    # Worth the lines because of what it says about a mechanism's *size*. This one was a
+    # subsystem by any reading — `ij/macro/` is 15,000 lines — and it never once came off
+    # the queue as a subsystem: every retirement was a slice sized by one macro file, and
+    # the entry dies with the interpreter four-fifths unbuilt. **A name can be retired
+    # without being paid, when what the rows under it were waiting on was smaller than the
+    # name** — and the last of the four is the sharpest statement of that, because its
+    # bill went to zero and the row still did not run.
+    #
+    # `ij.plugin.Selection` does **not** take its place, which was the other candidate and
+    # is worth recording as rejected. The class is `NotBuilt` for nineteen of its twenty
+    # rows and `ij1/selection.py` registers one, so no row of it is in `MECHANISM_GAPS` at
+    # all — and `mechanism_reach`'s `second-reading` clause would have ruled the filing
+    # out in one line even if it were, for #555's reason beside `IJ.setAutoThreshold`:
+    # `macros/ShowAllLuts.txt:16` reaches that class through a **command string**, which
+    # is not an edge in ij1's call graph.
     # **The pattern was the bare class name until
     # [#327](https://github.com/aseeber/PyFiji/issues/327), and a bare class name cannot
     # survive a second mechanism in the same file.** That ticket's second mechanism was a

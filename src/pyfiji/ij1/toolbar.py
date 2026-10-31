@@ -327,30 +327,32 @@ FOREGROUND_COLOR = prefs.get(prefs.FCOLOR)
 BACKGROUND_COLOR = prefs.get(prefs.BCOLOR)
 
 # `Toolbar.backgroundValue` (Toolbar.java:105), `private static double backgroundValue =
-# Double.NaN` — **a third colour that is not a colour**, and it is NaN on every session
-# PyFiji can start. Its only writer is `setBackgroundValue` (`:997-999`), reached from the
-# macro function `setBackgroundColor(r,g,b)`; `Toolbar.setBackgroundColor` puts it back to
-# NaN (`:964`). Neither door exists here, so this is a constant where the two above are
-# preference reads. `ImageProcessor.setGlobalBackgroundColor` (`:473-479`) is the one
-# reader in the tree and `image_processor.global_background_value` is it — declared here
-# rather than inlined there because a reader finding the NaN test with no field behind it
-# would have to guess whether the field was missing or absent on purpose.
+# Double.NaN` — **a third colour that is not a colour**, and it was NaN on every session
+# PyFiji could start until [#612](https://github.com/aseeber/PyFiji/issues/612). Its only
+# writer is `set_background_value` (`:992-999`), reached from the macro function
+# `setBackgroundColor(r,g,b)`; `set_background_color` puts it back to NaN (`:964`).
+# **Both doors exist now** — the macro built-in is `functions.set_background_color` — so
+# this is an initialiser where the two above are preference reads.
+# `ImageProcessor.setGlobalBackgroundColor` (`:473-479`) is the one reader in the tree and
+# `image_processor.global_background_value` is it — declared here rather than inlined
+# there because a reader finding the NaN test with no field behind it would have to guess
+# whether the field was missing or absent on purpose.
 BACKGROUND_VALUE = float("nan")
 
 # `Toolbar.foregroundValue` (Toolbar.java:104), `private static double foregroundValue =
 # Double.NaN` — the twin of the field above, declared beside it in ij1 and arriving here
 # five tickets later because it had no reader until
 # [#426](https://github.com/aseeber/PyFiji/issues/426) built
-# `ImageProcessor.setGlobalForegroundColor`. The same three facts hold of it: the only
-# writer is `setForegroundValue` (`:982-984`), reached from the macro function
-# `setForegroundColor(r,g,b)`; `Toolbar.setForegroundColor` puts it back to NaN (`:941`);
-# and PyFiji has neither door, so it is a constant here.
+# `ImageProcessor.setGlobalForegroundColor`. The same two facts hold of it: the only
+# writer is `set_foreground_value` (`:977-984`), reached from the macro function
+# `setForegroundColor(r,g,b)`; and `set_foreground_color` puts it back to NaN (`:941`).
 #
 # **The asymmetry with `FOREGROUND_COLOR` above is ij1's and is worth the line.** The two
 # *colours* default to white and black through `Prefs.getColor` and are therefore a
 # preference read; the two *values* are `Double.NaN` literals and are not. So a machine
 # whose `IJ_Prefs.txt` names a foreground colour changes what `Edit ▸ Fill` writes, and
-# nothing anyone can save changes which of `setGlobalForegroundColor`'s two arms runs.
+# nothing anyone can save changes which of `setGlobalForegroundColor`'s two arms runs on
+# the session's first statement.
 FOREGROUND_VALUE = float("nan")
 
 
@@ -1068,6 +1070,197 @@ def repaint_tool(tool):
     # `:337-339`'s x, and `fill3DRect(g, x, 1, buttonWidth, buttonHeight-1, ...)` at `:340`
     # is where the other three come from. `button_x` is already that arithmetic.
     tb(button_x(index), 1, BUTTON_WIDTH, BUTTON_HEIGHT - 1)
+
+
+# --------------------------------------------------------------------------
+# The two colours a macro can write — Toolbar.java:933-999
+# --------------------------------------------------------------------------
+def get_foreground_color():
+    """`Toolbar.getForegroundColor()`, `Toolbar.java:933-935` — `return foregroundColor`.
+
+    A function over the module constant rather than the constant itself, because
+    `set_foreground_color` below rebinds it and a caller holding the old binding would
+    read a stale colour. Every reader in `ij1/` that was written before
+    [#612](https://github.com/aseeber/PyFiji/issues/612) reads `FOREGROUND_COLOR`
+    directly and is correct *only* while nothing writes it, which is the shape #612 broke.
+    """
+    return FOREGROUND_COLOR                                     # :934
+
+
+def set_foreground_color(c):
+    """`Toolbar.setForegroundColor(Color)`, `Toolbar.java:937-955`.
+
+        if (c==null) return;
+        foregroundColor = c;
+        foregroundValue = Double.NaN;
+        IJ.notifyEventListeners(IJEventListener.FOREGROUND_COLOR_CHANGED);
+        if (instance==null) return;
+        repaintTool(DROPPER);
+        for (int i=CUSTOM1; i<=instance.getNumTools()-2; i++) {
+            if (instance.icons[i]!=null && instance.icons[i].contains("C123"))
+                repaintTool(i);
+        }
+        ColorPicker.update();
+        if (!IJ.isMacro()) setRoiColor(c);
+        ImagePlus imp = WindowManager.getCurrentImage();
+        if (imp!=null) imp.getProcessor().fillColorSet(false);
+
+    **FOUR OF THE FIVE THINGS `ij1/color_picker.py` PRICED ON THIS METHOD SIT BELOW AN
+    EARLY RETURN.** That module's `NOT_TRANSCRIBED` sentence (`color_picker.py:49-57`)
+    named *"a toolbar repaint over every icon whose string contains `C123`, a
+    `ColorPicker.update()` call back into this window, `setRoiColor` and two
+    `IJEventListener` notifications"* as the reason the setter could not be half-built —
+    and `:943-944`'s `if (instance==null) return` is **above all of them except the
+    notify**. So a port with no toolbar widget runs exactly three statements of this
+    method, and the sentence was pricing an arm its own caller cannot enter. The
+    `C123` loop, `ColorPicker.update`, `setRoiColor` and `fillColorSet` are transcribed
+    here anyway, because `ui/toolbar.Toolbar.__init__` installs `repaint_listener` and a
+    PyFiji with a window *does* have an instance.
+
+    **`setRoiColor` is `!IJ.isMacro()`-guarded (`:951`)**, so the one door this port
+    opened to the method — the macro built-in `setForegroundColor(r,g,b)` — can never
+    reach it. It is the second statement in this file whose guard makes it unreachable
+    from the caller that pays for it, and it is written out rather than skipped so that a
+    future non-macro caller finds it.
+
+    NOT TRANSCRIBED: `:954`'s `ImageProcessor.fillColorSet(false)`. ADR 0007 has no
+    processor object to carry the flag, and `image_processor` is module functions over a
+    frozen `Plane`; `fillColorSet` exists in ij1 to tell `ImageProcessor.fill` whether the
+    drawing colour was set explicitly or inherited, which is a *latch*, and
+    `functions.Functions` holds this port's only latch of that kind.
+    """
+    global FOREGROUND_COLOR, FOREGROUND_VALUE
+
+    from pyfiji.ij1 import color_picker
+    from pyfiji.ij1.event_listener import FOREGROUND_COLOR_CHANGED
+    from pyfiji.ij1.ij import IJ
+
+    if c is None:                                               # :938-939
+        return
+    FOREGROUND_COLOR = c                                        # :940
+    FOREGROUND_VALUE = float("nan")                             # :941
+    IJ.notify_event_listeners(FOREGROUND_COLOR_CHANGED)         # :942
+    if get_instance() is None:                                  # :943-944
+        return
+    repaint_tool(DROPPER)                                       # :945
+    # `:946`'s bound is `getNumTools()-2` **inclusive**, which is `get_num_tools()-1`
+    # exclusive — one slot short of `reset_tools`' own `get_num_tools()-1`, because that
+    # one is already exclusive. Two loops over the custom range with bounds that look
+    # alike and are not; the More-Tools slot is outside both.
+    for i in range(CUSTOM1, get_num_tools() - 1):               # :946
+        if icons[i] is not None and "C123" in icons[i]:          # :947
+            repaint_tool(i)                                     # :948
+    color_picker.update()                                       # :950
+    if not IJ.is_macro():                                       # :951
+        set_roi_color(c)
+    # `:952-954` — see the docstring; `fillColorSet` has no field to write here.
+
+
+def get_background_color():
+    """`Toolbar.getBackgroundColor()`, `Toolbar.java:957-959`."""
+    return BACKGROUND_COLOR                                     # :958
+
+
+def set_background_color(c):
+    """`Toolbar.setBackgroundColor(Color)`, `Toolbar.java:961-969`.
+
+        if (c!=null) {
+            backgroundColor = c;
+            backgroundValue = Double.NaN;
+            repaintTool(DROPPER);
+            ColorPicker.update();
+            IJ.notifyEventListeners(IJEventListener.BACKGROUND_COLOR_CHANGED);
+        }
+
+    **The twin is not symmetric and three of the differences matter.** This one has no
+    `instance==null` guard at all, so `repaintTool` and `ColorPicker.update` run on every
+    call and each carries its own null test; it notifies *after* painting where the
+    foreground setter notifies *before*; and it has no `C123` loop, no `setRoiColor` and
+    no `fillColorSet`. A reader who assumed the pair were one method written twice would
+    get the event order wrong, which is the one of the three an `IJEventListener` can see.
+    """
+    global BACKGROUND_COLOR, BACKGROUND_VALUE
+
+    from pyfiji.ij1 import color_picker
+    from pyfiji.ij1.event_listener import BACKGROUND_COLOR_CHANGED
+    from pyfiji.ij1.ij import IJ
+
+    if c is not None:                                           # :962
+        BACKGROUND_COLOR = c                                    # :963
+        BACKGROUND_VALUE = float("nan")                         # :964
+        repaint_tool(DROPPER)                                   # :965
+        color_picker.update()                                   # :966
+        IJ.notify_event_listeners(BACKGROUND_COLOR_CHANGED)     # :967
+
+
+def set_foreground_value(value):
+    """`Toolbar.setForegroundValue(double)`, `Toolbar.java:977-984`.
+
+        if (value>=0) {
+            int v = (int)value;
+            if (v>255) v=255;
+            setForegroundColor(new Color(v,v,v));
+        }
+        foregroundValue = value;
+
+    **The last line is outside the `if`**, so `setForegroundValue(-1)` sets the *value* to
+    -1 without touching the colour, and the colour setter it would have called is the one
+    statement that puts the value back to NaN. That is how ij1 spells *"grayscale fill is
+    off"*: a negative value is a sentinel `ImageProcessor.setGlobalForegroundColor:466`
+    reads, not an error.
+
+    **`(int)value` truncates toward zero and the clamp is only at the top** (`:979-980`),
+    so 255.9 is 255 twice over and 1e10 is 255, while a value between 0 and 1 is 0.
+    """
+    global FOREGROUND_VALUE
+
+    if value >= 0:                                              # :978
+        v = int(value)                                          # :979
+        if v > 255:                                             # :980
+            v = 255
+        set_foreground_color((v, v, v))                         # :981
+    FOREGROUND_VALUE = value                                    # :983
+
+
+def set_background_value(value):
+    """`Toolbar.setBackgroundValue(double)`, `Toolbar.java:992-999` — the twin, and this
+    pair *is* symmetric where the colour setters above are not."""
+    global BACKGROUND_VALUE
+
+    if value >= 0:                                              # :993
+        v = int(value)                                          # :994
+        if v > 255:                                             # :995
+            v = 255
+        set_background_color((v, v, v))                         # :996
+    BACKGROUND_VALUE = value                                    # :998
+
+
+def set_roi_color(c):
+    """`Toolbar.setRoiColor(Color)`, `Toolbar.java:1001-1009` — private, and its only
+    caller is `set_foreground_color`'s `!IJ.isMacro()` arm.
+
+        ImagePlus imp = WindowManager.getCurrentImage();
+        if (imp==null) return;
+        Roi roi = imp.getRoi();
+        if (roi!=null && (roi.isDrawingTool()))
+            { roi.setStrokeColor(c); imp.draw(); }
+
+    `Roi.isDrawingTool()` is `:2654-2657` — true for an arrow, a brush-made ROI or a text
+    ROI and false for every selection a drag makes, so changing the foreground colour
+    recolours a *drawing* and leaves a selection alone.
+
+    NOT TRANSCRIBED: `:1007`'s `imp.draw()`, which is `ImagePlus.draw` — the same name
+    `image_plus.set_roi`'s own sentence declares absent, and for the same reason.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    imp = WindowManager.current_image                           # :1002
+    if imp is None:                                             # :1003
+        return
+    roi = imp.roi                                               # :1004
+    if roi is not None and roi.is_drawing_tool():               # :1005
+        roi.stroke_color = c                                    # :1006
+        # `:1007`'s `imp.draw()` — see the docstring.
 
 
 def tool_at(x):

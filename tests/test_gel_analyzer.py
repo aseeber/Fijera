@@ -1242,7 +1242,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # answerable ones; this row's cell has **nothing else in it**, so a row can enter a
     # population named for keys nobody can check while being, key for key, completely
     # checked. The population is keyed on `PRODUCED` and `dlg` has never been in it.
-    assert len(unanswerable) == 119, "built rows with an unanswerable key in their cell"
+    # **119 -> 120 with [#612](https://github.com/aseeber/PyFiji/issues/612)**, the same
+    # rule a fourth consecutive time and on a cell that is **almost entirely answerable**:
+    # `Display LUTs` joins the built rows with twenty-four keys, nineteen of which that
+    # ticket asserts against `command-effects.tsv:174` character for character. The key
+    # that puts it here is `prefs`, which `PRODUCED` has never carried -- so a row this
+    # tree grades nineteen ways enters the population named for keys nobody can check, on
+    # the strength of one preference write by `Canvas Size...`. The three entries above
+    # walked this rule from *one unanswerable key beside answerable ones* to *nothing but
+    # an unanswerable key*; this one is the other end of that range, and the population is
+    # still keyed on `PRODUCED` and still cannot see any of it.
+    assert len(unanswerable) == 120, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
