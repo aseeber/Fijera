@@ -55,11 +55,14 @@ thing from the other side:
 2. `image_url` turns each into a URL from the `images.location` preference, all 36
    asserted, both branches covered.
 3. The bytes land, and `docs/wayfinder/open-samples-digests.tsv` is the committed
-   table of what they are — 63.0 MiB against a tracked tree an order of magnitude
-   smaller (`tools/samples_survey.py`'s `TRACKED_BYTES`), so the bytes
-   themselves stay in the git-ignored build tree. (Three tickets say *"24.1 MB"*; #45
-   and #48 each also say *"64 MB"* a few lines away, and the measured total is
-   66,067,704 bytes.)
+   table of what they are — 66,067,704 bytes against `tools/samples_survey.py`'s
+   `TRACKED_BYTES`, so the bytes themselves stay in the git-ignored build tree.
+   (Three tickets say *"24.1 MB"*; #45 and #48 each also say *"64 MB"* a few lines
+   away, and the measured total is the figure above. ~~*"a tracked tree an order of
+   magnitude smaller"*~~ — true at #48's 5.8 MiB and **false** by
+   [#630](https://github.com/aseeber/PyFiji/issues/630), where the tracked tree passed
+   56.6 MB and the ratio reached 1.17. #48 removed a stale *number* from this claim and
+   left a stale *magnitude*; both figures are now written down and no multiple is.)
 
 **And ij1 has no existence check** (`:166-181`): clicking the row twice downloads
 63.0 MiB twice. That is reproduced. ADR 0005 makes the running Fiji the target, so a

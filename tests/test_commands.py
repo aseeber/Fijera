@@ -63,19 +63,19 @@ ROWS = {r["label"]: r for r in cs.effects()}
 #: subset: `test_the_gap_labels_are_the_command_tables_own` derives the same pairing out of
 #: `menus.get_commands()` and fails if this and the table come apart.
 GAPS = {
-    "Quit": "quit",
     "Startup Macros...": "startup",
 }
 
-#: The five of #305's seven that have since landed — `label -> argument`, derived against
+#: The six of #305's seven that have since landed — `label -> argument`, derived against
 #: the command table beside `GAPS` in §2 so that the partition of this class's rows is
 #: asserted rather than split by hand. `Close` and `Close All` are
 #: [#501](https://github.com/aseeber/PyFiji/issues/501)'s, `Revert` is
 #: [#510](https://github.com/aseeber/PyFiji/issues/510)'s, `Save` is
-#: [#517](https://github.com/aseeber/PyFiji/issues/517)'s and `Put Behind [tab]` is
-#: [#613](https://github.com/aseeber/PyFiji/issues/613)'s.
+#: [#517](https://github.com/aseeber/PyFiji/issues/517)'s, `Put Behind [tab]` is
+#: [#613](https://github.com/aseeber/PyFiji/issues/613)'s and `Quit` is
+#: [#630](https://github.com/aseeber/PyFiji/issues/630)'s.
 LANDED = {"Close": "close", "Close All": "close-all", "Revert": "revert",
-          "Save": "save", "Put Behind [tab]": "tab"}
+          "Save": "save", "Put Behind [tab]": "tab", "Quit": "quit"}
 
 
 # ---------------------------------------------------------------------------
@@ -93,9 +93,15 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
     equals = set(re.findall(r'cmd\.equals\("([^"]+)"\)', RUN_BODY))
     assert len(equals) == 11, "ij1's own count of equality arms"
     built = set(commands.MENU_ROWS.values())
-    assert built == {"undo", "open", "new", "close", "close-all", "revert", "save", "tab"}
+    assert built == {"undo", "open", "new", "close", "close-all", "revert", "save", "tab",
+                     "quit"}
     # `ij` is the one argument with no menu row, so it is in neither table and in the chain.
+    # It **runs** as of [#630](https://github.com/aseeber/PyFiji/issues/630) all the same —
+    # `imagej.to_front` had been both of its statements since `Window ▸ Main Window [enter]`
+    # — which is why the two assertions below say different things: one is about the tables
+    # and the other is about the ladder.
     assert equals == built | set(commands.NOT_TRANSCRIBED) | {"ij"}
+    assert "ij" not in built
     assert "ij" not in commands.NOT_TRANSCRIBED, (
         "an argument with no row must not put a mechanism in the queue: nothing would be "
         "waiting behind it")
@@ -239,7 +245,6 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         assert len(matched) == 1, (label, matched)
         named[label] = matched[0]
     assert named == {
-        "Quit": "ImageJ.quit",
         "Startup Macros...": "a non-image top-level window",
     }
     # **`IJ.selectWindow` left with [#613](https://github.com/aseeber/PyFiji/issues/613)**,
@@ -280,8 +285,17 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     # name surviving on somebody else's row. The count is asserted outright beside the
     # subtraction because the subtraction was never about which names this class happened to
     # be filed under.
-    assert len(set(named.values())) == 2
-    assert len(set(named.values()) - {"a non-image top-level window"}) == 1
+    #
+    # **One name for one row** since [#630](https://github.com/aseeber/PyFiji/issues/630)
+    # built `quit`, which is the fourth of this class's seven to be paid in full and the
+    # **second** whose entry left `MECHANISM_NAMES` because this class held its only label.
+    # It is unlike `IJ.selectWindow`'s departure in the one way that matters to this test:
+    # that name was retired for being *built*, and `ImageJ.quit` is retired with the method
+    # built and its sentence's own reason — `IJ.getInstance() is null here` — found to be a
+    # ruling quoted correctly and applied to a site it was not made for. Both directions
+    # still fail together, which is what the arrangement is for.
+    assert len(set(named.values())) == 1
+    assert set(named.values()) == {"a non-image top-level window"}
     # And the two that landed are in neither table, which is the other direction of the same
     # partition: a row cannot both run and name a mechanism.
     for label in LANDED:
@@ -477,18 +491,27 @@ def test_the_class_door_and_the_row_door_say_the_same_words():
 
 
 def test_the_terminal_raise_still_answers_an_argument_ij1_has_no_arm_for():
-    """`run`'s `else`, which the seven refusals must not have swallowed.
+    """`run`'s `else`, which the refusals must not have swallowed.
 
     ij1's chain has no `else` at all, so its answer to a twelfth argument is silence. PyFiji
-    raises instead, and `ij` — the one real argument with no row — falls here rather than into
-    `NOT_TRANSCRIBED`, which is the assertion in the dispatch test above stated from the
-    running side.
+    raises instead.
+
+    **`ij` used to be the other half of this test and is now the control for it**
+    ([#630](https://github.com/aseeber/PyFiji/issues/630)). It is the one real argument with
+    no menu row, and the assertion was that it *fell here* — which was true for the wrong
+    reason: `Commands.java:38-40` is `IJ.getInstance()` and `toFront()`, and `imagej
+    .to_front` had been both of those since `Window ▸ Main Window [enter]`. So the arm runs,
+    quietly, which is exactly what ij1 does with no frame — and what this test now asserts
+    about it is that it does **not** reach the terminal raise, so a regression that dropped
+    the arm would fail here rather than looking like the old correct state.
     """
-    for arg in ("ij", "<no-such-argument>"):
-        with pytest.raises(NotTranscribed) as raised:
-            commands.Commands().run(arg)
-        assert "Commands.java:17-48" in str(raised.value)
-        assert "PyFiji has no" not in str(raised.value)
+    with pytest.raises(NotTranscribed) as raised:
+        commands.Commands().run("<no-such-argument>")
+    assert "Commands.java:17-48" in str(raised.value)
+    assert "PyFiji has no" not in str(raised.value)
+    # The control: `ij` is an argument with no row and it answers without raising, because
+    # `imagej.to_front_listener` is unset here and ij1's `if (ij!=null)` is that test.
+    assert commands.Commands().run("ij") is None
 
 
 # ---------------------------------------------------------------------------

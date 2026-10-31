@@ -10354,7 +10354,20 @@ BACKLOG_GROUPS = 21
 #: landings whose row comes out of a multi-row group is the first run of that length this
 #: pair has had, and it is the entry two above saying the same thing a third time — what the
 #: group count sees is the menu, not the landing.
-BACKLOG_ROWS = 59
+#:
+#: **59 -> 58 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one row:
+#: `File > Quit`. An **eighth** cause, and it is the first that is not about what the refusal
+#: named at all — every clause of that sentence describing ij1 was true, and the clause that
+#: kept the row in this count was `IJ.getInstance() is null here`, which is another ticket's
+#: ruling quoted accurately and applied to a site that ruling did not cover. So the seven
+#: causes above are all *the sentence was wrong about the mechanism* in one shape or another,
+#: and this one is **the sentence was right about the mechanism and wrong about this port**.
+#:
+#: `BACKLOG_GROUPS` stays at **21** for a fourth landing running — `File @ (not measured)`
+#: keeps `Print...`, so the group survives — and `TICKETS` falls **18 -> 17**, which is the
+#: first time in four that the two have disagreed. The row's own group is `File @ invariant`
+#: on the chosen rule's key rather than on the backlog's, and that one empties.
+BACKLOG_ROWS = 58
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10544,9 +10557,18 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
             if r["tier"] == command_survey.NO_REFERENCE_ROW] == []
     # `(not measured)` is *not* asserted empty — those four rows were driven and the outcome
     # column says why, which is a finding about the sweep and not about this join.
+    #
+    # **`Quit` left this set with [#630](https://github.com/aseeber/PyFiji/issues/630)**, and
+    # it left by **running** rather than by being measured. That is the sharpest thing this
+    # assertion has had to say: `empty-cells.tsv:12` still reads *never measured · deliberately
+    # excluded*, and the reason is permanent — driving the row ends the JVM the instrument
+    # lives in and, through `Prefs.savePreferences`, rewrites the file the whole reference is
+    # anchored to. So a row can leave the backlog with its cell never arriving, and the two
+    # absences this docstring distinguishes are joined by a third: a row nobody has driven, a
+    # row the sweep drove and could not tier, and a row the sweep **must not drive**.
     assert {r["label"] for r in backlog
             if r["tier"] == command_survey.NOT_MEASURED} == {
-        "Print...", "Quit", "Reset... "}
+        "Print...", "Reset... "}
     # **`Select Next Lane` was the fourth until
     # [#509](https://github.com/aseeber/PyFiji/issues/509)**, and of the four it was the one
     # whose `(not measured)` tier came from a *harness* failure rather than from the row:
@@ -11996,9 +12018,27 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: as this tree can separate them: **same submenu, same tier, one row each, and opposite
 #: halves move**. `Orthogonal_Views` measures and `NextImageOpener` does not, and that is
 #: the only difference between them that the rule can see.
+#:
+#: **[#630](https://github.com/aseeber/PyFiji/issues/630) moves the two halves in opposite
+#: directions and leaves `TICKETS` flat at 17**, which is a thing this pin has never done:
+#: the **class** half falls 8 -> **7** and the **submenu** half rises 9 -> **10**. The cause
+#: is the rule's two clauses swapping which one `ij.plugin.Commands` satisfies.
+#:
+#: That class backed two backlog rows — `File > Quit` and `Plugins > Macros > Startup
+#: Macros...` — and a two-row class is a ticket of its own by the `spanning` clause. `Quit`
+#: ran, so it backs one, and one row earns a class key only through the `measuring` clause,
+#: which asks for a purpose-built reference; `Startup Macros...`'s cell is `invariant`, so it
+#: does not. The key goes, and the row it carried falls back to its submenu, which had no key
+#: at this tier and now needs one.
+#:
+#: Read beside #614 and #620 above, this completes the set. There a one-row class that
+#: measures kept a class key and a one-row class that does not lost a submenu one, which
+#: separated the clauses on two different classes. Here **one class crosses from one clause
+#: to the other** because a row left it, and the unit stays the same size while both halves
+#: move — so the total is the one figure of the three that cannot see this at all.
 TICKETS = 17
-TICKETS_BY_CLASS = 8
-TICKETS_BY_SUBMENU = 9
+TICKETS_BY_CLASS = 7
+TICKETS_BY_SUBMENU = 10
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12059,10 +12099,18 @@ def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
     assert not [t for t in queue.values() if len(t["tiers"]) > 2], (
         "a ticket spans three tiers again; point this assertion at it, because a three-tier "
         "class is a stronger witness than any two-tier one")
-    commands_ticket = queue[(command_survey.TICKET_CLASS, "ij.plugin.Commands")]
-    assert len(commands_ticket["tiers"]) == 2, sorted(commands_ticket["tiers"])
-    assert command_survey.SPECIMEN_DEPENDENT not in commands_ticket["tiers"], (
-        "Save was the specimen-dependent one and it runs")
+    # **~~`ij.plugin.Commands` is the named specimen~~ — it is no longer a ticket at all**
+    # ([#630](https://github.com/aseeber/PyFiji/issues/630)). The two lines that stood here
+    # asserted it spanned two tiers and had lost the specimen-dependent one to #517; `Quit`
+    # ran, the class fell to a single backlog row, and a one-row class earns a key only by
+    # the `measuring` clause — which `Startup Macros...`'s `invariant` cell does not satisfy.
+    # So the witness this assertion was narrowed onto at #517 is gone the same way, by the
+    # row running, which is the second time in thirteen tickets this block has had to find
+    # another: **a named specimen in a shrinking backlog is a specimen with an expiry date**,
+    # and the derived `widest` above is why that costs a comment rather than a hole.
+    assert (command_survey.TICKET_CLASS, "ij.plugin.Commands") not in queue, (
+        "if this class has a key again it has gained a backlog row or a reference, and the "
+        "struck specimen above can be restored")
     # The rule's second half still has a two-tier witness that *includes* the tier
     # `Commands` lost, which is what keeps the clause from being tested only at the easy end.
     spanning = [k for k, t in queue.items()
@@ -13885,7 +13933,23 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # sensitive to a class leaving a **surviving** line, an event the chosen rule is
     # structurally unable to notice and `BACKLOG_GROUPS` is too. Fifteen divergences, and the
     # first that is not about a group emptying.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (21, 10)
+    #
+    # **#630 scores `(21, 10)` -> `(21, 9)` against a chosen rule flat at `TICKETS` 17**, and
+    # it is a sixteenth divergence that arrives the same way #623's did: the line count holds
+    # and one pair goes. `File @ invariant` keeps its rows when `Quit` leaves — `Print...` is
+    # still there — so no line disappears; what falls is `ij.plugin.Commands`' membership of
+    # that line, and a class that keyed in two lines and now keys in one loses the C(2,2)=1
+    # pair between them.
+    #
+    # **And the chosen rule being flat here is a coincidence of two moves cancelling**, which
+    # is new and is worth separating from the four entries above. `TICKETS` does not move,
+    # and underneath it `TICKETS_BY_CLASS` falls 8 -> 7 while `TICKETS_BY_SUBMENU` rises
+    # 9 -> 10: `ij.plugin.Commands` drops below the `spanning` clause and its remaining row
+    # falls back onto a submenu key that had to be created for it. So on this landing the
+    # chosen rule's **total** is as blind as the rival's line count, and the two halves that
+    # are not blind are not what this block compares. Sixteen divergences, and the first
+    # where the argument needs a number the comparison does not use.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (21, 9)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -14346,7 +14410,25 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # by the *identity* route, which is the one route where agreement is forced rather than
     # observed — a backlog thinning toward one-row, one-class groups makes the rival a
     # worse experiment every time it passes.
-                 else (r["submenu"], r["tier"])) == (19, 3)
+    #
+    # **(19, 3) -> (18, 2) with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one
+    # key **and a pair**, and the rival **agrees about the count for the thirteenth
+    # consecutive landing while losing a pair for the first time in six.** The route is a new
+    # one: `ij.plugin.Commands` was in `spanning` with two rows and is not any more, so this
+    # rival keyed both its rows by class before and keys the survivor by
+    # `Plugins > Macros @ invariant` now — the class key dies and a submenu key is born,
+    # which is exactly what the chosen rule does, hence the agreement. The **pair** goes
+    # because `Plugins > Macros @ invariant` had been a key with one class in it and
+    # `(class, Commands)` was a second key over the same rows; the sharing that produced the
+    # pair was the split itself.
+    #
+    # Thirteen agreements, **six** routes, and still no disagreement about the count. What
+    # the thirteenth adds is the counterexample the entry above asked for: the run of
+    # identity-route agreements ended, the backlog did *not* have to thin further to end it,
+    # and the thing that ended it was a class crossing the `spanning` boundary downwards —
+    # which is the one event that moves a row between the two rules' key spaces without
+    # moving either count.
+                 else (r["submenu"], r["tier"])) == (18, 2)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

@@ -1129,7 +1129,15 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # here, and what is worth one line is that the arriving name is the second in this
     # vocabulary whose subject is a *ruling* rather than an absence -- which is `Robot`'s own
     # shape read from the other side: that one cannot be hosted, this one will not be.
-    assert len(cs.MECHANISM_NAMES) == 14
+    # **14 -> 13 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, a tenth
+    # consecutive bystander move and an eighth that moves the vocabulary -- and the pair
+    # below is back to its first shape, both falling by one together, for the first time
+    # since #620. `ImageJ.quit` held `File > Quit` and nothing else from #305 to #630, so
+    # the label ran and the name went with it. `java.awt.Robot` is still here, and what is
+    # worth the line is the contrast with the entry above: that one arrived because a
+    # ruling stood in front of a row, and this one left because a ruling had been read as
+    # standing in front of a row it was not about.
+    assert len(cs.MECHANISM_NAMES) == 13
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1199,7 +1207,14 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # numbers move in opposite directions on one landing, and the third number the entry
     # above asks for -- *which names moved* -- would read `+1, -0` here where it read
     # `+1, -1` at #629 and `0, 0` at #623.
-    assert len(cs.live_refusals()) == 20
+    #
+    # **20 -> 19 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, with the
+    # vocabulary falling 14 -> 13 beside it — the pair's **first** shape again, both down by
+    # one, for the first time since #620. The third number the two entries above ask for
+    # would read `0, -1`: no name arrived, `ImageJ.quit` left, and it had held `File > Quit`
+    # and nothing else since #305. Four shapes now across the four landings this pair has
+    # been read on, which is the strongest case the entries above make for keeping both.
+    assert len(cs.live_refusals()) == 19
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

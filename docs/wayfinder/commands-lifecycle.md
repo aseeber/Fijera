@@ -34,7 +34,7 @@ ticket template to ask for, after #300 went red on the count above.
 | `File ▸ Close All` | `close-all` | `closeAll()` `:95-131` | 37 | ~~`ij.gui.ImageWindow.close`~~ — **runs**, [#501](https://github.com/aseeber/PyFiji/issues/501) |
 | `File ▸ Save` | `save` | `save()` `:58-69` | 12 | ~~`ij.io.SaveDialog`~~, re-aimed onto `IJ.saveAs` by #507 — **runs**, [#517](https://github.com/aseeber/PyFiji/issues/517) |
 | `File ▸ Revert` | `revert` | `revert()` `:50-56` | 7 | ~~`ij.io.FileOpener`~~ — **runs**, [#510](https://github.com/aseeber/PyFiji/issues/510) |
-| `File ▸ Quit` | `quit` | `:43-46` | 4 | `ImageJ.quit` |
+| `File ▸ Quit` | `quit` | `:43-46` | 4 | ~~`ImageJ.quit`~~ — **runs**, [#630](https://github.com/aseeber/PyFiji/issues/630) |
 | `Plugins ▸ Macros ▸ Startup Macros...` | `startup` | `openStartupMacros()` `:149-169` | 21 | a non-image top-level window |
 | `Window ▸ Put Behind [tab]` | `tab` | `:41-42` | 2 | ~~`IJ.selectWindow`~~ — **runs**, [#613](https://github.com/aseeber/PyFiji/issues/613) |
 
@@ -166,6 +166,17 @@ from *"the row does nothing"* — `simple-commands.md` §5's five causes, two of
   `command-effects.tsv` marks it `NOT RUN`, tier blank, with the note *"excluded: ends the
   JVM"*. It is therefore the one row here whose evidence is a reading of ij1 and nothing else,
   and the ticket body's tier column says `(not measured)` rather than guessing.
+
+  > **It ran anyway, at [#630](https://github.com/aseeber/PyFiji/issues/630), and the cell is
+  > still `NOT RUN`.** The exclusion is permanent rather than pending: `empty_cells.py`'s own
+  > entry says the harness dropped the row *"rather than losing the whole launch and the
+  > reference's own foundation"*, because `ImageJ.java:864`'s `Prefs.savePreferences` rewrites
+  > the file every watched preference is read from and `System.exit(0)` takes the JVM the
+  > watcher lives in. So this row is the tree's one worked example of a label leaving the
+  > backlog with **no cell ever arriving**, and `tests/test_menus.py`'s
+  > `test_no_row_in_the_backlog_reads_as_never_measured` carries the distinction it adds: a
+  > row nobody has driven, a row the sweep drove and could not tier, and a row the sweep
+  > **must not drive**.
 * **`Plugins ▸ Macros ▸ Startup Macros...` ran for 115 ms and 116 ms and moved no watched
   key.** That is `simple-commands.md` §5's fifth cause exactly — work inside a subsystem the
   instrument does not watch. The subsystem is `ij.plugin.frame.Editor`: the row's whole
@@ -214,6 +225,17 @@ silent exemption. The generalisation, offered for the next tool that summarises 
 number: **a summary statistic over a vocabulary is a claim about the vocabulary's homogeneity,
 and it goes wrong on the first heterogeneous member rather than degrading.** Two clauses, one
 new datum, no defect anywhere in the thing being measured.
+
+> **The member left at [#630](https://github.com/aseeber/PyFiji/issues/630), and nothing in
+> the table moved.** `File ▸ Quit` runs, `ImageJ.quit` leaves `MECHANISM_NAMES`, `SITES` and
+> `NARROW` in one commit, and `mechanism-reach.tsv` loses exactly those six lines with every
+> other line byte-identical. So the narrowest reading in the file is still **1 of 422** —
+> `Menus.uninstallPlugin` ties it, `Hotkeys.java:117` and nothing else — and both exemptions
+> are exactly as necessary as they were. The section above is therefore not a story about one
+> mechanism: the statistic went wrong on its first heterogeneous member, and removing that
+> member buys nothing once a second has arrived, which is the generalisation standing rather
+> than being repealed. A set whose first member's departure moves no number is a set that had
+> stopped being about that member.
 
 ## 6. Verification
 

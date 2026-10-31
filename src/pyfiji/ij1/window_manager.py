@@ -914,6 +914,87 @@ class WindowManagerState:
                 f"here for an empty frame and no reader that could do anything with one")
         return None                                           # `:549`, frame still null
 
+    # -- the application's own teardown, WindowManager.java:452-497 ---------
+    def close_all_windows(self):
+        """`closeAllWindows()`, WindowManager.java:452-492 — ij1's own *"Closes all windows.
+        Stops and returns false if an image or Editor 'save changes' dialog is canceled."*
+
+        **A method and not a module function, where `commands.close_all` is the other way
+        round.** ij1 declares both `public static`, so the distinction cannot come from
+        there; the rule this file already follows is `to_front`'s — a static that touches
+        neither list is a function, and one that walks both of them is a method. This one
+        walks both.
+
+        **Its one caller in this port is `ImageJ.run:857`** ([#630](https://github.com/aseeber/PyFiji/issues/630)),
+        and that single fact decides two of its arms. `imagej.quitting()` is true at every
+        reachable call, so `:477-479`'s early return always fires and `:480-490` — the second
+        pass over the non-image windows — is **unreachable rather than unbuilt**, which is
+        `image_window.raise_save_prompt`'s arrangement and why the refusal is placed there
+        rather than this method returning quietly.
+
+        **`:453`'s `synchronized` has no counterpart and is not a silent drop.** It locks the
+        `WindowManager` class object, and the only other thing in ij1 that takes that lock is
+        this method — `grep -n "synchronized" WindowManager.java` finds it on this
+        declaration alone — so the monitor serialises concurrent quits against each other and
+        against nothing else. Two quits at once needs two `Quit` threads, which needs two
+        clicks inside ten milliseconds.
+
+        **The image half reads the `ImagePlus` where ij1 reads the `ImageWindow`**, which is
+        this class's standing arrangement: `imageList` holds windows there and `_images`
+        holds images here, with `ImagePlus.win` as ij1's own bijection between them
+        (`#613`'s finding, recorded in this class's docstring). So `imageList.get(0).close()`
+        is `imp.win.close()`, and the arm ij1 cannot have — an image registered with no
+        window, which is every image a headless suite shows — takes `ImagePlus.close`'s own
+        `win==null` branch. Both leave the list, which is what makes `:455`'s `while`
+        terminate.
+
+        **`Prefs.closingAll` (`:454`, `:457`, `:463`) is the named absence
+        `commands.close_all` already argues**, and the argument carries over without change:
+        its one reader is `removeImageWindow:420`, and `remove_image` above takes neither of
+        the branches that flag picks between.
+
+        **`:471`'s `fileChanged()` is asked *after* `close()` and that is not a slip.**
+        `Editor.close:1293-1302` is the save prompt, and a Cancel there returns early leaving
+        `changes` true — so the field is how a cancelled editor close reports itself, exactly
+        as a `false` return is how a cancelled image close does. `ui/editor.py:932-939`
+        records that the arm is skipped here by ij1's own condition: the `TextListener` that
+        would set `changes` is not built, so no editor this port opens can stop a quit.
+        """
+        from pyfiji.ij1 import editor, frame_commands, imagej
+        from pyfiji.ij1.ij import IJ
+
+        # `:454` — `Prefs.closingAll = true`. See the docstring.
+        while self._images:                                   # :455
+            imp = self._images[0]
+            if imp.win is not None:                           # the imageList element
+                if not imp.win.close():                       # :456
+                    # `:457` — `Prefs.closingAll = false`.
+                    return False                              # :458
+            else:
+                imp.close()                                   # the win==null arm
+            if not imagej.quitting_via_macro():               # :460
+                IJ.wait(100)                                  # :461
+        # `:463` — `Prefs.closingAll = false`.
+        non_images = self.get_all_non_image_windows()         # :464
+        for frame in non_images:                              # :465-466
+            if frame is frame_commands.instance:              # :467, `instanceof Commands`
+                frame.close()                                 # :468
+            elif editor.is_editor(frame):                     # :469
+                frame.close()                                 # :470
+                if frame.file_changed():                      # :471
+                    return False                              # :472
+                if not imagej.quitting_via_macro():           # :473
+                    IJ.wait(100)                              # :474
+        if imagej.quitting():                                 # :477-478
+            return True                                       # :479
+        # `:477`'s `ij!=null` and `:478`'s `IJ.getApplet()==null` are the two conjuncts this
+        # line drops, and both are arguments rather than omissions. The first is the reading
+        # `imagej.has_application` answers, and it cannot disagree with `quitting()` here:
+        # the flag is written only by `imagej.run`, which only `imagej.quit` starts, which
+        # only `Commands.java:44`'s `ij!=null` guard reaches. The second has no counterpart
+        # at all — PyFiji has no applet, so `IJ.getApplet()` is null by construction.
+        return _refuse_second_pass()                          # :480-490
+
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because
         quitting the application is how ij1 does it. Tests need one."""
@@ -923,6 +1004,48 @@ class WindowManagerState:
         self._non_image.clear()
         self._front_window = None
         self._activations.clear()
+
+
+def _refuse_second_pass():
+    """`closeAllWindows`' `:480-490`, the second pass over the non-image windows — **a `def`
+    that is an address**, which is `image_window.raise_save_prompt`'s arrangement and its
+    reason.
+
+        for (int i=0; i<nonImages.length; i++) {
+            Frame frame = nonImages[i];
+            if ((frame instanceof PlugInFrame) && !(frame instanceof Editor))
+                ((PlugInFrame)frame).close();
+            else if (frame instanceof TextWindow)
+                ((TextWindow)frame).close();
+            else
+                frame.dispose();
+        }
+
+    A function rather than a `raise` at the end of the method, for the reason that arm has
+    and one more. The reason it shares: the refusal is an *arm* and not a method, so giving
+    it a name is what lets it say which arm it is at the arm's own granularity — and it is
+    then a whole-body refusal, the granularity `claim_audit.refusing_functions` answers at
+    and `port_barrier.WHOLE_BODY_REFUSALS` counts.
+
+    The reason it does not share is that the method above it **returns** on every reachable
+    path, and a trailing `raise` made `tools/silent_arms.py` read it as a scope where *every*
+    path raises — `_always_raises` walks top-level statements and an `ast.If` with no `else`
+    is not one of the forms it models, so `if imagej.quitting(): return True` is invisible to
+    it. That predicate is the strong half of a deliberately-pinned pair and #195 measured its
+    population empty; joining it here would have been a false member and would have put the
+    `Prefs.closingAll` sentence in that docstring under a *refusal* it is not under. Moving
+    the raise one frame down is the same repair #622 made for `lut_viewer`, made for a
+    different instrument.
+
+    Unreachable from every caller this port has: `imagej.run:857` is the one, and
+    `imagej.quitting()` is true at it, so `:477-479` returns first.
+    """
+    raise shortfall.NotTranscribed(
+        "WindowManager.closeAllWindows:480-490, the second pass over the non-image windows: "
+        "a PlugInFrame that is not an Editor is closed, a TextWindow is closed, and anything "
+        "else is disposed. Unreachable from every caller this port has, because :477-479 "
+        "returns first whenever ImageJ.quit started the close and ImageJ.quit is the only "
+        "thing that calls this method")
 
 
 def to_front(win):

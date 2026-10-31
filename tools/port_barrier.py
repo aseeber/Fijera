@@ -3866,9 +3866,48 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: name colliding with a transcribed ij1 method name puts 321 refusals behind a function that
 #: does string arithmetic. The fallback is declared and counted; what is new is that the
 #: colliding name need not be a method of anything in this port at all.
+#:
+#: **[#630](https://github.com/aseeber/PyFiji/issues/630) moves two of the three, and both
+#: move *up* on a landing that built a row.** `MODULES` **flat at 312**, `REFUSING_DEFS`
+#: 342 -> **343**, `WHOLE_BODY_REFUSALS` 81 -> **82**. The decomposition is one line and it is
+#: a `git diff` rather than a tree comparison, because exactly one `def` in `src/pyfiji`
+#: raises that did not:
+#:
+#:     git diff -U0 -- src/pyfiji | grep -E "^[+-].*NotTranscribed"
+#:
+#: `window_manager._refuse_second_pass` is `WindowManager.java:480-490`'s second pass over
+#: the non-image windows, unreachable from every caller this port has because `:477-479`
+#: returns first inside a quit. It is a `def` that is an address, so it joins **both** counts
+#: and the 262-against-81 split this tool's header prints stays at 261-against-82.
+#:
+#: **It was a branch refusal for about an hour and the reason it is not is another
+#: instrument's.** The first draft put the raise at the end of `close_all_windows`, which
+#: moved `REFUSING_DEFS` alone — and `tools/silent_arms.py` then read that whole method as a
+#: scope where *every* path raises, because `_always_raises` walks top-level statements and
+#: an `ast.If` with no `else` is not a form it models, so `if imagej.quitting(): return True`
+#: is invisible to it. A method that returns on every reachable path would have become the
+#: first member of a population #195 measured empty. The repair was in the transcription and
+#: it is the house idiom with its own reason, which is why the pin here moves the way it
+#: does: **where a refusal is placed decides which of these two counts sees it**, and that is
+#: a property of the port's shape rather than of the absence.
+#:
+#: **The census moves 899/1254/1 over 2154 -> 900/1255/1 over 2156, two methods arrive, none
+#: leaves and none flips — and the landing added four.** The two it sees are `Commands.ij`
+#: (`built`) and `Commands.quit` (`refuses`). The two it cannot are `Ij.cleanup` and
+#: `WindowManagerState.close_all_windows`, and they are a **fifth and sixth** instance of the
+#: blind spot #613, #615, #621, #629 and #631 each recorded — with a difference worth the
+#: line: those were about ij1's shape (`LutWindow` and `TreePanel` are package-private inside
+#: another class's file, so no `.java` citation can name them) and these are about **this
+#: port's own renaming**. `transcribed_methods` keys on a Python class whose name is the ij1
+#: class's, and `ij1/ij.py` spells it `Ij` because `IJ` is the singleton, while
+#: `ij1/window_manager.py` spells it `WindowManagerState` because `WindowManager` is the
+#: instance. Neither class has ever had a row in this census — measured, `205` class names
+#: and not one of `Ij`, `IJ`, `WindowManager`, `WindowManagerState` — so two of the port's
+#: most-called classes are permanently outside it, and every landing that touches them has
+#: been under-counted here without saying so.
 MODULES = 312               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 342         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 343         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

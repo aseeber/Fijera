@@ -172,6 +172,21 @@ class Marshal(QObject):
     #: **is** the window, and a queued emit would leave the module static unset for a window
     #: of time in which a second click would build a second frame.
     plug_in_frame = Signal(object)
+    #: `(QWidget)` — `ImageJ.run:867`'s `dispose()`, the main window being destroyed on the
+    #: way out of `File ▸ Quit` ([#630](https://github.com/aseeber/PyFiji/issues/630)).
+    #:
+    #: **The payload is `front`'s and the waiting is the opposite of every seam above.**
+    #: `show_image`, `command_finder` and `plug_in_frame` all emit **and wait**, because the
+    #: answer is the window and a queued emit would leave a module static unset. Nothing waits
+    #: on this one: ij1's next statement is `System.exit(0)`, which ends the JVM whether or not
+    #: the frame has finished disposing, and the `Quit` thread has nothing to read back.
+    #:
+    #: Queued is also what makes the two callers safe to be the same thread. `imagej.quit`
+    #: runs the method on a worker, but `imagej.run` is `public` in ij1 and a test calls it
+    #: directly on the GUI thread — an emit-and-wait there would block the thread it is
+    #: waiting for. An auto connection is direct in that case and queued in the other, which
+    #: is exactly the two behaviours wanted and neither of them a deadlock.
+    dispose = Signal(object)
 
     def __init__(self):
         super().__init__()
