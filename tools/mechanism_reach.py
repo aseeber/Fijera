@@ -1324,7 +1324,18 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `sealed` recorded this one at 374 of 422 — among the widest readings the table has carried,
 #: for a mechanism that one row was behind. That is a fifth way to be wrong about a mechanism
 #: and the first that is not about the seed at all; `--check` saw none of the five.
-DIGEST = "429ab0393e77cdcb8a0982ce08073bef0fb8f77b0d4771b1620b4af034b0eecf"
+#:
+#: **[#628](https://github.com/aseeber/PyFiji/issues/628) is a `0 6` a THIRTEENTH time and a
+#: pure subtraction a third consecutive one**: `an ImageIO encoder`'s six lines go and every
+#: surviving line is byte-identical. What that `0` hides is the sixth way to be wrong about a
+#: mechanism, and it is the only one of the six this table could have shown and did not —
+#: **the entry was measuring two rows and one of them had run at #572**. `PNG_Writer.writeImage`
+#: stopped being an absence 56 tickets ago and stayed in the site set, because `--check` asks
+#: whether a site is reachable and never whether it is still missing. #622 found exactly this,
+#: on exactly the key next to it, 59 tickets after the fact; two consecutive retirements have
+#: now each carried a site that had been built, which makes it a property of the derivation
+#: rather than two accidents. A reading cannot notice a site that is still *there*.
+DIGEST = "e21e813dd58624aff7a91768786ba710ccc3dbe23059c5351fa6c11ae038d14a"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1951,17 +1962,27 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.ImageCanvas", "drawRoi"),                    # ImageCanvas.java:410
         ("ij.gui.TextRoi", "drawText"),                       # TextRoi.java:274
     }),
-    # `File ▸ Save As ▸ PNG...` and `Jpeg...`,
-    # [#526](https://github.com/aseeber/PyFiji/issues/526). **The two writer classes #517
-    # retired, back as one name rather than two.** #517 deleted `ij.plugin.PNG_Writer` and
-    # `ij.plugin.JpegWriter` from this table on the finding that both flatten before they
-    # encode; #526 built the flatten and both rows stopped at the next statement, which in
-    # both files is `javax.imageio`. So the sites are the two methods that reach it, under
-    # one key, because the thing they wait on is one subsystem and not two classes.
-    "an ImageIO encoder": frozenset({
-        ("ij.plugin.PNG_Writer", "writeImage"),               # PNG_Writer.java:50
-        ("ij.plugin.JpegWriter", "saveAsJpeg"),               # JpegWriter.java:45
-    }),
+    # ~~`an ImageIO encoder`~~ IS RETIRED BY
+    # [#628](https://github.com/aseeber/PyFiji/issues/628), which built
+    # `JpegWriter.saveAsJpeg` and the encoder under it:
+    #
+    #     "an ImageIO encoder": frozenset({
+    #         ("ij.plugin.PNG_Writer", "writeImage"),           # PNG_Writer.java:50
+    #         ("ij.plugin.JpegWriter", "saveAsJpeg"),           # JpegWriter.java:45
+    #     }),
+    #
+    # and the record is worth keeping for the half of it that was **stale for 56 tickets**.
+    # #526 seeded this key with the two methods that reach `javax.imageio`, one per row.
+    # `PNG...` ran at #572 and `PNG_Writer.writeImage` stopped being an absence that day —
+    # but it stayed in this set, because `--check` asks whether a site is *reachable* and
+    # never whether it is still *missing*. That is the same blind spot #622 recorded when it
+    # found two of `java.awt.Graphics2D's own rasterisation`'s three sites had been built at
+    # #563 and sat here for 59 tickets, and it is the second instance, on the second
+    # consecutive key to retire with a built site still named in it.
+    #
+    # So the honest reading of this key's last 56 tickets is that its `name`, `class` and
+    # `method` figures were measuring a two-row mechanism that had been a one-row mechanism
+    # since #572, and no reading in `mechanism-reach.tsv` could say so.
     # ~~`ij.plugin.frame.RoiManager`~~ IS RETIRED BY
     # [#537](https://github.com/aseeber/PyFiji/issues/537), which built all four of its
     # sites — `getInstance`, `getInstance2`, `moveRoisToOverlay` and `setOverlay` — and the

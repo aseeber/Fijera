@@ -1784,7 +1784,14 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # in this count can tell the two apart. It is also the first retirement whose last label
     # was freed by a class in **another submenu** (`ij.plugin.Selection`), which no sentence
     # in the vocabulary has a way to say.
-    assert len(names) == 12
+    #
+    # **12 -> 11 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, and the entry
+    # that leaves is the opposite case to the one above: `an ImageIO encoder` retired with
+    # its mechanism **built** rather than unbuilt, nine hundred lines of entropy coder
+    # against a name that had sat here since #526. So the two most recent departures bracket
+    # the pane's caution from both sides -- one where the row ran and the mechanism did not
+    # land, one where both did -- and this count is identical in the two cases.
+    assert len(names) == 11
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

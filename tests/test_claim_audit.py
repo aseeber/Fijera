@@ -442,19 +442,34 @@ def test_a_live_mechanism_is_never_a_finding_however_transcribed_it_is():
     # argument is unchanged and is asserted where it still bites — a surviving sentence names
     # a `FileSaver` method and `FileSaver` is a module this port has — read off the live table
     # rather than spelled, because which label carries it is exactly what keeps moving. It was
-    # `PNG...`'s until [#572](https://github.com/aseeber/PyFiji/issues/572) and is `Jpeg...`'s
-    # now, which is the third carrier in four tickets and the reason the `next()` below is a
-    # search and not a key.
+    # `PNG...`'s until [#572](https://github.com/aseeber/PyFiji/issues/572) and was `Jpeg...`'s
+    # until [#628](https://github.com/aseeber/PyFiji/issues/628), which is the third carrier
+    # in four tickets and was the reason the `next()` here used to be a search and not a key.
+    #
+    # **AND THE CARRIER HAS NOW RUN OUT OF THE TREE**, which is this rule doing the thing its
+    # docstring promises rather than this test losing a specimen. *The day a row starts
+    # waiting on a built class, the table says so and the rule falls silent by itself* — and
+    # today no live mechanism names a transcribed class at all, so the escape hatch has
+    # nothing to exempt. That is derived below rather than spelled, in both directions: the
+    # set of live `Class.method` names whose class this port has is **empty**, and the
+    # `FileSaver` assertions that follow are kept as a **control** on the predicate itself.
+    # A `transcribes` that had broken and started answering false everywhere would satisfy
+    # an emptiness check and fail those three, which is why both halves are here.
     from pyfiji.ij1 import executer as ex
     assert "Save" not in ex.MECHANISM_GAPS, (
         "File > Save runs; the exemption needs a row that still refuses")
-    carrier = next(label for label, sentence in ex.MECHANISM_GAPS.items()
-                   if "FileSaver.saveAs" in sentence)
-    assert ex.MECHANISM_GAPS[carrier] in live, (
-        "the sentence itself is the exemption, and this one names a FileSaver method")
+    assert not [label for label, sentence in ex.MECHANISM_GAPS.items()
+                if "FileSaver.saveAs" in sentence], (
+        "every FileSaver arm runs since #628; a sentence back here would mean one stopped")
+    carried = [name for name in live
+               if (m := _CLASS_METHOD.match(name))
+               and ca.transcribes(m.group(1).split(".")[-1], None)]
+    assert carried == [], (
+        f"a live refusal names a transcribed class again: {carried}. That is the case the "
+        f"exemption exists for — point the assertions below at it rather than deleting them")
     assert ca.transcribes("FileSaver", None), (
-        "a class PyFiji has, still named by a live refusal — which is the case the "
-        "exemption exists for, and the #95 narrowing this whole file turns on")
+        "the control: a class PyFiji has, which was the live carrier until #628 and is the "
+        "#95 narrowing this whole file turns on")
     assert ca.transcribes("FileSaver", "save"), (
         "and the method the old specimen named is now built, which is why it moved")
     # **The method half of the specimen has run out of the tree**, and that is a measurement
@@ -2577,7 +2592,17 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # around one, but a transcription of the thing itself. One of this family is
             # left and it is the only one of the four whose codec was ever the JDK's on
             # the arm its row takes.
-            "FileSaver." + "saveAsJpeg",
+            #
+            # **And one became none with
+            # [#628](https://github.com/aseeber/PyFiji/issues/628)**, by a **fourth** route:
+            # a stand-in for a JDK class the port did not have, written from a measurement of
+            # that class rather than from a reading of anything. So all four of this family
+            # have now gone, and the clause that sorted them — *a thing the port genuinely
+            # lacks* — was wrong about both of the last two, in opposite directions. ij1's
+            # own LZW turned out to be ij1's own source; a lossy codec turned out to be one
+            # `jjs` round and nine hundred lines. The honest summary of this family is that
+            # **nothing in a refusal sentence predicts what paying it costs**, and four
+            # consecutive specimens said so.
             # **#339's one, and it arrived by a route this set has not had: a sentence that
             # was *deleted* and a `def` that was *added*, on one commit.**
             # `Plugin` + `Installer.install` has been named in a refusal since #43 —

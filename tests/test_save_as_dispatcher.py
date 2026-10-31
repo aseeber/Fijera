@@ -356,18 +356,19 @@ def test_the_two_writers_whose_rows_never_reach_them_stopped_naming_themselves()
         for side in ("pre_a", "pre_b"):
             assert " ovl=1:" in ROWS[label][side], (label, side)
 
-    # And the port: one arm left, naming the subsystem and not the class.
+    # And the port: **no arm left**, since
+    # [#628](https://github.com/aseeber/PyFiji/issues/628). Both rows whose overlay guard this
+    # test reads are built, and the second of them took the name with it.
     assert "png" not in writer.PATH_ARMS, "PNG... runs since #572"
     assert writer.BUILT_ARMS["png"] == "pyfiji.ij1.png_writer"
-    name = writer.PATH_ARMS["jpeg"][0]
-    assert name == "an ImageIO encoder"
-    assert "JpegWriter" not in name, (
-        "the refusal names the subsystem the arm reaches, not the class the row goes through "
-        "— #517's whole correction, and the half of it #572 did not touch")
-    assert cs.mechanism_named(writer.NOT_TRANSCRIBED["jpeg"]) == name
-    # The name is one the vocabulary already had, which is what makes this a re-filing rather
-    # than a declaration — and it is the property that keeps the queue's arithmetic honest.
-    assert name in {n for n, _ in cs.MECHANISM_NAMES}
+    assert "jpeg" not in writer.PATH_ARMS, "Jpeg... runs since #628"
+    assert writer.BUILT_ARMS["jpeg"] == "pyfiji.ij1.jpeg_writer"
+    # The sentence used to say *the refusal names the subsystem the arm reaches, not the class
+    # the row goes through* — #517's whole correction, and the half of it #572 did not touch.
+    # Both halves are now discharged, so what is asserted is the end state in both tables: the
+    # sentence table is empty and the name is out of the vocabulary.
+    assert writer.NOT_TRANSCRIBED == {}
+    assert "an ImageIO encoder" not in {n for n, _ in cs.MECHANISM_NAMES}
 
 
 @needs_tree
@@ -402,9 +403,17 @@ def test_the_gif_row_takes_the_arm_that_is_ij1s_own_code_and_not_the_jdks():
     # `png` under `jjs` over 115 designed cases, `gif` out of `build/ij1src` with no JVM
     # at all — so the only thing left on this side of the table is the half that was
     # always going to cost a measurement.
+    #
+    # **And it cost one, at [#628](https://github.com/aseeber/PyFiji/issues/628)** — one `jjs`
+    # round over 72 designed cases, 32 qualities and 101 quantisation tables. So the
+    # prediction the struck paragraph made was right in both directions and about both rows:
+    # a class name was a reading and a subsystem name was a measurement. What it could not
+    # say is the thing the measurement found, which is that the subsystem's own **published
+    # source** disagrees with the implementation the JDK links on the one stage that is pure
+    # arithmetic. A reading of IJG would have been a reading of the wrong encoder.
     assert "gif" not in writer.PATH_ARMS and "gif" in writer.BUILT_ARMS
-    assert set(writer.PATH_ARMS) == {"jpeg"}
-    assert not writer.PATH_ARMS["jpeg"][0].startswith("ij.")
+    assert writer.PATH_ARMS == {}
+    assert set(writer.BUILT_ARMS) | {"tiff"} == set(writer.ARGUMENTS)
 
 
 # ----------------------------------------------------------- 6. what the ZIP cell can grade

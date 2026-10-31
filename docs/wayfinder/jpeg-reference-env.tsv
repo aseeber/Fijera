@@ -1,0 +1,10 @@
+key	value
+java.version	1.8.0_322
+java.vendor	Azul Systems, Inc.
+java.vm.name	OpenJDK 64-Bit Server VM
+jpeg.writer	com.sun.imageio.plugins.jpeg.JPEGImageWriter
+ij.classes.loaded	none -- this script resolves no ij1 class
+install.quality	85
+hex.max	4096
+cases	72
+rows	1366

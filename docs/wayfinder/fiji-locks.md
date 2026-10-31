@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 81 |
+| neither | nothing shared | 82 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1409,6 +1409,22 @@ no native window exists at any point. `offscreenProbe` in
 `docs/wayfinder/lut-viewer-picture.tsv` is that probe's own account of itself, and it
 records `background=null` — an unrealised component — which is the measurement saying the
 peer was never made.
+
+**81 → 82 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, and
+`tools/jpeg_reference.js` is the **first instrument in this bucket with no `-cp` at all** —
+`tools/png_reference.js` is the only other, and that one predates the census entry being
+written as a ledger. Its subject is `com.sun.imageio.plugins.jpeg` and the IJG libjpeg 6b the
+JDK compiles in under it, so it resolves no ij1 class, which is also why it cannot trip the
+preference-load hazard §1 records for `ij.io.Opener`: there is nothing on the classpath that
+could read `IJ_Prefs.txt`. The `env` group asserts the absence rather than assuming it
+(`ij.classes.loaded` reads `none -- this script resolves no ij1 class`).
+
+It writes 1,366 rows and 72 JPEG files into `build/jpeg-scratch`, and the only toolkit type it
+touches is `java.awt.image.BufferedImage` — filled through its own `DataBuffer` rather than
+through `setRGB` or `Raster.setSample`, which is a Nashorn-overload precaution rather than a
+toolkit one. No `Frame`, no peer, no `Graphics2D` except the two `createGraphics()` calls of
+the `blit` group, which draw one `BufferedImage` into another and are exactly the statement
+`JpegWriter.java:60` makes.
 
 So the sixth reason to land in this bucket (`macro_reference.js`'s guard) has a seventh
 beside it: **an instrument that replaced a toolkit call with a field read**. The digest it

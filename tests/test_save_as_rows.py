@@ -243,8 +243,18 @@ def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_u
     # of the four stop at* to *the one two of them do*, and this assertion is still one name
     # for the reason it always was: a dead sentence matching two would be ambiguous whatever
     # the arms do.
-    assert len(matched) == 1, (
-        "one name and not two: a dead sentence matching two would still be ambiguous")
+    #
+    # **And at [#628](https://github.com/aseeber/PyFiji/issues/628) it matches NONE**, because
+    # `an ImageIO encoder` left the vocabulary with `Jpeg...`. A dead sentence that names a
+    # mechanism nothing in the vocabulary carries is this test's whole subject arriving at its
+    # end state: `StackWriter`'s sentence has never been raised, and the name it would have
+    # named has now been paid by somebody else four times over. So the assertion flips from
+    # *exactly one* to *none*, and what it still catches is a vocabulary that grows a name this
+    # dead sentence happens to match — which would make it ambiguous again without anybody
+    # touching `stack_writer`.
+    assert matched == [], (
+        "none, since #628 paid the last name this dead sentence matched; a name arriving "
+        "that it matches again is the ambiguity this line has always been about")
     # **And the name it matches moved at
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, which is the third position this
     # one string has held and the first time it moved because the sentence was *re-written*
@@ -254,8 +264,11 @@ def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_u
     # become a refusal naming a file with nothing missing in it — `ij.io.ImageWriter`'s defect,
     # in the one place no oracle watches. Read off the module rather than spelled, because the
     # point is that the two agree and not what either says.
-    assert matched[0] == cs.mechanism_named(stack_writer.NOT_TRANSCRIBED_SENTENCE)
-    assert matched[0] in {n for n, _ in cs.MECHANISM_NAMES}
+    assert cs.mechanism_named(stack_writer.NOT_TRANSCRIBED_SENTENCE) is None, (
+        "the sentence names no live mechanism since #628; it is dead prose about a\n"
+        "mechanism four landings have each paid a piece of")
+    assert "an ImageIO encoder" not in {n for n, _ in cs.MECHANISM_NAMES}, (
+        "the name this dead sentence used to match left the vocabulary at #628")
     # And the thing that makes the match harmless, asserted rather than argued: no label
     # carries this string, so `live_refusals` cannot reach it however well the pattern fits.
     assert stack_writer.NOT_TRANSCRIBED_SENTENCE not in cs.live_refusals().values()
@@ -275,10 +288,15 @@ def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_u
     # **no live row carries at all** would be the #289 shape, and that is what the floor
     # forbids.
     assert "Save" not in executer.MECHANISM_GAPS
+    # The carrier search is kept and asked of the *name this sentence names* rather than of a
+    # matched pattern, because there is no match left to index. It is the same question — which
+    # live refusals would an unraised sentence be ambiguous with — and today the answer is
+    # none, on both sides: nothing matches the pattern and nothing carries the name.
     carriers = {label for label, sentence in cs.live_refusals().items()
-                if cs.mechanism_named(sentence) == matched[0]}
-    assert len(carriers) >= 1 and "Save" not in carriers
-    assert carriers == {"Jpeg..."}
+                if cs.mechanism_named(sentence) == "an ImageIO encoder"}
+    assert carriers == set(), (
+        "Jpeg... carried it until #628; a label carrying it again would mean the name came "
+        "back to a vocabulary this sentence has no business matching")
 
 
 def test_only_the_refusing_module_declares_no_running_row():
@@ -425,11 +443,18 @@ def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
     # other half of its own clause: *ij1's own LZW* was never a wall, because ij1's own
     # source is in `build/ij1src` and reading it needs no reference at all. Lossy is the
     # one property of the four #494 named that has survived every re-reading.
+    # **And `Jpeg...` crossed at [#628](https://github.com/aseeber/PyFiji/issues/628)**, so
+    # the set is now every argument of the chain and the clause above has nothing left to be
+    # right about. *Lossy* was the one property of the four #494 named that survived every
+    # re-reading, and it survived right up to being measured: the loss is a quantisation
+    # table, the table is 101 rows of DQT read off the encoder, and the encoder's own
+    # published source is wrong about it. So the word was accurate about the format and said
+    # nothing about the work, which is this submenu's lesson eleven times over.
     assert set(writer.MENU_ROWS) == {"Tiff...", "Raw Data...", "LUT...", "Text Image...",
                                      "BMP...", "PGM...", "FITS...", "ZIP...", "PNG...",
-                                     "Gif..."}
-    assert len(writer.MENU_GAPS) == 1 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
-    assert set(writer.MENU_GAPS) == {"Jpeg..."}
+                                     "Gif...", "Jpeg..."}
+    assert not writer.MENU_GAPS and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
+    assert set(writer.MENU_GAPS) == set()
 
 
 # ------------------------------- 5. nothing else in 1.54p reaches either class, and what follows
