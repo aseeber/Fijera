@@ -1743,7 +1743,19 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `ControlPanel.java`** and `claim_audit.transcribed_classes` keys on a `<ClassName>.java`
     # citation. That is #629's `LutWindow` cause a second time, and the two of them are the
     # only members of this family that are about **ij1's** shape rather than this port's.
-    assert census["refuses"] == 1254, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1254 -> 1255 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, and the
+    # blind spot above gains a **fifth and sixth** member of the opposite kind. Four methods
+    # arrived and the census sees two: `Commands.ij` (`built`) and `Commands.quit`
+    # (`refuses`). It cannot see `Ij.cleanup` or `WindowManagerState.close_all_windows` at
+    # all -- measured, 205 class names in the census and not one of `Ij`, `IJ`,
+    # `WindowManager`, `WindowManagerState`. #613, #615, #621, #629 and #631 were all about
+    # **ij1's** shape; these two are the first about **this port's own renaming**, and they
+    # are permanent rather than incidental: `ij.py` spells the class `Ij` because `IJ` is
+    # the singleton, and `window_manager.py` spells it `WindowManagerState` because
+    # `WindowManager` is the instance. Two of the port's most-called classes have never had
+    # a row here and every landing that touched them has been under-counted in silence.
+    assert census["refuses"] == 1255, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1760,7 +1772,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1111 at #596 and 1118 at #597, "
                                       "1172 at #605, 1179 at #606, 1187 at #614, "
                                       "1220 at #613, 1230 at #615, 1234 at #621 "
-                                      "and 1237 at #623")
+                                      "and 1237 at #623, 1254 at #631 "
+                                      "and 1255 at #630")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2222,7 +2235,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `ChannelSplitter`. So on this landing the split is decided less by *arity of effect*
     # than by which methods happen to call a function whose name collides with ij1's, which
     # is the sharpest thing this pair has said about its own derivation.
-    assert census["built"] == 899, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **899 -> 900 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, **one**
+    # against one on the refusing side, and the pair is as small as it gets because the
+    # census can only see two of the landing's four methods. `Commands.ij` is `built` --
+    # its one statement is `imagej.to_front`, a module function whose body is an `if` over
+    # an unset listener -- and `Commands.quit` `refuses`, because `imagej.quit` starts a
+    # thread whose body reaches `generic_dialog`. *Arity of effect* again, at an arity of
+    # one: the built method does nothing but ask whether an application exists.
+    assert census["built"] == 900, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2235,7 +2256,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "859 at #581, 857 at #586, 861 at #587 "
                                     "880 at #588, 881 at #596, 877 at #597, 859 at #605, 869 at #606, "
                                     "876 at #614, 877 at #613, 883 at #615 "
-                                    "and 893 at #621")
+                                    "and 893 at #621, 899 at #631 "
+                                    "and 900 at #630")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2590,7 +2612,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # a preference, and what makes it *this row's* barrier is that the committed cell is made
     # of nothing else. A site set can be wide and correct, which every entry above assumes
     # away by being narrow.
-    assert len(by) == 14, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **13 at [#630](https://github.com/aseeber/PyFiji/issues/630)**, one retired by
+    # landing and its one label running -- and it is the entry whose departure this table's
+    # own reader should find least interesting and `commands-lifecycle.md` should find most.
+    # `ImageJ.quit` was the **narrowest** site set here, 1 of 422 at `guarded`, `partial`
+    # and `sealed` alike, and the reason `mechanism_reach.NARROW` exists at all. It leaves
+    # and the narrowest reading in the file **does not move**, because `Menus.uninstallPlugin`
+    # ties it exactly. Read against the entry above -- the widest set arriving -- the pair
+    # bounds what a site set may be, and neither bound is a defect.
+    assert len(by) == 13, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2654,7 +2684,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "and 14 at #631 (NONE retired, ONE declared, a label re-filed "
                            "onto it when the window its old name promised was built), "
                            "the first arrival here with no departure beside it and the "
-                           "widest site set in the table")
+                           "widest site set in the table, "
+                           "and 13 at #630 (one retired by landing, its ONE label "
+                           "running), the NARROWEST site set this table has held and the "
+                           "one mechanism_reach.NARROW was invented for -- and the "
+                           "narrowest reading in the file does not move when it goes, "
+                           "because Menus.uninstallPlugin ties it at 1 of 422")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -2798,7 +2833,21 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # causes, one number, and the paragraph above's argument now has three legs instead
         # of two: this set cannot distinguish a correct boundary from an absent graph from a
         # node that is a stand-in.
-    assert len(flat) == 4, "sealed still discriminates on 14 of the 18"
+        #
+        # **4 -> 3 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, and the
+        # departure is a **fourth** kind of flatness, which makes the paragraph above
+        # four-legged. `ImageJ.quit` read `guarded 1`, `partial 1`, `sealed 1` because the
+        # method has **two call sites in all of ij1** (`Commands.java:45` and
+        # `ImageJApplet.java:40`) and only one of them is a row -- flat because the
+        # mechanism is genuinely that narrow, not because the boundary is correct, not
+        # because the class is a leaf and not because the node was a stand-in. So the four
+        # causes this number cannot tell apart are: a correct boundary, an absent graph, a
+        # substitute node, and a mechanism with nowhere to be reached from.
+        #
+        # It is also the member `mechanism_reach.NARROW` was invented for, and the
+        # narrowest reading in the asset does not move when it goes, because
+        # `Menus.uninstallPlugin` ties it at 1 of 422.
+    assert len(flat) == 3, "sealed still discriminates on 14 of the 17"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six
@@ -2917,7 +2966,23 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # cannot be retired by a transcription: it is flat because `ImageJ.quit` is reached from
     # one row and reaches nothing, and the row behind it is `File > Quit`, whose refusal is a
     # ruling about this port not owning the process rather than a class nobody has written.
-    assert "ImageJ.quit" in flat, "the member no transcription can retire"
+    #
+    # **AND [#630](https://github.com/aseeber/PyFiji/issues/630) TOOK IT, WHICH IS A FOURTH
+    # LANDING IN A ROW AND THE FIRST WHERE THE REASON FOR THE CHOICE IS WHAT WAS WRONG.**
+    # The paragraph above picked `ImageJ.quit` because it *"cannot be retired by a
+    # transcription: ... the row behind it is `File > Quit`, whose refusal is a ruling about
+    # this port not owning the process rather than a class nobody has written"*. It was
+    # retired by a transcription, and the **ruling** was the part that gave way: #493 had
+    # ruled that `ij!=null` is answered per site, and `Commands.java:44` is a site it did
+    # not cover. That is `tests/test_no_faithful_form.py`'s finding at #629 arriving here --
+    # *a prediction about which refusals are hard is the thing that keeps being wrong*, and
+    # a witness picked by that prediction inherits the error.
+    #
+    # So the witness is not replaced. The flat **set** is pinned instead, in both
+    # directions, which needs no argument about which member is safe and goes red the same
+    # way whichever one the campaign pays next.
+    assert sorted(flat) == ["Menus.uninstallPlugin", "java.awt.print.PrinterJob",
+                            "the JVM's own property table"], flat
     assert len(flat) >= 2, "a derived witness list needs something in it"
     for name in flat:
         assert by[name]["sealed"] == by[name]["guarded"], name

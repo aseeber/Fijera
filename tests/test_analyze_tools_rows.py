@@ -807,7 +807,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # What the new entry names is a **ruling** and not an absence, which is the one kind of
     # name these three can never be waiting on: ADR 0011 forbids a write, and a form on the
     # screen is not a write.
-    assert len(cs.MECHANISM_NAMES) == 14
+    #
+    # **13 after [#630](https://github.com/aseeber/PyFiji/issues/630)**, a twenty-second
+    # landing and a return to the ordinary direction: `ImageJ.quit` is retired because
+    # `File > Quit` runs, and that entry never held a second label. The three rows here are
+    # untouched a twenty-second time, and the one line it is worth is that the departing
+    # name is the first these three have watched go whose *statements* were all true --
+    # what kept it in the vocabulary was a clause quoting another ticket's ruling at a site
+    # that ruling did not cover.
+    assert len(cs.MECHANISM_NAMES) == 13
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

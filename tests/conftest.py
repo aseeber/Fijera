@@ -316,6 +316,39 @@ def _no_leaked_file_chooser_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_application_door():
+    """Shut `ij.ImageJ`'s two process-wide doors after every test, and put its three flags
+    back ([#630](https://github.com/aseeber/PyFiji/issues/630)).
+
+    `_no_leaked_dialog_door`'s caution applied to the seams `File ▸ Quit` runs on, and this
+    is the one where what leaks would **end the pytest process**. Any module that builds a
+    `MainWindow` leaves `imagej.dispose_listener` pointing at the widget's `close` and
+    `imagej.exit_listener` at `QApplication.quit`; the next test to drive `Quit` — and
+    `tests/test_menus.py` walks the menu, so any later sweep over `BUILT_LABELS` reaches it
+    — would then hide somebody else's fixture window and ask Qt to leave its event loop.
+
+    `imagej.exit_when_quitting` is what stops that being fatal today: `ImageJ.java:764` sets
+    it in `main` and `pyfiji.__main__` is the only place in the tree that does, so the second
+    listener is unreachable in a test however the row is driven. **That is a reason to have
+    this fixture and not a reason to skip it** — it is one `exit_when_quitting = True` in a
+    future test away from being the failure mode `_no_leaked_file_chooser_door` records, and
+    the first listener leaks without any flag at all.
+
+    `imagej.reset` is the flags and not the doors, for the rule those fixtures state from
+    the other side: a door is `ui/`'s to open, so it is this file's to shut. After rather
+    than before, like the fixtures around it, so a test that installed a recorder can still
+    inspect what it captured.
+    """
+    from pyfiji.ij1 import imagej
+
+    yield
+    imagej.dispose_listener = None
+    imagej.exit_listener = None
+    imagej.exit_when_quitting = False
+    imagej.reset()
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_screen_door():
     """Shut the **screen**'s process-wide door after every test
     ([#599](https://github.com/aseeber/PyFiji/issues/599)).

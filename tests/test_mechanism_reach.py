@@ -268,7 +268,14 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     # end — the mechanism re-read, re-filed or built — and not one was a change in how
     # many callers the member had, which is `tools/mechanism_reach.py`'s own reading of
     # the same departure.
-    assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
+    # **`ImageJ.quit` left at [#630](https://github.com/aseeber/PyFiji/issues/630)**, built —
+    # and it is the member this tuple was invented for, the one `commands-lifecycle.md` §5
+    # is about. So the tuple is down to two of the three it opened with, and the departure
+    # measures nothing: `Menus.uninstallPlugin` reads `guarded` at 1 of 422 as well, so the
+    # narrowest reading in the table is unchanged and the exemption is exactly as necessary
+    # as it was. A set whose first member's departure moves no number is a set that stopped
+    # being about that member.
+    assert mr.NARROW == ("Menus.uninstallPlugin",
                          "java.awt.print.PrinterJob",
                          # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s eight**,
                          # and they are the largest arrival this tuple has had by a factor of
@@ -431,19 +438,26 @@ def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(monkeypa
     ever buy something at a `NARROW` site, either the mechanism widened or an edge appeared,
     and both are readings. Planted by moving the `partial` figure rather than by editing the
     asset, so the clause is exercised without the digest going red for a second reason.
+
+    **The planted mechanism is read off `mr.NARROW` rather than named**
+    ([#630](https://github.com/aseeber/PyFiji/issues/630)). It was `ImageJ.quit` from #305 to
+    #630, and that member was *built* — so a test naming it would have gone red for the one
+    reason this clause is not about. The tuple's first member is whichever one survives, and
+    the clause is about the property and not about the name.
     """
     real = mr.calibrate
+    planted = mr.NARROW[0]
 
     def widened(tree, population=None):
         rows = real(tree, population)
         for row in rows:
-            if row["mechanism"] == "ImageJ.quit" and row["reading"] == "partial":
+            if row["mechanism"] == planted and row["reading"] == "partial":
                 row["ruled_out"] = str(int(row["ruled_out"]) - 1)
         return rows
 
     monkeypatch.setattr(mr, "calibrate", widened)
     found, _ = mr.findings()
-    assert any("is NARROW" in f and "ImageJ.quit" in f for f in found), found
+    assert any("is NARROW" in f and planted in f for f in found), found
 
 
 def test_no_row_backing_class_is_left_without_an_arm(tree):
@@ -1251,9 +1265,12 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
     a row cannot stop reaching a mechanism it reached before.
 
     **`NARROW` is exempt from the first half and not from the second**
-    ([#305](https://github.com/aseeber/PyFiji/issues/305)). `ImageJ.quit` reaches one row at
-    either boundary — the row that names it — so it gains nothing, and that is the mechanism
-    being pinned to its own row rather than the two walks agreeing. The *"boundaries are the
+    ([#305](https://github.com/aseeber/PyFiji/issues/305)). `Menus.uninstallPlugin` reaches
+    one row at either boundary — the row that names it — so it gains nothing, and that is the
+    mechanism being pinned to its own row rather than the two walks agreeing. (The example was
+    `ImageJ.quit` until [#630](https://github.com/aseeber/PyFiji/issues/630) built it; the
+    replacement reads identically, 1 of 422 at both boundaries, which is why the exemption did
+    not move when the member it was written for left.) The *"boundaries are the
     same walk"* claim is about mechanisms with room to move, exactly as `partial > guarded`
     next door is. The second half stays universal, because a strict subset cannot lose a row
     however narrow the mechanism.

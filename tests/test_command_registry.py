@@ -2437,7 +2437,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # label, and found the other label's sentence had been pointing *past* its own next
     # statement the whole time. A refusal sentence names where a reader should look, and
     # nothing in this tree checks that it names the **first** thing in the way.
-    assert sum(counts) == len(live) == 20, (
+    #
+    # **20 -> 19 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one label:
+    # `File > Quit`. **And the vocabulary goes 14 -> 13**, so this is the plain shape again
+    # after #631's widening — one label ran, its entry held no other, and `ImageJ.quit` left
+    # `MECHANISM_NAMES` with it.
+    #
+    # The **eighteenth** shape all the same, and it is the one the entry above was reaching
+    # for. #631 found a refusal sentence that named the right class and not the first thing
+    # in the way; this one found a sentence whose every *statement* was right and whose
+    # *reason* was a ruling applied to a site it was not made for. `IJ.getInstance() is null
+    # here` is #493's words, quoted accurately, at a third site #493 did not rule on — and
+    # the place that ruling lives (`Ij.get_text_panel`'s docstring) says in as many words
+    # that the expression is answered **per site**. So a refusal can be falsified by reading
+    # the document it cites, which no landing here had done before and which nothing in this
+    # tree asks of a sentence that cites one.
+    assert sum(counts) == len(live) == 19, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2927,7 +2942,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # what it measures: the set is of files **cited by live refusals**,
                        # and a file can leave it while every sentence naming it is still
                        # true and still raised.
-                       "FileSaver.java", "ImageJ.java",
+                       #
+                       # **~~`ImageJ.java`~~ LEAVES with
+                       # [#630](https://github.com/aseeber/PyFiji/issues/630)**, and it is
+                       # the plainest departure this set has recorded since
+                       # `RankFilters.java`': `File > Quit`'s sentence cited
+                       # `ImageJ.java:700-706` and `:824-854`, that row runs, and no other
+                       # sentence in the tree cites the file. What makes it worth a line
+                       # beside the plainness is the contrast with the paragraph above it:
+                       # `Interpreter.java` left while every sentence naming it was still
+                       # true and still raised, and this one leaves with its sentence
+                       # **deleted** — the one clause of it that was not a statement of ij1
+                       # turned out to be a ruling applied to a site it was not made for.
+                       # Two departures, two kinds of *no longer cited*, and only one of
+                       # them is about the file.
+                       "FileSaver.java",
                        # ~~`RankFilters.java`~~ **left with
                        # [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is
                        # the last of #328's citations to go: the sentence that cited it

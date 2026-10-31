@@ -1601,7 +1601,16 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # is the third question above answered a third way: the bill was for the right thing, it
     # was paid, and for one of the two labels the thing behind it was not another mechanism
     # at all but a **ruling** — a preference write ADR 0011 forbids.
-    assert len(live) == 20
+    #
+    # **19 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one label out of
+    # the queue -- `File > Quit` -- and the axis needs a **fourth** question after the
+    # three above. Not *how big*, not *for the right thing*, not *is it the last thing*,
+    # but **is the reason still true**: every statement `ImageJ.quit`'s sentence made about
+    # `ImageJ.java` checked out, and what kept the label here was a clause quoting #493's
+    # ruling at a site #493 did not rule on. That one is answerable by reading the document
+    # the sentence cites, which is cheaper than any of the three above and which nothing in
+    # this tree asks of a sentence that cites one.
+    assert len(live) == 19
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1900,7 +1909,13 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # second entry in this vocabulary whose subject is a ruling (`a plugins directory PyFiji
     # may write into` is the first) arrives the same way the first did — a row re-filed onto
     # the decision standing in front of it — and that is now a shape rather than an incident.
-    assert len(declared) == 14
+    #
+    # **14 -> 13 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one name
+    # retired and none declared, so the pair reads `-1, -1` and the widening above lasted
+    # exactly one landing. `ImageJ.quit` held `File > Quit` from #305 and never a second
+    # label, which is why the vocabulary and the queue move together here where they moved
+    # apart one entry up.
+    assert len(declared) == 13
 
 
 # ===========================================================================
@@ -2502,7 +2517,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # landing that made a method work and a mechanism that arrived moving nothing, and this
     # is the shape they are exceptions to — a row lands, its one door goes, the number falls
     # by one. Measured per file against a `git archive HEAD` tree, not inferred.
-    assert port_barrier.REFUSING_DEFS == 342
+    #
+    # **342 -> 343 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one def --
+    # `window_manager._refuse_second_pass` -- and it moves **up** on a landing that made a
+    # row run, which is the second time in three landings this pin has done that. The def
+    # is `WindowManager.java:480-490`, an arm unreachable from every caller this port has,
+    # and it is a `def` that is an address, so `WHOLE_BODY_REFUSALS` moves with it for once
+    # (81 -> 82). **Where a refusal is placed decides which of the two counts sees it**: the
+    # first draft of this landing left the raise at the end of `close_all_windows` and moved
+    # only this one.
+    assert port_barrier.REFUSING_DEFS == 343
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2750,7 +2774,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # entries above are each an explanation of why the two numbers *disagreed*. The gap this
     # pair measures is how much of a landing is inside methods it built; this landing built
     # twenty-two methods that raise nothing at all, so the gap does not move.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 81
+    #
+    # **81 -> 82 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, +1 against
+    # `REFUSING_DEFS` **also +1** -- the pair moving together a second landing running, and
+    # in the other direction. `window_manager._refuse_second_pass` is a whole-body raise and
+    # a door, so it counts once in each. What is worth the line is that it nearly did not:
+    # the first draft put that raise at the end of `close_all_windows`, which moved
+    # `REFUSING_DEFS` alone and would have been this pair's gap opening for a reason that is
+    # not about the landing at all. **Where a refusal is placed decides which of these two
+    # counts sees it**, which the three entries above explain the *consequences* of and none
+    # of them states.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 82
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3138,7 +3172,14 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # stopped being the common case for this pin, and what replaced it is *a row stopped
     # being excused*. The corpus rose 586 -> 590 over 182 -> 183 files, all four arriving
     # sites in the two files this landing wrote.
-    assert silent_arms.ROW_EXPOSURE == 218
+    # **218 -> 219 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one row --
+    # `File > Quit`, a twentieth consecutive landing whose arriving row is the row it made
+    # run, and the **fourth** consecutive one where `--rows`' own total does not move (233
+    # before, 233 after). Sixteen of twenty now, and four in a row on the wrong side. The
+    # corpus rose 590 -> 594 over 183 -> 184 files, all four arriving sites in
+    # `ij1/imagej.py`, which had carried none at all until this landing gave it four arms
+    # it names and does not take.
+    assert silent_arms.ROW_EXPOSURE == 219
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -705,10 +705,9 @@ def test_the_table_totals_the_size_that_kept_it_out_of_the_repository():
     #45 and #48 each give two figures: *"24.1 MB against a 6.3 MB repository"* in the
     fixture paragraph and *"re-downloads 64 MB"* a few lines away. The second is the
     right one. The 36 files total 66,067,704 bytes, which is 63.0 MiB, against
-    `samples_survey.TRACKED_BYTES` of tracked content — so the samples are several times
-    the repository, not the fraction "24.1 MB" would have made them, and ADR 0012's
-    refusal of a 15.1 MB dependency carries further than the ticket thought rather than
-    less far.
+    `samples_survey.TRACKED_BYTES` of tracked content — so the samples are larger than the
+    repository, not the fraction "24.1 MB" would have made them, and ADR 0012's refusal of
+    a 15.1 MB dependency carries further than the ticket thought rather than less far.
 
     **The multiple is deliberately not written down here.** It used to say *"eleven times
     the repository"*, which was 63.0/5.8 when #48 measured it and 63.0/7.66 by
@@ -718,6 +717,17 @@ def test_the_table_totals_the_size_that_kept_it_out_of_the_repository():
     `tests/test_tracked_size.py`, since
     [#117](https://github.com/aseeber/PyFiji/issues/117) gave the ratchet around it a
     pre-commit hook and a home. The ratio is left to be computed rather than remembered.
+
+    **~~*"several times the repository"*~~ WAS THE SAME MISTAKE WITH THE DIGITS REMOVED**
+    ([#630](https://github.com/aseeber/PyFiji/issues/630)). That landing crossed
+    `tools/tracked_size.py`'s band and re-measured `TRACKED_BYTES` at 56,652,998, which puts
+    the ratio at **1.17** — so the sentence above was false, and so were the same claim in
+    `samples_survey`'s module docstring and *"an order of magnitude smaller"* in
+    `ij1/url_opener.py`. The paragraph above solved the staleness of the **number** and the
+    three places that quoted it then wrote a **magnitude**, which goes stale by exactly the
+    same mechanism and is harder to notice because it does not look like a measurement. All
+    three now give both measured figures and no multiple, which is what *"left to be
+    computed"* has to mean if it is to mean anything.
 
     Pinned exactly rather than as a range: it is a property of 36 files whose digests
     are committed beside it, so a wobble here means one of them changed upstream and

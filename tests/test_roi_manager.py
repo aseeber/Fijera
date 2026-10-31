@@ -317,7 +317,14 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # a name describing the wrong thing; this one adds the third kind of event this ledger
     # can see -- a name arriving for a row whose sentence moved **forward** past a mechanism
     # that had just been built.
-    assert len(names) == 14
+    # **13 since [#630](https://github.com/aseeber/PyFiji/issues/630)** retired
+    # `ImageJ.quit` -- a **twenty-second** movement, and the nineteen are untouched a
+    # twenty-second time on the shortest argument this ledger has had to make: the
+    # application's own ending is not a window. What it adds to the three kinds of event
+    # above is a fourth -- a name whose every statement about ij1 was right, retired
+    # because the *reason* beside those statements was another ticket's ruling applied to
+    # a site that ruling did not cover.
+    assert len(names) == 13
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

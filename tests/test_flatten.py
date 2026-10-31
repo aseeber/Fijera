@@ -850,7 +850,14 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # says this count has no column for whether a bill is for the right thing; this one says
     # it has no column for whether the bill is the **first** one either -- `Open as Panel`
     # named the window, the window was built, and the row stops two statements before it.
-    assert len(live) == 20, (
+    # **20 -> 19 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, one label:
+    # `File > Quit`, with the vocabulary falling 14 -> 13 beside it. Two entries up this
+    # count is said to have no column for whether a bill is for the right thing, and one up,
+    # none for whether it is the first thing in the way. This landing adds a third: it has no
+    # column for whether the *reason* a sentence gives is still true. `ImageJ.quit`'s was a
+    # correct quotation of #493's ruling at a site #493 did not rule on, and every statement
+    # of ij1 in the same sentence checked out.
+    assert len(live) == 19, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -882,7 +889,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 21 after #629's one-and-one -- the first entry this queue has lost whose "
         "mechanism was PAID and whose other label kept refusing, on something behind it, "
         "and 20 after #631's one label against a vocabulary that GREW, where the entry "
-        "fell by two because the second label re-filed onto the arriving name")
+        "fell by two because the second label re-filed onto the arriving name, "
+        "and 19 after #630's one-and-one -- the first entry this queue has lost to a "
+        "sentence whose every STATEMENT about ij1 was true and whose REASON was another "
+        "ticket's ruling applied to a site that ruling did not cover")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -950,7 +960,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # **ruling** rather than an absence -- `a preference write`, ADR 0011 -- so it is the
     # second name here whose subject is a decision, and the only one of the fourteen that
     # cannot be retired by writing code.
-    assert len(cs.MECHANISM_NAMES) == 14, (
+    # **14 -> 13 with [#630](https://github.com/aseeber/PyFiji/issues/630)**: one retired,
+    # none declared, its one label freed. `ImageJ.quit` held `File > Quit` from #305 to #630
+    # and never anything else, so the entry and the label go together -- which is the plain
+    # shape, and an **eighth** axis all the same. The seven above are ways of being wrong
+    # about a mechanism: its size, its site set, its class, whether it was paid. This one's
+    # sentence was right about every statement of ij1 it made, and what kept it here was a
+    # clause quoting ANOTHER ticket's ruling -- #493's `IJ.getInstance() is null` -- at a
+    # site that ruling did not cover. So an entry can be retired by reading the document it
+    # cites, and nothing in this tree asks that of a sentence that cites one.
+    assert len(cs.MECHANISM_NAMES) == 13, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -1004,7 +1023,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "Bar... turned out to be waiting on ij.gui.TextRoi.drawText behind it), "
         "and 14 after #631 (NONE retired, ONE declared, ONE label freed -- the first "
         "arrival on a landing that retired nothing, and the only name here that cannot "
-        "be retired by writing code: a preference write is ADR 0011's ruling)")
+        "be retired by writing code: a preference write is ADR 0011's ruling), "
+        "and 13 after #630 (one retired, none declared, its ONE label freed -- and the "
+        "FIRST entry this vocabulary has lost to a sentence whose every STATEMENT "
+        "about ij1 was true: what kept ImageJ.quit here was a clause quoting #493's "
+        "ruling at a site that ruling did not cover)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

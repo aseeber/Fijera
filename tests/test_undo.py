@@ -674,13 +674,27 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     # So the loop below is the right population for exactly the reason it was derived — an
     # arm can leave this table by being built without becoming something `Commands().run`
     # can be made to demonstrate here, and a hand-kept tuple would have hidden that.
-    assert set(commands.NOT_TRANSCRIBED) == {"quit", "startup"}
+    # **`quit` left it with [#630](https://github.com/aseeber/PyFiji/issues/630)**, the
+    # fourth, and it leaves this loop with **one** member — the first time the population has
+    # been small enough for the derivation to matter the other way round: a one-element set
+    # makes *"does each arm raise with its own row's sentence"* a claim about one string, and
+    # `tests/test_commands.py`'s two-door comparison is what still holds it.
+    #
+    # The same landing built the `ij` arm, which is why the line below it moved too. The
+    # docstring above calls `ij` *"the one left on the old wording ... it has no mechanism to
+    # name and falls to `run`'s terminal raise"*: the first half is still true and the second
+    # stopped being, because the arm's two statements are `IJ.getInstance()` and `toFront()`
+    # and `imagej.to_front` has been both since `Window ▸ Main Window [enter]`. So the
+    # terminal raise is now reached by an argument that does not exist and by nothing else,
+    # which is the stronger assertion and is what is made here.
+    assert set(commands.NOT_TRANSCRIBED) == {"startup"}
     for arg in commands.NOT_TRANSCRIBED:
         with pytest.raises(NotTranscribed, match="PyFiji has no ") as raised:
             Commands().run(arg)
         assert str(raised.value) == f"PyFiji has no {commands.NOT_TRANSCRIBED[arg]} yet"
+    assert Commands().run("ij") is None
     with pytest.raises(NotTranscribed, match="Commands.run"):
-        Commands().run("ij")
+        Commands().run("<no-such-argument>")
 
 
 def test_an_unregistered_label_is_still_a_silent_no_op():

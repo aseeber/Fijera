@@ -2433,7 +2433,37 @@ POPULATION_FLOOR = 482
 #: restore, the `upIcon` and the `ComponentListener` it does not wire. Every one of those is
 #: an arm the code **takes anyway**, which is this tool's own subject and is why the module
 #: is in the corpus while the row runs.
-ROW_EXPOSURE = 218
+#: **218 -> 219 with [#630](https://github.com/aseeber/PyFiji/issues/630)**, a twentieth
+#: consecutive landing whose arriving row is the row it made run — `File ▸ Quit`, `--rows`
+#: prints `commands 10` where it printed 9 — and the **fourth** where `--rows`' own total
+#: does not move at all (233 before, 233 after). So the published caution now reads right
+#: sixteen of twenty times and wrong on each of the last four, and the entry above was right
+#: that *a rise means a row joined* has stopped being the common case: it has not been the
+#: case since #623.
+#:
+#: The corpus rose 590 -> **594** over 183 -> **184** files, and all four arriving sites are
+#: in `ij1/imagej.py`, which had carried none at all. That module was `version()`,
+#: `startup_status()` and `to_front()` — transcription that declines nothing — and the quit
+#: block names four things it does not do: `Thread.setPriority` (Python threads carry no
+#: priority), `IJ.getApplet()` (there is no applet), `Prefs.savePreferences` (ADR 0011) and
+#: the geometry `saveWindowLocations` would have stored (the non-image window protocol is
+#: `get_title()` and `to_front()`). Every one is an arm the code **takes anyway**, which is
+#: this tool's own subject.
+#:
+#: **And the refusing bucket nearly gained its first member, which is the finding to keep.**
+#: `window_manager.close_all_windows` ended on a trailing `raise` in the first draft, and
+#: `_always_raises` read the whole method as a scope where *every* path raises — because it
+#: walks top-level statements and an `ast.If` with no `else` is not a form it models, so
+#: `if imagej.quitting(): return True` is invisible to it. The method returns on every
+#: reachable path. That would have been a **false** member of a population #195 measured
+#: empty, and it would have printed the `Prefs.closingAll` sentence in that docstring as
+#: sitting under a refusal it is not under. The repair was in the transcription rather than
+#: here — `window_manager._refuse_second_pass`, the raise moved one frame down, which is the
+#: house idiom and has its own reason — but the predicate's blind spot is real and is written
+#: down in that function's docstring, where the next reader of a trailing refusal will meet
+#: it. `reachable` fell 43 -> 42 with the move, which is the pair working as designed: the
+#: weak half followed the raise and the strong half stopped being wrong.
+ROW_EXPOSURE = 219
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -96,10 +96,18 @@ def main(argv=None):
 
     from PySide6.QtWidgets import QApplication
 
+    from pyfiji.ij1 import imagej
     from pyfiji.ui.main_window import MainWindow
 
     app = QApplication(sys.argv[:1])
     win = MainWindow()
+    # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after
+    # `main:763` builds the frame itself. Here and not in `MainWindow.__init__` because that
+    # is where ij1 puts it: a JVM that was handed an existing instance, or that embedded one,
+    # quits without ending the process. This is the only assignment in the tree, which is
+    # what keeps `File ▸ Quit` from ending a pytest run
+    # ([#630](https://github.com/aseeber/PyFiji/issues/630)).
+    imagej.exit_when_quitting = True
     win.move(60, 60)
     win.show()
 

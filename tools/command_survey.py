@@ -1577,7 +1577,34 @@ MECHANISM_NAMES = (
     # name gates and has no column for what paying it costs — which is why the two
     # paragraphs above exist as prose rather than as a column, and why the next reader of
     # a one-label entry should read the module's own docstring before pricing it.
-    ("ImageJ.quit", r"ImageJ\.quit"),
+    # ~~`ImageJ.quit`~~ RETIRED BY [#630](https://github.com/aseeber/PyFiji/issues/630),
+    # **the first entry this table has lost to a ticket that found the sentence's *reason*
+    # false while every statement in it was true.** It held one label from #305 to #630 —
+    # `File ▸ Quit` — and its sentence described `ImageJ.java:700-706` and `:824-854`
+    # correctly, named the thread, the poll, the dialog and `closeAllWindows`, and then
+    # ended *"IJ.getInstance() is null here, so the literal transcription of this row's two
+    # lines (Commands.java:44-45) is a no-op"*. That clause is #493's ruling quoted
+    # accurately and applied to a site #493 did not rule on. `Ij.get_text_panel`'s docstring
+    # — the place the ruling lives — says in as many words that `ij!=null` *"means two
+    # different things in ij1's own source"* and is answered **per site**, and
+    # `Commands.java:44` asks a third thing: is there an application to **end**.
+    #
+    # **So an entry can be retired by a reading rather than by a build**, which is a
+    # retirement cause this table has not had. The four before it went because a class was
+    # built (`ij.io.FileOpener`, `IJ.saveAs`, `IJ.selectWindow`) or because the one label
+    # left on a name it had never been filed under (`TiffDecoder.getTiffInfo`). This one's
+    # method is built too — `ij1/imagej.py`'s quit block and
+    # `window_manager.close_all_windows` — but the thing that had kept it in the queue for
+    # 325 tickets was a conjunct nobody had re-read against the ruling it cited.
+    #
+    # **And one clause of it was true and wrongly aimed**, which is the finding to carry
+    # forward: the `GenericDialog` is real and this row cannot reach it. `windowClosed` is
+    # written at one statement in 1092 lines (`:670`, inside `windowClosing`) and read at
+    # one (`:848`), so *Are you sure you want to quit ImageJ?* belongs to the title-bar X.
+    # Three refusal sentences and this ticket's own body put that box in front of the row;
+    # `imagej.asks_before_quitting` is where the condition that rules it out now lives.
+    # `mechanism_reach.SITES`' node and `NARROW`'s membership go in the same commit, which
+    # is what that tool's `vocabulary` clause asks for in both directions.
     # **`IJ.selectWindow` was here from #305 to
     # [#613](https://github.com/aseeber/PyFiji/issues/613), and it is the entry retired for
     # being paid whose retirement says the most about what this table cannot see.** It had
