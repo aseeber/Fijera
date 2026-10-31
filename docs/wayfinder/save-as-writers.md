@@ -820,3 +820,173 @@ reading to be cheap and the asset to be the whole cost.
   methods with no caller in the pinned tree.
 * **`LZWEncoder` (`:1741-2056`)**, byte-identical to `LZWEncoder2` and constructed by
   nothing. The port transcribes the one with a caller and names the other.
+
+## 9. [#628](https://github.com/aseeber/PyFiji/issues/628): the JPEG encoder, measured — and the reading of it was wrong
+
+§8.8 ended by pricing this row for whoever took it next: *the next reader pricing it should
+expect a measurement, and should expect the reading to be cheap and the asset to be the whole
+cost.* Half of that is right. The asset is **323,528 bytes against a 56,899,349-byte tracked
+tree, 0.57%**, and one `jjs` round took it — ADR 0012's arithmetic, measured rather than
+assumed. The reading was not cheap, because **the reading that was already written down was
+wrong**, and what found that out was the measurement rather than a second read of the source.
+
+`Jpeg...` runs. `command-effects.tsv:72` reproduces whole on the first drive, on both
+specimens, digest included:
+
+```
+a   o.tif  1953:ecdd7cd3      a 64x64x17 8-bit stack, flattened, thresholded
+b   o.tif  1017:f96b4c9b      a 96x64x16 16-bit stack, flattened
+```
+
+`writer.PATH_ARMS` is now **empty** — all eleven arms of `ij.plugin.filter.Writer` run, for
+the first time since #449 opened the submenu — and `an ImageIO encoder` leaves
+`MECHANISM_NAMES` and `mechanism_reach.SITES`. The queue falls 18 → 17 and the vocabulary
+12 → 11.
+
+### 9.1 The quantisation tables are not libjpeg's, and the disagreement reaches quality 85
+
+`file_saver.py`'s #623 paragraph named the bill exactly: *`jccolor`'s RGB-to-YCbCr,
+`jcsample`'s 2x2 box filter, `jfdctint`'s `JDCT_ISLOW` integer DCT, `jcdctmgr`'s quantisation
+off the baseline tables scaled by the quality, `jchuff`'s standard Huffman tables and
+`jcmarker`'s JFIF header*. Six of those seven are IJG's and are transcribed as IJG wrote them.
+The seventh is not.
+
+IJG scales a quantisation table with integers (`jcparam.c`):
+
+```c
+temp = ((long) basic_table[i] * scale_factor + 50L) / 100L;
+```
+
+where `scale_factor` is itself the integer `5000/quality` or `200 - quality*2`. The JDK never
+calls that function. It uses `javax.imageio.plugins.jpeg.JPEGQTable.getScaledInstance`, which
+is **float**:
+
+```java
+sv = (int) ((qTable[i] * scaleFactor) + 0.5f)
+```
+
+seeded from the `float` quality `JpegWriter.java:76` hands over as `quality/100f`. Against the
+101 DQT segments the reference reads off the encoder's own output, the IJG rule misses **1,032
+of 12,928 entries, over 57 of the 202 tables and 35 distinct qualities**.
+
+**One of those 35 is 85**, which is what `prefs.JPEG` holds on this install, so the
+disagreement is not confined to the ends of the range. At quality 85 it is four entries of the
+luminance table and all four are rounding ties: `2.0f - 2.0f*0.85f` is `0.29999995231628418`,
+a hair *below* three tenths, so a base of 35 scales to `10.9999983` and truncates to 10 where
+`(35*30 + 50)/100` is exactly 11. The bases are 35, 55, 55 and 95; their exact products are
+10.5, 16.5, 16.5 and 28.5.
+
+Three independent decisions have to go the same way to land those four bytes:
+
+* the scale must be seeded from the **float** quality. The same expression seeded from the
+  integer percent — `50.0f/quality`, which is what a reader coming from IJG reaches for —
+  misses 8 of the 12,928;
+* the arithmetic must be **float32**. In double, `2.0 - 2.0*0.85` is `0.30000000000000004`, a
+  hair *above*, and answers IJG's wrong number by a different route;
+* the truncation must be a cast and not a round.
+
+Each is a test in `tests/test_jpeg_writer.py`. The general form is the one `measuring.md`
+states, and this is an unusually sharp instance of it: **the source was available to read, the
+reading was accurate about libjpeg, and libjpeg is not the whole of what runs.**
+
+### 9.2 The other five free choices, each read rather than assumed
+
+| choice | what the reference says |
+|---|---|
+| Huffman tables | the standard T.81 K.3 four, unoptimised — byte-identical across all 36 RGB cases including `flat` (a 6-byte scan) and `rand` |
+| marker order | `SOI,APP0,DQT,DQT,SOF0,DHT,DHT,DHT,DHT,SOS,ECS,EOI`; one table per DQT marker, never two in one; no `DRI` at any quality |
+| JFIF version | **1.02**. libjpeg 6b's own `jpeg_set_defaults` leaves `JFIF_minor_version` at 1, so the JDK sets it itself |
+| density | unit 0, 1×1, no thumbnail |
+| the `quality>=90` fork | `JpegWriter.java:85-123` walks a DOM tree to set two attributes, and it moves **one byte of SOF0** — `0x22` to `0x11`. Same markers, same two DQTs, same four DHTs |
+
+The last one is why `jpeg_image_writer.write` takes a `subsampling` argument instead of
+growing a metadata tree: thirty-eight lines of ij1 resolve `ImageTypeSpecifier`, `IIOMetadata`
+and three `org.w3c.dom` interfaces to write a nibble pair, and the reference measured both
+arms rather than reasoning about either.
+
+### 9.3 `g.drawImage` onto `TYPE_BYTE_GRAY` is the identity, which a reading would not predict
+
+`JpegWriter.java:53` makes the destination and `:60` draws into it, so what the encoder sees
+is what Java2D's blit left. `BufferedImage.TYPE_BYTE_GRAY`'s colour space is
+`ColorSpace.CS_GRAY`, a *linear* grey ICC profile, and sRGB is not linear — so a reading
+predicts a gamma curve here, out by up to 70 grey levels.
+
+It is not one. The `blit` group drove all 256 greys and 256 non-grey colours through the real
+`drawImage`, and the answer is
+
+```
+gray = (77*r + 150*g + 29*b + 128) >> 8
+```
+
+over all 512 samples. The three weights sum to exactly 256, so a grey `(v,v,v)` comes back as
+`v` **exactly**. And `:51`'s first conjunct is `isDefaultLut()`, so a default LUT — the
+identity ramp — is the only thing that can reach that arm: the conversion is real, and it is
+the identity everywhere the row can get to it.
+
+### 9.4 Two defects the `NO_ENCODER` sentinel had been standing in front of
+
+`writer-reference.tsv`'s `bytes` group holds six JPEGs Fiji's own JVM wrote through
+`FileSaver.saveAsJpeg` — a second oracle, independent of the designed matrix, and the one that
+reaches the **greyscale** and `COLOR_256` arms the committed cell cannot. While the arm
+refused, `writer_survey`'s `NO_ENCODER` sentinel excused all 18 of those cells. Unexcusing them
+turned up two defects and **neither is in the JPEG encoder**:
+
+* **`png_writer._is_default_lut` answered `true` for an RGB plane.**
+  `ImageProcessor.java:390-392` returns false when `getIndexColorModel()` is null, and
+  `ColorProcessor.java:61` installs a `DirectColorModel` — so ij1 never looks at a ramp for an
+  RGB processor. ADR 0007's one `Plane` hands an RGB processor the *identity ramp* as its
+  palette, so the fall-through found a default LUT and said so. Inert in `PNG_Writer`, whose
+  two callers both decide `COLOR_RGB` one statement earlier; live at `JpegWriter.java:51`,
+  where the `rgb` specimen came out as a one-component JPEG against Fiji's three.
+* **`writer_survey.bytes_row` produced every JPEG cell at quality 100**, because the `jpegq`
+  group runs before `bytes` and leaves `FileSaver.jpegQuality` wherever its last case put it.
+  `writer-env.tsv:17` says `jpeg.quality 85`.
+
+The second is the one worth generalising. **A sentinel that stands in for a comparison stands
+in for its preconditions too**, and that one had nothing to do with the format: it was a
+module-level slot another group had moved, of exactly the kind the `animator.reset()` three
+lines above it exists for. A cell nobody compares is a cell whose setup nobody checks.
+
+### 9.5 What the instruments say, and the one that says nothing
+
+* **The barrier census is byte-identical at 909/1277/1 over 2187**, across two new modules and
+  about nine hundred lines. `ij1/jpeg_writer.py` holds `ij.plugin.JpegWriter` as module
+  functions, so it is the **ninth** instance of #615's module-not-a-class blind spot; and
+  `ij1/jpeg_image_writer.py` is a JDK stand-in with no `.java` citation to key on, which is
+  `zip_output_stream`'s and `png_image_writer`'s position.
+* **`silent_arms`' corpus rises 607 → 612 over 185 → 186 files and `ROW_EXPOSURE` does not
+  move**, holding at 221 with `--rows`' own total flat at 234. All five arriving sites are on
+  `ij1/jpeg_writer.py`, measured per file. **The module that carries them is not the module
+  the row is registered on**: `Jpeg...` is an argument of `ij.plugin.filter.Writer`, so
+  `executer` registers it from `ij1/writer.py` — which carries no sites at all, because its
+  refusal sentences are derived from a table rather than written — while
+  `ij1/jpeg_writer.py` is `ij.plugin.JpegWriter`, which no menu row names and which `--rows`
+  files under *backing no row*. So a landing can add five declarations and expose nothing,
+  and a rise in the corpus and a rise in that count are shown to be different events for the
+  first time.
+* **`mechanism-reach.tsv` is a `0 6` by numstat a thirteenth time** and a pure subtraction a
+  third consecutive one. What the `0` hides is that this entry had been measuring **two** rows
+  since #526 and one of them ran at #572: `("ij.plugin.PNG_Writer", "writeImage")` stopped
+  being an absence 56 tickets ago and stayed in the site set, because `--check` asks whether a
+  site is reachable and never whether it is still missing. #622 found exactly this on the key
+  next to it, 59 tickets after the fact. Two consecutive retirements have now each carried a
+  built site, which makes it a property of the derivation rather than two accidents.
+
+### 9.6 Declared and not paid
+
+* **`:132-137`'s `catch (Exception e)`**, which turns a disk error into an `IJ.error` and a
+  returned string. `png_writer.run`, `bmp_writer.run` and `pnm_writer.run` decline the same
+  catch for the same reason. The consequence is sharper here and is named in the module: ij1
+  reaches `updateImp` only on `err==null` and an exception reaches it never, so the two agree
+  on *not renaming* and differ on whether a dialog appeared.
+* **`:58`'s `!imp.tempOverlay()`**, dropped and named — `PNG_Writer.java:59`'s treatment of
+  the same expression. An overlay this port holds is always a real one.
+* **`:77-78`'s `setSourceSubsampling(1, 1, 0, 0)` at quality 100.** It is the identity, and
+  that is now a measurement rather than a reading: the `quality` group encoded q=100 *with*
+  that call, and an encoder that does not model it reproduces those bytes.
+* **`:28`'s `imp.startTiming()` and `:30`'s `IJ.showTime`**, which `run` spends on the status
+  line. `run` is unreachable from this row.
+* **Progressive, arithmetic-coded and 12-bit output, and restart intervals.** The JDK's writer
+  can be asked for the first two through metadata and ij1 never does; `restart_interval` is 0
+  on every measured case. `jpeg_image_writer.write` refuses a sampling it was not measured on
+  rather than guessing a third SOF shape.

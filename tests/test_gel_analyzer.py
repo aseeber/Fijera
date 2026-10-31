@@ -1252,7 +1252,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # walked this rule from *one unanswerable key beside answerable ones* to *nothing but
     # an unanswerable key*; this one is the other end of that range, and the population is
     # still keyed on `PRODUCED` and still cannot see any of it.
-    assert len(unanswerable) == 120, "built rows with an unanswerable key in their cell"
+    #
+    # **120 -> 121 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, the same rule
+    # a fifth consecutive time, and on the cell that is the **most** answerable of the five:
+    # `Jpeg...` enters this population with six keys, every one of which that ticket asserts
+    # against `command-effects.tsv:72` -- `files=` included, byte for byte on both specimens.
+    # The key that puts it here is `files`, which `PRODUCED` deliberately does not carry
+    # (`tests/test_png_writer.py` calls it *the one exclusion, named*), so a row whose whole
+    # cell is checked lands in a population named for keys nobody can check. That is this
+    # rule's sharpest statement yet: the population is keyed on `PRODUCED`, and `PRODUCED`
+    # is a list of what the *sweep* can derive, not a list of what anybody has graded.
+    assert len(unanswerable) == 121, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the

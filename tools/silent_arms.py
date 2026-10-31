@@ -2488,6 +2488,45 @@ POPULATION_FLOOR = 482
 #: image, and `getImage:240` tests it before the batch lookup at `:242`. A corpus that falls
 #: on one file while rising on six is what a landing looks like when it pays an absence it did
 #: not set out to pay, and nothing in the aggregate figure says so.
+#:
+#: **THE CORPUS RISES 607 -> 612 OVER 185 -> 186 FILES WITH
+#: [#628](https://github.com/aseeber/PyFiji/issues/628) AND THIS COUNT DOES NOT MOVE**, which
+#: is the first landing in this ledger's run where the two part company in that direction.
+#: `--rows`' own total is flat at 234 as well. All five arriving sites are on one file,
+#: `ij1/jpeg_writer.py`, measured per file — `ij1/file_saver.py` holds at 3 and
+#: `ij1/png_writer.py` at 2 across a landing that edited both.
+#:
+#: **The module that carries the sites is not the module the row is registered on**, and that
+#: is the whole of the gap. `Jpeg...` is an argument of `ij.plugin.filter.Writer`, so
+#: `executer` registers it from `ij1/writer.py`'s `MENU_ROWS`; `ij1/jpeg_writer.py` is
+#: `ij.plugin.JpegWriter`, which no menu row names and which `--rows` therefore files under
+#: *backing no row*. So five sites arrive on a module whose row exposure is zero and can only
+#: ever be zero. `ij1/writer.py` itself carries not one site of either marker and is not in
+#: the 186: its refusal sentences are *derived* from `PATH_ARMS` rather than written, which is
+#: the arrangement that has let nine arms leave that module without anybody deleting a
+#: paragraph, and which also makes it invisible to a sweep that reads prose.
+#:
+#: That is worth separating from #612's reading. There `Display LUTs` crossed from
+#: `MENU_GAPS` to `MENU_ROWS` on `simple_commands` and the count moved because that module
+#: carries sites of its own. Here the crossing happens on a module with none and the
+#: declarations land on a module with no rows, so a landing can add five and expose nothing.
+#: **A rise in the corpus and a rise in this count are not the same event** and this is the
+#: first landing to show them apart.
+#:
+#: **And the first draft of this very paragraph tripped the sweep on its own source**, which
+#: is the hazard `test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source` exists
+#: for and the third instrument in this tree to meet it after `prose_pins` and
+#: `range_citations`. It said *carries no ‹inline marker›* in as many words. A ledger entry
+#: about a sweep cannot quote the sweep's own vocabulary, so this one describes the markers
+#: and never spells them. **The draft's figures were wrong for a second reason the same
+#: staging exposed**: this corpus is `git ls-files`, so an untracked module contributes
+#: nothing, and every reading taken before `git add` reported 607 over 185. Green before the
+#: commit means nothing here, for the same mechanism as the marker.
+#:
+#: So the honest reading is the one the entries above kept hedging towards: this pin measures
+#: *rows on modules that happen to explain themselves in prose*, and a landing whose modules
+#: explain themselves in a table is outside it. A flat reading here is not evidence that
+#: nothing was exposed.
 ROW_EXPOSURE = 221
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin

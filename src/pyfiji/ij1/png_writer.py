@@ -183,7 +183,30 @@ def _is_default_lut(plane) -> bool:
     drift. What is here is the carrier — `Plane.palette` is the `(n, 3)` array and
     `Lut.is_default` wants a `Lut` — and the `None` arm, which is ij1's
     `makeDefaultColorModel()` at `ImageProcessor.java:388-389` and answers **true**.
+
+    **An RGB plane answers `false`, and that arm was missing until
+    [#628](https://github.com/aseeber/PyFiji/issues/628).** `:390-392` is
+    `IndexColorModel icm = getIndexColorModel(); if (icm==null) return false;`, and
+    `ColorProcessor.createColorModel` (`ColorProcessor.java:61`) sets
+    `new DirectColorModel(24, 0xff0000, 0xff00, 0xff)` — so `makeDefaultColorModel` never
+    runs for an RGB processor and the method **returns false before it looks at a ramp**.
+
+    ADR 0007 folds the four processors into one `Plane`, and that `Plane` hands an RGB
+    processor the *identity ramp* as its palette — so the fall-through below found a default
+    LUT and said so, which is a true statement about the array and a false one about ij1.
+    The `None` arm was not the defect; the arm that reads the array was, and no amount of
+    care about `None` would have found it.
+
+    It was inert in `PNG_Writer` and that is why it survived. Both of this module's callers
+    reach it only after `COLOR_RGB` has been decided elsewhere —
+    `_processor_buffered_image` forks on it one statement earlier, and `write_image`'s `:61`
+    arm requires `bit_depth()==16` — so no PNG byte moves either way, which
+    `tests/test_png_writer.py` now asserts. `JpegWriter.java:51` has no such guard in front
+    of it, and an RGB image with no overlay went down the `TYPE_BYTE_GRAY` arm and came out
+    as a one-component JPEG where Fiji wrote three.
     """
+    if plane.image_type == image_plus_mod.COLOR_RGB:               # :390-392
+        return False
     if plane.palette is None:
         return True
     return lut_mod.Lut(plane.palette).is_default()

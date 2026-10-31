@@ -664,11 +664,20 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
     # been corrected by somebody reading it: #546, #572 and #606 each moved
     # `_OTHER_FORMATS` and each was caught by the set equality below, which is the whole
     # argument for pairing a hand-written dict against a derived one rather than trusting it.
-    needles = {"save_as_jpeg": "flatten"}
+    # **And `save_as_jpeg`'s needle left at
+    # [#628](https://github.com/aseeber/PyFiji/issues/628)**, a fourth departure by the same
+    # route, which empties this dict of every *format* and leaves only `serialize` — the one
+    # entry that was never a format at all, because it is reached from no menu row. So the
+    # strongest form of the claim is now assertable: **no `Save As` arm of this class refuses
+    # by name**, and the set equality below says it against a dict nobody has to remember to
+    # shrink.
+    needles: dict[str, str] = {}
     assert "save_as_png" not in needles, (
         "paid at #572; the sentence it shared with save_as_jpeg went with it")
     assert "save_as_gif" not in needles, (
         "paid at #606; the encoder behind it was ij1's own and not the JDK's")
+    assert "save_as_jpeg" not in needles, (
+        "paid at #628; the encoder behind it was the JDK's and took one jjs round")
     assert set(needles) | {"serialize"} == set(file_saver._OTHER_FORMATS), (
         "_OTHER_FORMATS moved and this list did not")
     for method, needle in needles.items():

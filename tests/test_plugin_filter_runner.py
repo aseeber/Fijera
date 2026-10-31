@@ -833,7 +833,16 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # cause is a 323 KB table of glyph coverage under a row whose `run(ip)` arm is sixty
     # statements of drawing it had already had. Eleven readings, eleven causes, and
     # still not one of them about a `PlugInFilter`.
-    assert len(filters) == 103
+    #
+    # **103 -> 104 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, `Jpeg...`, a
+    # **twelfth** consecutive entry of that shape -- and the twelfth cause is an entropy
+    # coder under a row whose `run(ip)` arm is one statement,
+    # `new FileSaver(imp).saveAsJpeg()`. Twelve readings, twelve causes, and still not one of
+    # them about a `PlugInFilter`. This one is `Gif...`'s cause exactly one landing-family
+    # over -- the same class, the same one-statement arm, a different codec underneath -- so
+    # the list now contains its own duplicate, which is as strong as this pin's finding gets:
+    # the thing that decides whether a `PlugInFilter` row runs is never the filter protocol.
+    assert len(filters) == 104
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545

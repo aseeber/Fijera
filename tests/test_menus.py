@@ -10404,7 +10404,17 @@ BACKLOG_GROUPS = 20
 #: right here only by accident. (The first draft of this paragraph said the pair held at 21,
 #: on the reading that `Calibration Bar...` kept `Image > Color` open; it is
 #: `Analyze > Tools @ specimen-dependent` and always has been.)
-BACKLOG_ROWS = 56
+#:
+#: **56 -> 55 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, one row —
+#: `File > Save As > Jpeg...` — with `BACKLOG_GROUPS` **flat at 20**, because
+#: `File > Save As @ specimen-dependent` still holds `AVI...`. A tenth cause for this column
+#: and the plainest it has had in a while: the row is the last of its *class* and not the last
+#: of its *group*, so the pin that counts rows moves and the pin that counts groups does not.
+#: What makes it worth a line is what happened one level out — `TICKETS` fell too, and by the
+#: class half alone, where the two landings before it had the halves swapping and the total
+#: flat. Three consecutive landings on three unrelated hubs, and the third broke the pattern
+#: the second called a pattern.
+BACKLOG_ROWS = 55
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -12106,8 +12116,21 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: its members changed. The class half has now fallen on four of the last six landings and
 #: `ij.plugin.SimpleCommands`, which named #147 and was the backlog's widest class for six
 #: landings running, is no longer a ticket at all.
-TICKETS = 17
-TICKETS_BY_CLASS = 6
+#:
+#: **AND THE PATTERN THE PARAGRAPH ABOVE NAMED DOES NOT HOLD A THIRD TIME.**
+#: [#628](https://github.com/aseeber/PyFiji/issues/628) takes `ij.plugin.filter.Writer`'s last
+#: backlog row and `TICKETS` falls **17 -> 16**, with `BY_CLASS` 6 -> 5 and `BY_SUBMENU`
+#: **flat at 11**. #630 and #612 each had a hub cross the `spanning` boundary *downwards*,
+#: leaving a surviving row to fall back onto a submenu key — so the class half fell, the
+#: submenu half rose, and the total did not move. Here the class's last row leaves the backlog
+#: **altogether**, so there is nothing to re-file and no key to create. Two landings looked
+#: like a rule and the third says what the rule actually is: the total goes flat when a hub
+#: shrinks past two rows *and keeps one*, and falls when it shrinks past its last.
+#:
+#: The class half has now fallen on five of the last seven landings, and the two that were
+#: called a pattern turn out to be the special case.
+TICKETS = 16
+TICKETS_BY_CLASS = 5
 TICKETS_BY_SUBMENU = 11
 
 
@@ -12691,7 +12714,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # clause is doing as much work as it ever did, and the subtraction stopped being able
     # to report it. The next landing to take one of those five will read `1 -> 0` and mean
     # nothing by it.
-    assert TICKETS - len(span_only) == 1, "computed, because writing it down went stale twice"
+    #
+    # **1 -> 0 with [#628](https://github.com/aseeber/PyFiji/issues/628), which is the
+    # sentence above landing on the very next ticket.** `ij.plugin.filter.Writer` is one of
+    # the five it names, `Jpeg...` was that class's last backlog row, and `TICKETS` falls
+    # 17 -> 16 while `span_only` holds at 16. So the subtraction now reads **zero** and
+    # means nothing by it: the rival rule still raises `File > Save As @ specimen-dependent`
+    # (`AVI...` is still there), and the `measures` clause is still lifting four classes out
+    # of four submenu buckets. A difference of cardinalities reporting `0` for two rules that
+    # disagree about eight keys is the strongest form this entry's own finding can take, and
+    # it was predicted one landing in advance and in writing.
+    #
+    # The assertion is kept rather than deleted because what it pins is the *arithmetic being
+    # computed from the two constants* rather than the value — `CONTEXT.md`'s thirty-second
+    # caution, which this comment has now confessed to three times. A `0` that goes to `1`
+    # again is as much a finding as the reverse.
+    assert TICKETS - len(span_only) == 0, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -13134,7 +13172,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the `owed` comprehension three lines up is restricted to the specimen-dependent tier,
     # so the six multi-class keys a reader would find across the whole backlog are not this
     # count's population and only two of them ever were.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 1
+    #
+    # **1 -> 0 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, and the count is
+    # now empty: `Jpeg...` was `ij.plugin.filter.Writer`'s last backlog row, so that class
+    # leaves `('submenu', 'File > Save As', 'specimen-dependent')` and
+    # `ij.plugin.filter.AVI_Writer` holds it alone. **Nine landings have now taken a key out
+    # of this count and the ninth empties it**, which is the thing #142's second clause was
+    # raised to measure finally running out of evidence *in this population* — and the
+    # population is the point, because the clause itself is still lifting four classes out of
+    # four submenu buckets, as the symmetric difference above derives.
+    #
+    # `#226`'s rule says a pin resting at zero needs a positive control, and this one keeps
+    # two: the `span_only` arithmetic above, which is still computed from the two constants,
+    # and the fact that dropping the `measures` clause still changes which keys exist even
+    # though it no longer changes how many. A zero here is *this tier has no shared key left*
+    # and not *the clause is idle*.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 0
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under
@@ -13198,9 +13251,26 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # draw one of these three down should either re-point this assertion at
     # `sum(1 for v in owed.values() if len(v) > 1)` three lines up, which still has
     # three to lose, or say in its own write-up that the pin has bottomed out.
-    assert max(len(v) for v in owed.values()) == 2, (
-        "three keys tie at two references: File > Save As, Image > Stacks and Analyze, "
-        "all specimen-dependent — File > Save As held five until #482 discharged three")
+    #
+    # **AND THE HORIZON ARRIVED AT [#628](https://github.com/aseeber/PyFiji/issues/628), ON
+    # THE VERY KEY THE SENTENCE ABOVE NAMES FIRST.** `Jpeg...` was
+    # `ij.plugin.filter.Writer`'s last backlog row, so `File > Save As @ specimen-dependent`
+    # drops to one class and the maximum falls 2 -> 1 — *every key owes exactly one
+    # reference*, which is the number that has stopped discriminating. The paragraph above
+    # gave the next ticket two options and both of its premises expired on the same landing:
+    # re-pointing at `sum(1 for v in owed.values() if len(v) > 1)` is no use, because that
+    # count went to **zero** on this same row, and it had *three to lose* only while this
+    # key was one of them.
+    #
+    # So the pin has bottomed out and is said to have, which is the second of the two options
+    # taken. What is kept is the floor itself: `max(...) == 1` says every specimen-dependent
+    # key still owes a reference, so a key owing **none** — a tier respelled, or a row losing
+    # its `klass` — is still red here. That is a weaker claim than the one this line was
+    # raised for and it is the strongest one left; the `measures` clause's own work is
+    # asserted two entries up by the symmetric difference, which does still discriminate.
+    assert max(len(v) for v in owed.values()) == 1, (
+        "every specimen-dependent key now owes exactly one reference — File > Save As held "
+        "five until #482 discharged three, two until #628 discharged the last Writer row")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.

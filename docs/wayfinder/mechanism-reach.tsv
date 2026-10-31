@@ -35,12 +35,6 @@ a preference write	method	422	0	422
 a preference write	guarded	421	1	422
 a preference write	partial	398	24	422
 a preference write	sealed	375	47	422
-an ImageIO encoder	name	12	410	422
-an ImageIO encoder	class	422	0	422
-an ImageIO encoder	method	422	0	422
-an ImageIO encoder	guarded	421	1	422
-an ImageIO encoder	partial	397	25	422
-an ImageIO encoder	sealed	374	48	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422

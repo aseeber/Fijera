@@ -478,7 +478,16 @@ def test_the_label_moved_and_the_other_three_renamed_rather_than_running():
     # `TextRoi.drawText` and ADR 0007 section 6 leaves nowhere to put.
     assert cs.mechanism_named(live["Calibration Bar..."]) == "ij.gui.TextRoi.drawText"
     assert "PNG..." not in live, "PNG... runs since #572"
-    assert cs.mechanism_named(live["Jpeg..."]) == "an ImageIO encoder"
+    # **And `Jpeg...` left at [#628](https://github.com/aseeber/PyFiji/issues/628)**, so the
+    # entry `an ImageIO encoder` was invented for at #526 has no label left and is gone from
+    # the vocabulary. The three rows this test has watched move through that name have now
+    # each left by a different route: `PNG...` by a measurement of the JDK's encoder,
+    # `Calibration Bar...` by **re-filing** onto an ij1 method the rasteriser revealed, and
+    # `Jpeg...` by a measurement of a JDK encoder whose published source turned out to be
+    # wrong about it. Asserted as an absence from both halves, because a name that leaves one
+    # and not the other is the defect the line below exists for.
+    assert "Jpeg..." not in live, "Jpeg... runs since #628"
+    assert "an ImageIO encoder" not in {name for name, _p in cs.MECHANISM_NAMES}
     assert "Flatten" not in live
 
     declared = {name for name, _pattern in cs.MECHANISM_NAMES}
@@ -867,7 +876,14 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # to zero with the row still refusing, because what stopped it was a menu command the
     # macro runs rather than a built-in it calls. There is no column for whether the bill is
     # the **whole** bill, and a derived one is exactly as blind to that as a hand-written one.
-    assert len(live) == 18, (
+    #
+    # **18 -> 17 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, one label:
+    # `File > Save As > Jpeg...`, with the vocabulary falling 12 -> 11 beside it. A **fifth**
+    # missing column, and it is about the mechanism rather than about the bill: nothing here
+    # asks whether the *published source* of the named mechanism is right about it. #623 read
+    # `jcparam.c` accurately and wrote down six stages that were IJG's and one that was not,
+    # and the one that was not decides four bytes of the table this install writes at.
+    assert len(live) == 17, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -905,7 +921,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "ticket's ruling applied to a site that ruling did not cover, "
         "and 18 after #612's one-and-one -- the only landing in this list whose derived "
         "bill went to ZERO and whose row still did not run, because what stopped it was a "
-        "menu command the macro runs rather than a built-in it calls")
+        "menu command the macro runs rather than a built-in it calls, "
+        "and 17 after #628's one-and-one -- the first entry this queue has lost whose "
+        "sentence named a PACKAGE and whose package was right, where what the row was "
+        "really waiting on was a disagreement between that package's published source and "
+        "the implementation the JDK links")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -989,7 +1009,7 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # eight above are ways a sentence can be wrong, and this one's sentence was right. What
     # retires an entry is its last label running, and a label can run because a class in
     # another submenu got transcribed, which no sentence in this vocabulary can say.
-    assert len(cs.MECHANISM_NAMES) == 12, (
+    assert len(cs.MECHANISM_NAMES) == 11, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -1051,7 +1071,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 12 after #612 (one retired, none declared, its ONE REMAINING label freed -- "
         "ij.macro.Interpreter, the biggest name this vocabulary has lost, retired with "
         "four fifths of the interpreter unbuilt because the last row under it stopped on "
-        "a class in another submenu)")
+        "a class in another submenu), "
+        "and 11 after #628 (one retired, none declared, its ONE REMAINING label freed -- "
+        "an ImageIO encoder, the last entry here whose subject was a PACKAGE rather than "
+        "a class or a ruling, and the first lost on a landing that found the named "
+        "package's own published source WRONG about the implementation the JDK links)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)
@@ -1062,7 +1086,13 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # measured the other to be a different order of work, so the count falls to one without
     # the name being touched. A bet settled by one side of it running is a shape the ledger
     # above has no entry for, which is why this is a sentence and not a bump.
-    assert by_name["an ImageIO encoder"] == 1
+    #
+    # **And none since [#628](https://github.com/aseeber/PyFiji/issues/628)**, which paid the
+    # survivor. So the whole arc of #526's bet is now in this file: two labels on one name,
+    # one paid at #572 with the other measured to be a different order of work, and that
+    # other paid two tickets later anyway. The reading that separated them was right about
+    # the *kind* of work and wrong about the scale, and nothing in a name can carry either.
+    assert "an ImageIO encoder" not in by_name
     # **Two as of [#622](https://github.com/aseeber/PyFiji/issues/622)**, and the second is
     # `Show LUT` arriving rather than `Flatten`'s old partner coming back. #526's bet was
     # that a shared *statement* meant a shared mechanism and #572 settled it against;

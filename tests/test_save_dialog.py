@@ -510,7 +510,15 @@ def test_where_all_eighteen_went():
     # `Jpeg...` alone: the only one of the four whose codec is lossy, which is the one
     # property of #494's word that every re-reading has left standing.
     already_declared = {"Install... "}
-    assert len(runs) == 15 and len(encoders) == 1
+    # **And `Jpeg...` crossed at [#628](https://github.com/aseeber/PyFiji/issues/628)**, so
+    # `encoders` is **empty** and the eighteen settle as **sixteen, one, one and nothing**.
+    # A fourth kind of payment, and the one the trio above had no slot for: `ZIP...`'s
+    # reference existed, `PNG...`'s had to be designed, `Gif...`'s was not needed — and
+    # `Jpeg...`'s had to be designed *and* contradicted the published source of the thing it
+    # measured. Lossy was the one property of #494's word that every re-reading left
+    # standing, and it stood right up to the measurement: the loss is a quantisation table,
+    # and the table IJG documents is not the table the JDK writes.
+    assert len(runs) == 16 and len(encoders) == 0
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:
@@ -523,7 +531,8 @@ def test_where_all_eighteen_went():
     # `encoders` by one too: **three** labels on **two** names, the row that left being the
     # one that had a name to itself. A landing frees as many names as it frees labels only
     # when no two of the remaining labels share one.
-    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 1
+    assert {cs.mechanism_named(s) for s in writer.MENU_GAPS.values()} == set(), (
+        "MENU_GAPS is empty since #628; every arm of the chain runs")
     for label in already_declared:
         assert cs.mechanism_named(executer.MECHANISM_GAPS[label]) is not None
 

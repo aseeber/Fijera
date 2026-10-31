@@ -2475,7 +2475,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # where the sentence was wrong about nothing it said. The three entries above are each a
     # refusal that named the wrong thing; this is a refusal that named the right things and
     # was not a complete list, which no instrument in this tree can ask about.
-    assert sum(counts) == len(live) == 18, (
+    assert sum(counts) == len(live) == 17, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2979,7 +2979,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # turned out to be a ruling applied to a site it was not made for.
                        # Two departures, two kinds of *no longer cited*, and only one of
                        # them is about the file.
-                       "FileSaver.java",
+                       #
+                       # **~~`FileSaver.java`~~ LEAVES with
+                       # [#628](https://github.com/aseeber/PyFiji/issues/628)**, and it is
+                       # the **third** kind of departure this set has now recorded. The
+                       # sentence that cited it was `save_as_jpeg`'s, built from
+                       # `file_saver._OTHER_FORMATS` and naming `FileSaver.java:388-393` for
+                       # the arm the refusal stopped on; that arm runs, and the entry is
+                       # deleted. Where `Interpreter.java` left with its sentence still true
+                       # and `ImageJ.java` left with its sentence refuted, this one leaves
+                       # with its sentence **discharged** — every clause of it was true, it
+                       # named the right statement, and somebody paid it. Three departures,
+                       # three reasons, and only the middle one was a defect.
+                       #
+                       # It is also the file that has been in this set the longest of the
+                       # three: since #305, which is 323 tickets. A file can be cited by one
+                       # sentence for that long and leave in one landing.
                        # ~~`RankFilters.java`~~ **left with
                        # [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it is
                        # the last of #328's citations to go: the sentence that cited it

@@ -331,7 +331,13 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # another submenu. The nineteen are untouched a twenty-third time, and a landing that
     # retires a *language* is the clearest case this ledger has that the count measures
     # distance from a window and not size.
-    assert len(names) == 12
+    # **11 since [#628](https://github.com/aseeber/PyFiji/issues/628)** retired
+    # `an ImageIO encoder` -- a **twenty-fourth** movement, and the nineteen are untouched a
+    # twenty-fourth time. This one is the complement of the entry above: #612 retired a
+    # 15,000-line language with four fifths unbuilt, and #628 retired a package by **building**
+    # nine hundred lines of what was under it. Largest-name-unbuilt and
+    # smallest-name-fully-paid, two landings apart, and the nineteen do not move for either.
+    assert len(names) == 11
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

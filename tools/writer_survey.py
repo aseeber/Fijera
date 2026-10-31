@@ -405,7 +405,7 @@ def _bytes_answer(row) -> dict[str, str]:
     """
     import hashlib
     import tempfile
-    from pyfiji.ij1 import animator, gif_writer, prefs, writer
+    from pyfiji.ij1 import animator, file_saver, gif_writer, prefs, writer
     from pyfiji.ij1.file_saver import FileSaver
     from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -414,6 +414,17 @@ def _bytes_answer(row) -> dict[str, str]:
         prefs.reset()
         prefs.load()
         animator.reset()
+    if case == "jpeg":
+        # **The `jpegq` group runs first and leaves `FileSaver.jpegQuality` wherever its last
+        # case put it**, which is 100 — so every `bytes/jpeg` cell was being produced at a
+        # quality the reference was not taken at. `writer-env.tsv:17` says `jpeg.quality 85`.
+        #
+        # It is the same hazard `animator.reset()` above is here for, and it went unnoticed
+        # for the opposite reason: while the arm refused, `NO_ENCODER` excused the cells
+        # before anything read the quality, so the contamination had nowhere to show. A
+        # sentinel that stands in for a comparison stands in for its preconditions too
+        # ([#628](https://github.com/aseeber/PyFiji/issues/628)).
+        file_saver.reset_jpeg_quality()
     tmp = Path(tempfile.mkdtemp(prefix="pyfiji-writer-bytes-"))
     saver = FileSaver(build(row["specimen"]))
     saver.name = "out.dat"

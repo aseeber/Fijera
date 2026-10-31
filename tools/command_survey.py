@@ -1415,7 +1415,32 @@ MECHANISM_NAMES = (
     # being paid*, and the bet #526 placed — that a collision marks a shared difficulty — is
     # settled against the name while the name stays. Contrast `ij.plugin.frame.RoiManager`
     # below, where both rows left on one landing and the bet was won.
-    ("an ImageIO encoder", r"an ImageIO encoder"),
+    #
+    # ~~`an ImageIO encoder`~~ IS RETIRED BY
+    # [#628](https://github.com/aseeber/PyFiji/issues/628), **by being built**:
+    #
+    #     ("an ImageIO encoder", r"an ImageIO encoder")
+    #
+    # and the second half of #572's sentence is settled too. That landing said JPEG's
+    # encoder *is a DCT and a quantisation table and a lossy parameter PNG has no
+    # counterpart for*, which was true and was a price rather than a wall: one `jjs` round
+    # over 72 designed cases, 32 qualities and 101 DQT segments, and `jpeg_image_writer.py`
+    # under it. **So both halves of this entry's history were readings about difficulty and
+    # both turned out to be about effort instead** — #526 bet that a collision marks a shared
+    # difficulty and lost, #572 bet that the surviving half was differently hard and was
+    # right about the kind and wrong about the scale.
+    #
+    # What the measurement found is the thing neither reading could: the JDK does not run
+    # `jcparam.c`'s table scaling, and at **quality 85** — the one `prefs.JPEG` holds on this
+    # install — the two rules disagree about four bytes of the luminance table. A reader who
+    # had taken the IJG source as the specification would have built the whole encoder and
+    # then watched the committed cell go red with nothing to point at.
+    #
+    # It is also the last entry this table has ever had whose name was a *package* rather
+    # than a class or a ruling, and the pair it was invented for is now two built rows in two
+    # modules with no shared code at all: `png_image_writer` is zlib and chunk framing,
+    # `jpeg_image_writer` is an entropy coder. Nothing that was ever true of the name was
+    # true of the work.
     # ~~`ij.plugin.frame.RoiManager`~~ IS RETIRED BY
     # [#537](https://github.com/aseeber/PyFiji/issues/537), **by being built**, and it is
     # the **third** of this table's bets to be settled by building and the second to be won:

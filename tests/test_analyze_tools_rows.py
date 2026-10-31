@@ -825,7 +825,12 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # a window-shaped name, a listener registry, a codec, a toolbar's slot arrays, a modal
     # box, a rasteriser and now a whole language, and these three still want a form on the
     # screen.
-    assert len(cs.MECHANISM_NAMES) == 12
+    # **Twenty-four landings now, and the twenty-fourth took a JDK encoder**
+    # ([#628](https://github.com/aseeber/PyFiji/issues/628)): `an ImageIO encoder` leaves with
+    # `Jpeg...`, and these three still want a form on the screen. The list of shapes that have
+    # gone and not moved them is now a window, a listener registry, a codec, a toolbar's slot
+    # arrays, a modal box, a rasteriser, a whole language and an entropy coder.
+    assert len(cs.MECHANISM_NAMES) == 11
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
