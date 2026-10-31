@@ -2655,7 +2655,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # macro file, at a class reached by a command string. A site set says where a walk
     # *passes* and never where it *halts*, and `sealed` recorded this one at 374 of 422 --
     # among the widest readings in the table, for a mechanism one row was behind.
-    assert len(by) == 12, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 11, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2729,7 +2729,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "label running), the first departure here whose site set was "
                            "correct and WALKED THROUGH -- the gap was thirteen statements "
                            "past the site, in a macro file, at a class reached by a "
-                           "command string")
+                           "command string, "
+                           "and 11 at #628 (one retired by landing, its ONE REMAINING "
+                           "label running), the SECOND consecutive departure whose site "
+                           "set still named a method the port had already BUILT -- "
+                           "PNG_Writer.writeImage stopped being an absence at #572 and "
+                           "sat here for 56 tickets, because --check asks whether a site "
+                           "is reachable and never whether it is still missing")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

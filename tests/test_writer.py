@@ -124,16 +124,32 @@ def test_the_bytes_group_has_no_pyfiji_side_for_exactly_the_arms_that_still_refu
     `--compare`'s exact-comparison count from 189 cells to 213. The sentence above predicted
     exactly this failure — *"a format that stops refusing and keeps the sentinel is red
     here"* — and it fired on the commit that made it true.
+
+    **And `jpeg` left at [#628](https://github.com/aseeber/PyFiji/issues/628), which empties
+    the sentinel outright**: no case in this group has a PyFiji side missing for want of an
+    encoder, for the first time since #546 invented the three. The widening it bought found
+    **two defects that the sentinel had been standing in front of**, and neither was in the
+    JPEG encoder:
+
+    * `png_writer._is_default_lut` answered **true** for an RGB plane, where
+      `ImageProcessor.java:390-392` returns false before it looks at a ramp. Inert in
+      `PNG_Writer`, live in `JpegWriter.java:51`, and the `rgb` specimen came out as a
+      one-component JPEG where Fiji wrote three.
+    * `writer_survey.bytes_row` produced every JPEG cell at quality 100, because the `jpegq`
+      group runs first and leaves `FileSaver.jpegQuality` where its last case put it.
+
+    So a sentinel that stands in for a comparison stands in for its **preconditions** too,
+    and the second of those two had nothing to do with the format at all.
     """
     want = set(writer.PATH_ARMS) & set(survey.BYTE_ARGS)
-    assert want == {"jpeg"}
+    assert want == set()
     got = {row["case"] for row in survey.read_reference()
            if row["group"] == "bytes"
            and survey.case_answers(row).get(row["field"]) == survey.NO_ENCODER}
     assert got == want
-    assert set(survey.BYTE_ARGS) - want == {"tiff", "zip", "png", "gif"}
+    assert set(survey.BYTE_ARGS) - want == {"tiff", "zip", "png", "gif", "jpeg"}
     assert {"tiff"} | (set(writer.BUILT_ARMS) & set(survey.BYTE_ARGS)) == {
-        "tiff", "zip", "png", "gif"}
+        "tiff", "zip", "png", "gif", "jpeg"}
     # **And `gif` wears a sentinel of its own, which is the fourth and the first about
     # an arm** ([#606](https://github.com/aseeber/PyFiji/issues/606)). The arm is built
     # and five of the six specimens are single-slice, where `GifWriter.java:46` sends
@@ -501,13 +517,13 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     — an arm dropped from both — would satisfy the set equality and not the count.
     """
     assert len(writer.ARGUMENTS) == 11
-    assert len(writer.MENU_GAPS) == 1 and len(writer.MENU_ROWS) == 10
+    assert len(writer.MENU_GAPS) == 0 and len(writer.MENU_ROWS) == 11
     assert set(writer.MENU_GAPS) == {writer.LABELS[a] for a in writer.PATH_ARMS}
     assert set(writer.MENU_ROWS) == {writer.LABELS[a] for a in writer.BUILT_ARMS} | {
         writer.LABELS["tiff"]}
     assert set(writer.MENU_GAPS) | set(writer.MENU_ROWS) == set(writer.LABELS.values())
     assert not set(writer.MENU_GAPS) & set(writer.MENU_ROWS)
-    assert len(set(writer.MENU_GAPS.values())) == 1, "one sentence left"
+    assert len(set(writer.MENU_GAPS.values())) == 0, "no sentence left"
     named = set()
     for label, sentence in writer.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] is sentence
@@ -550,9 +566,19 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     # risk is named from the other side — `an ImageIO encoder` must still answer `Jpeg...` and
     # must no longer answer anything else. A `<=` would have passed silently on the day the
     # last gap left, and an `==` would read as though the two numbers were the same quantity.
-    assert len(named) == len(writer.MENU_GAPS) == 1
-    assert named == {"an ImageIO encoder"}
-    assert cs.mechanism_named(writer.MENU_GAPS[writer.LABELS["jpeg"]]) == "an ImageIO encoder"
+    #
+    # **And at [#628](https://github.com/aseeber/PyFiji/issues/628) the day the last gap left
+    # arrives, and the paragraph above was right about what it would look like.** Zero names
+    # on zero gaps: `len(named) == len(writer.MENU_GAPS) == 0` is what a `<=` would have
+    # passed silently through and what the `==` form states. `an ImageIO encoder` is gone from
+    # `command_survey.MECHANISM_NAMES` entirely, so the *must still answer* half of the clause
+    # above has no subject left and is replaced by the strongest form of the claim: **no label
+    # of this chain names any mechanism at all**.
+    assert len(named) == len(writer.MENU_GAPS) == 0
+    assert named == set()
+    assert "jpeg" not in writer.PATH_ARMS, (
+        "Jpeg... runs since #628; the encoder it was waiting on is ij1/jpeg_image_writer.py "
+        "and a name back in this table would mean those bytes stopped being written")
     assert "png" not in writer.PATH_ARMS, (
         "PNG... runs since #572; the encoder it was waiting on is ij1/png_image_writer.py "
         "and a name back in this table would mean those bytes stopped being written")
@@ -593,7 +619,7 @@ def test_three_sentences_lead_with_the_encoder_and_the_eight_rows_have_none_at_a
         assert sentence.startswith(name), arg
         assert cs.mechanism_named(sentence) == name, arg
         assert " " in sentence
-    assert len(writer.PATH_ARMS) == 1
+    assert len(writer.PATH_ARMS) == 0
     assert not set(writer.PATH_ARMS) & set(writer.BUILT_ARMS)
     assert "tiff" not in writer.PATH_ARMS and "tiff" not in writer.BUILT_ARMS
 
@@ -621,15 +647,19 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_eight_of_them_run():
 
     **One ran until [#494](https://github.com/aseeber/PyFiji/issues/494); seven did until
     [#546](https://github.com/aseeber/PyFiji/issues/546); eight until
-    [#572](https://github.com/aseeber/PyFiji/issues/572); nine do now.**
-    `is_built` is asked of every one of the nine rather than of `Tiff...` alone, because
+    [#572](https://github.com/aseeber/PyFiji/issues/572); nine until
+    [#606](https://github.com/aseeber/PyFiji/issues/606); all eleven since
+    [#628](https://github.com/aseeber/PyFiji/issues/628).**
+    `is_built` is asked of every one of the eleven rather than of `Tiff...` alone, because
     that is the predicate the partition's `runs` bucket is computed from and it is the only
     thing here that could tell a registered label from a running one.
 
-    Nine of eleven, and the two that are left are `Gif...` and `Jpeg...` — which is the
-    submenu arriving at the shape #517 guessed for it backwards. That ticket called the four
-    survivors *"the four with a compression codec in the way"* and was wrong about three of
-    them; the two still standing are the two that really do have one.
+    **Eleven of eleven, and #517's reading of the submenu is settled by exhaustion.** That
+    ticket called the four survivors *"the four with a compression codec in the way"* and was
+    wrong about three of them; the fourth, `Jpeg...`, really did have one, and it was a price
+    rather than a wall. So the sentence was right about one row out of four and the thing it
+    was right about took one ticket — which is the whole of what this submenu has to teach
+    about reading a difficulty off a package name.
     """
     rows = [r for r in cs.leaves()
             if r["path"].startswith("File > Save As >") and r["origin"] == "ij-1.54p.jar"]
@@ -638,7 +668,7 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_eight_of_them_run():
     assert len(ours) == 11
     assert {r["label"] for r in ours} == set(writer.LABELS.values())
     assert writer.MENU_COMMAND is writer.Writer
-    assert len(writer.BUILT_LABELS) == 10
+    assert len(writer.BUILT_LABELS) == 11
     assert set(writer.BUILT_LABELS) == set(writer.MENU_ROWS)
     for label in writer.BUILT_LABELS:
         factory, argument = executer.COMMANDS[label]

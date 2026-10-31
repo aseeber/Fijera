@@ -1599,7 +1599,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # things a user clicks and not by the language that replays them, and that is the
     # cleanest statement of the drift this ratio measures: the numerator is a count of
     # ij1's **click** surface and the denominator is a count of this port's files.
-    assert (recorder_hits, total) == (81, 313)
+    # **313 -> 315 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, two modules
+    # and the numerator flat again -- a second consecutive landing where it does not move,
+    # and this one is the cleaner specimen of the two. `ij.plugin.JpegWriter` genuinely has
+    # no `Recorder` in it, and `com.sun.imageio.plugins.jpeg` is not ij1 at all, so a
+    # `Save As` row that a user clicks and that the recorder *does* record adds nothing here
+    # -- because what the recorder writes is the row's label, from `Executer`, and the
+    # modules this landing added sit below it. The numerator counts files that **mention**
+    # the recorder, which is not the same as files a recorded click reaches.
+    assert (recorder_hits, total) == (81, 315)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

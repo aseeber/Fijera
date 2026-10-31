@@ -397,7 +397,17 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # in its strongest form. The three remaining are `IJ.setAutoThreshold`,
     # `a preference write` and `an ImageIO encoder`, and not one of them will leave by its
     # def being built either.
-    assert len(held) == 3, held
+    #
+    # **3 -> 2 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, and the sentence
+    # above was right about the departure for the wrong reason. `an ImageIO encoder`'s seed
+    # was `("an ImageIO encoder", 'JpegWriter', 'saveAsJpeg')`, and it did not leave by that
+    # def being built -- it left by that def being built **and the label running**, which is
+    # a stronger thing than this set can express. The two remaining are
+    # `IJ.setAutoThreshold` and `a preference write`, and the second of those genuinely
+    # cannot leave by its def at all, because `prefs.set` already exists and what the row
+    # wants is the file write ADR 0011 forbids. So the set is down to one real specimen of
+    # #304's observation and one worked example of its limit.
+    assert len(held) == 2, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and

@@ -3947,8 +3947,31 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `"user"`, `make_rectangle` parses five arguments and raises only on the rounded form,
 #: `set_batch_mode` runs four of its five arms. **Nine to one is what a transcription of a
 #: chain looks like**, as against the declarations of one that every entry above records.
-MODULES = 313               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 353         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **THE BARRIER CENSUS IS BYTE-IDENTICAL AT 909/1277/1 OVER 2187 ACROSS
+#: [#628](https://github.com/aseeber/PyFiji/issues/628), WHICH ADDED TWO MODULES AND ABOUT
+#: NINE HUNDRED LINES.** Not one of them is visible here, and the two reasons are the two
+#: this entry has been recording since #613. `ij1/jpeg_writer.py` holds `ij.plugin.JpegWriter`
+#: as **module functions** — `run`, `save`, `save_as_jpeg`, `set_quality`, `get_quality`,
+#: `enhance_quality`, `disable_chroma_subsampling` — because ij1's class is two statics and
+#: five methods with no instance state worth a class, so #615's module-not-a-class
+#: disagreement set gains `jpeg_writer` as its **ninth** instance. And `ij1/jpeg_image_writer.py`
+#: is a JDK stand-in with no ij1 class behind it at all, which is `zip_output_stream`'s and
+#: `png_image_writer`'s position: there is no `.java` citation for `com.sun.imageio` to key on.
+#: So a landing can retire a mechanism, empty a refusal table and build an entropy coder, and
+#: this census answers *nothing happened*.
+#:
+#: `MODULES` 313 -> **315**, both new; `REFUSING_DEFS` 353 -> **355** and
+#: `WHOLE_BODY_REFUSALS` **flat at 83**. Decomposed per def: the two arriving raisers are
+#: `jpeg_image_writer.write` and `jpeg_image_writer.BufferedImage.__post_init__`, **neither a
+#: door** — `write` runs its guard and then encodes, and `__post_init__` refuses only the
+#: BufferedImage types `JpegWriter.java:48` and `:52` cannot produce — and `ij1/jpeg_writer.py`
+#: contributes **none at all**, which is the first module this port has added that transcribes
+#: a whole ij1 class with nothing left to refuse. Nothing leaves: `file_saver.save_as_jpeg`
+#: stopped refusing by *calling* `_refuse_format` rather than by raising, so its departure was
+#: never in this count — a row can run and move neither pin.
+MODULES = 315               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 355         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

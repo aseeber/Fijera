@@ -104,9 +104,9 @@ import os
 import numpy as np
 
 from pyfiji.ij1 import (analyzer, bmp_writer, composite_image, file_info as fi_mod,
-                        fits_writer, gif_writer, image_writer, lut as lut_mod, png_writer,
-                        pnm_writer, prefs, roi_encoder, text_encoder, tiff_encoder,
-                        zip_output_stream)
+                        fits_writer, gif_writer, image_writer, jpeg_writer, lut as lut_mod,
+                        png_writer, pnm_writer, prefs, roi_encoder, text_encoder,
+                        tiff_encoder, zip_output_stream)
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
@@ -551,14 +551,29 @@ class FileSaver:
         `String type = "JPEG ("+getJpegQuality()+")"`, so the chooser is titled with a
         preference — `prefs.JPEG`, `FileSaver.java:24`'s static block — and a file holding
         `jpeg=40` renames a window. That is the whole of what the setting does on this
-        arm: the quality itself is spent by `JpegWriter.save` at `:389`, which is behind
-        the chooser and not built.
+        arm: the quality itself is spent by `JpegWriter.save` at `:389`.
+
+        **The one arm of the eleven whose `updateImp` is conditional**, and it is the whole
+        of `command-effects.tsv:72`'s asymmetry. `:390` is
+
+            if (err==null && !(imp.getType()==ImagePlus.GRAY16 || imp.getType()==GRAY32))
+
+        so the 8-bit specimen's window is renamed to `o.tif` and its `changes` flag cleared
+        while the 16-bit specimen's is not — same row, same click, two different `after`
+        cells, and nothing about the JPEG says which. The `err==null` conjunct is the error
+        string `JpegWriter.saveAsJpeg` returns, which is `None` on every path that does not
+        throw; see that method for why the throwing path is a raise here.
+
+        Built by [#628](https://github.com/aseeber/PyFiji/issues/628).
         """
         if path is None:                                           # :376-377
             path = self.get_path(f"JPEG ({get_jpeg_quality()})", ".jpg")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_jpeg")
+        err = jpeg_writer.save(self.imp, path, get_jpeg_quality())  # :389
+        if err is None and self.imp.image_type not in (GRAY16, GRAY32):   # :390
+            self._update_imp(self.fi, fi_mod.GIF_OR_JPG)            # :391
+        return True                                                 # :392
 
     def save_as_bmp(self, path=None) -> bool:
         """FileSaver.saveAsBmp, the dialog arm at `:397-403`, path arm at `:406-410`.
@@ -1280,24 +1295,31 @@ class FileSaver:
 #: * **`setSourceSubsampling(1, 1, 0, 0)` at quality 100 only** (`:77-78`), which is the
 #:   identity and is there to stop a default being applied.
 #:
-#: Which fixes the **encoder** and not the bytes. What is left is IJG libjpeg 6b as compiled
+#: Which fixes the **encoder** and not the bytes. What was left was IJG libjpeg 6b as compiled
 #: into the JDK — `jccolor`'s RGB-to-YCbCr, `jcsample`'s 2x2 box filter, `jfdctint`'s
 #: `JDCT_ISLOW` integer DCT, `jcdctmgr`'s quantisation off the baseline tables scaled by the
 #: quality, `jchuff`'s standard Huffman tables and `jcmarker`'s JFIF header. That is the
-#: bill, and `command-effects.tsv:72`'s `files=o.tif:<len>:<digest>` is what would grade it —
-#: **1953 bytes on the 8-bit specimen and 1017 on the 16-bit one**, each with a digest, so
+#: bill, and `command-effects.tsv:72`'s `files=o.tif:<len>:<digest>` is what grades it, so
 #: every stage has to be right at once and a near-miss is indistinguishable from a wrong one.
 #: (The two digests are deliberately not spelled here: `tools/sampled_cells.py` forbids a file
 #: asserting a value that is a *draw* on some other row, and both of these are.)
 #: `png_writer`'s precedent
 #: does not transfer — PNG's four free choices fell to one `jjs` round because PNG is
 #: lossless and a wrong filter choice still decodes to the same pixels.
+#:
+#: **AND THE BILL WAS PAID AT [#628](https://github.com/aseeber/PyFiji/issues/628), BY A
+#: MEASUREMENT THAT CONTRADICTED THE READING ABOVE ON ITS SECOND ITEM.** Six of the seven
+#: stages named in that paragraph are IJG's and are transcribed as IJG wrote them. The
+#: seventh is not: the JDK does **not** run `jcparam.c`'s integer table scaling, it runs
+#: `JPEGQTable.getScaledInstance`'s float one, and against 101 measured DQT segments the IJG
+#: rule misses 1,032 of 12,928 entries over 35 qualities — **85 among them**, which is the
+#: one this install writes at. So a transcription that had followed the source this paragraph
+#: names would have written a wrong luminance table into the very file
+#: `command-effects.tsv:72` grades, by four bytes, every one of them a rounding tie that a
+#: float decides one way and an integer the other. The reading was accurate about libjpeg and
+#: libjpeg is not the whole of what runs; see `jpeg_image_writer`'s own docstring, and
+#: `docs/wayfinder/save-as-writers.md` §9.
 _OTHER_FORMATS = {
-    "save_as_jpeg": ("saveAsJpeg", ":388-393",
-                     "an ImageIO encoder, which JpegWriter.saveAsJpeg reaches at "
-                     "JpegWriter.java:62-76 through getImageWritersByFormatName(\"jpeg\") "
-                     "and an ImageWriteParam carrying the quality -- one statement past "
-                     "the :59 flatten #526 built"),
     "serialize": ("serialize", ":233-261",
                   "nothing new — but it sets saveName, so the description gains a "
                   "name= line the two path arms never write"),
@@ -1386,26 +1408,25 @@ _ZIP_MEASURED = {
 
 
 def jpeg_writer_save(imp, path, quality):
-    """`JpegWriter.save(ImagePlus, String, int)`, JpegWriter.java:34-43 — the thread-safe
-    static `IJ.saveAs`'s jpeg arm calls.
+    """`JpegWriter.save(ImagePlus, String, int)` — now `jpeg_writer.save`, and a repair.
 
-    A module function because ij1's is `static`, and here rather than in a `jpeg_writer`
-    module because its whole body is three guards and a call into `saveAsJpeg`, which is the
-    method that refuses. Refusing there keeps one sentence per format instead of two that
-    could drift.
+    **This function used to be the transcription and it was routed to the wrong method.** It
+    stood here rather than in a `jpeg_writer` module on the stated ground that its whole body
+    was three guards and a call into `saveAsJpeg` — *the method that refuses* — so that one
+    sentence served both doors. The last statement was `FileSaver(imp).save_as_jpeg(path)`,
+    and that is not what `JpegWriter.java:41` calls: ij1 calls `JpegWriter.saveAsJpeg`, which
+    does **not** rename the window, where `FileSaver.saveAsJpeg` does it at `:391` for any
+    image that is not GRAY16 or GRAY32. While both ends refused, the two were the same
+    refusal and the difference could not be observed. The moment
+    [#628](https://github.com/aseeber/PyFiji/issues/628) built the method, the detour became
+    an `IJ.saveAs("jpeg", …)` that renames a window ij1 leaves alone — so it is now a
+    forward to `jpeg_writer.save`, which is the real static with the real three guards.
 
-    **The three guards are transcribed and the third is the one that matters**: a null path
-    reaches `SaveDialog.getPath`, and a cancelled chooser returns `None` — so this door
-    **returns rather than writing**, which `IJ.saveAs`'s jpeg arm has no other way to learn.
-    `quality` is carried to the call ij1 carries it to and is not consulted here.
+    What is left here is the forward and this paragraph. An argument for where a
+    pass-through lives expires when the thing it passes through to stops refusing, and
+    nothing in the tree says so on its own.
     """
-    if imp is None:                                               # :35-36
-        imp = IJ.get_image()
-    if path is None or len(path) == 0:                            # :37-38
-        path = SaveDialog.get_path(imp, ".jpg")
-    if path is None:                                              # :39-40
-        return None
-    return FileSaver(imp).save_as_jpeg(path)                      # :41-42
+    return jpeg_writer.save(imp, path, quality)                   # :34-43
 
 
 def gif_writer_save(imp, path):

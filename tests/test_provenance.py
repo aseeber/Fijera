@@ -261,13 +261,30 @@ def test_ij1_is_transcription_apart_from_the_cited_negatives():
     of the third shape wants less of one than the fifth did, because the shape is now a
     category with a grading rule rather than a pair.
 
+    **And the sixth is `ij1/jpeg_image_writer.py`, which wanted less of an argument than the
+    paragraph above expected** ([#628](https://github.com/aseeber/PyFiji/issues/628)). It is
+    `png_image_writer`'s shape exactly — another implementation's output, written rather than
+    read, with `JpegWriter`'s own statements in `ij1/jpeg_writer.py` where the one-module rule
+    puts them — and the grading rule the fifth established transfers whole: 72 designed cases
+    over two `BufferedImage` kinds, each written twice 2.1 s apart, **byte for byte on every
+    one**, plus 32 across a quality sweep and 101 quantisation tables. So the category is now
+    four to two, and nothing is carved out for either of the two written ones.
+
+    **What this entry adds is the first case where the other implementation is not the one the
+    source says it is.** `png_image_writer` reproduces `com.sun.imageio.plugins.png`'s choices
+    and nobody had a competing specification to read. Here IJG's libjpeg 6b is both vendored
+    documentation and the thing the JDK actually links, and on the quantisation tables **the
+    two disagree** — so a `NOT A TRANSCRIPTION` module can have a published source that is
+    wrong about it, which is a sharper reason for the declaration than *this is not ij1*.
+
     Asserted as a closed list because the one-module-per-ij1-source-file rule in
     `ij1/__init__.py` is what makes a citation resolve to exactly one module, and each
     exception to it costs a reader that guarantee.
     """
     negatives = [_rel(p) for p in _modules() if _rel(p).startswith("ij1/")
                  and declaration(p) != ["TRANSCRIPTION"]]
-    assert negatives == ["ij1/awt_image.py", "ij1/png_image_writer.py", "ij1/shortfall.py",
+    assert negatives == ["ij1/awt_image.py", "ij1/jpeg_image_writer.py",
+                         "ij1/png_image_writer.py", "ij1/shortfall.py",
                          "ij1/system_properties.py", "ij1/zip_output_stream.py"]
     for name in negatives:
         assert declaration(SRC / name) == ["NOT A TRANSCRIPTION"]

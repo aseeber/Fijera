@@ -492,22 +492,66 @@ def test_the_row_is_registered_as_built_and_keeps_no_refusal_sentence():
     assert "png" not in writer.PATH_ARMS
     assert writer.BUILT_ARMS["png"] == "pyfiji.ij1.png_writer"
     assert "PNG..." not in writer.MENU_GAPS
-    assert set(writer.MENU_GAPS) == {"Jpeg..."}
+    assert set(writer.MENU_GAPS) == set()
     assert "save_as_png" not in __import__(
         "pyfiji.ij1.file_saver", fromlist=["_OTHER_FORMATS"])._OTHER_FORMATS
 
 
-def test_jpeg_keeps_the_name_the_two_rows_used_to_share():
-    """**The collision outlived the landing, and that is the finding rather than an oversight.**
+def test_the_rgb_arm_added_to_is_default_lut_is_inert_for_every_png_caller():
+    """A shared helper grew an arm for another row, and this is the proof it changed nothing.
+
+    [#628](https://github.com/aseeber/PyFiji/issues/628) found `_is_default_lut` answering
+    **true** for an RGB plane — `ImageProcessor.java:390-392` returns false when
+    `getIndexColorModel()` is null, and `ColorProcessor.java:61` makes a `DirectColorModel`.
+    It was live at `JpegWriter.java:51` and inert here, and *inert* is a claim about this
+    module's two callers rather than about the helper:
+
+    * `_processor_buffered_image` forks on `COLOR_RGB` one statement before it asks, and
+    * `write_image`'s `:61` arm requires `bit_depth()==16` before it asks.
+
+    So no PNG byte can move either way. Both callers are checked by driving them, and the
+    helper's new answer is checked directly — because a test that only drove the callers
+    would pass with the arm deleted.
+    """
+    rgb = ip_mod.ImagePlus("rgb", np.zeros((4, 6), dtype=np.uint32) + 0x204060)
+    assert rgb.image_type == ip_mod.COLOR_RGB
+    assert png_writer._is_default_lut(rgb.processor()) is False
+    # **And the reason the old answer was wrong is not the `None` branch.** ADR 0007's one
+    # `Plane` hands an RGB processor the *identity ramp* as its palette, so the fall-through
+    # found a default LUT and said so — a true statement about the array and a false one
+    # about `ImageProcessor.isDefaultLut()`, which never looks at the array for an RGB
+    # processor because it returns at `:392` first.
+    from pyfiji.ij1 import lut as lut_mod
+    assert rgb.processor().palette is not None
+    assert lut_mod.Lut(rgb.processor().palette).is_default() is True
+
+    # Caller one: the RGB fork is one statement earlier, so the helper is never reached.
+    made = png_writer._processor_buffered_image(rgb.processor())
+    assert made.kind == enc.TYPE_INT_RGB
+    # Caller two: `:61` is guarded on 16-bit, and an RGB image is 24.
+    assert rgb.bit_depth() == 24
+
+
+def test_the_name_the_two_rows_shared_outlived_this_landing_by_one_ticket():
+    """**The collision outlived the landing, and then it did not.**
 
     `an ImageIO encoder` named `png` and `jpeg` together because both stop in `javax.imageio`
-    — a true statement about the package and a weak one about the work. PNG's encoder had six
-    free choices and all six were measurable; JPEG's is a DCT and a quantisation table, and
-    `JpegWriter.java:62-76` additionally spends a *quality* on an `ImageWriteParam`, which is
-    a seventh choice and a lossy one. So one row left and the other did not move.
+    — a true statement about the package and a weak one about the work. This test was written
+    as *jpeg keeps the name*, with the reason: PNG's encoder had six free choices and all six
+    were measurable, where JPEG's is a DCT and a quantisation table and `JpegWriter.java:62-76`
+    additionally spends a *quality* on an `ImageWriteParam`, which is a seventh choice and a
+    lossy one.
+
+    Every clause of that was true, and [#628](https://github.com/aseeber/PyFiji/issues/628)
+    paid it anyway — one `jjs` round over 72 designed cases, 32 qualities and 101 DQT
+    segments. So the reading was right about the *kind* of difficulty and wrong about the
+    scale, which is the third time this pair of rows has taught the same lesson: #517 read a
+    shared package as a shared difficulty, #572 read the surviving half as differently hard,
+    and both were readings of a name. What is asserted now is only what a name can support —
+    that the table is empty and the vocabulary no longer carries the entry.
     """
-    assert writer.PATH_ARMS["jpeg"][0] == "an ImageIO encoder"
-    assert set(writer.PATH_ARMS) == {"jpeg"}
+    assert writer.PATH_ARMS == {}
+    assert "an ImageIO encoder" not in {n for n, _p in cs.MECHANISM_NAMES}
 
 
 # ------------------------------------------------------ 6. a property no reference states

@@ -407,19 +407,28 @@ def test_the_single_slice_arm_is_refused_by_name_rather_than_guessed_at():
     assert gif_writer.SINGLE_SLICE_ABSENT == str(excinfo.value)
 
 
-def test_the_row_left_the_mechanism_queue_and_jpeg_did_not():
+def test_the_row_left_the_mechanism_queue_and_so_did_the_sibling_it_was_paired_with():
     """`command_survey`'s partition and `MECHANISM_NAMES`, read off the live derivation.
 
     The ticket's acceptance criterion in one assertion: the queue no longer holds a label on
-    this name, the name is gone from the vocabulary, and the sibling row that shares the
-    submenu and the dispatch shape still refuses on its own.
+    this name and the name is gone from the vocabulary.
+
+    **The sibling went too, at [#628](https://github.com/aseeber/PyFiji/issues/628).** This
+    test was written as *and jpeg did not*, which named `Jpeg...` as the row that shares the
+    submenu and the dispatch shape and still refuses on its own — a specimen chosen because
+    it looked like the one thing in reach that could not move. It moved one landing later,
+    which is the fourth control in this suite to be paid by the ticket after the one that
+    picked it. So the surviving claim is the one that does not name a neighbour: both names
+    are out of the vocabulary and out of `SITES`, and the submenu has nothing left to pair
+    anything with.
     """
     names = {name for name, _pattern in cs.MECHANISM_NAMES}
     assert "ij.plugin.GifWriter" not in names
-    assert "an ImageIO encoder" in names
+    assert "an ImageIO encoder" not in names
     assert "ij.plugin.GifWriter" not in mr.SITES
-    assert ("ij.plugin.JpegWriter", "saveAsJpeg") in mr.SITES["an ImageIO encoder"]
+    assert "an ImageIO encoder" not in mr.SITES
     assert "Gif..." not in mr.DERIVES
+    assert "Jpeg..." not in mr.DERIVES
 
 
 def test_the_two_tables_in_writer_moved_the_arm_and_did_not_invent_one():
@@ -427,14 +436,15 @@ def test_the_two_tables_in_writer_moved_the_arm_and_did_not_invent_one():
 
     `NOT_TRANSCRIBED` is derived from `PATH_ARMS`, which is the arrangement that stops a
     retired refusal's prose from outliving it — eight arms have left that table without
-    anybody deleting a sentence, and this is the ninth.
+    anybody deleting a sentence, and this is the ninth. The tenth and last was `jpeg` at
+    [#628](https://github.com/aseeber/PyFiji/issues/628), which emptied it.
     """
     assert "gif" not in writer.PATH_ARMS
     assert "gif" not in writer.NOT_TRANSCRIBED
     assert writer.BUILT_ARMS["gif"] == "pyfiji.ij1.gif_writer"
-    assert set(writer.PATH_ARMS) == {"jpeg"}
+    assert set(writer.PATH_ARMS) == set()
     assert "save_as_gif" not in fs_mod._OTHER_FORMATS
-    assert "save_as_jpeg" in fs_mod._OTHER_FORMATS
+    assert "save_as_jpeg" not in fs_mod._OTHER_FORMATS
 
 
 def test_the_class_door_writes_a_file_without_a_menu_row(tmp_path):

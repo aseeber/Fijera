@@ -233,9 +233,20 @@ DIALOG_ARMS = {
 #: pairing this table has recorded since #494 was between `ij.plugin.GifWriter` and
 #: `an ImageIO encoder`, and the first of those turned out to be a transcription and the
 #: second a measurement nobody has taken.
-PATH_ARMS = {
-    "jpeg": ("an ImageIO encoder", ":388-393"),
-}
+#:
+#: **EMPTY SINCE [#628](https://github.com/aseeber/PyFiji/issues/628)**, which took the
+#: measurement. The eleven arms of `ij.plugin.filter.Writer` all run, and this is the first
+#: time in the table's history that it holds nothing. The sentence above was right that
+#: `jpeg` was *not thereby one ticket away* — it took one ticket, and the ticket's cost was
+#: not the subsystem the name pointed at. What it bought is in `jpeg_image_writer`: an
+#: entropy coder, a 2x2 downsampler with an alternating rounding bias, an integer DCT, and
+#: **one quantisation rule that is not the one the IJG source says it is**.
+#:
+#: The table is kept rather than deleted because `NOT_TRANSCRIBED` and `MENU_GAPS` are
+#: derived from it and both are read by `tests/test_writer.py`: an empty source is how those
+#: two say *nothing here refuses* without a second place that could disagree. `BACKLOG_ROWS`
+#: and the mechanism queue both fall by this one row and by nothing else.
+PATH_ARMS: dict[str, tuple[str, str]] = {}
 
 #: The six arguments [#494](https://github.com/aseeber/PyFiji/issues/494) built, with the
 #: module each one's write now lands in. Read by `MENU_ROWS` below and by
@@ -252,6 +263,10 @@ PATH_ARMS = {
 #: arm calls* and `FileSaver.saveAsPng:447` calls `ij.plugin.PNG_Writer`. `zip` is the
 #: precedent in the other direction and the pair now bounds the rule: there the arm calls
 #: nothing of ij1's that was missing and the named module **is** the JDK stand-in.
+#: **Ten since [#628](https://github.com/aseeber/PyFiji/issues/628)**, which is every arm
+#: this chain has bar `tiff`, and `jpeg` is named for `ij1/jpeg_writer.py` on `png`'s rule
+#: rather than for `ij1/jpeg_image_writer.py` under it: `FileSaver.saveAsJpeg:389` calls
+#: `ij.plugin.JpegWriter`, and that class has two arms, a blit and a rename of its own.
 BUILT_ARMS = {
     "raw": "pyfiji.ij1.image_writer",
     "lut": "pyfiji.ij1.image_writer",
@@ -262,6 +277,7 @@ BUILT_ARMS = {
     "zip": "pyfiji.ij1.zip_output_stream",
     "png": "pyfiji.ij1.png_writer",
     "gif": "pyfiji.ij1.gif_writer",
+    "jpeg": "pyfiji.ij1.jpeg_writer",
 }
 
 #: `argument -> the mechanism that arm stops on`, one sentence per arm, derived so that the

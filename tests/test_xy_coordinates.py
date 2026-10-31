@@ -759,7 +759,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # which that is the whole sentence. The `BUILT_ARMS` reading has now carried four
     # landings with nobody typing a label into it, which is further than the paragraph
     # above claimed and in the same direction.
-    assert len(runs) == 13
+    # **Fourteen since [#628](https://github.com/aseeber/PyFiji/issues/628)**, which built
+    # `Jpeg...` -- `ij.plugin.filter.Writer`'s a **fourth** time, so the first destination
+    # moves and the spread does not, a **fifth** consecutive landing on which that is the
+    # whole sentence. The `BUILT_ARMS` reading has now carried five landings with nobody
+    # typing a label into it, and this is the one that exhausts it: that table holds every
+    # argument of the chain, so the next label to enter this set cannot come from there.
+    assert len(runs) == 14
     for label in runs:
         entry = executer.COMMANDS[label]
         assert cs.is_built(entry[0], label), label
@@ -800,7 +806,9 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # with nothing left to demonstrate it on, and what the four landings say together
     # is the thing none of them could alone -- this table's shape was never about the
     # encoders at all, it was about how many refusals happened to stop in one place.
-    assert len(writer.MENU_GAPS) == 1 and len(encoders) == 1
+    assert not writer.MENU_GAPS and not encoders, (
+        "every arm of the chain runs since #628, so neither half of this pair has a "
+        "member left; the set difference below is what still carries the claim")
     assert None not in encoders
     # And the three that moved to names the table already had — **two of which moved again
     # with [#507](https://github.com/aseeber/PyFiji/issues/507)**, which drove both and found

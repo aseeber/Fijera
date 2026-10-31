@@ -1144,7 +1144,13 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # here because the queue finally **drained** the entry rather than because the entry
     # was a one-label one by construction -- which is the first time in this ledger that
     # the two have fallen together for that reason. `java.awt.Robot` is still here.
-    assert len(cs.MECHANISM_NAMES) == 12
+    # **12 -> 11 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, a twelfth
+    # consecutive bystander move and a tenth that moves the vocabulary. `java.awt.Robot` is
+    # still here, and what this landing adds to that fact is the sharpest contrast it has
+    # had: `an ImageIO encoder` was paid by building nine hundred lines against a measurement,
+    # and this entry cannot be paid that way at all, because what it names is a **capability
+    # of this desktop** rather than a thing anybody can write.
+    assert len(cs.MECHANISM_NAMES) == 11
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1231,7 +1237,7 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # drained the entry, not because the entry was small -- and the two numbers agreeing is
     # evidence of the opposite thing in the two cases, which is exactly what a pair of counts
     # with no column for *how many labels the name held* cannot tell a reader.
-    assert len(cs.live_refusals()) == 18
+    assert len(cs.live_refusals()) == 17
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

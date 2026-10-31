@@ -1631,7 +1631,17 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # conjuncts holds the work, about whether its reason is still true, **or about whether
     # the work it names is the work at all**. A fifth question, and the only one of the five
     # that no amount of re-reading the sentence could have answered.
-    assert len(live) == 18
+    #
+    # **18 -> 17 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, and that
+    # landing sharpens the axis once more in the direction nothing above anticipated: the
+    # sentence `Jpeg...` carried named a **package** -- `an ImageIO encoder` -- and the
+    # package was right, the statement was right, and the thing it pointed at was not the
+    # thing that had to be built. The JDK's JPEG writer does not run IJG's table scaling,
+    # which is what every reading of this row since #526 had assumed, and the disagreement
+    # lands on the quality this install writes at. A sixth question: a correct sentence
+    # carries no information about whether the published source of the thing it names is
+    # **right about that thing**.
+    assert len(live) == 17
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1945,7 +1955,13 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # retires an entry is its last label running, which has nothing to do with how much of
     # the mechanism exists -- and this landing is the widest gap between those two facts the
     # vocabulary has recorded.
-    assert len(declared) == 12
+    #
+    # **12 -> 11 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, one name
+    # retired and none declared, so the pair reads `-1, -1` a **third** consecutive time --
+    # the longest run this ledger has. The name is `an ImageIO encoder`, the last entry this
+    # vocabulary held whose subject was a *package* rather than a class or a ruling, and the
+    # pair of rows it was invented for at #526 are now two built modules sharing no code.
+    assert len(declared) == 11
 
 
 # ===========================================================================
@@ -2222,7 +2238,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # window's half nor a row's backing class, but a **shared rule** lifted out of three
     # callers. And the branch that carried this landing expected **two**; the other was
     # `ij1/selection.py`, which arrived on main with #621 while this ticket was open.
-    assert port_barrier.MODULES == 313
+    #
+    # **313 -> 315 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, two modules
+    # for one row, and the split is a fifth reading for this ledger: `ij1/jpeg_writer.py` is
+    # the row's backing class and `ij1/jpeg_image_writer.py` is a **JDK stand-in**, the third
+    # after `zip_output_stream` and `png_image_writer`. The pair is also the first arrival
+    # here that moves neither half of the barrier census, because one is module functions and
+    # the other has no `.java` file to be credited against.
+    assert port_barrier.MODULES == 315
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2577,7 +2600,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # That ratio is the difference between this count and `WHOLE_BODY_REFUSALS`, which moves
     # by one over the same commit -- and it is what a **transcription** of a chain looks
     # like as against a declaration of one.
-    assert port_barrier.REFUSING_DEFS == 353
+    #
+    # **353 -> 355 with [#628](https://github.com/aseeber/PyFiji/issues/628)**: two raisers
+    # arrive and none leaves, and **both are in the JDK stand-in rather than in the ij1
+    # class**. `jpeg_image_writer.write` refuses a sampling the reference did not measure and
+    # then encodes; `BufferedImage.__post_init__` refuses the types `JpegWriter.java:48` and
+    # `:52` cannot produce. `ij1/jpeg_writer.py` -- the whole of `ij.plugin.JpegWriter`, seven
+    # functions -- contributes **none**, which is the first module this port has added with
+    # nothing left to refuse. So this count can rise on a landing where every line of ij1 is
+    # built, because the refusals belong to the thing underneath ij1.
+    assert port_barrier.REFUSING_DEFS == 355
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2844,6 +2876,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `_drawing_color`, `color_picker.update` and `Ij.select_window_by_title`, every one of
     # which has ij1's own statements running above it. Nine to one is what a slice that
     # transcribes a chain looks like; the entries above are landings that declared one.
+    #
+    # **FLAT AT 83 ACROSS [#628](https://github.com/aseeber/PyFiji/issues/628)**, against
+    # `REFUSING_DEFS`' +2 -- the pair splitting again, by the same rule and for the first time
+    # with *neither* arriving raiser being a door. Both have the stand-in's own statements
+    # above them, so the gap widens without this count moving at all, which is the one
+    # combination the three entries above do not contain.
     assert port_barrier.WHOLE_BODY_REFUSALS == 83
 
 
