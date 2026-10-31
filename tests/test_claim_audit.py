@@ -1496,7 +1496,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # three it gained are `Histo` + `gram`, `ij.gui.` + `Histogram` + `Window` and
         # `HistogramPlot` + `.show`, every one of them a name that sentence now spells and
         # the tree now transcribes.
-        "Generic" + "Dialog",
+        # **~~`"Generic" + "Dialog"`~~ LEAVES with
+        # [#630](https://github.com/aseeber/PyFiji/issues/630)**, and it leaves by the
+        # plainest route this set has -- the one sentence that named it was deleted because
+        # its row ran. `commands.NOT_TRANSCRIBED["quit"]` said `ImageJ.quit`'s thread
+        # *"polls every image for unsaved changes, asks a GenericDialog, and calls
+        # closeAllWindows"*, and `File > Quit` is built.
+        #
+        # What makes it worth a paragraph rather than a line is that the clause was **true
+        # about ij1 and false about the row**. `ImageJ.java:849` really does build a
+        # `GenericDialog`, and `:848`'s first conjunct is `windowClosed`, which is assigned
+        # at exactly one statement in that file -- `:670`, inside `windowClosing` -- so the
+        # menu row cannot reach the dialog at all. This set's two departure causes are *named
+        # because it works* (#493) and *named because the row stopped there* (#502's five);
+        # this is a third, **named because ij1 does it somewhere the row does not go**, and
+        # it is the one a reader of the sentence could not have caught without counting the
+        # assignments to a private field.
         # **`Image` + `Math` LEAVES and `Inter` + `preter` arrives twice, on one commit**
         # ([#578](https://github.com/aseeber/PyFiji/issues/578)), which is this set's
         # **first one-out-two-in** and the first time a departure and an arrival have had

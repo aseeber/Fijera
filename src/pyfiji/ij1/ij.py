@@ -1035,6 +1035,44 @@ class Ij:
         """
         self.registered.append(cls)                           # ImageJ.java:695-696
 
+    # -- IJ.cleanup, IJ.java:133-135 --------------------------------------
+    def cleanup(self):
+        """`cleanup()`, IJ.java:133-135 — **four handles dropped, in one statement.**
+
+            static void cleanup() {
+                ij=null; applet=null; progressBar=null; textPanel=null;
+            }
+
+        Package-private, and its one caller in the whole of ij1 is `ImageJ.run:866` — the
+        statement between `Prefs.savePreferences()` and `dispose()`. So this is not a general
+        reset: it is *the application letting go of itself* on the way out, and the reason it
+        exists at all is that `ij.ImageJ` can be embedded, closed and built again inside one
+        JVM, where these four statics would otherwise point at a dead frame.
+
+        **Two of the four have a counterpart here and two have none, and the split is the one
+        `imagej.has_application` draws.** `textPanel` is `_text_panel`, the Results window's
+        panel, and dropping it is exactly `set_text_panel(None)` — the same call
+        `ui/text_window.close:318` makes, reached from the other end. `progressBar` is the
+        widget `showProgress` writes through, and `progress_listener` is the handle this port
+        holds instead; dropping it is what stops a command that outlives the quit from
+        painting into a window that is being disposed on the next statement.
+
+        `ij` has nothing to null, because this port names the *action* rather than the frame
+        (`imagej.to_front`'s ruling) and the two actions are `ui/`'s doors, which the quit is
+        about to close by ending the process. `applet` has no counterpart at all: PyFiji has
+        no applet and `commands.py`'s `startup` arm is the one place in the tree that names
+        one. Both are comments rather than silent omissions.
+
+        **Nulling the progress handle is a divergence in reach and not in effect**, and it is
+        worth naming: ij1 drops a widget reference that only `ImageJ` itself could have
+        supplied, where this drops a seam that a *test* may have installed. `imagej.reset`
+        does not put it back, because a door is `ui/`'s to open — which is the same rule
+        `tests/conftest`'s door fixtures enforce from the other side.
+        """
+        # `:134` — `ij=null` and `applet=null`. See the docstring.
+        self.progress_listener = None                         # :134, `progressBar=null`
+        self.set_text_panel(None)                             # :134, `textPanel=null`
+
     # -- IJ.beep, IJ.java:920-922 -----------------------------------------
     def beep(self):
         """`Toolkit.getDefaultToolkit().beep()`.

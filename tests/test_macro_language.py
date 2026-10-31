@@ -1473,7 +1473,13 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # here is one label that runs the day that mechanism lands* — is **false** of the
     # arriving name in a new way: that mechanism cannot land, because what it names is a
     # decision this project has taken and not a thing it has yet to build.
-    assert len(names) == 14
+    # **13 after [#630](https://github.com/aseeber/PyFiji/issues/630)** retired
+    # `ImageJ.quit`, which is the eleventh retirement in this ledger and the first whose
+    # cause is a **reading** of a sentence rather than a reading of ij1. Every statement
+    # that entry made about `ImageJ.java` was true; the clause that kept it here was
+    # `IJ.getInstance() is null here`, #493's ruling quoted accurately at a site #493 did
+    # not rule on. The pane's caution holds exactly for once -- one label, and it runs.
+    assert len(names) == 13
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

@@ -333,6 +333,28 @@ class MainWindow(QWidget):
         # `IJ.getInstance().toFront()`. The main window is its own target, so this is the
         # one `front` emitter that is also its receiver.
         imagej.to_front_listener = self.to_front
+        # **`ImageJ.run:867`'s `dispose()` and `:869`'s `System.exit(0)`**, which is what
+        # `File ▸ Quit` ends on ([#630](https://github.com/aseeber/PyFiji/issues/630)). Two
+        # seams rather than one because ij1 has two statements and only the second is gated,
+        # and the *first* is also this port's answer to `Commands.java:44`'s `ij!=null` —
+        # `imagej.has_application` reads it, so installing these is what makes the row reach
+        # anything at all.
+        #
+        # **Only the first is marshalled, and the asymmetry is Qt's rather than a choice.**
+        # `dispose()` hides and destroys a widget, which Qt forbids off the GUI thread, so it
+        # goes through `Marshal.dispose` like every other backwards seam here. `exit` is
+        # `QApplication.quit()`, a request to the event loop and not a widget mutation —
+        # `QCoreApplication::exit`'s own documentation says it may be called from any thread —
+        # so it is installed bare, and a hop would buy nothing but a second queued event
+        # behind the one it already posts.
+        #
+        # **`exit_when_quitting` is left alone here** — `ImageJ.java:764` sets it in `main`
+        # and not in the constructor, so `pyfiji.__main__` is the only place it becomes true
+        # and a test that builds a `MainWindow` cannot end the pytest process however the row
+        # is driven.
+        self.marshal.dispose.connect(self._dispose_window)
+        imagej.dispose_listener = self.dispose_window
+        imagej.exit_listener = QApplication.quit
         # `GUI.getMaxWindowBounds(IJ.getInstance())`. `Window ▸ Cascade` and `Window ▸ Tile`
         # need the work area before they have a window to ask for it; every earlier reader
         # had one. `ij1/gui.max_window_bounds` says why the seam takes no component.
@@ -1661,6 +1683,38 @@ class MainWindow(QWidget):
         """
         self.pending_front = True
         self.marshal.front.emit(self)
+
+    def dispose_window(self):
+        """`ImageJ.run:867`'s `dispose()` — `imagej.dispose_listener`'s far end.
+
+        The `Quit` thread reaches this, so it emits rather than closing directly, and the main
+        window is both the emitter and the receiver of that hop — `to_front` above has the
+        only other instance of that asymmetry, for the same reason: the application is its own
+        target.
+
+        **Not named `dispose`**, which is what ij1 calls it, because `QWidget` has no such
+        method and a reader meeting `self.dispose()` beside `self.close()` would reasonably
+        take one for the other. `ui/image_window.ImageWindow._dispose` is the private form of
+        the same statement on a different window and does more than this one: there the frame
+        owns four marshalled connections and a place in `MainWindow.image_windows`, and here
+        the thing being destroyed is the application's own frame and the next statement in
+        ij1 ends the process.
+        """
+        self.marshal.dispose.emit(self)
+
+    def _dispose_window(self, target):
+        """`Marshal.dispose`'s slot — the close, on the GUI thread.
+
+        One slot and no filter, which is `_front`'s arrangement and its reason: the payload is
+        the widget that asked, so there is nothing to compare at this end.
+
+        `QWidget.close()` and not `hide()`, because ij1's `dispose()` releases the native
+        window rather than making it invisible, and `close()` is Qt's word for that on a
+        top-level widget. Nothing here reads a return value: `ImageJ.run`'s next statement is
+        the exit, and a `closeEvent` that vetoed the close would be vetoing a quit that has
+        already passed both of its stopping arms.
+        """
+        target.close()
 
     def _max_window_bounds(self):
         """`gui.max_window_bounds_listener`'s far end — this window's screen's work area.

@@ -1285,7 +1285,25 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: The six lines that arrive are `a preference write`'s, and they are the widest in the
 #: table: `name 244`, `class 422`, `method 422`, `guarded 421`, `partial 398`, `sealed 375`.
 #: `SITES` says why that is honest rather than sloppy.
-DIGEST = "59bd946bcf6ca57204d935caaa84082036a039870185c6b95f671e104dfad6fd"
+#:
+#: **[#630](https://github.com/aseeber/PyFiji/issues/630) moved it a fifth time, and it is
+#: the first move that is a pure *subtraction*.** `ImageJ.quit`'s six lines go and **every
+#: other line in the file is byte-identical** — `git diff --numstat` is `0 6`. Three of the
+#: four moves before it added lines and the fourth (#629's) renamed six in place; this one
+#: takes six away and touches nothing, which is the shape a retirement should have and had
+#: never had here.
+#:
+#: The six that leave are the narrowest readings this table has ever carried —
+#: `name 174`, `class 422`, `method 10`, and `guarded`, `partial` and `sealed` all **1** of
+#: 422 — and that last trio is why `NARROW` exists at all (`commands-lifecycle.md` §5).
+#:
+#: **And the spread they broke does not move when they go, because a later member ties them
+#: exactly.** `Menus.uninstallPlugin` reads `guarded` at 1 of 422 too (`Hotkeys.java:117`,
+#: and nothing else), so the narrowest reading in this table is unchanged by the departure of
+#: the mechanism the exemption was invented for. That is the honest reading of §5's
+#: generalisation rather than a repeal of it: the statistic went wrong on its first
+#: heterogeneous member, and removing that member buys nothing once a second one has arrived.
+DIGEST = "b0cbf310d5b5f4c1153dd3847663f74afc0d4be842d478418b146947f89100d5"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2017,9 +2035,23 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # `ENTRY_FALLBACK` above, so seeding it would make every class that inherits an entry
     # method read as reaching this mechanism. `quit` is the name `Commands.java:45` calls and
     # it is the only caller of that thread there is.
-    "ImageJ.quit": frozenset({
-        ("ij.ImageJ", "quit"),                                # ImageJ.java:700
-    }),
+    # ~~`ImageJ.quit`~~ RETIRED BY [#630](https://github.com/aseeber/PyFiji/issues/630),
+    # which built the thread's body (`ij1/imagej.py`'s quit block) and
+    # `WindowManager.close_all_windows`, and retired the name from
+    # `command_survey.MECHANISM_NAMES` in the same commit — the `vocabulary` clause's two
+    # directions, as the three tombstones below it each did.
+    #
+    # **The seed note above was right about the hazard and the hazard was never the reason
+    # this node read 1.** It argued `quit` over `run` because `run` is in `ENTRY_FALLBACK`
+    # and would have made every `PlugIn` read as reaching the mechanism — the same
+    # measurement #622 took for `LutViewer.run` and got 417 of 422. True, and beside the
+    # point here: `quit` has **two** call sites in all of ij1 (`Commands.java:45` and
+    # `ImageJApplet.java:40`) and only one of them is a row, so the node read 1 of 422
+    # whatever it was seeded with, and `NARROW` below is where that fact lived.
+    #
+    # It leaves with `partial == guarded` still exact, which is the stronger claim `NARROW`
+    # substitutes for the inequality — so the membership and the node go together and
+    # neither is a loosening.
     # ~~`Window ▸ Put Behind [tab]`, same ticket. **Both overloads**, for
     # `GenericDialog.addSlider`'s reason: `WindowManager.putBehind` calls the `int` form
     # (`:516`) and the rest of ij1 overwhelmingly calls the `String` one, so a walk seeded on
@@ -2594,7 +2626,27 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
 #: So the removal is not a loosening. It is the tuple recording that a mechanism named for an
 #: *effect* had been calibrated against one of the two ij1 methods that produce it, and that
 #: the narrowness belonged to the site rather than to the name.
-NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
+#: **~~`"ImageJ.quit"`~~ left with [#630](https://github.com/aseeber/PyFiji/issues/630), and
+#: it is the third member this set has lost and the first to leave by being *paid*.** The two
+#: before it went because the narrowness turned out to belong to the site rather than to the
+#: name — #445's and #315's shared sentence — and this one goes with the reading unchanged:
+#: `grep -rn "\.quit()" ij/` still answers two lines, `Commands.java:45` and
+#: `ImageJApplet.java:40`, and only one of them is a row.
+#:
+#: What it leaves behind is the reason this tuple exists at all. `commands-lifecycle.md` §5 is
+#: the account: adding this mechanism turned two of `--check`'s inequalities red without a
+#: single edge in ij1's graph moving, because **a spread taken as `max - min` measures its
+#: narrowest member**, and `ImageJ.quit` was the narrowest thing this file had ever held at
+#: 1 of 422. So the first member is the one the set was invented for, and it is now gone with
+#: the generalisation it produced still standing — *a summary statistic over a vocabulary is a
+#: claim about the vocabulary's homogeneity, and it goes wrong on the first heterogeneous
+#: member rather than degrading.* **Measured on the run this lands, the narrowest reading in
+#: the table does not move at all** — `Menus.uninstallPlugin` reads `guarded` at 1 of 422 as
+#: well — so the member the exemption was invented for leaves and the exemption is exactly as
+#: necessary as it was. A set whose first member's departure changes nothing is a set that
+#: stopped being about that member, which is what the second arrival already meant and what
+#: nobody had had occasion to check.
+NARROW = ("Menus.uninstallPlugin",
           # [#308](https://github.com/aseeber/PyFiji/issues/308)'s, and the fourth. Its site is
           # `ij.plugin.filter.Printer.print`, whose only callers in the tree are that class's
           # own two arms — so `guarded` rules out 420 of 422 and the two rows it leaves are

@@ -11,12 +11,6 @@ IJ.setAutoThreshold	method	422	0	422
 IJ.setAutoThreshold	guarded	421	1	422
 IJ.setAutoThreshold	partial	397	25	422
 IJ.setAutoThreshold	sealed	374	48	422
-ImageJ.quit	name	174	248	422
-ImageJ.quit	class	422	0	422
-ImageJ.quit	method	10	412	422
-ImageJ.quit	guarded	1	421	422
-ImageJ.quit	partial	1	421	422
-ImageJ.quit	sealed	1	421	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422

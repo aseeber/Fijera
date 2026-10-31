@@ -16,9 +16,12 @@ SHA-256 for all 36. Findings in `docs/wayfinder/open-samples.md`.
 `--check` runs offline against the bytes in `build/`, which git ignores. 63.0 MiB —
 measured, 66,067,704 bytes, not the 24.1 MB three tickets claim — against the tracked
 content `TRACKED_BYTES` records is why the bytes themselves are not tracked; ADR 0012
-refused a 15.1 MB dependency on the same arithmetic, and several times the repository
-carries that further rather than less far. (The multiple is not written down: it was
-*"eleven times"* at #48's 5.8 MiB and is smaller now — see `TRACKED_BYTES`.)
+refused a 15.1 MB dependency on the same arithmetic, and these are larger than that.
+(~~*"several times the repository"*~~, and before that ~~*"eleven times"*~~ at #48's
+5.8 MiB. Both were false by [#630](https://github.com/aseeber/PyFiji/issues/630), where
+`TRACKED_BYTES` passed 56.6 MB and the ratio reached **1.17**. Dropping the digits at #48
+left the *magnitude* in place and it went stale the same way; the two measured figures are
+written here and no multiple is.)
 
 NO FIJI ANYWHERE IN HERE, WHICH IS NEW
 --------------------------------------
@@ -991,7 +994,37 @@ DECLINES = (
 #: 14,943 more, in eleven stale pins and two corrected sections. A constant whose tense is
 #: *the index at commit time* has no other way to be right across a commit pair, which is
 #: `tools/tracked_size.py`'s whole argument for being a hook and not a test.
-TRACKED_BYTES = 53_913_146
+#:
+#: **53,913,146 -> 56,652,998 with [#630](https://github.com/aseeber/PyFiji/issues/630)**,
+#: +2,739,852 (+5.08%), and the attribution is again the point. **133,089 of it is this
+#: ticket** and the other **2,606,763 came in on main through sixteen squash merges**, which
+#: run no local hook — so the drift sat just under the band with nothing to report it, exactly
+#: as the entry above describes. Per merge, read off `git ls-tree -r -l` at each first-parent
+#: commit from `24c181d` (where the entry above was measured) to `e62e336`:
+#: `a0baeaa` +184,480, `58a99e9` +134,224, `5931533` +94,251, `94a5d8b` +151,169,
+#: `14a2087` +87,132, `1f8584e` +103,915, `986e5c4` +186,518, `f122718` +223,334,
+#: `a3e5f75` +89,532, `5a16a5a` +172,891, `c0c2380` +157,874, `68d27a2` +156,714,
+#: `867035e` +121,234, `8dbc252` +75,849, `cdcc093` **+518,553**, `e62e336` +149,093.
+#:
+#: **The largest is 20% of the band on its own and the entry above predicted it by name.**
+#: `cdcc093` is [#629](https://github.com/aseeber/PyFiji/issues/629), and what it carries is
+#: `src/pyfiji/ij1/glyph_pixels_grey.txt` — a **run-time asset**, the third category this
+#: ledger named at #596 precisely because *"a run-time asset's size tracks what the port could
+#: not compute"* and *"the queue's remaining text rows have a byte price attached to them that
+#: no other backlog row has"*. That paragraph ends *"this is the entry that says so before one
+#: of them is taken"*. One was taken, and it cost half a megabyte. The prediction held to the
+#: category and to the order of magnitude, which is the most this ledger has ever been able to
+#: claim in advance.
+#:
+#: **AND CROSSING THE BAND FALSIFIED THREE SENTENCES THAT HAD DELIBERATELY AVOIDED A NUMBER.**
+#: The entry at #48 removed *"eleven times the repository"* because a derived ratio goes stale
+#: whenever either term moves, and three places then wrote the same claim as a **magnitude**
+#: instead — *"several times the repository"* here and in `tests/test_cache_samples.py`, and
+#: *"an order of magnitude smaller"* in `ij1/url_opener.py`. 66,067,704 against this figure is
+#: **1.17**, so all three were false, and the one that was furthest out is the one that
+#: avoided digits hardest. Removing the digits solved the staleness of the digits and not of
+#: the claim; the three now give both measured figures and no multiple at all.
+TRACKED_BYTES = 56_652_998
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

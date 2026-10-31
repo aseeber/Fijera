@@ -95,7 +95,7 @@ FIVE THINGS ONLY READING THE SOURCE SAYS
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import new_image, open_dialog, opener, prefs
+from pyfiji.ij1 import imagej, new_image, open_dialog, opener, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import Undo
@@ -116,7 +116,13 @@ from pyfiji.ij1.window_manager import WindowManager
 #:
 #: `ij` is not in this table and is not a gap: it is the one argument of the eleven with no
 #: menu row, reached only from a macro, and its two lines (`:39-40`) are `IJ.getInstance()`
-#: and `toFront()` — the same absence `tab` names, with nothing to hang it on.
+#: and `toFront()`. ~~*"the same absence `tab` names, with nothing to hang it on"*~~ — that
+#: clause named a mechanism `IJ.selectWindow` was filed under and #613 paid, and the two
+#: lines were already answerable when it was written: `imagej.to_front` is
+#: `IJ.getInstance().toFront()` collapsed into the one thing its callers do with it, built
+#: for `Window ▸ Main Window [enter]`. [#630](https://github.com/aseeber/PyFiji/issues/630)
+#: runs the arm, because a ladder that raised on two statements it holds would be naming an
+#: absence it has not got.
 NOT_TRANSCRIBED = {
     # **`save` left this table with [#517](https://github.com/aseeber/PyFiji/issues/517)**,
     # the fourth of the seven #305 filed to land, and the sentence it left on was #507's
@@ -142,12 +148,29 @@ NOT_TRANSCRIBED = {
     # never reads a pixel through `FileOpener` at all (`:343-344`), so the measured cell is
     # an `ij.io.Opener` re-open plus that one replacement, and `ImageReader` is only the
     # `.raw` fallback underneath it.
-    "quit": ("ImageJ.quit, the application object's own ending (ImageJ.java:700-706): a "
-             "named thread whose run() polls every image for unsaved changes, asks a "
-             "GenericDialog, and calls closeAllWindows (:824-854). IJ.getInstance() is null "
-             "here, so the literal transcription of this row's two lines "
-             "(Commands.java:44-45) is a no-op and File > Quit would be a menu row that "
-             "does nothing"),
+    # **`quit` left this table with [#630](https://github.com/aseeber/PyFiji/issues/630)**,
+    # the sixth of the seven #305 filed to land, and it is the first of the six whose
+    # sentence was falsified by the *reading* of a single expression rather than by a class
+    # being built. It said ~~*"ImageJ.quit, the application object's own ending
+    # (ImageJ.java:700-706): a named thread whose run() polls every image for unsaved
+    # changes, asks a GenericDialog, and calls closeAllWindows (:824-854). IJ.getInstance()
+    # is null here, so the literal transcription of this row's two lines (Commands.java:44-45)
+    # is a no-op and File > Quit would be a menu row that does nothing"*~~ — and every clause
+    # of the first half checked out statement for statement. The second half is the one that
+    # went: `IJ.getInstance() is null here` is #493's ruling quoted correctly and applied to
+    # a site #493 did not rule on, and `Ij.get_text_panel`'s docstring — the place that
+    # ruling lives — says in as many words that the expression *"means two different things
+    # in ij1's own source"* and is answered **per site**. `Commands.java:44` is a third site
+    # and its question is *is there an application to end*; `imagej.has_application` is the
+    # answer and `ij1/imagej.py`'s quit block is the argument.
+    #
+    # **One clause of the first half was true and wrongly aimed**, which is the finding worth
+    # keeping: the `GenericDialog` is real and the row cannot reach it. `windowClosed` is
+    # written at one statement in 1092 lines — `ImageJ.java:670`, inside `windowClosing` —
+    # and read at one, `:848`, so *Are you sure you want to quit ImageJ?* belongs to the
+    # title-bar X and not to this row. Three refusal sentences and one ticket body put that
+    # box in front of `File ▸ Quit`; `imagej.asks_before_quitting` is where the condition
+    # that rules it out is now written down.
     # **`tab` left this table with [#613](https://github.com/aseeber/PyFiji/issues/613)**,
     # the fifth of the seven #305 filed to land, and it is the first of the five to leave
     # on a sentence that was **true in every clause** — which is worth separating from
@@ -275,11 +298,15 @@ class Commands:
     def run(self, arg):
         """Commands.run, Commands.java:17-48 — one `equals` chain on the argument.
 
-        **Eleven arms, eight built, two refusing by name and one with no row.** The two
-        reach `_refuse` rather than the terminal raise, which is criterion 5: an unbuilt
-        arm says *which* arm it is. They are unreachable from a click — the row refuses at
-        `MENU_GAPS` before an `Executer` builds one of these — so what this ladder answers
-        is the other two doors, `IJ.runPlugIn` and a Python caller.
+        **Eleven arms, ten built and one refusing by name**, as of
+        [#630](https://github.com/aseeber/PyFiji/issues/630) — nine and two before it, and
+        the two that moved are not alike. `quit` is a row and it ran; `ij` is the argument
+        with no row, and it ran because both of its statements were already here.
+
+        The one left reaches `_refuse` rather than the terminal raise, which is criterion 5:
+        an unbuilt arm says *which* arm it is. It is unreachable from a click — the row
+        refuses at `MENU_GAPS` before an `Executer` builds one of these — so what that arm
+        answers is the other two doors, `IJ.runPlugIn` and a Python caller.
 
         **`tab` is the one built arm that is *only* reachable from a click**, which is the
         inverse of everything above it. The other seven answer a label and a scripted
@@ -288,10 +315,18 @@ class Commands:
         `command_survey.precondition`. So a reader checking the arm's coverage will find it
         exercised through `executer.run("Put Behind [tab]")` and not through `Commands()`.
 
-        `ij` (`:38-40`) is the argument with no row at all, so it falls to the terminal
-        raise beside a twelfth argument that does not exist. That is deliberate: ij1's own
-        chain has no `else` either, and adding an entry to `NOT_TRANSCRIBED` for it would
-        put a mechanism in the queue that no row is waiting behind.
+        `ij` (`:38-40`) is the argument with no row at all, and it is the only built arm no
+        click can reach — `tab`'s inverse twice over, since that one is reachable *only*
+        from a click. It was ~~*"deliberate"*~~ that it fell to the terminal raise beside a
+        twelfth argument that does not exist; what made it deliberate was that there was
+        nothing to run, and `imagej.to_front` has been that something since
+        `Window ▸ Main Window [enter]`. The sentence that stood here argued against putting
+        an entry in `NOT_TRANSCRIBED` for it, and that argument is unchanged and is now
+        unnecessary.
+
+        The terminal raise is therefore reached by a twelfth argument and by nothing else,
+        which is a stronger statement than it used to be: ij1's chain has no `else` either,
+        so a caller who spells an argument wrong gets a name here where ij1 gets silence.
         """
         if arg == "undo":
             self.undo()                                  # :37
@@ -307,13 +342,73 @@ class Commands:
             self.save()                                  # :32-33
         elif arg == "revert":
             self.revert()                                # :34-35
+        elif arg == "ij":
+            self.ij()                                    # :38-40
         elif arg == "tab":
             WindowManager.put_behind()                   # :41-42
-        elif arg in NOT_TRANSCRIBED:                     # :41-47
+        elif arg == "quit":
+            self.quit()                                  # :43-46
+        elif arg in NOT_TRANSCRIBED:                     # :46-47
             _refuse(arg)
         else:
             raise NotTranscribed(
                 f"Commands.run's {arg!r} branch (Commands.java:17-48)")
+
+    def ij(self):
+        """Commands' `"ij"` branch, Commands.java:38-40 — **two statements and no row.**
+
+            } else if (cmd.equals("ij")) {
+                ImageJ ij = IJ.getInstance();
+                if (ij!=null) ij.toFront();
+
+        The only argument of the eleven that no menu label reaches: it is in the chain for
+        `run("ij")` from a macro, which is also the one door `tab` cannot be reached through
+        and the inverse of it in every other way.
+
+        **`if (ij!=null)` is the unset listener**, which is `imagej.to_front`'s own reading
+        of this exact pair of lines — *"PyFiji names the action rather than the frame"* — so
+        the guard crosses into this port as the listener test inside that function rather
+        than as a test here. One statement where ij1 writes two, and the reason is that ij1
+        needs a local to hold what `getInstance()` answered and this port has nothing to
+        hold.
+
+        A method rather than an inline call for `undo`'s precedent: a branch with its own
+        citation gets its own name.
+        """
+        imagej.to_front()                                # :39-40
+
+    def quit(self):
+        """Commands' `"quit"` branch, Commands.java:43-46 — **two statements, and the second
+        one starts a thread that ends the application.**
+
+            } else if (cmd.equals("quit")) {
+                ImageJ ij = IJ.getInstance();
+                if (ij!=null) ij.quit();
+
+        **`ij!=null` is a third reading of one expression and this port answers it yes**
+        ([#630](https://github.com/aseeber/PyFiji/issues/630)). #493 found two readings in
+        ij1's own source and ruled that PyFiji answers them per site; `ij1/imagej.py`'s quit
+        block argues that this site is neither of them — it asks whether there is an
+        application **to end**, which is the reading `IJ.getImage`'s declared divergence
+        already carries in this tree. `imagej.has_application` is the answer and
+        `imagej.dispose_listener` is the seam behind it, so a `ij1/` driven with no `ui/`
+        quits exactly as a JVM that never built the frame does, which is not at all.
+
+        **`image_window.HAS_APPLICATION` does not move.** That constant is the *save-prompt*
+        reading, pinned `False` by #493 and re-affirmed by #620 when the dialog it was
+        argued from got built. Nothing here touches it, which is the whole point of having
+        written the two readings down as two: a port that let this site's yes leak into that
+        one would start prompting on every image close and `raise_save_prompt` would turn a
+        close into a stack trace.
+
+        The guard is written here rather than inside `imagej.quit` because ij1 writes it
+        here, and because the two sites differ: `ij` above delegates its guard to
+        `to_front`'s unset listener, which is a *quiet return*, while this one has to stop
+        before a thread is started.
+        """
+        if imagej.has_application():                     # :44, `ImageJ ij = IJ.getInstance()`
+            return imagej.quit()                         # :45
+        return None
 
     def open(self):                                      # noqa: A001 — ij1's own name
         """Commands' `"open"` branch, Commands.java:23-27 — **a fork, in two lines**.
@@ -576,7 +671,7 @@ class Commands:
 #: module inherits the sentence for an arm a **checkbox** selects — and unlike either arm
 #: named above, that one is reached by pressing OK.
 BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "Save",
-                "Put Behind [tab]")
+                "Put Behind [tab]", "Quit")
 
 #: The eight of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
 #: command table gives it. Registered under only those eight for `converter.MENU_ROWS`' reason
@@ -622,6 +717,13 @@ BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "
 #: command table entry is an `ij.plugin.Commands(...)` across this dict and `MENU_GAPS`
 #: below — so a row that ran cannot quietly leave both tables at once, and this paragraph
 #: moved here with the label it is about rather than staying beside the gaps.
+#:
+#: **`Quit` is `Menus.java:265-267` and is ij1's deliberate *last* row**, which is a fact
+#: about this table only because something else in the tree reads it as a signal:
+#: `net.imagej.legacy.DefaultLegacyHooks.addMenuItem` watches for `File>Quit` going past to
+#: know ij1 has finished building its menus (`ui/main_window.py:511`). So the one label this
+#: entry adds is the one whose *position* another component depends on, and nothing here
+#: decides that position — `Menus` does.
 MENU_ROWS = {
     "Undo": "undo",                                       # Menus.java:140
     "Open...": "open",                                    # Menus.java:112 · Ctrl+O
@@ -631,13 +733,18 @@ MENU_ROWS = {
     "Revert": "revert",                                   # Menus.java:134 · Ctrl+Shift+R
     "Save": "save",                                       # Menus.java:132 · Ctrl+S
     "Put Behind [tab]": "tab",                            # Menus.java:237 · Tab, no shortcut
+    "Quit": "quit",                                       # Menus.java:265-267 · Ctrl+Q
 }
 MENU_COMMAND = Commands
 
-#: The two rows that still refuse, `label -> mechanism` — seven at
+#: The **one** row that still refuses, `label -> mechanism` — seven at
 #: [#305](https://github.com/aseeber/PyFiji/issues/305), less the two
 #: [#501](https://github.com/aseeber/PyFiji/issues/501) landed, less `revert` (#510),
-#: `save` (#517) and `tab` ([#613](https://github.com/aseeber/PyFiji/issues/613)).
+#: `save` (#517), `tab` ([#613](https://github.com/aseeber/PyFiji/issues/613)) and `quit`
+#: ([#630](https://github.com/aseeber/PyFiji/issues/630)). Six of seven paid, and the last
+#: one is the only one of the seven whose mechanism is a **window** rather than a method —
+#: which is what the module docstring's *"all seven are lifecycle"* finding was always
+#: pointing at, read from the far end of it.
 #: Bare noun phrases, because
 #: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
 #: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
@@ -648,6 +755,5 @@ MENU_COMMAND = Commands
 #: installer's* before it ever asks this table — the popup's items answer through
 #: `MacroInstaller` and not through `COMMANDS` — so one entry discharges both.
 MENU_GAPS = {
-    "Quit": NOT_TRANSCRIBED["quit"],
     "Startup Macros...": NOT_TRANSCRIBED["startup"],
 }
