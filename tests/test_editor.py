@@ -1641,7 +1641,21 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # lands on the quality this install writes at. A sixth question: a correct sentence
     # carries no information about whether the published source of the thing it names is
     # **right about that thing**.
-    assert len(live) == 17
+    #
+    # **17 -> 16 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one label --
+    # `Calibration Bar...` -- and it answers the **third** question above a second time,
+    # from the other side. #622 asked *is it the last thing* and found it was not, because a
+    # second mechanism sat behind the first; this landing built that second mechanism, found
+    # the sentence right, the method real and the work correctly priced, and the row **still**
+    # did not run -- because `calibration_bar.add_text` had been placing every label thirteen
+    # pixels low ever since [#354](https://github.com/aseeber/PyFiji/issues/354). A seventh
+    # question, and it is not about the sentence at all:
+    # **is the mechanism the only thing in the way?** The six above all ask whether a
+    # sentence about ij1 is accurate, and all six could be answered yes while the row is held
+    # by a defect in this port's own transcription of the caller that builds the mechanism's
+    # argument. Nothing in this tree derives that, and `mechanism_reach`'s seed for this key
+    # was correct, complete and reachable throughout.
+    assert len(live) == 16
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1961,7 +1975,19 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # the longest run this ledger has. The name is `an ImageIO encoder`, the last entry this
     # vocabulary held whose subject was a *package* rather than a class or a ruling, and the
     # pair of rows it was invented for at #526 are now two built modules sharing no code.
-    assert len(declared) == 11
+    #
+    # **11 -> 10 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one name
+    # retired and none declared, so the pair reads `-1, -1` a **fourth** consecutive time.
+    # The name is `ij.gui.TextRoi.drawText`, which #629 coined seven issue numbers earlier
+    # and which held `Calibration Bar...` and nothing else for its whole life -- so it is
+    # `ImageJ.quit`'s shape and not `ij.macro.Interpreter`'s. What it adds to the three
+    # entries above is the one thing none of them records: the mechanism was real, absent,
+    # buildable and correctly named, **and it was not the only thing in the way**. The row
+    # also needed a thirteen-pixel correction in `calibration_bar.add_text`, where
+    # `CalibrationBar.java:371`'s `y` had been read as a top edge and is a baseline. A
+    # vocabulary of mechanisms has no entry for a defect in this port's own transcription of
+    # the caller that builds the mechanism's argument, and nothing here asks for one.
+    assert len(declared) == 10
 
 
 # ===========================================================================
@@ -2609,7 +2635,20 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # functions -- contributes **none**, which is the first module this port has added with
     # nothing left to refuse. So this count can rise on a landing where every line of ij1 is
     # built, because the refusals belong to the thing underneath ij1.
-    assert port_barrier.REFUSING_DEFS == 355
+    #
+    # **355 -> 354 with [#636](https://github.com/aseeber/PyFiji/issues/636)**: one raiser
+    # arrives and **two** leave. In is `text_roi.draw_text`, sixty statements of
+    # `TextRoi.drawText` with four branch refusals inside it, none on the arm a click takes;
+    # out are `calibration_bar._refuse`, the ordinary one-raiser door the row was standing
+    # behind, and `filler.Filler.setup`. The second of those is the one worth the line, and
+    # no instrument here found it: that refusal was **wrong about its own premise**. It said
+    # `TextRoi.getAngle()` was a question this port could not ask, and `Roi.angle` has been
+    # a field since #378 -- what made it behave as unanswerable was `roi_decoder._text_roi`
+    # dropping the blob's angle one layer down, so the sentence was false about the tree and
+    # true about the tree's behaviour. The arm is three statements with no drawing in it and
+    # is transcribed. A door that refuses on a premise this port has already satisfied is a
+    # thing this pin counts and cannot see.
+    assert port_barrier.REFUSING_DEFS == 354
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2882,7 +2921,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # with *neither* arriving raiser being a door. Both have the stand-in's own statements
     # above them, so the gap widens without this count moving at all, which is the one
     # combination the three entries above do not contain.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 83
+    #
+    # **83 -> 82 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, -1 against
+    # `REFUSING_DEFS`' -1 -- the pair moving together a third time in six landings, and the
+    # arithmetic underneath it is the busiest this pin has had. Three defs moved and only
+    # two of them are doors: `calibration_bar._refuse` and `filler.Filler.setup` both leave
+    # and both counted once in each pin, while `text_roi.draw_text` arrives counting in
+    # `REFUSING_DEFS` alone, because its four raises are branches with sixty statements of
+    # `TextRoi.drawText` around them. So the pair agrees on **-1** by -2 and +1 on one side
+    # against -2 and +0 on the other, which is the first time these two numbers have landed
+    # on the same move through different sums. A pin that moves together is not evidence
+    # that the same thing happened to both.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 82
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3286,7 +3336,21 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # module's `MENU_GAPS` half to its `MENU_ROWS` half, which `--rows` counts together and
     # this count does not. So half of this rise is a row that was already on the module with
     # a sentence excusing it, and half is a row that was not there at all.
-    assert silent_arms.ROW_EXPOSURE == 221
+    #
+    # **221 -> 222 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one row --
+    # `Analyze > Tools > Calibration Bar...`, a twenty-second consecutive landing whose
+    # arriving row is the row it made run -- and `--rows`' own total does **not** move with
+    # it, 234 before and 234 after. So this is the **fifth** divergence in twenty-two and
+    # not a fifth consecutive one: the entry directly above is #612, which moved both. The
+    # reading those sixteen entries take is right seventeen times out of twenty-two. The row
+    # crossed from `calibration_bar.MENU_GAPS` to its `MENU_ROWS`, which is #631's and
+    # #630's shape rather than #612's `Select All` half, and the corpus rose 612 -> 613 over
+    # 186 files on one arriving site -- `text_roi.draw_text`'s account of `Roi.nonScalable`,
+    # an ij1 field with no counterpart here *and* no producer. The method's three other
+    # absences are **raises**, which the test that drives them checks and this sweep cannot,
+    # so a landing that turns four absences into three refusals and one declaration should
+    # move this corpus by exactly one.
+    assert silent_arms.ROW_EXPOSURE == 222
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

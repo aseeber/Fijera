@@ -797,15 +797,50 @@ class Roi:
     #: `init`'s fallbacks (`TextRoi.java:103-107`) and are applied by the caller, because
     #: ij1 applies them in the constructor and not in the field.
     text_font: tuple[str, str, int] | None = None
+    #: `TextRoi.java:31`'s `private int justification = LEFT` — **the instance field and not
+    #: the `globalJustification` static one line above it.** `setJustification` (`:409-416`)
+    #: is the only writer and it also re-runs `updateBounds`, which is why
+    #: `text_roi.update_bounds` takes this as a parameter; the value has to be stored as
+    #: well as consumed because `drawText:310-321` reads it a second time, at draw time, to
+    #: place each line inside the box the first read decided.
+    #:
+    #: Here since [#636](https://github.com/aseeber/PyFiji/issues/636), which built
+    #: `drawText`. `roi_decoder._text_roi` had been computing it off the blob's
+    #: `styleAndJustification` word and dropping it (`RoiDecoder.java:396`), so a reopened
+    #: `CENTER` label would have drawn its lines flush left in a correctly centred box —
+    #: one of the two reads kept and the other thrown away. `CalibrationBar.java:371` and
+    #: `ScaleBar.java:329` both leave it `LEFT`, so the bar rows exercise `LEFT` alone and
+    #: `AboutBox.java:62-66` is the one producer in this port's reach that sets `CENTER`.
+    justification: int = 0
+    #: `Roi.java:127`'s `private boolean antiAlias = true`, read by `getAntiAlias`
+    #: (`:2010-2012`) and written by `setAntiAlias` (`:2006-2008`). **Not inherited from the
+    #: static**: `TextRoi.init:108` copies `antialiasedText` into it at construction, so a
+    #: label built while `Edit ▸ Options ▸ Fonts...` had *Antialiased* ticked keeps
+    #: antialiasing after the box is unticked.
+    #:
+    #: `drawText:276` is what reads it (`Java2.setAntialiasedText(g, getAntiAlias())`), so
+    #: the field arrived with that method at #636 and is the gate on
+    #: `raster_painter.draw_string`'s un-antialiased arm — which had declared itself
+    #: unreachable on the ground that every caller resolved the hint to on. It is reachable
+    #: now, through that checkbox, and it still refuses.
+    #:
+    #: `true` for every Roi and not only for a text one, which is ij1's own default at
+    #: `:127`; `Roi.getStroke`'s `:2016` is the other reader and is the `BasicStroke`
+    #: `set_stroke_width` names as absent.
+    anti_alias: bool = True
     #: `TextRoi.java:32`'s `private double angle`, in degrees, set by `setAngle`
     #: (`:704-708`). **Not a no-op field:** `setAngle` also forces antialiasing on for a
     #: non-zero angle, and `ScaleBar.java:334` is the one caller here — a vertical scale
     #: bar's label is the same TextRoi turned 90 degrees.
     #:
-    #: The *rotation itself* is `text_roi`'s named absence (`text_roi.py:12-13`), so this
-    #: records what was asked for and no geometry depends on it yet. That is the honest
-    #: split: the overlay carries ij1's value, and the drawing that would use it refuses
-    #: by name.
+    #: The *rotation itself* is `text_roi.draw_text`'s refusal since
+    #: [#636](https://github.com/aseeber/PyFiji/issues/636) — ~~a named absence in that
+    #: module's docstring~~ until the drawing it belonged to existed to put it in. So this
+    #: still records what was asked for and no geometry depends on it, and the split is
+    #: sharper than it was: the overlay carries ij1's value, the method that would use it
+    #: raises at `TextRoi.java:295`, and the raise cites the measured table that has no row
+    #: for a rotated grid. A field whose consumer refuses is the honest shape; a field whose
+    #: consumer silently ignores it is the shape this one was one landing away from.
     #:
     #: **`ImageRoi.java:15` declares a second `private double angle`** and
     #: [#519](https://github.com/aseeber/PyFiji/issues/519) gave it this field rather than
@@ -1949,7 +1984,14 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
     painted in the canvas's default rather than in `Roi.getColor()`, and the canvas
     passes what it chose.
 
-    **Only `RECTANGLE` and `LINE` reach a pixel here.** `Roi.draw` is overridden by eight
+    ~~**"Only `RECTANGLE` and `LINE` reach a pixel here."**~~ — true until
+    [#636](https://github.com/aseeber/PyFiji/issues/636), which built the third: a
+    `SUBTYPE_TEXT` element now dispatches to `text_roi.draw_text` on the overlay door and
+    refuses on the selection one. The reason the count was two has not changed and is the
+    rest of this paragraph; what changed is that the text arm's primitive is
+    `Graphics.drawString`, which is a **measured table** rather than a rasterised shape
+    (`glyph_pixels_grey.txt`, #629), so it is reproducible for a different reason than
+    `drawRect` is. `Roi.draw` is overridden by eight
     subclasses and each override is a different Java2D primitive; the measurement in
     `raster_painter` is that `drawRect` and an axis-aligned `drawLine` are the ones whose
     antialiased output is the un-antialiased output, so the others are refused by the
@@ -1983,7 +2025,7 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
 
     if roi.subtype == roi_decoder.SUBTYPE_TEXT:
         # **A `TextRoi` is a RECTANGLE and slips past the type test below**, which is why
-        # this raise is a `subtype` test and sits above it. ADR 0007 §6 makes a Roi one
+        # this is a `subtype` test and sits above it. ADR 0007 §6 makes a Roi one
         # class with a subtype where ij1 has a hierarchy, so `roi.type` for a `TextRoi` is
         # `RECTANGLE` and every arm after this line would have drawn the label's **box**
         # and no glyphs. It did, silently, until
@@ -1993,16 +2035,34 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
         # no test for it. Measured on a `Calibration Bar...` overlay: 5 of its 136 elements
         # are `TextRoi`s and `ImagePlus.flatten` returned a digest for all five of them
         # rather than raising.
-        raise NotTranscribed(                                 # ImageCanvas.java:418-419
-            "ij.gui.TextRoi.drawText is not transcribed. ImageCanvas.drawRoi:418-419 forks "
-            "a TextRoi out of the overlay walk and into TextRoi.drawText, which sets the "
-            "font and the justification, fills the label's background where one is set, "
-            "rotates by TextRoi.getAngle and then draws each line through "
-            "Graphics2D.drawString -- and PyFiji's Roi is one class with a subtype where "
-            "ij1 has a hierarchy (ADR 0007 section 6), so there is no override to put it "
-            "in. The glyph rasterisation under it is built: "
-            "src/pyfiji/ij1/glyph_pixels_grey.txt is the greyscale coverage a flatten "
-            "resolves to and pyfiji/raster_painter.py draws through it")
+        #
+        # **The raise became this call at
+        # [#636](https://github.com/aseeber/PyFiji/issues/636)**, and the fork it stands for
+        # is ij1's own: `ImageCanvas.drawRoi:418-421` is `drawText(g)` for a `TextRoi` and
+        # `drawOverlay(g)` for everything else, so a `subtype` test *here* is where that
+        # `instanceof` lands when there is one class. `text_roi.draw_text` is the body.
+        from pyfiji.ij1 import text_roi                        # noqa: PLC0415
+
+        if show_handles:
+            # `:418-419` is the **overlay** walk. The selection's door is the private
+            # `drawRoi(Roi,Graphics)` at `:262-279`, which calls `roi.draw(g)` and reaches
+            # `TextRoi.draw` (`:245-268`) instead — three statements this port has not got:
+            # `setStrokeColor(getColor())` around a `super.draw(g)` that strokes the box in
+            # a second colour (`:249-252`), and `g.setClip(sx,sy,swidth,sheight)` around the
+            # `drawText` call (`:262-266`), which clips the glyphs to the ROI rather than to
+            # the raster. `raster_painter` has no clip stack, and a label wider than its own
+            # box is exactly where the two answers differ.
+            raise NotTranscribed(                             # ImageCanvas.java:262-279
+                "TextRoi.draw (TextRoi.java:245-268) is the selection's door and is not "
+                "transcribed: it strokes the box through super.draw with the stroke colour "
+                "swapped for Roi.getColor() (:249-252) and then clips the glyphs to the "
+                "ROI with g.setClip (:262-266), and pyfiji/raster_painter.py has no clip "
+                "-- a label wider than its box is where the clipped and unclipped answers "
+                "differ. The overlay door, ImageCanvas.java:418-419's fork into "
+                "TextRoi.drawText, is built. Nothing in this port puts a text selection in "
+                "ImagePlus.roi: every producer hangs its labels on an overlay")
+        text_roi.draw_text(p, roi, sx, sy, sw, sh, mag, default_color=default_color)
+        return
     if roi.type != RECTANGLE:
         raise NotTranscribed(                                 # Roi.java:1301
             f"Roi.draw for a {roi.type_as_string()} selection is one of ij1's eight "

@@ -1122,12 +1122,23 @@ def _text_roi(x, y, text, family, style, size, stroke, angle=0.0) -> "roi_module
     The constructor starts the ROI at `(x, y, 1, 1)` (`:72`) and `updateBounds` grows it to
     the text, which `text_roi.update_bounds` is. A `TextRoi` reports `RECTANGLE` as its type
     and is told apart by its subtype, which is `roi.Roi.subtype`'s own reason for existing.
+
+    **It is `TextRoi.java:71-74` and not `:48-58`, and the difference is the ascent.**
+    `ScaleBar.java:329` and `:334` call `new TextRoi(x, y, text, font)` — the `(int,int,…)`
+    overload, whose `y` is the box's top edge. The `(String,double,double,…)` overload one
+    constructor up subtracts `metrics.getAscent()` and takes a baseline, which is
+    `text_roi.box_from_baseline` and is what `CalibrationBar.java:371` and `AboutBox.java:70`
+    call. Two of this port's three producers reach one and one reaches the other; checked
+    against the pinned tree by `tests/test_scale_bar.py` rather than stated here, because
+    [#636](https://github.com/aseeber/PyFiji/issues/636) found `calibration_bar` had this
+    wrong for 282 tickets.
     """
     bounds = text_roi.update_bounds(x, y, 1, 1, text, size, style, family)
     return roi_module.Roi(x=int(bounds[0]), y=int(bounds[1]),
                           width=int(bounds[2]), height=int(bounds[3]),
                           subtype=roi_decoder.SUBTYPE_TEXT, text=text,
                           text_font=(family, style, size), angle=angle,
+                          anti_alias=text_roi.is_antialiased(),   # TextRoi.java:108
                           stroke_color=stroke, name=SCALE_BAR)
 
 

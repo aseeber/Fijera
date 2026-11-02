@@ -397,7 +397,7 @@ RAISES = (
 
 #: Measured, not chosen: `test_this_ports_recorder_reproduces_ij1s_own_recorded_text` derives
 #: the three sets and asserts this partition of the built labels.
-AGREEING, BUILT = 55, 76
+AGREEING, BUILT = 56, 77
 
 
 def _work_dir(root, label):
@@ -589,6 +589,18 @@ def test_this_ports_recorder_reproduces_ij1s_own_recorded_text(swept):
     seeds no `Results` table, so the row returns at its empty-table guard. `AGREEING` is
     flat at 55, which is the partition doing its job: a row joining the population is
     visible as a row joining one of the three sets and not as a number moving by itself.
+
+    **76 -> 77 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, which made
+    `Analyze ▸ Tools ▸ Calibration Bar...` run — and this arrival goes straight to
+    **`agree`**, so `AGREEING` moves 55 -> 56 with `DIFFERS` and `RAISES` both untouched.
+    That is the first arrival in this file's history to land in the agreeing set, and the
+    reason is worth the line: the row's whole recorded text is `saveCommand`'s ordinary
+    `run("Label", "options")` over a `GenericDialog` whose every field this port already
+    read, and the thing that had kept the row refusing for four mechanism re-filings was a
+    **drawing** — `TextRoi.drawText` and, behind it, a baseline that `calibration_bar
+    .add_text` had been reading as a top edge. None of that is recordable. So a row can be
+    blocked for 282 tickets by something a recorder cannot see, and arrive here with
+    nothing to explain.
     """
     agree, differ, raised, _second = swept
     assert len(agree) + len(differ) + len(raised) == BUILT

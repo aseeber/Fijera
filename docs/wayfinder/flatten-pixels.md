@@ -281,3 +281,73 @@ an instrument rather than by reading.
 * **`Clipboard.getTransferData`'s visible-overlay arm** (`Clipboard.java:169-171`) was a
   refusal and is now `imp = imp.flatten()`. Its shape bargain is the same as the menu row's:
   a rectangle publishes, an oval raises inside the one statement.
+
+## 8. §4's table closes, and the last label had **two** things in the way
+
+[#636](https://github.com/aseeber/PyFiji/issues/636) ran `Calibration Bar...`, so all four
+labels §4 tabulates now run. The column that table calls *after* has needed three more
+entries since it was written, and the whole history is worth one line each because the last
+of them is the finding:
+
+| label | #526 left it at | then | then | now |
+|---|---|---|---|---|
+| `Flatten` | **runs** | | | **runs** |
+| `Calibration Bar...` | `Java2D's antialiased coverage` | `ij.gui.TextRoi.drawText` (#629) | | **runs** (#636) |
+| `PNG...` | `an ImageIO encoder` | **runs** (#572) | | **runs** |
+| `Jpeg...` | `an ImageIO encoder` | **runs** (#628) | | **runs** |
+
+**The overlay walk now has a third arm.** `ImageCanvas.drawRoi:418-419` forks a `TextRoi`
+out to `TextRoi.drawText`, and ADR 0007 §6 — one `Roi` class carrying a subtype where ij1
+has a hierarchy — leaves no override to put it in. The fork is a `roi.subtype` test in
+`roi.draw_roi`, one line above the `roi.type` test that was already there, and the body is
+`text_roi.draw_text`. The ADR is followed and not amended: nothing gained a back-pointer,
+nothing gained a subclass, and the four screen numbers arrive from the canvas exactly as the
+rectangle arm's do. §3's partition gains the row *"a text element"*, and the reason it is
+reproducible is different in kind from the other two: `drawRect` and an axis-aligned
+`drawLine` reproduce because Java2D's `STROKE_NORMALIZE` snaps them, and a glyph reproduces
+because [#629](https://github.com/aseeber/PyFiji/issues/629) **measured** its coverage into
+`src/pyfiji/ij1/glyph_pixels_grey.txt`. A table, not a rule.
+
+**And §4's sentence about where that row stopped was right and incomplete for 103 tickets.**
+It says *"the labels alone are what stop the row"*, which was true, and the labels turned out
+to be stopped by two separate things:
+
+1. **`TextRoi.drawText` itself**, which this landing transcribed. Five statements §4 never
+   priced — the font, the justification, the background fill, the `getAngle` rotation and the
+   per-line `drawString` — of which only the last was ever about antialiasing.
+2. **`calibration_bar.add_text` placing every label 13 px low.** `CalibrationBar.java:371`
+   calls `new TextRoi(todisplay, x+5, yLabel+fontHeight/2, font)`, which is the
+   `(String,double,double,Font)` overload at `TextRoi.java:48-58` — the **one constructor of
+   six** that subtracts `metrics.getAscent()` from the `y` `updateBounds` returned. The
+   argument is a baseline. `ScaleBar.java:329` calls the `(int,int,String,Font)` overload at
+   `:71-74`, where it is a top edge, and the transcription had read this one that way too.
+
+The second is the part worth keeping. **No reference in this tree could have found it**:
+`command_survey.overlay_string` reads `getBounds`, and the right and wrong readings give the
+same box *width* and *height* and differ only in `y`. Nothing in the committed cells, the
+`roi-bounds` tables or `flatten-reference.tsv` reads that coordinate for a bar label. The only
+instrument that could answer was the pixels, and there were no pixels to compare until there
+was a rasteriser to draw them with — so a defect introduced at #354 survived four mechanism
+re-filings, each of which was looking straight at it.
+
+**And the same re-reading found a refusal that was wrong about its own premise.**
+`Filler.setup:24-28` forks a `draw`/`fill` on a **rotated** text selection into an `IJ.error`
+and a `DONE`; PyFiji refused the whole fork, on the stated ground that `getAngle()` was a field
+`ij1/text_roi.py` does not carry. `Roi.angle` has been a field since
+[#378](https://github.com/aseeber/PyFiji/issues/378). What made the question *behave* as
+unanswerable is one layer down — `roi_decoder._text_roi` read the blob's angle
+(`RoiDecoder.java:477`) and dropped it, so every decoded text selection reported `0.0` whatever
+the file said. **The premise was false about the tree and true about the tree's behaviour, and
+nothing here distinguishes those two**: `claim_audit` is green on it, because
+`command_survey.py:1187-1192` rules `ij.gui.TextRoi` out as a mechanism name. The arm has no
+drawing in it and is transcribed; an unrotated selection now falls through to
+`roi.draw_pixels`, where ij1 puts it. ij1's own message points the user at
+`Image > Overlay > Add Selection` — the route that *would* draw rotated text, through the
+overlay and the method this landing built.
+
+**The answer was already in the tree.** `about_box.text_roi_bounds` transcribes the same
+constructor for `AboutBox.java:70`, ascent and all, and has since #601. Two modules spelled
+one statement and one of them was wrong; they call `text_roi.box_from_baseline` now, which is
+the smallest change that makes *"they agree"* unnecessary to assert. That is #629's own
+lesson — `tools/java_text_ref.js:44` held the right number in a comment while a wrong sentence
+stood for a whole ticket — arriving a second time, in a second shape, on the next row along.

@@ -239,13 +239,19 @@ NOT_TRANSCRIBED = {
     "overlay": (
         "ij.gui.TextRoi's four-argument constructor, which StackLabeler.drawLabel:233 uses "
         "on the arm :220 takes when Use overlay is ticked -- with setNonScalable(true) at "
-        ":235, which ij1/roi.py has no field for. ij1/text_roi.py is update_bounds and "
-        "nothing else. Below :201 and unreachable from a click"),
+        ":235, which ij1/roi.py has no field for and which text_roi.draw_text names as an "
+        "absence with no producer. ij1/text_roi.py is the measuring half, the seven statics "
+        "and -- since #636 -- the drawing half, and none of those is a four-argument "
+        "constructor. Below :201 and unreachable from a click"),
     "font": (
-        "TextRoi.getDefaultFontName and getDefaultFontStyle (TextRoi.java), which "
+        "TextRoi.getDefaultFontName and getDefaultFontStyle, which "
         "StackLabeler.dialogItemChanged:151 reads on the Use_text tool font arm. "
-        "ij1/text_roi.py carries neither, and the arm is false on every macro-driven click "
-        "because :66 forces the static off"),
+        "~~ij1/text_roi.py carries neither~~ -- it has carried both since #623, and #636 "
+        "re-read this sentence and found it stale rather than wrong-headed: what is left "
+        "undecided is whether a style this port has measured no glyphs for should reach "
+        "fonts.java_font_metrics at all, which is Label...'s own call and not this "
+        "landing's. The arm is false on every macro-driven click because :66 forces the "
+        "static off, so nothing measured reaches it either way"),
 }
 
 

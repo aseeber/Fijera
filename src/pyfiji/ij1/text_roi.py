@@ -17,12 +17,28 @@ angle transform, the text tool's mouse handling, the macro recorder. What a reop
 overlay needs is a box, so this transcribed the method that computes one and stopped; what
 `Edit ▸ Options ▸ Fonts...` needs is the shared state the text tool and that widget read,
 so this now also holds `name`/`size`/`style`, `antialiasedText`, `globalJustification`,
-`defaultFillColor` and `defaultAngle`. Everything between those two — the instance half —
-is still absent, and `roi.py:1001-1003` is the ruling that keeps it absent: PyFiji's one
-`Roi` has no text subclass, so every `instanceof TextRoi` arm in this file's statics is
-dead and is named rather than written. `roi_decoder`'s docstring records the same
-discipline for the same reason: a field nothing reads and no test pins is a claim about
-ij1 that never gets checked.
+`defaultFillColor` and `defaultAngle`.
+
+~~*"Everything between those two — the instance half — is still absent."*~~ —
+[#636](https://github.com/aseeber/PyFiji/issues/636) added **the drawing**, which is the one
+part of that half a row ever reached: `draw_text` is `drawText` (`:274-328`) and
+`box_from_baseline` is the `(String,double,double,Font)` constructor (`:48-58`).
+`Analyze ▸ Tools ▸ Calibration Bar...` is what needed them, and
+`ImageCanvas.java:418-419`'s fork is what had nowhere to land.
+
+**`roi.py:1001-1003`'s ruling is unchanged and is why both are free functions.** PyFiji's one
+`Roi` has no text subclass, so every `instanceof TextRoi` arm in this file's statics is still
+dead and still named rather than written, and the fork that ij1 spells as an override is a
+`roi.subtype` test in `roi.draw_roi` with the body here. ADR 0007 §6 is followed and not
+amended: nothing gained a back-pointer, nothing gained a subclass, and the three fields the
+drawing reads back (`text`, `text_font`, `justification`) are fields on the one `Roi` that
+`#378` and this ticket added as things something *produces*. `roi_decoder`'s docstring records
+the same discipline for the same reason: a field nothing reads and no test pins is a claim
+about ij1 that never gets checked.
+
+What is still absent is the rest of the appearance half — the text tool's mouse handling, the
+macro recorder, `drawPixels`, `clear`, and the `AffineTransform` rotation, which `draw_text`
+refuses by name because `glyph_pixels_grey.txt` is axis-aligned coverage.
 
 ## Everything vertical was already here, and that is worth saying
 
@@ -278,7 +294,15 @@ def reset_statics():
 
 
 class NotTranscribed(shortfall.NotTranscribed):
-    """A font `updateBounds` can measure and PyFiji has not measured.
+    """A glyph measurement ij1 has and PyFiji has not taken.
+
+    One line until [#636](https://github.com/aseeber/PyFiji/issues/636), when it read *"a
+    font `updateBounds` can measure"* — true of the two raisers that existed and false the
+    moment `draw_text` arrived with three more, none of which is `updateBounds`' and all of
+    which are a row this tree has not measured: a fractional font size for `:284`'s
+    `getScaledFont`, a rotated grid for `:295`, and an advance for a `CENTER`/`RIGHT` line.
+    What they share is the table, not the method, so the summary names the table.
+    `box_from_baseline` raises it through `update_bounds` and is the fourth.
 
     Its own class, for the reason `roi_decoder.NotTranscribed` and `pgm_reader`'s record:
     `Executer.run` catches `shortfall.NotTranscribed` by name to report a PyFiji
@@ -440,3 +464,192 @@ def update_bounds(x, y, width, height, text, size, style=DEFAULT_STYLE,
     # `Roi.setBounds`, `Roi.java:515-518` — origin truncated, size ceilinged, and the two
     # operators are on adjacent lines here for the same reason they are there.
     return int(bx), int(y), math.ceil(new_width), math.ceil(box_height)
+
+
+def box_from_baseline(x, baseline, text, size, style=DEFAULT_STYLE,
+                      family=DEFAULT_FAMILY, justification=LEFT):
+    """`TextRoi(String,double,double,Font)`, `TextRoi.java:48-58` — **and its `y` is a
+    baseline, not a top edge.**
+
+        super(x, y, 1, 1);
+        init(text,font);
+        if (font!=null) {
+            Graphics g = getFontGraphics(font);
+            FontMetrics metrics = g.getFontMetrics(font);
+            Rectangle2D.Double fbounds = getFloatBounds();
+            fbounds.y = fbounds.y-metrics.getAscent();
+            setBounds(fbounds);
+        }
+
+    Four of `TextRoi`'s six constructors place the box's **top-left** at the point they are
+    given; this one alone subtracts `metrics.getAscent()` afterwards, so the caller's `y` is
+    where the glyphs sit. The two are not interchangeable and this port had both readings in
+    it at once: `about_box.text_roi_bounds` transcribed the subtraction for
+    `AboutBox.java:70` while `calibration_bar.add_text` omitted it for
+    `CalibrationBar.java:371` — which is the same constructor, called with the same
+    `(text, x, y, font)` argument order — and the labels came out `ascent` pixels low
+    (13 at size 12, against a 16 px line). Found by
+    [#636](https://github.com/aseeber/PyFiji/issues/636) when the overlay was first drawn
+    rather than measured; nothing could have found it earlier, because every reference in
+    the tree reads `getBounds` and both readings answer the same *size*.
+
+    So it is one function now, here, where the constructor is — `about_box` and
+    `calibration_bar` are two callers of one statement and not two spellings of it. The
+    composition is `update_bounds` at the shifted baseline: `setBounds` leaves `oldX` and
+    `oldWidth` alone (`Roi.java:512-521`), so the second pass a later `setJustification`
+    would run recomputes `x` to the same place, which is `update_bounds`' own idempotence
+    note.
+
+    `ascent` is read at the **unscaled** font, which is what `getFontGraphics(font)` is
+    handed: `getScaledFont` is not on this path at all.
+    """
+    ascent = fonts.java_font_metrics(size, family)[0]            # :53, getAscent
+    return update_bounds(x, baseline - ascent, 1, 1, text, size, style=style,
+                         family=family, justification=justification)
+
+
+def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
+    """`TextRoi.drawText(Graphics)`, `TextRoi.java:274-328` — the label's glyphs, in screen
+    coordinates, which is the method `ImageCanvas.java:418-419` forks a text element out to.
+
+    Built by [#636](https://github.com/aseeber/PyFiji/issues/636). Before it,
+    `roi.draw_roi` raised on the subtype and `Analyze ▸ Tools ▸ Calibration Bar...` waited
+    here; before [#629](https://github.com/aseeber/PyFiji/issues/629) it silently drew the
+    label's **box**, which is what that ticket measured.
+
+    **This is a free function over `roi.Roi` and not a method, which is ADR 0007 §6 and not
+    a convenience.** PyFiji's `Roi` is one class carrying a `subtype` where ij1 has a
+    hierarchy, so there is no `TextRoi` to override `drawOverlay` on; the dispatch is a
+    `subtype` test in `roi.draw_roi` and the body is here, beside `update_bounds`, which is
+    the other half of this class that decides a number. The ADR is followed rather than
+    amended: nothing gains a back-pointer, nothing gains a subclass, and the four screen
+    numbers arrive from the canvas exactly as `draw_roi`'s do.
+
+    ## The four screen numbers are the caller's, and that is `nonScalable`'s whole story
+
+    `:290-293` chooses between the image coordinates and the screen ones::
+
+        int sx = nonScalable?xi:screenXD(getXBase());
+        int sw = nonScalable?widthi:(int)(getMagnification()*widthd);
+
+    and `image_canvas._draw_roi` already computes the `screenXD` arm for every element it
+    walks, which is why this takes them rather than re-deriving them. `Roi.nonScalable`
+    (`Roi.java:108`, set only by `setNonScalable`, `:2056-2060`) is a named absence with
+    **no field in this port and no producer either**: its two writers in ij1 are
+    `Functions.java:7148-7149` — the macro `setFont(..., "nonscaled")` reaching
+    `Overlay.drawString`, which `functions.py` refuses — and `StackLabeler.java:235`, which
+    `stack_labeler.NOT_TRANSCRIBED["overlay"]` names. A field nothing can set is a claim
+    about ij1 that never gets checked (`roi_decoder`'s rule), so the arm is named here and
+    the live one is transcribed.
+
+    ## The antialiasing hint, and why one measured table serves it
+
+    `:276` is `Java2.setAntialiasedText(g, getAntiAlias())`, and `Java2.java:25` sets
+    `VALUE_TEXT_ANTIALIAS_**LCD_HRGB**` rather than `_ON` for true — a third setting, not
+    the one `LutViewer.java:50` names and not `flatten`'s deferral either. #629 measured
+    what that costs: `SurfaceData.canRenderLCDText` requires `Transparency.OPAQUE`, so on
+    the `TYPE_INT_ARGB` surface `ImagePlus.flatten:3231` makes, `SunGraphics2D.getTextPipe`
+    falls back to the greyscale renderer and LCD_HRGB differs from `_ON` in **0** pixels
+    (`docs/wayfinder/glyph-grey-env.tsv`, against **47,230** on a `TYPE_INT_RGB`). `flatten`
+    is the only caller that reaches this port's canvas with a painter, so the hint is
+    passed as `True` and `glyph_pixels_grey.txt` is the table — recorded as the measurement
+    it is rather than as a spelling, because on an opaque surface the same statement would
+    need a table this tree has not got.
+
+    **The `getAntiAlias()` false arm is reachable and refuses**, which it was not before
+    this function existed: `init:108` copies the `antialiasedText` static into the ROI, and
+    `Edit ▸ Options ▸ Fonts...`'s *Antialiased* checkbox writes that static
+    (`text.dialog_item_changed`). So unticking it and then running the bar reaches
+    `raster_painter.draw_string`'s un-antialiased refusal, which named itself unreachable
+    until now and no longer does.
+
+    ## What is not transcribed, by name
+
+    * **The rotation**, `:295-300` and `:326-327` — `g2d.rotate(-theta, cx, cy)` around the
+      box's own origin, which is a Java2D `AffineTransform` over the whole drawing and not
+      a glyph table lookup. Refused below where ij1 installs it. `ScaleBar.java:334` is the
+      one producer of a non-zero angle in this port's reach and its row takes the other arm.
+    * **`:304`'s `int alpha = fillColor.getAlpha();`** — computed and read by nothing, ij1's
+      own dead statement. Named rather than written, like `addText`'s `yLabelD`.
+    """
+    from pyfiji.ij1 import roi as roi_module                     # noqa: PLC0415
+
+    if roi.text is None:
+        raise shortfall.NotTranscribed(
+            "TextRoi.drawText was reached by a Roi carrying no text. ADR 0007 section 6 "
+            "makes a text selection one Roi with SUBTYPE_TEXT and three fields beside it, "
+            "and every producer in this port fills them -- so a subtype with no string is "
+            "a producer that measured the box and dropped what was in it")
+    family, style, size = roi.text_font if roi.text_font is not None else (
+        DEFAULT_FAMILY, DEFAULT_STYLE, DEFAULT_SIZE)             # :197-198, ImageJ.SansSerif14
+
+    # `:275`, with `ImageCanvas.drawRoi:414-415`'s lend folded in: the canvas substitutes
+    # its own default into `strokeColor` when the element carries neither colour, and this
+    # statement then reads the field back. PyFiji's `Roi` is a value object the canvas does
+    # not mutate, so the substitution is a parameter. `Roi.getColor()` is the fallback when
+    # the element has a fill and no stroke, which is the one combination the lend skips.
+    colour = roi.stroke_color
+    if colour is None and roi.fill_color is None and default_color is not None:
+        colour = default_color                                   # ImageCanvas.java:414-415
+    if colour is None:
+        colour = roi_module.ROI_COLOR                            # :275, ROIColor
+    p.set_color(colour)
+    p.set_text_antialias(roi.anti_alias)                         # :276, Java2.java:20-28
+
+    if mag != 1.0:                                               # :284, getScaledFont
+        raise NotTranscribed(
+            f"TextRoi.drawText at magnification {mag}: :284's getScaledFont "
+            f"(TextRoi.java:196-204) derives the font at size*mag, a fractional pixel size "
+            f"that src/pyfiji/ij1/glyph_pixels_grey.txt has no row for -- widening it means "
+            f"running tools/glyph_grey_survey.py --measure rather than interpolating. "
+            f"ImagePlus.flatten builds its canvas at 1.0 (ImagePlus.java:3219), so no "
+            f"flatten reaches this")
+    # `:285-287`. `getHeight()` is the sum of two separately rounded terms and `getDescent()`
+    # is one of them; see `fonts.java_font_metrics`. Both are read at the **scaled** font,
+    # which at mag 1.0 is the ROI's own.
+    metrics = fonts.java_font_metrics(size, family)
+    descent, font_height = metrics[1], metrics[3]                # :286-287
+    p.set_font(size, style == "BOLD")                            # :288, g.setFont
+
+    if roi.angle != 0.0:                                         # :295
+        raise NotTranscribed(
+            f"TextRoi.drawText's rotation arm (TextRoi.java:295-300 and :326-327) turns the "
+            f"whole drawing by {roi.angle} degrees through a Java2D AffineTransform "
+            f"(g2d.rotate(-theta, sx, sy)), which rasterises every glyph against a rotated "
+            f"grid -- src/pyfiji/ij1/glyph_pixels_grey.txt is axis-aligned coverage at five "
+            f"sizes and carries no row for a rotated one. setAngle also forces antialiasing "
+            f"on (TextRoi.java:704-708), so the un-rotated stencil cannot stand in either")
+
+    if roi.fill_color is not None:                               # :302
+        # `:303-307`. The pen colour is saved and put back, so the fill does not survive
+        # into the glyphs. `:304`'s alpha read is dead -- see the docstring.
+        p.set_color(roi.fill_color)                              # :305
+        p.fill_rect(sx, sy, sw, sh)                              # :306
+        p.set_color(colour)                                      # :307
+
+    sy = int(sy)
+    for line in split_lines(roi.text):                           # :309
+        if roi.justification == LEFT:                            # :311-313
+            px = sx
+        else:
+            width = fonts.font_metrics_string_width(line, size, style, family)   # :315, :319
+            if width is None:
+                raise NotTranscribed(
+                    f"TextRoi.drawText's {'CENTER' if roi.justification == CENTER else 'RIGHT'} "
+                    f"arm measures the line through FontMetrics.stringWidth "
+                    f"(TextRoi.java:315, :319) and PyFiji has no measured advance for "
+                    f"{family} {style} {size}: extend src/pyfiji/ij1/font_advances.txt with "
+                    f"tools/roi_bounds_reference.js")
+            if roi.justification == CENTER:                      # :314-317
+                # `(sw-tw)/2` over two `int`s, so Java truncates **toward zero** where
+                # Python's `//` floors — and `sw-tw` is negative whenever the line is wider
+                # than its box, which is every line of a one-pixel-wide header box.
+                px = sx + int((sw - width) / 2)
+            else:                                                # :318-321
+                px = sx + sw - width
+        # `:312` — the baseline is `sy+fontHeight-descent` and **not** `sy+ascent`, although
+        # the two agree at every size this port has measured: `getHeight()` is
+        # `ascent+descent+leading` with each term rounded separately, and SansSerif's leading
+        # is 0 at all five. Spelled ij1's way so the agreement stays a measurement.
+        p.draw_string(line, px, sy + font_height - descent)
+        sy += font_height                                        # :324

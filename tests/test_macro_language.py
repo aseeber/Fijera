@@ -1791,7 +1791,19 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # against a name that had sat here since #526. So the two most recent departures bracket
     # the pane's caution from both sides -- one where the row ran and the mechanism did not
     # land, one where both did -- and this count is identical in the two cases.
-    assert len(names) == 11
+    #
+    # **11 -> 10 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, the fourteenth
+    # retirement, and it is a **third** case the pane's caution does not cover. The two
+    # above are *the row ran and the mechanism did not land* and *both did*; this one is
+    # both did **and that was not enough**. `ij.gui.TextRoi.drawText` named a real, absent,
+    # buildable method, the method was built, and `Calibration Bar...` still did not run
+    # until `calibration_bar.add_text` stopped placing every label thirteen pixels low --
+    # `CalibrationBar.java:371`'s `y` is a baseline and had been read as a top edge since
+    # #354. So the caution is not merely imprecise about the mechanism; it presumes the
+    # mechanism is the **whole** of what a label waits on, and nothing in this queue or in
+    # `mechanism_reach` derives that. The seed for this key was correct, complete and
+    # reachable the entire time.
+    assert len(names) == 10
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

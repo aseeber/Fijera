@@ -1335,7 +1335,24 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: on exactly the key next to it, 59 tickets after the fact; two consecutive retirements have
 #: now each carried a site that had been built, which makes it a property of the derivation
 #: rather than two accidents. A reading cannot notice a site that is still *there*.
-DIGEST = "e21e813dd58624aff7a91768786ba710ccc3dbe23059c5351fa6c11ae038d14a"
+#:
+#: **[#636](https://github.com/aseeber/PyFiji/issues/636) is a `0 6` a FOURTEENTH time and a
+#: pure subtraction a fourth consecutive one** — `ij.gui.TextRoi.drawText`'s six lines go and
+#: every surviving line is byte-identical, including all six of `ij.gui.RoiProperties`, whose
+#: readings are the same `422/422/421/397/374` figures this entry carried. That agreement is
+#: the finding rather than scenery: two unrelated mechanisms reading identically at five of
+#: six columns is this table saying those five are properties of the **boundary** and not of
+#: the mechanism, and that only `name` separated them — 84 for the entry that left against
+#: `RoiProperties`' 327, on the same 422 rows.
+#:
+#: What the `0` hides this time is a **seventh** way to be wrong, and it is the complement of
+#: #628's: that entry kept a site that had been built, and this one's two sites were both
+#: unbuilt, both reachable and both correct — and the row behind them was blocked by a
+#: statement in a module no `(class, method)` pair here names. `calibration_bar.add_text`
+#: was placing every label 13 px low, in the **caller that builds the mechanism's argument**.
+#: A table of call-graph reach is structurally blind to that: the mechanism was the right
+#: name for what was missing and the wrong name for what was first.
+DIGEST = "a12de8268de309cba6413f20a1abfcf641edee1e029725a8339587aadfbb5ef1"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1958,10 +1975,25 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # every row that flattens an overlay and `drawText` is reached by nothing in this port at
     # all, which is `--check`'s `second-reading:` clause firing on a cast receiver for the
     # sixth time.
-    "ij.gui.TextRoi.drawText": frozenset({
-        ("ij.gui.ImageCanvas", "drawRoi"),                    # ImageCanvas.java:410
-        ("ij.gui.TextRoi", "drawText"),                       # TextRoi.java:274
-    }),
+    # ~~`ij.gui.TextRoi.drawText`~~ IS RETIRED BY
+    # [#636](https://github.com/aseeber/PyFiji/issues/636), which built the method:
+    #
+    #     "ij.gui.TextRoi.drawText": frozenset({
+    #         ("ij.gui.ImageCanvas", "drawRoi"),                # ImageCanvas.java:410
+    #         ("ij.gui.TextRoi", "drawText"),                   # TextRoi.java:274
+    #     }),
+    #
+    # **Both halves of that seed were right and the entry was still measuring the wrong
+    # thing**, which is a fifth shape for this table's blind spot. `drawRoi` was in the set
+    # because `drawText` alone reads as unreachable — the `second-reading:` clause on a cast
+    # receiver — and both are genuinely on the path. What neither could express is that the
+    # *row* had a second absence in front of them, in a module this key does not name:
+    # `calibration_bar.add_text` was placing every label `ascent` pixels low. #628 found
+    # this set keeping a **built** site for 56 tickets (`PNG_Writer.writeImage`) and #622
+    # found the same on the adjacent key; this one is the complement — the set was correct,
+    # complete and reachable, and the label behind it was blocked by something no
+    # `(class, method)` pair could have held, because the defect was in the **caller that
+    # builds the argument** rather than in anything the mechanism calls.
     # ~~`an ImageIO encoder`~~ IS RETIRED BY
     # [#628](https://github.com/aseeber/PyFiji/issues/628), which built
     # `JpegWriter.saveAsJpeg` and the encoder under it:

@@ -384,6 +384,21 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     coverage` left the vocabulary and `ij.gui.TextRoi.drawText` entered it on the same
     commit, with the queue's label count falling by one. Four of the five remain the same
     wrong answer the collision gives.
+
+    **FIVE -> FOUR WITH [#636](https://github.com/aseeber/PyFiji/issues/636)**, and it is
+    the rise above undone by the event the rise was waiting for. `ij.gui.TextRoi.drawText`
+    goes because `roi.draw_roi`'s subtype arm stopped refusing and started calling
+    `text_roi.draw_text` — so this set is back to four after seven issue numbers, and the
+    four are the same four the three consecutive falls left it with.
+
+    **The pair of entries above is now a round trip, and that is the finding.** #629 added a
+    refusal that stopped a wrong answer; #636 removed it by giving the right one. Neither
+    event is a mechanism landing and neither is a mechanism being renamed, which are the two
+    things the two paragraphs above say this reading cannot tell apart — so a third pair
+    joins them, and the honest summary is that **every motion this set has recorded in seven
+    landings has had a different cause and the set itself distinguishes none of them.** Four
+    of the four remain the same wrong answer the collision gives, which has not moved since
+    #604 either.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
@@ -400,7 +415,6 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
         "IJ.setAutoThreshold",
         "a non-image top-level window",
         "ij.gui.RoiProperties",
-        "ij.gui.TextRoi.drawText",
         "the JVM's own property table",
     }, ("the set of mechanisms this reading can see behind the witness has moved — read "
         "the docstring before repinning, and check whether a NAME collision moved it "

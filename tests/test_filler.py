@@ -509,14 +509,18 @@ def test_the_five_methods_that_end_at_draw_string_all_refuse_and_name_it(monkeyp
         analyzer.first_particle = analyzer.last_particle = 0
 
 
-def test_the_text_and_arrow_selections_refuse_by_name_in_two_places():
-    """PyFiji has no `TextRoi` class and no `Arrow` class — `ij1/text_roi.py` is
-    `update_bounds` and `split_lines` and `ij1/arrow.py` is the bounds arithmetic.
+def test_the_text_and_arrow_selections_refuse_by_name_where_ij1_would_have_drawn():
+    """PyFiji has no `TextRoi` class and no `Arrow` class, so a decoded selection carries
+    `subtype` and the drawing refuses on it.
 
-    So a decoded selection carries `subtype` and nothing else of the type, and both the
-    class and the drawing refuse on it. Two refusals rather than one, because they are
-    reached by different rows: `setup` stops `draw`/`fill` on a text selection before `run`,
-    and `draw_pixels` stops anything that gets past it.
+    ~~*"Two refusals rather than one ... `setup` stops `draw`/`fill` on a text selection
+    before `run`"*~~ — **one refusal as of
+    [#636](https://github.com/aseeber/PyFiji/issues/636)**, and the change is a correction
+    rather than a relaxation. `Filler.setup:24` forks on `getAngle()!=0.0`, not on being a
+    `TextRoi`, and ij1 lets an **unrotated** one straight through; the old refusal stopped
+    both, on the stated ground that `getAngle()` was unanswerable here. It was answerable —
+    `Roi.angle` has been a field since #378 — and what made it read as 0.0 for every decoded
+    selection was `roi_decoder` dropping the blob's angle. The test below is the rotated arm.
     """
     from pyfiji.ij1 import roi_decoder
 
@@ -528,6 +532,42 @@ def test_the_text_and_arrow_selections_refuse_by_name_in_two_places():
     for roi in (text, arrow):
         with pytest.raises(NotTranscribed, match="drawString|ShapeRoi"):
             roi_module.draw_pixels(fs._plane("plain8"), roi, 255)
+
+
+def test_an_unrotated_text_selection_gets_past_setup_and_a_rotated_one_does_not():
+    """`Filler.setup:24-28`, both arms, and `:25`'s message byte for byte.
+
+    The arm is three statements with no drawing in it — an `IJ.error` carrying a keyboard
+    hint and a `DONE` — so it is transcribed rather than refused, and the hint points at
+    `Image > Overlay > Add Selection`, which is the route that *would* draw rotated text:
+    through the overlay and `TextRoi.drawText`, which `text_roi.draw_text` now is. ij1 is
+    sending the user at a mechanism this port has.
+
+    Both arms, because either alone is satisfiable by deleting the angle test.
+    """
+    from pyfiji.ij1 import roi_decoder
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.plugin_filter import DONE
+
+    imp = ImagePlus("t", np.zeros((1, 1, 1, 8, 8), dtype=np.uint8))
+    for arg in ("draw", "fill"):
+        turned = roi_module.Roi(x=1, y=1, width=8, height=4,
+                                subtype=roi_decoder.SUBTYPE_TEXT, angle=90.0)
+        imp.roi = turned
+        IJ.get_error_message()
+        assert filler.Filler().setup(arg, imp) == DONE                 # `:27`
+        key = "command+b" if IJ.is_mac_osx() else "ctrl+b"             # `:25`
+        assert IJ.get_error_message() == (
+            "Draw rotated text by pressing " + key
+            + " (Image>Overlay>Add Selection).")                       # `:26`
+
+        # And the unrotated one is **not** stopped here: `setup` returns its capabilities
+        # and the refusal that is left is `roi.draw_pixels`, two calls later.
+        flat = roi_module.Roi(x=1, y=1, width=8, height=4,
+                              subtype=roi_decoder.SUBTYPE_TEXT)
+        imp.roi = flat
+        assert filler.Filler().setup(arg, imp) != DONE
+        assert IJ.get_error_message() is None
 
 
 def test_fill_value_set_is_false_for_the_same_reason_is_macro_is():

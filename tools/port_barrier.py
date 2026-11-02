@@ -3970,9 +3970,45 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: a whole ij1 class with nothing left to refuse. Nothing leaves: `file_saver.save_as_jpeg`
 #: stopped refusing by *calling* `_refuse_format` rather than by raising, so its departure was
 #: never in this count — a row can run and move neither pin.
+#:
+#: **[#636](https://github.com/aseeber/PyFiji/issues/636) SWAPS A DOOR FOR A BODY AND LOSES
+#: A RAISE THAT WAS WRONG ABOUT ITS OWN PREMISE.** `MODULES` **flat at 315**,
+#: `REFUSING_DEFS` 355 -> **354**, `WHOLE_BODY_REFUSALS` 83 -> **82**. Decomposed per def
+#: against `origin/main`: in is `text_roi.draw_text`; out are `calibration_bar._refuse` and
+#: `filler.Filler.setup`, and nothing else moves in either direction.
+#:
+#: The first pair is this count's cleanest worked example of what the split measures. The def
+#: that left was an **address** — four lines whose whole body is a raise, standing in for a
+#: method nobody had written — and the def that arrived is that method, sixty statements of
+#: `TextRoi.drawText` with four refusals *inside* it (no text, a magnification, a rotation,
+#: an unmeasured width for `CENTER`/`RIGHT`), none of them on the arm a click takes. On its
+#: own that pair would have left `REFUSING_DEFS` flat and moved `WHOLE_BODY_REFUSALS` alone,
+#: which is the distinction `REFUSING_DEFS` cannot draw and is why both pins exist.
+#:
+#: **The second departure is the one worth the ledger line, and no instrument found it.**
+#: `Filler.setup:24-28` refused a text selection on the stated ground that `getAngle()` was
+#: a question this port could not ask. It could: `Roi.angle` has been a field since #378.
+#: What made it *read* as unanswerable was one layer down — `roi_decoder._text_roi` read the
+#: blob's angle (`RoiDecoder.java:477`) and dropped it — so the premise was false about this
+#: tree and true about this tree's behaviour, which no `--check` here distinguishes. The arm
+#: is three statements with no drawing in it (`IJ.error`, `return DONE`) and is transcribed;
+#: the unrotated case now falls through to `roi.draw_pixels`, where ij1 puts it. A refusal
+#: standing in front of a field that exists is a thing this pin counts and cannot see.
+#:
+#: **The barrier census is byte-identical at 909/1277/1 over 2187 for a FIFTH distinct
+#: reason, and it is the plainest one yet.** `ij/gui/TextRoi.java` is 743 lines and this
+#: landing transcribed its drawing half; `src/pyfiji/ij1/text_roi.py` is **free functions**
+#: by its own ruling at the top of the file (`roi.py:1001-1003`: PyFiji's one `Roi` has no
+#: text subclass, so every `instanceof TextRoi` arm is dead), so there is no Python class
+#: named `TextRoi` for `claim_audit.transcribed_classes` to key on and there never can be.
+#: #615's module-not-a-class disagreement set gains `text_roi` as its **tenth** instance —
+#: and unlike `jpeg_writer` (#628, ninth) this one is not a shape ij1 happened to have: it is
+#: **ADR 0007 §6 deciding there is no class**, which is the port's own architecture making a
+#: census blind. A landing can build the method a mechanism queue was named after and this
+#: count answers *nothing happened*.
 MODULES = 315               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 355         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 354         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

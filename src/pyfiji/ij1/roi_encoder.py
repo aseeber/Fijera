@@ -57,8 +57,13 @@ away — a writer cannot round-trip what the reader discarded:
   two option bits. `roi_decoder` reads all four to compute the arrowhead's envelope
   (`arrow.bounds`) and keeps none of them.
 * `SUBTYPE_TEXT` — `saveTextRoi` (`:354-382`) writes the font name, size, style,
-  justification, draw-string mode, angle and the text. `roi_decoder` reads them to
-  re-measure the box through `text_roi.update_bounds` and keeps none of them.
+  justification, draw-string mode, angle and the text. `roi_decoder` reads them to re-measure
+  the box through `text_roi.update_bounds` and ~~*keeps none of them*~~ — since
+  [#636](https://github.com/aseeber/PyFiji/issues/636) it **keeps four**: the text, the font,
+  the justification and the angle, because `text_roi.draw_text` reads all four back at draw
+  time. `drawStringMode` is still dropped, and the refusal below stands all the same: this
+  still writes a `TextRoi` and PyFiji still has no such class, so a round trip would be
+  reconstructing a type out of four of its seven fields.
 * `POINT` — `:229-237` writes a point type, a size and, through `putPointCounters`, one
   int per point.
 * `COMPOSITE` — `saveShapeRoi` (`:304-336`) writes a `float[]` of path segments. Its
@@ -162,8 +167,10 @@ _REFUSED_SUBTYPE = {
     roi_decoder.SUBTYPE_TEXT: (
         "a TextRoi, which PyFiji has not built",
         "RoiEncoder.saveTextRoi (RoiEncoder.java:354-382) writes the font name, size, "
-        "style, justification, angle and the text itself; roi_decoder reads them to "
-        "re-measure the box and keeps none of them",
+        "style, justification, angle, drawStringMode and the text itself; roi_decoder "
+        "keeps four of those seven since #636 and drops drawStringMode, whose one reader "
+        "in ij1 is TextRoi.drawPixels -- so a round trip here would be reconstructing a "
+        "type PyFiji does not have out of part of its state",
     ),
     roi_decoder.SUBTYPE_ELLIPSE: (
         "an EllipseRoi, which PyFiji has not built",

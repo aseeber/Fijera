@@ -1394,7 +1394,26 @@ MECHANISM_NAMES = (
     # `image_canvas._draw_roi`'s docstring has said since #526 that this fork is *"refused
     # one level down"*; it was not refused anywhere until #629, and the sentence was a
     # prediction read as a statement for 103 tickets.
-    ("ij.gui.TextRoi.drawText", r"ij\.gui\.TextRoi\.drawText"),
+    #
+    # ~~`("ij.gui.TextRoi.drawText", r"ij\.gui\.TextRoi\.drawText"),`~~ **IS RETIRED BY
+    # [#636](https://github.com/aseeber/PyFiji/issues/636)**, which transcribed the method
+    # into `text_roi.draw_text` and dispatched to it on the subtype — ADR 0007 §6 followed
+    # and not amended, because the `instanceof` at `ImageCanvas.java:418` becomes a
+    # `roi.subtype` test in the one place `Roi.draw`'s type fork already lived.
+    # `Analyze ▸ Tools ▸ Calibration Bar...` reproduces its whole 21-key cell on both
+    # specimens, `img.px` included, so the queue falls by one label and the vocabulary by
+    # one name.
+    #
+    # **This entry is the fourth sentence that row wore and the third to be falsified by a
+    # landing that paid what it named** (`addCheckboxGroup` → `ImagePlus.flatten` →
+    # `java.awt.Graphics2D`'s rasterisation → this), and what it got wrong is the same thing
+    # all three got wrong: it named the glyph, and the glyph was one of **two** things in
+    # the way. The other was `addText:371`'s `y`, which `TextRoi.java:48-58` treats as a
+    # baseline and `calibration_bar` had been treating as a top edge — 13 px at size 12, on
+    # a 16 px line — and which no reference in this tree could have caught, because every
+    # one of them reads `getBounds` and both readings give the same box *size*.
+    # A refusal sentence is evidence about the sentence (#502) holds here with the sharper
+    # edge #526 and #629 both missed: **a mechanism being real does not make it first.**
     # `File ▸ Save As ▸ PNG...` and `Jpeg...`. #517 retired `ij.plugin.PNG_Writer` and
     # `ij.plugin.JpegWriter` into `ImagePlus.flatten` on the finding that both writers
     # flatten before they encode; #526 built the flatten and both rows stopped one statement

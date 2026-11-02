@@ -830,7 +830,20 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `Jpeg...`, and these three still want a form on the screen. The list of shapes that have
     # gone and not moved them is now a window, a listener registry, a codec, a toolbar's slot
     # arrays, a modal box, a rasteriser, a whole language and an entropy coder.
-    assert len(cs.MECHANISM_NAMES) == 11
+    #
+    # **10 after [#636](https://github.com/aseeber/PyFiji/issues/636)**, a twenty-fifth
+    # landing, and it is the second to happen inside `Analyze ▸ Tools`' own submenu --
+    # `ij.gui.TextRoi.drawText` leaves because `Calibration Bar...` runs, which is the same
+    # neighbour #622 moved this number for and the opposite direction. So this entry has now
+    # watched the row two doors down gain a mechanism name and then pay it, and these three
+    # are untouched by both halves. The sentence worth one line is not about the shape of
+    # the departing name -- it is a drawing method, which belongs beside the rasteriser
+    # already on the list -- but about what the landing found *behind* it: the row was also
+    # blocked by a thirteen-pixel baseline error in the caller that builds its labels.
+    # Twenty-five landings have taught this entry that a mechanism's shape and its size are
+    # no evidence about these three; the twenty-fifth adds that a mechanism being the whole
+    # answer is not evidence either, and these three still want a form on the screen.
+    assert len(cs.MECHANISM_NAMES) == 10
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
