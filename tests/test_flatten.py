@@ -476,7 +476,14 @@ def test_the_label_moved_and_the_other_three_renamed_rather_than_running():
     # *did* change on the way: #526 priced it at a rasterisation and the rasterisation is
     # built, so what is left is the fork `ImageCanvas.drawRoi:418-419` makes into
     # `TextRoi.drawText` and ADR 0007 section 6 leaves nowhere to put.
-    assert cs.mechanism_named(live["Calibration Bar..."]) == "ij.gui.TextRoi.drawText"
+    # **And it left at [#636](https://github.com/aseeber/PyFiji/issues/636)**, so all four
+    # of the labels this test was written about now run. The second move was onto a real
+    # method and the method was built; what the row had *also* been waiting on was a
+    # baseline read as a top edge in `calibration_bar.add_text`, which no name in this
+    # vocabulary could have held, because it is not a mechanism — it is a transcription
+    # defect in the caller that builds the mechanism's argument.
+    assert "Calibration Bar..." not in live, "Calibration Bar... runs since #636"
+    assert "ij.gui.TextRoi.drawText" not in {name for name, _p in cs.MECHANISM_NAMES}
     assert "PNG..." not in live, "PNG... runs since #572"
     # **And `Jpeg...` left at [#628](https://github.com/aseeber/PyFiji/issues/628)**, so the
     # entry `an ImageIO encoder` was invented for at #526 has no label left and is gone from
@@ -883,7 +890,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # asks whether the *published source* of the named mechanism is right about it. #623 read
     # `jcparam.c` accurately and wrote down six stages that were IJG's and one that was not,
     # and the one that was not decides four bytes of the table this install writes at.
-    assert len(live) == 17, (
+    #
+    # **17 -> 16 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one label:
+    # `Analyze > Tools > Calibration Bar...`, with the vocabulary falling 11 -> 10. A
+    # **sixth** missing column, and it is the first that is not about the mechanism at all:
+    # nothing here asks whether the named mechanism is the **only** thing in the way. It was
+    # real, it was absent, it was built — and the row still needed a thirteen-pixel
+    # correction in `calibration_bar.add_text`, which is a transcription defect in the
+    # caller rather than a mechanism anything could have named.
+    assert len(live) == 16, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -925,7 +940,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 17 after #628's one-and-one -- the first entry this queue has lost whose "
         "sentence named a PACKAGE and whose package was right, where what the row was "
         "really waiting on was a disagreement between that package's published source and "
-        "the implementation the JDK links")
+        "the implementation the JDK links, "
+        "and 16 after #636's one-and-one -- the first entry this queue has lost where the "
+        "named mechanism was right, buildable and genuinely absent, and the row was ALSO "
+        "blocked by a transcription defect in the caller that builds its argument, which no "
+        "mechanism name can hold and no reference in this tree could see")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -1009,7 +1028,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # eight above are ways a sentence can be wrong, and this one's sentence was right. What
     # retires an entry is its last label running, and a label can run because a class in
     # another submenu got transcribed, which no sentence in this vocabulary can say.
-    assert len(cs.MECHANISM_NAMES) == 11, (
+    #
+    # **11 -> 10 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, and it is a
+    # **tenth** axis. The nine above are about the sentence; this one is about what a
+    # sentence is *for*. `ij.gui.TextRoi.drawText` named a real, absent, buildable method
+    # and was still not a complete answer to *why does this row not run*, because a second
+    # blocker sat in `calibration_bar.add_text` — a thirteen-pixel baseline error in the
+    # caller that builds the labels. A vocabulary of mechanisms cannot carry a defect in a
+    # transcription, and nothing checks that the mechanism is the only thing left.
+    assert len(cs.MECHANISM_NAMES) == 10, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -1075,7 +1102,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 11 after #628 (one retired, none declared, its ONE REMAINING label freed -- "
         "an ImageIO encoder, the last entry here whose subject was a PACKAGE rather than "
         "a class or a ruling, and the first lost on a landing that found the named "
-        "package's own published source WRONG about the implementation the JDK links)")
+        "package's own published source WRONG about the implementation the JDK links), "
+        "and 10 after #636 (one retired, none declared, its ONE label freed -- "
+        "ij.gui.TextRoi.drawText, and the FIRST entry this vocabulary has lost on a landing "
+        "that found a SECOND blocker the vocabulary had no way to name: a baseline read as "
+        "a top edge in the caller that builds the mechanism's argument)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)
@@ -1104,8 +1135,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # the two rows really did share a rasteriser. The name goes all the same, because one of
     # the two ran on it and the other turned out to be waiting on an ij1 method behind it —
     # which is the ledger's first entry where the mechanism was paid and a label stayed.
+    # **And the name that replaced it is gone too, as of
+    # [#636](https://github.com/aseeber/PyFiji/issues/636)**, which built
+    # `TextRoi.drawText` and ran `Calibration Bar...`. So the whole chain this comment
+    # records — a rasteriser, a coverage table, a fork, a method — is paid, and what the
+    # row had *also* been waiting on was a 13 px error in the caller that builds the
+    # labels. Both names asserted absent, because the second was a real filing and not a
+    # renaming of the first.
     assert "Java2D's antialiased coverage" not in by_name
-    assert by_name["ij.gui.TextRoi.drawText"] == 1
+    assert "ij.gui.TextRoi.drawText" not in by_name
     assert sum(by_name.values()) == len(live)
 
 
@@ -1124,25 +1162,35 @@ def test_the_older_rasterisation_entry_is_retired_and_its_label_came_here():
     survives is the part of it the surviving label reaches.
 
     **Both names are retired as of [#629](https://github.com/aseeber/PyFiji/issues/629)**,
-    which measured the coverage. `Show LUT` runs, so `LutViewer.scaledX` leaves the site
-    set; `Calibration Bar...` does not, so `ImageCanvas.drawRoi` and `TextRoi.drawText`
-    stay — under `ij.gui.TextRoi.drawText`, the fork rather than the rasteriser under it.
-    A retirement that keeps two thirds of a site set under a new key is a shape this table
-    has not had before, and it is what *the mechanism was real and something behind it was
-    realer* looks like.
+    which measured the coverage. `Show LUT` ran on it; `Calibration Bar...` did not, so
+    `ImageCanvas.drawRoi` and `TextRoi.drawText` moved under a third key,
+    `ij.gui.TextRoi.drawText` — the fork rather than the rasteriser under it. A retirement
+    that keeps two thirds of a site set under a new key is a shape this table had not had
+    before, and it is what *the mechanism was real and something behind it was realer*
+    looks like.
+
+    **That third key is retired too, by
+    [#636](https://github.com/aseeber/PyFiji/issues/636)**, so all three are asserted gone
+    here and both rows are asserted running. The site set went with it — which is the half
+    #628 found this table does **not** do on its own: `--check` asks whether a site is
+    reachable and never whether it is still missing, so a built site can sit in `SITES` for
+    fifty-six tickets. Asserting the absence of the key *and* of the sites is what makes
+    that a test rather than a habit.
     """
     for retired in ("java.awt.Graphics2D's own rasterisation",
-                    "Java2D's antialiased coverage"):
+                    "Java2D's antialiased coverage",
+                    "ij.gui.TextRoi.drawText"):
         assert retired not in dict(cs.MECHANISM_NAMES)
         assert retired not in mr.SITES
 
     from pyfiji.ij1 import calibration_bar, lut_viewer
 
     assert "Show LUT" in lut_viewer.MENU_ROWS and not hasattr(lut_viewer, "MENU_GAPS")
-    assert cs.mechanism_named(calibration_bar.MENU_GAPS["Calibration Bar..."]) == \
-        "ij.gui.TextRoi.drawText"
-    assert {klass for klass, _m in mr.SITES["ij.gui.TextRoi.drawText"]} == {
-        "ij.gui.ImageCanvas", "ij.gui.TextRoi"}
+    assert "Calibration Bar..." in calibration_bar.MENU_ROWS
+    assert not hasattr(calibration_bar, "MENU_GAPS")
+    from pyfiji.ij1 import text_roi
+
+    assert callable(text_roi.draw_text)
     # The two methods that stopped being absences, named so that a future reader of the
     # retired set does not have to re-derive why it was wrong.
     from pyfiji.ij1 import image_processor
@@ -1151,38 +1199,51 @@ def test_the_older_rasterisation_entry_is_retired_and_its_label_came_here():
     assert callable(image_processor.get_string_width)
 
 
-def test_the_calibration_bar_stops_at_its_text_labels_and_not_at_the_bar():
-    """The re-file, checked against the class that builds the overlay rather than asserted.
+def test_the_calibration_bar_draws_three_element_kinds_and_flatten_reaches_all_three():
+    """~~*"stops at its text labels"*~~ — [#636](https://github.com/aseeber/PyFiji/issues/636).
 
-    `updateColorBar` hangs three kinds of element on the overlay and only one of them is a
-    glyph: `:247` and `:318` are rectangles, `:310` is a horizontal `Line`, and `:371` is a
-    `TextRoi`. The first three are shapes this port draws exactly, so the row really does
-    stop at the labels and nowhere earlier.
+    `updateColorBar` hangs three kinds of element on the overlay and only one of them was
+    ever a glyph: `:247` and `:318` are rectangles, `:310` is a horizontal `Line`, and
+    `:371` is a `TextRoi`. The first two kinds are shapes `raster_painter` drew exactly from
+    the start, which is why this test used to read *the row stops at the labels and nowhere
+    earlier* — and the sentence was right about where it stopped and silent about why,
+    because `roi.draw_roi` was drawing those labels as boxes.
+
+    Now all three kinds reach a pixel through this method, so what is asserted is the three
+    ij1 statements and the three port arms that answer them, and nothing about a refusal.
     """
     body = _source("plugin/CalibrationBar.java")
     assert "TextRoi label = new TextRoi(" in body
     assert "Line line = new Line(x, j+y, thickness+x, j+y);" in body, \
         "the bar's lines are horizontal, which is the reproducible case"
 
-    from pyfiji.ij1 import calibration_bar
+    from pyfiji.ij1 import calibration_bar, roi_decoder, text_roi
 
-    sentence = calibration_bar.MENU_GAPS["Calibration Bar..."]
-    assert sentence.startswith("ij.gui.TextRoi.drawText")
-    # The citations are spelled relative to the class the sentence identifies by method,
-    # which is `tests/test_command_registry.py`'s rule about which ij1 files a refusal adds
-    # to its citation set: `CalibrationBar.java` stays out of that set and
-    # `ImageCanvas.java` joins it, because the statement the row stops at is the fork and
-    # not the construction.
-    assert "CalibrationBar.run:132" in sentence
-    assert ":371 hangs a TextRoi per label" in sentence
-    assert "ImageCanvas.java:418-419" in sentence
-    # **And the sentence no longer cites the colour count**, which is the re-file read off
-    # the string: #526 named the rasteriser and priced it at 32 distinct colours per glyph
-    # edge, and #629 measured that table, so what the row waits on is the ij1 method the
-    # fork lands in and not the blending under it. A sentence that still carried the old
-    # number would be naming a mechanism this tree has.
-    assert "32 distinct colours" not in sentence
-    assert "glyph_pixels_grey.txt" in sentence
+    # The overlay's own census, built rather than described: one fill box, 128 ramp lines,
+    # one bar frame and five labels, and `flatten` draws every one of them.
+    imp = ImagePlus(
+        "s.tif", (np.arange(64 * 64) % 256).astype(np.uint8).reshape(1, 1, 1, 64, 64))
+    bar = calibration_bar.CalibrationBar()
+    bar.flatten, bar.zoom, bar.num_labels, bar.font_size = True, 1, 5, 12
+    bar.fill_color = calibration_bar.COLORS[0]
+    bar.text_color = calibration_bar.COLORS[3]
+    bar.location = calibration_bar.LOCATIONS[calibration_bar.UPPER_RIGHT]
+    bar.decimal_places, bar.imp, bar.cal = 0, imp, imp.calibration
+    bar.inset_pad = max(4, (imp.width + imp.height) // 100)
+    bar.calculate_width()
+    overlay = bar.draw_bar_as_overlay(
+        imp, imp.width - bar.inset_pad - bar.win_width, bar.inset_pad)
+    kinds = {}
+    for element in overlay:
+        key = ("text" if element.subtype == roi_decoder.SUBTYPE_TEXT
+               else "line" if element.type == roi_module.LINE else "rect")
+        kinds[key] = kinds.get(key, 0) + 1
+    assert kinds == {"rect": 2, "line": 128, "text": 5}
+
+    imp.overlay = overlay
+    flat = imp.flatten()
+    assert flat.bit_depth() == 24
+    assert callable(text_roi.draw_text)
 
 
 def test_the_flattening_canvas_field_is_written_read_and_cleared():

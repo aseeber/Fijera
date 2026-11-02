@@ -399,9 +399,13 @@ def _text_roi(data, base, version, name, hdr2, options, position,
 
     The font *name* is a UTF-16BE run of `nameLength` chars, then the text is a second run
     of `textLength` — so the text's offset depends on the name's length and nothing else.
-    `drawStringMode` (bit 1024) and `angle` (`version>=225`) are read by ij1 and change no
-    bound; `angle` is `0.0` on all five ROIs in evidence and a non-zero one would rotate
-    the *drawing* through `TextRoi.draw`'s transform, leaving `updateBounds` alone.
+    `drawStringMode` (bit 1024) and `angle` (`version>=225`) change no bound; `angle` is
+    `0.0` on all five ROIs in evidence and a non-zero one rotates the *drawing* through
+    `TextRoi.draw`'s transform, leaving `updateBounds` alone. It is read below anyway since
+    [#636](https://github.com/aseeber/PyFiji/issues/636) — `text_roi.draw_text` refuses a
+    rotation by name, and it can only do that if the number survived the decode.
+    `drawStringMode` is still read by ij1 alone: its one reader is `TextRoi.drawPixels`
+    (`:213-230`), which `roi.draw_pixels` refuses whole.
 
     ij1 builds the `Font` from the payload's own name/style/size with no fallback
     (`:479`), so an unmeasured face reaches `text_roi.update_bounds` and refuses by name
@@ -453,7 +457,32 @@ def _text_roi(data, base, version, name, hdr2, options, position,
     # mark, `roi_encoder` would re-encode this as a rectangle and silently drop the
     # font, the text and the justification — a confident wrong answer of exactly the
     # kind this module refuses to give. With it, the encoder refuses by name.
-    out = roi_module.Roi(*box, type=RECTANGLE, subtype=SUBTYPE_TEXT)
+    #
+    # **The four values above are now stored and not only consumed**
+    # ([#636](https://github.com/aseeber/PyFiji/issues/636)). `TextRoi.drawText:309-321`
+    # reads the text, the font and the justification a *second* time, at draw time, to put
+    # each line inside the box this read decided — so a decoded `CENTER` label drawn from a
+    # Roi that kept the box and dropped the justification would have come out flush left
+    # inside a correctly centred box. They had nowhere to live until #378 added
+    # `Roi.text`/`text_font` for `ScaleBar` and this call was not revisited; `roi_encoder`
+    # still refuses the subtype by name, so nothing round-trips on the strength of them.
+    #
+    # **`angle` is read here for the first time** (`:477`), and it is read because storing
+    # the other three without it is the one combination that draws a *wrong* picture rather
+    # than refusing: `drawText:295-300` rotates by it, `text_roi.draw_text` refuses a
+    # non-zero one by name, and a Roi that kept the text and dropped the angle would have
+    # come out of `flatten` axis-aligned and digest-clean. `setAngle` (`TextRoi.java:704-708`)
+    # also forces `antiAlias` on, which is why the flag below is an `or` and not the static.
+    angle = 0.0
+    if version >= 225:                                          # :477
+        angle = _get_float(data, hdr + 16 + name_length * 2 + text_length * 2)
+    out = roi_module.Roi(*box, type=RECTANGLE, subtype=SUBTYPE_TEXT,
+                         text=text,                             # :478, theText
+                         text_font=(font_name, _FONT_STYLE.get(style, _FONT_STYLE[0]), size),
+                         justification=justification,           # :488, setJustification
+                         angle=angle,                           # :490, setAngle
+                         # `:108` copies the static; `setAngle:706-707` then forces it on.
+                         anti_alias=(text_roi_module.is_antialiased() or angle != 0.0))
     out.name = _roi_name(data, hdr2, name)
     if version >= 218:
         out.stroke_color = _rgb(_get_int(data, STROKE_COLOR))

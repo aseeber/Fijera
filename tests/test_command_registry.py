@@ -2420,9 +2420,12 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # had, and it is the **sixteenth**: the retiring entry's mechanism was *paid*
     # and one of its two labels kept refusing anyway. `Java2D's antialiased
     # coverage` was measured into `src/pyfiji/ij1/glyph_pixels_grey.txt`, `Show LUT`
-    # runs on it, and `Calibration Bar...` turned out to be waiting on
-    # `ij.gui.TextRoi.drawText` behind it -- an ij1 method, where the retired name
-    # was a rasterisation.
+    # runs on it, and -- struck by #636 --
+    # ~~`Calibration Bar...` is waiting on `ij.gui.TextRoi.drawText` behind it~~ (#636),
+    # an ij1 method, where the retired name was a rasterisation. The sentence is struck
+    # rather than deleted, because what it got *right* is the whole of the sixteenth
+    # shape: see [#636](https://github.com/aseeber/PyFiji/issues/636) below for what it
+    # got wrong, which is not in it.
     #
     # So the fifteenth shape's lesson arrives inverted. There an entry was wrong
     # about the *kind* of thing the label needed; here the entry was right about the
@@ -2475,7 +2478,28 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # where the sentence was wrong about nothing it said. The three entries above are each a
     # refusal that named the wrong thing; this is a refusal that named the right things and
     # was not a complete list, which no instrument in this tree can ask about.
-    assert sum(counts) == len(live) == 17, (
+    #
+    # **17 -> 16 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one label:
+    # `Analyze > Tools > Calibration Bar...`, and the vocabulary 11 -> 10 with
+    # `ij.gui.TextRoi.drawText` going with it — a plain one-and-one.
+    #
+    # The **twentieth** shape, and it is the sixteenth's sequel read from the other end.
+    # That entry (above, #629) recorded a mechanism that was *paid* while one of its labels
+    # kept refusing, and re-filed the label one statement deeper. This landing built that
+    # statement and found the row had a **second** absence beside it, in a module no entry
+    # here has ever named: `calibration_bar.add_text` was placing every label 13 px low,
+    # because `TextRoi.java:48-58` is the one constructor of six whose `y` is a baseline and
+    # the transcription had read it as a top edge. `about_box.text_roi_bounds` had the same
+    # constructor **right** the whole time, four hundred lines away in another module.
+    #
+    # So four consecutive shapes are now four ways for a refusal sentence to be true and not
+    # be the answer: #631's named the right class and not the first statement; #630's quoted
+    # a ruling made for another site; #612's named the right things and was not a complete
+    # list; and this one named the right *mechanism* while the row's other blocker sat in the
+    # caller that builds the mechanism's argument. The common factor is not carelessness —
+    # every one of those sentences was written from the source — it is that **a refusal names
+    # what a reader should look at, and nothing in this tree derives what is actually first**.
+    assert sum(counts) == len(live) == 16, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2818,8 +2842,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # and for a sharper reason: that one prices its own retirement, this one **is** the
     # retirement condition written down. A sentence saying *the table you are thinking of
     # is the wrong one* cannot outlive the right one arriving.
+    # **~~`ImageCanvas.java`~~ LEAVES with
+    # [#636](https://github.com/aseeber/PyFiji/issues/636)**, 110 issue numbers after #526
+    # moved it *inwards*, and the two motions are one claim read twice. #526's paragraph
+    # above says building a method moved a citation out of the file holding the method and
+    # into the file holding the statement the row then stopped at; this landing built that
+    # statement, and the citation leaves the way every other member of this set does -- the
+    # last sentence naming the file went with its row. `TextRoi.java` does not arrive to
+    # replace it, which is the same test of the rule #526 recorded for `CalibrationBar.java`
+    # and the answer is the same: `text_roi.draw_text` refuses `:284`, `:295` and the
+    # `CENTER`/`RIGHT` measurement by spelling line numbers against a class it identifies by
+    # method, so none of the three puts a file here.
+    #
+    # So the inward motion #526 found has a **return leg**, and it is worth one line because
+    # the two legs are not symmetric: the way in was a row re-filing onto a statement without
+    # anything being built, and the way out was that statement being built. A citation can
+    # move inwards on a reading and only ever leaves on a landing.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
-                       "ImageCanvas.java",
                        "AVI_Reader.java",
                        # ~~`Editor.java`~~ **left with
                        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it took

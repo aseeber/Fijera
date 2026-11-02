@@ -372,17 +372,22 @@ def text_roi_bounds(text, x, baseline, size, justification):
     idempotent in `y` and in `width`, which is why one call with the shifted baseline gives
     the same answer as two.
 
+    **The first of those two bullets is `text_roi.box_from_baseline` since
+    [#636](https://github.com/aseeber/PyFiji/issues/636)**, and the move is not tidying: this
+    function was the only correct reading of `TextRoi.java:48-58` in the tree while
+    `calibration_bar.add_text` carried the wrong one for the same constructor, and a
+    statement spelled in two modules is a statement one of them can be wrong about. What
+    stays here is this row's own half — the justification plan and the refusal sentence.
+
     Raises the row's mechanism sentence when the size has no measured row, rather than
     `text_roi.NotTranscribed`'s own: that one tells a caller to extend the table, which is
     right for a caller and is not the sentence `command_survey` has to file this row under.
     """
-    ascent = fonts.java_font_metrics(size, text_roi.DEFAULT_FAMILY)[0]
     if fonts.java_string_bounds_width(
             text, size, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_FAMILY) is None:
         _refuse(size)
-    return text_roi.update_bounds(
-        x, baseline - ascent, 1, 1, text, size,
-        justification=justification)
+    return text_roi.box_from_baseline(
+        x, baseline, text, size, justification=justification)
 
 
 def overlay_boxes(text, plan):

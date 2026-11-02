@@ -743,15 +743,28 @@ def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree
     # has had three mechanism names and has left all three behind, and each departure took a
     # different part of a site set with it: #622 took all three nodes of one name, #629 took
     # one node of the next.
+    #
+    # **And [#636](https://github.com/aseeber/PyFiji/issues/636) took the last two.**
+    # `ij.gui.TextRoi.drawText` is retired with `Calibration Bar...` running, so
+    # `ImageCanvas.drawRoi` and `TextRoi.drawText` leave `SITES` together and this row's
+    # three names are now **four**, with nothing of the original set left anywhere in the
+    # table. The departure completes a shape the paragraph above could only half state: a
+    # site set that was passed down through three names, losing a node at a time, and the
+    # thing that finally emptied it is the one event none of the three transfers was --
+    # the method being written. #628 found that this table keeps a **built** site until
+    # somebody notices; what makes this departure clean is that the key went with the name,
+    # and the only reason it did is that a human wrote the retirement out. The derivation
+    # would not have raised a hand.
     for name in ("java.awt.Graphics2D's own rasterisation",
-                 "Java2D's antialiased coverage"):
+                 "Java2D's antialiased coverage",
+                 "ij.gui.TextRoi.drawText"):
         assert name not in dict(cs.MECHANISM_NAMES)
         assert name not in mr.SITES
         assert name not in mr.NARROW
-    assert ("ij.plugin.filter.LutViewer", "scaledX") not in {
-        site for sites in mr.SITES.values() for site in sites}
-    assert mr.SITES["ij.gui.TextRoi.drawText"] == frozenset({
-        ("ij.gui.ImageCanvas", "drawRoi"), ("ij.gui.TextRoi", "drawText")})
+    live_sites = {site for sites in mr.SITES.values() for site in sites}
+    assert ("ij.plugin.filter.LutViewer", "scaledX") not in live_sites
+    assert ("ij.gui.ImageCanvas", "drawRoi") not in live_sites
+    assert ("ij.gui.TextRoi", "drawText") not in live_sites
 
     from pyfiji.ij1 import lut as lut_module
 

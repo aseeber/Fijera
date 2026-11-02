@@ -2655,7 +2655,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # macro file, at a class reached by a command string. A site set says where a walk
     # *passes* and never where it *halts*, and `sealed` recorded this one at 374 of 422 --
     # among the widest readings in the table, for a mechanism one row was behind.
-    assert len(by) == 11, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 10, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2735,7 +2735,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "set still named a method the port had already BUILT -- "
                            "PNG_Writer.writeImage stopped being an absence at #572 and "
                            "sat here for 56 tickets, because --check asks whether a site "
-                           "is reachable and never whether it is still missing")
+                           "is reachable and never whether it is still missing, "
+                           "and 10 at #636 (one retired by landing, its ONE label "
+                           "running), the COMPLEMENT of the two departures above -- both "
+                           "of this entry's sites were unbuilt, reachable and correct, "
+                           "and the row behind them was held by a statement in a module "
+                           "no (class, method) pair here names: calibration_bar.add_text "
+                           "was placing every label thirteen pixels low, in the CALLER "
+                           "that builds the mechanism's argument, and a table of "
+                           "call-graph reach is structurally blind to that")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

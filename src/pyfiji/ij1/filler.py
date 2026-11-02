@@ -51,9 +51,14 @@ tests the roi for null — which is why driving `run` without the runner in fron
 and `filler-reference.tsv` has one declared `THREW` row that is exactly that.
 
 **4. A text selection at an angle, which is `DONE` before anything else** (`:24-28`).
-PyFiji has no `TextRoi` class — `ij1/text_roi.py` is `update_bounds` and `split_lines` and
-no more — so `subtype` is the field that says a decoded selection was one, and the angle
-the arm forks on is not carried at all. `setup` refuses there by name.
+~~*"the angle the arm forks on is not carried at all. `setup` refuses there by name."*~~ —
+**built by [#636](https://github.com/aseeber/PyFiji/issues/636)**, and the refusal had been
+wrong about its own premise. PyFiji has no `TextRoi` class, so `subtype` is the field that
+says a decoded selection was one; but `Roi.angle` has existed since
+[#378](https://github.com/aseeber/PyFiji/issues/378) and `roi_decoder` **kept** it as of
+#636, so `getAngle()!=0.0` is a question this port can answer. The arm itself is `IJ.error`
+with a keyboard hint and `return DONE` — no drawing at all — so it is transcribed rather
+than refused, and the unrotated case falls through to the refusal that was always below it.
 
 WHY `Analyze > Label` IS A REFUSAL AND NOT A DRAWING
 ====================================================
@@ -195,21 +200,26 @@ class Filler:
         # note on the field).
         self.is_text_roi = (self.roi is not None                                  # :23
                             and self.roi.subtype == roi_decoder.SUBTYPE_TEXT)
-        if self.is_text_roi and arg in ("draw", "fill"):                          # :24
-            # `:24`'s third term is `((TextRoi)roi).getAngle()!=0.0`, and **PyFiji cannot
-            # ask it**: `ij1/text_roi.py` is `update_bounds` and `split_lines` and carries
-            # no angle, so a decoded text selection arrives here with the box and none of
-            # the type's own state. Both arms of the fork end in a refusal anyway — a zero
-            # angle falls through to `run`, whose `:59` arm routes `fill` to `draw`, and
-            # `roi.draw_pixels` refuses a text subtype by name — so this refuses at the
-            # decision rather than two calls later, where the message would name the
-            # glyphs instead of the missing angle.
-            raise shortfall.NotTranscribed(
-                "Filler.setup:24-28 refuses a rotated TextRoi with a keyboard hint and "
-                "lets an unrotated one through, and the test is TextRoi.getAngle() — a "
-                "field ij1/text_roi.py does not carry, because PyFiji has no TextRoi "
-                "class. Both arms end in ImageProcessor.drawString, the mechanism #335 "
-                "named, so nothing downstream would have drawn either way")
+        # `:24`'s third term is `((TextRoi)roi).getAngle()!=0.0`. ~~**PyFiji cannot ask
+        # it**~~ — it can, and could have since
+        # [#378](https://github.com/aseeber/PyFiji/issues/378) put `angle` on `Roi` for
+        # `ScaleBar`'s vertical label. What made the question unanswerable in practice was
+        # one layer down: `roi_decoder._text_roi` read the angle off the blob
+        # (`RoiDecoder.java:477`) and dropped it, so every decoded text selection arrived
+        # here reporting 0.0 whatever the file said.
+        # [#636](https://github.com/aseeber/PyFiji/issues/636) kept it, and this arm is
+        # ij1's own three statements rather than a refusal: an `IJ.error` and a `DONE`,
+        # with no drawing in it anywhere.
+        if (self.is_text_roi and arg in ("draw", "fill")                          # :24
+                and self.roi.angle != 0.0):
+            # `:25-26`. The hint names the **Add Selection** route, which is the one that
+            # would draw rotated text — through the overlay and `TextRoi.drawText`, which
+            # `text_roi.draw_text` now is. So ij1 is sending the user at a mechanism this
+            # port has, which is why reproducing the message is worth more than refusing it.
+            key = "command+b" if IJ.is_mac_osx() else "ctrl+b"                    # :25
+            IJ.error("Draw rotated text by pressing " + key                       # :26
+                     + " (Image>Overlay>Add Selection).")
+            return plugin_filter.DONE                                         # :27
         IJ.register(Filler)                                                       # :29
         if arg == "clear":                                                        # :31
             if self.roi is not None and self.roi.type == roi_module.POINT:        # :32
@@ -330,8 +340,10 @@ class Filler:
                 "TextRoi.clear (TextRoi.java:663-683) measures the text with "
                 "ImageProcessor.getStringWidth (:1602, a java.awt FontMetrics), widens the "
                 "roi rectangle to it when it is wider and then fills once — not a fill per "
-                "line — and PyFiji has no TextRoi: ij1/text_roi.py is update_bounds and "
-                "split_lines and no more. The measurement is java.awt's, which is the "
+                "line — and PyFiji has no TextRoi: ij1/text_roi.py is the measuring half "
+                "(update_bounds, split_lines) and, since #636, the drawing half "
+                "(draw_text), and neither of those is getStringWidth. The measurement is "
+                "java.awt's, which is the "
                 "mechanism #335 named. Its loop reads `if (w2>w);` with a stray semicolon "
                 "(:672), so w ends as the last line's width rather than the widest")
         return self._fill_selection(plane, roi, value)                # :89

@@ -357,10 +357,12 @@ class RasterPainter(Painter):
     def draw_string(self, s: str, x: int, y: int) -> None:
         """`Graphics.drawString(String,int,int)` — `x, y` is the pen at the **baseline**.
 
-        Both callers arrive here with `text_antialiased()` true, by two different hints:
-        `flatten` leaves `KEY_TEXT_ANTIALIASING` at its deferring default under a
-        `KEY_ANTIALIASING` it sets ON; `LutViewer.java:50` names the greyscale
-        `VALUE_TEXT_ANTIALIAS_ON` under a `KEY_ANTIALIASING` it leaves OFF. Measured over
+        All three callers normally arrive here with `text_antialiased()` true, by three
+        different hints: `flatten` leaves `KEY_TEXT_ANTIALIASING` at its deferring default
+        under a `KEY_ANTIALIASING` it sets ON; `LutViewer.java:50` names the greyscale
+        `VALUE_TEXT_ANTIALIAS_ON` under a `KEY_ANTIALIASING` it leaves OFF; and
+        `TextRoi.drawText:276` names `VALUE_TEXT_ANTIALIAS_LCD_HRGB` (`Java2.java:25`) under
+        `flatten`'s ON — see below for why that third one is the same table. Measured over
         1,658,880 pixels, those two settings produce **0 differing pixels**
         (`glyph-grey-env.tsv`'s `hint.showlutVsFlatten`), so one table serves both and
         `fonts.glyph_pixels_grey` is it.
@@ -372,16 +374,33 @@ class RasterPainter(Painter):
         `tools/glyph_grey_reference.js` graded — 0 of 1,500 strings differ between a whole
         `drawString` and the per-glyph version at the running advance.
 
-        **The un-antialiased arm still refuses**, and it is declared rather than built: no
-        caller reaches it, because `flatten` and `LutViewer` both resolve the hint to on.
+        ~~**"The un-antialiased arm still refuses, and it is declared rather than built: no
+        caller reaches it, because `flatten` and `LutViewer` both resolve the hint to on."**~~
+        — **a third caller arrived and it has a switch.**
+        [#636](https://github.com/aseeber/PyFiji/issues/636) built `TextRoi.drawText`, whose
+        `:276` is `Java2.setAntialiasedText(g, getAntiAlias())` and whose flag is
+        `TextRoi.init:108`'s copy of the `antialiasedText` static — which
+        `Edit ▸ Options ▸ Fonts...`'s *Antialiased* checkbox writes. So unticking that box and
+        running `Analyze ▸ Tools ▸ Calibration Bar...` reaches the arm below from a click. It
+        still refuses, and what changed is only the claim about who asks: a sentence that
+        enumerated its callers went stale on the landing that added one, which is the same
+        failure mode as a count with no derivation under it.
+
+        **Those two callers also set a third value between them.** `Java2.java:25` is
+        `VALUE_TEXT_ANTIALIAS_**LCD_HRGB**`, not `_ON` — and #629 measured that the two are
+        one rasteriser on the `TYPE_INT_ARGB` surface `flatten` builds (0 differing pixels of
+        1,658,880) and **47,230** apart on a `TYPE_INT_RGB` one, because
+        `SurfaceData.canRenderLCDText` requires `Transparency.OPAQUE`. One table serves all
+        three settings here for that measured reason and not by assumption.
         """
         if not self.text_antialiased():
             raise _not_transcribed(
                 "a glyph",
                 "2 distinct colours for drawString with the hint off -- a stencil "
-                "ij1/glyph_pixels.txt has measured at this size. Nothing asks for it: "
-                "every caller here resolves KEY_TEXT_ANTIALIASING to on, so the arm is "
-                "declared rather than built", self.hints)
+                "ij1/glyph_pixels.txt has measured at this size, and no advance table has "
+                "been measured under it, so the pen walk has nothing to step by either. "
+                "Reachable since #636 by unticking Edit > Options > Fonts...'s Antialiased "
+                "box, which TextRoi.init:108 copies into the label", self.hints)
         from pyfiji.ij1 import fonts
         from pyfiji.ij1.shortfall import NotTranscribed
 

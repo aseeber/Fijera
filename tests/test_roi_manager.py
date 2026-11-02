@@ -337,7 +337,17 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # 15,000-line language with four fifths unbuilt, and #628 retired a package by **building**
     # nine hundred lines of what was under it. Largest-name-unbuilt and
     # smallest-name-fully-paid, two landings apart, and the nineteen do not move for either.
-    assert len(names) == 11
+    # **10 since [#636](https://github.com/aseeber/PyFiji/issues/636)** retired
+    # `ij.gui.TextRoi.drawText` -- a **twenty-fifth** movement, and the nineteen are
+    # untouched a twenty-fifth time on an argument as short as #622's: a label's glyphs are
+    # not a window. What it adds to the four kinds of event above is a **fifth**, and it is
+    # the only one that is not about the name at all. The name was right, the method was
+    # absent, it was built on this landing -- and the row *still* did not run until
+    # `calibration_bar.add_text` stopped reading `CalibrationBar.java:371`'s `y` as a top
+    # edge when it is a baseline. So a retirement can be correct about its mechanism and
+    # silent about what was actually holding its last label, which is a thing this ledger
+    # has recorded twenty-five movements without once being able to show.
+    assert len(names) == 10
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

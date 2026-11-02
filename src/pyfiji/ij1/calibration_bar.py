@@ -1,13 +1,19 @@
-"""TRANSCRIPTION — ij/plugin/CalibrationBar.java, the whole class above its one refusal.
+"""TRANSCRIPTION — ij/plugin/CalibrationBar.java, the whole class.
 
 `Analyze ▸ Tools ▸ Calibration Bar...` (`IJ_Props.txt`'s `tools07`, no argument), the one
 row [#354](https://github.com/aseeber/PyFiji/issues/354) is about. 511 lines, one `PlugIn`
-and one inner `GenericDialog`, and the row refuses on **`GenericDialog.addCheckboxGroup`** —
-a mechanism this vocabulary has held since
-[#327](https://github.com/aseeber/PyFiji/issues/327), so the ticket costs
-`command_survey.MECHANISM_NAMES` nothing. `docs/wayfinder/macro-fork.tsv:372` had already
-named that widget for this row, at that statement: `structural:checkbox-group@
-CalibrationBar.showDialog:196`.
+and one inner `GenericDialog`.
+
+Struck by #636: ~~*"the whole class above its one refusal"*~~ (#636) and
+~~*"the row refuses on `GenericDialog.addCheckboxGroup`"*~~ (#636) — **the row runs** as of
+[#636](https://github.com/aseeber/PyFiji/issues/636), on both committed specimens, with every
+key of `docs/wayfinder/command-effects.tsv:372` reproduced. The widget sentence was the first
+of four this row wore; the account of all four is where the refusal used to be, below
+`stats_is_dead`, and it is kept because what they have in common is the finding: each was true
+about ij1 and three of the four were not the *first* thing in the way. The fourth was not
+either. `docs/wayfinder/macro-fork.tsv:372` had named the widget for this row at that
+statement — `structural:checkbox-group@CalibrationBar.showDialog:196` — and that census was
+right about the statement for its whole life.
 
 THE FINDING: THE ONLY MEASUREMENT THIS CLASS TAKES REACHES NOTHING
 ==================================================================
@@ -242,15 +248,18 @@ became the filing.
   Analyzer's precision. Measured with one format, drawn with another. `analyzer.get_precision`
   exists here and the arm is transcribed.
 
-A refused click runs none of this: `MENU_GAPS` takes no class and `Executer` answers the
-label with the sentence, so `run` below is reached by tests and not by a user. That is
-`ij1/profiler.py`'s arrangement and its reason — a dialog built and thrown away is what makes
-a geometry claim a measurement instead of a reading.
+~~*"A refused click runs none of this: `MENU_GAPS` takes no class and `Executer` answers the
+label with the sentence, so `run` below is reached by tests and not by a user."*~~ — a click
+runs all of it as of [#636](https://github.com/aseeber/PyFiji/issues/636). The sentence is kept
+struck because it was the argument for building the geometry under a refusal at all, and the
+argument held: every number below was a measurement before anything could draw it, and when the
+drawing arrived the only thing that moved was one `y`.
 """
 from __future__ import annotations
 
 from pyfiji.ij1 import (byte_processor, fonts, ij as ij_module, image_plus,
-                        roi as roi_module, roi_decoder, text_roi)
+                        overlay as overlay_module, roi as roi_module, roi_decoder,
+                        text_roi)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -421,68 +430,37 @@ def stats_is_dead():
 
 
 # ---------------------------------------------------------------------------
-# The refusal
+# The refusal that was here, and the four sentences it went through
 # ---------------------------------------------------------------------------
-
-#: What this row waits on. One sentence, one mechanism —
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: wants exactly one entry of `MECHANISM_NAMES` to match.
-#:
-#: **It named `GenericDialog.addCheckboxGroup` until
-#: [#378](https://github.com/aseeber/PyFiji/issues/378)**, and that ticket paid the widget for
-#: `Analyze ▸ Tools ▸ Scale Bar...`. The sentence was not re-pointed on the strength of the
-#: retirement — the dialog was **laid out** with the widget built, under both of
-#: `tests/test_profiler.py`'s live measurers, and it fits — so the row is not blocked at `:196`
-#: any more and the next stop had to be measured rather than assumed. It is `run:132`, and this
-#: module's docstring had already said as much one ticket early: *`ImagePlus.flatten` is a
-#: declared mechanism of its own ([#288](https://github.com/aseeber/PyFiji/issues/288)) and is
-#: on this row's path; it is **not** what the row is filed under, because a row is filed under
-#: what it waits on first and `:196` is thirty lines above `:132`'s caller.* The thirty lines
-#: were paid and the filing moved to what was behind them.
-#:
-#: So this row cost `MECHANISM_NAMES` nothing in either direction: it arrived on a name three
-#: other modules already carried (`overlay_commands`, `clipboard`, `printer`) and it left the
-#: widget's entry to be retired by the ticket that built it.
-#:
-#: **And then that name was paid and the row did not move**
-#: ([#526](https://github.com/aseeber/PyFiji/issues/526)). `ImagePlus.flatten` is built, so
-#: `:132` runs; what it is handed is the overlay `updateColorBar` just assembled, and that
-#: overlay carries a `TextRoi` per label (`CalibrationBar.java:371`). #526's measurement is
-#: that `drawString` under `KEY_ANTIALIASING` ON is **32 distinct colours** against 2 with it
-#: off, so the labels are Java2D's antialiased coverage and not a pen colour at full
-#: coverage. The row therefore re-files one statement **inside** the method it was waiting
-#: on — which is the third time this label has moved and the first time the move was
-#: measured in pixels rather than read off a line number.
-#:
-#: Two of the bar's three element kinds are already reproducible: `:247` and `:318` are
-#: plain rectangles and `:310` is a horizontal `Line`, all of which `raster_painter` draws
-#: exactly. It is the text alone that stops the row.
-NOT_TRANSCRIBED = (
-    "ij.gui.TextRoi.drawText, which CalibrationBar.run:132 reaches through the overlay "
-    "updateColorBar assembled one statement earlier: :371 hangs a TextRoi per label on it, "
-    "and ImageCanvas.java:418-419 forks that element out to TextRoi.drawText -- a method "
-    "that sets the font and the justification, fills the label's background where one is "
-    "set, rotates by getAngle and then draws each line through Graphics2D.drawString. "
-    "PyFiji's Roi is one class with a subtype where ij1 has a hierarchy (ADR 0007 section "
-    "6), so there is no override to put it in and roi.draw_roi refuses on the subtype. The "
-    "glyph coverage under it is no longer the wall: #629 measured the greyscale table into "
-    "src/pyfiji/ij1/glyph_pixels_grey.txt and pyfiji/raster_painter.py draws through it, "
-    "which is what the bar's other two element kinds -- the rectangles at :247 and :318 "
-    "and the horizontal line at :310 -- never needed. The arm IJ.isMacro() forces at "
-    ":106-107 is the only one docs/wayfinder/command-effects.tsv:372 has ever recorded, "
-    "and :149's Separate Image arm paints a second overlay carrying the same labels"
-)
-
-
-def _refuse():
-    """One raiser, so the method door and the row door say the same sentence.
-
-    `profiler._refuse`'s contract and its reason: `MENU_GAPS` hands its value to
-    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED} yet")
-
+#
+# `NOT_TRANSCRIBED` and `_refuse` were removed by
+# [#636](https://github.com/aseeber/PyFiji/issues/636), which built `run:130-157`. The
+# history is kept because the row's filing moved **four times** and each move was a
+# different kind of event, which is worth more than the last sentence was:
+#
+# 1. `GenericDialog.addCheckboxGroup`, until [#378](https://github.com/aseeber/PyFiji/issues/378)
+#    paid that widget for `Analyze > Tools > Scale Bar...`. Re-pointed by *measurement* and
+#    not on the strength of the retirement: `show_dialog` was laid out with the widget built,
+#    under both of `tests/test_profiler.py`'s live measurers, and it fit.
+# 2. `ImagePlus.flatten`, which `run:132` calls, until
+#    [#526](https://github.com/aseeber/PyFiji/issues/526) built it.
+# 3. `ij.gui.TextRoi.drawText`, one statement **inside** the method the row had been waiting
+#    on, because `:371` hangs a `TextRoi` per label on the overlay `:125` installs and
+#    `ImageCanvas.java:418-419` forks that element out. #526 priced it in pixels (32 distinct
+#    colours for `drawString` under `KEY_ANTIALIASING` ON against 2 with it off) and
+#    [#629](https://github.com/aseeber/PyFiji/issues/629) paid the coverage into
+#    `src/pyfiji/ij1/glyph_pixels_grey.txt` -- and the row still did not move, because
+#    `roi.draw_roi` had no test for the subtype at all and drew the labels' **boxes**.
+# 4. Nothing. #636 built `drawText`, found the fifth thing in the way (`addText:371`'s `y`
+#    was a baseline and not a top edge -- see the note there) and the whole 21-key cell
+#    reproduced on both specimens on the first drive.
+#
+# **Three of those four sentences were true when written and were each falsified by a
+# landing that paid the thing they named.** What none of them could say is which statement
+# was *first* in the way: #526 and #629 both pointed at the glyph and the glyph was never
+# the only thing missing. `docs/wayfinder/non-image-windows.md` section 1's operational test
+# -- a fall of a different size means a sentence was pointing at the wrong class -- passes on
+# every one of them, because the class was right every time and the statement was not.
 
 # ---------------------------------------------------------------------------
 # CalibrationBar, CalibrationBar.java:24-511
@@ -532,12 +510,18 @@ class CalibrationBar:
         The argument is never read — `:88`'s parameter is unused, and `IJ_Props.txt`'s
         `tools07` entry carries none, so `""` is the live path rather than a placeholder.
 
-        Stops at `show_dialog` below. Everything above it is transcribed and runs, including
-        `:105`'s `updateColorBar()`, which is where the bar is built and installed **before**
-        the dialog is shown. ij1 takes it away again at `:119` on Cancel or `:153` on OK, and
-        both are below `showDialog:200`; so the statement that removes what `:105` installs is
-        on the far side of this refusal. Nothing user-facing reaches it — a `MENU_GAPS` row is
-        answered by `Executer` with the sentence and never enters this method.
+        ~~*"Stops at `show_dialog` below."*~~ — all seventy-two lines run as of
+        [#636](https://github.com/aseeber/PyFiji/issues/636), both arms of `:127` included.
+        `:105`'s `updateColorBar()` is where the bar is built and installed **before** the
+        dialog is shown; ij1 takes it away again at `:119` on Cancel or `:153` on OK, and both
+        are below `showDialog:200`, so the statement that removes what `:105` installs used to
+        be on the far side of a refusal and is now simply further down.
+
+        **Which arm a click takes is not the arm the cell records.** `IJ.isMacro()` forces
+        `flatten = true` at `:106-107`, so `command-effects.tsv:372` was taken inside `:127`'s
+        block and ends with a flattened copy shown; a user's default click has `sFlatten` false
+        and `Upper Right` not `Separate Image`, falls past the whole block, and finishes with
+        the overlay `:125` installed. Both are transcribed and only the first is graded.
         """
         self.imp = IJ.get_image()                               # :89
         # `:90-93`. `getCompositeMode()` is `IJ.COMPOSITE` only for a `CompositeImage` in
@@ -595,8 +579,9 @@ class CalibrationBar:
         # seven reads at `:203-209` replaced them with.
         self.update_color_bar()                                 # :125
         separate = self.location == LOCATIONS[SEPARATE_IMAGE]   # :126
-        # `:127`. **The gate this row now stops behind.** Both its terms are false for the
-        # shipped click — `sFlatten` is `False` (`:45`) so the `Overlay` checkbox arrives
+        # `:127`. ~~**The gate this row stops behind.**~~ — paid by
+        # [#636](https://github.com/aseeber/PyFiji/issues/636). Both its terms are false for
+        # the shipped click — `sFlatten` is `False` (`:45`) so the `Overlay` checkbox arrives
         # ticked, and `Upper Right` is not `Separate Image` — so a default click falls past
         # the whole block and finishes with the overlay `:125` installed. Every arm *inside*
         # it flattens: `:132` for `flatten` and `:149` for `separate`, and ij1's own comment
@@ -605,22 +590,51 @@ class CalibrationBar:
         # `IJ.isMacro()` is what makes that gate the measured one rather than the rare one:
         # `run:106-107` forces `flatten = true`, so `docs/wayfinder/command-effects.tsv:372`
         # — the only recorded cell this row has, on both specimens — is taken **inside** this
-        # block and ends at `:132`. ~~That is why `NOT_TRANSCRIBED` names
-        # `ImagePlus.flatten`~~ — it names the **glyph** since
-        # [#526](https://github.com/aseeber/PyFiji/issues/526), because `:132` is now a call
-        # PyFiji can make and the thing it cannot draw is one element kind inside the
-        # overlay `:125` installed. The raise therefore stays at `:132` and the sentence
-        # under it changed; see `NOT_TRANSCRIBED`.
+        # block and ends at `:132`. **A click takes the other arm**, which is why the two
+        # halves are both transcribed and only one of them is graded: the user's default
+        # leaves the bar as an overlay and never reaches here at all.
         if self.flatten or separate:                            # :127
             self.imp.delete_roi()                               # :128
             IJ.wait(100)                                        # :129
-            # `:130-134`. `imp2` is the flattened copy and `:133` retitles it; `:135-155`
-            # then strips the bar out of the original's overlay, and `:137-152`'s
-            # `Separate Image` arm builds a second RGB image out of the bar's own ROIs and
-            # flattens **that**. Both arms are below the raise and neither is transcribed —
-            # `:149` needs the same method `:132` does, so nothing under this gate can be
-            # reached without it.
-            _refuse()                                           # :132
+            imp2 = None                                         # :130
+            if not separate:                                    # :131
+                imp2 = self.imp.flatten()                       # :132
+                imp2.set_title(self.imp.title + " with bar")    # :133
+            overlay = self.imp.overlay                          # :135
+            if overlay is not None:                             # :136
+                if separate:                                    # :137
+                    # `:138-151`. The bar's own ROIs, lifted off the image and flattened
+                    # onto a fresh RGB canvas of their own. `:139`'s
+                    # `overlay.setIsCalibrationBar(false)` is on the **original's** overlay
+                    # and not the copy's, which is the same no-op this port names at `:120`.
+                    overlay_sep = overlay_module.duplicate(overlay)      # :138
+                    # `:140-144` walks the copy backwards and drops everything the bar did
+                    # not put there. Backwards because it removes as it goes, which is the
+                    # same reason `remove_named` below is a comprehension rather than a
+                    # loop — and here it has to be one: ij1 removes by **identity** and a
+                    # list of value objects removes the first one that compares equal, so
+                    # two identical ramp lines would lose the wrong element.
+                    overlay_sep[:] = [e for e in overlay_sep              # :140-143
+                                      if e.name == CALIBRATION_BAR]      # :142
+                    # `:145-146`. **The first surviving element decides the origin**, and
+                    # that is the fill box at `:247` — `drawBarAsOverlay` adds it before
+                    # anything else, so `get(0)` is the box and the translation puts its
+                    # top-left at (0,0). An overlay whose first bar element were anything
+                    # else would frame the image differently, and nothing in ij1 asserts it.
+                    rx, ry, rw, rh = overlay_sep[0].bounds_rect()        # :145, getBounds
+                    overlay_module.translate(overlay_sep, -rx, -ry)      # :146
+                    imp_sep = IJ.create_image("CBar", "RGB", rw, rh, 1)  # :147
+                    imp_sep.set_overlay(overlay_sep)                     # :148
+                    # `:149` — ij1's own comment is *"ignore the 'overlay' checkbox"*: this
+                    # arm flattens whatever the checkbox said, because a separate image of a
+                    # bar is the bar's pixels and not a second overlay to carry around.
+                    imp_sep = imp_sep.flatten()                          # :149
+                    imp_sep.set_title("CBar")                            # :150
+                    imp_sep.show()                                       # :151
+                remove_named(overlay, CALIBRATION_BAR)          # :153
+                self.imp.draw()                                 # :154
+            if imp2 is not None:                                # :156
+                imp2.show()                                     # :157
 
     # -- updateColorBar, :161-182 -------------------------------------------
 
@@ -956,17 +970,34 @@ class CalibrationBar:
             i_length = string_width(to_display, size, style)    # :375
             widths.append(i_length)
             if overlay is not None:                             # :370
-                # `:371`. `TextRoi(text, x, y, font)` puts the box's **top-left** at the
-                # point, which is why the half font height is added: the label is centred on
-                # the tick rather than sitting on it. PyFiji's text ROI is the box, as
-                # `roi_decoder._text_roi` builds one — the string and the face are measured
-                # into the box and then dropped, which ADR 0007 §6 settled and
-                # `roi_encoder` refuses to write back.
-                box = text_roi.update_bounds(
-                    x + 5, y_label + self.font_height // 2, 0, 0,
+                # `:371`. ~~*"`TextRoi(text, x, y, font)` puts the box's **top-left** at the
+                # point, which is why the half font height is added."*~~ — **it does not**,
+                # and this was wrong from #354 until
+                # [#636](https://github.com/aseeber/PyFiji/issues/636). That overload is
+                # `TextRoi.java:48-58`, the one constructor of six that subtracts
+                # `metrics.getAscent()` from the `y` that `updateBounds` returned, so the
+                # argument is a **baseline**: the label's box starts 13 px above it at size
+                # 12 and the glyphs sit on the tick rather than hanging a line below it.
+                # `text_roi.box_from_baseline` is that statement, and
+                # `about_box.text_roi_bounds` had transcribed the same constructor
+                # correctly for `AboutBox.java:70` the whole time — the right answer was in
+                # the tree, unread, which is #629's own lesson in a second shape. No
+                # reference could have caught it: every one of them reads `getBounds`, and
+                # both readings give the same width and height.
+                box = text_roi.box_from_baseline(
+                    x + 5, y_label + self.font_height // 2,
                     to_display, size, style=style)
+                # The string, the face and the two drawing flags, which `TextRoi`'s `init`
+                # sets (`:98-110`) and which `drawText` reads back. They were dropped here
+                # until #636, on a reading of ADR 0007 §6 that was one ticket stale: #378
+                # added `Roi.text`/`text_font` for `ScaleBar`, so there has been somewhere
+                # to put them since, and a label whose string was thrown away is a label
+                # nothing can draw.
                 label = roi_module.Roi(*box, type=roi_module.RECTANGLE,
-                                       subtype=roi_decoder.SUBTYPE_TEXT)
+                                       subtype=roi_decoder.SUBTYPE_TEXT,
+                                       text=to_display,         # :371, theText
+                                       text_font=(text_roi.DEFAULT_FAMILY, style, size),
+                                       anti_alias=text_roi.is_antialiased())   # :108
                 label.stroke_color = c                          # :372
                 add_named(overlay, label, CALIBRATION_BAR)      # :373
             if i_length > max_length:                           # :376
@@ -1170,8 +1201,16 @@ def java_div(numerator, denominator):
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one row, and **`MENU_GAPS` rather than `MENU_ROWS`**: #141's rule is that a label in
+#: The one row. ~~**`MENU_GAPS` rather than `MENU_ROWS`**~~ until
+#: [#636](https://github.com/aseeber/PyFiji/issues/636): #141's rule is that a label in
 #: `MENU_ROWS` with a reachable `NotTranscribed` is a row whose *measured* arm runs, and this
-#: row's measured arm is the flatten at `:132` — thirty lines below the widget `run` stops at.
-#: `ij1/profiler.py` is the precedent for a class with no `MENU_COMMAND` at all.
-MENU_GAPS = {"Calibration Bar...": NOT_TRANSCRIBED}             # tools07
+#: row's measured arm is the flatten at `:132` — thirty lines below the widget `run` stopped
+#: at. That arm runs now, so the row crosses, and the rule is what decided the crossing
+#: rather than the absence of raises: `run` still reaches two, and neither is on the measured
+#: arm. `show_dialog`'s `:196` widget is built (#378) and the `Separate Image` arm at
+#: `:137-151` is transcribed whole, so what is left refusing below this line is
+#: `text_roi.draw_text`'s rotation and its `CENTER`/`RIGHT` measurement — a `Calibration Bar`
+#: label is `LEFT` at `TextRoi.java:31`'s instance default and carries no angle, so a click
+#: reaches neither.
+MENU_ROWS = {"Calibration Bar...": ""}                          # tools07
+MENU_COMMAND = CalibrationBar

@@ -16,6 +16,20 @@ not unpacked — `tests/test_compiler_rows.py`'s `needs_tree` idiom, and for its
 **No Fiji was launched and no `jjs` was run.** This row needed no purpose-built reference:
 the measured cell is already committed, the geometry is arithmetic over a table that is
 already committed, and the findings are statements in a tree that is already pinned.
+
+## §6 and §7, added when the row ran ([#636](https://github.com/aseeber/PyFiji/issues/636))
+
+§6 is the cell — all twenty-one keys on both specimens, `img.px` included, which is a digest
+over every pixel of a flattened RGB image carrying 128 ramp lines, two frames and five
+antialiased labels. §7 is `TextRoi.drawText` itself, and it exists because the row exercises
+one arm of it: `LEFT`, no fill, no rotation, magnification 1. Everything else that method
+does is transcribed and would be deleted silently by this file's §6 alone.
+
+The fourth kind of evidence §6 adds is a **negative**: the label placement was wrong for 282
+tickets and no reference in this tree could see it, because `command_survey.overlay_string`
+reads `getBounds` and the right and wrong readings give the same box *size*. Pixels were the
+only instrument that could answer, and they only became available once there was a rasteriser
+to draw them with.
 """
 from __future__ import annotations
 
@@ -33,8 +47,11 @@ import command_survey as cs                                          # noqa: E40
 from pyfiji.ij1 import calibration_bar as cb                         # noqa: E402
 from pyfiji.ij1 import executer, fonts, generic_dialog, roi_decoder  # noqa: E402
 from pyfiji.ij1 import ij as ij_module, macro                        # noqa: E402
+from pyfiji.ij1 import image_plus as image_plus_module               # noqa: E402
+from pyfiji.ij1 import text_roi                                      # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -69,6 +86,16 @@ PATH = "Analyze > Tools > " + LABEL
 #: into `TextRoi.drawText` had nowhere to land. So the rasterisation #526 priced is paid and
 #: four fifths of the statement the row waits on — the font, the justification, the
 #: background fill, the `getAngle` rotation — was never about antialiasing at all.
+#:
+#: **Retired by [#636](https://github.com/aseeber/PyFiji/issues/636)**, which transcribed the
+#: method into `text_roi.draw_text` and dispatched to it on the subtype. The name is kept here
+#: as the thing §0 asserts is *gone*, and the four filings above are kept because what they
+#: have in common is the finding: each was true about ij1, each named a real absence, and
+#: three of the four were not the **first** thing in the way. The fourth was not either — with
+#: `drawText` written, the labels came out 13 px low, because `CalibrationBar.java:371` calls
+#: the one `TextRoi` constructor whose `y` is a baseline and `add_text` had read it as a top
+#: edge. §6 is that finding; `about_box.text_roi_bounds` had the same statement right the
+#: whole time.
 MECHANISM = "ij.gui.TextRoi.drawText"
 
 EFFECTS = {r["label"]: r for r in cs.effects()}
@@ -90,30 +117,36 @@ BAR = ("plugin", "CalibrationBar.java")
 # §0  The row, and where it lands
 # ---------------------------------------------------------------------------
 
-def test_the_row_is_declared_as_a_gap_and_not_as_a_built_row():
-    """`MENU_GAPS`, no `MENU_ROWS` and no `MENU_COMMAND` — #141's rule.
+def test_the_row_is_declared_as_a_built_row_and_not_as_a_gap():
+    """`MENU_ROWS` and `MENU_COMMAND`, no `MENU_GAPS` — #141's rule, crossed by #636.
 
     A label in `MENU_ROWS` with a reachable `NotTranscribed` is a row whose *measured* arm
-    runs, and this row's measured arm is the flatten at `CalibrationBar.java:132`.
+    runs, and this row's measured arm is the flatten at `CalibrationBar.java:132`. It runs:
+    §5 asserts the whole cell on both specimens. The raises still reachable from `run` are
+    all inside `text_roi.draw_text` and none is on this arm — the rotation and the
+    `CENTER`/`RIGHT` width, neither of which a `CalibrationBar` label can carry.
     """
-    assert cb.MENU_GAPS == {LABEL: cb.NOT_TRANSCRIBED}
-    assert not hasattr(cb, "MENU_ROWS")
-    assert not hasattr(cb, "MENU_COMMAND")
-    assert "MENU_GAPS" in executer.ROW_DECLARATIONS
+    assert cb.MENU_ROWS == {LABEL: ""}
+    assert cb.MENU_COMMAND is cb.CalibrationBar
+    assert not hasattr(cb, "MENU_GAPS")
+    assert not hasattr(cb, "NOT_TRANSCRIBED")
+    factory, argument = executer.COMMANDS[LABEL]
+    assert factory is cb.CalibrationBar and argument == ""
+    assert executer.is_built(factory, LABEL)
 
 
-def test_the_sentence_names_exactly_one_declared_mechanism():
-    """`command_survey.mechanism_named` must pick one, and it must be the declared one.
+def test_no_live_refusal_table_names_this_rows_old_mechanism_any_more():
+    """The retirement, from the queue's side rather than from this module's.
 
-    The path is also `an unmeasured Java2D advance`'s, which is named in the module
-    docstring rather than in the sentence for this reason: two matches is red whichever one
-    `mechanism_named` returns. `addCheckboxGroup` is no longer a name at all — #378 retired
-    it — so the sentence could not collide with it even if it spelled it.
+    `ij.gui.TextRoi.drawText` was `MECHANISM_NAMES`' entry for this one label; with the
+    method transcribed the name leaves the vocabulary and the label leaves the queue, and
+    both halves are asserted because either alone is satisfiable by deleting the other.
     """
-    assert cs.mechanism_named(cb.NOT_TRANSCRIBED) == MECHANISM
+    assert LABEL not in executer.MECHANISM_GAPS
+    assert MECHANISM not in dict(cs.MECHANISM_NAMES)
     matched = [name for name, pattern in cs.MECHANISM_NAMES
-               if re.search(pattern, cb.NOT_TRANSCRIBED)]
-    assert matched == [MECHANISM]
+               if re.search(pattern, MECHANISM)]
+    assert matched == []
 
 
 def test_the_macro_fork_census_had_already_named_this_widget():
@@ -755,12 +788,15 @@ def test_the_nine_statics_are_untouched_by_a_macro_and_written_by_a_click(measur
     assert cb.STATICS["s_location"] == cb.LOCATIONS[cb.LOWER_LEFT]
 
 
-def test_run_reaches_the_flatten_and_stops_there(measured, driven):
-    """`:89-131` runs, including `:105`'s and `:125`'s two `updateColorBar` calls.
+def test_run_reaches_the_flatten_and_goes_through_it(measured, driven):
+    """`:89-157` runs whole, including `:105`'s and `:125`'s two `updateColorBar` calls.
 
-    The macro arm is the one with evidence behind it: `:106-107` forces `flatten = true`, so
-    `:127`'s gate opens and `:132` is reached. `docs/wayfinder/command-effects.tsv:372` was
-    recorded through exactly this door, which is why the row is filed here.
+    ~~*"and stops there"*~~ until [#636](https://github.com/aseeber/PyFiji/issues/636). The
+    macro arm is the one with evidence behind it: `:106-107` forces `flatten = true`, so
+    `:127`'s gate opens, `:132` flattens and `:133` retitles. `:153-154` then strips the bar
+    out of the **original's** overlay and redraws it, and `:156-157` shows the copy — so the
+    two images this row leaves behind are asserted together, because the cell's
+    `titles=second|s.tif|s.tif with bar` is the only thing that says the stripping ran.
     """
     imp = specimen_a()
     cb.reset_statics()
@@ -768,27 +804,63 @@ def test_run_reaches_the_flatten_and_stops_there(measured, driven):
     saved = ij_module.IJ.get_image
     ij_module.IJ.get_image = lambda: imp
     try:
-        with pytest.raises(NotTranscribed) as excinfo:
-            bar.run("")
+        bar.run("")
     finally:
         ij_module.IJ.get_image = saved
-    assert cb.NOT_TRANSCRIBED in str(excinfo.value)
-    # ~~`ImagePlus.flatten`~~ — that method is built by
-    # [#526](https://github.com/aseeber/PyFiji/issues/526), so `:132` is a call this port
-    # makes and the raise moved *inside* it, to the one element kind of the bar's overlay
-    # whose rasterisation that ticket measured as blended. Both negatives are kept, because
-    # each names a filing this row has had and left: the widget #378 built, and the method
-    # #526 built.
-    assert MECHANISM in str(excinfo.value)
-    assert "ImagePlus.flatten" not in str(excinfo.value)
-    assert "addCheckboxGroup" not in str(excinfo.value)
-    # And a third negative as of #629: the sentence no longer prices the labels by their
-    # colour count, because that table is measured. A sentence still carrying the number
-    # would be naming a mechanism this tree has.
-    assert "32 distinct colours" not in str(excinfo.value)
     assert bar.flatten is True                               # `:107`, not a default
-    assert imp.overlay is not None
     assert bar.win_width == 61
+    # `:153` — the original keeps its overlay object and loses every `|CB|` element in it.
+    # `:135`'s `getOverlay()` is non-null because `:105` installed one, so `:136`'s guard
+    # opens and the strip runs; an empty list rather than `None` is what that looks like.
+    assert imp.overlay == []
+    flat = WindowManager.current_image
+    assert flat.title == "s.tif with bar"                    # `:133`
+    assert flat.bit_depth() == 24 and flat.stack_size() == 1
+
+
+def test_the_separate_image_arm_builds_a_second_image_out_of_the_bars_own_rois(measured):
+    """`:137-151`, the arm no cell records and the only other way through `:127`.
+
+    `IJ.isMacro()` forces `Upper Right` at `:110`, so nothing in
+    `docs/wayfinder/command-effects.tsv` has ever driven this; it is reachable from the
+    dialog's `Location:` choice alone. Transcribed anyway because `:127`'s gate is
+    `flatten || separate` and a gate with one arm built is a gate half-read.
+
+    The three things it does that the other arm does not: the copy is filtered down to the
+    `|CB|` elements, translated so the **first** of them sits at the origin, and flattened
+    onto a fresh RGB image of exactly that element's size. `:149`'s comment is *"ignore the
+    'overlay' checkbox"* and the `flatten` field is false here, which is the assertion that
+    the comment is transcribed rather than read.
+    """
+    imp = specimen_a()
+    cb.reset_statics()
+    bar = cb.CalibrationBar()
+    bar.location = cb.LOCATIONS[cb.SEPARATE_IMAGE]
+    assert bar.flatten is False                      # `:45` — and `:149` flattens anyway
+    saved = ij_module.IJ.get_image
+    saved_show = image_plus_module.show_listener
+    shown = []
+    # `:151`'s `impSep.show()`. A click's arm, so `ImagePlus.show:496` takes neither of its
+    # two macro branches and wants a window; the listener is the seam `ui/main_window`
+    # installs, and recording rather than building one is what keeps this test off the
+    # toolkit. `WindowManager.current_image` is not the reader here for that reason.
+    image_plus_module.show_listener = lambda target: shown.append(target)
+    ij_module.IJ.get_image = lambda: imp
+    try:
+        bar.run("")
+    finally:
+        ij_module.IJ.get_image = saved
+        image_plus_module.show_listener = saved_show
+    assert len(shown) == 1                                   # `:151` only; `:156` is None
+    sep = shown[0]
+    assert sep.title == "CBar"                               # `:150`
+    assert sep.bit_depth() == 24
+    # `:145-147` — the fill box is `drawBarAsOverlay`'s first element, so the new image is
+    # exactly its size. Derived from the bar rather than spelled, so that a change to either
+    # term fails rather than agreeing with a constant.
+    assert (sep.width, sep.height) == (bar.win_width, cb.box_height(bar.zoom))
+    # `:153` ran on this arm too — it is below the `if (separate)` and not inside it.
+    assert imp.overlay == []
 
 
 def test_a_click_with_overlay_ticked_falls_past_the_gate_and_finishes(measured):
@@ -830,3 +902,352 @@ def test_an_rgb_image_returns_before_anything_is_built():
     assert seen == [("Calibration Bar",
                      "RGB and composite images are not supported")]
     assert imp.overlay is None
+
+
+# ---------------------------------------------------------------------------
+# §6  The row, run: the whole cell on both specimens, and what was in the way
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def ran(request, tmp_path):
+    """The precondition for one specimen, then the row, on the arm the reference drove.
+
+    `tests/test_binner.py`'s fixture with this row's own option string: `command_effects.js`
+    drives every row through `IJ.run(command, options)`, which sets `macroRunning` **and**
+    the thread's options, so `run:106-114` forces the nine fields and `show_dialog` answers
+    from the string rather than from a widget.
+    """
+    which = request.param
+    cs.precondition(which, tmp_path / which)
+    macro.threading.current_thread().name = "Run$_test_calibration_bar"
+    ij_module.IJ.set_macro_running(True)
+    macro.set_options(RECORDED_OPTIONS, macro.threading.current_thread())
+    try:
+        executer.run(LABEL)
+    finally:
+        macro.set_options(None, macro.threading.current_thread())
+        ij_module.IJ.set_macro_running(False)
+    return which
+
+
+@pytest.mark.parametrize("ran", ["a", "b"], indirect=True)
+def test_the_whole_cell_matches_fijis_own(ran):
+    """**The ticket.** Twenty-one keys, byte for byte, in the reference's own order.
+
+    `img.px` is the one this landing is about — `259d2f18` on the 8-bit specimen and
+    `2e8e5fb2` on the 16-bit — and it is a digest over all 4,096 and 6,144 pixels of a
+    flattened RGB image carrying the bar, its 128 ramp lines, its two frames and its five
+    antialiased labels. There is no partial credit in it: a label one pixel out, one grey
+    level out, or one glyph short changes the digest.
+
+    Asserted as the whole string rather than key by key, and `after_a`/`after_b` rather than
+    the `obs` diff columns, which is #49's bar and every landing since. `titles` and `front`
+    are among the twenty-one, so this also covers `:133`'s retitle, `:153`'s strip and
+    `:157`'s show — the three statements below the flatten.
+    """
+    recorded = EFFECTS[LABEL]["after_a" if ran == "a" else "after_b"]
+    keys = [key for key, _ in cs.cell_keys(recorded)]
+    assert len(keys) == 21
+    assert cs.observable(keys) == recorded
+
+
+@pytest.mark.parametrize("ran", ["a", "b"], indirect=True)
+def test_the_flattened_pixels_are_fijis_own_and_the_bar_is_in_them(ran):
+    """`img.px`, read twice — once as the cell's and once against the overlay that made it.
+
+    The whole-cell test above would pass on an image that happened to hash right, which is
+    no real worry for a 24-bit digest and is a real worry for the *reasoning*: this one says
+    the digest came from a flatten of a 135-element overlay with five text elements in it,
+    so the number and the mechanism are asserted together rather than the number alone.
+    """
+    flat = WindowManager.current_image
+    assert flat.title == "s.tif with bar"
+    assert cs.stack_digest(flat) == ("259d2f18" if ran == "a" else "2e8e5fb2")
+    assert flat.bit_depth() == 24
+
+    # The overlay that produced it, rebuilt: 1 fill box + 128 ramp lines + 1 bar frame
+    # + 5 labels, and `:153` has taken all 135 off the original by now.
+    bar = macro_bar(specimen_a() if ran == "a" else specimen_b())
+    bar.calculate_width()
+    overlay = bar.draw_bar_as_overlay(
+        bar.imp, bar.imp.width - bar.inset_pad - bar.win_width, bar.inset_pad)
+    assert len(overlay) == 135
+    assert sum(1 for r in overlay if r.subtype == roi_decoder.SUBTYPE_TEXT) == 5
+
+
+def test_every_label_carries_the_string_and_the_face_draw_text_reads_back():
+    """`:371`'s `TextRoi` is three fields and not a box, which is what #636 had to add.
+
+    `addText` measured the text into the box and dropped it — a reading of ADR 0007 §6 that
+    was one ticket stale, because #378 added `Roi.text` and `Roi.text_font` for `ScaleBar`.
+    A label whose string was thrown away is a label nothing can draw, and these five are the
+    whole difference between a digest and a refusal.
+    """
+    bar = macro_bar(specimen_a())
+    bar.calculate_width()
+    overlay = bar.draw_bar_as_overlay(
+        bar.imp, bar.imp.width - bar.inset_pad - bar.win_width, bar.inset_pad)
+    labels = [r for r in overlay if r.subtype == roi_decoder.SUBTYPE_TEXT]
+    assert [r.text for r in labels] == ["0 ", "64 ", "128 ", "191 ", "255 "]
+    # `:336-341` — `boldText` is false on this arm and the size is `(int)(fontSize*zoom)`.
+    assert {r.text_font for r in labels} == {("SansSerif", "PLAIN", 12)}
+    assert {r.justification for r in labels} == {text_roi.LEFT}      # TextRoi.java:31
+    assert {r.anti_alias for r in labels} == {True}                  # :108
+    assert {r.angle for r in labels} == {0.0}
+
+
+@needs_tree
+def test_the_label_y_is_a_baseline_because_of_which_constructor_this_is():
+    """**The second thing in the way, and the one no reference could have caught.**
+
+    `CalibrationBar.java:371` is `new TextRoi(todisplay, x+5, yLabel+fontHeight/2, font)` —
+    the `(String,double,double,Font)` overload at `TextRoi.java:48-58`, which is the one
+    constructor of six that subtracts `metrics.getAscent()` from the `y` `updateBounds`
+    returned. `ScaleBar.java:329` calls the `(int,int,String,Font)` one at `:71-74`, which
+    does not. All three are read out of the pinned tree here rather than quoted, because the
+    whole defect was a misreading of an argument order.
+
+    The transcription had the ascent for `AboutBox.java:70` (`about_box.text_roi_bounds`)
+    and not for this, so every label sat 13 px low at size 12 on a 16 px line — and nothing
+    could see it: `command_survey.overlay_string` reads `getBounds`, and the two readings
+    agree on the box's **size** and differ only in `y`. It took drawing the pixels.
+    """
+    bar_src = source(*BAR)
+    assert "new TextRoi(todisplay, x + 5, yLabel + fontHeight/2, font)" in bar_src
+    text_src = source("gui", "TextRoi.java")
+    assert "public TextRoi(String text, double x, double y, Font font) {" in text_src
+    assert "fbounds.y = fbounds.y-metrics.getAscent();" in text_src
+    assert "public TextRoi(int x, int y, String text, Font font) {" in text_src
+    scale_src = source("plugin", "ScaleBar.java")
+    assert "new TextRoi(hText.x, hText.y, getHLabel(), font)" in scale_src
+
+    # Derived rather than spelled: the label's top is the baseline less the ascent, and the
+    # ascent at this face is what `fonts` measured.
+    ascent, _descent, _leading, height = fonts.java_font_metrics(12)
+    assert (ascent, height) == (13, 16)
+    box = text_roi.box_from_baseline(26, 144, "0 ", 12)
+    plain = text_roi.update_bounds(26, 144, 1, 1, "0 ", 12)
+    assert box[1] == plain[1] - ascent
+    assert (box[0], box[2], box[3]) == (plain[0], plain[2], plain[3])
+
+
+def test_the_two_modules_that_call_that_constructor_call_one_function():
+    """`about_box` and `calibration_bar` both reach `text_roi.box_from_baseline`.
+
+    The defect existed because the statement was spelled twice and one spelling was wrong.
+    Asserted as *they are the same function* rather than as *they agree on an input*,
+    because agreeing on an input is what two spellings do right up until they do not.
+    """
+    from pyfiji.ij1 import about_box
+
+    assert about_box.text_roi_bounds("Hi", 10, 100, 14, text_roi.LEFT) == \
+        text_roi.box_from_baseline(10, 100, "Hi", 14, justification=text_roi.LEFT)
+    for module in ("about_box", "calibration_bar"):
+        source_text = (ROOT / "src/pyfiji/ij1" / f"{module}.py").read_text(encoding="utf-8")
+        assert "box_from_baseline" in source_text, module
+
+
+# ---------------------------------------------------------------------------
+# §7  `TextRoi.drawText` itself — the arms the bar's own click cannot reach
+# ---------------------------------------------------------------------------
+#
+# Here rather than in `tests/test_roi_bounds.py`, which is about `updateBounds` and the
+# numbers two references agree on. This is the *drawing*, it arrived with this row, and
+# every arm below it is one the row's five labels never take — which is exactly why it
+# needs assertions of its own: `test_the_whole_cell_matches_fijis_own` above exercises
+# `LEFT`, no fill, no rotation and mag 1, and a mutation of any other arm survives it.
+
+
+def _painter():
+    """A `RasterPainter` in the state `ImagePlus.flatten:3231-3234` leaves it in."""
+    from pyfiji.raster_painter import RasterPainter
+
+    p = RasterPainter(60, 40)
+    p.set_antialias(image_plus_module.ANTIALIAS_RENDERING)
+    return p
+
+
+def _label(text="Ab", x=4, y=4, **kw):
+    """One `TextRoi` as `addText:371` builds one, at this install's own face."""
+    from pyfiji.ij1 import roi as roi_module
+
+    box = text_roi.box_from_baseline(x, y + 13, text, 12)
+    return roi_module.Roi(*box, type=roi_module.RECTANGLE,
+                          subtype=roi_decoder.SUBTYPE_TEXT, text=text,
+                          text_font=("SansSerif", "PLAIN", 12), **kw)
+
+
+def test_draw_text_puts_the_baseline_at_font_height_less_descent():
+    """`:312` is `sy+fontHeight-descent` and **not** `sy+ascent`.
+
+    The two agree at every size this port has measured, because `getHeight()` is the three
+    terms separately rounded and SansSerif's leading is 0 at all five. Spelled ij1's way in
+    `draw_text` so the agreement stays a measurement; asserted here from both ends so that
+    a face whose leading is non-zero would fail rather than quietly take the other.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    ascent, descent, leading, height = fonts.java_font_metrics(12)
+    assert height - descent == ascent and leading == 0
+
+    drawn = []
+    p = _painter()
+    p.draw_string = lambda s, x, y: drawn.append((s, x, y))
+    roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=False,
+                        roi=_label(), default_color=None)
+    assert drawn == [("Ab", 4, 10 + height - descent)]
+
+
+def test_the_second_line_steps_by_the_whole_font_height():
+    """`:324` is `sy += fontHeight`, which is the loop's only vertical movement."""
+    from pyfiji.ij1 import roi as roi_module
+
+    drawn = []
+    p = _painter()
+    p.draw_string = lambda s, x, y: drawn.append((s, x, y))
+    two = _label("Ab\nCd")
+    roi_module.draw_roi(p, 4, 10, 30, 36, 1.0, show_handles=False, roi=two)
+    height = fonts.java_font_metrics(12)[3]
+    assert [s for s, _, _ in drawn] == ["Ab", "Cd"]
+    assert drawn[1][2] - drawn[0][2] == height
+    assert drawn[0][1] == drawn[1][1] == 4            # LEFT, both lines flush
+
+
+@pytest.mark.parametrize("justification,expected", [
+    (text_roi.LEFT, 4),
+    (text_roi.CENTER, 4 + int((30 - 14) / 2)),
+    (text_roi.RIGHT, 4 + 30 - 14),
+])
+def test_the_three_justification_arms_place_the_pen(justification, expected):
+    """`:310-321`, with the width `metrics.stringWidth` answers and not the bounds double.
+
+    `CENTER` and `RIGHT` are **unexercised by any row** — `TextRoi.java:31`'s instance
+    default is `LEFT` and neither `CalibrationBar` nor `ScaleBar` calls `setJustification`
+    — so they are transcribed and asserted here, which is `update_bounds`' own arrangement
+    one method along. The expected x is derived from `fonts.font_metrics_string_width`
+    rather than written down, so a change in the measured table fails the arithmetic rather
+    than the constant.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    width = fonts.font_metrics_string_width("Ab", 12, "PLAIN", "SansSerif")
+    assert width == 14, "the parametrisation's literal, read off the table"
+    drawn = []
+    p = _painter()
+    p.draw_string = lambda s, x, y: drawn.append((s, x, y))
+    label = _label(justification=justification)
+    roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=False, roi=label)
+    assert drawn[0][1] == expected
+
+
+def test_a_center_box_narrower_than_its_line_truncates_toward_zero():
+    """`(sw-tw)/2` is Java integer division, which truncates where Python's `//` floors.
+
+    One pixel, on exactly the input `TextRoi`'s own `super(x,y,1,1)` produces: a header box
+    of width 1 against a line fourteen wide gives `(1-14)/2`, which is `-6.5` truncated to
+    **-6** in Java and **-7** under Python's flooring `//`. No row reaches it, which is why
+    it is worth an assertion of its own.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    drawn = []
+    p = _painter()
+    p.draw_string = lambda s, x, y: drawn.append((s, x, y))
+    label = _label(justification=text_roi.CENTER)
+    roi_module.draw_roi(p, 20, 10, 1, 18, 1.0, show_handles=False, roi=label)
+    assert drawn[0][1] == 20 - 6
+    assert (1 - 14) // 2 == -6 - 1, "the spelling this would have had"
+
+
+def test_the_fill_arm_paints_the_box_and_puts_the_pen_colour_back():
+    """`:302-308`. `:304`'s alpha read is ij1's own dead statement and is named, not written.
+
+    Asserted as a colour sequence rather than as pixels, because the ordering is the claim:
+    a fill drawn *after* the glyphs would erase them and both orders paint the same box.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    calls = []
+    p = _painter()
+    p.set_color = lambda rgb: calls.append(("color", tuple(rgb)))
+    p.fill_rect = lambda x, y, w, h: calls.append(("fill", x, y, w, h))
+    p.draw_string = lambda s, x, y: calls.append(("string", s))
+    label = _label(stroke_color=(0, 0, 0), fill_color=(255, 255, 0))
+    roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=False, roi=label)
+    assert calls == [("color", (0, 0, 0)),               # :275
+                     ("color", (255, 255, 0)),           # :305
+                     ("fill", 4, 10, 30, 18),            # :306
+                     ("color", (0, 0, 0)),               # :307
+                     ("string", "Ab")]                   # :312
+
+
+def test_the_rotation_the_magnification_and_the_missing_text_each_refuse_by_name():
+    """Three arms of `draw_text`, each naming the ij1 statement it stops at.
+
+    None of them is reachable from this row: `CalibrationBar` sets no angle,
+    `ImagePlus.flatten:3219` builds its canvas at magnification 1, and every producer in
+    this port fills the text. They are transcribed because `drawText` has them and refused
+    because the measured tables do not cover them — a rotated glyph grid above all, which
+    `glyph_pixels_grey.txt` has no row for at any size.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    p = _painter()
+    turned = _label(angle=90.0)
+    with pytest.raises(NotTranscribed) as rotated:
+        roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=False, roi=turned)
+    assert "TextRoi.java:295-300" in str(rotated.value)
+
+    plain = _label()
+    with pytest.raises(NotTranscribed) as zoomed:
+        roi_module.draw_roi(p, 4, 10, 30, 18, 2.0, show_handles=False, roi=plain)
+    assert "getScaledFont" in str(zoomed.value)
+
+    from pyfiji.ij1 import roi as roi_mod
+
+    empty = roi_mod.Roi(0, 0, 10, 10, type=roi_mod.RECTANGLE,
+                        subtype=roi_decoder.SUBTYPE_TEXT)
+    with pytest.raises(NotTranscribed) as bare:
+        roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=False, roi=empty)
+    assert "carrying no text" in str(bare.value)
+
+
+def test_the_selection_door_still_refuses_and_says_which_statements_it_wants():
+    """`ImageCanvas.java:262-279` reaches `TextRoi.draw` (`:245-268`) and not `drawText`.
+
+    `draw_roi`'s `show_handles` is the flag that tells the two doors apart — ij1's own
+    `overlay` flag at `Roi.java:1371-1375`. The selection door clips the glyphs to the ROI
+    and `raster_painter` has no clip, so it refuses; nothing in this port puts a text
+    selection in `ImagePlus.roi`, which is why the overlay door is the one that was built.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    label = _label()
+    with pytest.raises(NotTranscribed) as excinfo:
+        roi_module.draw_roi(_painter(), 4, 10, 30, 18, 1.0,
+                            show_handles=True, roi=label)
+    assert "TextRoi.java:245-268" in str(excinfo.value)
+    assert "g.setClip" in str(excinfo.value)
+
+
+def test_unticking_antialiased_text_reaches_an_arm_that_called_itself_unreachable():
+    """`init:108` copies the static, so `Edit ▸ Options ▸ Fonts...` decides this per label.
+
+    `raster_painter.draw_string`'s un-antialiased refusal said *"nothing asks for it: every
+    caller here resolves KEY_TEXT_ANTIALIASING to on"* until #636 added a caller with a
+    switch. It still refuses — `glyph_pixels.txt` is a stencil and no advance table was
+    measured under the hint off — and the sentence that enumerated its callers is what went
+    stale, which is the same failure mode as a count with no derivation under it.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    label = _label(anti_alias=False)
+    with pytest.raises(NotTranscribed) as excinfo:
+        roi_module.draw_roi(_painter(), 4, 10, 30, 18, 1.0,
+                            show_handles=False, roi=label)
+    assert "2 distinct colours" in str(excinfo.value)
+    assert "VALUE_TEXT_ANTIALIAS_OFF" in str(excinfo.value)
+    # And the state the hint was put in is the one ij1's `Java2.setAntialiasedText` sets,
+    # rather than the deferral `flatten` left behind — read off the painter.
+    assert text_roi.is_antialiased() is True        # the static is untouched by the ROI

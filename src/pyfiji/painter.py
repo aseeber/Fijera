@@ -63,6 +63,26 @@ class Painter(Protocol):
         the toolkit, so the optionality is gone.
         """
 
+    def set_text_antialias(self, on: bool) -> None:
+        """`KEY_TEXT_ANTIALIASING`, which is a **second** hint and not a view of the first.
+
+        Declared here by [#636](https://github.com/aseeber/PyFiji/issues/636), which gave the
+        protocol a second caller that sets it: `text_roi.draw_text` is `TextRoi.drawText`, and
+        `:276` is `Java2.setAntialiasedText(g, getAntiAlias())`. Java2D keeps the two hints
+        apart and so does this — `VALUE_TEXT_ANTIALIAS_DEFAULT` means *follow
+        `KEY_ANTIALIASING`*, so an implementation that aliased this onto `set_antialias` would
+        be unable to express `LutViewer.java:50`, which names the text hint while leaving the
+        shape hint at Java2D's own OFF.
+
+        **`raster_painter.RasterPainter` is the only implementation that has it**, and that is
+        the honest state rather than an oversight: it is the only painter any caller of this
+        method reaches. `ui/painter.QtPainter` is handed to `roi.draw_roi` by `ui/canvas.py`
+        with no `roi=`, which takes the arm that draws the selection rectangle and nothing
+        else, so no Qt surface in this port can reach a glyph. Widening it means deciding what
+        Qt's `QPainter.TextAntialiasing` does to the measured coverage table, which is a
+        measurement nobody has taken.
+        """
+
     def set_font(self, pixel_size: int, bold: bool = False) -> None:
         """Select the UI face at `pixel_size` **pixels**.
 

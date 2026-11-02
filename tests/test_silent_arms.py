@@ -473,6 +473,21 @@ def test_the_arity_near_misses_still_exist_and_are_still_taken_by_the_earlier_ga
     longer resting on a pin at zero at all. The near misses are still asserted all the way
     down because what they document is different: that the gate sits *behind* `subject`,
     and therefore that a pin on `arity` alone could never have told the two apart.
+
+    **A third specimen with [#636](https://github.com/aseeber/PyFiji/issues/636), and it is
+    a different KIND from #612's two.** Those two are *the port built one overload of a Java
+    method and not the other*. This one is a **cross-class name collision**:
+    `text_roi.draw_text`'s account of `Roi.nonScalable` names ij1's two writers of it, and
+    one is the macro `setFont(..., "nonscaled")` at `Functions.java:7148-7149` — four
+    arguments in ij1, spelled with two in the sentence — while the module writing the
+    sentence happens to define `set_font`, which is `TextRoi.setFont` and takes four. Same
+    camel name, same module, two unrelated ij1 classes. The gate rejects it and is right:
+    the method it names is refused where it lives, in `ij1/functions.py`.
+
+    What that adds to the two near misses below is a population boundary neither of them
+    shows. They document that `arity` sits *behind* `subject`; this one documents that
+    `arity`'s population is **wider than a transcription landing** — a pure prose edit, in a
+    file that built nothing of the colliding name, can enter it.
     """
     assert len(sa.ARITY_NEAR_MISSES) == 2
     stale = sa.audit()["stale"]
@@ -487,7 +502,7 @@ def test_the_arity_near_misses_still_exist_and_are_still_taken_by_the_earlier_ga
         assert defs[hit[0].snake] != hit[0].args, (
             f"{near} spells the same arity the live def takes, so `arity` would not have "
             f"caught it either and it is no longer a near miss")
-    assert sa.GATED["arity"] == 2
+    assert sa.GATED["arity"] == 3
 
 
 def _def_arities(path):

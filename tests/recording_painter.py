@@ -10,6 +10,7 @@ and this is the reliable one.
 Ops are recorded as plain tuples so a test can assert on exact coordinates:
 
     ("aa", bool)                    set_antialias
+    ("text_aa", bool)               set_text_antialias
     ("color", (r, g, b))            set_color
     ("font", pixel_size, bold)      set_font
     ("fill_rect", x, y, w, h)
@@ -31,6 +32,16 @@ class RecordingPainter:
     # -- Painter --------------------------------------------------------
     def set_antialias(self, on):
         self.ops.append(("aa", bool(on)))
+
+    def set_text_antialias(self, on):
+        """`KEY_TEXT_ANTIALIASING`, recorded separately because Java2D keeps it separate.
+
+        Arrived with [#636](https://github.com/aseeber/PyFiji/issues/636), which gave the
+        protocol its second caller (`text_roi.draw_text`). A recorder that folded this into
+        `("aa", ...)` could not tell `LutViewer.java:50` -- text hint named, shape hint left
+        at Java2D's OFF -- from `ImagePlus.flatten:3233`, which is the other way round.
+        """
+        self.ops.append(("text_aa", bool(on)))
 
     def set_font(self, pixel_size, bold=False):
         self.ops.append(("font", pixel_size, bool(bold)))
