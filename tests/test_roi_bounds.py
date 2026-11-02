@@ -932,7 +932,15 @@ def test_the_two_masks_in_the_text_payload_are_masks():
         # while writing a test for it.
         text = "Mmmmmmmm\n"
         name = "SansSerif"
-        b = bytearray(rd.HEADER_SIZE + 16 + len(name) * 2 + len(text) * 2)
+        # `+ 4` is `RoiEncoder.saveTextRoi`'s `angleLength`
+        # (`RoiEncoder.java:362-365`): `textRoiDataLength = 16 + fontNameLength*2
+        # + textLength*2 + 4`. Four bytes short until
+        # [#636](https://github.com/aseeber/PyFiji/issues/636) -- a blob ij1 itself
+        # throws on at the version 226 declared three lines up, because
+        # `RoiDecoder.java:477` reads that float unconditionally at `>=225`.
+        # Invisible while `roi_decoder` read past it, an `IndexError` the moment it
+        # started reading the angle so a rotated label could refuse.
+        b = bytearray(rd.HEADER_SIZE + 16 + len(name) * 2 + len(text) * 2 + 4)
         b[0:4] = b"Iout"
         _struct.pack_into(">h", b, rd.VERSION_OFFSET, 226)
         b[rd.TYPE] = rd.STORED_RECT
@@ -1033,7 +1041,15 @@ def test_a_fractional_sub_pixel_text_box_is_read_as_floats_throughout():
         import struct as _struct
 
         text, name = "Mmmmmmmm\n", "SansSerif"
-        b = bytearray(rd.HEADER_SIZE + 16 + len(name) * 2 + len(text) * 2)
+        # `+ 4` is `RoiEncoder.saveTextRoi`'s `angleLength`
+        # (`RoiEncoder.java:362-365`): `textRoiDataLength = 16 + fontNameLength*2
+        # + textLength*2 + 4`. Four bytes short until
+        # [#636](https://github.com/aseeber/PyFiji/issues/636) -- a blob ij1 itself
+        # throws on at the version 226 declared three lines up, because
+        # `RoiDecoder.java:477` reads that float unconditionally at `>=225`.
+        # Invisible while `roi_decoder` read past it, an `IndexError` the moment it
+        # started reading the angle so a rotated label could refuse.
+        b = bytearray(rd.HEADER_SIZE + 16 + len(name) * 2 + len(text) * 2 + 4)
         b[0:4] = b"Iout"
         _struct.pack_into(">h", b, rd.VERSION_OFFSET, 226)
         b[rd.TYPE] = rd.STORED_RECT

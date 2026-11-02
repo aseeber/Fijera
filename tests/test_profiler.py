@@ -339,7 +339,16 @@ def test_neither_mechanism_is_new_vocabulary():
     # the row stops at `ImageCanvas.java:418-419`'s fork into `TextRoi.drawText` — four
     # filings, each one closer to the statement, and the last two measured.
     assert "Java2D's antialiased coverage" not in by_mechanism, "measured by #629"
-    assert "Calibration Bar..." in by_mechanism["ij.gui.TextRoi.drawText"]
+    # **And the fourth filing was the last** ([#636](https://github.com/aseeber/PyFiji/issues/636)):
+    # `text_roi.draw_text` is `TextRoi.drawText:274-328` and `roi.draw_roi` forks to it on
+    # the subtype, so the row **runs** and leaves this partition altogether. Four filings,
+    # each one closer to the statement, the last three measured — and the fourth was still
+    # not the whole answer, because `calibration_bar.add_text` had been placing every label
+    # thirteen pixels low since #354 (`CalibrationBar.java:371`'s `y` is a baseline, not a
+    # top edge). So the block above reads one way more: **paying a mechanism is not one
+    # event per row, and paying the last mechanism is not the same as the row running.**
+    assert "ij.gui.TextRoi.drawText" not in by_mechanism, "built by #636"
+    assert "Calibration Bar..." not in cs.live_refusals(), "the row runs since #636"
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 

@@ -6139,7 +6139,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # somebody's to *build*, which no pin here holds —
                                   # `.claude/ralph/destination_check.py` is the oracle for
                                   # that and it reads 57 → 56.
-                                  - len(calibration_bar.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#636](https://github.com/aseeber/PyFiji/issues/636)**,
+                                  # which built `TextRoi.drawText`: the row **runs**, so the
+                                  # term keeps its sign and changes its table. The sixth swap
+                                  # of this shape, and the first where the class had been in
+                                  # `MENU_GAPS` under *four* different mechanism sentences
+                                  # (`addCheckboxGroup`, `ImagePlus.flatten`, a rasterisation,
+                                  # then the method) — which is the strongest case this
+                                  # expression has for counting the **table** rather than the
+                                  # sentence: four re-filings moved nothing here, and the one
+                                  # landing that made the row work moved it by swapping which
+                                  # dict the label is in.
+                                  - len(calibration_bar.MENU_ROWS)
                                   # **`- len(stack_combiner.MENU_ROWS)` as of
                                   # [#387](https://github.com/aseeber/PyFiji/issues/387)**,
                                   # one row off `NotBuilt` and onto `runs`, and the **first
@@ -8224,6 +8237,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # same commit. So one `MENU_ROWS` entry moves two counters in
                                # two files, and only one of them is this `+ 1`.
                                + len(control_panel.MENU_ROWS)
+                               # **`+ len(calibration_bar.MENU_ROWS)` as of
+                               # [#636](https://github.com/aseeber/PyFiji/issues/636)**, one
+                               # row — `Analyze ▸ Tools ▸ Calibration Bar...` — and it is the
+                               # first term on this side whose label spent **four** separate
+                               # spells in `MENU_GAPS` under four different mechanism
+                               # sentences before arriving here. The same `len(...)` appears
+                               # with a minus sign two thousand lines up; both terms read the
+                               # same dict now, which is the arrangement every row that moved
+                               # from `NotBuilt` through `NeedsMechanism` to `runs` ends in,
+                               # and the reason the label is spelled by its table and never
+                               # by its sentence.
+                               + len(calibration_bar.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8874,7 +8899,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: Color` emptied because `Show LUT` had gone at #629, four landings earlier, on a different
 #: mechanism — so which landing empties a group is a fact about the landing *before* it as
 #: much as about the landing that does it.
-BACKLOG_GROUPS = 20
+#:
+#: **20 -> 19 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one row and one
+#: group: `Analyze > Tools @ specimen-dependent` empties on `Calibration Bar...`. The entry
+#: above is the contrast — there one landing moved `BACKLOG_ROWS` by two and this by one; here
+#: both move by one, which is the only other way a departure can land and the first time in
+#: this ledger that the two pins have moved together by the same amount. What it says is that
+#: the row was alone in its group, and that is a fact about the **tier** half of the key:
+#: `Analyze > Tools` still holds `ROI Manager...` and `Scale Bar...` in the backlog, and
+#: neither is specimen-dependent.
+BACKLOG_GROUPS = 19
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10414,7 +10448,17 @@ BACKLOG_GROUPS = 20
 #: class half alone, where the two landings before it had the halves swapping and the total
 #: flat. Three consecutive landings on three unrelated hubs, and the third broke the pattern
 #: the second called a pattern.
-BACKLOG_ROWS = 55
+#:
+#: **55 -> 54 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one row —
+#: `Analyze > Tools > Calibration Bar...` — and `BACKLOG_GROUPS` falls **with** it, 20 -> 19,
+#: which is the entry above's tenth cause read the other way round: there the row was the last
+#: of its class and not of its group, here it is the last of **both**. An eleventh cause, and
+#: what is worth recording is which group empties. `Analyze > Tools @ specimen-dependent` is
+#: the key #631's entry had to correct itself about — that ticket's first draft said
+#: `Image > Color` was held open by `Calibration Bar...`, and the parenthesis four paragraphs
+#: up says it is this key *"and always has been"*. The correction named the group this landing
+#: empties, four landings before anything emptied it.
+BACKLOG_ROWS = 54
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -12129,8 +12173,19 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #:
 #: The class half has now fallen on five of the last seven landings, and the two that were
 #: called a pattern turn out to be the special case.
-TICKETS = 16
-TICKETS_BY_CLASS = 5
+#:
+#: **AND THE RULE THE ENTRY ABOVE STATED IS CONFIRMED RATHER THAN BROKEN AGAIN.**
+#: [#636](https://github.com/aseeber/PyFiji/issues/636) takes `ij.plugin.CalibrationBar`'s
+#: only backlog row and `TICKETS` falls **16 -> 15**, with `BY_CLASS` 5 -> 4 and `BY_SUBMENU`
+#: **flat at 11** — #628's shape exactly, a second time, on an unrelated hub. The difference
+#: between the two sharpens the rule rather than repeating it: #628's class had its *last* row
+#: leave, this one's class had its *only* row leave, and a hub of one shrinking to nothing is
+#: the same event as a hub of two shrinking past its last. The flat total is the case where a
+#: survivor has to be re-filed, and that needs a survivor.
+#:
+#: The class half has now fallen on six of the last eight landings.
+TICKETS = 15
+TICKETS_BY_CLASS = 4
 TICKETS_BY_SUBMENU = 11
 
 
@@ -13049,7 +13104,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # submenu, so it does not span, `span_only` keys it by `Image > Color @ invariant`, and
     # that group was its alone — the last of the six rows #335 raised. Three one-class-group
     # endings now, against the fifteen consecutive no-ops that preceded the first.
-    assert len(span_only) == 16
+    #
+    # **16 -> 15 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, by that same
+    # case a **fourth** time in sixteen landings: `ij.plugin.CalibrationBar` backs one row in
+    # one submenu, so it does not span, `span_only` keys it by
+    # `Analyze > Tools @ specimen-dependent`, and that group was its alone. The middle case —
+    # a class leaving a group somebody else is still in — has not been seen since #605, which
+    # is the attrition this ledger predicted: a backlog of 54 rows in 19 groups has almost no
+    # shared groups left for it to happen in.
+    assert len(span_only) == 15
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14105,7 +14168,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # Two consecutive landings where the chosen rule's total is as blind as the rival's line
     # count, which is what turns #630's *first* into a pattern: the total is flat whenever a
     # hub shrinks past two rows, and that is an ordinary event rather than a coincidence.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (20, 8)
+    #
+    # **#636 scores `(20, 8)` -> `(19, 8)` against a chosen rule falling 16 -> 15**, an
+    # eighteenth divergence and the first where the two rules agree on the direction *and* the
+    # size of the move. `Analyze > Tools @ specimen-dependent` empties, so the rival's line
+    # goes; `ij.plugin.CalibrationBar` loses its only row, so the chosen rule's class half
+    # goes. The agreement is a coincidence of one row being alone under both keys at once,
+    # which is what the four entries above were reaching for from the other side. A divergence
+    # count that includes an agreement in its total is still a divergence count: what is
+    # compared is whether the two rules would have raised the **same ticket**, and they would
+    # have raised two different ones holding the same row.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (19, 8)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -14584,7 +14657,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # and the thing that ended it was a class crossing the `spanning` boundary downwards —
     # which is the one event that moves a row between the two rules' key spaces without
     # moving either count.
-                 else (r["submenu"], r["tier"])) == (18, 2)
+    #
+    # **(18, 2) -> (17, 2) with [#636](https://github.com/aseeber/PyFiji/issues/636)**, one
+    # key and **no pair**, and the rival agrees a fourteenth consecutive time by the plainest
+    # route of all: `ij.plugin.CalibrationBar` is not in `spanning`, so this rival keys its
+    # one row by `Analyze > Tools @ specimen-dependent` and the chosen rule keys it by class,
+    # and both keys hold exactly that row and both die. No pair, because the key was alone in
+    # its submenu at that tier and so was in no pair to begin with — #599's reason rather than
+    # #605's, which is the half of the ledger's own dichotomy this landing lands on.
+                 else (r["submenu"], r["tier"])) == (17, 2)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

@@ -2527,7 +2527,36 @@ POPULATION_FLOOR = 482
 #: *rows on modules that happen to explain themselves in prose*, and a landing whose modules
 #: explain themselves in a table is outside it. A flat reading here is not evidence that
 #: nothing was exposed.
-ROW_EXPOSURE = 221
+#:
+#: **221 -> 222 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, a twenty-second
+#: consecutive landing whose arriving row is the row it made run: `Calibration Bar...`
+#: crosses from `calibration_bar.MENU_GAPS` to its `MENU_ROWS`, and that module carries one
+#: site, so `--rows` files it at exactly 1. `--rows`' own total does not move with it — 234
+#: before and 234 after, derived by summing the per-module counts rather than read off the
+#: entry above — so the published caution is right **seventeen times in twenty-two**, and
+#: this is the **fifth** divergence rather than a fifth consecutive one. The first draft of
+#: this paragraph wrote both figures the other way, on the reading that the four entries
+#: above ran up to this landing; #612 sits between them and is the one landing in the last
+#: six where the two totals *did* move together. A streak is a claim about the entries in
+#: between, and it is the one kind of claim a ledger of this shape makes easiest to get
+#: wrong.
+#:
+#: The corpus is 612 -> **613 over 186 files, and the one arriving site was written
+#: deliberately to be here.** `text_roi.draw_text`'s account of `Roi.nonScalable` is the only
+#: thing this landing declared that a sweep can check: it is an ij1 field with no counterpart
+#: in this port *and* no producer, so the paragraph says which arm the code takes instead —
+#: which is exactly the contract. The three other absences the same docstring names are
+#: **raises** (a rotation, a magnification, an unmeasured width), and a raise is checked by
+#: the test that drives it rather than by this. That split is the tool's own design working:
+#: the sweep is for the things nothing else can see, and a landing that turns four absences
+#: into three refusals and one declaration should move this count by one.
+#:
+#: `--check`'s *can raise* bucket goes 49 -> **50** with it and the *always raises* bucket
+#: stays **0**, which is #630's finding holding for a sixth landing: that population has had
+#: no live specimen in over 400 tickets, and a new site inside a method with four raises
+#: above and below it still does not make one, because `_always_raises` walks top-level
+#: statements and a guarded raise is not a form it models.
+ROW_EXPOSURE = 222
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2697,11 +2726,32 @@ ROW_EXPOSURE = 221
 #: arm, `ColorPicker.update`'s body, `getWindow` named as a condition rather than a subject.
 #: **No gate rejected a candidate that was pointing at a real defect** — the two that were,
 #: in `ij1/ij.py`, this tool printed as `stale` and they were corrected on the same commit.
+#:
+#: **`arity` 2 -> 3 with [#636](https://github.com/aseeber/PyFiji/issues/636), and the third
+#: specimen is a different KIND from the two below it.** Those two are *the port built one
+#: overload of a Java method and not another*, which is the population the paragraph under
+#: `GATED` works out this gate exists for. This one is a **cross-class name collision**:
+#: `text_roi.draw_text`'s account of `Roi.nonScalable` names ij1's two writers of it, and one
+#: of them is the macro `setFont(..., "nonscaled")` at `Functions.java:3185-3197` — four
+#: arguments in ij1, spelled with two here, against `text_roi.set_font`, which is
+#: `TextRoi.setFont` and takes four. Same camel name, same module, two unrelated classes.
+#:
+#: The gate rejects it and the gate is right: the sentence is true, the method it names is
+#: refused where it lives (`functions.py`), and nothing is stale. But the rejection is
+#: reached by a route the three gates above it do not model — `bounded`, `corrected` and
+#: `subject` all ask about the **prose**, and this one is the first to be decided by the
+#: accident that the module writing the sentence happens to define a same-named function for
+#: a different ij1 class. So the published warning on this pin (*one that starts rejecting
+#: more has begun hiding a defect*) is answered rather than ignored: it rejected one more,
+#: the one more was checked by hand against both `Functions.java` and `TextRoi.java`, and it
+#: is a true sentence about an absent field. What a reader should take from 3 rather than 2
+#: is that the gate's population is **wider than a transcription landing** — a prose edit
+#: alone can enter it.
 GATED = {
     "bounded": 8,
     "subject": 13,
     "corrected": 7,
-    "arity": 2,
+    "arity": 3,
 }
 
 #: `arity` **had no live specimen for its whole life and has two as of

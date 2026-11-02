@@ -2366,6 +2366,17 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # got past it, not because anything about it is absent. What is absent is one line
             # of a data file, which no class name can point at.
             #
+            # **~~`Text` + `Roi`~~ LEAVES with
+            # [#636](https://github.com/aseeber/PyFiji/issues/636)**, and the departure is
+            # the entry above read backwards. It arrived at #315 on `About ImageJ...`'
+            # sentence as a class *named because it works*; that row ran at #589 and the
+            # name stayed, because `calibration_bar.NOT_TRANSCRIBED` was naming it too --
+            # for the opposite reason, as the class ij1's fork goes to and this port does
+            # not have. So one name sat in this set for 321 issue numbers meaning two
+            # contradictory things, and only the second sentence's deletion could remove
+            # it. A residue is a set of **names**, and a name carries no record of which
+            # sentence put it there.
+            #
             # **The ticket's other row contributed nothing, and that is the entry worth
             # reading.** `Help ▸ Refresh Menus` first carried a sentence that *listed* the
             # five statements of `Menus.updateImageJMenus` PyFiji answers, and this sweep read
@@ -2375,7 +2386,6 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # `imagej_updater.UPDATE_IMAGEJ_MENUS` instead, which is `image_info`'s rule for
             # the same hazard, and the residue fell by one before this literal was touched.
             # A refusal that itemises what it has already built pays for it here.
-            "Text" + "Roi",
             # **#333's one, and it is the pair's *asymmetry* that is worth recording.**
             # `File ▸ Save As`'s two invariant rows both name a method of their own refusing
             # class -- `Stack` + `Writer.showDialog:189` and this one -- and only one of them
@@ -2642,7 +2652,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # is #340's argument — the method is the only thing in either sentence telling a
             # reader which row it is about — and it survived a change of mechanism, which is a
             # direction it had not been tested from.
-            "Calibration" + "Bar.run",
+            #
+            # **~~`Calibration` + `Bar.run`~~ LEAVES with
+            # [#636](https://github.com/aseeber/PyFiji/issues/636)**, the row having run,
+            # and it is the **fourth shape** departing by the ordinary route after being
+            # swapped once. What is worth the line is what the swap predicted and what it
+            # did not. #378's entry above says the method is *"the only thing in either
+            # sentence telling a reader which row it is about"*, and that held through two
+            # further re-filings this entry never recorded (`ImagePlus.flatten` ->
+            # `ij.gui.TextRoi.drawText` at #629) -- the member did not move, because all
+            # four sentences named `CalibrationBar.run` and the mechanism changed under it.
+            # So a residue entry is stable against the thing a mechanism queue measures,
+            # which is the sharpest statement yet of what the two instruments are each for.
             # **#378's second, and it is `IJ.` + `getDirectory`'s shape — the class/arm gap
             # #153 ruled on — arriving for the first time since that ruling.** The same
             # sentence ends *"the arm IJ.isMacro() forces at :106-107"*, and `PROSE_IDENT`
@@ -2651,7 +2672,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # for #153's reason exactly: excluding it needs a rule that reads granularity out
             # of English, and a sentence that says which arm its refusal is on is the kind
             # this repo wants more of.
-            "IJ." + "isMacro",
+            #
+            # **~~`IJ.` + `isMacro`~~ LEAVES with
+            # [#636](https://github.com/aseeber/PyFiji/issues/636)**, with the sentence that
+            # carried it, and #153's ruling is vindicated by the departure rather than
+            # merely surviving it. The entry above left it in because excluding it needed a
+            # rule reading granularity out of English; what the landing found is that the
+            # clause was **the most useful sentence in the refusal** -- `IJ.isMacro()` at
+            # `:106-107` forces `flatten=true`, so the only cell this row has ever had was
+            # measured inside `:127`'s block and a user's default click takes the other arm.
+            # Both arms are transcribed and only one is graded, which nothing but that
+            # clause would have told the reader. A name owed for saying which arm a refusal
+            # is on is a debt worth carrying, and this one was paid by the arm running.
             # **#378's third, and it is the one this function's own docstring predicted**:
             # *"a reader who finds a name here should ask which of the two moved, the sentence
             # or the tree."* Here it is the **tree**, and no sentence moved at all.
@@ -2992,7 +3024,28 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # measures: one is named because it is missing, the other because the
                 # decision that it should not exist separately is what makes the first
                 # unreachable.
-                "R" + "oi"}) - frozenset({
+                #
+                # **~~`R` + `oi`~~ LEAVES with
+                # [#636](https://github.com/aseeber/PyFiji/issues/636)**, seven issue
+                # numbers after it arrived and by the ordinary route — the sentence that
+                # named it was deleted, because `Calibration Bar...` runs. It is one of
+                # **four** this landing takes off that one sentence (`Text` + `Roi`,
+                # `Calibration` + `Bar.run`, `IJ.` + `isMacro` and this), which is the
+                # largest single-sentence departure this set has recorded against #586's
+                # largest single-commit arrival, and the two figures are the same fact seen
+                # twice: a refusal that says which half is paid, which arm it is on and why
+                # there is nowhere to put the rest names four built things, and every one of
+                # them is a debt only while the row refuses.
+                #
+                # **And the ADR debt the paragraph above calls *an ADR's rather than a
+                # method's* was paid without the ADR moving.** ADR 0007 section 6 still says
+                # a Roi is one class carrying a subtype; `roi.draw_roi` now forks on that
+                # subtype into `text_roi.draw_text`, which is where `ImageCanvas.java:418`'s
+                # `instanceof` lands when there is no hierarchy. So a residue entry whose
+                # debt was a *decision* was discharged by building inside the decision, and
+                # this set cannot tell that from a sentence being reworded off a name — both
+                # read as one line gone.
+                }) - frozenset({
                 # Subtracted from the WHOLE union rather than from the group above it,
                 # because `|` binds looser than `-` in Python and a `- {...}` written
                 # inline would have applied to `{"ij." + "Macro"}` alone. The first draft

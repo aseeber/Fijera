@@ -1150,7 +1150,18 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # had: `an ImageIO encoder` was paid by building nine hundred lines against a measurement,
     # and this entry cannot be paid that way at all, because what it names is a **capability
     # of this desktop** rather than a thing anybody can write.
-    assert len(cs.MECHANISM_NAMES) == 11
+    # **11 -> 10 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, a thirteenth
+    # consecutive bystander move and an eleventh that moves the vocabulary, with the pair
+    # below keeping its first shape a fourth landing running: `ij.gui.TextRoi.drawText` held
+    # `Calibration Bar...` and nothing else from #629 to #636, so the label ran and the name
+    # went with it. `java.awt.Robot` is still here, and what this landing adds is a second
+    # contrast on the same axis as the one above. #628's was *paid by nine hundred lines
+    # against a measurement, and this cannot be paid at all*; this one's departing name was
+    # **not the whole of what stopped its row** -- the landing also had to correct a
+    # thirteen-pixel baseline in the caller that builds the labels. `java.awt.Robot` has the
+    # opposite property and it is worth writing down once: there is nothing behind it. A
+    # name that cannot be paid has no second blocker to find.
+    assert len(cs.MECHANISM_NAMES) == 10
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1237,7 +1248,23 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # drained the entry, not because the entry was small -- and the two numbers agreeing is
     # evidence of the opposite thing in the two cases, which is exactly what a pair of counts
     # with no column for *how many labels the name held* cannot tell a reader.
-    assert len(cs.live_refusals()) == 17
+    #
+    # **18 -> 17 with [#628](https://github.com/aseeber/PyFiji/issues/628)**, the first shape
+    # a third consecutive time (vocabulary 12 -> 11, third number `0, -1`), recorded here by
+    # #636 because #628 moved this count and left no line -- which is what a bystander pin
+    # looks like when the landing that moves it never reads the file.
+    #
+    # **17 -> 16 with [#636](https://github.com/aseeber/PyFiji/issues/636)**, the first shape
+    # a **fourth** consecutive time: the vocabulary falls 11 -> 10 beside it and the third
+    # number reads `0, -1`. `ij.gui.TextRoi.drawText` was coined at #629 -- in the
+    # one-label-each-way swap the entry three above describes -- and it ran for seven issue
+    # numbers holding `Calibration Bar...` and nothing else, so it could not have moved any
+    # other way, which is `ImageJ.quit`'s reason and not `ij.macro.Interpreter`'s. What the
+    # pair cannot show, and what this landing is actually about, is a **fourth** column: the
+    # name was right and the row was *also* held by a thirteen-pixel baseline error in the
+    # caller that builds its labels. A queue counts labels and a vocabulary counts names;
+    # neither counts the things in the way.
+    assert len(cs.live_refusals()) == 16
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
