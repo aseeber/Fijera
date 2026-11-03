@@ -110,14 +110,15 @@ NOT TRANSCRIBED, each named rather than stubbed:
     3 slices on a 24-core box and would record a different number anywhere else. No filter
     PyFiji has transcribed sets the bit; `PARALLELIZE_STACKS` is built because its answer
     does not depend on the split.
-  * **`Roi.getMask()` for the polygon family** — and only for it, since
-    [#121](https://github.com/aseeber/PyFiji/issues/121). `SUPPORTS_MASKING` needs the
-    rasterised shape; the rectangle is ij1's own `null`, the oval is
-    [`oval_mask.py`](oval_mask.py), and what is left is `PolygonRoi.getMask()` for
-    `POLYGON`/`FREEROI`/`TRACED_ROI` and `ShapeRoi.getMask()` for `COMPOSITE`. `mask_of`
-    below says which arm is which and what the last one is waiting on, which is no longer
-    *"a rasteriser"* — `polygon_filler.py` is one — but three unmeasured choices inside
-    `PolygonRoi`.
+  * ~~**`Roi.getMask()` for the polygon family**~~ — **gone at
+    [#638](https://github.com/aseeber/PyFiji/issues/638)**, which found all three of the
+    *"unmeasured choices"* this entry named already answered: two of them in
+    `tools/command_survey.py`'s `roi_string`, graded against three committed cells since
+    #314, #355 and #621, and the third by ADR 0007 §6 giving `Roi` no float vertex array to
+    choose. `SUPPORTS_MASKING` on any area selection now gets a mask —
+    `roi.get_mask` is the one transcription and `mask_of` below is the runner's call to it.
+    What is left is the **rounded** rectangle, which `Roi.getMask()` sends through
+    `java.awt.geom.RoundRectangle2D` and ADR 0007 §6 declines.
     **Building the oval arm made `_reset_outside_mask` reachable**, and with it the mask's
     four `masking` reference rows: `--compare` reads 1857 cells where it read 1781, still 0
     disagreeing, and `write masking`'s output digest is the first check `ip.reset(mask)` has
@@ -269,42 +270,40 @@ def check_image_plus(imp, flags, cmd):
 
 
 def mask_of(imp):
-    """`imp.getMask()` for the runner's purposes, and the one absence it still names.
+    """`imp.getMask()` for the runner's purposes — `roi.get_mask`, with the area test.
 
     ij1's `ImagePlus.getMask()` returns `roi.getMask()` — `null` for a rectangle and a
     rasterised `ByteProcessor` the size of the bounding box for every other area type.
 
-    **Two of the three arms are built.** The rectangular one is ij1's own `null`, which the
-    reference's `masking rect` row records; the oval one is
-    [`oval_mask.get_mask`](oval_mask.py), built by
-    [#121](https://github.com/aseeber/PyFiji/issues/121) and asserted against the `oval`
-    row's own bits. What is left is the polygon family, and the refusal below names the
-    method rather than the shape because the *rasteriser* is not what is missing —
-    `polygon_filler.py` is here, and `traced_polygon_mask` drives it for the one caller
-    `MaximumFinder.deleteParticle` has.
+    **THIS NAMED AN ABSENCE FOR 542 ISSUE NUMBERS AND THE ANSWER WAS IN THIS REPOSITORY FOR
+    MOST OF THEM.** From [#96](https://github.com/aseeber/PyFiji/issues/96) to
+    [#638](https://github.com/aseeber/PyFiji/issues/638) it raised for the polygon family
+    and the composite, on the ground that `PolygonRoi.getMask()` was *"three decisions this
+    ticket had no reference for"* — which arm a `PolygonRoi` takes, how its box is sized,
+    and `ShapeRoi` for `COMPOSITE`. All three had been answered somewhere else:
 
-    What is missing is `PolygonRoi.getMask()` itself, which is three decisions this ticket
-    had no reference for: which of `PolygonRoi`'s arms a given roi takes (the integer one,
-    or `buildEdgeTable`'s float one when `xpf` or `xSpline` is set), whether the mask's box
-    is `getBounds()`'s `max - min` or one wider for a vertex list that is not a wand
-    outline, and `ShapeRoi` for `COMPOSITE`. `traced_polygon_mask`'s own docstring settles
-    the first two **for a traced outline only**, and says so.
+      * `tools/command_survey.py`'s `roi_string` has built the polygon mask since
+        [#314](https://github.com/aseeber/PyFiji/issues/314) and the composite one since
+        [#621](https://github.com/aseeber/PyFiji/issues/621), **graded byte for byte**
+        against `command-effects.tsv:115`, `:112` and `:324`;
+      * `image_processor.roi_mask` has built the oval and the polygon arms since #121,
+        one module over, for `fill`;
+      * and the first of the three decisions is not a measurement at all — ADR 0007 §6's
+        `Roi` has no `xpf` and no `xSpline`, so the integer arm is the only one there is.
+
+    `roi.get_mask` is now the one transcription and all three callers reach it. What this
+    function keeps is the thing that is about the *runner*: ij1 asks the processor, which
+    has had `setRoi(roi)` called on it, so a non-area selection has already been reduced to
+    a rectangle by the time `getMask` is asked — `roi.is_area()` is that reduction.
+
+    The refusal that is left is the rounded rectangle, which `roi.get_mask` raises by name.
     """
     roi = None if imp is None else imp.roi
     if roi is None or not roi.is_area():
         return None
-    from pyfiji.ij1.roi import OVAL, RECTANGLE
+    from pyfiji.ij1 import roi as roi_module                   # noqa: PLC0415
 
-    if roi.type == RECTANGLE:
-        return None                     # ij1's own answer: a rectangle has no mask
-    if roi.type == OVAL:
-        return oval_mask.get_mask(roi.width, roi.height)   # OvalRoi.java:403-425
-    raise NotTranscribed(
-        "SUPPORTS_MASKING on a polygon, freehand, traced or composite selection needs "
-        "PolygonRoi.getMask() (or ShapeRoi.getMask() for a composite), which PyFiji has "
-        "not built: polygon_filler.PolygonFiller is here and traced_polygon_mask drives "
-        "it for a wand outline, but which arm a PolygonRoi takes and how it sizes its box "
-        "are unmeasured. The rectangular case is null in ij1 too and the oval one is built")
+    return roi_module.get_mask(roi)
 
 
 def resets_binary_threshold(flags, store_at_capture, imp):

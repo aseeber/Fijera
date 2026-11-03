@@ -2648,7 +2648,20 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # true about the tree's behaviour. The arm is three statements with no drawing in it and
     # is transcribed. A door that refuses on a premise this port has already satisfied is a
     # thing this pin counts and cannot see.
-    assert port_barrier.REFUSING_DEFS == 354
+    #
+    # **354 -> 352 with [#638](https://github.com/aseeber/PyFiji/issues/638)**: one raiser
+    # arrives and **three** leave. In is `roi.get_mask`, which declines the rounded
+    # rectangle; out are `benchmark._refuse` (the only whole-body one, which is why the two
+    # pins fall by different amounts), `plugin_filter_runner.mask_of` and
+    # `image_processor.roi_mask`. The last two are what this pin cannot see and the ledger
+    # should: **they were refusing something another file in this repository had been
+    # building for 324 issue numbers.** `tools/command_survey.py`'s `roi_string` answered the
+    # polygon family, the oval and the composite, graded byte for byte against three
+    # committed cells, while two transcriptions of the same ij1 method raised. This pin
+    # counts raises in `src/pyfiji`; a tool is not in `src/pyfiji`; so *a refusal whose
+    # answer exists in a tool* and *a refusal whose answer exists nowhere* are the same
+    # number here, and two of the three departures were the first kind the whole time.
+    assert port_barrier.REFUSING_DEFS == 352
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -2932,7 +2945,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # against -2 and +0 on the other, which is the first time these two numbers have landed
     # on the same move through different sums. A pin that moves together is not evidence
     # that the same thing happened to both.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 82
+    # **82 -> 81 with [#638](https://github.com/aseeber/PyFiji/issues/638)**, -1 against
+    # `REFUSING_DEFS`' -2, so the pair splits again and this time the split is the plainest
+    # it has ever been: of the three defs that left, exactly one (`benchmark._refuse`) is a
+    # door and the other two have ij1's own statements above them, and the one that arrived
+    # (`roi.get_mask`) refuses on a branch. -3 and +1 against -1 and +0.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 81
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

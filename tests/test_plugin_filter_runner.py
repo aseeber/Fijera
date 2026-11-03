@@ -928,9 +928,10 @@ def test_get_slice_number_answers_minus_one_off_the_filtering_thread():
     assert answer == [-1], "a thread the runner never announced gets the sentinel"
 
 
-def test_an_oval_selection_is_answered_and_the_polygon_family_is_still_refused():
-    """`Roi.getMask()` was one gap and [#121](https://github.com/aseeber/PyFiji/issues/121)
-    closed half of it.
+def test_every_area_selection_is_answered_and_the_rounded_rectangle_is_what_is_left():
+    """`Roi.getMask()` was one gap, [#121](https://github.com/aseeber/PyFiji/issues/121)
+    closed half of it and [#638](https://github.com/aseeber/PyFiji/issues/638) closed the
+    rest.
 
     The reference's `oval` row hands a mask to `run(ip)` with `SUPPORTS_MASKING` **clear**
     and `NO_CHANGES` set, so the mask is not the masking flag's — every filter sees it. That
@@ -947,11 +948,24 @@ def test_an_oval_selection_is_answered_and_the_polygon_family_is_still_refused()
     cannot make.
 
     The rectangular case is untouched and ij1 agrees it is null, which is the pair that says
-    which half is built; the polygon family is still refused, and the refusal now names what
-    is actually missing rather than the whole class.
+    which half is built.
+
+    **THE POLYGON FAMILY AND THE COMPOSITE ARE NO LONGER REFUSED, AND THE SHAPE OF THIS
+    TEST IS WHY THEY WERE FOR SO LONG.** It used to end by driving four `type` values into
+    `pytest.raises` and asserting the *words* of the refusal — a shape that can only ever
+    confirm that the sentence is still there. What it never asked is whether the sentence
+    was still **true**: `tools/command_survey.py`'s `roi_string` had built all four masks,
+    graded against three committed cells, and nothing in this file could see that. The four
+    are now driven for a mask and the box is checked, so the next time one of them stops
+    being right the assertion that fails is about pixels.
+
+    `roi.get_mask` is where the dispatch lives now; `mask_of` is the runner's call to it
+    plus `is_area()`, and both halves are driven below. The refusal that is left is the
+    **rounded** rectangle, which is the one arm of `Roi.getMask()` ij1 does not answer with
+    null and which goes through `java.awt.geom`.
     """
-    from pyfiji.ij1.roi import (COMPOSITE, FREEROI, OVAL, POLYGON, RECTANGLE, TRACED_ROI,
-                                Roi)
+    from pyfiji.ij1.roi import (COMPOSITE, FREEROI, LINE, OVAL, POLYGON, RECTANGLE,
+                                TRACED_ROI, Roi)
 
     survey = _survey()
     imp = survey.specimen("g8")
@@ -959,6 +973,8 @@ def test_an_oval_selection_is_answered_and_the_polygon_family_is_still_refused()
     assert pfr.mask_of(imp) is None, "ij1's own answer for a rectangle"
     imp.roi = None
     assert pfr.mask_of(imp) is None, "and for no selection at all"
+    imp.roi = Roi(2, 1, 7, 6, type=LINE, xs=(2, 9), ys=(1, 7))
+    assert pfr.mask_of(imp) is None, "a line is not an area, so the runner never asks"
 
     imp.roi = Roi(2, 1, 7, 6, type=OVAL)
     mask = pfr.mask_of(imp)
@@ -968,14 +984,93 @@ def test_an_oval_selection_is_answered_and_the_polygon_family_is_still_refused()
     bits = "".join("1" if v else "0" for v in np.asarray(mask).ravel())
     assert f"mask=7x6:{bits}" in measured, "ij1's own bits, through ij1's own route"
 
-    for kind in (POLYGON, FREEROI, TRACED_ROI, COMPOSITE):
-        imp.roi = Roi(2, 1, 7, 6, type=kind)
-        with pytest.raises(NotTranscribed) as exc:
-            pfr.mask_of(imp)
-        assert "PolygonRoi.getMask()" in str(exc.value), kind
-        assert "#121" not in str(exc.value), (
-            "#121 built the oval; a refusal must not send a reader to a closed ticket")
-        assert "#96" not in str(exc.value), "#96 is answered too"
+    # A right triangle over the same box, so every arm is asked for a mask of a shape whose
+    # answer is checkable by eye: half the box, the diagonal included.
+    for kind in (POLYGON, FREEROI, TRACED_ROI):
+        imp.roi = Roi(2, 1, 7, 6, type=kind, xs=(2, 9, 2), ys=(1, 7, 7))
+        mask = np.asarray(pfr.mask_of(imp))
+        assert mask.shape == (6, 7), kind
+        assert mask[5, 0] == 255 and mask[0, 6] == 0, kind
+    # A composite has to carry a `shape`, so it is traced out of a mask with a hole in it
+    # exactly as `ParticleAnalyzer.analyzeParticle:917` makes one.
+    from pyfiji.ij1 import threshold_to_selection
+    from pyfiji.ij1.image_plus import GRAY8
+    from pyfiji.ij1.image_processor import Plane
+
+    ring = np.full((6, 7), 255, dtype=np.uint8)
+    ring[2:4, 3:5] = 0
+    composite = threshold_to_selection.convert(Plane(ring, GRAY8), 255, 255)
+    assert composite.type == COMPOSITE, "a ring is one subpath plus a hole"
+    composite.set_location(2, 1)
+    imp.roi = composite
+    mask = np.asarray(pfr.mask_of(imp))
+    assert mask.shape == (6, 7), "ShapeRoi.getMask, #621's"
+    assert mask[0, 0] == 255 and mask[2, 3] == 0, "the hole survives the fill"
+
+    imp.roi = Roi(2, 1, 7, 6, type=RECTANGLE, corner_diameter=4)
+    with pytest.raises(NotTranscribed) as exc:
+        pfr.mask_of(imp)
+    assert "rounded rectangle" in str(exc.value)
+    for closed in ("#121", "#96"):
+        assert closed not in str(exc.value), (
+            f"{closed} is answered; a refusal must not send a reader to a closed ticket")
+
+
+def test_there_is_one_transcription_of_getmask_and_all_three_callers_reach_it():
+    """`Roi.getMask()` had **three** spellings in this tree and they disagreed.
+
+    `plugin_filter_runner.mask_of` answered the rectangle and the oval and **refused** the
+    polygon family and the composite; `image_processor.roi_mask` answered the rectangle, the
+    oval and the polygon family and refused the composite, sizing the polygon mask from
+    `traced_polygon_mask`'s own vertex extent; and `tools/command_survey.py`'s `roi_string`
+    answered all four, sizing from `width`/`height` as `PolygonRoi.getMask:1248` does, and
+    was **graded against three committed cells**. So the complete, measured reading lived in
+    a tool for 324 issue numbers while the module it belonged in named it as an absence.
+
+    [#638](https://github.com/aseeber/PyFiji/issues/638) collapsed the three onto
+    `roi.get_mask`, which is #636's `text_roi.box_from_baseline` repair a second time: the
+    cheapest way to stop three transcriptions from drifting is to have two of them stop
+    being transcriptions.
+
+    **This test is a structural assertion and not a value one**, deliberately. Comparing the
+    three answers would pass on the day a fourth spelling appeared somewhere else; what has
+    to hold is that every caller *routes through* the one function, so the test substitutes
+    it and asks who notices. A caller that grew its own copy would silently keep answering
+    and fail here.
+    """
+    import hashlib
+
+    from pyfiji.ij1 import image_processor
+    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1.image_plus import GRAY8
+    from pyfiji.ij1.image_processor import Plane
+    from pyfiji.ij1.roi import POLYGON, Roi
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import command_survey as survey
+
+    probe = Roi(2, 1, 7, 6, type=POLYGON, xs=(2, 9, 2), ys=(1, 7, 7))
+    sentinel = np.zeros((6, 7), dtype=np.uint8)
+    asked = []
+
+    def fake(roi):
+        asked.append(roi)
+        return sentinel
+
+    survey.roi_string(probe)          # the real one first, so a typo in the probe shows
+    real = roi_module.get_mask
+    roi_module.get_mask = fake
+    try:
+        imp = _survey().specimen("g8")
+        imp.roi = probe
+        assert pfr.mask_of(imp) is sentinel, "plugin_filter_runner.mask_of"
+        assert image_processor.roi_mask(Plane(sentinel, GRAY8), probe) is not None
+        digest = survey.roi_string(probe)
+    finally:
+        roi_module.get_mask = real
+    assert len(asked) == 3, "three callers, one transcription"
+    assert digest.endswith(
+        ":" + survey.hex8(hashlib.sha256(sentinel.tobytes()).digest()))
 
 
 def test_an_off_edge_oval_has_its_mask_clipped_rather_than_reaching_the_size_guard():

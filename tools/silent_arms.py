@@ -2747,10 +2747,23 @@ ROW_EXPOSURE = 222
 #: is a true sentence about an absent field. What a reader should take from 3 rather than 2
 #: is that the gate's population is **wider than a transcription landing** — a prose edit
 #: alone can enter it.
+#: **`corrected` 7 -> 9 with [#638](https://github.com/aseeber/PyFiji/issues/638), and both
+#: specimens are this landing's own corrections**, which is the first time that gate has
+#: grown by two on one commit. `benchmark.py:76` strikes `IJ.setAutoThreshold` because #555
+#: built the arm the row takes; `plugin_filter_runner.py:113` strikes `Roi.getMask()` for
+#: the polygon family because #638 built it. A struck clause with a ticket number beside it
+#: is what this gate is for, and the pair is the population behaving exactly as designed.
+#:
+#: The published warning (*one that starts rejecting more has begun hiding a defect*) is
+#: answered rather than ignored: the two extra rejections were read by hand, both are
+#: historical sentences kept as history, and the other three gates did not move at all —
+#: `bounded` 8, `subject` 13, `arity` 3. **What is worth a reader's suspicion is the
+#: concentration**: a gate that grows only when a landing writes corrections will be at its
+#: least discriminating on exactly the commits that change the most prose.
 GATED = {
     "bounded": 8,
     "subject": 13,
-    "corrected": 7,
+    "corrected": 9,
     "arity": 3,
 }
 
@@ -2824,11 +2837,22 @@ COLLIDING_ITEMS = {"src/pyfiji/ij1/__init__.py": 5}
 #: A candidate the derivation cannot rule on, named with the reading that settles it, in the two
 #: directions `bullet_citations.RULED` uses: growing is a new uncorrected site, shrinking is a
 #: fix whose pin nobody moved.
+#: **THE FIRST MEMBER OF THIS TABLE EVER PAID, [#638](https://github.com/aseeber/PyFiji/issues/638).**
+#: It was `src/pyfiji/ij1/plugin_filter_runner.py`, pinned at 1 since #195, with the ruling
+#:
+#:     the absence is scoped to `Roi.getMask()` FOR THE POLYGON FAMILY and the live
+#:     `get_mask()` is `oval_mask.get_mask`, serving the oval arm the same item says was
+#:     built; `mask_of` raises `NotTranscribed` for the family the sentence names
+#:
+#: — every clause of which was true, and whose subject stopped existing when `roi.get_mask`
+#: landed. The debt is 0 and the entry goes; `--check`'s *debt paid* message is what caught
+#: it, which is the half of this table's contract that had never fired. Its published
+#: warning reads *"shrinking is a fix whose pin nobody moved"*, and that is exactly the
+#: shape — except that the fix was not in this file and not in the sentence. The two
+#: remaining entries are both **name collisions** rather than scoped absences, so this
+#: table is now homogeneous in a way it was not: the only kind of ruling left in it is
+#: *Python cannot tell these two methods apart*.
 RULED: dict[str, tuple[int, str]] = {
-    "src/pyfiji/ij1/plugin_filter_runner.py": (
-        1, "the absence is scoped to `Roi.getMask()` FOR THE POLYGON FAMILY and the live "
-           "`get_mask()` is `oval_mask.get_mask`, serving the oval arm the same item says was "
-           "built; `mask_of` raises `NotTranscribed` for the family the sentence names (#195)"),
     "src/pyfiji/ij1/results_table.py": (
         1, "the absence names `addValue(int,double)`, the INDEXED write that can leave a "
            "column hole, and the live `add_value()` is the `addValue(String,double)` append "

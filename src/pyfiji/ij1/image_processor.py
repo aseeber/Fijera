@@ -3205,50 +3205,44 @@ def fill_value_set(plane: Plane) -> bool:
 
 
 def roi_mask(plane: Plane, roi):
-    """`Roi.getMask()`, dispatched on the one `type` field PyFiji's `Roi` has.
-
-    ij1 asks the selection's class and gets `null` from `Roi` itself (`Roi.java:2226`, a
-    rectangle has no mask), an integer-arithmetic ellipse from `OvalRoi.getMask`
-    (`:324-334`, `ij1/oval_mask.py`) and a `PolygonFiller` scan from `PolygonRoi.getMask`
-    (`:1150-1163`, `ij1/polygon_filler.py`). PyFiji has one class with a `type` field, so
-    the dispatch is here.
+    """`Roi.getMask()` for a `fill`/`reset` pair — `roi.get_mask`, with the area test.
 
     Returned at the **selection's bounding box**, which is ij1's size and not the plane's:
     `ip.fill(ip.getMask())` pairs the mask with the roi rectangle `setRoi` put on the
     processor, and `fill` above takes that pair as two arguments. `set_roi_mask` is what
     clips the pair together when the box hangs off an edge.
 
-    A selection that is not an area returns `None`, and so does a plain rectangle — which
-    is `Roi.java:2226` returning null rather than an all-255 array, and is what every caller
+    A selection that is not an area returns `None`, and so does a plain rectangle — which is
+    `Roi.getMask()` returning null rather than an all-255 array, and is what every caller
     here reads as *"the bounding rectangle, whole"*.
-    """
-    from pyfiji.ij1 import oval_mask
-    from pyfiji.ij1 import roi as roi_module
-    from pyfiji.ij1.polygon_filler import traced_polygon_mask
 
-    if roi is None or not roi.is_area():                  # Roi.java:2226, and `isArea`
+    **THE DISPATCH USED TO BE HERE AND WAS ONE OF THREE SPELLINGS OF IT**, collapsed by
+    [#638](https://github.com/aseeber/PyFiji/issues/638) onto `roi.get_mask`, which is where
+    ij1 puts the method. The other two were `plugin_filter_runner.mask_of`, which **refused**
+    the polygon family and the composite, and `tools/command_survey.py`'s `roi_string`, which
+    answered all four and is graded against three committed cells. Three transcriptions of
+    one statement, agreeing on nothing but the rectangle.
+
+    Two of the three differences were real and neither was findable from one file:
+
+      * this one had no `COMPOSITE` arm at all and raised on type 9, where `roi_string` has
+        had `shape_roi.get_mask` since [#621](https://github.com/aseeber/PyFiji/issues/621);
+      * and it sized the polygon mask from `traced_polygon_mask`'s own vertex extent rather
+        than from `width`/`height`, which is `PolygonRoi.getMask:1248`'s argument. The two
+        boxes coincide for every selection this tree builds and part for one
+        `shape_roi.create_roi:579` names by hand — a vertex list whose rounded extent is not
+        the recorded box.
+
+    The parameter is kept and still unread: ij1's mask is a property of the selection and
+    not of the processor, and three of this module's callers pass the plane they are about
+    to fill. Dropping it would make every call site re-read as *the mask of nothing*.
+    """
+    from pyfiji.ij1 import roi as roi_module                  # noqa: PLC0415
+
+    if roi is None or not roi.is_area():                  # `Roi.isArea`
         return None
-    if roi.type == roi_module.RECTANGLE:
-        if roi.corner_diameter > 0:                       # Roi.java:2219-2224
-            raise shortfall.NotTranscribed(
-                "Roi.getMask on a rounded rectangle (Roi.java:2219-2224) rasterises the "
-                "corners through a BufferedImage and a Graphics2D — java.awt.Graphics2D's "
-                "own rasterisation, the mechanism #335 named — and PyFiji has none. A "
-                "plain rectangle needs no mask at all, which is the arm every PyFiji "
-                "selection with cornerDiameter 0 takes")
-        return None                                       # `Roi.java:2226`, no mask at all
-    _x, _y, w, h = roi.bounds_rect()
-    if roi.type == roi_module.OVAL:                       # OvalRoi.java:324-334
-        return np.asarray(oval_mask.get_mask(w, h), dtype=np.uint8)
-    if roi.type in (roi_module.POLYGON, roi_module.FREEROI, roi_module.TRACED_ROI):
-        # `PolygonRoi.getMask:1247`, the integer arm — `pf.getMask(width, height)` at the
-        # selection's own box, which `traced_polygon_mask` sizes from the same vertices.
-        _x0, _y0, mask = traced_polygon_mask(list(roi.xs), list(roi.ys), len(roi.xs))
-        return np.asarray(mask, dtype=np.uint8)
-    raise shortfall.NotTranscribed(
-        f"Roi.getMask on a selection of type {roi.type} is not transcribed; "
-        f"ij1/roi.py is one class where ij1 has eleven and only the rectangle, the oval "
-        f"and the three polygon families have a mask here")
+    mask = roi_module.get_mask(roi)
+    return None if mask is None else np.asarray(mask, dtype=np.uint8)
 
 
 def fill_outside(plane: Plane, roi, value: float) -> Plane:

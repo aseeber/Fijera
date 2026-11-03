@@ -2,19 +2,28 @@
 
 131 lines, one row, and it is the only row of `Plugins > Utilities` that moves pixels:
 14766 ms and 14566 ms on the two specimens (`command-effects.tsv:400`), 62 operations on a
-5000x5000 16-bit image. **Eleven statements of it are transcribed and the twelfth is
-`IJ.setAutoThreshold(imp, "Default")`** (`:98`).
+5000x5000 16-bit image. **`analyzeParticles` is transcribed whole and it runs whole once**;
+the row stops on `run:45-46`'s **second** pass, at `:97`'s `imp.paste()`, by the floating
+paste selection [#304](https://github.com/aseeber/PyFiji/issues/304) declared for
+`Edit > Paste`.
 
-**It was ten and `imp.paste()`, and the re-file is
-[#527](https://github.com/aseeber/PyFiji/issues/527)'s rather than a correction of
-[#321](https://github.com/aseeber/PyFiji/issues/321).** That ticket read `:97` as
-`ij.ImagePlus.paste`'s floating selection — the mechanism
-[#304](https://github.com/aseeber/PyFiji/issues/304) declared for `Edit > Paste` — and was
-right about the arm a *click* takes. `ImagePlus.paste` forks at `:2970` on `IJ.isMacro()`,
-and both `command-effects.tsv:400` and `executer.run` drive this row with `macroRunning`
-set, so under the drive that graded it the paste completes and the row stops one statement
-later. The floating selection is still absent and this row can still reach it; what changed
-is which absence comes first. See `analyze_particles` for both arms.
+**THE WALK HAS BEEN RE-FILED FOUR TIMES AND #321's FIRST FILING WAS THE RIGHT ONE.**
+[#321](https://github.com/aseeber/PyFiji/issues/321) read `:97` as `ij.ImagePlus.paste`'s
+floating selection. [#527](https://github.com/aseeber/PyFiji/issues/527) moved it off, on
+the ground that *"both `command-effects.tsv:400` and `executer.run` drive this row with
+`macroRunning` set"* — which is true, and true of the **first** pass only.
+[#564](https://github.com/aseeber/PyFiji/issues/564) and
+[#621](https://github.com/aseeber/PyFiji/issues/621) then moved it twice more through
+`ParticleAnalyzer`'s arms, and [#638](https://github.com/aseeber/PyFiji/issues/638) built
+the last of those and found the row standing where #321 had left it.
+
+What none of the four read is that the row **turns the flag off itself**:
+`IJ.run(ImagePlus,String,String)` forwards to `IJ.run(String,String)`, whose last three
+statements are `macroRunning = false; Macro.setOptions(null); testAbort();`
+(`IJ.java:325-329`). So `:99`'s Gaussian blur clears what the drive set, `ImagePlus.paste`
+forks at `:2970` on `IJ.isMacro()`, and from `:100` onwards this row is not a macro. Driven
+as a bare click it stops on the **first** pass instead — `counter==1` rather than `2` — and
+the two drives differ by one operation and not by one mechanism. See `analyze_particles`.
 
 THE ARM ABOVE THE REFUSAL IS GRADED BY A COMMITTED DIGEST, AND IT AGREES TO THE BYTE
 ====================================================================================
@@ -112,41 +121,95 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   runs. So `Benchmark` is the second row in a row to show that building a mechanism in full
   frees nothing here, and the obstacle it would name next is not a class but a checkbox.
 
-  **[#621](https://github.com/aseeber/PyFiji/issues/621) built that class and this row moved
-  by one word of the same string.** The `composite` arm runs — driving `"clear composite"`
-  through `executer.run_with_options` on the 16-bit specimen now completes — and `"overlay"`
-  stops it one statement later, at `:937`'s `showOverlay`, which is
-  `particle_analyzer.NOT_TRANSCRIBED["show"]`: seven output images, `drawParticle`
-  (`:1012-1021`) and the five `draw*` methods under it. **Three consecutive tickets have now
-  priced this row by the thing *under* it, named the thing correctly, and been wrong about
-  the distance** — #527 moved it off `ImagePlus.paste`, #564 off `ParticleAnalyzer` the
-  class, #621 off `ThresholdToSelection` the class — and each time what stopped it next was
-  another arm of the row that was already running. The lead is unchanged for the reason #615
-  gave, and `NOT_TRANSCRIBED_SENTENCE`'s tail is re-pointed from `composite` to `show`.
-* `:102-116`— the overlay walk, `imp.getStatistics()` and the guard that compares three
-  constants against it. `ij.process.ImageStatistics` is named in `ij1/fft.py`'s and
-  `ij1/analyzer.py`'s headers as the engine PyFiji has not built.
-* `:48`, `:52` — `Median...` is built (`ij1/rank_filters.py`, nine of ten rows run since
-  [#328](https://github.com/aseeber/PyFiji/issues/328) and **all ten** since
-  [#556](https://github.com/aseeber/PyFiji/issues/556)) and `Unsharp Mask...` is not: there
-  is no `ij1/unsharp_mask.py`.
-* `:56-73` — `ip.snapshot`, `ip.blurGaussian`, `ip.reset`, `ip.rotate`, `ip.scale`. Two of the
-  five are built.
-* `:75-91` — the results table. `rt.addValue(String, String)` puts **string** values in two
-  columns and `rt.sort("Time")` sorts on one of them; `ij1/results_table.py` is dense by
-  decision and has neither, and `rt.show` wants the displayed table
-  `ResultsTable.setDefaultHeadings` is declared for
-  ([#327](https://github.com/aseeber/PyFiji/issues/327)).
+  ~~**[#621](https://github.com/aseeber/PyFiji/issues/621) built that class and this row
+  moved by one word of the same string.**~~ **PAID AT
+  [#638](https://github.com/aseeber/PyFiji/issues/638).** #621 left `"overlay"` stopping at
+  `:937`'s `showOverlay`, which was `particle_analyzer.NOT_TRANSCRIBED["show"]`; that ticket
+  built `drawParticle` (`:1012-1021`), `drawOutline`'s overlay arm and `showResults`'
+  install, and `:101`'s whole options string now runs. **Three consecutive tickets priced
+  this row by the thing *under* it, named the thing correctly, and were wrong about the
+  distance** — #527 moved it off `ImagePlus.paste`, #564 off `ParticleAnalyzer` the class,
+  #621 off `ThresholdToSelection` the class — and each time what stopped it next was another
+  arm of the row that was already running. #638 paid the last of those arms and the row went
+  back to where #527 had taken it from.
+* ~~`:102-116` — the overlay walk, `imp.getStatistics()` and the guard.~~ **BUILT**, and the
+  sentence that named it had been false for 280 issue numbers: it said
+  *"`ij.process.ImageStatistics` is named in `ij1/fft.py`'s and `ij1/analyzer.py`'s headers
+  as the engine PyFiji has not built"*, and `ij1/image_statistics.py` has existed since
+  [#358](https://github.com/aseeber/PyFiji/issues/358) — which is what `ij1/analyzer.py`'s
+  `measure` calls, through `ImagePlus.get_statistics`. The walk reaches it through
+  `Roi.getMask()`, which **#638 is also where that stopped being an absence**: an overlay
+  element is a traced or composite selection, and `plugin_filter_runner.mask_of` refused
+  both until that ticket collapsed the port's three spellings of `getMask` onto
+  `roi.get_mask`. So this entry needed two landings and got them in one.
+* ~~`:48`, `:52` — `Median...` is built and `Unsharp Mask...` is not: there is no
+  `ij1/unsharp_mask.py`.~~ **Both are built.** `ij1/rank_filters.py` has run all ten of its
+  rows since [#556](https://github.com/aseeber/PyFiji/issues/556) and `ij1/unsharp_mask.py`
+  has existed since [#448](https://github.com/aseeber/PyFiji/issues/448); the second half of
+  that sentence was a claim about a **file name** and went stale the day the file arrived,
+  which is `shape_roi.py`'s rule — *a refusal that names a class rather than a statement
+  goes stale the day the class lands* — in its plainest form.
+* ~~`:56-73` — `ip.snapshot`, `ip.blurGaussian`, `ip.reset`, `ip.rotate`, `ip.scale`. Two of
+  the five are built.~~ **All five are**, in `ij1/image_processor.py`, and the count was
+  wrong rather than merely stale. What is **not** settled is the ADR 0007 consequence: ij1
+  mutates one `ImageProcessor` through all five and the image holds that object, where a
+  frozen `Plane` makes each of them a new value that has to be written back to the
+  `ImagePlus`. `run:55-73` is unwritten here for that reason and not for a missing method.
+* `:90` — **`ResultsTable.sort(String)`**, the one statement of `run` with nothing behind it.
+  `rt.addValue(String,String)` puts string values in two columns and
+  `results_table.ResultsTable.add_value` serves it, and `rt.show` is built; `sort` is not, and ij1
+  sorts this table **as strings**, which is why `RESULTS` below is written to one decimal
+  with a leading space.
 * `:92` — the closing status line, the one line of this row a user reads at the end. The
   *call* is `IJ.show_status`, which this module makes twice; what is not transcribed is the
   elapsed time and the operation count it reports, both of which are below the refusal.
+
+WHAT `rt=7861e6ca` IS, WHICH IS A TABLE WITH NO COLUMNS IN IT
+=============================================================
+The cell's `rt` key is `dstr` of `getRowAsString(i)+"|"` over `Analyzer.getResultsTable()`
+(`tools/command_effects.js:1611-1617`), and `rthead` is that table's `getColumnHeadings()`
+with tabs as commas. Both are **derivable without a launch**, and #638 derived them:
+`7861e6ca` is SHA-256 of `"1\\t|2\\t|3\\t|…|1886\\t|"`. That is `getRowAsString` with
+`showRowNumbers` true and `lastColumn == -1` (`ResultsTable.java:707-731`) — so the system
+table ends the run with **1886 rows, row numbers on and not one column**, which is also what
+`rthead= ,` says on its own (`:653-654` appends `" \\t"` and then nothing).
+
+**That does not agree with this repository's own preference fixture and the gap is named
+rather than papered over.** `docs/wayfinder/ij-prefs-fixture.txt:160` is `measurements=19`
+(`AREA|MEAN|MIN_MAX`), and `Analyzer.saveResults:556-562` writes four columns for that word
+— which is what PyFiji produces today, measured. A table with no columns needs
+`Analyzer.getMeasurements()` to have answered **0** on the install that recorded the cell.
+Which of the two is right about that install is a question only a launch can settle, and the
+row cannot be asserted until it is.
 """
 from __future__ import annotations
 
 from pyfiji.ij1 import image_processor
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import java_double_string
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+
+
+def java_div(numerator, denominator):
+    """Java's `/` on two doubles, which answers an infinity rather than raising.
+
+    `analyzeParticles:113-114` divides `sumArea` and `sumMean` by the particle count, and
+    the count is 0 for any image small enough to drive in a test — so ij1 logs `0 NaN NaN`
+    where Python would raise `ZeroDivisionError`. The division at `:113` is spared by `||`'s
+    short-circuit and the one at `:114` is not, which is why the hazard is reachable here at
+    all.
+
+    **The fourth spelling of this in the tree**, and per-module is the convention rather than
+    an oversight: `calibration_bar.java_div`, `scale_bar._jdiv` and `image_statistics._div`
+    are the other three, each written where its own caller's zero comes from. Named here so
+    that a ticket consolidating them finds all four.
+    """
+    if denominator == 0:
+        if numerator == 0:
+            return float("nan")
+        return float("inf") if numerator > 0 else float("-inf")
+    return numerator / denominator
 
 #: `:15-28` — the twelve reference machines, `"time|name"`, in ij1's order. Data, and the
 #: order is not the sort order: `rt.sort("Time")` (`:90`) re-sorts the table **as strings**
@@ -197,27 +260,41 @@ IMAGE_TYPE = "16-bit noise"
 #: generator back to unseeded, which `image_processor.set_random_seed` takes as a float NaN.
 RANDOM_SEED = 12345
 
+#: `:113`'s three constants — **the self-check, and the only assertion ij1 makes about its
+#: own benchmark.** `analyzeParticles` compares them on the *first* of three passes
+#: (`counter==1`) and logs the three numbers it got when any one disagrees.
+#:
+#: `PARTICLE_COUNT` is the one with corroboration outside this file:
+#: `command-effects.tsv:400` records `rtn=1886`, which is the system `ResultsTable`'s row
+#: count after the run, and the particle analyser writes one row per particle. So ij1's
+#: hard-coded expectation and the reference's measured cell are the same number arrived at
+#: two ways. The other two are the mean area and the mean grey of those 1886 particles and
+#: nothing outside `Benchmark.java` states either — they are data here, typed to the digit.
+PARTICLE_COUNT = 1886                                             # :113
+MEAN_AREA = 5843.324496288441                                     # :113
+MEAN_VALUE = 32637.72733693335                                    # :113
+
 #: The mechanism this row waits on. One sentence naming one mechanism,
-#: `profiler.NOT_TRANSCRIBED`'s rule — the four absences below it are in this module's
-#: docstring and not in the refusal.
+#: `profiler.NOT_TRANSCRIBED`'s rule — the absences below it are in this module's docstring
+#: and not in the refusal.
+#:
+#: **RE-POINTED BY [#638](https://github.com/aseeber/PyFiji/issues/638) TO THE MECHANISM
+#: [#321](https://github.com/aseeber/PyFiji/issues/321) FILED IT ON.** It named
+#: `IJ.setAutoThreshold` from #527 to #638 and said the row was *"two statements past this
+#: sentence"*; it is three statements past it in the other direction. `analyzeParticles`
+#: runs whole on `run:45-46`'s **first** pass and the **second** stops on `:97`, because
+#: `:99`'s and `:101`'s own `IJ.run(ImagePlus,String,String)` clear `macroRunning` on the
+#: way out (`IJ.java:327`) and `ImagePlus.paste:2970` forks on it. See `analyze_particles`.
 NOT_TRANSCRIBED_SENTENCE = (
-    "IJ.setAutoThreshold's stack arm and its null-method arm, the two of IJ.java:1492-1510 "
-    "that #555 left: :1512's private static setStackThreshold, and :1507's "
-    "ip.setAutoThreshold(ISODATA2, RED_LUT) fallback. Benchmark.analyzeParticles:98 and "
-    ":100 take NEITHER — they pass \"Default\", which is the :1502 arm #555 built — so this "
-    "row is two statements past this sentence, and :101's own options string now stops it "
-    "inside a row that runs, on the Show: arm of ij1/particle_analyzer's NOT_TRANSCRIBED. "
-    "The queue cannot be re-pointed at either: a command string is not an edge in ij1's "
-    "call graph. See the entry in command_survey.MECHANISM_NAMES for the price of that "
-    "re-filing")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `profiler._refuse`'s contract; see `thread_lister._refuse`.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
+    "a floating paste selection on the second of Benchmark.run:45-46's three passes. "
+    "analyzeParticles:97 is imp.paste() and ImagePlus.paste:2970 forks on IJ.isMacro(): "
+    "the drive sets macroRunning, the first pass takes the copyBits arm and runs all "
+    "twenty-one statements of the method, and then :99's and :101's own IJ.run(ImagePlus, "
+    "String,String) each clear the flag in their last three statements (IJ.java:327) -- so "
+    "from :100 onwards a click is no longer a macro and the second pass reaches "
+    "Roi.startPaste, which ij1/image_plus.py's paste raises by name. Every one of the "
+    "twenty other statements of analyzeParticles runs, and this module's docstring says "
+    "which ticket paid each of them")
 
 
 class Benchmark:
@@ -273,40 +350,104 @@ class Benchmark:
             self.analyze_particles(imp)                                # :46
 
     def analyze_particles(self, imp):
-        """analyzeParticles, Benchmark.java:95-117 — and it stops on its **third** statement.
+        """analyzeParticles, Benchmark.java:95-117 — **whole, and it runs once.**
 
-        `showProgress` runs first (`:96`) and is transcribed, so a click's **first reported
-        operation reaches the status bar and the progress bar** before the row refuses. That
-        is deliberate rather than incidental: it is the one part of this row's observable
-        PyFiji can produce, and `IJ.show_progress_index`'s negative-index arm was built by
-        #321 because this is the caller that needs it.
+        `showProgress` runs first (`:96`), so a click's first reported operation reaches the
+        status bar and the progress bar before anything else happens.
+        `IJ.show_progress_index`'s negative-index arm was built by #321 because this is the
+        caller that needs it.
 
-        **`:97`'s `imp.paste()` ran in #321's reading of this method and does not stop it
-        any more**, and the two arms of `ImagePlus.paste`'s `:2970` fork are both visible
-        from here, one statement apart:
+        THE ROW STOPS ON THE **SECOND** PASS, AND THE STATEMENT THAT STOPS IT IS `:101`
+        ===============================================================================
+        `run:45-46` calls this three times and all twenty-one statements of it run on the
+        first. The second call stops on `:97`'s `imp.paste()`, by the floating paste
+        selection — and what put `macroRunning` back to false between the two is **this
+        method's own `:99` and `:101`**:
 
-        * Driven through `executer.run` — which sets `macroRunning` as `IJ.java:324-327`
-          does, and which is how `tools/command_effects.js` took `command-effects.tsv:400` —
-          the paste is a `copyBits` and this method goes on to `:98`, where it refuses by
-          `IJ.setAutoThreshold`.
-        * Driven as a *click* (`executer.do_command`, or a bare `Benchmark().run("")`),
-          `IJ.isMacro()` is false and `ImagePlus.paste` refuses by the floating selection
-          instead — which is where #321 filed the whole row.
+            macroRunning = true;  Executer e = new Executer(command);  e.run();
+            macroRunning = false;                           IJ.java:324-327
 
-        So the mechanism this row waits on depends on how it is driven, and the declaration
-        follows the drive that produced its cell. `tests/test_utilities_rows.py` asserts both
-        arms rather than picking one.
+        `IJ.run(ImagePlus,String,String)` forwards to `IJ.run(String,String)` (`:410-420`),
+        which clears the flag in its last three statements whatever it was before. So the
+        drive that set `macroRunning` for the row sets it once, `:99`'s Gaussian blur clears
+        it, and from `:100` onwards `IJ.isMacro()` is **false** for the rest of the click —
+        which sends `ImagePlus.paste:2970` down the arm with no transcription here.
 
-        **The paste itself moves nothing, and that is derivable rather than lucky.** `:44`'s
-        `imp.copy()` runs with no selection, so the clipboard is the whole plane and carries
-        no roi; `cr` is `(0,0,w,h)` and `r` is `None`, which takes `:2956`'s true arm, and
-        with no window `srcRect` is the whole image and `w>=width` so the new selection is
-        `(0,0,w,h)` exactly. `copyBits` then writes the plane back onto itself at the
-        origin.
+        **THAT IS WHY `:45-46` IS WRITTEN AS A LOOP AND NOT UNROLLED**, and the reason given
+        when it was written — *"`counter==1`'s guard at `:113` distinguishes them"* — turned
+        out to be the smaller of two. The passes differ in what they *reach*, not only in
+        what they check, and a reader of an unrolled version would see three identical
+        bodies where ij1 has one that behaves differently the second time it is entered.
+
+        **FOUR TICKETS READ THE FORK AND EACH READ ONE PASS.**
+        [#321](https://github.com/aseeber/PyFiji/issues/321) filed the row on the floating
+        paste; [#527](https://github.com/aseeber/PyFiji/issues/527) moved it off, on the
+        ground that *"both `command-effects.tsv:400` and `executer.run` drive this row with
+        `macroRunning` set"* — true, and true of the first pass only;
+        [#564](https://github.com/aseeber/PyFiji/issues/564) and
+        [#621](https://github.com/aseeber/PyFiji/issues/621) then moved it twice more
+        through `ParticleAnalyzer`'s arms, each time past a statement that clears the flag
+        they were all standing on. #321's filing was right about the mechanism and its
+        reason named the wrong driver; `command_survey`'s entry for it was **retired by
+        #527** and [#638](https://github.com/aseeber/PyFiji/issues/638) puts it back.
+
+        **The first pass's paste moves nothing, and that is derivable rather than lucky.**
+        `run:44`'s `imp.copy()` runs with no selection, so the clipboard is the whole plane
+        and carries no roi; `cr` is `(0,0,w,h)` and `r` is `None`, which takes `:2956`'s true
+        arm, and with no window `srcRect` is the whole image and `w>=width` so the new
+        selection is `(0,0,w,h)` exactly. `copyBits` then writes the plane back onto itself
+        at the origin — and leaves a **rectangular selection on the image**, which is what
+        `:101`'s particle analyser then scans and `:112` deletes.
+
+        `:98` and `:100`'s `IJ.setAutoThreshold(imp, "Default")` is the `IJ.java:1502` arm
+        built by [#555](https://github.com/aseeber/PyFiji/issues/555), and `:101`'s three
+        option words are `CLEAR_WORKSHEET|OVERLAY|COMPOSITE_ROIS` — the last of which #621
+        built and the middle of which #638 did.
         """
+        # `executer` imports every command module at registration and this one is among
+        # them, so the import is here rather than at the top — `particle_analyzer.analyze`'s
+        # arrangement and for its reason.
+        from pyfiji.ij1 import executer
+
         self.show_progress("Particle analyzer")                        # :96
         imp.paste()                                                    # :97
-        _refuse()                                                      # :98
+        IJ.set_auto_threshold(imp, "Default")                          # :98
+        executer.run_with_options("Gaussian Blur...", "sigma=10", imp)  # :99
+        IJ.set_auto_threshold(imp, "Default")                          # :100
+        executer.run_with_options("Analyze Particles...",              # :101
+                                  "clear overlay composite", imp)
+        # `:102-103` — `Overlay overlay = imp.getOverlay(); int n = overlay.size();`,
+        # **with no null test in ij1 and none here.** `ImagePlus.getOverlay()` answers null
+        # when the analysis found nothing, so `:103` is a `NullPointerException` on an image
+        # with no particle in it; `len(None)` is the same statement failing the same way.
+        # Reproduced rather than guarded (ADR 0005): at `size = 5000` the threshold always
+        # finds some, and at every size `tests/test_utilities_rows.py` drives it finds some
+        # too, so the arm is ij1's and not reachable from this row either way.
+        overlay = imp.overlay                                          # :102
+        n = len(overlay)                                               # :103
+        sum_area = 0.0                                                 # :104
+        sum_mean = 0.0                                                 # :105
+        for i in range(n):                                             # :106
+            imp.set_roi(overlay[i])                                    # :107
+            stats = imp.get_statistics()                               # :108
+            sum_area += stats.area                                     # :109
+            sum_mean += stats.mean                                     # :110
+        # `:112` is `imp.resetRoi()`, which `ImagePlus.java:2241-2243` forwards to
+        # `deleteRoi()` — one method here, because PyFiji's is the one ij1's delegates to.
+        imp.delete_roi()                                               # :112
+        # `:113-116`, and **both `/` are Java `double` divisions on a count that can be
+        # zero.** `||` short-circuits in Java and in Python, so `n != PARTICLE_COUNT` being
+        # true spares the divisions in `:113` — but `:114` then runs and divides anyway, on
+        # exactly the `n` that was wrong. Any image small enough to drive in a test finds no
+        # particle at all, so the log line is `0 NaN NaN` in ij1 and a `ZeroDivisionError`
+        # here without `image_statistics._div`, which is that module's own transcription of
+        # the same hazard.
+        if self.counter == 1 and (n != PARTICLE_COUNT                  # :113
+                                  or java_div(sum_area, n) != MEAN_AREA
+                                  or java_div(sum_mean, n) != MEAN_VALUE):
+            IJ.log(f"{n} {java_double_string(java_div(sum_area, n))} "  # :114
+                   f"{java_double_string(java_div(sum_mean, n))}")
+            self.error("Particle analyzer")                            # :115
 
     def show_progress(self, msg):
         """showProgress, Benchmark.java:119-124 — the status line and the moving dot.

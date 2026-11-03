@@ -444,17 +444,20 @@ def test_the_particle_analysers_composite_arm_no_longer_refuses():
 
 @pytest.mark.parametrize("options,stops", [("clear", False),
                                            ("clear composite", False),
-                                           ("clear overlay composite", True),
-                                           ("overlay", True)])
-def test_benchmarks_own_options_string_stops_on_one_word_and_it_is_not_composite(
+                                           ("clear overlay composite", False),
+                                           ("overlay", False),
+                                           ("show=Outlines", True),
+                                           ("show=[Overlay Masks]", True)])
+def test_benchmarks_own_options_string_no_longer_stops_on_any_of_its_three_words(
         options, stops, tmp_path):
     """`Benchmark.analyzeParticles:101` passes `"clear overlay composite"`. Which word stops it?
 
-    The two dict assertions above are a statement about a **table**, and `ij1/benchmark.py`'s
-    re-pointed sentence is a statement about a **drive** — those are different claims and
-    only this one grades the sentence. Driven word by word so the answer names the word
-    rather than the string: `composite` completes and `overlay` does not, so the arm this
-    ticket paid is no longer what stops that row and `:937`'s `showOverlay` is.
+    **None of the three, as of [#638](https://github.com/aseeber/PyFiji/issues/638)** — and
+    the two parameters that still stop are there to say the refusal did not merely vanish.
+    This test was written at #621 to show the answer was `overlay` rather than `composite`;
+    the ticket that paid `overlay` is the one that found the whole question was aimed at the
+    wrong pass of `Benchmark.run:45-46`. `tests/test_utilities_rows.py` drives the row and
+    is where that is graded now.
 
     Driven at the row's own class with options rather than through `Benchmark`, because
     `:101` reaches `ParticleAnalyzer` through a **command string**, which #615 established is
@@ -471,11 +474,10 @@ def test_benchmarks_own_options_string_stops_on_one_word_and_it_is_not_composite
         return
     with pytest.raises(NotTranscribed) as caught:
         executer.run_with_options("Analyze Particles...", options)
-    # the `show` entry by its own words, not by its key: a re-worded entry that still
-    # refuses for the same reason should not fail this, and one that moved should.
-    assert "drawParticle" in str(caught.value)
-    assert particle_analyzer.NOT_TRANSCRIBED["show"].split("—")[0] in str(caught.value) \
-        or "seven output images" in str(caught.value)
+    # The two that still refuse, by their entries' own words rather than by key: the five
+    # raster images for `Outlines`, and one LUT entry for `Overlay Masks`.
+    key = "show" if options == "show=Outlines" else "glasbey"
+    assert particle_analyzer.NOT_TRANSCRIBED[key] in str(caught.value)
 
 
 def test_the_composite_arm_builds_the_selection_it_replaces_the_traced_one_with():
@@ -518,13 +520,22 @@ def test_the_three_sentences_that_named_this_class_no_longer_say_it_is_absent():
     stale the day the class lands* — with a test behind it this time: none of the three may
     still claim the tree holds no line of `ThresholdToSelection`, and `roi_enlarger`'s
     refusal must now name the mechanism that really stops it.
+
+    **`benchmark`'s clause was re-pointed twice and the second time it left the submenu.**
+    This test pinned `"Show: arm"` from #621 to [#638](https://github.com/aseeber/PyFiji/issues/638),
+    which built that arm and found the row stopping on `:97`'s paste on the **second** of
+    `run:45-46`'s three passes. So the one thing that can be asserted about this sentence
+    here is what it must **not** say — that it is still about an arm of this class — and
+    `tests/test_utilities_rows.py` is where its positive content is graded. A pin on a
+    sentence written in another module is only ever a negative claim; pinning the positive
+    half is what made this one go red on a landing that was right.
     """
     from pyfiji.ij1 import benchmark, color_thresholder, roi_enlarger
 
     assert "ThresholdToSelection" not in roi_enlarger.DISTANCE_MAP_ABSENT.split("—")[0]
     assert "processor-level threshold" in roi_enlarger.DISTANCE_MAP_ABSENT
     assert "Composite ROIs arm" not in benchmark.NOT_TRANSCRIBED_SENTENCE
-    assert "Show: arm" in benchmark.NOT_TRANSCRIBED_SENTENCE
+    assert "Show: arm" not in benchmark.NOT_TRANSCRIBED_SENTENCE
     # The struck halves of a correction are allowed to keep the false clause — that is the
     # whole idiom (`claim_audit.CORRECTED`). What must not survive is an *unstruck* one.
     strike = re.compile(r"~~.*?~~", re.S)

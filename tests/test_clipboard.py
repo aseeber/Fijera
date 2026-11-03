@@ -199,16 +199,34 @@ def test_the_retired_mechanism_is_gone_from_both_tables_and_still_absent_in_the_
 
     So the pair is asserted absent in the same breath as the refusal is asserted present, which
     is the only way a reader can tell this retirement from the four kinds that mean *paid*.
+
+    **AND BOTH HALVES CAME BACK AT [#638](https://github.com/aseeber/PyFiji/issues/638),
+    WHICH IS THE ONLY RE-ADMISSION EITHER TABLE HAS EVER MADE.** #527's premise — *both
+    committed cells were driven through `IJ.run`, and the arm they measured has no floating
+    anything in it* — is true of the **start** of a row and says nothing about the middle of
+    one. `IJ.run(String,String)` clears `macroRunning` in its own last three statements
+    (`IJ.java:325-329`), `Benchmark.analyzeParticles` calls it at `:99` and `:101`, and
+    `Benchmark.run:45-46` calls that method three times: the first pass blits and the second
+    reaches `Roi.startPaste`. So the row that was said to have reached past this mechanism
+    had been standing on it the whole time, two operations further in than anybody drove.
+
+    The test keeps its shape and flips its sign. What it was built to distinguish — *retired
+    because nothing is asking* from *retired because it was paid* — is exactly what made the
+    re-admission legible: nothing about the mechanism changed, so nothing here had to be
+    re-argued, only re-pointed.
     """
     import inspect
 
     import mechanism_reach
 
-    assert "a floating paste selection" not in dict(cs.MECHANISM_NAMES)
-    assert "a floating paste selection" not in mechanism_reach.SITES
-    assert cs.mechanism_named("a floating paste selection") is None
+    assert "a floating paste selection" in dict(cs.MECHANISM_NAMES)
+    assert "a floating paste selection" in mechanism_reach.SITES
+    assert mechanism_reach.SITES["a floating paste selection"] == frozenset({
+        ("ij.gui.Roi", "startPaste"), ("ij.gui.Roi", "endPaste"),
+        ("ij.gui.Roi", "abortPaste")}), "#304's three, restored verbatim"
+    assert cs.mechanism_named("a floating paste selection") == "a floating paste selection"
 
-    # And it is still declined, by the method the row now reaches.
+    # And it is still declined, by the method the row reaches on its second pass.
     body = inspect.getsource(ImagePlus.paste)
     assert "raise NotTranscribed" in body
     assert "floating paste selection" in body
@@ -438,14 +456,30 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # — which is still falsifiable in the one direction that matters, because a future
     # mechanism seeded on two built methods reopens the gap and fails here. Deleting it
     # outright would have thrown away the only thing that notices.
+    #
+    # **2 and 2 with [#638](https://github.com/aseeber/PyFiji/issues/638), and the member
+    # that left is the member that came back.** `IJ.setAutoThreshold` goes — `Benchmark` was
+    # its only label and that row never stopped there — and `a floating paste selection`
+    # returns with its three `Roi` sites, of which `claim_audit.transcribes` credits exactly
+    # one, `endPaste`. So the totals are unchanged and the membership is not, which is a
+    # **seventh** cause for this count and the first that is a *swap*.
+    #
+    # #304's original observation was filed about this very name — *"the only entry whose
+    # sites are methods of a class PyFiji already builds"* — and the paragraphs above
+    # measured that claim false (it was one of eight) and then watched the set shrink to
+    # two. It is back, and it is again the only member that is a class the port builds: the
+    # other is `a preference write`, whose seed is `Prefs.set` and whose absence is a
+    # ruling. So this set is now exactly #304's observation and its limit case, one each,
+    # and the entry that was supposed to be the specimen is the specimen again.
     assert len({name for name, _c, _m in held}) == len(held), held
-    assert not any(name == "a floating paste selection" for name, _c, _m in held)
+    assert any(name == "a floating paste selection" for name, _c, _m in held)
+    assert not any(name == "IJ.setAutoThreshold" for name, _c, _m in held)
     # The predicate is asserted on a specimen either way, so a `transcribes` that had
     # started answering false for everything could not pass the count above by accident.
-    assert claim_audit.transcribes("Roi", "endPaste"), "the ninth, still built"
+    assert claim_audit.transcribes("Roi", "endPaste"), "built, and back in the set"
     assert claim_audit.transcribes("IJ", "setAutoThreshold"), (
-        "the successor, built at #555 for Image > Adjust > Threshold... and still the "
-        "mechanism `Benchmark` is filed under, because that row stops two statements later")
+        "built at #555 for Image > Adjust > Threshold... and no longer a mechanism name, "
+        "because no label waits on it -- the control for the assertion above")
 
 
 def test_a_macro_driven_paste_runs_and_a_clicked_one_still_refuses():
@@ -740,10 +774,14 @@ def test_a_non_rectangular_paste_puts_back_what_the_mask_excludes(staged):
     load-bearing — `set_roi_mask` crops the mask to the clipped rectangle, so a selection
     hanging off an edge keeps the part of its mask that is still on the image.
 
-    An oval is the one non-rectangular arm `plugin_filter_runner.mask_of` can answer; the
+    ~~An oval is the one non-rectangular arm `plugin_filter_runner.mask_of` can answer; the
     polygon family raises by `PolygonRoi.getMask()`'s name, and that refusal is reached
-    through this method for the first time. Asserted both ways, because a masked restore that
-    silently did nothing would pass the first half alone.
+    through this method for the first time.~~ **[#638](https://github.com/aseeber/PyFiji/issues/638)
+    built the polygon family**, so the second half stops being a refusal and becomes the
+    same claim about a second shape — and it is a better specimen than the oval for the
+    thing this test is named for, because a right triangle's excluded half is exactly half
+    the box and countable. Both are asserted, because a masked restore that silently did
+    nothing would pass the first alone.
     """
     imp = WindowManager.current_image
     imp.plane()[...] = 0
@@ -759,13 +797,11 @@ def test_a_non_rectangular_paste_puts_back_what_the_mask_excludes(staged):
     imp.plane()[...] = 0
     imp.roi = Roi(10, 10, 16, 16, type=roi_module.POLYGON,
                   xs=(10, 26, 10), ys=(10, 10, 26))
-    with pytest.raises(NotTranscribed, match="PolygonRoi.getMask"):
-        executer.run(WAS_GAPPED)
-    # And it refuses **before** the blit, which is this method's one divergence from ij1's
-    # statement order and is argued in `ImagePlus.paste`'s docstring: `roi.getMask()` is
-    # pure in ij1 and raising here, so asking at `:2981` would leave the whole bounding box
-    # written into a row that then refused.
-    assert int(imp.plane()[18, 18]) == 0, "no pixel moved on the refusing path"
+    executer.run(WAS_GAPPED)
+    p = imp.plane()
+    # The triangle is the box's top-left half: `(x-10) + (y-10) <= 16`.
+    assert int(p[11, 11]) == 9, "inside the triangle, the clipboard's pixels"
+    assert int(p[24, 24]) == 0, "across the hypotenuse, put back by the masked restore"
 
 
 @pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
