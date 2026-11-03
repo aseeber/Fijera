@@ -80,3 +80,36 @@ tests/test_qt_origins.py::test_the_reading_expires_loudly_if_the_tree_or_the_mon
 # delete this line and the block above it, not edit them.
 
 tests/test_launch_provenance.py::test_the_re_take_still_reproduces_every_technique_free_table
+
+
+# A CHUNKED RUN IS A DIFFERENT RUN, AND THREE TESTS WERE NEARLY ADDED HERE BECAUSE OF IT
+# ======================================================================================
+# #638's first iteration ran the suite as six `pytest` invocations driven off argfiles,
+# because the whole suite is slow and a chunk that dies loses less. Three nodes failed in
+# that shape and in no other:
+#
+#   tests/test_surface_plotter.py::test_the_three_guards_above_the_dialog_are_transcribed
+#   tests/test_stack_labeler.py::test_a_click_reproduces_the_digest_a_running_fiji_recorded
+#     (both parameters)
+#
+# It proved each one pre-existing -- re-running it against a `git stash`-ed clean main in
+# the same chunk failed identically -- and concluded in PR #640's body that "a future
+# iteration should add them or make the offending predecessor clean up".
+#
+# **Neither.** On 2026-11-03 the same branch, with a clean working tree, was run as ONE
+# invocation:
+#
+#   .venv\Scripts\python.exe -m pytest -q --ignore=tests/test_launch_provenance.py -rf
+#   7 failed, 12546 passed, 48 skipped, 8 warnings in 4393.22s (1:13:13)
+#
+# The seven are exactly the seven listed above. Neither file appears anywhere in the `-rf`
+# summary: all three nodes PASS when the suite runs in the order the gate runs it. The
+# order-dependence is real and it is a property of the *chunk boundaries*, not of the gate.
+#
+# So adding them here would have written three entries that are false of every run this
+# file is ever read against -- and the file's own second-direction rule ("a test listed
+# here that PASSES is also a finding") would have fired on all three the next time anybody
+# looked. A baseline is only true of the invocation shape it was measured in, which is the
+# same lesson the Git Bash block above records about the *shell*, arriving a second time
+# about the *partition*. Measure this file against one whole-suite run, never against a
+# chunk.

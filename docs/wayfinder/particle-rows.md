@@ -93,11 +93,19 @@ particle is re-traced once per pixel of it.
 
 ## 3. Ten named arms, and three of them are ticked on this desktop
 
+> **The table below is the set as [#638](https://github.com/aseeber/PyFiji/issues/638) left
+> it, and the count has been ten twice for different reasons.** #564 wrote ten, #621 paid
+> `composite` and left nine, and #638 paid *Show: Overlay* and split what was left of `show`
+> in two — so ten again, with a different membership. The count is the number of **sentences**
+> and not the number of unbuilt arms: `show` had been saying *seven output images and also a
+> LUT file*, and only the first half is an output image.
+
 `ParticleAnalyzer.NOT_TRANSCRIBED` has one entry per option that nothing here can serve:
 
 | arm | what it wants | the door |
 | --- | --- | --- |
-| `show` | `drawParticle` and the five `draw*` under it, the outlines `ImageStack`, `makeCustomLut`, `ImageProcessor.drawString` | any `Show:` value but *Nothing* |
+| `show` | the five raster output images — the outlines `ImageStack`, the count-mask `ShortProcessor`, `makeCustomLut`, `drawOutline`'s raster arm with `ImageProcessor.drawString`, `drawEllipse`, `drawRoiFilledParticle` | *Outlines*, *Bare Outlines*, *Ellipses*, *Masks*, *Count Masks* |
+| `glasbey` | one colour per particle out of the install's `Glasbey.lut`, which `getMaskColor:1080-1096` reads — declined for `roi.get_group_color`'s reason, not for a missing method ([#638](https://github.com/aseeber/PyFiji/issues/638)) | *Show: Overlay Masks* |
 | `manager` | `ij.plugin.frame.RoiManager.add(ImagePlus,Roi,int)` | *Add to Manager* |
 | `summary` | `ResultsTable.getColumn(int)` and `getDefaultHeading(int)`, then `updateSliceSummary`/`addMeans` | *Summarize* |
 | `composite` | `ij.plugin.filter.ThresholdToSelection.convert` and the `ShapeRoi` ADR 0007 §6 leaves out | *Composite ROIs* |
@@ -270,6 +278,28 @@ all; what is behind `Benchmark` now is an **arm inside a row that runs**, which 
 entry may name. Building a mechanism in full can therefore make a queue entry *less*
 re-pointable than leaving it alone, which is a shape `report_mechanism_queue` has no column
 for.
+
+### 8a. And the whole of §8 was about the wrong pass
+
+[#638](https://github.com/aseeber/PyFiji/issues/638) built the `show` arm this string
+reaches, and `"clear overlay composite"` now **completes**: four elements on the four-particle
+board, cyan, measurable one by one. The row still refuses, and not here.
+
+`Benchmark.run:45-46` calls `analyzeParticles` three times. The first call runs all
+twenty-one of its statements. The second stops on `:97`'s `imp.paste()`, because `:99` and
+`:101` are themselves `IJ.run(ImagePlus,String,String)` and that method clears
+`macroRunning` in its own last three statements (`IJ.java:325-329`) — so the flag the
+driver set is gone, `ImagePlus.paste:2970` forks the other way, and the row lands on
+`Roi.startPaste`, which is where [#321](https://github.com/aseeber/PyFiji/issues/321) filed
+it before #527 moved it off.
+
+**Four tickets re-filed this row and every one of them read the first pass.** The queue's
+entry goes back to `a floating paste selection` — the only name `MECHANISM_NAMES` has ever
+taken back — and `IJ.setAutoThreshold` leaves it with no label. What is worth carrying out
+of §8 is not its conclusion but its method: every one of those four re-filings was a
+*reading* of the statement under the one that had just landed, and none of them re-drove
+the row afterwards. The row is three lines of Python to drive at `size = 8` and takes
+0.08 s.
 
 ---
 

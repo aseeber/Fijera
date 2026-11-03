@@ -4006,9 +4006,44 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **ADR 0007 §6 deciding there is no class**, which is the port's own architecture making a
 #: census blind. A landing can build the method a mechanism queue was named after and this
 #: count answers *nothing happened*.
+#:
+#: **[#638](https://github.com/aseeber/PyFiji/issues/638) IS THE FIRST LANDING TO MOVE THESE
+#: TWO BY RETIRING A REFUSAL THAT WAS ALREADY ANSWERED SOMEWHERE ELSE IN THE REPOSITORY.**
+#: `MODULES` is flat at 315; `REFUSING_DEFS` 354 -> **352** and `WHOLE_BODY_REFUSALS`
+#: 82 -> **81**, decomposed by diffing the `raise` sites rather than by subtraction:
+#:
+#:   * out, `benchmark._refuse` — the only **whole-body** one, and the one that makes the
+#:     two pins move by different amounts;
+#:   * out, `plugin_filter_runner.mask_of`, which refused the polygon family and the
+#:     composite;
+#:   * out, `image_processor.roi_mask`, which refused the composite and the rounded
+#:     rectangle in two raises inside one def — the pin counts defs, so the pair is one;
+#:   * in, `roi.get_mask`, which keeps the rounded rectangle and nothing else.
+#:
+#: **Three transcriptions of `Roi.getMask()` became one, and two of the three were refusing
+#: something `tools/command_survey.py` had been building since #314.** That is the shape
+#: this pin is structurally unable to notice: it counts raises in `src/pyfiji`, a tool is
+#: not in `src/pyfiji`, and *a refusal whose answer exists in a tool* is indistinguishable
+#: here from *a refusal whose answer exists nowhere*. Two of the three defs that left were
+#: the first kind and had been for hundreds of issue numbers.
+#:
+#: **The barrier census moves 909/1277/1 over 2187 -> 909/1279/1 over 2189, and the number
+#: that does not move is the finding.** Three methods arrived (`roi.get_mask`,
+#: `particle_analyzer.draw_particle`, `draw_outline`) and one left (`benchmark._refuse`),
+#: which is the `+2`. **`built` is flat at 909, and two of the three arrivals are the
+#: retirement of a refusal.** Nothing flipped either way.
+#:
+#: That is the barrier measuring *reachability* and not *coverage*, stated by a landing
+#: built to make it obvious: `plugin_filter_runner.mask_of` and `image_processor.roi_mask`
+#: stopped refusing the polygon family and the composite, and both still read `refuses`,
+#: because the one transcription they now call still declines the **rounded** rectangle —
+#: and a refusal anywhere downstream colours every caller. So a landing can answer two of a
+#: method's three unbuilt arms, delete two refusals and add none, and this column will not
+#: move until the last arm lands. The three numbers say how much of the call graph is
+#: *clean*, which is a different question from how much of it is written.
 MODULES = 315               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 354         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 352         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

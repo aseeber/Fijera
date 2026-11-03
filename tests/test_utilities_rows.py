@@ -154,14 +154,25 @@ def test_the_five_refusals_name_three_mechanisms_and_three_rows_share_one():
         #: name it moved to is new, so the tally in this test's own title moves with it —
         #: see `test_the_new_name_is_a_principle_rather_than_an_absence`.
         "ImageJ Properties": "the JVM's own property table",
-        #: **`a floating paste selection` until
+        #: ~~**`a floating paste selection` until
         #: [#527](https://github.com/aseeber/PyFiji/issues/527)**, which built
         #: `ImagePlus.paste`'s macro arm — the arm `command-effects.tsv:400` was driven
         #: through, since `IJ.run` sets `macroRunning`. So `:97`'s `imp.paste()` completes
-        #: and the row stops one statement later, at `:98`. The old name is retired from
-        #: `MECHANISM_NAMES` entirely, because this was its last live refusal; it is **not**
-        #: paid, and `ij1/image_plus.py` still declines it for the clicked arm.
-        "Benchmark": "IJ.setAutoThreshold",
+        #: and the row stops one statement later, at `:98`.~~
+        #:
+        #: **AND IT IS BACK, [#638](https://github.com/aseeber/PyFiji/issues/638).** The
+        #: paragraph above is true of `run:45-46`'s **first** pass and of no other:
+        #: `IJ.run(String,String)` clears `macroRunning` in its own last three statements
+        #: (`IJ.java:324-329`), `analyzeParticles` calls it at `:99` and `:101`, and the
+        #: second pass therefore reaches `:97` with the flag off. #527 retired the name from
+        #: `MECHANISM_NAMES` on the strength of this row being its last live refusal; it is
+        #: this row's refusal again, and the entry is re-admitted — the only name this
+        #: project's vocabulary has ever taken back.
+        #:
+        #: Three re-filings sat between the two (`IJ.setAutoThreshold` at #527,
+        #: `ParticleAnalyzer` at #564, `ThresholdToSelection` at #621), and every one of
+        #: them was reading a statement the first pass reaches.
+        "Benchmark": "a floating paste selection",
     }
     # And who else names it — the set rather than its emptiness, for the reason above.
     # **Two members until #538**, one until #614, and none now: `Monitor Events...` left by
@@ -608,25 +619,31 @@ def test_sixty_two_operations_is_six_loops_and_the_constant_is_derived():
     assert benchmark.RESULTS[0].startswith(" 6.3|")
 
 
-@pytest.mark.parametrize("macro, where", [
-    (True, "IJ.setAutoThreshold"),
-    (False, "floating paste selection"),
-])
-def test_the_benchmark_row_stops_at_a_different_statement_under_each_drive(macro, where):
-    """The arm above the refusal, at a size a test can afford — **and there are two refusals
-    now, one ij1 `if` apart.**
+@pytest.mark.parametrize("macro, passes", [(True, 2), (False, 1)])
+def test_the_benchmark_row_stops_on_the_same_statement_under_both_drives(macro, passes):
+    """The arm above the refusal, at a size a test can afford — **and the two drives differ
+    by one operation rather than by one mechanism.**
 
     `size` is an instance field in ij1 as well (`:29`), so lowering it is not a stand-in for
     the row — it is the same statements over fewer pixels. What the 5000x5000 image buys is
     the committed clipboard digest, which `docs/wayfinder/utilities-rows.md` §5 records as a
     hand-run reading because it costs 105 s.
 
-    `ImagePlus.java:2970` forks on `IJ.isMacro()`, so `:97`'s `imp.paste()` completes under
-    the drive `command-effects.tsv:400` used — `tools/command_effects.js` goes through
-    `IJ.run`, which sets `macroRunning` — and declines under a click. Both are asserted,
-    because `benchmark.MENU_GAPS` has to declare one of them and the one it declares is the
-    one the reference measured. The eleven statements above the stop are the same either
-    way, so they are asserted once in both runs rather than in a third test.
+    **THIS TEST USED TO ASSERT TWO DIFFERENT MECHANISMS AND THE SECOND ONE WAS NEVER THERE.**
+    Its parameters were `(True, "IJ.setAutoThreshold")` and
+    `(False, "floating paste selection")`, on the reading that `ImagePlus.java:2970`'s fork
+    sends a *driven* row down the `copyBits` arm for good. It does not: `IJ.run(String,
+    String)` sets `macroRunning` and then clears it again three statements from the end
+    (`IJ.java:324-329`), and `analyzeParticles` calls it twice — so the flag the driver set
+    is gone by the time `run:45-46` enters the method a second time, and `:97` declines on
+    the **second** pass. A click declines on the first. Same statement, same sentence,
+    `counter` 2 against 1, and `counter` is what the parameter now carries.
+
+    The test could not have caught that while its two parameters disagreed about the
+    sentence, because each one was asserting the arm it had been written to see. What it
+    can catch now is the pass: `passes` is read off `b.counter`, which `showProgress:120`
+    increments once per entry, so an arm that silently stopped declining would show here as
+    a count rather than as a missing exception.
     """
     executer._register_command_modules()
     image_plus.reset_clipboard()
@@ -639,17 +656,17 @@ def test_the_benchmark_row_stops_at_a_different_statement_under_each_drive(macro
             b.run("")
     finally:
         IJ.set_macro_running(False)
-    assert where in str(excinfo.value)
+    assert "floating paste selection" in str(excinfo.value)
     # `:39`'s status line, `:42`'s image and `:44`'s copy all happened.
     assert IJ.statuses[before_status] == "Creating 8x8 16-bit image"
     board = image_plus.get_clipboard()
     assert board is not None and (board.width, board.height) == (8, 8)
-    # And the first operation was reported before the refusal (`:96`).
-    assert b.counter == 1
-    assert IJ.statuses[-1] == "!1/62 (Particle analyzer)"
+    # And every operation up to the refusal was reported (`:96`).
+    assert b.counter == passes
+    assert IJ.statuses[-1] == f"!{passes}/62 (Particle analyzer)"
 
 
-def test_the_paste_the_row_now_completes_moves_no_pixel_and_that_is_derivable():
+def test_the_paste_the_row_completes_moves_no_pixel_and_that_is_derivable():
     """`:44`'s `imp.copy()` runs with **no selection**, which decides the whole of `:97`.
 
     The clipboard is therefore the entire plane and carries no roi, so `cr` is
@@ -661,8 +678,11 @@ def test_the_paste_the_row_now_completes_moves_no_pixel_and_that_is_derivable():
     Asserted because a paste that moved pixels here would make every statement below it a
     measurement of the wrong image, and nothing downstream of `:98` could notice.
 
-    Driven through `analyze_particles` with an image the test holds, because `run` keeps its
-    own `imp` as a local — the pixels are the claim and they have to be readable after.
+    **The statement is driven on its own rather than through `analyze_particles`**, which is
+    a change [#638](https://github.com/aseeber/PyFiji/issues/638) forced: the method no
+    longer stops one statement later, so `:99`'s Gaussian blur runs and the plane this test
+    is about has been rewritten by the time the method returns. `:97` is the only statement
+    of the claim and `analyze_particles` is its only caller.
     """
     import numpy as np
 
@@ -677,8 +697,7 @@ def test_the_paste_the_row_now_completes_moves_no_pixel_and_that_is_derivable():
 
     IJ.set_macro_running(True)
     try:
-        with pytest.raises(NotTranscribed, match="IJ.setAutoThreshold"):
-            benchmark.Benchmark().analyze_particles(imp)
+        imp.paste()                                       # `:97`
     finally:
         IJ.set_macro_running(False)
 

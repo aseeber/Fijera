@@ -111,6 +111,30 @@ Everything the shipped defaults and the measured arm reach is transcribed: the d
 that nothing here can serve, and every one of them is **inside a row that runs** —
 `contrast_adjuster`'s shape. None is a `command_survey.MECHANISM_NAMES` name, because a
 mechanism entry means a label waiting on it and no label is.
+
+THE *Overlay* ARM, AND THE ADR QUESTION IT WAS PRICED ON
+=========================================================
+**`Show: Overlay` and the `Overlay` checkbox run as of
+[#638](https://github.com/aseeber/PyFiji/issues/638)**, which is `drawParticle:1012-1021`,
+`drawOutline:1028-1055`'s overlay arm and `showResults:1113-1125`'s install. Nothing in
+them draws: the particle's own traced `Roi` is cloned, stroked cyan and appended to a list,
+and the list is handed to the image at the end of the scan.
+
+The ticket that raised it asked whether that needs ADR 0007 §6 moved, because
+`drawOutline:1032-1034` is `overlay.drawLabels(true)`, `overlay.setLabelFont(...)` and
+`overlay.setDraggable(false)` — three properties an overlay-as-`list[Roi]` has nowhere to
+put. **It does not, and the tree had already ruled it**: `ij1/gel_analyzer.py`'s
+`updateRoiList:253-255` decorates its lane list with the same kind of trio and names them in
+a comment, `ij1/calibration_bar.py:120` does the same for `setIsCalibrationBar(false)`, and
+`overlay.py`'s *"WHAT IS NOT HERE"* already declines two of these three by name. The third,
+`setDraggable`, is added to that reading here: its only reader in ij1 is
+`ImageCanvas.java:660`, where it sits in a four-way `||` beside `getDrawLabels()` and the
+label-rectangle cache that only `drawLabels` fills.
+
+What *is* still refused is one colour. `Show: Overlay Masks` fills each outline from
+`Glasbey.lut` (`getMaskColor:1080-1096`), and `NOT_TRANSCRIBED["glasbey"]` declines it for
+`roi.get_group_color`'s recorded reason — not a missing method, but ADR 0017's line between
+the install and this repository.
 """
 from __future__ import annotations
 
@@ -206,12 +230,25 @@ CHECKBOX_BITS = (SHOW_RESULTS, EXCLUDE_EDGE_PARTICLES, CLEAR_WORKSHEET,
                  COMPOSITE_ROIS, RECORD_STARTS)
 
 #: `:161-165` — the outline labeller's font and the line width, all three `static` and all
-#: three reset to their defaults by `setup:263-265` and by the public constructor. Only the
-#: *Show:* arms read them, which is `NOT_TRANSCRIBED["show"]`, so they are constants here
-#: rather than the settable statics `setFontSize`/`setFontColor`/`setLineWidth` write: a
-#: writer with no reader is state PyFiji and ij1 would not share.
+#: three reset to their defaults by `setup:263-265` and by the public constructor. They are
+#: constants here rather than the settable statics `setFontSize`/`setFontColor`/`setLineWidth`
+#: write: a writer with no reader is state PyFiji and ij1 would not share.
+#:
+#: **The *Overlay* arm built under [#638](https://github.com/aseeber/PyFiji/issues/638) reads
+#: both of them and neither read survives the reading**, which is why they are still
+#: constants. `drawOutline:1033` passes `fontSize` to `Overlay.setLabelFont`, a property
+#: ADR 0007 §6 declines (`overlay.py`'s *"WHAT IS NOT HERE"* names it); and `:1038-1039` is
+#: `if (lineWidth!=1) roi2.setStrokeWidth(lineWidth)`, whose guard is false for the only
+#: value this port can hold. So the sentence this comment used to carry —
+#: *"Only the Show: arms read them, which is `NOT_TRANSCRIBED["show"]`"* — is now false of
+#: the first half and true of the second: the five raster *Show:* choices still refuse.
 DEFAULT_FONT_SIZE = 9                                             # :161
 DEFAULT_LINE_WIDTH = 1                                            # :165
+
+#: `java.awt.Color.cyan`, which `drawOutline:1037` strokes every overlay outline with.
+#: Spelled per module as `grid.CYAN` and `overlay_commands.CYAN` are, because `ij1/colors.py`
+#: holds the *name table* `Colors.decode` reads and not the AWT constants.
+CYAN = (0, 255, 255)                                              # :1037
 
 #: `:96-98` — `staticMinSize`, `staticMaxSize` and `staticOptions`, and only the third has a
 #: preference behind it. `None` until first asked, which is `plot_window._load`'s shape and
@@ -262,14 +299,41 @@ def set_summary_table(rt: ResultsTable | None) -> None:
 #: runs (`threshold_adjuster.NOT_TRANSCRIBED`'s contract, and `contrast_adjuster`'s shape).
 #: `tests/test_particle_analyzer.py` drives each one.
 NOT_TRANSCRIBED = {
+    # **RE-POINTED BY [#638](https://github.com/aseeber/PyFiji/issues/638), which built the
+    # *Overlay* arm and took two of the five output images out of the sentence.** It used to
+    # end *"and the two Overlay ones reach ij.gui.Overlay.setLabelFont and
+    # ij.plugin.LutLoader's Glasbey.lut instead"*, which read as one absence covering all
+    # eight *Show:* values. It was two: `Overlay` needs neither of the two names it listed —
+    # `setLabelFont` is a declined **property** and not a missing method, and the Glasbey LUT
+    # belongs to `Overlay Masks` alone. Five of the eight still stop here and the sixth is
+    # `"glasbey"` below; `Nothing` and `Overlay` run.
     "show": (
-        "ParticleAnalyzer's seven output images — drawParticle (:1012-1021) and the five "
-        "draw* methods under it, the ij.ImageStack of outlines built at :529, the "
-        "ij.process.ShortProcessor count-mask at :531, makeCustomLut's IndexColorModel "
-        "(:1225-1237) and ImageProcessor.drawString for the particle number at :1075. "
-        "Every one of the eight Show: values but Nothing reaches it, and the two Overlay "
-        "ones reach ij.gui.Overlay.setLabelFont and ij.plugin.LutLoader's Glasbey.lut "
-        "instead (:1030-1054, :1080-1096)"),
+        "ParticleAnalyzer's five raster output images — the ij.ImageStack of outlines built "
+        "at :529, the ij.process.ShortProcessor count-mask at :531, makeCustomLut's "
+        "IndexColorModel (:1225-1237), drawFilledParticle (:1023-1026), drawOutline's "
+        "non-overlay arm (:1056-1077) with ImageProcessor.drawString for the particle "
+        "number at :1075, drawEllipse's ImageStatistics.drawEllipse (:1098-1100) and "
+        "drawRoiFilledParticle (:1102-1107). Outlines, Bare Outlines, Ellipses, Masks and "
+        "Count Masks reach it at analyze:526; Nothing and Overlay do not"),
+    # **A SECOND SITE OF `roi.get_group_color`'s RULING, AND THE RULING IS THE REASON.**
+    # `getMaskColor:1080-1096` and `Roi.getGroupColor:1904-1915` are the same four
+    # statements in two classes — cache a static, `openLut("noerror:"+IJ.getDir("luts")+
+    # "Glasbey.lut")`, retry the lower-case spelling, log *LUT not found*, take one entry.
+    # `lut_loader.open_lut` and `ij.get_directory("luts")` are both built (#372, #70), so
+    # the absence is **not** a missing method, and a sentence that said so would name
+    # something this tree has. What is left is where the palette comes from: ADR 0017's
+    # line between *the install* and *this repository*, which `roi.get_group_color` is
+    # already refused on. One colour per particle out of somebody's `Fiji.app/luts/` would
+    # be the only number in the tree read from there.
+    "glasbey": (
+        "the colour ParticleAnalyzer.getMaskColor:1080-1096 fills each Show: Overlay Masks "
+        "outline with, which is entry index+5 of Glasbey.lut -- ij1's own skip past the "
+        "white and black entries -- read out of IJ.getDir(\"luts\") through "
+        "LutLoader.openLut. Both of those are built here; what is not is the static that "
+        "caches the palette, the \"LUT not found\" log and LUT.getRGB, and they are unbuilt "
+        "for Roi.getGroupColor's recorded reason rather than for want of a method: the "
+        "palette would come out of the install rather than out of this repository. The "
+        "Show: Overlay arm beside it strokes Color.cyan (:1037) and runs"),
     "manager": (
         "ij.plugin.frame.RoiManager.add(ImagePlus,Roi,int) and its setEditMode, which "
         "addToRoiManager (:981-1008) opens by IJ.run(\"ROI Manager...\") when no window is "
@@ -645,6 +709,10 @@ class ParticleAnalyzer:
         self.in_situ_show = False                                 # :114
         self.no_threshold = False                                 # :169
         self.hyperstack = False                                   # :171
+        #: `:159`, `private Overlay overlay` — **a plain list of `Roi` per ADR 0007 §6**,
+        #: `gel_analyzer.overlay`'s shape and for its reason. `None` until `draw_outline`
+        #: builds one, which is ij1's own `overlay==null` test at `:1030`.
+        self.overlay = None                                       # :159
         self.max_particle_count = 0                               # :134
         self.total_count = 0                                      # :135
         self.particle_count = 0                                   # :133
@@ -1341,8 +1409,19 @@ class ParticleAnalyzer:
             self.save_results(stats, roi)                         # :934
             if add_to_manager:                                    # :935
                 _refuse("manager")                                # :936
-            if show_overlay or self.show_choice != NOTHING:       # :937-941
-                _refuse("show")
+            # `:937-942` — **ij1 promotes the choice, draws, and puts it back**, and the
+            # save/restore is not decoration: `showChoice` is a field read by `drawParticle`
+            # and by `showResults`, and leaving it promoted would send `:1113`'s install
+            # down the `showChoice==OVERLAY_OUTLINES` arm for a run whose *Show:* was
+            # `Nothing`. The two arms differ — the checkbox's reaches `:1113` through
+            # `showOverlay` and the choice's through `showChoice` — and they reach the same
+            # statement, so the bug would be silent.
+            save_show_choice = self.show_choice                   # :937
+            if show_overlay and self.show_choice == NOTHING:      # :938
+                self.show_choice = OVERLAY_OUTLINES               # :939
+            if self.show_choice != NOTHING:                       # :940
+                self.draw_particle(roi, self.rt.size(), show_results)         # :941
+            self.show_choice = save_show_choice                   # :942
         # `:944-945` — the particle is painted out whether or not it was counted, which is
         # what makes a filtered-out particle cost one trace rather than one per pixel.
         _fill_rect(work, r, mask, self.fill_color)
@@ -1414,13 +1493,143 @@ class ParticleAnalyzer:
         if self.show_results_table and self.show_results_flag:    # :976
             _refuse("display")                                    # :977
 
+    def draw_particle(self, roi, count, show_results) -> None:
+        """drawParticle, ParticleAnalyzer.java:1012-1021 — the five-way switch on *Show:*.
+
+            case MASKS: drawFilledParticle(drawIP, roi, mask); break;
+            case OUTLINES: case BARE_OUTLINES: case OVERLAY_OUTLINES: case OVERLAY_MASKS:
+                drawOutline(drawIP, roi, mask, rt.size()); break;
+            case ELLIPSES: drawEllipse(drawIP, stats, rt.size()); break;
+            case ROI_MASKS: drawRoiFilledParticle(drawIP, roi, mask, rt.size()); break;
+
+        **Two of the seven arms arrive here and five cannot**, so the switch is written as
+        the pair it reduces to rather than as a `match` with five unreachable cases.
+        `analyze:526` refuses `OUTLINES`, `BARE_OUTLINES`, `ELLIPSES`, `MASKS` and
+        `ROI_MASKS` by name before a pixel is scanned — `NOT_TRANSCRIBED["show"]` — so the
+        only values `showChoice` can hold by the time a particle is counted are `NOTHING`
+        (which `analyzeParticle:940` tests before calling) and the two `OVERLAY_*`.
+
+        **`drawIP`, `stats` and `mask` are all dropped from the signature**, and each for a
+        different reason that is checkable rather than assumed. `drawIP` is `null` on every
+        path that reaches here: `analyze:526-528` only builds one inside the `!(NOTHING ||
+        OVERLAY_OUTLINES || OVERLAY_MASKS)` arm, which is the arm that refuses. `stats` is
+        read by `drawEllipse` alone (`:1017`), and `mask` by `drawFilledParticle` and
+        `drawRoiFilledParticle` (`:1014`, `:1018`) — three refused arms. A parameter kept
+        for a caller that cannot pass it anything but `None` reads as *this port lost it*;
+        the docstring is where the three belong.
+
+        `count` is ij1's `rt.size()` at `:1016` — the table is one row longer than it was
+        when `saveResults` ran, so `count` is this particle's **one-based** row.
+
+        `show_results` is a **parameter** where ij1 reads the `showResults` field, which is
+        this module's standing arrangement (*"every other option is a parameter here"*) and
+        not a divergence: `self.show_results_flag` exists only because `save_results` has no
+        parameter list to put it in, and this method has one.
+        """
+        if self.show_choice in (OVERLAY_OUTLINES, OVERLAY_MASKS):             # :1015-1016
+            self.draw_outline(roi, count, show_results)
+
+    def draw_outline(self, roi, count, show_results) -> None:
+        """drawOutline's overlay arm, ParticleAnalyzer.java:1028-1055.
+
+        Nine statements, and what they build is **not a drawing**: no pixel moves, the
+        particle's own traced selection is cloned, coloured and parked on a list, and
+        `showResults:1113-1125` hands the list to the image at the end of the scan. The
+        method's name is ij1's and is about the other arm.
+
+        **ADR 0007 §6 IS FOLLOWED AND NOT AMENDED, AND THE TREE ALREADY RULED IT**
+        =========================================================================
+        `:1030-1034` is four statements and only the first has anywhere to go here:
+
+            overlay = new Overlay();
+            overlay.drawLabels(true);
+            overlay.setLabelFont(new Font("SansSerif", Font.PLAIN, fontSize));
+            overlay.setDraggable(false);
+
+        An overlay is a plain `list[Roi]` in this port (ADR 0007 §6), so the other three are
+        properties with no field to land in. That is the precedent `gel_analyzer` set at
+        [#390](https://github.com/aseeber/PyFiji/issues/390) for the identical trio one
+        class over — `updateRoiList:253-255` decorates its lane list with `drawLabels(true)`,
+        `setLabelColor(white)` and `drawBackgrounds(true)`, and `gel_analyzer.overlay`'s own
+        comment names all three and goes on — and `calibration_bar:120`'s
+        `setIsCalibrationBar(false)` is a second worked example of the same shape.
+        `overlay.py`'s *"WHAT IS NOT HERE"* already names `drawLabels` and `setLabelFont`.
+
+        **`setDraggable` was not on that list and belongs on it**, which is this landing's
+        one addition to the reading rather than a repetition of it: its sole reader in ij1's
+        tree is `ImageCanvas.java:660`, and the test there is
+        `!o.isSelectable() || !o.isDraggable() || !o.getDrawLabels() || labelRects==null` —
+        two of whose other three conjuncts are already-declined properties and the fourth is
+        the label-rectangle cache that only `drawLabels` fills. So the flag is unreadable
+        here for the same reason the font is, and not for a new one.
+
+        The evidence that the trio is unobservable is the reference's, not the port's:
+        `command_survey`'s `img.ovl` records the overlay's **count, index and bounds** and
+        nothing about a label, a font or a drag — `gel_analyzer.overlay` says so from the
+        other side, and `command-effects.tsv:400`'s cell for `Benchmark` reads the overlay's
+        `size()` and each element's statistics for the same reason.
+
+        WHAT THE LIST HOLDS
+        ===================
+        A **clone** (`:1036`), because the original is still the object `analyzeParticle`
+        goes on to fill out of the work image and `Roi.clone` is a field copy. Stroked
+        `Color.cyan` and nothing else: `:1038-1039`'s `setStrokeWidth` is behind
+        `lineWidth!=1` and `DEFAULT_LINE_WIDTH` is the only width this port can hold, and
+        `:1040-1041`'s `setFillColor(getMaskColor(count-1))` is the *Overlay Masks* arm and
+        refuses by `NOT_TRANSCRIBED["glasbey"]`.
+
+        `:1049`'s `setName(""+count)` is behind `showResults`, which is the *Display
+        results* checkbox — so **an overlay built by a click with that box ticked would have
+        named elements and one built without it would not**, and the row that ticks it
+        refuses one method earlier at `saveResults:976`. Transcribed anyway, because the
+        argument is `count` and getting the off-by-one wrong would be invisible until some
+        row reads a name.
+        """
+        if self.overlay is None:                                  # :1030
+            self.overlay = []                                     # :1031, `new Overlay()`
+            # `:1032-1034` — drawLabels(true), setLabelFont(SansSerif PLAIN fontSize) and
+            # setDraggable(false). Three declined properties; see the docstring.
+        roi2 = roi.clone()                                        # :1036
+        roi2.stroke_color = CYAN                                  # :1037
+        if DEFAULT_LINE_WIDTH != 1:                               # :1038
+            roi2.set_stroke_width(DEFAULT_LINE_WIDTH)             # :1039
+        if self.show_choice == OVERLAY_MASKS:                     # :1040
+            _refuse("glasbey")                                    # :1041
+        if self.process_stack or self.imp.stack_size() > 1:       # :1042
+            current_slice = self.slice                            # :1043
+            if not self.process_stack:                            # :1044
+                current_slice = self.imp.current_slice            # :1045
+            if self.hyperstack:                                   # :1046
+                # `imp.convertIndexToPosition(n)` is spelled `position_from_index` here,
+                # which `image_plus.py:2022` carries and `analyzer._save_stack_position`
+                # already calls under the same ij1 name. **`stack_labeler` has a second,
+                # private transcription of the same five lines** (`_convert_index_to_position`,
+                # whose own docstring says it *"moves the day a second class wants it"*);
+                # this is that second class, and the two spellings disagree on the one case
+                # that method's docstring names — a stack whose dimensions do not multiply
+                # out to `getStackSize()`, where ij1's `%dim[4]` wraps and `np.unravel_index`
+                # raises. Named here and left to its own ticket rather than merged under a
+                # row that cannot reach either: #638's write-up carries it.
+                pos = self.imp.position_from_index(current_slice)  # :1047
+                roi2.set_position(pos[0], pos[1], pos[2])         # :1048
+            else:                                                 # :1049-1050
+                roi2.set_position(current_slice)
+        if show_results:                                          # :1052
+            roi2.name = str(count)                                # :1053
+        self.overlay.append(roi2)                                 # :1054
+
     def show_results(self, show_results, show_overlay) -> None:
         """showResults, ParticleAnalyzer.java:1109-1170 — what is left on screen.
 
-        Three blocks and this port reaches the end of none of them with the shipped
-        defaults. The first installs the overlay, the second shows the *Show:* image, the
-        third either appends to the Results window or, when nothing was found, puts up
+        Three blocks. The first installs the overlay, the second shows the *Show:* image,
+        the third either appends to the Results window or, when nothing was found, puts up
         *No particles detected* with the threshold it used.
+
+        **This port used to reach the end of none of them and now reaches the end of the
+        first**, which is [#638](https://github.com/aseeber/PyFiji/issues/638) and is the
+        whole of what that ticket changed here. With the shipped defaults it still reaches
+        none — *Show:* is `Nothing` and the *Overlay* checkbox is clear — so the sentence is
+        about what a **ticked box** can now do, not about a click on the row as installed.
 
         **`Analyzer.firstParticle`/`lastParticle` are set on both arms of `:1149-1158`** and
         are the channel `Analyze ▸ Summarize` and `ij1/roi_manager.py`'s multi-measure read
@@ -1445,16 +1654,35 @@ class ParticleAnalyzer:
         """
         count = self.rt.size()                                    # :1110
         last_slice = not self.process_stack or self.slice == self.imp.stack_size()   # :1112
-        # `:1113-1125` installs the overlay, and its first conjunct is `overlay!=null`.
-        # `self.overlay` would be written only by `drawOutline`'s `OVERLAY_*` arms, which
-        # `analyzeParticle:937-941` refuses by name before any of them runs — so the field
-        # is the constant `None` on this port and the whole block is `null`'s false arm.
-        # Spelled as the constant rather than raised on, for `_is_thresholded_rgb`'s reason:
-        # a refusal here would fire on a condition ij1 does not raise on.
-        overlay = None
+        # `:1113-1125` installs the overlay. **Live as of
+        # [#638](https://github.com/aseeber/PyFiji/issues/638)**; this block used to be a
+        # local `overlay = None` under a comment saying the field could never be written,
+        # because `analyzeParticle:937-941` refused before `drawOutline` could build one.
+        # `self.overlay` is now that field and the dead branch is the transcription.
+        #
+        # `last_slice` is computed at `:1112` and **this condition re-spells it** rather
+        # than using it — `(!processStack||slice==imp.getStackSize())` is the same
+        # expression, typed twice in ij1 one line apart. Reproduced as the repetition it is,
+        # because `:1126`'s `else if` reads the variable and a reader checking that the two
+        # agree should see both.
         if ((show_overlay or self.show_choice in (OVERLAY_OUTLINES, OVERLAY_MASKS))
-                and overlay is not None and count > 0 and last_slice):        # :1113
-            raise AssertionError("unreachable: see this method's docstring")  # :1114-1125
+                and self.overlay is not None and count > 0
+                and (not self.process_stack
+                     or self.slice == self.imp.stack_size())):    # :1113
+            if self.process_stack:                                # :1114
+                self.imp.set_overlay(self.overlay)                # :1115
+            else:                                                 # :1116
+                overlay0 = self.imp.overlay                       # :1117
+                if overlay0 is None or self.imp.stack_size() == 1:            # :1118
+                    self.imp.set_overlay(self.overlay)            # :1119
+                else:                                             # :1120
+                    # `:1121-1122` appends rather than replacing, so a second analysis of
+                    # one slice of a stack leaves both runs' outlines on the image. The
+                    # `stackSize()==1` arm above is what keeps a re-run on a single plane
+                    # from doubling, and the asymmetry is ij1's.
+                    for roi2 in self.overlay:                     # :1121
+                        overlay0.append(roi2)                     # :1122
+                    self.imp.set_overlay(overlay0)                # :1123
         # `:1126-1148`'s `outlines!=null` arm is the *Show:* image and is refused at `:526`.
         if show_results and not self.process_stack:               # :1149
             if self.show_results_table and self.rt.size() > 0:    # :1150

@@ -135,7 +135,7 @@ def test_the_row_runs_and_declares_no_gap():
 
 
 def test_no_arm_of_the_running_row_buys_a_queue_entry():
-    """**Nine** named arms, none of them a mechanism. `_refuse` raises each by name and
+    """**Ten** named arms, none of them a mechanism. `_refuse` raises each by name and
     `command_survey.mechanism_named` must find nothing in any of them: a queue entry means a
     *label* waiting on a mechanism, and every one of these sits inside a row that runs —
     `threshold_adjuster.NOT_TRANSCRIBED`'s contract and `contrast_adjuster`'s shape.
@@ -145,12 +145,24 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
     to leave, after #564 wrote all ten on one commit. What leaving looks like is worth the
     sentence, because this set is the only place it is visible: an arm does not get re-worded
     or re-pointed when it lands, it is **deleted**, and the row it sat inside has run the
-    whole time either way. So this count is the one number in the file that distinguishes
-    *the row runs* from *the row runs on every option its reference drives*, and it falls
-    nine more times before those two sentences mean the same thing.
+    whole time either way.
+
+    **NINE → TEN WITH [#638](https://github.com/aseeber/PyFiji/issues/638), WHICH IS THE
+    FIRST TIME THIS SET HAS GROWN SINCE #564 WROTE IT**, and the count went *up* on a
+    landing that built an arm. `show` named all eight *Show:* values; that ticket built the
+    two `Overlay` ones and the five raster ones stayed, which is a subtraction — but the
+    sentence it replaced had bundled `Overlay Masks`' one missing colour in with the seven
+    output images, and `getMaskColor:1080-1096` is neither an output image nor a missing
+    method. It is a **LUT file in the install**, declined by `roi.get_group_color`'s ruling,
+    so it needed a key of its own rather than a clause in somebody else's.
+
+    So this count is *not* the number of unbuilt arms and never was: it is the number of
+    **sentences**, and a landing can raise it by splitting one that had been saying two
+    things. That is the same hazard `ij1/shape_roi.py` named for classes, arriving for
+    option words — and it is why the set is pinned by name here rather than by `len`.
     """
     assert set(pa.NOT_TRANSCRIBED) == {
-        "show", "manager", "summary", "circularity", "redirect", "rgb",
+        "show", "glasbey", "manager", "summary", "circularity", "redirect", "rgb",
         "display", "insitu", "four"}
     for arm, sentence in pa.NOT_TRANSCRIBED.items():
         with pytest.raises(NotTranscribed) as raised:
@@ -752,35 +764,115 @@ def test_the_grid_is_handed_ten_slots_and_the_tenth_is_a_spacer():
     assert [c.text for c in gd.checkbox] == list(pa.CHECKBOX_LABELS)
 
 
+def test_the_two_overlay_show_values_run_and_the_five_raster_ones_still_refuse():
+    """`showDialog:348`'s *Show:* choice, every value of it, through the macro string.
+
+    `SHOW_STRINGS2` is the **dialog's** order and `SHOW_STRING_ORDER` permutes it back to
+    the constants, so `show=Overlay` is choice index 1 and `OVERLAY_OUTLINES` is 6 — a test
+    that spelled the constants would not be driving the widget. Every one of the eight is
+    driven here by the word a macro writes.
+
+    **`Overlay Masks` is the sixth to refuse and it refuses for a different reason from the
+    other five**, which is the whole of why
+    [#638](https://github.com/aseeber/PyFiji/issues/638) gave it a key: the five raster
+    values stop at `analyze:526` for want of an output image, and this one gets all the way
+    to `drawOutline:1040` and stops for want of **one colour** out of the install's
+    `Glasbey.lut`. The two refusals are a hundred lines and one ADR apart.
+
+    `show=[Overlay Outlines]` is driven too, because `updateMacroOptions:444` rewrites it to
+    `show=Overlay` — a spelling ij1 keeps working and the dialog no longer offers.
+    """
+    for keyword in ("show=Overlay", "show=[Overlay Outlines]"):
+        imp = thresholded(board())
+        WindowManager.add_image(imp)
+        WindowManager.set_current_image(imp)
+        executer.run_with_options(LABEL, f"clear {keyword}", imp)
+        assert imp.overlay is not None and len(imp.overlay) == 4, keyword
+        assert {roi.stroke_color for roi in imp.overlay} == {pa.CYAN}, keyword
+
+    imp = thresholded(board())
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    with pytest.raises(NotTranscribed) as raised:
+        executer.run_with_options(LABEL, "clear show=[Overlay Masks]", imp)
+    assert pa.NOT_TRANSCRIBED["glasbey"] in str(raised.value)
+    assert imp.overlay is None, "`showResults:1113` never ran, so nothing was installed"
+
+    for keyword in ("show=Outlines", "show=[Bare Outlines]", "show=Ellipses",
+                    "show=Masks", "show=[Count Masks]"):
+        imp = thresholded(board())
+        WindowManager.add_image(imp)
+        WindowManager.set_current_image(imp)
+        with pytest.raises(NotTranscribed) as raised:
+            executer.run_with_options(LABEL, f"clear {keyword}", imp)
+        assert pa.NOT_TRANSCRIBED["show"] in str(raised.value), keyword
+
+
+def test_the_checkbox_promotes_the_choice_for_one_particle_and_puts_it_back():
+    """`analyzeParticle:937-942`, which is a save, a promotion, a draw and a restore.
+
+    The *Overlay* checkbox and *Show: Overlay* reach `drawOutline` through two different
+    fields — `showOverlay` and `showChoice` — and ij1 folds them together by promoting the
+    second for the duration of one `drawParticle` call. **Leaving it promoted would be
+    silent**: `showResults:1113`'s first conjunct is `showOverlay || showChoice==
+    OVERLAY_OUTLINES || showChoice==OVERLAY_MASKS`, so a run that forgot `:942` would still
+    install the overlay and still look right. The restore is therefore asserted on the field
+    rather than inferred from the result.
+
+    Driven on the analyser directly, because the field belongs to an instance `run` throws
+    away. `analyze` is the public door and `show_choice` is what it leaves behind.
+    """
+    imp = thresholded(board())
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    analysis = pa.ParticleAnalyzer(pa.OVERLAY | pa.CLEAR_WORKSHEET, 0, None,
+                                   0.0, float("inf"))
+    assert analysis.show_choice == pa.NOTHING, "the Show: choice is Nothing"
+    assert analysis.analyze(imp) is True
+    assert analysis.show_choice == pa.NOTHING, "`:942` put it back"
+    assert len(imp.overlay) == 4, "and `:939`'s promotion still drew all four"
+
+
 # ===========================================================================
 # 7. The row's neighbour: what Benchmark reaches now
 # ===========================================================================
 
-def test_benchmarks_own_options_string_stops_inside_the_row_that_now_runs():
+def test_benchmarks_own_options_string_now_completes_and_leaves_an_overlay():
     """`Benchmark.analyzeParticles:101` is `IJ.run(imp, "Analyze Particles...",
     "clear overlay composite")`, and this is that statement with nothing around it.
 
-    The answer the ticket asked for: building this class moves `Benchmark`'s wall from
-    `IJ.setAutoThreshold` to an **arm inside a row that runs**, which no mechanism entry may
-    name — so the queue's `IJ.setAutoThreshold` entry stays where the walk stops for a third
-    distinct reason. `tools/command_survey.py`'s comment on that entry carries the ruling
-    and `ij1/benchmark.py`'s header carries the measurement.
+    **IT RUNS, AS OF [#638](https://github.com/aseeber/PyFiji/issues/638).** Four tickets
+    took a turn at this one string: #527 said the wall was `IJ.setAutoThreshold`, #564 built
+    this class and said the wall was `composite`, #621 built that and said the wall was
+    `show`, and #638 built that. What each of them found behind the word it paid was another
+    arm of the same running row — and what the fourth found behind the last word is that
+    `Benchmark` does not stop on this statement at all. It stops on `:97` of the **next**
+    pass, which no reading of this options string could have reached.
 
-    **The arm is `show` and not `composite` as of
-    [#621](https://github.com/aseeber/PyFiji/issues/621)**, which built
-    `ij.plugin.filter.ThresholdToSelection` and paid the one this test was written for. The
-    string is unchanged, the row is unchanged, the wall moved **one word along the same
-    options string** — and that is the fourth distinct reason the queue's entry stays put,
-    after the three above it. A ticket aimed at this row by the thing under it has now been
-    wrong about the distance three times running (#527, #564, #621), each time naming the
-    obstacle correctly and each time finding another arm of the same running row behind it;
+    So the test that used to assert *which word stops it* now asserts what the statement
+    leaves behind, which is the only thing `Benchmark.analyzeParticles:102-111` reads:
+    `imp.getOverlay()`, its `size()`, and one `ImageStatistics` per element. All three are
+    driven here, because an overlay of the right length whose elements have no mask would
+    satisfy the first two and fail the row.
+
     `tests/test_selection_create.py` drives the words one at a time, which is the reading
     that says *which* word rather than *that* the string stops.
     """
     imp = thresholded(board(), 100, 255)
     WindowManager.add_image(imp)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed) as raised:
-        executer.run_with_options(LABEL, "clear overlay composite", imp)
+    executer.run_with_options(LABEL, "clear overlay composite", imp)
     assert "composite" not in pa.NOT_TRANSCRIBED
-    assert pa.NOT_TRANSCRIBED["show"] in str(raised.value)
+    overlay = imp.overlay
+    assert len(overlay) == 4, "one element per particle on the four-particle board"
+    assert {roi.stroke_color for roi in overlay} == {pa.CYAN}, "drawOutline:1037"
+    assert {roi.name for roi in overlay} == {None}, (
+        "`:1052`'s setName is behind Display results, which this string does not tick")
+    # `:106-110` — the walk `Benchmark` makes over what this statement left, which needs a
+    # mask per element and so needs `roi.get_mask` for a traced and a composite selection.
+    areas = []
+    for roi in overlay:
+        imp.set_roi(roi)
+        areas.append(imp.get_statistics().area)
+    imp.delete_roi()
+    assert sorted(areas) == [1.0, 2.0, 9.0, 24.0], "the board's four particles, measured"

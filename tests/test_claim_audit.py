@@ -1728,7 +1728,30 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # progress report**, which is the nearest thing it has had to a positive control:
         # every other entry here arrived because somebody wrote a sentence and nobody read it
         # back, and this one arrived and was gone inside the hour.
-        "Bench" + "mark.analyzeParticles",
+        # **AND `Bench` + `mark.analyzeParticles` DID NOT STAY: it was swapped for
+        # `Bench` + `mark.run` by [#638](https://github.com/aseeber/PyFiji/issues/638)**,
+        # together with `IJ.` + `setAutoThreshold` leaving and **three** `ImagePlus`-shaped
+        # names arriving — `ImagePlus`, `ImagePlus.paste` and `IJ.isMacro`. Four in, two
+        # out, on one sentence, which is the largest single-sentence churn this set has had
+        # after #586's four-name arrival and #636's four-name departure.
+        #
+        # **The shape is the fourth cause again — *named by a sentence the row outgrew* —
+        # and it has now fired twice on the same row in opposite directions.** #527 retired
+        # `Undo.setup` because the new sentence had no reason to mention it; #638 retires
+        # `IJ.setAutoThreshold` and brings `ImagePlus.paste` back, because the new sentence
+        # has every reason to mention it again. The row did not move toward anything: it was
+        # re-filed onto the statement #321 had it on, and the names followed the sentence
+        # both times.
+        #
+        # The three arrivals are all the `ImagePlus` shape — *named as where something is*,
+        # the classes this port has and the sentence names to say which half is paid. The
+        # new refusal explains why a flag the driver sets is off by the second pass, and it
+        # cannot do that without naming `IJ.isMacro` (built), `ImagePlus.paste` (built, on
+        # its other arm) and `ImagePlus` itself. **A refusal that has to explain a mechanism
+        # rather than name one costs this set three entries**, and that is the price of the
+        # explanation rather than a defect in it.
+        "Bench" + "mark.run", "Image" + "Plus", "Image" + "Plus.paste",
+        "IJ." + "isMacro",
         # **~~`"Control" + "Panel"`~~ AND ~~`"Window" + "Manager"`~~ LEFT TOGETHER with
         # [#631](https://github.com/aseeber/PyFiji/issues/631)**, and the pair is this set's
         # first **double** departure out of one landing where the two entries had different
@@ -2964,12 +2987,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # time this set has lost a member to a landing rather than kept one
                 # through three, which #547's entry recorded it had not yet done.
                 "ij.plugin.frame." + "PlugInDialog"} | {
-                # The second arrives because `ij1/benchmark.py`'s sentence was
+                # ~~The second arrives because `ij1/benchmark.py`'s sentence was
                 # rewritten: the static is **built** now and the row is two statements
                 # past it, so the sentence names the two arms that are still absent
                 # (`setStackThreshold` and the ISODATA2 fallback) and this tool reads
-                # the class off a name it cannot resolve to a row.
-                "IJ." + "setAutoThreshold"} | {
+                # the class off a name it cannot resolve to a row.~~
+                #
+                # **`IJ.` + `setAutoThreshold` ARRIVED HERE AT #555 AND LEFT AT
+                # [#638](https://github.com/aseeber/PyFiji/issues/638)**, which rewrote
+                # that same sentence a second time and took the name out of it
+                # altogether: the row was never stopping there, and the two arms the
+                # sentence had been naming are refused in `ij1/threshold_adjuster.py`
+                # where no label waits on them. So one name arrived and departed on two
+                # successive rewrites of **one** refusal sentence, which is as sharp a
+                # demonstration as this set has that it measures *sentences* rather than
+                # *tree state* -- nothing about those two unbuilt arms changed between
+                # #555 and #638.
                 # **`ij.` + `Macro` ARRIVES at
                 # [#562](https://github.com/aseeber/PyFiji/issues/562) WITH NO SENTENCE
                 # WRITTEN**, and it is a **third** route for the docstring's own warning

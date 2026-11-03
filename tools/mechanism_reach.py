@@ -1352,7 +1352,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: was placing every label 13 px low, in the **caller that builds the mechanism's argument**.
 #: A table of call-graph reach is structurally blind to that: the mechanism was the right
 #: name for what was missing and the wrong name for what was first.
-DIGEST = "a12de8268de309cba6413f20a1abfcf641edee1e029725a8339587aadfbb5ef1"
+DIGEST = "20f79d688318e74569a2daea0dc8b415e1ea84cd3b313c9f7be5813201a13694"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1785,7 +1785,55 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     #
     # `IJ.setAutoThreshold` does not rejoin it: `ij1/ij.py` has the class and not the
     # method, which is the ordinary shape.
-    # `Plugins ▸ Utilities ▸ Benchmark`, [#527](https://github.com/aseeber/PyFiji/issues/527)
+    #
+    # **THE ENTRY IS BACK, [#638](https://github.com/aseeber/PyFiji/issues/638), WITH ITS
+    # THREE SITES UNCHANGED.** The paragraph above is accurate about `IJ.run` setting
+    # `macroRunning` and wrong about how long it stays set: `IJ.java:324-329` clears it three
+    # statements from the end, so a row that itself calls `IJ.run(imp, …)` turns the flag
+    # off. `Benchmark.analyzeParticles` calls it twice and `Benchmark.run:45-46` calls
+    # `analyzeParticles` three times, so the **second** pass reaches `:97` with
+    # `IJ.isMacro()` false and lands on `startPaste`.
+    #
+    # **Nothing in this file could have found that, and the reason is this file's subject.**
+    # A site set is a claim about the call graph, and `macroRunning` is a field written in a
+    # `finally`. `Benchmark.run -> analyzeParticles -> ImagePlus.paste -> Roi.startPaste` is
+    # a path this walk has always reported; what it cannot report is that the path is taken
+    # on the second call and not the first. That is the `NOT checked` clause at the bottom of
+    # `check` — *whether a row is gated* — arriving for the first time as a **re-admission**
+    # rather than as a false positive, and `#150`'s `ContrastAdjuster` precedent is the same
+    # blindness in the other direction.
+    #
+    # So the three sites are restored verbatim and the paragraph above is kept as the
+    # history. The *"only entry whose sites were methods of a class PyFiji already builds"*
+    # property comes back with them, and the eight-member set the retirement shrank goes back
+    # to nine — `tests/test_clipboard.py` derives it, which is why neither number is typed
+    # here.
+    "a floating paste selection": frozenset({
+        ("ij.gui.Roi", "startPaste"),
+        ("ij.gui.Roi", "endPaste"),
+        ("ij.gui.Roi", "abortPaste"),
+    }),
+    # ~~`IJ.setAutoThreshold`~~ (`Plugins ▸ Utilities ▸ Benchmark`,
+    # [#527](https://github.com/aseeber/PyFiji/issues/527)) was here until #638, with
+    #
+    #     ("ij.IJ", "setAutoThreshold"),   ("ij.IJ", "setStackThreshold"),
+    #
+    # and it goes because `MECHANISM_NAMES` no longer declares the name: `Benchmark` was its
+    # only label and the row never stopped there. #555 built `:1502`, which is the arm
+    # `Benchmark` takes, and the five paragraphs below — written across four tickets, each
+    # explaining why the entry stayed — were all reasoning about statements the row's *first*
+    # pass walks straight past. `:1512`'s `setStackThreshold` is still absent and still
+    # refused by name in `ij1/threshold_adjuster.py`; no label waits on it, which is
+    # `MECHANISM_NAMES`' unit and therefore this table's.
+    #
+    # **The price it wrote down for its own re-filing was paid by nobody and is now moot.**
+    # Three of those paragraphs end by costing a move to `ParticleAnalyzer.analyze` — a
+    # `SITES` entry for an overload pair, plus *"a decision about whether a command-string
+    # dispatch is an edge"*. #638 is the ticket they were deferring that decision to, and it
+    # did not need to take it: the row does not stop in `ParticleAnalyzer` at all.
+    # Recorded because a deferred decision that expires is worth as much as one that is
+    # taken, and nothing else here would say so.
+    # [#527](https://github.com/aseeber/PyFiji/issues/527)
     # — the successor of the entry above, for the row that did not land. Two sites and not
     # one, for `a floating paste selection`'s own reason: `IJ.java:1499-1502` is a fork, and
     # `setStackThreshold` (`:1512`) is the arm a `method` containing `"stack"` takes. It is
@@ -1814,10 +1862,6 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # needs to stop ruling the row out — which is a decision about whether a command-string
     # dispatch is an edge, and that is `Plugins > Utilities > Benchmark`'s ticket and not
     # this one.
-    "IJ.setAutoThreshold": frozenset({
-        ("ij.IJ", "setAutoThreshold"),                        # IJ.java:1492 -- built at #555
-        ("ij.IJ", "setStackThreshold"),                       # IJ.java:1512 -- still refused
-    }),
     # ~~`GenericDialog.addSlider`~~ was here from
     # [#307](https://github.com/aseeber/PyFiji/issues/307) until
     # [#545](https://github.com/aseeber/PyFiji/issues/545) built the method. Its site was
