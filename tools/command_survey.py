@@ -1053,6 +1053,34 @@ MECHANISM_NAMES = (
     # The day a row waits on it again, the entry comes back with this paragraph as its
     # history rather than as a fresh declaration.
     #
+    # **THAT DAY IS [#638](https://github.com/aseeber/PyFiji/issues/638), AND THE ENTRY IS
+    # BACK — THE FIRST NAME THIS TABLE HAS EVER RE-ADMITTED.** The sentence above that
+    # retired it is the one that was wrong, and it is wrong by a word: *"`command_effects.js`
+    # drives every row through `IJ.run`, which sets `macroRunning`"* is true at the
+    # **start** of a row and says nothing about the middle of one.
+    # `IJ.run(String,String)` clears the flag in its own last three statements
+    # (`IJ.java:325-329`), so a row that calls `IJ.run(imp, …)` turns off the macro-ness its
+    # driver turned on — and `Benchmark.analyzeParticles` calls it twice, at `:99` and
+    # `:101`. `run:45-46` runs the method three times: the first pass pastes through
+    # `copyBits` and completes, and the second reaches `Roi.startPaste`.
+    #
+    # So the retirement's premise was a property of `IJ.run` and its conclusion was a
+    # property of a row, and no instrument here relates the two: `mechanism_reach` walks the
+    # call graph and a flag written in a `finally` is not an edge in it. What found it was
+    # driving the row with the loop in place — which is why `ij1/benchmark.py` writes
+    # `:45-46` as a loop rather than unrolling it, a decision taken at #321 for a smaller
+    # reason than the one it turned out to serve.
+    #
+    # **Four tickets re-filed this row between the two entries and every one of them was
+    # standing on the cleared flag.** #527 moved it to `IJ.setAutoThreshold` below, #555
+    # built that, #564 and #621 moved it twice more through `ParticleAnalyzer`'s arms, and
+    # #638 built the last of those arms and found `Benchmark` back here. The *sixth kind of
+    # exit* catalogued above — **retired because the rows reached past it** — is therefore
+    # also the first kind this table has had to reverse, and the reason is in its own words:
+    # *it is still there and nothing is asking.* Something was asking, on the pass nobody
+    # drove.
+    ("a floating paste selection", r"floating paste selection"),
+    #
     # [#527](https://github.com/aseeber/PyFiji/issues/527)'s own entry, and it is the
     # successor of the one above rather than a new gap: `Benchmark.analyzeParticles:98` is
     # `IJ.setAutoThreshold(imp, "Default")`, which `IJ.java:1492-1510` spells as
@@ -1176,7 +1204,33 @@ MECHANISM_NAMES = (
     # checks `rtn=1886` exactly, which is `:113`'s own self-check constant. Recorded so the
     # next reader starts from the number rather than from a rediscovery, which is #549's
     # arrangement and the fourth time this entry has used it.
-    ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
+    #
+    # **~~`IJ.setAutoThreshold`~~ IS RETIRED BY
+    # [#638](https://github.com/aseeber/PyFiji/issues/638), AND IT LEAVES BY THE SIXTH KIND
+    # OF EXIT IN THE SAME DIRECTION ITS PREDECESSOR CAME BACK BY:**
+    #
+    #     ("IJ.setAutoThreshold", r"IJ\.setAutoThreshold"),
+    #
+    # `Benchmark` was its only label and the row no longer stops there — it never did. #555
+    # built `IJ.java:1502`, which is the arm `Benchmark` takes, and the four paragraphs above
+    # kept the entry on the ground that *the entry stays where the walk stops*. The walk did
+    # not stop there: `:98` runs, `:99` runs, `:100` runs, `:101` runs, and the method
+    # completes. What held the row was `:97` on the **next pass**, which is the entry
+    # re-admitted above.
+    #
+    # **This is the most-argued entry in the table and every one of those arguments was
+    # about the wrong statement.** Five paragraphs — #539's pricing, #555's landing, #564's
+    # *the successor no longer exists*, #615's *for a fourth distinct reason*, and the
+    # command-string ruling repeated twice — all reason about what is *under* `:98`, `:101`
+    # and `analyzeParticle:917`, and none of them re-drove the row after a landing. #615's
+    # own words, *"the **refusal sentence** already says exactly that, in full, and names
+    # where the click stops"*, are the shape of the mistake: the sentence was trusted
+    # because it was detailed. It was detailed and wrong, and a sentence cannot be driven.
+    #
+    # The arms of the static that are still absent — `:1512`'s `setStackThreshold` and
+    # `:1507`'s `method==null` fallback — are unchanged and are named in
+    # `ij1/threshold_adjuster.py` and `ij1/auto_thresholder.py`. No label waits on either,
+    # which is this table's unit and is why the name goes.
 
     # ~~`GenericDialog.addSlider`~~ IS **RETIRED BY BEING BUILT**,
     # [#545](https://github.com/aseeber/PyFiji/issues/545) — and it is this table's first
@@ -5409,49 +5463,40 @@ def roi_string(roi):
     specimen. The two sentences above each record a *refusal* going stale; this one records
     the opposite shape, a widening whose oracle existed before the widening did.
 
-    The line and point types still raise, and for a different reason that is not about
-    evidence: `ij.gui.Line` and `ij.gui.PointRoi` have no mask in ij1 at all. A type this
-    cannot answer raises rather than returning a shortened string, because an `img.roi`
-    missing its digest would compare equal to nothing and *look* like a value.
-
     The vertices go in **relative to the bounds**, which is `PolygonRoi`'s own storage
     (`PolygonRoi.java:555-568`) and not this tool's convention: PyFiji's `Roi.xs`/`ys` are
-    absolute image pixels, so the subtraction below is the conversion ij1 never has to make.
+    absolute image pixels, so the subtraction is the conversion ij1 never has to make.
+
+    **THE FOUR ARMS MOVED INTO `ij1/roi.py` AT
+    [#638](https://github.com/aseeber/PyFiji/issues/638), AND THE REASON IS WHAT THIS
+    DOCSTRING HAD BEEN RECORDING ALL ALONG.** Three of its four paragraphs are an account of
+    a refusal in `src/` going stale while the answer sat in this file, and that was still
+    true of a fourth: `plugin_filter_runner.mask_of` raised for the polygon family and the
+    composite until #638, naming *"three decisions this ticket had no reference for"* — and
+    two of the three are the cells above, which this tool reproduces on every run. A tool
+    that grades a transcription is not a place to keep one; `roi.get_mask` is the
+    transcription now and this function is its digest. The arm-by-arm reading stays here
+    because the **cells** are what it is about.
+
+    The line and point types still raise, and for a different reason that is not about
+    evidence: `ij.gui.Line` and `ij.gui.PointRoi` have no mask in ij1 at all, so
+    `roi.get_mask` answers `None` for them and an `img.roi` missing its digest would compare
+    equal to nothing and *look* like a value.
     """
-    from pyfiji.ij1 import oval_mask, polygon_filler, roi as roi_module, shape_roi
+    from pyfiji.ij1 import roi as roi_module
 
     if roi is None:
         return "none"
     box = f"{roi.type}:{roi.x},{roi.y},{roi.width},{roi.height}"
     if roi.type == roi_module.RECTANGLE:
         return box                                  # `roiStr` appends nothing for a rect
-    if roi.type == roi_module.OVAL:
-        # `OvalRoi.getMask()` (`OvalRoi.java:403-425`), which `ij1/oval_mask.py` is, and
-        # which takes the box and nothing else — an oval has no vertices to shift.
-        return f"{box}:{hex8(hashlib.sha256(oval_mask.get_mask(roi.width, roi.height).tobytes()).digest())}"
-    if roi.type == roi_module.COMPOSITE:
-        # `ShapeRoi.getMask()` (`ShapeRoi.java:1034-1060`), which `ij1/shape_roi.get_mask`
-        # is: the shape walked into a NaN-separated float polygon and handed to the same
-        # `PolygonFiller` the arm below uses, at the offsets `:1057` passes. Arrived with
-        # [#621](https://github.com/aseeber/PyFiji/issues/621) and `command-effects.tsv:112`
-        # is what grades it — `Create Selection` records `9:0,0,64,64:de892129` on the 8-bit
-        # specimen, a composite with holes, and `4:0,0,96,64:5aab2559` on the 16-bit one,
-        # where `trySimplify` reduced the same shape to a `TRACED_ROI` and the arm below
-        # answers instead. **One row, two arms, two digests**, which is why neither arm can
-        # be checked by the other.
-        return (f"{box}:"
-                f"{hex8(hashlib.sha256(shape_roi.get_mask(roi).tobytes()).digest())}")
-    if roi.type not in _MASKED_BY_POLYGON_FILLER:
+    if (roi.type not in _MASKED_BY_POLYGON_FILLER
+            and roi.type not in (roi_module.OVAL, roi_module.COMPOSITE)):
         raise Unmeasured(
             f"roiStr appends a mask digest for a non-rectangular Roi (type "
-            f"{roi.type}), and PyFiji builds a mask for the polygon family and the "
-            f"composite only — ij.gui.OvalRoi.getMask has ij1/oval_mask.py behind it and "
-            f"no measured cell to check it against, and the line and point types have no "
-            f"mask in ij1")
-    filler = polygon_filler.PolygonFiller()
-    filler.set_polygon([v - roi.x for v in roi.xs],
-                       [v - roi.y for v in roi.ys], len(roi.xs))
-    return f"{box}:{hex8(hashlib.sha256(filler.get_mask(roi.width, roi.height).tobytes()).digest())}"
+            f"{roi.type}), and PyFiji builds a mask for the polygon family, the oval and "
+            f"the composite only — the line and point types have no mask in ij1")
+    return f"{box}:{hex8(hashlib.sha256(roi_module.get_mask(roi).tobytes()).digest())}"
 
 
 # ---- redaction -------------------------------------------------------------

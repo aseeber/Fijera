@@ -373,8 +373,14 @@ def test_the_oval_mask_is_analytic_and_the_polygon_mask_is_still_a_different_thi
     distinction is what it built it *as*.** So the assertion flips from *"the runner still
     refuses"* to *"the runner answers, and answers with the analytic mask rather than with
     this file's rasteriser"* — which is the same claim with the gap closed, and the one that
-    would fail if someone later routed ovals through `PolygonFiller`. The polygon family
-    itself is still refused, and asserting that here keeps the two halves visibly separate.
+    would fail if someone later routed ovals through `PolygonFiller`.
+
+    **[#638](https://github.com/aseeber/PyFiji/issues/638) built the polygon arm, and the
+    claim this test is about survives it intact** — which is the whole reason it was worth
+    writing as *"the two are different things"* rather than as *"one of them refuses"*. The
+    second half used to assert a `NotTranscribed`; it now asserts the thing the refusal was
+    standing in for: a polygon of the same box is **not** the analytic ellipse, and ij1's two
+    `getMask` overrides stay two.
     """
     from pyfiji.ij1 import oval_mask
 
@@ -386,10 +392,16 @@ def test_the_oval_mask_is_analytic_and_the_polygon_mask_is_still_a_different_thi
     answered = plugin_filter_runner.mask_of(imp)
     assert np.array_equal(answered, oval_mask.get_mask(4, 4)), "the analytic ellipse"
 
-    imp.roi = Roi(x=1, y=1, width=4, height=4, type=roi_module.POLYGON)
-    with pytest.raises(Exception) as exc:
-        plugin_filter_runner.mask_of(imp)
-    assert "PolygonRoi.getMask()" in str(exc.value)
+    # The oval's own outline, traced out of its own mask, handed back as a polygon — which
+    # is `OvalRoi.getPolygon:323-333`'s round trip and the nearest a `PolygonRoi` can come
+    # to an ellipse. It still disagrees, which is the claim.
+    xs, ys = _square_outline(1, 1, 4, 4)[:2]
+    imp.roi = Roi(x=1, y=1, width=4, height=4, type=roi_module.POLYGON,
+                  xs=tuple(xs), ys=tuple(ys))
+    polygon = plugin_filter_runner.mask_of(imp)
+    assert polygon.shape == answered.shape
+    assert not np.array_equal(polygon, answered), (
+        "a polygon over the ellipse's own box is not the ellipse")
 
 
 # ---------------------------------------------------------------------------

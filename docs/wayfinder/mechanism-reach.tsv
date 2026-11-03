@@ -5,18 +5,18 @@ AVI_Reader's RIFF demuxer	method	422	0	422
 AVI_Reader's RIFF demuxer	guarded	421	1	422
 AVI_Reader's RIFF demuxer	partial	397	25	422
 AVI_Reader's RIFF demuxer	sealed	374	48	422
-IJ.setAutoThreshold	name	405	17	422
-IJ.setAutoThreshold	class	422	0	422
-IJ.setAutoThreshold	method	422	0	422
-IJ.setAutoThreshold	guarded	421	1	422
-IJ.setAutoThreshold	partial	397	25	422
-IJ.setAutoThreshold	sealed	374	48	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422
 Menus.uninstallPlugin	guarded	1	421	422
 Menus.uninstallPlugin	partial	1	421	422
 Menus.uninstallPlugin	sealed	1	421	422
+a floating paste selection	name	160	262	422
+a floating paste selection	class	422	0	422
+a floating paste selection	method	422	0	422
+a floating paste selection	guarded	421	1	422
+a floating paste selection	partial	397	25	422
+a floating paste selection	sealed	374	48	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422

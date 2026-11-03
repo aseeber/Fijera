@@ -72,9 +72,31 @@ THE THREE ARMS THAT ARE NOT TRANSCRIBED, AND THE ONE STATEMENT THAT STOPS ALL TH
 `ByteProcessor` the shape of the selection's box, and the **first** statement on each of
 those four routes is `ip.invert()` (`:151`, `:227`) or `ip.setColor(255)`/`ip.fill(roi)`
 (`:196-197`, `:257-258`). `image_processor.process_table` refuses `INVERT` by name — it is
-one of the three of ij1's sixteen ops with no caller here — and `ip.fill(Roi)` goes through
-`ImageProcessor.setRoi(Roi)` (`ImageProcessor.java:1747-1751`), which wants
-`ij.gui.Roi.getMask`, a method ADR 0007's dataclass `Roi` does not have.
+one of the three of ij1's sixteen ops with no caller here — and that is the whole of it.
+
+**THE SECOND HALF OF THAT SENTENCE WAS DELETED BY
+[#638](https://github.com/aseeber/PyFiji/issues/638)** and is quoted here only as history:
+it said that `ip.fill(Roi)` reached `ImageProcessor.setRoi(Roi)` and wanted a mask method
+*"ADR 0007's dataclass does not have"*. It has one — `roi.get_mask` answers every area type
+but the rounded rectangle — so the clause named a built thing, and the clause is gone rather
+than struck, because `tools/claim_audit.py` reads prose and a struck sentence is still
+prose. `ImageProcessor.invert` at `:151` and `:227` is what a click reaches first and it is
+unchanged, which is why the arm and the row are both where they were.
+
+**The two corrections in this section differ in how they were found and that is the point.**
+#621's, below, was noticed by the ticket that built `ThresholdToSelection` because that
+ticket read this file. This one was found by a sweep, on a landing whose author had never
+opened this module — *a row cannot be waiting on a mechanism PyFiji has already built* is
+the whole rule, and it fired the moment that mask method became transcribable. A
+restatement of somebody else's absence is only as fresh as the last person to re-read it,
+and a tool reads them all.
+
+**The two corrections differ in how they were found and that is the point.** #621's, below,
+was noticed by the ticket that built `ThresholdToSelection` because that ticket read this
+file. This one was found by a sweep, on a landing whose author had never opened this module
+— *a row cannot be waiting on a mechanism PyFiji has already built* is the whole rule, and
+it fired the moment `ij.gui.Roi.getMask` became transcribable. A restatement of somebody
+else's absence is only as fresh as the last person to re-read it, and a tool reads them all.
 
 Below those, two more absences that no route reaches first: `ip.setThreshold(...,
 NO_LUT_UPDATE)` is the `a processor-level threshold` mechanism ADR 0007 created by moving

@@ -19,7 +19,7 @@ share is something else, and it is the finding:
 | `Control Panel...` | `ij.plugin.ControlPanel` | ~~`newPanel(root)`, `:80-81`~~ none | **runs** ([#631](https://github.com/aseeber/PyFiji/issues/631)) | ~~a non-image top-level window~~, paid |
 | `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
 | `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `the JVM's own property table` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then) |
-| `Benchmark` | `ij.plugin.Benchmark` | `IJ.setAutoThreshold(imp, "Default")`, `:98` | refuses | `IJ.setAutoThreshold` ([#527](https://github.com/aseeber/PyFiji/issues/527); `imp.paste()` at `:97` and a floating paste selection until then) |
+| `Benchmark` | `ij.plugin.Benchmark` | `imp.paste()`, `:97`, on `run:45-46`'s **second** pass | refuses | `a floating paste selection` ([#638](https://github.com/aseeber/PyFiji/issues/638); `IJ.setAutoThreshold` from #527, and the same paste from #321 before that) |
 | `Monitor Events...` | `ij.plugin.EventListener` | — | **runs** ([#538](https://github.com/aseeber/PyFiji/issues/538)) | ~~a listener registry~~, paid |
 
 **Eight rows, six refusals, one new mechanism name**, and one of the two rows that run was
@@ -219,6 +219,27 @@ The tree that method builds **is** transcribed here, because PyFiji has everythi
 `imp.copy()` (`:44`), and the effect reference recorded what it left behind:
 `clip=5000x5000:16:1e28922d` (`command-effects.tsv:400`).
 
+**As of [#638](https://github.com/aseeber/PyFiji/issues/638) `analyzeParticles` is
+transcribed whole and runs whole once, and `:97` is still where the row stops** — on the
+**second** of `run:45-46`'s three passes rather than on the first, because `:99`'s and
+`:101`'s own `IJ.run(imp, …)` clear the `macroRunning` their driver set (`IJ.java:327`) and
+`ImagePlus.paste:2970` forks on it. See §6 for the vocabulary swap that cost.
+
+**A SECOND READING THE SAME TICKET TOOK, AND IT NEEDED NO LAUNCH.** `command-effects.tsv:400`
+records `rtn=1886`, `rthead= ,` and `rt=7861e6ca` for the system `ResultsTable`.
+`7861e6ca` is SHA-256 of `"1\t|2\t|3\t|…|1886\t|"` — `getRowAsString` with row numbers on
+and **no columns at all** (`ResultsTable.java:707-731`), which `rthead= ,` says on its own
+(`:653-654` appends `" \t"` and then nothing). So the row ends with 1886 rows and zero
+columns, and the self-check constant at `Benchmark.java:113` and the measured cell are the
+same number by two routes.
+
+That does **not** agree with this repository's own fixture, and the gap is named rather than
+papered over: `ij-prefs-fixture.txt:160` is `measurements=19` (`AREA|MEAN|MIN_MAX`), and
+`Analyzer.saveResults:556-562` writes four columns for that word — which is what PyFiji
+produces, measured. A column-less table needs `Analyzer.getMeasurements()` to have answered
+**0** on the install that recorded the cell. Only a launch settles which, and the row cannot
+be asserted until it is.
+
 Run here:
 
 ```bash
@@ -273,6 +294,23 @@ instead. The retired name was this submenu's one borrowed mechanism that nothing
 tree still named, so retiring it cost `MECHANISM_NAMES` an entry and gained it one -- and
 **the mechanism itself is not built**: `ij1/image_plus.py` declines the clicked arm by name
 and a `do_command` click reaches the refusal.
+
+**AND THE NAME CAME BACK IN [#638](https://github.com/aseeber/PyFiji/issues/638), WHICH IS
+THE ONLY RE-ADMISSION `MECHANISM_NAMES` HAS EVER MADE.** The paragraph above is right about
+`IJ.java:324-327` setting `macroRunning` and silent about `:327` clearing it again three
+statements later. `Benchmark.analyzeParticles` calls `IJ.run(imp, …)` twice, at `:99` and
+`:101`, and `Benchmark.run:45-46` calls `analyzeParticles` **three times** -- so the flag
+the driver set is gone by the second pass and `:97` lands on `Roi.startPaste` after all.
+#527's conclusion was a property of one pass read as a property of the row.
+
+Three re-filings sat between the two entries (`IJ.setAutoThreshold` at #527,
+`ParticleAnalyzer` at [#564](https://github.com/aseeber/PyFiji/issues/564),
+`ThresholdToSelection` at [#621](https://github.com/aseeber/PyFiji/issues/621)), each one
+built by the ticket after it, and each was reading a statement the **first** pass walks
+straight past. What found it is driving the row with the loop in place; what no instrument here could
+have found it with is a call graph, because `macroRunning` is a field written in a `finally`
+and that is not an edge. `IJ.setAutoThreshold` leaves the vocabulary on the same commit, so
+this submenu's borrowed-mechanism count is unchanged and the names have swapped back.
 
 **The one new name was `a listener registry`, for `Monitor Events...`, and
 [#538](https://github.com/aseeber/PyFiji/issues/538) paid it on #321's own terms.** #321 named

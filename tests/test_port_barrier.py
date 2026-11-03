@@ -411,8 +411,17 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     # witness is the same graph: one mechanism stopped existing and one started being
     # named on a method that was already there, which are the two ways this reading moves
     # without an edge changing.
+    # **ONE OUT AND ONE IN WITH [#638](https://github.com/aseeber/PyFiji/issues/638), AND
+    # IT IS ONE LABEL'S SENTENCE RE-WORDED.** `IJ.setAutoThreshold` leaves because
+    # `Benchmark`'s refusal stopped naming it and `a floating paste selection` arrives
+    # because the replacement does — the label is the same label, the path is the same path,
+    # the edge is the same edge. That is a **third** pair in a row to move this set with no
+    # edge changing, after #612's and #636's, and the purest of the three: #612's was a name
+    # retiring and a new refusal appearing, #636's was a refusal being removed, and this one
+    # is a single sentence being re-written. An eighth cause, and this reading still
+    # distinguishes none of them.
     assert behind == {
-        "IJ.setAutoThreshold",
+        "a floating paste selection",
         "a non-image top-level window",
         "ij.gui.RoiProperties",
         "the JVM's own property table",

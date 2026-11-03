@@ -2301,6 +2301,94 @@ def line_polygon(roi):
     return ([float(np.float32(v)) for v in xs], [float(np.float32(v)) for v in ys])
 
 
+def get_mask(roi):
+    """`Roi.getMask()` and the three subclass overrides of it, as one dispatch on `type`.
+
+    ij1 has four methods here and PyFiji has one `Roi`, so what is a virtual call there is a
+    switch here — `roi_decoder`'s arrangement and ADR 0007 §6's consequence:
+
+      * `Roi.getMask()` (`Roi.java:1734-1739`) returns **null**, except for a **rounded**
+        rectangle, which it rasterises as a `ShapeRoi` over a `RoundRectangle2D.Float`. Its
+        javadoc one line above says *"Always returns null for rectangular Roi's"* and has
+        been wrong since `cornerDiameter` arrived; the second arm is what `corner_diameter`
+        reaches and it refuses by name below. A line and a point inherit this method.
+      * `OvalRoi.getMask()` (`OvalRoi.java:403-425`) — `ij1/oval_mask.py`, built by
+        [#121](https://github.com/aseeber/PyFiji/issues/121).
+      * `PolygonRoi.getMask()` (`PolygonRoi.java:1236-1251`) — a `PolygonFiller` over the
+        vertices **relative to the bounds**, which is `PolygonRoi`'s own storage
+        (`:555-568`) where PyFiji's `xs`/`ys` are absolute image pixels. Types `POLYGON`,
+        `FREEROI` and `TRACED_ROI`; a freehand selection is `FreehandRoi`, which extends
+        `PolygonRoi`, and a traced one comes out of `ij.gui.Wand` as one.
+      * `ShapeRoi.getMask()` (`ShapeRoi.java:1034-1060`) — `shape_roi.get_mask`, built by
+        [#621](https://github.com/aseeber/PyFiji/issues/621).
+
+    **THIS IS ONE STATEMENT THAT HAD TWO SPELLINGS, AND THE REFUSED ONE WAS THE ij1 ONE.**
+    `plugin_filter_runner.mask_of` has raised for the polygon family and the composite since
+    [#96](https://github.com/aseeber/PyFiji/issues/96), naming *"three decisions this ticket
+    had no reference for"*; and `tools/command_survey.py`'s `roi_string` has answered all
+    three since [#314](https://github.com/aseeber/PyFiji/issues/314),
+    [#355](https://github.com/aseeber/PyFiji/issues/355) and #621, **graded byte for byte
+    against committed cells** — `command-effects.tsv:115`'s `2:48,48,24,24:a240facb` for a
+    polygon, `:324`'s `1:16,16,32,32:71889522` and `1:24,8,48,48:b164b938` for two ovals,
+    and `:112`'s `9:0,0,64,64:de892129` and `4:0,0,96,64:5aab2559` for a composite and a
+    traced one. [#638](https://github.com/aseeber/PyFiji/issues/638) is where the two met:
+    the survey's copy is now this function and `mask_of` calls it, so *"they agree"* is
+    unnecessary to assert — which is #636's `text_roi.box_from_baseline` repair in a second
+    place, and the second time a reading that had been missing from `ij1/` for hundreds of
+    tickets turned out to be sitting in `tools/`, measured.
+
+    **The three decisions the old refusal named are answered by the data model and not by a
+    new measurement**, which is why the oracle could sit unread for so long:
+
+      * *which arm a `PolygonRoi` takes* — the integer one, because `Roi.xs`/`ys` are
+        `tuple[int, ...]`. `buildEdgeTable`'s float arm needs `xpf` and the spline arm needs
+        `xSpline`, and ADR 0007 §6's `Roi` carries neither field.
+      * *how the mask's box is sized* — `roi.width` by `roi.height`, with the vertices
+        shifted by `roi.x`/`roi.y`. That is what the three graded cells check.
+      * *`ShapeRoi` for `COMPOSITE`* — built, and `:112` grades it on one specimen while
+        grading the traced arm on the other.
+
+    **`cachedMask` is not transcribed**, in any of the four: ij1 keeps the last array on the
+    selection and re-uses it when the box has not changed (`PolygonRoi.java:1237-1240`,
+    `OvalRoi.java:404-406`, `ShapeRoi.java:1036-1039`), and PyFiji's `Roi` is a value object
+    with no mutable cache. A caller that asked twice gets the same answer either way —
+    `shape_roi.get_mask`'s docstring already says so for its own arm.
+
+    Returns an `(h, w)` `uint8` array of 0 and 255, or `None` where ij1 returns null.
+    """
+    from pyfiji.ij1 import oval_mask, shape_roi, shortfall        # noqa: PLC0415
+    from pyfiji.ij1.polygon_filler import PolygonFiller           # noqa: PLC0415
+
+    if roi is None:
+        return None
+    if roi.type == RECTANGLE:
+        if roi.corner_diameter > 0:                               # `Roi.java:1735`
+            raise shortfall.NotTranscribed(
+                "Roi.getMask on a rounded rectangle (Roi.java:1735-1736) rasterises the "
+                "corners by handing a java.awt.geom.RoundRectangle2D.Float to ShapeRoi, "
+                "and ADR 0007 section 6 declines java.awt.geom.Area by name -- "
+                "shape_roi.Path parses the four path segment kinds a flattened shape "
+                "emits and has no constructor that takes an AWT shape. A plain rectangle "
+                "needs no mask at all, which is the arm every PyFiji selection with "
+                "cornerDiameter 0 takes")
+        return None                                   # `Roi.getMask():1738`, ij1's own null
+    if roi.type == OVAL:
+        return oval_mask.get_mask(roi.width, roi.height)          # `OvalRoi.java:403-425`
+    if roi.type == COMPOSITE:
+        return shape_roi.get_mask(roi)                            # `ShapeRoi.java:1034-1060`
+    if roi.type in (POLYGON, FREEROI, TRACED_ROI):
+        filler = PolygonFiller()                                  # `PolygonRoi.java:1241`
+        filler.set_polygon([v - roi.x for v in roi.xs],           # `:1247`
+                           [v - roi.y for v in roi.ys], len(roi.xs))
+        return filler.get_mask(roi.width, roi.height)             # `:1248`
+    # `LINE`, `POLYLINE`, `FREELINE`, `ANGLE` and `POINT` inherit `Roi.getMask()` and get
+    # its null. **`ij.gui.Line` has no `getMask` override in 1.54p** — a wide line becomes
+    # an area through `Roi.convertLineToArea` instead, which `line_area_mask` below is the
+    # straight-line arm of, and its caller `Filler.fill:102-105` asks for the rectangle and
+    # the mask together rather than for a mask alone.
+    return None                                                   # `Roi.java:1738`
+
+
 def line_area_mask(roi):
     """`Roi.convertLineToArea(roi)` for a straight line, reduced to what its one caller
     wants: `(x, y, mask)`.

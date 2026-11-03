@@ -1772,7 +1772,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # Python *class* named after the ij1 class and both are modules of free functions.
     # `ij.gui.Toolbar` and `ij.plugin.Colors` join `Ij` and `WindowManagerState` on the
     # list of this port's own renamings the census cannot see.
-    assert census["refuses"] == 1277, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **1277 -> 1279 with [#638](https://github.com/aseeber/PyFiji/issues/638), and the
+    # number that did NOT move is the finding.** Three methods arrived (`Roi.getMask`,
+    # `ParticleAnalyzer.drawParticle`, `ParticleAnalyzer.drawOutline`) and one left, and all
+    # three arrivals read `refuses` -- while `built` stayed **flat at 909 with nothing
+    # flipped**, on a landing whose point was to *retire* two refusals.
+    # `plugin_filter_runner.mask_of` and `image_processor.roi_mask` stopped declining the
+    # polygon family and the composite and both still read `refuses`, because the one
+    # transcription they now call still declines the rounded rectangle and a refusal
+    # anywhere downstream colours every caller. So a landing can answer two of a method's
+    # three unbuilt arms, delete two refusals and add none, and this column will not move
+    # until the last arm lands. The census says how much of the call graph is **clean**,
+    # which is a different question from how much of it is written -- and this is the first
+    # landing where the two answers point in opposite directions.
+    assert census["refuses"] == 1279, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1790,7 +1803,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1172 at #605, 1179 at #606, 1187 at #614, "
                                       "1220 at #613, 1230 at #615, 1234 at #621 "
                                       "and 1237 at #623, 1254 at #631 "
-                                      "and 1255 at #630, 1277 at #612")
+                                      "and 1255 at #630, 1277 at #612, 1279 at #638")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.

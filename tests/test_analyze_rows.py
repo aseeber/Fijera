@@ -180,7 +180,22 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # stopping point, and the reading that matters is that **this number can only fall** —
     # the row has run since #564, so nothing can add an arm to it except a transcription that
     # finds an option it cannot serve, and none has.
-    assert len(particle_analyzer.NOT_TRANSCRIBED) == 9
+    #
+    # **NINE → TEN WITH [#638](https://github.com/aseeber/PyFiji/issues/638), AND THE CLAUSE
+    # ABOVE IS WHAT IT FALSIFIES.** *"This number can only fall"* was wrong and its own
+    # escape clause says how: the exception it names — *a transcription that finds an option
+    # it cannot serve* — is exactly what happened, in the shape nobody anticipated. That
+    # ticket **built** two of the eight `Show:` values and the count went **up**, because
+    # the `show` entry had been one sentence saying two things (seven output images, and a
+    # LUT file in the install) and only the first half is an output image. The second needed
+    # a key of its own, `glasbey`.
+    #
+    # So this is a count of **sentences** and not of unbuilt arms, and a landing can raise
+    # it by making a refusal more honest. That is `ij1/shape_roi.py`'s rule — *a refusal
+    # that names a class rather than a statement goes stale* — arriving for an option word
+    # instead of a class, and it is why the set is pinned by name in
+    # `tests/test_particle_analyzer.py` rather than only by `len` here.
+    assert len(particle_analyzer.NOT_TRANSCRIBED) == 10
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():
