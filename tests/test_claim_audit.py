@@ -1882,7 +1882,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # makes this the first time this set has lost the finer of two granularities and kept
         # the coarser. #388's argument reversed: a sentence about a *class*-sized absence has
         # no method to name, and the demuxer is 1,634 lines.
-        "AVI_" + "Reader",
+        #
+        # ~~`"AVI_" + "Reader"`~~ **left with
+        # [#637](https://github.com/aseeber/PyFiji/issues/637)**, after 306 issue numbers —
+        # the longest any name has stayed in this set — and the departure is a **fifth**
+        # cause. The four recorded are *named because it works*, *named because the row
+        # stopped there*, *named because ij1 does it somewhere the row does not go*, and the
+        # claim moving into prose nothing audits. This one is none of them: the class is
+        # transcribed now, `DEMUXER_SENTENCE` is struck, and the five arms that still refuse
+        # are named in `avi_reader.ARM_GAPS` by **arm** rather than by class. So the name
+        # left because the sentence that owed it got *finer*, which is the exact inverse of
+        # the paragraph above — #507 lost the method and kept the class, and #637 loses the
+        # class without gaining a method, because `ARM_GAPS` keys on a word (`imageio`,
+        # `yuv`, `avi2index`, `oversized`, `hyperstack`) and not on an ij1 name at all.
+        # **A residue of class names cannot hold a refusal that has stopped being about a
+        # class**, and that is the reading this departure is worth.
         # **`Macro.` + `getValue` arrived with the same ticket**, from
         # `ij1/batch_measure.py`'s re-filed sentence: `DirectoryChooser`'s macro arm reads
         # `Macro.getValue(options, title, null)` and has **no `path=` fallback**, which is

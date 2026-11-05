@@ -634,18 +634,29 @@ def test_the_row_is_registered_at_save08_and_is_an_unbuilt_arm():
 
 
 def test_the_props_entry_is_the_label_with_its_trailing_space():
-    """`IJ_Props.txt`'s `save08`. The space is in the label, which is why `MENU_GAPS` cannot
-    be keyed off a stripped string."""
+    """`IJ_Props.txt`'s `save08`. The space is in the label, which is why neither table can
+    be keyed off a stripped string.
+
+    **The second half of this test changed at
+    [#637](https://github.com/aseeber/PyFiji/issues/637) and the claim did not.** It used to
+    read `"AVI..." in avi_reader.MENU_GAPS` with a `mechanism_named` check beside it; that
+    ticket built the demuxer, so the label crossed from that module's `MENU_GAPS` half to
+    its `MENU_ROWS` half and `MENU_GAPS` is now empty. What this test is about is the
+    **space** — one character, two submenus, two classes, and `writer.MENU_GAPS`' own
+    comment had the two attributed the wrong way round until #410 — and that claim is
+    unchanged by which half of `avi_reader` holds its label. So the assertion moves to
+    `MENU_ROWS` and keeps asserting the same thing from both ends.
+    """
     from pyfiji.ij1 import avi_reader
 
     props = (pathlib.Path(aw.__file__).parent / "IJ_Props.txt").read_text(encoding="utf-8")
     assert 'save08="AVI... ",ij.plugin.filter.AVI_Writer' in props
     assert 'import11="AVI...",ij.plugin.AVI_Reader' in props
     assert "AVI... " in aw.MENU_ROWS and "AVI..." not in aw.MENU_ROWS
-    assert "AVI..." in avi_reader.MENU_GAPS and "AVI... " not in avi_reader.MENU_GAPS
-    assert cs.mechanism_named(avi_reader.MENU_GAPS["AVI..."]) is not None, (
-        "one space apart, two submenus, two mechanisms — and `writer.MENU_GAPS`' own comment "
-        "had them the wrong way round until #410")
+    assert "AVI..." in avi_reader.MENU_ROWS and "AVI... " not in avi_reader.MENU_ROWS
+    assert avi_reader.MENU_GAPS == {}, (
+        "the demuxer was this module's one gap and #637 paid it; a second entry here is a "
+        "new refusal and wants its own sentence")
 
 
 def test_a_click_reaches_write_image_and_stops_at_the_arm_the_specimen_needs():

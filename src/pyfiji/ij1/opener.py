@@ -1726,9 +1726,22 @@ def open_temp_image(directory, name, silent_mode=True):
 
     **A missing reader still raises.** #41 chose this split rather than swallowing
     everything: a format ij1 *would* have opened and PyFiji has not transcribed —
-    JPEG, GIF, PNG, BMP, DICOM, FITS, ZIP, AVI — is a gap in this repo and not a
-    property of the file, so it says so. Swallowing it would make a folder of
-    JPEGs indistinguishable from an empty one, and the message naming the absent
+    GIF, BMP, DICOM, FITS, and AVI *through this door* — is a gap in this repo and
+    not a property of the file, so it says so. (JPEG, PNG and ZIP left that list at
+    #57 and #49; the message itself has been derived from `TRANSCRIBED_TYPES` since
+    #57 and this sentence is the one place the names are still written out. **AVI is
+    the awkward member and [#637](https://github.com/aseeber/PyFiji/issues/637) is
+    why**: `ij1/avi_reader.py` transcribes the demuxer and `File ▸ Import ▸ AVI...`
+    runs, so the *reader* is not missing — what is missing is this door's five
+    statements at `Opener.java:367-371`, which are `new AVI_Reader()`,
+    `setVirtual(true)`, `displayDialog(!IJ.macroRunning())`, `run(path)` and
+    `getImagePlus()`. Wiring them changes what `File ▸ Open...` does, and no cell in
+    `command-effects.tsv` and no row of `docs/wayfinder/avi-reader-reference.tsv`
+    measures that: the reference grades `makeStack`, which is the door *below* this
+    one. Left for its own ticket and named here, so that `AVI` staying out of
+    `TRANSCRIBED_TYPES` is a decision with a reason rather than an omission.)
+    Swallowing it would make a folder of GIFs indistinguishable from an empty
+    one, and the message naming the absent
     reader would reach nobody. That is a **declared divergence** from ij1's
     control flow in the one direction that cannot lose data.
 

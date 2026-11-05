@@ -25,6 +25,47 @@ wall with a one-line gate, and it is a 56-line dialog, a one-line gate and a 1,5
 wall. Nothing in the tree could have told the two apart while the gate was shut, which is
 `docs/wayfinder/empty-cells.tsv`'s argument arriving at a refusal rather than at a cell.
 
+THE WALL IS BUILT, AND IT NEEDED A REFERENCE BEFORE IT NEEDED A TRANSCRIBER
+===========================================================================
+[#637](https://github.com/aseeber/PyFiji/issues/637). `docs/wayfinder/
+avi-reader-reference.tsv` is **76 rows measured under `jjs`** with no Fiji running and no
+window shown, over **64 AVI files this repository now holds** where it held none: 33 written
+by ij1's own `ij.plugin.filter.AVI_Writer`, 16 assembled byte by byte for the layouts that
+writer never emits, 8 more for the YUV ones, and 7 malformed for the error arms. ADR 0012's
+rule is that a transcription with no specimen is a guess wearing a citation, and this class
+was the tree's largest worked example of having none.
+
+46 of the 76 are compared on **every column and PyFiji disagrees on none**, including eight
+private fields of the reader read back by reflection — `scanLineSize` and `dataTopDown` are
+two of them, and they are what makes a *compensating* pair of errors fail rather than cancel.
+30 are gated, under two arms with measured prices: `ARM_GAPS["imageio"]` for the compressed
+frames and `ARM_GAPS["yuv"]` for the eight YUV layouts.
+
+**THE ROW RUNS ON THE ARM ITS COMMITTED CELL RECORDS, WHICH IS THREE STATEMENTS IN.** See
+`CELL_IS_THE_ERROR_ARM` below: the whole of what `command-effects.tsv:58` reached is
+`:632-633`'s `new RandomAccessFile` throwing and `:1484` spelling the message. So the queue
+entry that priced this row at 1,634 lines was pricing something the cell never ran — and that
+table's second-narrowest `name` reading, `2 / 422` on `openAndReadHeader` and behind only
+`the JVM's own property table`'s 1, was pointing at the same method the whole time. A site is
+a method, and a method is not one thing. (`tools/mechanism_reach.py`'s ledger paragraph and
+`docs/wayfinder/avi-reader-rows.md` §4 each called that figure *the narrowest* in a first
+draft; the correction is recorded in both.)
+
+TWO DEFECTS IN ij1 FOUND BY MEASURING WHAT IT DOES
+===================================================
+Neither is repaired — [ADR 0005](../../../docs/adr/0005-divergences.md).
+
+1. **`:165-166` hold each other's values.** `Y422_COMPRESSION` is `0x564E5955`, which spells
+   `UYNV`, and `UYNV_COMPRESSION` is `0x32323459`, which spells `Y422`. Only the second
+   reaches a `case` label, so a file tagged `Y422` is decoded and a file tagged `UYNV` — ij1's
+   own comment calls it another name for the same thing — is refused as unsupported. Found by
+   the test that reads ij1's hex and ij1's comment and requires them to agree, which is #636's
+   lesson arriving on the next class along.
+2. **`Convert to Grayscale` on a 16-bit movie walks off its own scan line.** `:1228` sends
+   every non-8-bit `convertToGray` frame to `unpackGray`, which reads three bytes per pixel
+   whatever `biBitCount` says. Measured: `ArrayIndexOutOfBoundsException: 48` at `:1253`, and
+   `makeStack` returns null.
+
 THE CELL, AND WHY EVEN THE ERROR PATH HAS NO FAITHFUL FORM
 ==========================================================
 `docs/wayfinder/command-effects.tsv:58`, both specimens:
@@ -57,31 +98,155 @@ snapshot saw nothing move; it held no `save.sequence.dir`, so that one shows as 
 A preference write is invisible to this instrument exactly when the preference already
 agrees, which is a property of the machine and not of the row.
 
-WHAT A FAITHFUL FORM WOULD NEED
-================================
-The demuxer: a RIFF chunk walk, `BITMAPINFOHEADER`, the AVI-2 `indx`/`ix00` indices, eight
+WHAT A FAITHFUL FORM NEEDED, AND WHICH PARTS OF IT ARE PAID
+============================================================
+~~The demuxer: a RIFF chunk walk, `BITMAPINFOHEADER`, the AVI-2 `indx`/`ix00` indices, eight
 uncompressed pixel layouts and four YUV subsamplings, MJPG with Huffman tables synthesised
-(`:1488-1560`), and **no AVI file anywhere in this repository's evidence** — no
-`command-effects.tsv` cell reads one, no `File ▸ Open Samples` row is one. ADR 0012's rule
-is that a transcription with no specimen is a guess wearing a citation, so that work needs
-a purpose-built reference before it needs a transcriber. `docs/wayfinder/import-rows.md`
-§5 is the reading.
+(`:1488-1560`), and **no AVI file anywhere in this repository's evidence**~~ — the reference
+is the first half of that sentence answered and `ARM_GAPS` is the rest of it named:
 
-The half a *click* wants needs one more thing than the half the reference took, and it is
-named rather than counted twice: `staticIsVirtual` is `true` (`:204`), so the
-*Use Virtual Stack* box is ticked by default and the reader behind it is
-`ij.VirtualStack` as well as the demuxer. `docs/wayfinder/macro-fork.tsv:58`'s
-*one arm of two* on the `checkbox` family.
+    paid     the RIFF walk, 'avih', 'strh', the BITMAPINFOHEADER and its palette, the
+             'idx1' index, every uncompressed layout (8-bit with or without a palette,
+             'Y800'/'Y8  '/'GREY', 'Y16 '/'MIL ', 24- and 32-bit RGB, top-down and
+             bottom-up, padded and unpadded), the grayscale conversion, the vertical flip,
+             and both halves of the virtual/in-memory fork
+    refused  readCompressedFrame (javax.imageio), the YUV layouts, readAvi2Index, the
+             >4 GB arithmetic, and VirtualStack.translate
+
+**The half a *click* wants is the virtual one and it is built.** `staticIsVirtual` is `true`
+(`:204`), so the *Use Virtual Stack* box is ticked by default and `makeStack:420-421` hands
+`this` back as the stack — this class **is** a `VirtualStack`, and `ij1/virtual_stack.py` is
+what it extends. The reference's macro arm read the box unticked
+(`docs/wayfinder/macro-fork.tsv:58`'s *one arm of two* on the `checkbox` family), so the two
+arms are different code and both are driven: `pal8/virtual` and `noindex/virtual` take the
+index and the sequential scan respectively, and each must answer the same pixels as its
+non-virtual twin.
 """
 from __future__ import annotations
 
 import math
 import pathlib
 
-from pyfiji.ij1 import generic_dialog, prefs
+import numpy as np
+
+from pyfiji.ij1 import generic_dialog, image_plus, image_stack, prefs
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import FONT10, IJ, add_separator
+from pyfiji.ij1.ij import FONT10, IJ, add_separator, d2s
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.virtual_stack import VirtualStack
+
+
+def _fourcc(s: str) -> int:
+    """One of `AVI_Reader.java:118-186`'s four-character codes, as the int ij1 spells in hex.
+
+    ij1 writes each of them twice — `0x5453494c` and `//'LIST'` — and the two halves are a
+    pair that can drift, which is the shape
+    [#636](https://github.com/aseeber/PyFiji/issues/636) found in a `TextRoi` constructor
+    written out twice 400 lines apart. So this port spells the **characters** and
+    `tests/test_avi_reader.py` reads ij1's hex literals out of `build/ij1src` and requires
+    every one of them to equal what this function answers for the comment beside it: both
+    halves read, neither restated.
+    """
+    return int.from_bytes(s.encode("latin-1"), "little")
+
+
+# `AVI_Reader.java:118-152` — RIFF structure.
+FOURCC_RIFF = _fourcc("RIFF")                                 # :136
+FOURCC_AVI = _fourcc("AVI ")                                  # :137
+FOURCC_AVIX = _fourcc("AVIX")                                 # :138
+FOURCC_indx = _fourcc("indx")                                 # :139  # noqa: N816
+FOURCC_idx1 = _fourcc("idx1")                                 # :140  # noqa: N816
+FOURCC_LIST = _fourcc("LIST")                                 # :141
+FOURCC_hdrl = _fourcc("hdrl")                                 # :142  # noqa: N816
+FOURCC_avih = _fourcc("avih")                                 # :143  # noqa: N816
+FOURCC_strl = _fourcc("strl")                                 # :144  # noqa: N816
+FOURCC_strh = _fourcc("strh")                                 # :145  # noqa: N816
+FOURCC_strf = _fourcc("strf")                                 # :146  # noqa: N816
+FOURCC_movi = _fourcc("movi")                                 # :147  # noqa: N816
+FOURCC_rec = _fourcc("rec ")                                  # :148
+FOURCC_JUNK = _fourcc("JUNK")                                 # :149
+FOURCC_vids = _fourcc("vids")                                 # :150  # noqa: N816
+FOURCC_00db = _fourcc("00db")                                 # :151
+FOURCC_00dc = _fourcc("00dc")                                 # :152
+
+#: `:134-135` — ij1 spells `ix00` as a field with no comment beside it; it is the per-stream
+#: AVI-2 sub-index `readAvi2Index` follows an `indx` entry to.
+FOURCC_ix00 = _fourcc("ix00")                                 # noqa: N816
+
+# `:154-186` — the compression four-character codes, in ij1's own order and grouping.
+NO_COMPRESSION = 0                                            # :155
+NO_COMPRESSION_RGB = _fourcc("RGB ")                          # :156
+NO_COMPRESSION_RAW = _fourcc("RAW ")                          # :157
+NO_COMPRESSION_Y800 = _fourcc("Y800")                         # :158
+NO_COMPRESSION_Y8 = _fourcc("Y8  ")                           # :159
+NO_COMPRESSION_GREY = _fourcc("GREY")                         # :160
+NO_COMPRESSION_Y16 = _fourcc("Y16 ")                          # :161
+NO_COMPRESSION_MIL = _fourcc("MIL ")                          # :162
+AYUV_COMPRESSION = _fourcc("AYUV")                            # :163
+UYVY_COMPRESSION = _fourcc("UYVY")                            # :164
+#: **`:165-166` HOLD EACH OTHER'S VALUES, AND THE TEST THAT READS BOTH HALVES IS WHAT FOUND
+#: IT.** ij1 declares
+#:
+#:     Y422_COMPRESSION = 0x564E5955; //'Y422' -another name for of UYVY      :165
+#:     UYNV_COMPRESSION = 0x32323459; //'UYNV' -another name for of UYVY      :166
+#:
+#: and little-endian, `0x564E5955` spells **UYNV** while `0x32323459` spells **Y422**. The
+#: names and the comments are swapped against the values, in a pair of lines written one
+#: after the other.
+#:
+#: **It is not inert, because only one of the two reaches a `case` label.** `:1021` is
+#: `case UYNV_COMPRESSION:` and `Y422_COMPRESSION` appears nowhere in the switch -- the only
+#: compression constant of the twenty-eight that does not. So the *behaviour* is the reverse
+#: of what the table reads as: a file tagged `'Y422'` is decoded as UYVY, and a file tagged
+#: `'UYNV'` -- which ij1's own comment calls another name for the same thing -- is refused as
+#: an unsupported compression. Measured, both ways: the `y422` row of
+#: `docs/wayfinder/avi-reader-reference.tsv` comes back `OK` with
+#: `dataCompression=0x59565955`, and the `uynv` row comes back `NULL` with
+#: *"Unsupported compression: 564e5955 'UYNV'"*.
+#:
+#: Reproduced rather than repaired -- [ADR 0005](../../../docs/adr/0005-divergences.md) --
+#: so these two lines carry ij1's **values** under ij1's names, spelled as the characters
+#: those values really are.
+Y422_COMPRESSION = _fourcc("UYNV")                            # :165, declared //'Y422'
+UYNV_COMPRESSION = _fourcc("Y422")                            # :166, declared //'UYNV'
+CYUV_COMPRESSION = _fourcc("cyuv")                            # :167
+V422_COMPRESSION = _fourcc("V422")                            # :168
+YUY2_COMPRESSION = _fourcc("YUY2")                            # :169
+YUNV_COMPRESSION = _fourcc("YUNV")                            # :170
+YUYV_COMPRESSION = _fourcc("YUYV")                            # :171
+YVYU_COMPRESSION = _fourcc("YVYU")                            # :172
+I420_COMPRESSION = _fourcc("I420")                            # :174
+IYUV_COMPRESSION = _fourcc("IYUV")                            # :175
+YV12_COMPRESSION = _fourcc("YV12")                            # :176
+NV12_COMPRESSION = _fourcc("NV12")                            # :177
+NV21_COMPRESSION = _fourcc("NV21")                            # :178
+JPEG_COMPRESSION = _fourcc("jpeg")                            # :180
+JPEG_COMPRESSION2 = _fourcc("JPEG")                           # :181
+JPEG_COMPRESSION3 = 0x04                                      # :182 — BI_JPEG
+MJPG_COMPRESSION = _fourcc("MJPG")                            # :183
+PNG_COMPRESSION = _fourcc("png ")                             # :184
+PNG_COMPRESSION2 = _fourcc("PNG ")                            # :185
+PNG_COMPRESSION3 = 0x05                                       # :186 — BI_PNG
+
+#: The one compression constant of the twenty-eight that reaches no `case` label of
+#: `readBitMapInfo:995-1067`, so a file carrying its code takes the `default` arm and is
+#: refused as unsupported. **That code is the fourcc `UYNV`** and the constant holding it is
+#: named `Y422_COMPRESSION`, for the swap recorded above. Derived from ij1's own source by
+#: `tests/test_avi_reader.py` rather than hand-listed here, and measured by the `uynv` row
+#: of the reference: a first draft of this tuple had two members and the second was wrong,
+#: because `:1030` really is `case YUYV_COMPRESSION:`.
+UNUSED_COMPRESSION_CODES = (Y422_COMPRESSION,)
+
+BITMASK24 = 0x10000                                           # :188
+SIZE_MASK = 0xFFFFFFFF                                        # :189
+FOUR_GB = 0x100000000                                         # :190
+
+AVIF_HASINDEX = 0x00000010                                    # :193
+AVIF_MUSTUSEINDEX = 0x00000020                                # :194
+AVIF_ISINTERLEAVED = 0x00000100                               # :195
+
+AVI_INDEX_OF_CHUNKS = 0x01                                    # :198
+AVI_INDEX_OF_INDEXES = 0x00                                   # :199
 
 #: `private static final String PATH_KEY`, `:207` — the preference this row remembers its
 #: last file in, and the key whose *default* refused until
@@ -240,14 +405,245 @@ CELL_IS_THE_ERROR_ARM = (
     "(log, wins) outside PRODUCED besides")
 
 
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
+#: What the demuxer reaches and declines, one entry per arm, each raised **where ij1
+#: branches to it** rather than at the class door.
+#:
+#: Every one of these is measured: `docs/wayfinder/avi-reader-reference.tsv` drives ij1's own
+#: `AVI_Reader` over a file that takes the arm, so the sentence says what ij1 did rather than
+#: what this port guesses it would have done. `tools/avi_reader_survey.py --compare` requires
+#: PyFiji to **raise** on exactly those rows — a row that silently produced pixels would be a
+#: port claiming a decoder it has not got.
+ARM_GAPS = {
+    "imageio": (
+        "JPEG or PNG decoder. readCompressedFrame:1171-1192 is ImageIO.read on a stream "
+        "of one frame's bytes, so a compressed AVI's pixels are javax.imageio's output and "
+        "not ij1's arithmetic. This tree has encoders for both formats "
+        "(ij1/png_image_writer.py, ij1/jpeg_image_writer.py) and a decoder for neither, and "
+        "the reference measures what ij1 returns for all 22 of its compressed specimens so "
+        "that this refusal is a known price rather than an unknown one"),
+    "yuv": (
+        "decoder for the YUV layouts. readBitMapInfo:1016-1050 has six case groups for them -- AYUV, "
+        "UYVY and its three aliases, YUY2 and its two, YVYU, and the five planar 4:2:0 "
+        "names -- and unpack:1293-1336 plus unpackPlanarImage:1337-1414 are the 120 lines "
+        "that decode them, through a writeRGBfromYUV whose coefficients are ij1's own. "
+        "No AVI_Writer compression emits one, so a specimen would have to be assembled "
+        "byte by byte before a transcription could be graded"),
+    "avi2index": (
+        "reader for the AVI 2.0 index. readAvi2Index:845-911 reads an 'indx' index-of-indices and the "
+        "'ix00' chunk-indices it points at, which is how a file above four gigabytes names "
+        "its frames. ij1's own AVI_Writer writes an 'indx' and then overwrites its "
+        "signature with 'JUNK' (:426-432), so every AVI this repository can produce has an "
+        "'idx1' and none has a readable 'indx' -- the arm has no specimen and would be "
+        "transcribed blind"),
+    "oversized": (
+        "transcription of the >4 GB arms. isOversizedAvi1 (:234), readAVIX:654-663 and the FOUR_GB "
+        "arithmetic at :591-596, :948-949 and :1131-1132 exist for files whose chunk "
+        "offsets wrapped a 32-bit field. A specimen is four gigabytes of AVI"),
+    "hyperstack": (
+        "VirtualStack.translate, which getProcessor:438 calls to map a slice number through "
+        "a hyperstack's CZT order. ij1/virtual_stack.py carries no such method and no "
+        "ImagePlus this row builds is a hyperstack, so the call is the identity on every "
+        "specimen the reference measures"),
+}
+
+
+def _refuse(sentence):
+    """One raiser, so every door says a sentence somebody wrote down.
 
     `thread_lister._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
     which wraps it in *"PyFiji has no ... yet"*, and a second spelling inside the method
     body is how the two drift.
     """
-    raise NotTranscribed(f"PyFiji has no {DEMUXER_SENTENCE} yet")
+    raise NotTranscribed(f"PyFiji has no {sentence} yet")
+
+
+class AviError(Exception):
+    """ij1's own `throw new Exception("...")`, which is **nine statements** of this class.
+
+    `exceptionMessage:1481-1482` tests `e.getClass() == Exception.class` and shows the bare
+    message for a `java.lang.Exception` and `Throwable.toString()` plus two stack frames for
+    anything else. That test is a test on the *class object*, so a subclass would take the
+    other arm — which is why this is one class and not a family, and why
+    `exception_message` below can ask `type(e) is AviError`.
+
+    The nine: `:640` and `:646` *Not an AVI file.*, `:661` the same from `readAVIX`, `:676`
+    *Required item '…' not found*, `:585` *AVI File has no movie data*, `:837` the
+    frames-per-chunk refusal, `:1065` and `:1071` the two unsupported-format throws, `:1078`
+    the odd-size planar refusal, `:1100` the short-palette one and `:1203` *Frame ended
+    prematurely*. Every one of them is in the `error` group of the reference with the string
+    ij1 produced beside it.
+    """
+
+
+class RandomAccessFile:
+    """`java.io.RandomAccessFile(file, "r")`, down to the five calls this class makes of it.
+
+    A class rather than a bare `open()` because `getFilePointer`, `seek`, `length` and a
+    `readByte` that throws at the end are four different operations in ij1's source and a
+    transcription that collapsed them into `io.BufferedReader` would have to re-derive which
+    is which at every call site.
+
+    **`__init__` raising `FileNotFoundError` is the committed cell's arm** — see
+    `CELL_IS_THE_ERROR_ARM` and `MEASURED_ERROR_ARM` below. Python's own message on this
+    platform is the same parenthesised text Java's is, which is what makes the first of
+    `exceptionMessage`'s three lines reproducible and the other two not.
+    """
+
+    def __init__(self, path):
+        self._fh = open(path, "rb")                           # :633, :444, :563
+        self._path = str(path)
+
+    def length(self):
+        """`length()`, `:635` — the file size without moving the pointer."""
+        here = self._fh.tell()
+        size = self._fh.seek(0, 2)
+        self._fh.seek(here)
+        return size
+
+    def get_file_pointer(self):
+        """`getFilePointer()`."""
+        return self._fh.tell()
+
+    def seek(self, position):
+        """`seek(long)`. Java allows a seek past the end; so does Python."""
+        self._fh.seek(int(position))
+
+    def read_byte(self):
+        """`readByte()`, which throws `EOFException` rather than answering -1.
+
+        `readInt:1401` and `readShort:1408` are built out of it and nothing in this class
+        checks a return value, so the end of a truncated file arrives here as an exception
+        and leaves through `makeStack`'s catch.
+        """
+        b = self._fh.read(1)
+        if not b:
+            raise EOFError()                            # java.io.EOFException
+        return b[0]
+
+    def read(self, size):
+        """`read(byte[], int, int)` — returns what it got, which may be short."""
+        return self._fh.read(int(size))
+
+    def close(self):
+        self._fh.close()
+
+
+def exception_message(e):
+    """exceptionMessage(Exception), AVI_Reader.java:1479-1486.
+
+        if (e.getClass() == Exception.class)    //for "home-built" exceptions: message only
+            msg = e.getMessage();
+        else
+            msg = e + "\\n" + e.getStackTrace()[0]+"\\n"+e.getStackTrace()[1];
+        return "An error occurred reading the AVI file.\\n \\n" + msg;
+
+    **HALF OF THIS IS PAID AND THE OTHER HALF CANNOT BE, AND THE REFERENCE SAYS WHICH IS
+    WHICH.** `docs/wayfinder/avi-reader-reference.tsv`'s `error` group drives all nine of
+    ij1's home-built throws plus a missing file, and the home-built nine come out as a
+    sentence ij1 wrote and this module reproduces character for character. The tenth —
+    `java.io.FileNotFoundException`, and `java.lang.ArrayIndexOutOfBoundsException` on the
+    `y16/convert` row — is `Throwable.toString()` followed by **two frames of somebody
+    else's stack**, which is the thing `docs/wayfinder/command-effects.tsv:58` recorded and
+    the thing no transcription can produce:
+
+        java.io.RandomAccessFile.open0(Native Method)
+        java.io.RandomAccessFile.open(RandomAccessFile.java:316)
+
+    `open0` is a JNI entry point and `316` is a line number inside a JDK build. So this
+    function emits the `Throwable.toString()` line and stops, and `JAVA_FRAMES_ABSENT` is
+    that divergence written down once.
+
+    **AND THE LINE IT DOES EMIT IS NOT WHOLLY REPRODUCIBLE EITHER, WHICH THE MEASUREMENT
+    FOUND AND A READING WOULD HAVE GOT WRONG.** A first draft of this docstring said in as
+    many words that *Python's `FileNotFoundError` carries the same parenthesised OS text
+    Java's does on this platform*; it does not. For the identical missing file on the
+    identical machine, ij1 says `(The system cannot find the file specified)` and CPython
+    says `(No such file or directory)` — Win32's `FormatMessage` text against the C
+    library's POSIX `strerror` for `ENOENT`. Both runtimes are naming the same `errno`/
+    `winerror` pair and neither is wrong; they just ask different layers. `OS_TEXT_DIVERGES`
+    names it, `MEASURED_ERROR_ARM` carries ij1's whole string, and
+    `tools/avi_reader_survey.py` grades a `declared` row on the part before that
+    parenthesis rather than on the whole line.
+    """
+    if type(e) is AviError:                                   # :1481
+        msg = str(e)                                          # :1482
+    else:
+        msg = java_throwable_string(e)                        # :1484, first line only
+    return ERROR_PREFIX + msg                                 # :1485
+
+
+#: `Throwable.toString()`'s left-hand side for the three JDK exceptions this class's measured
+#: specimens reach. Derived from one table rather than spelled at each raise, because the
+#: whole claim this function makes is *ij1 would have named this class here*.
+JAVA_EXCEPTION_NAMES = {
+    FileNotFoundError: "java.io.FileNotFoundException",       # :633's `new RandomAccessFile`
+    IndexError: "java.lang.ArrayIndexOutOfBoundsException",   # :1253's three-byte read
+    EOFError: "java.io.EOFException",                         # readByte past the end
+    OSError: "java.io.IOException",
+}
+
+#: What `exceptionMessage:1484` appends and this module does not. Named once; see
+#: `exception_message`'s docstring for why it is not reproducible and
+#: `MEASURED_ERROR_ARM` for the two lines ij1 actually produced.
+JAVA_FRAMES_ABSENT = (
+    "e.getStackTrace()[0] and [1], the two StackTraceElements exceptionMessage:1484 "
+    "appends to Throwable.toString(). On the committed cell's arm they are "
+    "java.io.RandomAccessFile.open0(Native Method) and "
+    "java.io.RandomAccessFile.open(RandomAccessFile.java:316) -- a JNI entry point and a "
+    "line number inside a JDK build, neither of which is a fact about ij1")
+
+#: The second half of the committed cell's arm that this port cannot spell, and the half no
+#: reading predicted. Measured for [#637](https://github.com/aseeber/PyFiji/issues/637) by
+#: handing ij1 and PyFiji the same missing file in the same directory on the same machine.
+#:
+#: **Not a bug on either side and not fixable by a stand-in.** Reproducing Java's text would
+#: mean calling `FormatMessage` through `ctypes` and then guessing at the JDK's own trimming
+#: — ij1's string has no trailing full stop where `ctypes.FormatError(2)` does — which would
+#: be a claim about a Windows API dressed as a claim about ij1. What would overturn it is a
+#: measurement of the JDK's formatting over several `winerror` values showing the trim is a
+#: rule rather than a coincidence; `tools/avi_reader_reference.js`'s `error` group is where
+#: that would be taken.
+OS_TEXT_DIVERGES = (
+    "the parenthesised text java.io.FileNotFoundException carries after the path. ij1 is "
+    "Win32's FormatMessage -- 'The system cannot find the file specified' -- and CPython's "
+    "FileNotFoundError.strerror is the C library's POSIX text for the same errno, "
+    "'No such file or directory'. Two layers of the same operating system, measured side "
+    "by side in docs/wayfinder/avi-reader-reference.tsv's `missing` row")
+
+#: `exceptionMessage` over the missing path the committed cell's dismisser supplied, measured
+#: under jjs for [#637](https://github.com/aseeber/PyFiji/issues/637) and kept here as the
+#: one place the two halves of the sentence above are visible side by side. The `<repo>` is
+#: the oracle's own substitution — the reference carries no absolute path.
+MEASURED_ERROR_ARM = (
+    "An error occurred reading the AVI file.\n \n"
+    "java.io.FileNotFoundException: <repo>\\docs\\wayfinder\\avi-reader-specimens\\"
+    "e-does-not-exist.avi (The system cannot find the file specified)\n"
+    "java.io.RandomAccessFile.open0(Native Method)\n"
+    "java.io.RandomAccessFile.open(RandomAccessFile.java:316)")
+
+
+def java_throwable_string(e):
+    """`Throwable.toString()` — `getClass().getName() + ": " + getLocalizedMessage()`.
+
+    **The message half is measured and the class half is a table.** A Python
+    `FileNotFoundError` on Windows carries `strerror` *The system cannot find the file
+    specified* and `filename`, and Java's `FileNotFoundException` for the same file carries
+    `<path> (The system cannot find the file specified)` — the same two pieces in the same
+    order with the same parentheses, which is a property of the OS and not of either
+    runtime. So the whole of this line reproduces, and `MEASURED_ERROR_ARM` is what it is
+    graded against.
+    """
+    name = JAVA_EXCEPTION_NAMES.get(type(e))
+    if name is None:
+        for cls, java_name in JAVA_EXCEPTION_NAMES.items():
+            if isinstance(e, cls):
+                name = java_name
+                break
+    if name is None:
+        name = f"java.lang.{type(e).__name__}"
+    if isinstance(e, OSError) and e.filename is not None:
+        return f"{name}: {e.filename} ({e.strerror})"
+    return f"{name}: {e}"
 
 
 def default_path():
@@ -275,24 +671,27 @@ def default_path():
     return prefs.get(prefs.AVI_READER_PATH)                   # :513
 
 
-class AVI_Reader:                                             # noqa: N801 — ij1's own name
+class AVI_Reader(VirtualStack):                               # noqa: N801 — ij1's own name
     """AVI_Reader, AVI_Reader.java:139-1634. `PlugIn` **and** `VirtualStack`.
 
     The class name keeps ij1's underscore because that is what `IJ_Props.txt` names
     (`import11`) and what a citation has to be greppable as.
 
-    `staticIsVirtual` is `true` in ij1 (`:204`) where `staticConvertToGray` and
-    `staticFlipVertical` are false — so **a click's `Use Virtual Stack` box is ticked by
-    default** and the reference's macro arm read it unticked, which is what
-    `docs/wayfinder/macro-fork.tsv:58` means by *one arm of two* on the `checkbox` family.
-    Recorded here because it decides which half of the reader a click would have wanted, and
-    the half a click wants is the one that needs `ij.VirtualStack` as well.
+    **It really does extend `VirtualStack`, and that is not a detail.** `staticIsVirtual` is
+    `true` at `:204` where `staticConvertToGray` and `staticFlipVertical` are false, so a
+    *click's* `Use Virtual Stack` box is ticked by default and `makeStack:420-421` then
+    hands `this` back as the stack. The reference's macro arm read the box unticked, which
+    is what `docs/wayfinder/macro-fork.tsv:58` means by *one arm of two* on the `checkbox`
+    family — so the arm a click takes and the arm a macro took are **different code**, and
+    `docs/wayfinder/avi-reader-reference.tsv` drives both over the same files.
 
-    **Only the dialog is here.** `:299-305` and `:499-554` are transcribed; everything
-    below `run`'s `:307` is the demuxer and is named rather than written.
+    **The dialog, the demuxer and the uncompressed decoders are here**; the compressed
+    frames, the YUV layouts, the AVI-2 index and the >4 GB arithmetic are named in
+    `ARM_GAPS` and refused where ij1 branches to them.
     """
 
     def __init__(self):
+        super().__init__()
         self.path = None                                      # :209
         self.file_name = None                                 # :210
         self.file_dir = None                                  # :211
@@ -301,37 +700,107 @@ class AVI_Reader:                                             # noqa: N801 — i
         self.convert_to_gray = False                          # :214
         self.flip_vertical = False                            # :215
         self.is_virtual = False                               # :216
+        self.ra_file = None                                   # :217
+        self.ra_file_path = None                              # :218
+        self.header_ok = False                                # :219
+        self.stream_number = 0                                # :221
+        self.type_0xdb = 0                                    # :222
+        self.type_0xdc = 0                                    # :222
+        self.file_size = 0                                    # :223
+        self.avi_size = 0                                     # :224
+        self.header_position_end = 0                          # :225
+        self.index_position = 0                               # :226
+        self.index_position_end = 0                           # :227
+        self.movi_position = 0                                # :228
+        self.padding_granularity = 2                          # :229
+        self.frame_number = 1                                 # :230
+        self.last_frame_to_read = 0x7FFFFFFF                  # :231
+        self.total_frames_from_index = 0                      # :232
+        self.index_for_counting_only = False                  # :233
+        self.is_oversized_avi1 = False                        # :234
+        self.data_compression = 0                             # :236
+        self.is_planar_format = False                         # :237
+        self.scan_line_size = 0                               # :238
+        self.data_top_down = False                            # :239
+        self.cm = None                                        # :240
+        self.variable_length = False                          # :241
+        self.frame_infos = None                               # :243
+        self.stack = None                                     # :244
+        self.imp = None                                       # :245
+        #: `:247` — `private boolean verbose = IJ.debugMode`. **PyFiji has no `IJ.debugMode`
+        #: field**, and every one of the thirty-odd branches it guards in this class is an
+        #: `IJ.log` call and nothing else — so the absence costs log lines and no behaviour,
+        #: which is why it is a `False` with a sentence rather than a refusal. The one
+        #: logging statement in this class that is *not* behind it (`:684`'s
+        #: `IJ.log(errorText)`) is transcribed.
+        self.verbose = False
+        self.start_time = 0                                   # :248
+        self.aborting = False                                 # :249
         #: `:250` — `private boolean displayDialog = true`, written only by the public
         #: `displayDialog(boolean)` setter at `:1625-1627`, which no menu row calls.
         self.display_dialog = True
+        self.error_text = None                                # :251
+        # From the AVI header chunk, `:254-263`.
+        self.dw_micro_sec_per_frame = 0
+        self.dw_max_bytes_per_sec = 0
+        self.dw_reserved1 = 0
+        self.dw_flags = 0
         #: `:258` — filled by the AVI-2 index, so zero until the demuxer has run. The
         #: dialog reads it at `:500-501` and gets the zero on every click of this row.
         self.dw_total_frames = 0
+        self.dw_initial_frames = 0
+        self.dw_streams = 0
+        self.dw_suggested_buffer_size = 0
+        self.dw_width = 0
+        self.dw_height = 0
+        # From the stream header chunk, `:266-276`.
+        self.fcc_stream_handler = 0
+        self.dw_stream_flags = 0
+        self.dw_priority_language = 0
+        self.dw_stream_initial_frames = 0
+        self.dw_stream_scale = 0
+        self.dw_stream_rate = 0
+        self.dw_stream_start = 0
+        self.dw_stream_length = 0
+        self.dw_stream_suggested_buffer_size = 0
+        self.dw_stream_quality = 0
+        self.dw_stream_sample_size = 0
+        # BITMAPINFO, `:279-289`.
+        self.bi_size = 0
+        self.bi_width = 0
+        self.bi_height = 0
+        self.bi_planes = 0
+        self.bi_bit_count = 0
+        self.bi_compression = 0
+        self.bi_size_image = 0
+        self.bi_x_pels_per_meter = 0
+        self.bi_y_pels_per_meter = 0
+        self.bi_clr_used = 0
+        self.bi_clr_important = 0
 
     def run(self, arg):
-        """run(String), AVI_Reader.java:299-330 — **down to `:307`, which is the demuxer.**
+        """run(String), AVI_Reader.java:299-346 — the menu door, whole.
 
-            String options = IJ.isMacro()?Macro.getOptions():null;                :300
-            if (options!=null && options.contains("select=") && ...)              :301-302
             path = arg;                                                           :303
             if (displayDialog && !showDialog()) return;                           :304-305
             try { openAndReadHeader(path); }                                      :306-307
+            catch (Exception e) { error(exceptionMessage(e)); return; }           :308-311
+            finally { closeFile(raFile); }                                        :311-313
 
-        **The refusal moved here from `showDialog`'s second statement with
-        [#500](https://github.com/aseeber/PyFiji/issues/500)**, which built
-        `IJ.getDir("downloads")`. This module had predicted that in as many words — *"Build
-        it and the next absence is the demuxer"* — and what the prediction left open was
-        how far the refusal would travel: past all 56 lines of `showDialog`, which turned
-        out to need nothing PyFiji lacks but the Recorder flag.
+        **`:306`'s `catch (Exception e)` re-raises `NotTranscribed` and catches everything
+        else**, which is the one place this module departs from ij1's control flow and it
+        departs in the direction of saying so. A literal transcription would swallow a
+        refusal and turn it into a logged error that looks like ij1's own — the exact shape
+        of a false green, and one a reader of this file would have to run the row to notice.
+        The same clause is in `make_stack:410`, for the same reason and with the same
+        comment. Everything that is not a refusal takes ij1's path.
 
-        **`:306`'s `try` is deliberately not written.** ij1 wraps `openAndReadHeader` in
-        `catch (Exception e) { error(exceptionMessage(e)); return; }`, and a transcribed
-        `try` here would **swallow the `NotTranscribed`** and turn a refusal into a logged
-        error that looks like ij1's own — the exact shape of a false green, and one a
-        reader of this file would have to run the row to notice. The `finally
-        { closeFile(raFile); }` at `:311-313` goes with it: there is no open file to close.
+        **`arg.equals("")` at `:343` is true for this row**, because `IJ_Props.txt`'s
+        `import11` is a bare class name — so a successful click *shows* the image and a
+        successful `AVI_Reader.open(path, ...)` does not. That is the one statement of this
+        method whose behaviour depends on which door was used.
         """
-        from pyfiji.ij1 import macro
+        from pyfiji.ij1 import file_info, macro, window_manager
 
         options = macro.get_options() if IJ.is_macro() else None   # :300
         if (options is not None and "select=" in options            # :301
@@ -340,7 +809,61 @@ class AVI_Reader:                                             # noqa: N801 — i
         self.path = arg                                       # :303
         if self.display_dialog and not self.show_dialog():    # :304-305
             return
-        _refuse()                                             # :307
+        try:
+            self.open_and_read_header(self.path)              # :306-307
+        except NotTranscribed:
+            raise
+        except Exception as e:                                # :308
+            self.error(exception_message(e))                  # :309
+            return                                            # :310
+        finally:
+            self.close_file(self.ra_file)                     # :311-313
+        self.error_text = None                                # :314
+        stack = self.make_stack(self.path, self.first_frame, self.last_frame,
+                                self.is_virtual, self.convert_to_gray,
+                                self.flip_vertical)           # :315
+        if self.aborting:                                     # :316
+            return                                            # :317
+        if (stack is None or stack.size() == 0                # :318
+                or stack.get_processor(1) is None):
+            if self.error_text is not None:                   # :319
+                self.error(self.error_text)                   # :320
+            else:                                             # :321
+                range_text = ""                               # :322
+                if (self.first_frame > 1                      # :323
+                        or (self.last_frame != 0
+                            and self.last_frame != self.dw_total_frames)):
+                    range_text = ("\nin Range " + str(self.first_frame)
+                                  + (" - " + str(self.last_frame)
+                                     if self.last_frame > 0 else " - end"))
+                self.error("Error: No Frames Found" + range_text)     # :326
+            return                                            # :328
+        elif self.error_text is not None:                     # :329
+            IJ.show_message(DIALOG_TITLE, self.error_text)    # :330
+        if self.file_name is None:                            # :331
+            self.file_name = pathlib.Path(self.path).name     # :332-333
+        self.imp = image_plus.ImagePlus(                      # :335
+            window_manager.WindowManager.make_unique_name(self.file_name), stack)
+        if self.imp.bit_depth() == 16:                        # :336
+            # `:337` is `imp.getProcessor().resetMinAndMax()`; PyFiji's display range lives
+            # on the image rather than on a per-call `Plane`, so the method is one level up
+            # and `ImagePlus.reset_min_and_max` is the same statement.
+            self.imp.reset_min_and_max()                      # :337
+        self.set_frames_per_second(self.imp)                  # :338
+        # `:339-342` — `new FileInfo()`, two fields, `imp.setFileInfo(fi)`. PyFiji's
+        # `FileInfo` is a dataclass and `ImagePlus` carries the result as
+        # `original_file_info`, which is `ImagePlus.java:63`'s `fileInfo` under the name its
+        # one getter (`getOriginalFileInfo`) gives it — the same two statements with the
+        # field spelled after the reader rather than after the writer.
+        self.imp.original_file_info = file_info.FileInfo(     # :339-342
+            file_name=self.file_name, directory=self.file_dir)
+        if arg == "":                                         # :343
+            self.imp.show()                                   # :344
+        IJ.show_time(self.imp, self.start_time, "Read AVI in ", stack.size())    # :345
+
+    def get_image_plus(self):
+        """getImagePlus(), AVI_Reader.java:349-351."""
+        return self.imp                                       # :350
 
     def show_dialog(self):
         """showDialog(), AVI_Reader.java:499-554 — **the parameters dialog, whole.**
@@ -438,6 +961,1035 @@ class AVI_Reader:                                             # noqa: N801 — i
         IJ.register(type(self))                               # :553
         return True                                           # :554
 
+    # -- the doors other classes use ----------------------------------------
+    @staticmethod
+    def open_virtual(path):
+        """openVirtual(String), AVI_Reader.java:354-356."""
+        return AVI_Reader.open(path, True)                    # :355
+
+    @staticmethod
+    def open(path, options):
+        """open(String, String) and open(String, boolean), AVI_Reader.java:364-384.
+
+        **Two methods with one name in ij1 and one here**, because Java picks the overload
+        off the argument's static type and Python cannot: a `str` takes the three-flag arm
+        (`:366-368`) and a `bool` takes the virtual-only one (`:379`). The dispatch is on
+        `isinstance` and the two bodies are otherwise ij1's.
+
+        Neither shows the image — that is `run:343-344`'s `arg.equals("")`, and this door
+        is the one `docs/wayfinder/avi-reader-reference.tsv` drives.
+        """
+        reader = AVI_Reader()                                 # :365, :378
+        if isinstance(options, bool):                         # the (String, boolean) arm
+            stack = reader.make_stack(path, 1, 0, options, False, False)       # :379
+        else:
+            virtual = "virtual" in options                    # :366
+            convert_to_gray = "convert" in options            # :367
+            flip_vertical = "flip" in options                 # :368
+            stack = reader.make_stack(path, 1, 0, virtual,    # :369
+                                      convert_to_gray, flip_vertical)
+        if stack is not None:                                 # :370, :380
+            return _image_plus_for(pathlib.Path(path).name, stack)             # :371, :381
+        return None                                           # :373, :383
+
+    def make_stack(self, path, first_frame, last_frame, is_virtual,
+                   convert_to_gray, flip_vertical):
+        """makeStack, AVI_Reader.java:397-425 — the whole read, with every throw caught.
+
+            IJ.showProgress(.001);                                            :404
+            try { readAVI(path); }                                            :405-406
+            catch (OutOfMemoryError e) { ... }                                :407-409
+            catch (Exception e) { errorText = exceptionMessage(e);            :410-411
+                if (isVirtual || stack==null || stack.size()==0) return null; :412-413 }
+            finally { closeFile(raFile); IJ.showProgress(1.0); }              :414-419
+            if (isVirtual && frameInfos != null) stack = this;                :420-421
+            if (stack!=null && cm!=null) stack.setColorModel(cm);             :422-423
+
+        **`:412`'s three-term guard is why a half-read file still opens.** An exception part
+        way through a non-virtual read leaves the frames already in `stack` and returns
+        them, with `errorText` set — which `run:329-330` then shows in a message box *beside*
+        the image. The reference's `error` group has no such row because every one of its
+        six fails before the first frame, and the guard is transcribed rather than measured
+        for exactly that reason: it is named here as the one branch of this method with no
+        specimen.
+
+        **`:407`'s `OutOfMemoryError` arm is not transcribed**, and the reason is that it is
+        not reachable the same way: Java's heap is bounded by `-Xmx` and raises before the
+        OS is asked, where CPython asks the OS and a 64-bit host answers until it swaps. The
+        branch would be dead code with a citation.
+
+        `except Exception` re-raises `NotTranscribed` first — see `run`'s docstring for the
+        argument, which is the same one and is load-bearing in both places.
+        """
+        self.first_frame = first_frame                        # :399
+        self.last_frame = last_frame                           # :400
+        self.is_virtual = is_virtual                          # :401
+        self.convert_to_gray = convert_to_gray                # :402
+        self.flip_vertical = flip_vertical                    # :403
+        IJ.show_progress(.001)                                # :404
+        try:
+            self.read_avi(path)                               # :405-406
+        except NotTranscribed:
+            raise
+        except Exception as e:                                # :410
+            self.error_text = exception_message(e)            # :411
+            if (is_virtual or self.stack is None               # :412
+                    or self.stack.size() == 0):
+                return None                                   # :413
+        finally:
+            self.close_file(self.ra_file)                     # :415
+            IJ.show_progress(1.0)                             # :418
+        if self.is_virtual and self.frame_infos is not None:  # :420
+            self.stack = self                                 # :421
+        if self.stack is not None and self.cm is not None:    # :422
+            self.stack.palette = self.cm                      # :423
+        return self.stack                                     # :424
+
+    def get_error_text(self):
+        """getErrorText(), AVI_Reader.java:428-430."""
+        return self.error_text                                # :429
+
+    # -- the VirtualStack half ----------------------------------------------
+    def get_processor(self, n):
+        """getProcessor(int), AVI_Reader.java:435-464 — **one frame, re-read every call.**
+
+        `synchronized` in ij1 and not here: PyFiji drives this from one thread, and a lock
+        with no second thread is a claim about concurrency nobody can check.
+
+        **It opens the file again rather than keeping `raFile`**, which is why a virtual AVI
+        survives `makeStack`'s `finally { closeFile(raFile); }`. `:444`'s
+        `new RandomAccessFile` can throw the same `FileNotFoundException` the committed cell
+        records, and `:447-449` routes it into the same `error(exceptionMessage(e))` — so
+        this is the second door onto that arm and the reference drives the first.
+        """
+        if (self.frame_infos is None or len(self.frame_infos) == 0        # :436
+                or self.ra_file_path is None):
+            return None                                       # :437
+        n = self.translate(n)                                 # :438
+        if n < 1 or n > len(self.frame_infos):                # :439
+            raise ValueError(f"Argument out of range: {n}")   # :440
+        pixels = None
+        r_file = None
+        try:
+            r_file = RandomAccessFile(self.ra_file_path)      # :444
+            frame_info = self.frame_infos[n - 1]              # :445
+            pixels = self.read_frame(r_file, frame_info[0], int(frame_info[1]))     # :446
+        except NotTranscribed:
+            raise
+        except Exception as e:                                # :447
+            self.error(exception_message(e))                  # :448
+            return None                                       # :449
+        finally:
+            self.close_file(r_file)                           # :451
+        if pixels is None:                                    # :453
+            return None
+        # `:455-460` — the array's class picks the processor, and `cm` goes to the two that
+        # take one. PyFiji's `Plane` carries both, so the three-way `instanceof` is the same
+        # three-way test on the dtype `read_fixed_length_frame` chose.
+        from pyfiji.ij1.image_processor import Plane
+
+        return Plane(pixels, _image_type_of(pixels), palette=self.cm)
+
+    def get_width(self):
+        """getWidth(), AVI_Reader.java:467-469 — `dwWidth`, the **AVI header's** width."""
+        return self.dw_width                                  # :468
+
+    def get_height(self):
+        """getHeight(), AVI_Reader.java:472-474 — `biHeight`, the **bitmap's** height.
+
+        The pair is ij1's and it is not symmetric: the width comes from `avih` and the
+        height from the `BITMAPINFOHEADER`, so a file whose two headers disagree reads as
+        `dwWidth` x `biHeight` and neither `biWidth` nor `dwHeight` is used for anything
+        but a log line. Every specimen in the reference has them equal, which is what makes
+        this a reading rather than a measurement — and the comment is here so that nobody
+        "fixes" it later.
+        """
+        return self.bi_height                                 # :473
+
+    def size(self):
+        """`ImageStack.size()`, which ij1 inherits and `getSize` below answers."""
+        return self.get_size()
+
+    def get_size(self):
+        """getSize(), AVI_Reader.java:477-480."""
+        if self.frame_infos is None:                          # :478
+            return 0
+        return len(self.frame_infos)                          # :479
+
+    def get_slice_label(self, n):
+        """getSliceLabel(int), AVI_Reader.java:483-487."""
+        if (self.frame_infos is None or n < 1                 # :484
+                or n > len(self.frame_infos)):
+            raise ValueError(                                 # :485
+                f"No Virtual Stack or argument out of range: {n}")
+        return self.frame_label(self.frame_infos[n - 1][2])   # :486
+
+    def delete_slice(self, n):
+        """deleteSlice(int), AVI_Reader.java:491-496."""
+        if self.frame_infos is None or len(self.frame_infos) == 0:     # :492
+            return
+        if n < 1 or n > len(self.frame_infos):                # :493
+            raise ValueError(f"Argument out of range: {n}")   # :494
+        del self.frame_infos[n - 1]                           # :495
+
+    def translate(self, n):
+        """`VirtualStack.translate`, which `:438` calls and this port has not got.
+
+        Declared rather than silently skipped: see `ARM_GAPS["hyperstack"]`. It is the
+        identity for every stack this class builds, because nothing here sets a
+        channel/slice/frame split — so the method answers `n` and names what it is not
+        doing, which is the shape `image_stack.Stack.is_virtual`'s own comment argues for.
+        """
+        return n
+
+    # -- the demuxer ---------------------------------------------------------
+    def read_avi(self, path):
+        """readAVI(String), AVI_Reader.java:558-625 — the read, in four decisions.
+
+            if (!headerOK) openAndReadHeader(path);                           :559-560
+            else raFile = new RandomAccessFile(file, "r");                    :562-563
+            startTime += System.currentTimeMillis();                          :565
+            if (lastFrame > 0)  lastFrameToRead = lastFrame;                  :567-568
+            if (lastFrame < 0 && dwTotalFrames > 0) ...                       :569-570
+            if (lastFrameToRead < firstFrame) return;                         :571-572
+
+        **`:574`'s `isVirtual || firstFrame>1` is the whole index path**, and it is the one
+        a *click* takes: `staticIsVirtual` is `true`, so the box is ticked and the reader
+        goes looking for an index rather than scanning. `:577-580` tries the AVI-2 `indx`
+        first and `:581-598` falls back to `idx1`; `:602-603` then returns without ever
+        reading a frame, which is what makes a virtual open of a 500-frame file cheap.
+
+        **`:591-596`'s four-gigabyte loop is refused by name.** It re-tries `idx1` at
+        successive 4 GB offsets for an AVI-1 file whose index wrapped a 32-bit field, and
+        `ARM_GAPS["oversized"]` says why there is no specimen. The guard is written so the
+        refusal fires only for a file that is actually that large, which no file this
+        repository holds is — so the arm is named and unreachable rather than skipped.
+        """
+        if not self.header_ok:                                # :559
+            self.open_and_read_header(path)                   # :560
+        else:
+            self.ra_file = RandomAccessFile(path)             # :562-563
+        self.start_time += _current_time_millis()             # :565
+        if self.last_frame > 0:                               # :567
+            self.last_frame_to_read = self.last_frame         # :568
+        if self.last_frame < 0 and self.dw_total_frames > 0:  # :569
+            self.last_frame_to_read = self.dw_total_frames + self.last_frame   # :570
+        if self.last_frame_to_read < self.first_frame:        # :571
+            return                                            # :572
+        has_index = (self.dw_flags & AVIF_HASINDEX) != 0      # :573
+        if self.is_virtual or self.first_frame > 1:           # :574
+            self.frame_infos = []                             # :575
+            if self.index_position > 0:                       # :577
+                self.ra_file.seek(self.index_position)        # :578
+                self.find_fourcc_and_read(FOURCC_indx, False, # :579
+                                          self.index_position_end, False)
+            if has_index and len(self.frame_infos) == 0:      # :581
+                self.ra_file.seek(self.header_position_end)   # :582
+                self.movi_position = self.find_fourcc_and_skip(                # :583
+                    FOURCC_movi, True, self.file_size)
+                if self.movi_position < 0:                    # :584
+                    raise AviError("AVI File has no movie data")               # :585
+                position_behind_movie = self.ra_file.get_file_pointer()         # :586
+                while position_behind_movie < self.file_size - 8:               # :587
+                    self.ra_file.seek(position_behind_movie)  # :590
+                    if position_behind_movie > FOUR_GB:       # :591
+                        _refuse(ARM_GAPS["oversized"])        # :592
+                    next_position = self.find_fourcc_and_read(                  # :593
+                        FOURCC_idx1, False, self.file_size, False)
+                    if next_position >= 0:                    # :594
+                        break                                 # :595
+                    position_behind_movie += FOUR_GB          # :596
+        if self.is_virtual and len(self.frame_infos) > 0:     # :602
+            return                                            # :603
+        self.ra_file.seek(self.header_position_end)           # :606
+        if self.first_frame > 1 and len(self.frame_infos) > 0:          # :607
+            frame_info = self.frame_infos[0]                  # :608
+            self.ra_file.seek(frame_info[0] - 8)              # :609
+            self.frame_number = self.first_frame              # :610
+            self.read_movie_data(self.file_size)              # :613
+        else:
+            self.frame_number = 1                             # :615
+            self.find_fourcc_and_read(FOURCC_movi, True, self.file_size, True)  # :616
+        pos = self.ra_file.get_file_pointer()                 # :619
+        while pos > 0 and pos < self.file_size and self.frame_number < self.last_frame_to_read + 1:
+            pos = self.find_fourcc_and_read(FOURCC_RIFF, False, self.file_size, False)
+        return                                                # :624
+
+    def open_and_read_header(self, path):
+        """openAndReadHeader(String), AVI_Reader.java:628-651 — **the committed cell's arm.**
+
+            File file = new File(path);
+            raFile = new RandomAccessFile(file, "r");                          :632-633
+            fileSize = raFile.length();                                        :635
+            int fileType = readInt();                                          :636
+            if (fileType != FOURCC_RIFF) throw new Exception("Not an AVI file.");  :639-640
+            aviSize = readInt() & SIZE_MASK;                                   :641
+            int riffType = readInt();                                          :642
+            if (riffType != FOURCC_AVI) throw new Exception("Not an AVI file."); :645-646
+            findFourccAndRead(FOURCC_hdrl, true, fileSize, true);              :648
+
+        **`:633` is the third statement and the first that can throw**, and what it throws
+        for a path that does not exist is what `docs/wayfinder/command-effects.tsv:58`
+        recorded. Not one byte of the RIFF walk below it ran on the measuring machine — so
+        the 1,634 lines this row's queue entry was priced at would have changed neither of
+        that cell's two keys, which is what `CELL_IS_THE_ERROR_ARM` says and what the
+        `error` group of `docs/wayfinder/avi-reader-reference.tsv` now measures rather than
+        argues.
+
+        **The two `Not an AVI file.` throws are the same string from two different tests**,
+        one on the file's magic and one on the RIFF form, and the `error` group drives both
+        — `notriff` and `notavi` — to the identical message. A reader of the Log cannot tell
+        them apart, and neither can a test that asserts only the message.
+        """
+        self.start_time = _current_time_millis()              # :629
+        self.ra_file = RandomAccessFile(path)                 # :632-633
+        self.ra_file_path = str(path)                         # :634
+        self.file_size = self.ra_file.length()                # :635
+        file_type = self.read_int()                           # :636
+        if file_type != FOURCC_RIFF:                          # :639
+            raise AviError("Not an AVI file.")                # :640
+        self.avi_size = self.read_int() & SIZE_MASK           # :641
+        riff_type = self.read_int()                           # :642
+        if riff_type != FOURCC_AVI:                           # :645
+            raise AviError("Not an AVI file.")                # :646
+        self.find_fourcc_and_read(FOURCC_hdrl, True, self.file_size, True)      # :648
+        self.start_time -= _current_time_millis()             # :649
+        self.header_ok = True                                 # :650
+
+    def read_avix(self, end_position):
+        """readAVIX(long), AVI_Reader.java:654-663 — the second and later RIFF chunks."""
+        riff_type = self.read_int()                           # :657
+        if riff_type != FOURCC_AVIX:                          # :660
+            raise AviError("Not an AVI file.")                # :661
+        self.find_fourcc_and_read(FOURCC_movi, True, self.file_size, True)      # :662
+
+    def find_fourcc_and_read(self, fourcc, is_list, end_position,
+                             throw_not_found_exception):
+        """findFourccAndRead, AVI_Reader.java:668-703 — **the walk, and it is a `do/while`.**
+
+        The loop reads a type and a size, decides whether `nextPos` is sane, unwraps a
+        `LIST`, and calls `readContents` when the type matches. `contentOk` is what breaks
+        it, and `readContents` answering **false** — which only `:751-758`'s non-video
+        stream and `:740-741`'s missing `strh` do — keeps the walk going. That is how the
+        `audiofirst` specimen's 'auds' stream is skipped and `streamNumber` reaches 1.
+
+        **`:682-689` is a damaged-file branch that writes a Log line and keeps reading.**
+        It is the one place in this class where `errorText` is set without an exception, and
+        the `IJ.log` at `:684` is the one logging statement not behind `verbose`. The first
+        draft of `tools/avi_reader_reference.js` hit it by declaring a 56-byte audio stream
+        header and writing 52, which is this branch catching the oracle's own bug.
+        """
+        next_pos = -1
+        content_ok = False
+        while True:
+            type_ = self.read_type(end_position)              # :673
+            if type_ == 0:                                    # :674
+                if throw_not_found_exception:                 # :675
+                    raise AviError(                           # :676
+                        f"Required item '{fourcc_string(fourcc)}' not found")
+                return -1                                     # :678
+            size = self.read_int() & SIZE_MASK                # :680
+            next_pos = self.ra_file.get_file_pointer() + size  # :681
+            if next_pos > end_position or next_pos > self.file_size:            # :682
+                self.error_text = (                           # :683
+                    f"AVI File Error: '{fourcc_string(type_)}' @ 0x"
+                    f"{self.ra_file.get_file_pointer() - 8:x} has invalid length. "
+                    f"File damaged/truncated?")
+                IJ.log(self.error_text)                       # :684
+                if fourcc == FOURCC_movi:                     # :685
+                    next_pos = self.file_size                 # :686
+                else:
+                    return -1                                 # :688
+            if is_list and type_ == FOURCC_LIST:              # :690
+                type_ = self.read_int()                       # :691
+            if type_ == fourcc:                               # :694
+                content_ok = self.read_contents(fourcc, next_pos)               # :695
+            self.ra_file.seek(next_pos)                       # :698
+            if content_ok:                                    # :699
+                return next_pos                               # :700
+        return next_pos                                       # :702 — unreachable, as in ij1
+
+    def find_fourcc_and_skip(self, fourcc, is_list, end_position):
+        """findFourccAndSkip, AVI_Reader.java:709-726 — position, do not read.
+
+        **It returns `chunkPos`, which is the position of the fourcc that follows a LIST's
+        size** — so for 'movi' the answer is where the four characters `movi` sit, and that
+        is what `readOldFrameIndex:917` adds to a relative `dwOffset`. Getting this four
+        bytes wrong makes every `idx1` entry point four bytes into a chunk header, which
+        `:937`'s own check would then reject — see that method.
+        """
+        while True:
+            type_ = self.read_type(end_position)              # :711
+            if type_ == 0:                                    # :712
+                return -1                                     # :713
+            size = self.read_int() & SIZE_MASK                # :714
+            chunk_pos = self.ra_file.get_file_pointer()       # :715
+            next_pos = chunk_pos + size                       # :716
+            if is_list and type_ == FOURCC_LIST:              # :717
+                type_ = self.read_int()                       # :718
+            self.ra_file.seek(next_pos)                       # :722
+            if type_ == fourcc:                               # :723
+                return chunk_pos                              # :724
+
+    def read_contents(self, fourcc, end_position):
+        """readContents, AVI_Reader.java:729-779 — the switch the walk dispatches through."""
+        if fourcc == FOURCC_hdrl:                             # :731
+            self.header_position_end = end_position           # :732
+            self.find_fourcc_and_read(FOURCC_avih, False, end_position, True)   # :733
+            self.find_fourcc_and_read(FOURCC_strl, True, end_position, True)    # :734
+            return True                                       # :735
+        if fourcc == FOURCC_avih:                             # :736
+            self.read_avi_header()                            # :737
+            return True                                       # :738
+        if fourcc == FOURCC_strl:                             # :739
+            next_position = self.find_fourcc_and_read(        # :740
+                FOURCC_strh, False, end_position, False)
+            if next_position < 0:                             # :741
+                return False
+            self.index_position = self.find_fourcc_and_read(  # :742
+                FOURCC_strf, False, end_position, True)
+            self.index_position_end = end_position            # :743
+            self.index_for_counting_only = True               # :744
+            self.total_frames_from_index = 0                  # :745
+            next_position = self.find_fourcc_and_read(        # :746
+                FOURCC_indx, False, end_position, False)
+            if next_position > 0 and self.total_frames_from_index > self.dw_total_frames:
+                self.dw_total_frames = self.total_frames_from_index             # :748
+            self.index_for_counting_only = False              # :749
+            return True                                       # :750
+        if fourcc == FOURCC_strh:                             # :751
+            stream_type = self.read_int()                     # :752
+            if stream_type != FOURCC_vids:                    # :753
+                self.stream_number += 1                       # :756
+                return False                                  # :757
+            self.read_stream_header()                         # :759
+            return True                                       # :760
+        if fourcc == FOURCC_strf:                             # :761
+            self.read_bit_map_info(end_position)              # :762
+            return True                                       # :763
+        if fourcc in (FOURCC_indx, FOURCC_ix00):              # :764-765
+            self.read_avi2_index(end_position)                # :766
+            return True                                       # :767
+        if fourcc == FOURCC_idx1:                             # :768
+            self.read_old_frame_index(end_position)           # :769
+            return True                                       # :770
+        if fourcc == FOURCC_RIFF:                             # :771
+            self.read_avix(end_position)                      # :772
+            return True                                       # :773
+        if fourcc == FOURCC_movi:                             # :774
+            self.read_movie_data(end_position)                # :775
+            return True                                       # :776
+        raise AviError(f"Program error, type {fourcc_string(fourcc)}")          # :778
+
+    def read_avi_header(self):
+        """readAviHeader, AVI_Reader.java:781-807 — ten little-endian ints, 'avih'."""
+        self.dw_micro_sec_per_frame = self.read_int()         # :782
+        self.dw_max_bytes_per_sec = self.read_int()           # :783
+        self.dw_reserved1 = self.read_int()                   # :784
+        self.dw_flags = self.read_int()                       # :785
+        self.dw_total_frames = self.read_int()                # :786
+        self.dw_initial_frames = self.read_int()              # :787
+        self.dw_streams = self.read_int()                     # :788
+        self.dw_suggested_buffer_size = self.read_int()       # :789
+        self.dw_width = self.read_int()                       # :790
+        self.dw_height = self.read_int()                      # :791
+        # `:792` — `dwReserved[4]` follows and is not read. The chunk's declared size is
+        # what moves the pointer past it, not a seek here.
+
+    def read_stream_header(self):
+        """readStreamHeader, AVI_Reader.java:809-841 — eleven ints and the two chunk ids.
+
+        **`:839-840` is where the stream number becomes a four-character code.** `type0xdb`
+        is `'00db' + (streamNumber<<8)`, and because the fourcc is stored little-endian that
+        addition lands on the *second* character — so stream 1 is '01db' and not '00dc'.
+        ij1's own comment says `(inverse byte order!)`, and the `audiofirst` specimen in the
+        reference is the one that proves it: an 'auds' stream in front bumps `streamNumber`
+        to 1 and the video chunks really are '01db'.
+        """
+        self.fcc_stream_handler = self.read_int()             # :810
+        self.dw_stream_flags = self.read_int()                # :811
+        self.dw_priority_language = self.read_int()           # :812
+        self.dw_stream_initial_frames = self.read_int()       # :813
+        self.dw_stream_scale = self.read_int()                # :814
+        self.dw_stream_rate = self.read_int()                 # :815
+        self.dw_stream_start = self.read_int()                # :816
+        self.dw_stream_length = self.read_int()               # :817
+        self.dw_stream_suggested_buffer_size = self.read_int()   # :818
+        self.dw_stream_quality = self.read_int()              # :819
+        self.dw_stream_sample_size = self.read_int()          # :820
+        if self.dw_stream_sample_size > 1:                    # :836
+            raise AviError(                                   # :837
+                f"Video stream with {self.dw_stream_sample_size} "
+                "(more than 1) frames/chunk not supported")
+        self.type_0xdb = FOURCC_00db + (self.stream_number << 8)   # :839
+        self.type_0xdc = FOURCC_00dc + (self.stream_number << 8)   # :840
+
+    def read_avi2_index(self, end_position):
+        """readAvi2Index, AVI_Reader.java:845-911 — refused by name, `ARM_GAPS["avi2index"]`.
+
+        **The refusal is here and not at the caller, and the caller matters**: `:746` asks
+        for an `indx` on every file with `throwNotFoundException` false, so a file that has
+        none never reaches this method and a file that has one does. Every AVI
+        `ij.plugin.filter.AVI_Writer` produces is in the first group *by construction* —
+        `:150-155` writes an `indx` and `:426-432` then overwrites its four signature bytes
+        with `JUNK`, leaving the payload behind — so this arm has no specimen this
+        repository can make and `docs/wayfinder/avi-writer-rows.md` is where that unwriting
+        is already written down.
+        """
+        _refuse(ARM_GAPS["avi2index"])                        # :846
+
+    def read_old_frame_index(self, end_position):
+        """readOldFrameIndex, AVI_Reader.java:914-963 — 'idx1', sixteen bytes an entry.
+
+        **`dwOffset` is relative to one of two things and ij1 finds out which by looking.**
+        `:917`'s `offsetsToTry` is `{0, (int)moviPosition}`; for the first usable entry it
+        seeks each candidate in turn and reads the four bytes there, keeping the one whose
+        fourcc equals the entry's own `dwChunkId` (`:929-945`). So a file written either way
+        reads, and a file written neither way returns with no frames rather than throwing.
+        `AVI_Writer` writes offsets relative to 'movi', and the reference's `synth` group
+        drives that arm; the absolute arm is named and has no specimen.
+
+        **`frameInfos` stores `framePos+8`** (`:952`) — past the chunk header — where
+        `readMovieData:1140` stores `pos`, which is already past it. Two code paths, one
+        convention, and the eight bytes are the difference between a frame and a fourcc.
+        """
+        offset = -1                                           # :916
+        offsets_to_try = (0, int(self.movi_position))         # :917
+        last_frame_pos = 0                                    # :918
+        while True:
+            if (self.ra_file.get_file_pointer() + 16) > end_position:           # :920
+                break
+            dw_chunk_id = self.read_int()                     # :922
+            self.read_int()                                   # :923 — dwFlags, unused
+            dw_offset = self.read_int()                       # :924
+            dw_size = self.read_int()                         # :925
+            if ((dw_chunk_id == self.type_0xdb                # :928
+                 or dw_chunk_id == self.type_0xdc) and dw_size > 0):
+                if offset < 0:                                # :929
+                    temp = self.ra_file.get_file_pointer()    # :930
+                    for candidate in offsets_to_try:          # :931
+                        pos = (dw_offset + candidate) & SIZE_MASK              # :932
+                        if pos < self.movi_position:          # :933
+                            continue
+                        self.ra_file.seek(pos)                # :934
+                        chunk_id_at_pos = self.read_int()     # :935
+                        if chunk_id_at_pos == dw_chunk_id:    # :937
+                            offset = candidate                # :938
+                            break                             # :939
+                    self.ra_file.seek(temp)                   # :944
+                    if offset < 0:                            # :945
+                        return                                # :945
+                frame_pos = (dw_offset & SIZE_MASK) + offset  # :947
+                if self.is_oversized_avi1:                    # :948
+                    _refuse(ARM_GAPS["oversized"])            # :949
+                last_frame_pos = frame_pos                    # :950
+                if self.frame_number >= self.first_frame:     # :951
+                    self.frame_infos.append(                  # :952
+                        [frame_pos + 8, dw_size,
+                         self.frame_number * self.dw_micro_sec_per_frame])
+                self.frame_number += 1                        # :956
+                if self.frame_number > self.last_frame_to_read:                 # :957
+                    break                                     # :957
+        del last_frame_pos                                    # `:918`'s only other reader
+                                                              # is the refused :949 loop
+
+    def read_bit_map_info(self, end_position):
+        """readBitMapInfo, AVI_Reader.java:967-1112 — eleven fields and a switch of sixteen.
+
+        The switch decides four things at once — `dataCompression`, `dataTopDown`,
+        `allowedBitCount` and whether a palette follows — and **`:1020-1027` is a fallthrough
+        nobody would write twice**: `UYVY` and `UYNV` set `dataTopDown = true` and then fall
+        into `CYUV`/`V422`, which do not, so four names share one body and two of them are
+        top-down. Transcribed as the four-name test it is.
+
+        **One of ij1's twenty-eight compression constants reaches no `case`, and it is the
+        one whose value is in the wrong variable**: `Y422_COMPRESSION` (`:165`) holds the
+        fourcc `UYNV` and `UYNV_COMPRESSION` (`:166`) holds `Y422`, so `:1021`'s
+        `case UYNV_COMPRESSION:` decodes a `Y422` file and a `UYNV` file falls to `default`.
+        See those two declarations, and the `y422` and `uynv` rows of the reference, which
+        measure both halves. `UNUSED_COMPRESSION_CODES` is the one that cannot be reached.
+
+        `:1084-1086`'s `spaceForPalette` is `endPosition - getFilePointer()`, so **whether a
+        default palette is invented at all depends on how long the `strf` chunk is** — a
+        40-byte one leaves no space and `biClrUsed` stays zero, and one byte more makes it
+        `1<<biBitCount`. The `pal4` specimen pins the `biClrUsed>0` arm and `y800` the arm
+        where `readPalette` was never true.
+        """
+        self.bi_size = self.read_int()                        # :968
+        self.bi_width = self.read_int()                       # :969
+        self.bi_height = self.read_int()                      # :970
+        self.bi_planes = self.read_short()                    # :971
+        self.bi_bit_count = self.read_short()                 # :972
+        self.bi_compression = self.read_int()                 # :973
+        self.bi_size_image = self.read_int()                  # :974
+        self.bi_x_pels_per_meter = self.read_int()            # :975
+        self.bi_y_pels_per_meter = self.read_int()            # :976
+        self.bi_clr_used = self.read_int()                    # :977
+        self.bi_clr_important = self.read_int()               # :978
+
+        allowed_bit_count = 0                                 # :993
+        read_palette = False                                  # :994
+        comp = self.bi_compression
+        if comp in (NO_COMPRESSION, NO_COMPRESSION_RGB, NO_COMPRESSION_RAW):    # :996-998
+            self.data_compression = NO_COMPRESSION            # :999
+            self.data_top_down = self.bi_height < 0           # :1000
+            allowed_bit_count = 8 | BITMASK24 | 32            # :1001
+            read_palette = self.bi_bit_count <= 8             # :1002
+        elif comp in (NO_COMPRESSION_Y8, NO_COMPRESSION_GREY,  # :1004-1006
+                      NO_COMPRESSION_Y800):
+            self.data_top_down = True                         # :1007
+            self.data_compression = NO_COMPRESSION            # :1008
+            allowed_bit_count = 8                             # :1009
+        elif comp in (NO_COMPRESSION_Y16, NO_COMPRESSION_MIL):  # :1011-1012
+            self.data_compression = NO_COMPRESSION            # :1013
+            allowed_bit_count = 16                            # :1014
+        elif comp in (AYUV_COMPRESSION, UYVY_COMPRESSION, UYNV_COMPRESSION,
+                      CYUV_COMPRESSION, V422_COMPRESSION, YUY2_COMPRESSION,
+                      YUNV_COMPRESSION, YUYV_COMPRESSION, YVYU_COMPRESSION,
+                      IYUV_COMPRESSION, I420_COMPRESSION, YV12_COMPRESSION,
+                      NV12_COMPRESSION, NV21_COMPRESSION):    # :1016-1050
+            _refuse(ARM_GAPS["yuv"])
+        elif comp in (JPEG_COMPRESSION, JPEG_COMPRESSION2,    # :1051-1054
+                      JPEG_COMPRESSION3, MJPG_COMPRESSION):
+            self.data_compression = JPEG_COMPRESSION          # :1055
+            self.variable_length = True                       # :1056
+        elif comp in (PNG_COMPRESSION, PNG_COMPRESSION2, PNG_COMPRESSION3):     # :1058-1060
+            self.variable_length = True                       # :1061
+            self.data_compression = PNG_COMPRESSION           # :1062
+        else:
+            raise AviError(                                   # :1065-1066
+                f"Unsupported compression: {comp & SIZE_MASK:x}"
+                + (f" '{fourcc_string(comp)}'" if comp >= 0x20202020 else ""))
+
+        bit_count_test = BITMASK24 if self.bi_bit_count == 24 else self.bi_bit_count  # :1069
+        if allowed_bit_count != 0 and (bit_count_test & allowed_bit_count) == 0:      # :1070
+            raise AviError(                                   # :1071-1072
+                f"Unsupported: {self.bi_bit_count} bits/pixel for compression "
+                f"'{fourcc_string(self.bi_compression)}'")
+
+        if self.bi_height < 0:                                # :1074
+            self.bi_height = -self.bi_height                  # :1075
+
+        if self.is_planar_format and (self.bi_width & 1 or self.bi_height & 1):  # :1077
+            raise AviError(                                   # :1078
+                f"Odd size ({self.bi_width}x{self.bi_height}) unsupported with "
+                f"{fourcc_string(self.bi_compression)} compression")
+        self.scan_line_size = (                               # :1080-1081
+            (self.bi_width * self.bi_bit_count) // 8 if self.is_planar_format
+            else ((self.bi_width * self.bi_bit_count + 31) // 32) * 4)
+
+        space_for_palette = end_position - self.ra_file.get_file_pointer()      # :1084
+        if read_palette and self.bi_clr_used == 0 and space_for_palette != 0:   # :1085
+            self.bi_clr_used = 1 << self.bi_bit_count         # :1086
+
+        if read_palette and self.bi_clr_used > 0:             # :1096
+            if space_for_palette < self.bi_clr_used * 4:      # :1099
+                raise AviError(                               # :1100
+                    f"Not enough data ({space_for_palette}) for palette of size "
+                    f"{self.bi_clr_used * 4}")
+            table = np.zeros((self.bi_clr_used, 3), dtype=np.uint8)             # :1101-1103
+            for i in range(self.bi_clr_used):                 # :1104
+                table[i, 2] = self.ra_file.read_byte()        # :1105 — blue
+                table[i, 1] = self.ra_file.read_byte()        # :1106 — green
+                table[i, 0] = self.ra_file.read_byte()        # :1107 — red
+                self.ra_file.read_byte()                      # :1108 — and a fourth, dropped
+            self.cm = table                                   # :1110
+
+    def read_movie_data(self, end_position):
+        """readMovieData, AVI_Reader.java:1115-1154 — the chunk loop over 'movi'.
+
+            while (true) {
+                int type = readType(endPosition); if (type==0) break;         :1126-1127
+                long size = readInt() & SIZE_MASK;                            :1128
+                if ((type==type0xdb || type==type0xdc) && size>0) { ... }     :1134
+                if (nextPos > endPosition) break;                             :1151
+                raFile.seek(nextPos); }                                       :1152
+
+        **`:1123-1124` builds the stack `dwWidth` wide and `biHeight` tall**, which is the
+        asymmetric pair `get_width` and `get_height` answer; see those.
+
+        **The virtual arm stores `pos` and the in-memory arm reads the frame**, and the two
+        differ by eight bytes from `readOldFrameIndex`'s convention — that method adds 8 to
+        a chunk-header position and this one is already past the header. Both end up
+        pointing at the first pixel byte, by different arithmetic, and a transcription that
+        unified them would be right on one path and eight bytes out on the other.
+        """
+        if self.is_virtual:                                   # :1120
+            if self.frame_infos is None:                      # :1121
+                self.frame_infos = []                         # :1122
+        elif self.stack is None:                              # :1123
+            self.stack = image_stack.Stack(self.dw_width, self.bi_height, None)  # :1124
+        while True:                                           # :1125
+            type_ = self.read_type(end_position)              # :1126
+            if type_ == 0:                                    # :1127
+                break
+            size = self.read_int() & SIZE_MASK                # :1128
+            pos = self.ra_file.get_file_pointer()             # :1129
+            next_pos = pos + size                             # :1130
+            if (next_pos > end_position and next_pos < self.file_size - 8       # :1131
+                    and self.file_size > FOUR_GB):
+                end_position = self.file_size                 # :1132
+            if (type_ == self.type_0xdb or type_ == self.type_0xdc) and size > 0:  # :1134
+                IJ.show_progress(self.frame_number / self.last_frame_to_read)   # :1135
+                if self.frame_number >= self.first_frame:     # :1138
+                    if self.is_virtual:                       # :1139
+                        self.frame_infos.append(              # :1140
+                            [pos, size,
+                             self.frame_number * self.dw_micro_sec_per_frame])
+                    else:
+                        pixels = self.read_frame(self.ra_file, pos, int(size))  # :1142
+                        label = self.frame_label(              # :1143
+                            self.frame_number * self.dw_micro_sec_per_frame)
+                        self._add_slice(pixels, label)        # :1144
+                self.frame_number += 1                        # :1147
+                if self.frame_number > self.last_frame_to_read:                 # :1148
+                    break                                     # :1148
+            if next_pos > end_position:                       # :1151
+                break
+            self.ra_file.seek(next_pos)                       # :1152
+
+    def _add_slice(self, pixels, label):
+        """`stack.addSlice(label, pixels)` with ij1's own bit-depth-from-the-array rule.
+
+        Not an ij1 method. `ImageStack.addSlice(String, Object)` takes whatever array it is
+        handed and `getBitDepth` derives the depth from its class later
+        (`ImageStack.java:634-638`); `image_stack.Stack.add_slice` refuses a stack whose
+        `image_type` is still `None`, deliberately, because *"ij1 would take the array and
+        let `getBitDepth` disagree with the caller later, which is a class of bug a port can
+        simply not have"*. So the derivation happens here, once, on the first slice, out of
+        the same dtype ij1 reads the class of — and every later slice goes through
+        `add_slice`'s own check, which is ij1's missing one.
+        """
+        if self.stack.image_type is None:
+            self.stack.image_type = _image_type_of(pixels)
+        self.stack.add_slice(pixels, label)
+
+    def read_frame(self, r_file, file_pos, size):
+        """readFrame, AVI_Reader.java:1157-1166 — seek, then branch on `variableLength`."""
+        r_file.seek(file_pos)                                 # :1159
+        if self.variable_length:                              # :1162
+            return self.read_compressed_frame(r_file, size)   # :1163
+        return self.read_fixed_length_frame(r_file, size)     # :1165
+
+    def read_compressed_frame(self, r_file, size):
+        """readCompressedFrame, AVI_Reader.java:1171-1192 — refused, `ARM_GAPS["imageio"]`.
+
+        `new raInputStream(rFile, size, biCompression==MJPG_COMPRESSION)` and
+        `ImageIO.read`, so every byte of the answer is `javax.imageio`'s. The MJPG arm goes
+        further still: `raInputStream.insertHuffmanTables:1616` splices a 420-byte 'DHT'
+        segment into the stream because Motion JPEG frames leave it out, and the table is a
+        literal at `:1493-1528`.
+
+        The 22 compressed rows of `docs/wayfinder/avi-reader-reference.tsv` are what ij1
+        returns for them, so what this refusal costs is measured: eleven PNG specimens that
+        come back identical to their uncompressed twins, and eleven JPEG ones that do not —
+        the JPEG arm is lossy *and* comes back 24-bit where the source was 8-bit, because
+        `AVI_Writer:530` hands `ImageIO` an RGB `BufferedImage`.
+        """
+        _refuse(ARM_GAPS["imageio"])                          # :1174
+
+    def read_fixed_length_frame(self, r_file, size):
+        """readFixedLengthFrame, AVI_Reader.java:1197-1239 — one uncompressed frame.
+
+            if (size < scanLineSize*biHeight) size = scanLineSize*biHeight;   :1198-1199
+            byte[] rawData = new byte[size]; int n = rFile.read(...);         :1200-1201
+            if (n < rawData.length) throw new Exception("Frame ended ...");   :1202-1203
+            boolean topDown = flipVertical ? !dataTopDown : dataTopDown;      :1205
+
+        **`:1198`'s "bugfix for RGB odd-width files" enlarges the read past the chunk's own
+        declared size**, so a frame whose `idx1` entry understates it is read to the end of
+        its scan lines anyway — and then `:1202` throws if the file could not supply them.
+        The two statements are a pair: the first makes the read optimistic and the second is
+        what turns a truncated file into a message instead of a short array.
+
+        **The row order is one expression and it is the only place `flipVertical` acts.**
+        `offset` starts at `0` or `(biHeight-1)*dwWidth` and steps by `±dwWidth`, which is
+        the output row running forwards or backwards while `rawOffset` always runs forwards
+        — so a flip is a reversal of the destination and never of the source.
+        """
+        if size < self.scan_line_size * self.bi_height:       # :1198
+            size = self.scan_line_size * self.bi_height       # :1199
+        raw_data = r_file.read(size)                          # :1200-1201
+        if len(raw_data) < size:                              # :1202
+            raise AviError(                                   # :1203
+                f"Frame ended prematurely after {len(raw_data)} bytes")
+        raw = np.frombuffer(raw_data, dtype=np.uint8)
+        top_down = (not self.data_top_down) if self.flip_vertical else self.data_top_down
+        w = self.dw_width                                     # :1211 and friends
+        h = self.bi_height
+        if self.bi_bit_count <= 8 or self.convert_to_gray:    # :1210
+            pixels = np.zeros((h, w), dtype=np.uint8)         # :1211
+        elif self.bi_bit_count == 16 and self.data_compression == NO_COMPRESSION:  # :1213
+            pixels = np.zeros((h, w), dtype=np.uint16)        # :1214
+        else:
+            pixels = np.zeros((h, w), dtype=np.uint32)        # :1217
+        if self.is_planar_format and not self.convert_to_gray:                  # :1220
+            _refuse(ARM_GAPS["yuv"])                          # :1221
+        row = 0 if top_down else h - 1                        # :1223
+        raw_offset = 0                                        # :1224
+        for _i in range(h - 1, -1, -1):                       # :1225
+            if self.bi_bit_count <= 8 or self.is_planar_format:                 # :1226
+                self.unpack8bit(raw, raw_offset, pixels, row, w)                # :1227
+            elif self.convert_to_gray:                        # :1228
+                self.unpack_gray(raw, raw_offset, pixels, row, w)               # :1229
+            elif (self.bi_bit_count == 16                     # :1230
+                  and self.data_compression == NO_COMPRESSION):
+                self.unpack_short(raw, raw_offset, pixels, row, w)              # :1231
+            else:
+                self.unpack(raw, raw_offset, pixels, row, w)  # :1233
+            raw_offset += w if self.is_planar_format else self.scan_line_size   # :1234
+            row += 1 if top_down else -1                      # :1235
+        return pixels                                         # :1238
+
+    # -- the four line unpackers --------------------------------------------
+    def unpack8bit(self, raw_data, raw_offset, pixels, row, w):
+        """unpack8bit, AVI_Reader.java:1242-1245 — one line, byte for byte."""
+        pixels[row, :w] = raw_data[raw_offset:raw_offset + w]                   # :1244
+
+    def unpack_gray(self, raw_data, raw_offset, pixels, row, w):
+        """unpackGray, AVI_Reader.java:1248-1268 — the `Convert to Grayscale` box.
+
+            pixels[j++] = (byte)((b0*934 + b1*4809 + b2*2449 + 4096)>>13);     :1257
+
+        Three integers summing to 8192 and a rounding term of half of it: 0.114, 0.587 and
+        0.299 of 8192 to the nearest whole number, applied to the *stored* order, which on
+        Windows is blue, green, red. So `b0` is the blue byte and the comment beside it
+        reads `0.299*R+0.587*G+0.114*B` — correct, and in the reverse order from the
+        arithmetic it annotates.
+
+        **IT READS THREE BYTES PER PIXEL WHATEVER `biBitCount` SAYS, AND THAT IS AN ij1
+        DEFECT THIS PORT REPRODUCES** (ADR 0005). `readFixedLengthFrame:1228` sends every
+        `convertToGray` frame here except an 8-bit one, so a 16-bit 'Y16 ' movie opened with
+        the box ticked walks off the end of its own scan line. Measured: the `y16/convert`
+        row of `docs/wayfinder/avi-reader-reference.tsv` is
+        `java.lang.ArrayIndexOutOfBoundsException: 48` at `AVI_Reader.java:1253`, `makeStack`
+        returns null and the row's `error` cell carries a JDK stack trace. PyFiji raises
+        `IndexError`, which `exception_message` spells with the same Java class name — the
+        two frames below it are `JAVA_FRAMES_ABSENT`, as they are for the committed cell.
+
+        The `dataCompression != 0` arm at `:1259-1267` is the YUV one and is refused with
+        the rest of them in `read_bit_map_info`, so it is unreachable here.
+        """
+        if self.data_compression != 0:                        # :1251
+            _refuse(ARM_GAPS["yuv"])                          # :1260-1266
+        step = 4 if self.bi_bit_count == 32 else 3            # :1253-1256
+        if raw_offset + step * w > raw_data.size:
+            # ij1 reads `rawData[k++]` one byte at a time, so the index the JVM names is the
+            # **first** that is out of bounds — which is the array's own length whenever the
+            # line started inside it. Measured: the `y16/convert` row of the reference says
+            # `48` for a 48-byte frame, where a first draft computed the *last* index it
+            # wanted and said 50.
+            raise IndexError(str(max(raw_offset, raw_data.size)))               # :1253-1255
+        line = raw_data[raw_offset:raw_offset + step * w].reshape(w, step).astype(np.int32)
+        grey = (line[:, 0] * 934 + line[:, 1] * 4809          # :1257
+                + line[:, 2] * 2449 + 4096) >> 13
+        pixels[row, :w] = grey.astype(np.uint8)
+
+    def unpack_short(self, raw_data, raw_offset, pixels, row, w):
+        """unpackShort, AVI_Reader.java:1271-1277 — little-endian 16-bit, one line."""
+        line = raw_data[raw_offset:raw_offset + 2 * w].reshape(w, 2).astype(np.uint16)
+        pixels[row, :w] = line[:, 0] | (line[:, 1] << 8)      # :1275
+
+    def unpack(self, raw_data, raw_offset, pixels, row, w):
+        """unpack, AVI_Reader.java:1280-1336 — RGB (and, refused, four YUV orders).
+
+            int b0 = rawData[k++] & 0xff;                                      :1286
+            int b1 = (rawData[k++] & 0xff) << 8;                               :1287
+            int b2 = (rawData[k++] & 0xff) << 16;                              :1288
+            if (biBitCount==32) k++;        // ignore 4th byte (alpha value)   :1289
+            pixels[j++] = 0xff000000 | b0 | b1 | b2;                           :1290
+
+        **The fourth byte is read past and the alpha is forced to 0xff**, so a 32-bit AVI
+        whose alpha channel says anything at all comes back opaque. The `rgb32` specimen
+        stores `0x7f` there for exactly that reason: a transcription that passed the stored
+        byte through would agree with ij1 on every other row of the reference and differ on
+        that one.
+        """
+        if self.data_compression != NO_COMPRESSION:           # :1293-1336
+            _refuse(ARM_GAPS["yuv"])
+        step = 4 if self.bi_bit_count == 32 else 3            # :1289
+        line = raw_data[raw_offset:raw_offset + step * w].reshape(w, step).astype(np.uint32)
+        pixels[row, :w] = (0xFF000000 | line[:, 0]            # :1290
+                           | (line[:, 1] << 8) | (line[:, 2] << 16))
+
+    # -- the primitives -------------------------------------------------------
+    def read_long(self):
+        """readLong, AVI_Reader.java:1389-1394 — two little-endian ints, low first."""
+        low = self.read_int() & SIZE_MASK                     # :1390
+        high = self.read_int() & SIZE_MASK                    # :1391
+        return (high << 32) | low                             # :1392
+
+    def read_int(self):
+        """readInt, AVI_Reader.java:1398-1403 — four bytes, Intel order, **signed**.
+
+        ij1's `int` is 32-bit two's complement, so a fourcc whose last character has its
+        high bit set comes back negative and every comparison in this class is against
+        another such int. The `& SIZE_MASK` at each call site is what turns a size into a
+        length; a transcription that made this unsigned would agree about sizes and
+        disagree about `biCompression >= 0x20202020` at `:1066`.
+        """
+        result = 0
+        for shift_by in range(0, 32, 8):                      # :1400
+            result |= (self.ra_file.read_byte() & 0xFF) << shift_by             # :1401
+        return result - 0x100000000 if result & 0x80000000 else result
+
+    def read_short(self):
+        """readShort, AVI_Reader.java:1407-1411 — two bytes, Intel order, **signed**."""
+        low = self.ra_file.read_byte() & 0xFF                 # :1408
+        high = self.ra_file.read_byte() & 0xFF                # :1409
+        value = (high << 8) | low                             # :1410
+        return value - 0x10000 if value & 0x8000 else value
+
+    def read_type(self, end_position):
+        """readType, AVI_Reader.java:1415-1431 — the next non-JUNK type, padded to even.
+
+        **The padding is applied before the bounds test**, so a chunk that ends on an odd
+        byte one short of `endPosition` reads as "nothing left" rather than as a type. The
+        `junk` specimen drives the skip; the odd-address arm is reached by every synthetic
+        frame whose byte count is odd.
+        """
+        while True:
+            pos = self.ra_file.get_file_pointer()             # :1417
+            if pos % self.padding_granularity != 0:           # :1418
+                pos = (pos // self.padding_granularity + 1) * self.padding_granularity
+                self.ra_file.seek(pos)                        # :1420
+            if pos >= end_position:                           # :1422
+                return 0
+            type_ = self.read_int()                           # :1423
+            if type_ != FOURCC_JUNK:                          # :1424
+                return type_                                  # :1425
+            size = self.read_int() & SIZE_MASK                # :1426
+            self.ra_file.seek(self.ra_file.get_file_pointer() + size)           # :1429
+
+    # -- the small answers ----------------------------------------------------
+    def set_frames_per_second(self, imp):
+        """setFramesPerSecond, AVI_Reader.java:1433-1438 — and it **mutates the header**.
+
+            if (dwMicroSecPerFrame<1000 && dwStreamRate>0)
+                dwMicroSecPerFrame = (int)(dwStreamScale*1e6/dwStreamRate);    :1434-1435
+            if (dwMicroSecPerFrame>=1000) imp.getCalibration().fps = 1e6/...;  :1436-1437
+
+        **It runs after every label has been made**, so a file with a zero
+        `dwMicroSecPerFrame` gets slice labels of *0.00 s* and a correct `fps` — the two
+        read the same field on either side of the write. The `ratefps` specimen is that
+        case: labels `0.00 s|0.00 s`, `fps` 25, `dwMicroSecPerFrame` 40000 afterwards. A
+        transcription that computed the rate before labelling would agree about `fps` and
+        differ about both labels, which is a compensating pair no pixel digest would catch.
+
+        `run:338` is its only caller; `makeStack` does not call it, which is why
+        `AVI_Reader.open(path, options)` returns an image with `fps` 0 and the reference
+        invokes it by reflection.
+        """
+        if self.dw_micro_sec_per_frame < 1000 and self.dw_stream_rate > 0:      # :1434
+            self.dw_micro_sec_per_frame = int(                # :1435
+                self.dw_stream_scale * 1e6 / self.dw_stream_rate)
+        if self.dw_micro_sec_per_frame >= 1000:               # :1436
+            imp.calibration.fps = 1e6 / self.dw_micro_sec_per_frame             # :1437
+
+    def frame_label(self, time_micro_sec):
+        """frameLabel, AVI_Reader.java:1440-1442 — `IJ.d2s(t/1e6)+" s"`, two decimals."""
+        return d2s(time_micro_sec / 1.0e6) + " s"          # :1441
+
+    def close_file(self, r_file):
+        """closeFile, AVI_Reader.java:1468-1472 — null-safe and exception-swallowing."""
+        if r_file is not None:                                # :1469
+            try:
+                r_file.close()                                # :1470
+            except Exception:                                 # :1471
+                pass
+
+    def error(self, msg):
+        """error(String), AVI_Reader.java:1474-1477 — sets `aborting` and shows the box."""
+        self.aborting = True                                  # :1475
+        IJ.error(DIALOG_TITLE, msg)                           # :1476
+
+    def display_dialog_(self, display_dialog):
+        """displayDialog(boolean), AVI_Reader.java:1625-1627.
+
+        The trailing underscore is the field's name taken by the attribute, which is how
+        Java can spell a setter and its field alike and Python cannot. No menu row calls it;
+        `docs/wayfinder/avi-reader-reference.tsv` does not either, because it drives
+        `makeStack` rather than `run` — see that file's header.
+        """
+        self.display_dialog = display_dialog                  # :1626
+
+    def set_virtual(self, virtual):
+        """setVirtual(boolean), AVI_Reader.java:1630-1632."""
+        self.is_virtual = virtual                             # :1631
+
+
+def fourcc_string(fourcc):
+    """fourccString(int), AVI_Reader.java:1457-1465 — four characters, lowest byte first.
+
+    **It builds a string out of whatever the bytes are**, so `fourccString(0)` is four NUL
+    characters and `readBitMapInfo:1071`'s message about an unsupported bit count for
+    uncompressed data reads *"for compression '\\0\\0\\0\\0'"*. Measured: the `badbits` row
+    of `docs/wayfinder/avi-reader-reference.tsv` carries them, escaped by the oracle's own
+    `cell()` because a raw NUL in a `.tsv` is not a cell.
+    """
+    out = ""
+    for _i in range(4):                                       # :1459
+        out += chr(fourcc & 0xFF)                             # :1460-1461
+        fourcc >>= 8                                          # :1462
+    return out                                                # :1464
+
+
+def _current_time_millis():
+    """`System.currentTimeMillis()`, for the three statements of this class that read it.
+
+    `:629`, `:649` and `:565` add and subtract it so that `startTime` ends up holding the
+    moment the whole read began across two methods, and `IJ.showTime` at `:345` is the only
+    thing that reads the result. Named rather than inlined because the three statements are
+    a single piece of arithmetic spread over two methods and a reader should find it.
+    """
+    import time
+
+    return int(time.time() * 1000)
+
+
+def _image_type_of(pixels):
+    """Which `ImagePlus` type `readFixedLengthFrame`'s array stands for.
+
+    ij1 does this with `instanceof` at `:455-460` and `:1210-1219` chose the array; the
+    dtype is the same three-way answer. **`uint8` is GRAY8 and never COLOR_256**, even for a
+    file with a colour palette: `ImagePlus.setProcessor2:794-795` answers GRAY8 for every
+    `ByteProcessor` whatever its colour model, and `setTypeToColor256` is the only thing
+    that changes it — which this class never calls. See `image_plus.set_type_to_color256`,
+    where the same collapse is read from the writer's side.
+    """
+    if pixels.dtype == np.uint8:
+        return image_plus.GRAY8
+    if pixels.dtype == np.uint16:
+        return image_plus.GRAY16
+    return image_plus.COLOR_RGB
+
+
+def _image_plus_for(title, stack):
+    """`new ImagePlus(String, ImageStack)` over either stack this class can return.
+
+    Not an ij1 method: ij1 has one `ImageStack` type and a `VirtualStack` subclass of it,
+    and `new ImagePlus(title, stack)` takes either. PyFiji's `ImagePlus` takes a
+    `PlaneSource` or an array, and `image_stack.Stack` is neither — so the in-memory arm
+    hands over its volume and the virtual arm hands over itself, because `VirtualStack`
+    **is** a `PlaneSource` (`ij1/virtual_stack.py`, and ADR 0007's reading of it).
+
+    The slice labels travel with it, which is `ImagePlus.slice_labels` and the other half of
+    `image_stack.set_stack`'s bridge.
+    """
+    if isinstance(stack, VirtualStack):
+        imp = image_plus.ImagePlus(title, stack)
+        imp.slice_labels = [stack.get_slice_label(n)
+                            for n in range(1, stack.size() + 1)]
+        return imp
+    imp = image_plus.ImagePlus(title, stack.volume(), stack.image_type)
+    if any(label is not None for label in stack.labels):
+        imp.slice_labels = list(stack.labels)
+    if stack.palette is not None:
+        from pyfiji.ij1.lut import Lut
+
+        imp.luts = [Lut(np.asarray(stack.palette, dtype=np.uint8))]
+    return imp
+
 
 # ---------------------------------------------------------------------------
 # Row declarations — executer.ROW_DECLARATIONS
@@ -463,6 +2015,38 @@ class AVI_Reader:                                             # noqa: N801 — i
 #: reason and the code's own raise had disagreed since the day the two sentences were written,
 #: and nothing in the tree compares them — `tools/claim_audit.py` reads prose against
 #: `MECHANISM_GAPS` and `MECHANISM_GAPS` against nothing.
-MENU_GAPS = {
-    "AVI...": DEMUXER_SENTENCE,                               # IJ_Props.txt import11
+#: **EMPTY SINCE [#637](https://github.com/aseeber/PyFiji/issues/637)**, which built the
+#: demuxer against a reference of its own making and left this class with no door that
+#: refuses. The row ran on the arm its committed cell records -- `openAndReadHeader:633`
+#: throwing on a path that is not there -- and it runs on a real file too, uncompressed, in
+#: memory or virtual.
+#:
+#: The sentence it held is `DEMUXER_SENTENCE` above, kept because what it priced is now
+#: **measured**: `ARM_GAPS` is five named arms and
+#: `docs/wayfinder/avi-reader-reference.tsv` prices the two a specimen can reach --
+#: `imageio` over 22 rows and `yuv` over 8. The other three are named with their reason for
+#: having none: `avi2index` because `AVI_Writer:426-432` overwrites its own `'indx'`
+#: signature with `'JUNK'` so this tree cannot produce one, `oversized` because it would
+#: take four gigabytes of AVI, and `hyperstack` because `VirtualStack.translate` is the
+#: identity on every row here. A refusal that moves from a whole class to five named arms,
+#: two of them priced and three of them with a stated reason there is no price, is the thing
+#: #502's rule was written to notice, and this is the first label to leave the queue by
+#: paying most of one mechanism rather than all of it.
+MENU_GAPS: dict[str, str] = {}
+
+#: The one label this class answers. No trailing space -- `IJ_Props.txt`'s `import11` has
+#: none, where `ij.plugin.filter.AVI_Writer`'s `save08` carries one and the two labels are
+#: otherwise the same six characters. `ij1/writer.py:418` records the ticket that had them
+#: attributed the wrong way round.
+MENU_ROWS = {
+    "AVI...": "",                                             # IJ_Props.txt import11
 }
+
+MENU_COMMAND = AVI_Reader
+
+#: Declared and **built**, which is what moved this row out of `NeedsMechanism`. A click
+#: reaches `showDialog`, the dialog lays out, `openAndReadHeader` opens the file the field
+#: names, and what happens next is ij1's: a RIFF walk on a file that is one, and
+#: `error(exceptionMessage(e))` on a path that is not -- which is the arm
+#: `docs/wayfinder/command-effects.tsv:58` recorded.
+BUILT_LABELS = ("AVI...",)

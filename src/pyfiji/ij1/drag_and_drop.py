@@ -123,6 +123,21 @@ The extension tests are ij1's own and they are **not** uniformly case-insensitiv
 upper-case twin. Transcribed with the gaps, because a `.TIFF` dropped at the right edge
 falls through to the plain open in Fiji and has to here too.
 
+**THE `.avi` ARM'S REASON CHANGED AT
+[#637](https://github.com/aseeber/PyFiji/issues/637) AND ITS VERDICT DID NOT.** That arm
+said *"PyFiji has no AVI reader"* from `6656739` (2026-07-29) until that ticket built one,
+and the sentence was true every day in between and is false now: `ij1/avi_reader.py`
+transcribes the demuxer and `File ▸ Import ▸ AVI...` runs. **Both statements `:186-187`
+needs exist** — `executer.run_with_options` is `IJ.run(String,String)`, and
+`avi_reader.run` reads `Macro.getOptions` at its own `:300-302`, which is the arm
+`docs/wayfinder/avi-reader-reference.tsv` measured —
+so this is the first of the three right-edge refusals whose blocker is **not** a missing
+transcription. It is a missing *specimen*: `:186-187` is reached only by a drop on the
+toolbar's right edge, a gesture no row in this tree drives and no cell in
+`command-effects.tsv` records, so wiring it would be ADR 0012's guess wearing a citation
+even though the guess is one statement long. Named here and left for its own ticket,
+which is the one-row-per-landing rule and not a claim that it is hard.
+
 Two named absences rather than refusals, because refusing either would stop the one arm
 this ticket builds. `Recorder.recordOpen(path)` (`:193`) — PyFiji has no macro recorder,
 and `executer.py` already lists the `Recorder` bracket among its own gaps, so this is
@@ -536,7 +551,11 @@ class DragAndDrop:
                 raise NotTranscribed(
                     'DragAndDrop.openFile\'s right-edge AVI arm — '
                     'IJ.run("AVI...", "open=[...] use") '
-                    "(DragAndDrop.java:186-187); PyFiji has no AVI reader")
+                    "(DragAndDrop.java:186-187). #637 built the reader and the row "
+                    "runs, so this arm is one statement of "
+                    "`executer.run_with_options` away; what it has no specimen for "
+                    "is the right-edge drop itself (ADR 0012) — see this module's "
+                    "docstring")
             if name.endswith(VIRTUAL_STACK_TEXT_SUFFIXES):        # :188
                 raise NotTranscribed(
                     "DragAndDrop.openFile's right-edge text arm — TextReader "

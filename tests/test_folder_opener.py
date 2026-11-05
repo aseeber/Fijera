@@ -451,7 +451,20 @@ def test_the_command_is_registered_against_folder_opener(app):
     # and three** and the loop below is one label. Third move, same sentence.
     assert executer.COMMANDS["TIFF Virtual Stack..."] == (
         file_info_virtual_stack.FileInfoVirtualStack, "")
-    for label in ("AVI...",):
+    # **And `AVI...` joined them with
+    # [#637](https://github.com/aseeber/PyFiji/issues/637)**, which built
+    # `ij.plugin.AVI_Reader`'s RIFF demuxer against a `jjs` reference that had to write its
+    # own 64 specimens first — so the split is **ten and two** and the loop below is
+    # **empty**. Fourth move, same sentence, and the first that leaves this submenu with no
+    # label naming a mechanism at all: `MECHANISM_GAPS` holds none of `File ▸ Import`'s
+    # twelve. The empty loop is kept rather than deleted, for `test_analyze_tools_rows.py`'s
+    # `REFUSING` reason — an assertion over nothing beside one over something is what goes
+    # red the moment a thirteenth row arrives refusing.
+    from pyfiji.ij1 import avi_reader                                  # noqa: F401
+
+    assert executer.COMMANDS["AVI..."] == (avi_reader.AVI_Reader, "")
+    assert [label for label in rows if label in executer.MECHANISM_GAPS] == []
+    for label in ():
         assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
         assert label in executer.MECHANISM_GAPS, label
     # **Not one row of `File ▸ Import` is `NotBuilt` any more**, which is the whole of what

@@ -365,6 +365,29 @@ def test_the_options_accumulate_without_a_window_and_only_the_sink_needs_one(app
 #: harness change with a reach no row-level ticket should take on its own — every sweep
 #: that calls `precondition` would be measuring a different specimen — so #598 names it
 #: here and leaves it, and this entry is what a reader greps for when they decide to.
+#:
+#: **A FIFTH CAUSE ARRIVED WITH [#637](https://github.com/aseeber/PyFiji/issues/637), and it
+#: is the first that is about the REFERENCE rather than about this port or its harness.**
+#: `File ▸ Import ▸ AVI...` started running on that commit and its committed text is
+#: `run("AVI...", "avi=[<home>/...");` — a line that **no port can reproduce, because it is
+#: not a line ij1 wrote.** `command_effects.js:661` collapses a still-absolute `<home>`
+#: subpath *to the end of its line*, and `redactMacroLine:2505-2510` applies that inside a
+#: macro's string literals, so the recorded `avi=[...] first=1 last=0` lost everything after
+#: `avi=[` including its closing bracket.
+#:
+#: **The AVI row is the incident that made that rule**, which is the part worth keeping:
+#: `command_effects.js:628-643` names `File ▸ Import ▸ AVI...` first among the leaks the
+#: first sweep found, and the argument is that the file names on the measuring machine carry
+#: `(`, `)`, `[` and spaces, so *"no punctuation terminator is safe"*. The row that forced
+#: the redaction to swallow the rest of its line is the row whose own line it swallowed, and
+#: it took 482 tickets for anything to be able to notice, because until this one the row did
+#: not run. `ij1/avi_reader.py:79-82` carries the same reading from the other side.
+#:
+#: So this entry is **not** a debt against the recorder: the port writes the ordinary
+#: `saveCommand` shape with all three keys ij1's dialog records, and the reference holds a
+#: prefix. Closing it means re-taking `recorded-macros.tsv` with a redaction that works
+#: *inside* a bracketed option value, which is `docs/agents/measuring.md:1540-1552`'s own
+#: rule applied one level deeper, and that is a `fiji-session` re-measure rather than a row.
 DIFFERS = {
     # setSmartRecording
     "Properties...": "ImageProperties.java:171,183,185 — gd.setSmartRecording(interval==0)",
@@ -386,6 +409,10 @@ DIFFERS = {
     "Distribution...": ("command_survey.precondition seeds no Results table, so "
                         "Distribution.run:29 returns at rt.size()==0 and the dialog "
                         "that records parameter/automatic/or/and never opens"),
+    # the reference's own redaction
+    "AVI...": ("command_effects.js:661 collapses a <home> subpath to the end of its "
+               "line, so the committed text is the prefix avi=[<home>/... and not a "
+               "macro ij1 wrote; this port records avi=[...] first=1 last=0"),
 }
 
 #: The labels that raise before they can record, each for a reason that has nothing to do
@@ -397,7 +424,7 @@ RAISES = (
 
 #: Measured, not chosen: `test_this_ports_recorder_reproduces_ij1s_own_recorded_text` derives
 #: the three sets and asserts this partition of the built labels.
-AGREEING, BUILT = 56, 77
+AGREEING, BUILT = 56, 78
 
 
 def _work_dir(root, label):
@@ -601,6 +628,26 @@ def test_this_ports_recorder_reproduces_ij1s_own_recorded_text(swept):
     .add_text` had been reading as a top edge. None of that is recordable. So a row can be
     blocked for 282 tickets by something a recorder cannot see, and arrive here with
     nothing to explain.
+
+    **77 -> 78 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, which made
+    `File ▸ Import ▸ AVI...` run — and this arrival goes straight to **`DIFFERS`** under a
+    **fifth** cause that is about the *reference* rather than about the recorder, the port
+    or the harness. `AGREEING` is flat at 56, which is the partition doing its job for the
+    second time in three landings.
+
+    **The committed line for this row is not a macro ij1 wrote.** It is
+    `run("AVI...", "avi=[<home>/...");` — the prefix left after `command_effects.js:661`
+    collapsed a still-absolute `<home>` subpath to the end of its line, bracket and all.
+    This port records `avi=[...] first=1 last=0`, the ordinary `saveCommand` shape, so what
+    the comparison reports is the redaction and nothing else.
+
+    **And the row that forced that redaction is this one.** `command_effects.js:628-643`
+    names `File ▸ Import ▸ AVI...` first among the leaks the first sweep found, and argues
+    that no punctuation terminator is safe because the file names on the measuring machine
+    carry brackets and spaces. The rule was written to protect this line and it is the line
+    the rule consumed — which nothing could notice until the row ran, 482 tickets later,
+    because an unreproducible reference and a row that does not run look identical from
+    here.
     """
     agree, differ, raised, _second = swept
     assert len(agree) + len(differ) + len(raised) == BUILT

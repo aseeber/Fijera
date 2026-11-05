@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 82 |
+| neither | nothing shared | 83 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1430,3 +1430,23 @@ So the sixth reason to land in this bucket (`macro_reference.js`'s guard) has a 
 beside it: **an instrument that replaced a toolkit call with a field read**. The digest it
 produces is `command-effects.tsv:173`'s own, which is the evidence that the substitution
 costs nothing.
+
+**82 -> 83 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, and
+`tools/avi_reader_reference.js` is in this bucket for an **eighth** reason, which is the
+first that is about a method the instrument deliberately did not call. `AVI_Reader.run` is
+the menu door and its failure arm is `IJ.error("AVI Reader", msg)` at `:309` -- an AWT
+dialog on a JVM that is not headless, and this one is not. Driving it would have booked the
+`desktop` lock for a row whose whole committed cell *is* that failure arm. What the oracle
+drives instead is `makeStack(path, first, last, virtual, gray, flip)` at `:397`, which is
+`public`, is what `run:315` calls, and routes every exception into `errorText` at `:411`
+**through the same `exceptionMessage` the dialog arm uses**. So the strings it measures are
+the strings the menu row would have shown and nothing is drawn.
+
+The seven reasons before this one are all about what an instrument *touches*; this one is
+about a second public entry point into the same code with the window left out, which is a
+property of ij1's own API rather than of the probe. `docs/wayfinder/avi-reader-rows.md` §3.
+
+It writes 64 AVI files into `docs/wayfinder/avi-reader-specimens/` -- the one instrument in
+this bucket whose output is **committed specimens** rather than a scratch directory, because
+ADR 0012 wanted evidence this repository had none of. Its only toolkit type is
+`java.awt.image.IndexColorModel`, read for a palette digest and never realised.

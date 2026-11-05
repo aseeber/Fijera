@@ -1785,7 +1785,26 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # until the last arm lands. The census says how much of the call graph is **clean**,
     # which is a different question from how much of it is written -- and this is the first
     # landing where the two answers point in opposite directions.
-    assert census["refuses"] == 1279, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1279 -> 1308 with [#637](https://github.com/aseeber/PyFiji/issues/637), the largest
+    # single arrival this column has recorded, and all 43 of them are one class.**
+    # `ij/plugin/AVI_Reader.java` is 1,634 lines and `ij1/avi_reader.py` now transcribes the
+    # RIFF walk, the `BITMAPINFOHEADER`, the `idx1` index and eight uncompressed layouts, so
+    # `AVI_Reader` goes from **3** transcribed methods to **46** -- `__init__`, `run` and
+    # `show_dialog` were the whole of it -- and reads 15 `built` against 31 `refuses`. The
+    # split is `avi_reader.ARM_GAPS`' five arms doing to this walk exactly what a refusal
+    # always does: `imageio`, `yuv`, `avi2index`, `oversized` and `hyperstack` are raised
+    # where ij1 branches to them, and every method that can reach one of them is coloured by
+    # it.
+    #
+    # **The one method that flipped did not change.** `AVI_Reader.<init>` reads `built` ->
+    # `refuses` because the class became the `VirtualStack` `makeStack:420-421` hands back
+    # and so gained `super().__init__()`; `VirtualStack.<init>` itself reads `built`, and
+    # the flip is the walk's **by-name fallback** resolving that one edge to all **242**
+    # `__init__`s in `src/pyfiji`. A call this census cannot attribute is a call it attributes
+    # to everything, which is the one failure mode a name-keyed graph has and the first time
+    # this ledger has caught it flipping a verdict rather than merely widening a reading.
+    assert census["refuses"] == 1308, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1803,7 +1822,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1172 at #605, 1179 at #606, 1187 at #614, "
                                       "1220 at #613, 1230 at #615, 1234 at #621 "
                                       "and 1237 at #623, 1254 at #631 "
-                                      "and 1255 at #630, 1277 at #612, 1279 at #638")
+                                      "and 1255 at #630, 1277 at #612, 1279 at #638, "
+                                      "1308 at #637")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2280,7 +2300,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # rule. The nine are `Interpreter`'s batch-mode bookkeeping and `ImagePlus.set_roi`:
     # methods that read or write their own fields and nothing else. The twenty-two are
     # `Functions`' built-in arms, and a built-in's whole job is to reach the rest of ij1.
-    assert census["built"] == 909, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **909 -> 923 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, **fourteen**
+    # against twenty-nine on the refusing side, every one of the 43 in `AVI_Reader`, and
+    # *arity of effect* accounts for the split exactly. The fourteen are the demuxer's pure
+    # arithmetic -- the `readInt`/`readShort`/`readString` primitives, `fourcc`, the
+    # `BITMAPINFOHEADER` field reads, the `idx1` entry walk -- functions that take bytes and
+    # return numbers. The twenty-nine are everything that can reach one of `ARM_GAPS`' five
+    # raisers, which on a decoder is most of the frame path.
+    #
+    # **The split is therefore decided by one `raise` five times over**, and that is worth
+    # separating from the entries above: #612's twenty-two refusing methods each had their
+    # own reason to reach the rest of ij1, where these twenty-nine share five. A census that
+    # counts *clean call graphs* will always report a decoder with named unbuilt formats as
+    # mostly unclean, however much of the format work is done -- which is the same gap #638's
+    # entry on the refusing side recorded from the other direction.
+    assert census["built"] == 923, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2294,7 +2329,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "880 at #588, 881 at #596, 877 at #597, 859 at #605, 869 at #606, "
                                     "876 at #614, 877 at #613, 883 at #615 "
                                     "and 893 at #621, 899 at #631 "
-                                    "and 900 at #630, 909 at #612")
+                                    "and 900 at #630, 909 at #612, 923 at #637")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2668,7 +2703,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # macro file, at a class reached by a command string. A site set says where a walk
     # *passes* and never where it *halts*, and `sealed` recorded this one at 374 of 422 --
     # among the widest readings in the table, for a mechanism one row was behind.
-    assert len(by) == 10, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **9 at [#637](https://github.com/aseeber/PyFiji/issues/637)**, one retired by landing
+    # and its one label running -- and it is the **eighth** way this table has recorded for a
+    # filing to be wrong, which is **granularity**. `AVI_Reader's RIFF demuxer` was sited on
+    # `("ij.plugin.AVI_Reader", "openAndReadHeader")` and read `name 2 / 422`, the
+    # second-narrowest `name` reading the table has ever carried behind only
+    # `the JVM's own property table`'s 1. The reading that number supports -- *almost nothing
+    # in ij1 calls this method* -- was true at all three of this entry's declarations. What a
+    # `(class, method)` node cannot say is **which arm of the method a click takes**, and
+    # `command-effects.tsv:58` takes the one that throws at `:633`, three statements in. So
+    # the 1,634-line class this entry was priced at and the three statements the committed
+    # cell ran are the same node, and nothing derivable from a call graph separates them.
+    # The seven causes above are all about the *seed*, the *walk* or the *row behind it*;
+    # this one is about the unit, and the unit is a method.
+    assert len(by) == 9, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2756,7 +2804,13 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "no (class, method) pair here names: calibration_bar.add_text "
                            "was placing every label thirteen pixels low, in the CALLER "
                            "that builds the mechanism's argument, and a table of "
-                           "call-graph reach is structurally blind to that")
+                           "call-graph reach is structurally blind to that, "
+                           "and 9 at #637 (one retired by landing, its ONE label running), "
+                           "the EIGHTH way to be wrong and the first about the UNIT: the "
+                           "site was a (class, method) pair reading name 2 / 422, the "
+                           "reading behind that number was true at all three declarations, "
+                           "and the committed cell ran three statements of the 1,634-line "
+                           "class it priced -- a method is not one thing")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

@@ -1803,7 +1803,18 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # mechanism is the **whole** of what a label waits on, and nothing in this queue or in
     # `mechanism_reach` derives that. The seed for this key was correct, complete and
     # reachable the entire time.
-    assert len(names) == 10
+    #
+    # **10 -> 9 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, the fifteenth
+    # retirement, and a **fourth** case the pane's caution does not cover: the mechanism
+    # landed, that was enough, and the *size* the name implied was never what the row was
+    # waiting on. `AVI_Reader's RIFF demuxer` priced `File > Import > AVI...` at a
+    # 1,634-line class and `command-effects.tsv:58` is three statements of it --
+    # `openAndReadHeader:633` throwing, the catch at `:308-311`, and
+    # `exceptionMessage:1484`. So the caution has now been shown imprecise about whether the
+    # mechanism lands, about whether landing it is enough, and about how much of the named
+    # thing a label actually waits on. The third is the one nothing here can fix: this
+    # queue's unit is a name and a name has no inside.
+    assert len(names) == 9
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

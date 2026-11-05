@@ -1,10 +1,4 @@
 mechanism	reading	reaches	ruled_out	of_rows
-AVI_Reader's RIFF demuxer	name	2	420	422
-AVI_Reader's RIFF demuxer	class	422	0	422
-AVI_Reader's RIFF demuxer	method	422	0	422
-AVI_Reader's RIFF demuxer	guarded	421	1	422
-AVI_Reader's RIFF demuxer	partial	397	25	422
-AVI_Reader's RIFF demuxer	sealed	374	48	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422

@@ -645,9 +645,24 @@ def test_the_population_is_four_times_the_tickets_figure():
     # 142 -> 143 with [#578](https://github.com/aseeber/PyFiji/issues/578), the
     # **sixth** reference to grow a `--measure` flag: `macro_survey.read_env` over
     # `macro-env.tsv`, keyed on `key`. See `join_keys.POPULATION` for the entry.
-    assert len(found) == 143
-    assert len({s.tool for s in found}) == 77
-    assert len(jk.groups(found)) == 118
+    # 143 -> 144 with [#637](https://github.com/aseeber/PyFiji/issues/637), a **seventh**
+    # reference to grow a `--measure` flag: `avi_reader_survey.read_env` over
+    # `avi-reader-env.tsv`, keyed on `key`. The trio moves together again — new group, new
+    # file, new table — which is #570's shape exactly, and `accumulators` holds for a SIXTH
+    # consecutive landing. **This is the first of the six to REPEAT a cause**: #570's fourth
+    # cause was a `compare` that tallies into plain `int`s and not into a dict at all, and
+    # `avi_reader_survey.compare:351-403` tallies into four of them — `disagreeing`,
+    # `gated`, `declared` and `compared`. Five landings, four causes, and
+    # the fifth to repeat one — which is the pin saying its explanations are a *set* and not
+    # a sequence, and is the first evidence that the set is closed rather than still growing.
+    #
+    # A first draft of this comment claimed a fifth cause — *a dict keyed on something else,
+    # a `collections.Counter` over verdicts* — and that tool has no `Counter` in it. An
+    # explanation invented for a zero is the easiest kind of claim to get wrong, because the
+    # number it explains is right either way.
+    assert len(found) == 144
+    assert len({s.tool for s in found}) == 78
+    assert len(jk.groups(found)) == 119
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1227,7 +1242,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "143 sites in 77 file(s), 118 groups" in out
+    assert "144 sites in 78 file(s), 119 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

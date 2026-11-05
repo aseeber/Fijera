@@ -488,16 +488,31 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     where the retired subject managed twenty.
 
     **[#507](https://github.com/aseeber/PyFiji/issues/507) retired that one too**, for naming
-    nothing rather than for being paid, and the successor is the entry that replaced it on
-    the row whose dialog builds the component: `AVI_Reader's RIFF demuxer`, at the **same**
-    `2` by name against the same `421` by the walk. That the two readings are identical is
-    not a coincidence and is the useful part — `AVI_Reader.showDialog:529` builds the widget
-    and `run:307` enters the demuxer, two statements of one class, so the scan counts the
-    same two files either way while the walk counts the same reachability. **The order of
-    magnitude this test is about survived its subject being replaced by a different
-    mechanism in the same method**, which is as close as this file gets to a control.
+    nothing rather than for being paid, and the successor was the entry that replaced it on
+    the row whose dialog builds the component: `AVI_Reader's RIFF demuxer`, at the same `2`
+    by name against the same `421` by the walk.
 
-    **Neither of the two obvious successors worked, and both failures are readings.**
+    **[#637](https://github.com/aseeber/PyFiji/issues/637) built the demuxer, and the
+    inequality HAS NO SPECIMEN LEFT IN THE TABLE.** Not *"the specimen moved again"*: there
+    is no surviving mechanism whose walk exceeds its scan by a factor of ten, and the first
+    half of this test now derives that emptiness instead of naming a member. Measured on the
+    nine that remain, the widest ratio is `an overlay's label properties` at `421 / 66`, a
+    **6.4x** that would have to grow by half again to qualify.
+
+    **And the reason it emptied is a property of the table's shape rather than an accident.**
+    The gap this half is about needs a mechanism the *scan* under-reports — few files spell
+    its name — while the *walk* reaches it from nearly every row. Both entries narrow by name
+    today are narrow for the opposite reason: `the JVM's own property table` reads `1 / 1`
+    and `java.awt.print.PrinterJob` reads `7 / 2`, so their sites really are reachable from
+    almost nowhere and the two instruments **agree** about them. Every entry with a wide walk
+    — the six at `guarded 421` — is also spelled in dozens of files. So the asset has sorted
+    itself into *narrow in both* and *wide in both*, and the retired subject was the last
+    member of the only shape that is narrow in one and wide in the other. The inequality is
+    asserted as empty, with the runner-up pinned, so the landing that re-admits such a
+    mechanism re-points this test rather than passing it silently.
+
+    **Neither of the two obvious successors worked when one was still needed, and both
+    failures are readings.**
 
       * `ij.macro.Interpreter` is 416 by name against 421 by the walk — **1.01x**, which is
         not an order of magnitude and is barely a difference. A class that is *mentioned*
@@ -518,12 +533,22 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     anything: the instruments disagree in **both** directions and neither is measuring reach.
     """
     reaches = {(row["mechanism"], row["reading"]): int(row["reaches"]) for row in mr.load()}
-    subject = "AVI_Reader's" + " RIFF demuxer"
-    named = reaches[(subject, "name")]
-    walked = reaches[(subject, "guarded")]
-    assert walked > named * SKETCH_GAP, (named, walked)
-    # The retired subject is gone from the asset, which is the half of #507 this file sees.
-    assert ("ij.gui." + "MultiLineLabel") not in {m for m, _reading in reaches}
+    mechanisms = {m for m, _reading in reaches}
+    # The emptiness, derived rather than exempted -- see this docstring. A mechanism that
+    # qualifies is a finding and not a failure, and the list in the message is what to
+    # re-point the half above onto.
+    qualify = sorted(m for m in mechanisms
+                     if reaches[(m, "guarded")] > reaches[(m, "name")] * SKETCH_GAP)
+    assert qualify == [], qualify
+    # ...and the runner-up, so the emptiness is pinned from the other side: this is the one
+    # that would qualify first, and the figure says how far it has to travel.
+    widest = max(mechanisms, key=lambda m: reaches[(m, "guarded")] / reaches[(m, "name")])
+    assert widest == "an overlay's" + " label properties", widest
+    assert (reaches[(widest, "name")], reaches[(widest, "guarded")]) == (66, 421)
+    # The two retired subjects are gone from the asset, which is the half of #507 and of
+    # #637 that this file sees.
+    assert ("ij.gui." + "MultiLineLabel") not in mechanisms
+    assert ("AVI_Reader's" + " RIFF demuxer") not in mechanisms
     # The scan over-reporting: a class named in hundreds of files that the walk reaches
     # from nearly every row anyway, so the two agree to within a factor of ten and neither
     # is wrong.
@@ -1246,16 +1271,25 @@ def test_the_sealed_keeps_clause_fires_when_the_boundary_reroutes_the_citation(t
     the mechanism is substituted here as well as the hop.
 
     **The substitute was `a modal message box` until
-    [#620](https://github.com/aseeber/PyFiji/issues/620) retired that name**, and the
-    replacement is chosen off `--witness "Raw Data..."` rather than typed:
-    `AVI_Reader's RIFF demuxer` is reached from the same row through the same
-    `ImageWriter.write8BitVirtualStack` arm, and sealing that arm sends it round by
-    `write16BitVirtualStack` — nine hops to the same site by a different route, which is the
-    shape the clause is about. The reroute is one method sideways rather than a different
-    subsystem, which makes it a *stronger* plant than the one it replaces: a pin that only
-    asked "is there a path" would see no change at all.
+    [#620](https://github.com/aseeber/PyFiji/issues/620) retired that name, and
+    `AVI_Reader's RIFF demuxer` until
+    [#637](https://github.com/aseeber/PyFiji/issues/637) built it**; each replacement is
+    chosen off `--witness "Raw Data..."` rather than typed. `a preference write` is reached
+    from the same row through the same `ImageWriter.write8BitVirtualStack:283` arm, and
+    sealing that arm sends it round by `write16BitVirtualStack:292` — ten hops to the same
+    site by a different route, which is the shape the clause is about. The reroute is one
+    method sideways rather than a different subsystem, which makes it a *stronger* plant
+    than the one it replaces: a pin that only asked "is there a path" would see no change.
+
+    **The third subject in three retirements, and the hop has not moved once.** That is the
+    useful part of having re-pointed it three times: what this plant is about is the pair of
+    `ImageWriter` virtual-stack arms, and the mechanism on the far end is scenery. The far
+    end is now a mechanism ADR 0011 rules out rather than one a ticket could build, so this
+    specimen has a longer horizon than either of the two it replaces — and the witness still
+    runs through `AVI_Reader.run:370 > AVI_Reader.showDialog:304 > Prefs.set:534`, which is
+    the class #637 transcribed reaching, two statements later, a thing it did not.
     """
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", "AVI_Reader's RIFF demuxer"))
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", "a preference write"))
     real = mr.barrier
     hop = ("ij.io.ImageWriter", "write8BitVirtualStack")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
