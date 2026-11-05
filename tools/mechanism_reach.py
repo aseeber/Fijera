@@ -1375,7 +1375,49 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: paragraph called `2 / 422` *the joint-narrowest figure the table has ever carried*, which
 #: is a claim about the whole table read off one row of it; `the JVM's own property table`
 #: has read `name 1` since #596 and sat four lines above it in the same file.
-DIGEST = "84781e9af56a45b0549b0e1682cb6e91762e3f8db7d278e65adc162f54524e1e"
+#:
+#: **[#642](https://github.com/aseeber/PyFiji/issues/642) IS `11 11` BY NUMSTAT AND IT ENDS A
+#: RUN OF FIFTEEN**, because it is the first landing in this table's history where a name
+#: leaves and a name arrives in the same commit: `a floating paste selection`'s six lines go
+#: and `ij.measure.ResultsTable.sort`'s six come, the count stays at nine mechanisms, and the
+#: sort order puts the arrival between `ij.gui.RoiProperties` and `java.awt.print.PrinterJob`
+#: where the departure sat between `a preference write` and `an overlay's label properties`.
+#:
+#: **Eleven and not twelve, because five surviving lines moved as well**, and the five are
+#: every one of the entries whose `sealed` reading is not already pinned at its floor by a
+#: narrow `name`: `a non-image top-level window` 382 -> 390, `a plugins directory PyFiji may
+#: write into` 374 -> 383, `a preference write` 375 -> 384, `an overlay's label properties`
+#: 376 -> 384 and `ij.gui.RoiProperties` 374 -> 383. Eight or nine more rows reach each, by
+#: #597's and #604's rule running in the direction those two ran: `sealed` stops where a
+#: method is **built and complete**, and `ImagePlus.trim_processor`, `ImagePlus.set_slice`
+#: and `Roi.end_paste` all stopped being complete on this commit. Nothing about any of those
+#: five mechanisms changed; what changed is that three methods standing across the walk
+#: gained ij1's own statements and with them a reachable refusal.
+#:
+#: The first draft of this paragraph said *"every other entry's six readings are
+#: byte-identical"*, which is what fourteen of the last fifteen landings had made the
+#: expected shape, and `tests/test_text_window.py`'s `sealed` pin printed the five that
+#: moved. A ledger entry in this file is a claim about the whole asset written from one row
+#: of it, and that is the second time in three entries the same habit has produced a wrong
+#: sentence.
+#:
+#: **What the `11 11` hides is a NINTH way to be wrong, and it is about this file's unit
+#: rather than about any entry in it.** `a floating paste selection` leaves with **every one
+#: of its three sites built** — the first entry ever to do so; #622's and #628's each carried
+#: one built site among unbuilt ones, and the three departures before those left with the
+#: mechanism still absent. The same frozenset — `Roi.startPaste`, `Roi.endPaste`,
+#: `Roi.abortPaste` — has now been read as *absent* (#304), *irrelevant* (#527), *absent
+#: again* (#638) and *built* (#642), and **in none of those four readings did it change by a
+#: character**. A site set says what a mechanism **is**; it cannot say whether a row needs
+#: it, and all four of those tickets were disagreeing about the second question while
+#: looking at an answer to the first.
+#:
+#: The arrival is the narrowest declaration this table has carried: **one site and no
+#: overload**, against `IJ.setAutoThreshold`'s two and `a floating paste selection`'s three
+#: with a seed. It reads `name 91 / 422`, which is close to the retired entry's 160 and
+#: means nothing about the size of what is missing — `ResultsTable.sort` is 48 lines and
+#: `Roi`'s three were a canvas gesture.
+DIGEST = "355898e1cc16e15422447d0146f2b3730ba3142bcb33390bb21b2c2b767cf620"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1831,10 +1873,46 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # property comes back with them, and the eight-member set the retirement shrank goes back
     # to nine — `tests/test_clipboard.py` derives it, which is why neither number is typed
     # here.
-    "a floating paste selection": frozenset({
-        ("ij.gui.Roi", "startPaste"),
-        ("ij.gui.Roi", "endPaste"),
-        ("ij.gui.Roi", "abortPaste"),
+    # ~~`a floating paste selection`~~ IS RETIRED A **SECOND** TIME BY
+    # [#642](https://github.com/aseeber/PyFiji/issues/642), with the same three sites:
+    #
+    #     ("ij.gui.Roi", "startPaste"),   ("ij.gui.Roi", "endPaste"),
+    #     ("ij.gui.Roi", "abortPaste"),
+    #
+    # and this is the **first entry in this file to leave with every one of its sites
+    # built** — all three are in `ij1/roi.py` now, with `updatePaste` and `getPasteMode`
+    # beside them, so `claim_audit.transcribes` answers true for the whole frozenset. Three
+    # of this file's retirements left while the mechanism was still absent (#527's of this
+    # very entry, `GridBagLayout`'s, `MultiLineLabel`'s), two left with a site already built
+    # (#622, #628) and this one leaves with nothing left to build.
+    #
+    # **The entry's own history is the finding and it is not about pastes.** #304 declared
+    # it; #527 retired it on the ground that the rows had reached past it; #638 put it back
+    # verbatim, having measured that they had not; and it leaves now because the sites
+    # landed. So the same three `(class, method)` pairs have been read as *absent*,
+    # *irrelevant*, *absent again* and *built*, and in none of those four readings did the
+    # frozenset change by a character. A site set says what a mechanism **is**. It cannot
+    # say whether a row needs it, and the four tickets that disagreed about this entry were
+    # every one of them disagreeing about that second question.
+    #
+    # The property #304 claimed for it — *"the only entry whose sites are methods of a class
+    # PyFiji already builds"* — leaves with it, and `tests/test_clipboard.py` derives the
+    # set it was a member of rather than typing a count.
+    #
+    # [#642](https://github.com/aseeber/PyFiji/issues/642)'s entry, `Benchmark`'s successor
+    # name and **one site**, which is the narrowest this table can be:
+    # `ResultsTable.sort(String)` has a single declaration (`ResultsTable.java:1616`) and no
+    # overload, so there is no fork to seed around — the shape `IJ.setAutoThreshold` needed
+    # two sites for and `Roi.abortPaste` needed a seed for.
+    #
+    # **It inherits the retired entry's property and inverts it.** That one's sites were
+    # three methods of a class PyFiji already builds and were all absent; this one's is a
+    # method of a class PyFiji builds 1,700 lines of and it is the **only** method of that
+    # class any live refusal names. So the `name` reading here is a measurement of how
+    # narrow a declaration can be before the `(class, method)` unit stops being able to
+    # express it, and the answer is that one method is still inside it.
+    "ij.measure.ResultsTable.sort": frozenset({
+        ("ij.measure.ResultsTable", "sort"),
     }),
     # ~~`IJ.setAutoThreshold`~~ (`Plugins ▸ Utilities ▸ Benchmark`,
     # [#527](https://github.com/aseeber/PyFiji/issues/527)) was here until #638, with

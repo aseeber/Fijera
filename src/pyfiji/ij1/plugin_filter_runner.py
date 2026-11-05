@@ -134,7 +134,12 @@ NOT TRANSCRIBED, each named rather than stubbed:
     have somewhere to go and where the aliasing ij1 depends on is expressed as a rule.
   * **`ip.setLineWidth(Line.getWidth())`** (`:190`) — drawing, and ij1's own comment says
     it exists only because `stack.getProcessor` skips what `imp.getProcessor` does.
-  * **`roi.endPaste()`** (`:56`) — the clipboard, which PyFiji has none of.
+  * ~~**`roi.endPaste()`** (`:56`) — the clipboard, which PyFiji has none of.~~ **BUILT AT
+    [#642](https://github.com/aseeber/PyFiji/issues/642)**, and this is the call site that
+    decides `Benchmark`: `analyzeParticles:99`'s `Gaussian Blur...` is what commits the
+    floating paste `:97` started, three statements before the pixels it measures are read.
+    It is also why `Roi.paste_snapshot` cannot be clobbered by a filter's own `SNAPSHOT`
+    flag — this line runs at `:56` and the runner's snapshot at `:109`.
   * **`Undo`'s `ColorProcessor` exception** (`:109`): `disableUndo` is overridden when the
     processor is a `ColorProcessor` **and a window titled "B&C" is open**. PyFiji has no
     `WindowManager.get_window(title)` and no `ContrastAdjuster` window, so the second term
@@ -405,7 +410,14 @@ class PlugInFilterRunner:
         if self.flags & plugin_filter.NO_IMAGE_REQUIRED:               # :51-52
             self.imp = None
         if self.imp is not None:                                      # :54-60
-            # `roi.endPaste()` (`:56`) is the clipboard and is a named absence.
+            # `:55-56`, built at [#642](https://github.com/aseeber/PyFiji/issues/642).
+            # ij1's own comment on the line is *"prepare the image: finish previous paste
+            # operation (if any)"*, and it runs **before** `lock()` — so a filter that bails
+            # out at `:58` because the image is in use has still committed the paste.
+            # Transcribed in ij1's order rather than folded into the locked branch.
+            roi = self.imp.roi                                        # :55
+            if roi is not None:                                       # :56
+                roi.end_paste(self.imp)
             if not self.imp.lock():                                   # :57-58
                 return
             self.n_passes = (image_processor.get_n_channels(self.imp.processor())

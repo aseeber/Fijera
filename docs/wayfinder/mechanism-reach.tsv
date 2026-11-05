@@ -5,42 +5,42 @@ Menus.uninstallPlugin	method	7	415	422
 Menus.uninstallPlugin	guarded	1	421	422
 Menus.uninstallPlugin	partial	1	421	422
 Menus.uninstallPlugin	sealed	1	421	422
-a floating paste selection	name	160	262	422
-a floating paste selection	class	422	0	422
-a floating paste selection	method	422	0	422
-a floating paste selection	guarded	421	1	422
-a floating paste selection	partial	397	25	422
-a floating paste selection	sealed	374	48	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
-a non-image top-level window	sealed	382	40	422
+a non-image top-level window	sealed	390	32	422
 a plugins directory PyFiji may write into	name	83	339	422
 a plugins directory PyFiji may write into	class	422	0	422
 a plugins directory PyFiji may write into	method	422	0	422
 a plugins directory PyFiji may write into	guarded	421	1	422
 a plugins directory PyFiji may write into	partial	400	22	422
-a plugins directory PyFiji may write into	sealed	374	48	422
+a plugins directory PyFiji may write into	sealed	383	39	422
 a preference write	name	244	178	422
 a preference write	class	422	0	422
 a preference write	method	422	0	422
 a preference write	guarded	421	1	422
 a preference write	partial	398	24	422
-a preference write	sealed	375	47	422
+a preference write	sealed	384	38	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422
 an overlay's label properties	guarded	421	1	422
 an overlay's label properties	partial	398	24	422
-an overlay's label properties	sealed	376	46	422
+an overlay's label properties	sealed	384	38	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	397	25	422
-ij.gui.RoiProperties	sealed	374	48	422
+ij.gui.RoiProperties	sealed	383	39	422
+ij.measure.ResultsTable.sort	name	91	331	422
+ij.measure.ResultsTable.sort	class	422	0	422
+ij.measure.ResultsTable.sort	method	422	0	422
+ij.measure.ResultsTable.sort	guarded	421	1	422
+ij.measure.ResultsTable.sort	partial	397	25	422
+ij.measure.ResultsTable.sort	sealed	383	39	422
 java.awt.print.PrinterJob	name	7	415	422
 java.awt.print.PrinterJob	class	422	0	422
 java.awt.print.PrinterJob	method	2	420	422

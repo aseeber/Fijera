@@ -34,9 +34,19 @@ clipboard reaches is `imp.paste()` — which forks (`ImagePlus.java:2970`):
     else if (roi!=null) { roi.startPaste(clipboard); Undo.setup(Undo.PASTE, this); }
 
 `startPaste` is a **floating** selection — the pasted pixels ride under a draggable ROI and
-are committed by `endPaste()` on the next action — and PyFiji has no such mechanism;
-`plugin_filter_runner` names the same absence from the other side at its `roi.endPaste()`
-line.
+are committed by `endPaste()` on the next action. PyFiji had no such mechanism until
+[#642](https://github.com/aseeber/PyFiji/issues/642), which transcribed `Roi.java:1741-1783`
+whole and wired ten of ij1's eleven call sites; `plugin_filter_runner.py:406-408` is the one
+that decides `Benchmark` and was the line that named the absence from the other side.
+
+**What is left of it is the half a user can see.** `Roi.start_paste` refuses an image that
+has a **window**, by `ImageCanvas.java:221`'s name: ij1 calls `roi.updatePaste()` on every
+repaint so the pasted pixels follow a draggable selection, and this port's canvas does not
+(`ij1/image_canvas.py`'s `paint` is the `imageWidth==0` flattening arm only, and
+`ui/canvas.py`'s `paintEvent` never asks a `Roi` whether it is mid-paste). On an **unshown**
+image both of `startPaste`'s last two statements are no-ops in ij1 as well — `updateClipRect`
+feeds only `imp.draw(int,int,int,int)`, whose whole body is inside `if (win!=null)` — so the
+windowless arm is the whole of ij1's and it runs.
 
 #304 read that fork and filed the whole row under its lower arm: *"the row goes in
 `MENU_GAPS` and `ImagePlus.paste` is not transcribed: with the row refused it would have no
@@ -44,15 +54,18 @@ door."* Every clause is true of the **clicked** arm and none of it is true of th
 and the other one is the arm the reference measured — `tools/command_effects.js` drives
 every row through `IJ.run`, which sets `macroRunning` (`IJ.java:324-327`), so
 `command-effects.tsv:95` is `:2971-2986`: a `copyBits` into the selection with no floating
-anything. #527 built that arm, `Edit > Paste` runs, and the clicked arm raises by name
+anything. #527 built that arm, `Edit > Paste` runs, and the clicked arm raised by name
 *inside* `ImagePlus.paste` — which is this module's own `BUILT_LABELS` rule for
 `System Clipboard`, reaching a second row: **what puts a label there is that the click the
 reference recorded completes**, not that every arm of its method does.
 
-That is also the reason a *click* through `executer.do_command` still refuses where
-`executer.run` pastes, and the asymmetry is ij1's rather than this port's: `IJ.doCommand` is
-one line and sets nothing (`IJ.java:287-289`), so in Fiji too the menu item starts a
-floating paste and the macro does not.
+That asymmetry between a *click* through `executer.do_command` and a drive through
+`executer.run` is ij1's rather than this port's: `IJ.doCommand` is one line and sets nothing
+(`IJ.java:287-289`), so in Fiji too the menu item starts a floating paste and the macro does
+not. **As of #642 the two differ in what the image holds rather than in whether the row
+completes** — the macro arm blits into the pixels and leaves `Roi.clipboard` null, the
+clicked arm parks the clipboard and snapshots and moves no pixel until something ends the
+paste. `tests/test_clipboard.py` asserts both on that field.
 
 **And `docs/wayfinder/macro-fork.tsv:95` records `Paste` as `no fork site`, which is a
 positive claim** — `docs/wayfinder/the-macro-fork.md:291`, *"`no fork site` is a positive
@@ -104,7 +117,10 @@ NOT TRANSCRIBED, and each because the thing named is absent rather than skipped:
   puts a label in `BUILT_LABELS` is that the click the reference recorded completes* — read
   against a row whose recorded click is ruled unassertable. #211 left this decision to the
   build ticket in as many words and this is it.
-* **`ImagePlus.paste`**, above.
+* ~~**`ImagePlus.paste`**, above.~~ **BUILT WHOLE AT
+  [#642](https://github.com/aseeber/PyFiji/issues/642)**; what is left is one refusal a
+  statement further down, in `Roi.start_paste`, and it names the canvas rather than the
+  paste. See the correction above.
 * **`Recorder.recordCall`** at `:59-64`, `:90-91` and `:108-109` — PyFiji has no macro
   recorder.
 * **The `spaste` alias**, and it is ij1's own dead end rather than PyFiji's: `:24-25`
@@ -579,9 +595,14 @@ MENU_COMMAND = Clipboard
 #: `if` away from the arm that runs and the reference says which it took. `ImagePlus.paste`'s
 #: `:2970` fork sends a macro-driven row to `copyBits` and a clicked one to a floating
 #: selection; `command-effects.tsv:95` was driven through `IJ.run` and so is the first.
-#: Under `executer.do_command` — the click — this row still raises, exactly as ij1 would
-#: start a floating paste there, so the refusal is *reachable* rather than vestigial and is
-#: counted by `port_barrier` as a refusing def.
+#: Under `executer.do_command` — the click — this row **used to raise**, which that fork made
+#: *reachable* rather than vestigial. As of [#642](https://github.com/aseeber/PyFiji/issues/642)
+#: it starts a floating paste exactly as ij1 does, on an image with no window, and the arm
+#: that still raises is one class down and a different claim: `Roi.start_paste` on a **shown**
+#: image, naming `ImageCanvas.java:221`. So this entry's reason for being the *cleaner case*
+#: survives and what it is cleaner about has changed — the `if` that separated a running arm
+#: from a refusing one now separates two running arms, and the refusal has moved to a test on
+#: the window.
 BUILT_LABELS = ("Copy", "Cut", "Paste", "Copy to System", "Internal Clipboard",
                 "System Clipboard")
 
@@ -589,6 +610,10 @@ BUILT_LABELS = ("Copy", "Cut", "Paste", "Copy to System", "Internal Clipboard",
 #: deleted: `executer.ROW_DECLARATIONS` reads the name off every command module, and an
 #: absent table and an empty one say different things to a reader — the first that nobody has
 #: asked, the second that somebody asked and the answer is none. `Paste` was the only entry;
-#: its sentence named `a floating paste selection` and that mechanism is now declined inside
-#: `ImagePlus.paste` rather than in front of the row.
+#: its sentence named `a floating paste selection`, which
+#: [#642](https://github.com/aseeber/PyFiji/issues/642) built. What is left of that mechanism
+#: is one refusal in `Roi.start_paste`, on an image that has a **window**, naming
+#: `ImageCanvas.java:221`'s `roi.updatePaste()` — so this table would still be empty even if
+#: the rule were *a row refuses somewhere below it*, and it is empty for the stronger reason
+#: that a click on an unshown image pastes.
 MENU_GAPS = {}

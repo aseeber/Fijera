@@ -994,7 +994,29 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # left — untouched through a fourteen arriving and a fourteen leaving. The leader is a
     # property of the vocabulary's shape, which is what the paragraph two up claimed and
     # could not show while the only evidence was a subtraction at a tie.
-    assert "  14   " not in text, "#587 retired the one fourteen-hop entry"
+    #
+    # **AND [#642](https://github.com/aseeber/PyFiji/issues/642) PUTS A FOURTEEN BACK, BY AN
+    # ARRIVAL THIS TIME RATHER THAN BY A RE-SEEDING.** `ij.measure.ResultsTable.sort` arrives
+    # as `Benchmark`'s fifth mechanism name and takes the far end outright at fourteen hops,
+    # with both thirteens untouched for a *third* consecutive movement of this line.
+    #
+    # The path is the finding and it has nothing to do with the row that bought the name:
+    # `Benchmark.java:90` calls `rt.sort` directly, and what this witness walks is
+    # `… > Interpreter.run:465 > … > Functions.doTable:316 > Functions.sortTable:7275 >
+    # ResultsTable.sort` — the macro language's `Table.sort`. So the longest path in this
+    # report belongs to a mechanism whose own label reaches it in one hop, which is #579's
+    # *a path through the interpreter rather than through the row's own chain* arriving on a
+    # new entry rather than on a re-seeded one.
+    #
+    # That is the third distinct way this line has moved — a re-seeding (#579), a retirement
+    # (#587) and now an arrival — and the leader has been the interpreter's path on two of
+    # the three. A `(class, method)` site that any macro built-in can reach is reachable at
+    # whatever depth the interpreter sits at, which is a property of `ij.macro.Functions`
+    # and not of the mechanism.
+    assert "  14   ij.measure.ResultsTable.sort" in text, (
+        "#587 retired the one fourteen-hop entry and #642 brought the far end back, "
+        "through Functions.sortTable rather than through Benchmark")
+    assert "Functions.sortTable" in text
     assert "GenericDialog." + "addTextAreas" not in text, "retired at #562"
     assert "GenericDialog." + "addPanel" not in text, "retired at #553"
     assert "GenericDialog.addCheckboxGroup" not in text

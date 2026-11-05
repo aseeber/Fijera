@@ -198,10 +198,12 @@ NOT TRANSCRIBED, each named rather than dropped
     raise at the site and not an entry in `MENU_GAPS`**, so when the mechanism landed the row
     needed no re-declaration at all. `rank_filters.set_display_range` argues that choice in
     the same words, and this is the first time it has been read back after a landing.
-  * **The clipboard's paste state** (`:27`). `image_plus.trim_processor`'s docstring
-    already ruled on it: *"`Roi.getPasteMode` needs the clipboard PyFiji has no
-    `Edit ▸ Paste` for."* Nothing here can be in a paste, so the call is absent rather
-    than stubbed.
+  * ~~**The clipboard's paste state** (`:27`).~~ **BUILT AT
+    [#642](https://github.com/aseeber/PyFiji/issues/642)**, and the sentence that stood here
+    — *"nothing here can be in a paste"* — was a claim about the tree and not about this
+    class: ij1 puts the call here precisely because something *can* be, and what made it
+    true was that no `Roi` in this port could hold a clipboard. `image_plus.trim_processor`,
+    whose ruling this entry cited, is built now too and is `:23`'s own statement.
   * **`Undo.TRANSFORM`'s restore** (`:29`). `undo.setup(undo.TRANSFORM, imp)` is correct
     and built — it records the tag and saves nothing, which is ij1's own behaviour for a
     type whose `undo` switch has no case (`undo.py:50-63`) — but `Edit ▸ Undo` after this
@@ -332,8 +334,14 @@ class ContrastEnhancer:
         imp.trim_processor()                                    # :23
         if not self.show_dialog(imp):                           # :24-25
             return
-        # `:26-27` is `Roi roi = imp.getRoi(); if (roi!=null) roi.endPaste();` — the
-        # clipboard absence this module's header names.
+        # `:26-27`, built at [#642](https://github.com/aseeber/PyFiji/issues/642).
+        # **The order against `:23`'s `trimProcessor` is ij1's and it is not redundant**:
+        # `trimProcessor` ends a paste too (`ImagePlus.java:1000-1001`), but only when the
+        # image is *unlocked*, and `:24`'s dialog sits between the two — so a paste that
+        # survived a locked image still lands here, before `Undo.setup` re-arms the slot.
+        roi = imp.roi                                           # :26
+        if roi is not None:
+            roi.end_paste(imp)                                  # :27
         if self.stack_size == 1:                                # :28-29
             undo.Undo.setup(undo.TRANSFORM, imp)
         else:                                                   # :30-31

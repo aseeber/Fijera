@@ -359,11 +359,13 @@ class UndoState:
             if imp is None:                              # :125-130, inverted
                 self.reset()
             return                                       # :131
-        # The type check is ij1's `switch` (`:133`, `:148`) and the `planes` check is
-        # its `if (ipCopy!=null)` (`:151`). They are redundant here — only
+        # The type check is ij1's `switch` (`:133`, `:148`, `:168`) and the `planes` check
+        # is its `if (ipCopy!=null)` (`:151`). The second is redundant here — only
         # `TYPE_CONVERSION` ever stores planes — and both are kept because they are
         # two different guards in ij1 and the redundancy is what makes adding a ninth
-        # type safe rather than a matter of remembering.
+        # type safe rather than a matter of remembering. **Adding the ninth is what
+        # [#642](https://github.com/aseeber/PyFiji/issues/642) did**, and it cost one `elif`
+        # for exactly that reason.
         if self.what == TYPE_CONVERSION:                 # :148
             if self.planes is not None:                  # :151
                 # ij1 restores the calibration first (`:152-153`). The order is
@@ -383,6 +385,21 @@ class UndoState:
                 # Not ij1's, because ij1 did not have to: the range rides inside
                 # the ImageProcessor it just put back. See the docstring.
                 imp.luts = [lut.copy() for lut in self.luts]
+        elif self.what == PASTE:                         # :168
+            # `:169-171`, built at [#642](https://github.com/aseeber/PyFiji/issues/642) —
+            # **the second type this class can restore, and the only one whose restore lives
+            # entirely in another class.** `ImagePlus.paste:2989` arms the slot when a
+            # floating paste starts and `Roi.end_paste` re-arms it as `FILTER` the moment
+            # the paste lands (`Roi.java:1774`), so this case is reachable only *during* the
+            # float — `Edit ▸ Undo` a moment later takes `FILTER`'s path instead, and that
+            # one is still a tag with no store.
+            #
+            # ij1's `case PASTE:` ends in `break` and not `return`, so it falls through to
+            # `:201`'s `reset()` exactly as the arm above does. The `ROI` case is the one
+            # that returns early (`:179`, *"don't reset"*), and it is still absent.
+            roi = imp.roi                                # :169
+            if roi is not None:                          # :170
+                roi.abort_paste(imp)                     # :171
         # Every other type falls out of ij1's switch to here. `imp.changes` is
         # deliberately untouched — measured: an undone image stays modified.
         self.reset()                                     # :201

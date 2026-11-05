@@ -301,6 +301,16 @@ of §8 is not its conclusion but its method: every one of those four re-filings 
 the row afterwards. The row is three lines of Python to drive at `size = 8` and takes
 0.08 s.
 
+**[#642](https://github.com/aseeber/PyFiji/issues/642) drove it, and the method above is why
+there is now nothing left to re-file by reading.** That ticket built the floating paste,
+re-drove `Benchmark.run` at `size = 8`, and found it completing every one of `:30`'s 62
+operations and stopping at `:90`'s `rt.sort("Time")` — five statements further on than any
+of the four re-filings had looked. `a floating paste selection` leaves `MECHANISM_NAMES` a
+second time, this one because the mechanism is **built**, and the row's new name
+(`ij.measure.ResultsTable.sort`) is the first it has carried that was produced by a drive
+rather than by a reading: `counter == OPS == 62` is two independently derived numbers
+agreeing, where every earlier filing was a reading of ij1's source.
+
 ---
 
 ## 9. Smaller things, each with its citation

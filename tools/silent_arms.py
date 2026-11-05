@@ -2760,10 +2760,33 @@ ROW_EXPOSURE = 222
 #: `bounded` 8, `subject` 13, `arity` 3. **What is worth a reader's suspicion is the
 #: concentration**: a gate that grows only when a landing writes corrections will be at its
 #: least discriminating on exactly the commits that change the most prose.
+#: **`bounded` 8 -> 9 AND `corrected` 9 -> 10 WITH
+#: [#642](https://github.com/aseeber/PyFiji/issues/642), AND THE TWO SPECIMENS ARE THE SAME
+#: WORD IN THE SAME FILE TWO LINES APART.** `plugin_filter_runner.py:137` is a struck bullet
+#: — `~~roi.endPaste() (:56) — the clipboard, which PyFiji has none of.~~ BUILT AT #642` —
+#: and `roi.end_paste` became a live call of that module on the same commit, so the raw
+#: candidate fires. The gate reads the strike and the ticket number and calls it `corrected`,
+#: which is right. The **other** one is `:135`, the `ip.setLineWidth` bullet above it, which
+#: does not spell `endPaste` anywhere in its own text: `WINDOW` runs past the end of that item
+#: into this one, catches the word, and `bounded` rejects it for not being in the item.
+#:
+#: So one edit of one bullet moved two gates, and the pair is the clearest statement this
+#: ledger has of what separates them: `corrected` is about an item that **says** the thing is
+#: built, and `bounded` is about an item that does not say anything at all because the text
+#: belongs to its neighbour. The published warning on these pins (*one that starts rejecting
+#: more has begun hiding a defect*) is answered rather than ignored — both extra rejections
+#: were read by hand against `Roi.java:1770-1777` and `PlugInFilterRunner.java:56`, the
+#: transcription is live at `plugin_filter_runner.py:406-408`, and nothing is stale.
+#:
+#: **What is worth a reader's suspicion is the overrun.** #638 above noted that `corrected`
+#: is least discriminating on the commits that change the most prose; this adds that
+#: `bounded`'s population is partly an artefact of where `WINDOW` happens to stop, so a
+#: landing that lengthens a bullet can move it without writing a single new absence. The two
+#: gates that did not move are `subject` 13 and `arity` 3.
 GATED = {
-    "bounded": 8,
+    "bounded": 9,
     "subject": 13,
-    "corrected": 9,
+    "corrected": 10,
     "arity": 3,
 }
 
