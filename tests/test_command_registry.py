@@ -2975,8 +2975,33 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # the refusals, and `claim_audit` cannot check a refusal whose row is
                        # in `MECHANISM_GAPS` — which is the one condition every member of
                        # this set satisfies by construction.
-                       "IJ.java", "OverlayCommands.java",
+                       # ~~`IJ.java`~~ **LEAVES WITH
+                       # [#642](https://github.com/aseeber/PyFiji/issues/642), AND IT IS THE
+                       # FIRST MEMBER TO LEAVE WITHOUT ITS ROW MOVING.** Every departure
+                       # above is a row that ran — #352's route, #509's, #527's, #636's,
+                       # #637's. `Benchmark` still refuses; what went is the *sentence*,
+                       # re-filed from `a floating paste selection` onto
+                       # `ij.measure.ResultsTable.sort` and citing `ResultsTable.java` where
+                       # the one before it cited `ImagePlus.java:2970` and `IJ.java:327`.
+                       #
+                       # So a re-filing can empty this set of a file, which the #527
+                       # paragraph above explicitly recorded the *converse* of: there a
+                       # mechanism was retired, a successor declared, and the citation set
+                       # did not move, *"which is the complement of #388's entry"*. Fifteen
+                       # tickets of evidence said a re-filing is citation-neutral and this
+                       # one says it is not — the difference is whether the successor's
+                       # sentence happens to cite the same file, which is an accident of
+                       # which statement the row stops at and not a property of re-filing.
+                       "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java",
+                       # `ResultsTable.java` **arrives**, from `Benchmark`'s new sentence
+                       # citing `:1616-1663` and `:1665-1683`. It is the **first file in
+                       # this set the port transcribes 1,700 lines of**, which is why the
+                       # mechanism is named for the method: a class-level name would have
+                       # put a transcribed class in `claim_audit`'s residue, and
+                       # `transcribes(ResultsTable, sort)` is false where
+                       # `transcribes(ResultsTable, add_value)` is true.
+                       "ResultsTable.java",
                        # ~~`ImageWindow.java`~~ and ~~`HyperStackConverter.java`~~ **both
                        # left with [#580](https://github.com/aseeber/PyFiji/issues/580)**,
                        # out of **one** deleted sentence — the second pair to leave together

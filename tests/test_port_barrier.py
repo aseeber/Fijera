@@ -420,8 +420,24 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     # retiring and a new refusal appearing, #636's was a refusal being removed, and this one
     # is a single sentence being re-written. An eighth cause, and this reading still
     # distinguishes none of them.
+    # **ONE OUT AND NONE IN WITH [#642](https://github.com/aseeber/PyFiji/issues/642), AND
+    # IT IS THE FIRST DEPARTURE FROM THIS SET CAUSED BY A MECHANISM BEING BUILT.**
+    # `a floating paste selection` leaves because `Roi.startPaste`, `updatePaste`,
+    # `endPaste`, `abortPaste` and `getPasteMode` are transcribed and the name left
+    # `MECHANISM_NAMES`; `ij.measure.ResultsTable.sort` does **not** arrive to replace it,
+    # which is the whole content of this move. `Benchmark`'s sentence is the same label's
+    # sentence re-worded for the second time in five tickets, and the entry directly above
+    # records the first — where the replacement name sat on the same path and so arrived
+    # here. This one does not: this witness reaches `ImagePlus.paste`, and
+    # `ResultsTable.sort` is cited by a refusal in `ij1/benchmark.py` that nothing on this
+    # path calls.
+    #
+    # So the eighth cause's closing line — *this reading still distinguishes none of them* —
+    # gains a ninth beside it that it **does** distinguish, by arithmetic rather than by
+    # kind: a re-filing whose successor is off-path moves this set by `-1` where one whose
+    # successor is on-path moves it by `0`. The set is smaller for it and says nothing about
+    # which of the two happened, which is the same limit read one level up.
     assert behind == {
-        "a floating paste selection",
         "a non-image top-level window",
         "ij.gui.RoiProperties",
         "the JVM's own property table",

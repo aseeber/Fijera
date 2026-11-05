@@ -2,28 +2,52 @@
 
 131 lines, one row, and it is the only row of `Plugins > Utilities` that moves pixels:
 14766 ms and 14566 ms on the two specimens (`command-effects.tsv:400`), 62 operations on a
-5000x5000 16-bit image. **`analyzeParticles` is transcribed whole and it runs whole once**;
-the row stops on `run:45-46`'s **second** pass, at `:97`'s `imp.paste()`, by the floating
-paste selection [#304](https://github.com/aseeber/PyFiji/issues/304) declared for
-`Edit > Paste`.
+5000x5000 16-bit image. **All sixty-two run**, and the row stops three statements from the
+end of `run` at `:90`'s `rt.sort("Time")` — `ResultsTable.java:1616-1663`, the last unbuilt
+statement of this class.
 
-**THE WALK HAS BEEN RE-FILED FOUR TIMES AND #321's FIRST FILING WAS THE RIGHT ONE.**
+**FIVE FILINGS, AND THE FIFTH IS A SINGLE STATEMENT.**
 [#321](https://github.com/aseeber/PyFiji/issues/321) read `:97` as `ij.ImagePlus.paste`'s
 floating selection. [#527](https://github.com/aseeber/PyFiji/issues/527) moved it off, on
 the ground that *"both `command-effects.tsv:400` and `executer.run` drive this row with
 `macroRunning` set"* — which is true, and true of the **first** pass only.
 [#564](https://github.com/aseeber/PyFiji/issues/564) and
 [#621](https://github.com/aseeber/PyFiji/issues/621) then moved it twice more through
-`ParticleAnalyzer`'s arms, and [#638](https://github.com/aseeber/PyFiji/issues/638) built
-the last of those and found the row standing where #321 had left it.
+`ParticleAnalyzer`'s arms, [#638](https://github.com/aseeber/PyFiji/issues/638) built the
+last of those and found the row standing where #321 had left it, and
+[#642](https://github.com/aseeber/PyFiji/issues/642) built the floating paste and found it
+standing at `:90`.
 
-What none of the four read is that the row **turns the flag off itself**:
+What none of the first four read is that the row **turns the flag off itself**:
 `IJ.run(ImagePlus,String,String)` forwards to `IJ.run(String,String)`, whose last three
 statements are `macroRunning = false; Macro.setOptions(null); testAbort();`
 (`IJ.java:325-329`). So `:99`'s Gaussian blur clears what the drive set, `ImagePlus.paste`
-forks at `:2970` on `IJ.isMacro()`, and from `:100` onwards this row is not a macro. Driven
-as a bare click it stops on the **first** pass instead — `counter==1` rather than `2` — and
-the two drives differ by one operation and not by one mechanism. See `analyze_particles`.
+forks at `:2970` on `IJ.isMacro()`, and from `:100` onwards this row is not a macro. Both
+arms are built now and the row runs through either, so the fork is a difference in what the
+image *holds* between `:97` and `:99` rather than a difference in how far the row gets —
+`tests/test_utilities_rows.py` asserts each arm on `Roi.clipboard`. See `analyze_particles`.
+
+**THE FOUR FILINGS BEFORE THIS ONE EACH NAMED SOMETHING WITH A BODY**, and each was the
+first thing a reader of `Benchmark.java` would stop at rather than the thing the row stopped
+at: 1,390 lines of `AutoThresholder` behind `IJ.setAutoThreshold`, an 1,100-line
+`ParticleAnalyzer`, a rasteriser in `ThresholdToSelection`, a canvas gesture in `Roi`. The
+fifth is forty-eight lines that sort thirteen rows of a table nobody measures, and the row
+is 62 operations and a results table past the fourth. What distinguishes it from its
+predecessors is not that it is smaller — it is that `counter == OPS == 62` is **derived from
+the drive**, so *"the row stops here"* is a comparison of two independently produced numbers
+rather than a reading of ij1's source. Every one of the four before it was the second kind.
+
+WHY `rt.sort` IS LEFT RATHER THAN BUILT, WHICH IS A DECISION AND NOT AN OVERSIGHT
+================================================================================
+Forty-eight lines is not what stopped #642. **The row cannot be graded if it runs**, and
+that is a property of the committed cell rather than of this class: `rtn=1886` and
+`rt=7861e6ca` are the *system* `ResultsTable` after three particle analyses of a 5000x5000
+image, which is a drive no test in this tree can afford (`:42` alone costs ~105 s here),
+and `rthead= ,` contradicts this repository's own preference fixture — see the last section.
+Building `sort` would move the label from `MENU_GAPS` to `MENU_ROWS` and leave #150's
+landing rule with nothing to assert, which is the false green `CLAUDE.md` exists to prevent.
+So the statement stays absent, the refusal names it exactly, and the ticket that settles
+`rthead` is the one that may build it.
 
 THE ARM ABOVE THE REFUSAL IS GRADED BY A COMMITTED DIGEST, AND IT AGREES TO THE BYTE
 ====================================================================================
@@ -150,19 +174,26 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   which is `shape_roi.py`'s rule — *a refusal that names a class rather than a statement
   goes stale the day the class lands* — in its plainest form.
 * ~~`:56-73` — `ip.snapshot`, `ip.blurGaussian`, `ip.reset`, `ip.rotate`, `ip.scale`. Two of
-  the five are built.~~ **All five are**, in `ij1/image_processor.py`, and the count was
-  wrong rather than merely stale. What is **not** settled is the ADR 0007 consequence: ij1
-  mutates one `ImageProcessor` through all five and the image holds that object, where a
-  frozen `Plane` makes each of them a new value that has to be written back to the
-  `ImagePlus`. `run:55-73` is unwritten here for that reason and not for a missing method.
-* `:90` — **`ResultsTable.sort(String)`**, the one statement of `run` with nothing behind it.
-  `rt.addValue(String,String)` puts string values in two columns and
-  `results_table.ResultsTable.add_value` serves it, and `rt.show` is built; `sort` is not, and ij1
-  sorts this table **as strings**, which is why `RESULTS` below is written to one decimal
-  with a leading space.
-* `:92` — the closing status line, the one line of this row a user reads at the end. The
-  *call* is `IJ.show_status`, which this module makes twice; what is not transcribed is the
-  elapsed time and the operation count it reports, both of which are below the refusal.
+  the five are built.~~ ~~**All five are**, and what is not settled is the ADR 0007
+  consequence.~~ **WRITTEN AT [#642](https://github.com/aseeber/PyFiji/issues/642)**, and
+  the ADR 0007 consequence is settled by `write_back` below rather than by a decision: ij1
+  mutates one `ImageProcessor` through all 57 calls and the image holds that object, where
+  four of the five return a new frozen `Plane`. The fifth — `image_processor.reset` — copies
+  **in place**, which is what makes the arrangement load-bearing rather than cosmetic:
+  `:61`, `:63` and `:69` only reach the image if the `Plane` they are given is still a view
+  of it, so every line above them has to end in a write-back. Chaining `ip` directly would
+  have detached the whole loop at the first blur.
+* `:90` — **`ResultsTable.sort(String)`**, the one statement of `run` with nothing behind it,
+  and as of #642 the one the row refuses on. `rt.addValue(String,String)` puts string values
+  in two columns and `results_table.ResultsTable.add_value` serves it, `showRowNumbers`,
+  `addRow` and `show` are all built; `sort` is not, and ij1 sorts this table **as strings**,
+  which is why `RESULTS` below is written to one decimal with a leading space. The section
+  above says why it is left rather than built.
+* `:91-92` — `rt.show("Benchmark Results")` and the closing status line, the only two
+  statements below the refusal and the only two a user would see: the window the cell's
+  `wins=Benchmark Results` key names, and the elapsed time with the operation count. **Both
+  calls exist here** (`ResultsTable.show` and `IJ.show_status`, which this module already
+  makes twice), so what separates this row from running is one statement and not three.
 
 WHAT `rt=7861e6ca` IS, WHICH IS A TABLE WITH NO COLUMNS IN IT
 =============================================================
@@ -181,14 +212,64 @@ rather than papered over.** `docs/wayfinder/ij-prefs-fixture.txt:160` is `measur
 `Analyzer.getMeasurements()` to have answered **0** on the install that recorded the cell.
 Which of the two is right about that install is a question only a launch can settle, and the
 row cannot be asserted until it is.
+
+**[#642](https://github.com/aseeber/PyFiji/issues/642) IS WHERE THAT SENTENCE STARTED
+DECIDING SOMETHING.** It was written as a caveat under a row that could not run; it is now
+the reason the row is held one statement short of running. Two things have to be true before
+`Benchmark` can leave `MENU_GAPS` and neither is about `ij/plugin/Benchmark.java`:
+
+* the disagreement above has to be settled, on the install that recorded the cell; and
+* `rtn=1886` has to be reachable, which needs the **5000x5000** drive — `:42` alone costs
+  ~105 s here and the 62 operations after it are three particle analyses, twelve blurs at
+  sigma 40, eighteen rotations and fourteen scalings over 25,000,000 pixels.
+
+So this row's remaining cost is a launch and a long drive, not a transcription, and the
+honest shape for it is the one `:44`'s clipboard digest already has — a hand-run reading in
+`docs/wayfinder/utilities-rows.md` §5, taken once and said to be stale. Nothing in this file
+can produce either figure under a test budget, which is why `sort` is left where ij1 puts it.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import image_processor
+import time
+
+from pyfiji.ij1 import image_processor, prefs
+from pyfiji.ij1.duplicator import split
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_double_string
+from pyfiji.ij1.results_table import ResultsTable, d2s
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+
+
+def write_back(imp, out):
+    """ADR 0007's cost, charged once for `run:55-73` and named rather than hidden.
+
+    ij1 takes one `ImageProcessor` at `:55` and calls `snapshot`, `blurGaussian`, `reset`,
+    `rotate` and `scale` on it 57 times; every one of those **mutates the array the
+    `ImagePlus` holds**, so the image is up to date after each without being told. PyFiji's
+    `Plane` is frozen and four of those five return a new one, so each call needs the pixels
+    put back and the next `ip` re-read from the image. That is this function: write, store
+    the range, hand back a processor aliased to the image again.
+
+    **`image_processor.reset` is the exception and it is why the alias matters.** It copies
+    in place (`np.copyto`, its own docstring's *"the array is the same object that went
+    in"*), so `:61`, `:63` and `:69` only land on the image if the `Plane` they are given is
+    still a view of it — which it is exactly because every line above them ended here.
+    Writing the loop without this function and chaining `ip` directly would make the first
+    blur detach the chain from the image and the eleven after it would compute a picture
+    nobody can see.
+
+    `_store_range` and not `set_display_range`, which is `image_plus.paste`'s finding at
+    [#554](https://github.com/aseeber/PyFiji/issues/554): `ShortProcessor.snapshot` and
+    `reset` fix the range through `findMinAndMax`, a method that does not touch the
+    threshold, and `setMinAndMax` ends in `resetThreshold()`. This row's two
+    `IJ.setAutoThreshold` calls are three statements above the loop and ij1 keeps their
+    threshold across it.
+    """
+    imp.plane()[...] = out.pixels
+    if out.dmin is not None and out.dmax is not None:
+        imp._store_range(out.dmin, out.dmax)
+    return imp.processor()
 
 
 def java_div(numerator, denominator):
@@ -286,15 +367,15 @@ MEAN_VALUE = 32637.72733693335                                    # :113
 #: `:99`'s and `:101`'s own `IJ.run(ImagePlus,String,String)` clear `macroRunning` on the
 #: way out (`IJ.java:327`) and `ImagePlus.paste:2970` forks on it. See `analyze_particles`.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a floating paste selection on the second of Benchmark.run:45-46's three passes. "
-    "analyzeParticles:97 is imp.paste() and ImagePlus.paste:2970 forks on IJ.isMacro(): "
-    "the drive sets macroRunning, the first pass takes the copyBits arm and runs all "
-    "twenty-one statements of the method, and then :99's and :101's own IJ.run(ImagePlus, "
-    "String,String) each clear the flag in their last three statements (IJ.java:327) -- so "
-    "from :100 onwards a click is no longer a macro and the second pass reaches "
-    "Roi.startPaste, which ij1/image_plus.py's paste raises by name. Every one of the "
-    "twenty other statements of analyzeParticles runs, and this module's docstring says "
-    "which ticket paid each of them")
+    "ij.measure.ResultsTable.sort(String) at Benchmark.run:90, the last unbuilt statement "
+    "of this class. ResultsTable.java:1616-1663 sorts a table by one column through "
+    "ComparableEntry (:1665-1683), a comparator that orders every string before every "
+    "number, plus a clone of the whole table and a permutation written back across "
+    "columns, rowLabels and stringColumns; "
+    "ij1/results_table.py has every other method this row calls -- show_row_numbers, "
+    "add_row, add_value(String,String) and show -- and not this one. Everything above it "
+    "runs: run:47-73's fifty-six operations and :75-89's thirteen rows are transcribed, "
+    "and what is below is :91's rt.show and :92's status line")
 
 
 class Benchmark:
@@ -312,7 +393,7 @@ class Benchmark:
         self.counter = 0                                              # :31
 
     def run(self, arg):
-        """run(String), Benchmark.java:33-93 — ten statements, then the paste.
+        """run(String), Benchmark.java:33-93 — **all sixty statements but one.**
 
         The argument is ignored in ij1: the props entry is a bare class name.
 
@@ -321,7 +402,25 @@ class Benchmark:
         no line of, so this raises by that class's name rather than by the row's mechanism —
         the module docstring says why the row is filed under the other arm, and both committed
         cells are on it.
+
+        **THE METHOD ENDED AT `:46` UNTIL [#642](https://github.com/aseeber/PyFiji/issues/642)
+        AND NOW ENDS AT `:90`.** Everything between is `executer.run_with_options` twice and
+        five `ImageProcessor` methods in four loops, all of them built — and the reason the
+        tail was absent was never any of those: it was `:46` refusing, which made `:47-93`
+        unreachable and therefore unwritten. The moment the floating paste landed, leaving
+        them out would have made this method *return* where ij1 shows a window, which is the
+        one failure mode `shortfall.NotTranscribed` exists to prevent. So the tail is here and
+        `:90` carries the refusal.
+
+        `:40`'s `t0` is taken, which it was not before: the old comment said *"the elapsed
+        time is read at `:74` and printed at `:84` and `:92`, all below the refusal"*, and
+        `:74` and `:84` are above it now. `time.monotonic()` where ij1 has
+        `System.currentTimeMillis()`, which is `binner.Binner.run:30`'s spelling of
+        `IJ.startTiming` and for its reason — the number is an elapsed interval and never an
+        absolute instant, and `monotonic` is the clock that cannot step backwards under it.
         """
+        from pyfiji.ij1 import executer
+
         # `WindowManager.getCurrentImage()` is an **attribute** here, not a method: see
         # `window_manager.WindowManagerState.current_image` on why the getter is not
         # reproduced as one.
@@ -334,20 +433,63 @@ class Benchmark:
                 "in ij/plugin/filter, and neither specimen of command-effects.tsv:400 "
                 "reaches it")                                          # :36-37
         IJ.show_status(f"Creating {self.size}x{self.size} 16-bit image")   # :39
-        # `:40`, `long t0 = System.currentTimeMillis()`. Not taken: the elapsed time is read
-        # at `:74` and printed at `:84` and `:92`, all below the refusal, and a wall-clock
-        # read inside a transcription is what `progress_bar.show`'s `now_ms` argument exists
-        # to avoid.
+        t0 = time.monotonic()                                          # :40
         image_processor.set_random_seed(RANDOM_SEED)                   # :41
         imp = IJ.create_image(IMAGE_TITLE, IMAGE_TYPE,                 # :42
                               self.size, self.size, 1)
         image_processor.set_random_seed(float("nan"))                  # :43
         imp.copy()                                                     # :44
-        # `:45-46` is three passes and the refusal is inside the first, so the loop is
-        # written as ij1 writes it rather than unrolled: `counter==1`'s guard at `:113`
-        # distinguishes them and a reader checking that needs the loop here.
+        # `:45-46` is three passes and they differ in what they *reach*, so the loop is
+        # written as ij1 writes it rather than unrolled: the first takes `ImagePlus.paste`'s
+        # `copyBits` arm under the drive's `macroRunning` and the second and third take
+        # `Roi.start_paste`'s, because `:99` and `:101` clear the flag. `counter==1`'s guard
+        # at `:113` distinguishes them again and a reader checking either needs the loop.
         for _ in range(OPERATION_COUNTS["Particle analyzer"]):         # :45
             self.analyze_particles(imp)                                # :46
+        for _ in range(OPERATION_COUNTS["Median"]):                    # :47
+            executer.run_with_options("Median...", "radius=2", imp)    # :48
+            self.show_progress("Median")                               # :49
+        for _ in range(OPERATION_COUNTS["Unsharp Mask"]):              # :51
+            executer.run_with_options("Unsharp Mask...",               # :52
+                                      "radius=1 mask=0.60", imp)
+            self.show_progress("Unsharp Mask")                         # :53
+        # `:55-73` — the one stretch of this class ADR 0007 rewrites rather than copies.
+        # See `write_back` on why every line of it ends in an assignment where ij1's ends
+        # in a call.
+        ip = imp.processor()                                           # :55
+        ip, snapshot_pixels = image_processor.snapshot(ip)             # :56
+        ip = write_back(imp, ip)
+        for _ in range(OPERATION_COUNTS["Gaussian blur"]):             # :57
+            ip = write_back(imp, image_processor.blur_gaussian(ip, 40))   # :58
+            self.show_progress("Gaussian blur")                        # :59
+        ip = write_back(imp, image_processor.reset(ip, snapshot_pixels))  # :61
+        for angle in range(0, 360, 20):                                # :62
+            ip = write_back(imp, image_processor.reset(ip, snapshot_pixels))   # :63
+            ip = write_back(imp, image_processor.rotate(ip, angle))     # :64
+            self.show_progress("Rotate")                               # :65
+        scale = 1.2                                                    # :67
+        for _ in range(OPERATION_COUNTS["Scale"]):                     # :68
+            ip = write_back(imp, image_processor.reset(ip, snapshot_pixels))   # :69
+            ip = write_back(imp, image_processor.scale(ip, scale, scale))      # :70
+            self.show_progress("Scale")                                # :71
+            scale = scale * 1.2                                        # :72
+        elapsed = time.monotonic() - t0                                # :74
+        rt = ResultsTable()                                            # :75
+        rt.show_row_numbers(True)                                      # :76
+        for row in RESULTS:                                            # :77
+            columns = split(row, "|")                                  # :78
+            rt.add_row()                                               # :79
+            rt.add_value("Time", columns[0])                           # :80
+            rt.add_value("Computer", columns[1])                       # :81
+        rt.add_row()                                                   # :83
+        t = d2s(elapsed, 1)                                            # :84
+        if len(t) < 4:                                                 # :85
+            t = " " + t
+        rt.add_value("Time", t)                                        # :86
+        threads = prefs.get_threads()                                  # :87
+        suffix = f" THREAD{'S' if threads > 1 else ''})>>"             # :88
+        rt.add_value("Computer", f"<<THIS MACHINE ({threads}{suffix}")  # :89
+        raise NotTranscribed(NOT_TRANSCRIBED_SENTENCE)                 # :90
 
     def analyze_particles(self, imp):
         """analyzeParticles, Benchmark.java:95-117 — **whole, and it runs once.**
@@ -357,12 +499,13 @@ class Benchmark:
         `IJ.show_progress_index`'s negative-index arm was built by #321 because this is the
         caller that needs it.
 
-        THE ROW STOPS ON THE **SECOND** PASS, AND THE STATEMENT THAT STOPS IT IS `:101`
-        ===============================================================================
-        `run:45-46` calls this three times and all twenty-one statements of it run on the
-        first. The second call stops on `:97`'s `imp.paste()`, by the floating paste
-        selection — and what put `macroRunning` back to false between the two is **this
-        method's own `:99` and `:101`**:
+        THE THREE PASSES TAKE TWO DIFFERENT ARMS OF `:97`, AND BOTH ARE BUILT
+        =====================================================================
+        `run:45-46` calls this three times and all twenty-one statements run on every one of
+        them as of [#642](https://github.com/aseeber/PyFiji/issues/642). The **second** and
+        third nevertheless go down a different arm of `:97`'s `imp.paste()` than the first —
+        a floating paste where the first blits — and what put `macroRunning` back to false
+        between them is **this method's own `:99` and `:101`**:
 
             macroRunning = true;  Executer e = new Executer(command);  e.run();
             macroRunning = false;                           IJ.java:324-327
@@ -371,7 +514,21 @@ class Benchmark:
         which clears the flag in its last three statements whatever it was before. So the
         drive that set `macroRunning` for the row sets it once, `:99`'s Gaussian blur clears
         it, and from `:100` onwards `IJ.isMacro()` is **false** for the rest of the click —
-        which sends `ImagePlus.paste:2970` down the arm with no transcription here.
+        which sends `ImagePlus.paste:2970` down the arm that parks a floating paste on the
+        selection and snapshots the plane. **It had no transcription here from #304 to #642
+        and it has one now**, and the arm is reachable on this row precisely because the
+        image is never shown: `Roi.start_paste` refuses an image with a window and
+        `Benchmark.java:42` is `IJ.createImage`.
+
+        **WHAT THAT MEANS FOR `:98`, WHICH IS A TRACE AND NOT AN ASSUMPTION.** On the second
+        and third passes `:97` moves **no pixel** — `startPaste` writes `Roi.clipboard` and
+        takes a snapshot and nothing else — so `:98`'s `IJ.setAutoThreshold` measures the
+        image as `:101`'s particle analyser left it on the pass before, not as the clipboard
+        would have it. What lands the paste is `:99`: `PlugInFilterRunner.java:56` calls
+        `roi.endPaste()` before `:57`'s `imp.lock()` and before the runner's own `SNAPSHOT`
+        flag at `:109`, so the blur's first act is to commit the paste. `:100` then measures
+        the pasted pixels and `:101` scans them. Three statements, two thresholds, and only
+        the second of them sees what was pasted.
 
         **THAT IS WHY `:45-46` IS WRITTEN AS A LOOP AND NOT UNROLLED**, and the reason given
         when it was written — *"`counter==1`'s guard at `:113` distinguishes them"* — turned
@@ -379,7 +536,7 @@ class Benchmark:
         what they check, and a reader of an unrolled version would see three identical
         bodies where ij1 has one that behaves differently the second time it is entered.
 
-        **FOUR TICKETS READ THE FORK AND EACH READ ONE PASS.**
+        **FOUR TICKETS READ THE FORK AND EACH READ ONE PASS, AND THE FIFTH DROVE IT.**
         [#321](https://github.com/aseeber/PyFiji/issues/321) filed the row on the floating
         paste; [#527](https://github.com/aseeber/PyFiji/issues/527) moved it off, on the
         ground that *"both `command-effects.tsv:400` and `executer.run` drive this row with
@@ -389,7 +546,11 @@ class Benchmark:
         through `ParticleAnalyzer`'s arms, each time past a statement that clears the flag
         they were all standing on. #321's filing was right about the mechanism and its
         reason named the wrong driver; `command_survey`'s entry for it was **retired by
-        #527** and [#638](https://github.com/aseeber/PyFiji/issues/638) puts it back.
+        #527**, [#638](https://github.com/aseeber/PyFiji/issues/638) put it back, and
+        [#642](https://github.com/aseeber/PyFiji/issues/642) retired it a second time by
+        building it. That ticket is the only one of the five that **drove** the method after
+        it landed, and it is the only one whose filing was not a reading of the statement
+        under the one that had just arrived.
 
         **The first pass's paste moves nothing, and that is derivable rather than lucky.**
         `run:44`'s `imp.copy()` runs with no selection, so the clipboard is the whole plane
