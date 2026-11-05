@@ -898,7 +898,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # real, it was absent, it was built — and the row still needed a thirteen-pixel
     # correction in `calibration_bar.add_text`, which is a transcription defect in the
     # caller rather than a mechanism anything could have named.
-    assert len(live) == 16, (
+    #
+    # **16 -> 15 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, one label:
+    # `File > Import > AVI...`, with the vocabulary falling 10 -> 9. A **seventh** missing
+    # column, and it is about the *granularity* of the name rather than about its truth:
+    # nothing here asks which **arm** of a named method a click takes. `AVI_Reader's RIFF
+    # demuxer` was seeded on `openAndReadHeader`, `mechanism-reach.tsv` read it at a narrow
+    # `name 2 / 422`, and both were right — and the committed cell is `:633`'s third
+    # statement throwing, so the queue priced 1,634 lines against three. A site is a
+    # `(class, method)` pair and this queue's unit is a name; neither can say *where inside*.
+    assert len(live) == 15, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -944,7 +953,12 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 16 after #636's one-and-one -- the first entry this queue has lost where the "
         "named mechanism was right, buildable and genuinely absent, and the row was ALSO "
         "blocked by a transcription defect in the caller that builds its argument, which no "
-        "mechanism name can hold and no reference in this tree could see")
+        "mechanism name can hold and no reference in this tree could see, "
+        "and 15 after #637's one-and-one -- the first entry this queue has lost that had to "
+        "BUILD ITS OWN EVIDENCE before it could be paid, 64 AVI files written under jjs by "
+        "ij1's own AVI_Writer because this repository held none, and the first whose name "
+        "was right about the class and wrong about the SIZE, because the committed cell "
+        "runs three statements of the 1,634 the entry was pricing")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -1036,7 +1050,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # blocker sat in `calibration_bar.add_text` — a thirteen-pixel baseline error in the
     # caller that builds the labels. A vocabulary of mechanisms cannot carry a defect in a
     # transcription, and nothing checks that the mechanism is the only thing left.
-    assert len(cs.MECHANISM_NAMES) == 10, (
+    #
+    # **10 -> 9 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, and it is an
+    # **eleventh** axis: a sentence can be right about the class, right about the method and
+    # wrong about the *size*. `AVI_Reader's RIFF demuxer` priced `File > Import > AVI...` at
+    # 1,634 lines and the committed cell runs three statements — `:633`'s `RandomAccessFile`
+    # throwing, caught, and `exceptionMessage:1484` spelling it. The name was accurate at
+    # every one of its three declarations and the row was never the size it said. A
+    # vocabulary of mechanisms has no unit smaller than a name, so this is the first axis
+    # here that is about *granularity* rather than about truth.
+    assert len(cs.MECHANISM_NAMES) == 9, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -1106,7 +1129,12 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 10 after #636 (one retired, none declared, its ONE label freed -- "
         "ij.gui.TextRoi.drawText, and the FIRST entry this vocabulary has lost on a landing "
         "that found a SECOND blocker the vocabulary had no way to name: a baseline read as "
-        "a top edge in the caller that builds the mechanism's argument)")
+        "a top edge in the caller that builds the mechanism's argument), "
+        "and 9 after #637 (one retired, none declared, its ONE label freed -- "
+        "AVI_Reader's RIFF demuxer, the only entry this vocabulary has held for a FILE "
+        "FORMAT, and the first lost on a landing that had to write its own evidence first: "
+        "64 AVI files under jjs through ij1's own AVI_Writer, because no cell, no sample "
+        "and no fixture in this repository was one)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

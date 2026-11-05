@@ -3281,24 +3281,35 @@ UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
 #: running; #581 paid that call and the `ij.VirtualStack` behind it, and the total is
 #: unmoved for the fourth time. The prediction was right about the module and wrong about
 #: the ticket, which is the most a sentence of this kind can be.
+#:
+#: **And a fifth time, at [#637](https://github.com/aseeber/PyFiji/issues/637), which is the
+#: last time it can happen in this submenu**: `avi_reader` moved `AVI...` from `MENU_GAPS` to
+#: `MENU_ROWS`, the seventh `len()` below changed which attribute it reads, and the total did
+#: not move. All seven terms are now `MENU_ROWS` and `IMPORT_ROWS_331_RUN` is the same seven
+#: `len()`s, so the two constants are equal — which is what this arithmetic looks like when a
+#: submenu finishes, and is why the `- IMPORT_ROWS_331 + IMPORT_ROWS_331_RUN` pair below now
+#: cancels rather than being deleted. A term that cancels is still the thing that would go
+#: red if a row came back.
 IMPORT_ROWS_331 = (len(text_reader.MENU_ROWS)
                    + len(xy_reader.MENU_ROWS)
                    + len(list_virtual_stack.MENU_ROWS)
                    + len(text_file_reader.MENU_ROWS)
                    + len(raw.MENU_ROWS)
                    + len(file_info_virtual_stack.MENU_ROWS)
-                   + len(avi_reader.MENU_GAPS))
+                   + len(avi_reader.MENU_ROWS))
 
-#: The six of those seven that run — three at #331, `Raw...` at #510, `Text File... ` at
-#: [#528](https://github.com/aseeber/PyFiji/issues/528) and `TIFF Virtual Stack...` at
-#: [#581](https://github.com/aseeber/PyFiji/issues/581) — spelled as the same `len()`s so
+#: The seven of those seven that run — three at #331, `Raw...` at #510, `Text File... ` at
+#: [#528](https://github.com/aseeber/PyFiji/issues/528), `TIFF Virtual Stack...` at
+#: [#581](https://github.com/aseeber/PyFiji/issues/581) and `AVI...` at
+#: [#637](https://github.com/aseeber/PyFiji/issues/637) — spelled as the same `len()`s so
 #: that a label moving out of a gap changes this and not `IMPORT_ROWS_331`.
 IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
                        + len(xy_reader.MENU_ROWS)
                        + len(list_virtual_stack.MENU_ROWS)
                        + len(text_file_reader.MENU_ROWS)
                        + len(raw.MENU_ROWS)
-                       + len(file_info_virtual_stack.MENU_ROWS))
+                       + len(file_info_virtual_stack.MENU_ROWS)
+                       + len(avi_reader.MENU_ROWS))
 
 #: `Image ▸ Color`'s six remaining rows, [#335](https://github.com/aseeber/PyFiji/issues/335)
 #: — the **third** submenu term in this arithmetic after #321's and #331's, and the third
@@ -8908,7 +8919,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: the row was alone in its group, and that is a fact about the **tier** half of the key:
 #: `Analyze > Tools` still holds `ROI Manager...` and `Scale Bar...` in the backlog, and
 #: neither is specimen-dependent.
-BACKLOG_GROUPS = 19
+#:
+#: **19 -> 18 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, one row and one
+#: group again — `File > Import @ invariant` empties on `AVI...` — and it is the entry above
+#: with one term more. There, `Analyze > Tools` survived its group going because its other
+#: two backlog rows sit at the other tier; here the submenu has no row left at any tier, so
+#: **`File > Import` leaves the backlog whole**. This pin cannot tell those two apart: a
+#: `(submenu, tier)` key going is a key going whether or not the submenu keeps another, and
+#: the question *was that the last menu* is one the row count and the group count are both
+#: structurally unable to ask. What answers it here is `TICKETS_BY_SUBMENU`, which falls with
+#: this one for the first time in four landings — a submenu ticket exists exactly when a
+#: submenu has backlog rows that no class ticket has lifted out, so the two fall together
+#: precisely when a menu empties.
+BACKLOG_GROUPS = 18
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10458,7 +10481,24 @@ BACKLOG_GROUPS = 19
 #: `Image > Color` was held open by `Calibration Bar...`, and the parenthesis four paragraphs
 #: up says it is this key *"and always has been"*. The correction named the group this landing
 #: empties, four landings before anything emptied it.
-BACKLOG_ROWS = 54
+#:
+#: **54 -> 53 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, one row —
+#: `File > Import > AVI...` — and `BACKLOG_GROUPS` falls **with** it, 19 -> 18, which is the
+#: entry above's shape a second landing running. What is new is the *size* of what empties:
+#: `File > Import @ invariant` held that one row, and it was the submenu's last backlog row
+#: at any tier, so **`File > Import` leaves this query altogether** — the first whole submenu
+#: to do so since #295 took `Image > Zoom`'s two groups together, and the first ever to do it
+#: on a single row.
+#:
+#: That is worth separating from the eleventh cause above, because the two look identical in
+#: these numbers and are not the same event. #636's row was the last of its class *and* of
+#: its group, with `Analyze > Tools` still holding two backlog rows at the other tier; this
+#: row was the last of its class, of its group **and** of its submenu, and nothing in a
+#: `(submenu, tier)` count can tell the second from the third. The place it does show is one
+#: level out: `TICKETS_BY_SUBMENU` falls 11 -> 10 because the key `File > Import @ invariant`
+#: was itself a ticket, where #636's departing group was part of a class ticket and left that
+#: half alone. A twelfth cause, and the first where the thing that disappears is a *menu*.
+BACKLOG_ROWS = 53
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -12184,9 +12224,24 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: survivor has to be re-filed, and that needs a survivor.
 #:
 #: The class half has now fallen on six of the last eight landings.
-TICKETS = 15
+#:
+#: **15 -> 14 with [#637](https://github.com/aseeber/PyFiji/issues/637), and it is the first
+#: landing in four to move the SUBMENU half** — 11 -> 10, with the class half **flat at 4**.
+#: `File > Import > AVI...` was the whole of `File > Import @ invariant`, and that key was a
+#: ticket by the `spanning`-free route: a submenu key is created for whatever backlog rows no
+#: class ticket has lifted out, so a submenu whose last such row leaves loses its key
+#: outright. Nothing is re-filed and no key is created, which is the same ending #628's class
+#: half had and the opposite of #630's and #612's, where a hub shrank past two rows and kept
+#: one.
+#:
+#: So the ledger above now has both halves worked: a hub that shrinks past its last row takes
+#: its key with it whichever half it is in, and the only landings that go flat are the ones
+#: where a survivor has to be re-filed under the other clause. Four landings, three shapes,
+#: and this is the first evidence that the rule is about the **count of survivors** rather
+#: than about which clause the hub was earning its key by.
+TICKETS = 14
 TICKETS_BY_CLASS = 4
-TICKETS_BY_SUBMENU = 11
+TICKETS_BY_SUBMENU = 10
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -13112,7 +13167,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # a class leaving a group somebody else is still in — has not been seen since #605, which
     # is the attrition this ledger predicted: a backlog of 54 rows in 19 groups has almost no
     # shared groups left for it to happen in.
-    assert len(span_only) == 15
+    #
+    # **15 -> 14 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, by that same
+    # case a **fifth** time in seventeen landings: `ij.plugin.AVI_Reader` backs one row in one
+    # submenu, so it does not span, `span_only` keys it by `File > Import @ invariant`, and
+    # that group was its alone. What it adds to the four above is that the group was also the
+    # **submenu's last at any tier**, so the two rules agree here by both losing a key that
+    # was the whole of a menu — and the `measures` clause has nothing to say either way,
+    # because the cell is `invariant`. Five one-class-group endings now, and the middle case
+    # has still not been seen since #605.
+    assert len(span_only) == 14
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14178,7 +14242,18 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # count that includes an agreement in its total is still a divergence count: what is
     # compared is whether the two rules would have raised the **same ticket**, and they would
     # have raised two different ones holding the same row.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (19, 8)
+    #
+    # **#637 scores `(19, 8)` -> `(18, 8)` against a chosen rule falling 15 -> 14**, a
+    # nineteenth divergence and the entry above's agreement repeated — same direction, same
+    # size — but through the *other* half of the chosen rule. #636's row was alone under a
+    # **class** key; `File > Import > AVI...` is alone under a **submenu** key, so what falls
+    # on the chosen side is `TICKETS_BY_SUBMENU` and the rival loses the identical line. The
+    # two rules raised the **same ticket** here, which is the first time in nineteen entries
+    # that an agreement in the numbers is also an agreement in the keys, and it happens for a
+    # reason neither rule can state: the row was the last in its whole menu, so every keying
+    # scheme that mentions the submenu collapses onto the same answer. The pair count holds
+    # at 8 because the departing class keyed in one line and had no pairs to lose.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (18, 8)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -14665,7 +14740,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # and both keys hold exactly that row and both die. No pair, because the key was alone in
     # its submenu at that tier and so was in no pair to begin with — #599's reason rather than
     # #605's, which is the half of the ledger's own dichotomy this landing lands on.
-                 else (r["submenu"], r["tier"])) == (17, 2)
+    #
+    # **(17, 2) -> (16, 2) with [#637](https://github.com/aseeber/PyFiji/issues/637)**, one
+    # key and **no pair**, and the rival agrees a fifteenth consecutive time — by #620's
+    # identity route a third time. `ij.plugin.AVI_Reader` is in neither `spanning` nor
+    # `measuring` (one row, one submenu, an invariant cell), so this rival and the chosen
+    # rule key its row by the same `File > Import @ invariant`, and it is that key's last
+    # row. No pair, for #599's reason: the key was alone in its submenu at that tier.
+    #
+    # Fifteen agreements, six routes, and still no disagreement about the count. What this
+    # one adds is the strongest form of #629's warning about the identity route: the key
+    # that died was the **submenu's only key at any tier**, so there was not merely nothing
+    # to share it with at this tier — there was nothing left of the menu at all. A rival
+    # that is handed a backlog of one-row, one-class, one-tier menus is being asked a
+    # question with one possible answer, and three of the last eight landings have been that.
+                 else (r["submenu"], r["tier"])) == (16, 2)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

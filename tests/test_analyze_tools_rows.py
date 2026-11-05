@@ -843,7 +843,21 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # Twenty-five landings have taught this entry that a mechanism's shape and its size are
     # no evidence about these three; the twenty-fifth adds that a mechanism being the whole
     # answer is not evidence either, and these three still want a form on the screen.
-    assert len(cs.MECHANISM_NAMES) == 10
+    #
+    # **9 after [#637](https://github.com/aseeber/PyFiji/issues/637)**, a twenty-sixth
+    # landing, and the departing name is the one shape this list did not have: a **file
+    # format**. `AVI_Reader's RIFF demuxer` leaves with `File ▸ Import ▸ AVI...`, 1,634 lines
+    # of RIFF walk and eight pixel layouts, paid against 64 AVI files a `jjs` round wrote
+    # with ij1's own `AVI_Writer` because the repository held none. The list of shapes that
+    # have gone and not moved these three is now a window, a listener registry, a codec, a
+    # toolbar's slot arrays, a modal box, a rasteriser, a whole language, an entropy coder, a
+    # drawing method and a demuxer. What the twenty-sixth adds is the sharpest version yet of
+    # the same point: that landing had to **invent its own evidence** before it could start —
+    # the most expensive precondition any of the twenty-six carried — and this file's three
+    # rows, which all run now, are untouched by it either way. A mechanism's shape, its size,
+    # its being the whole answer and now *what it cost to get evidence for* are four things
+    # this number records and none of them is evidence about these three.
+    assert len(cs.MECHANISM_NAMES) == 9
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

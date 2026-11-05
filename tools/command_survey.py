@@ -2144,14 +2144,24 @@ MECHANISM_NAMES = (
     #
     # ---- the three #507 declared, one per re-filed label ----
     #
-    # `AVI_Reader's RIFF demuxer` **has been here before and is the first entry this table has
-    # ever re-declared.** #500 wrote it in, sited it in `mechanism_reach.SITES` and took it out
-    # again inside one ticket, because driving `AVI...` showed a click stopping nine statements
-    # above the demuxer at `:529`'s two-line `addMessage` -- and `NeedsMechanism` was then read
-    # as *what a click gets*. That reading is the one #502 overturned. So the name returns on
-    # the same evidence that removed it, read under the opposite rule, and `ij1/avi_reader.py`
-    # has carried the sentence as a non-live refusal the whole time.
-    ("AVI_Reader's RIFF demuxer", r"RIFF demuxer"),
+    # **`AVI_Reader's RIFF demuxer` was declared twice, retired twice, and the second
+    # retirement is a landing.** #500 wrote it in and took it out inside one ticket, on the
+    # reading that a click stopped nine statements above the demuxer at `:529`'s two-line
+    # `addMessage`; #507 wrote it back under #502's opposite rule, which made it the first
+    # entry this table ever re-declared. [#637](https://github.com/aseeber/PyFiji/issues/637)
+    # built it, and `File > Import > AVI...` runs.
+    #
+    # **IT IS ALSO THE FIRST NAME TO LEAVE WITH ITS MECHANISM ONLY PARTLY BUILT, AND THE
+    # REASON IS WHAT THIS COLUMN MEASURES.** The RIFF walk, the `BITMAPINFOHEADER`, the
+    # `idx1` index, the uncompressed decoders and both halves of the virtual/in-memory fork
+    # are transcribed and graded against `docs/wayfinder/avi-reader-reference.tsv`, 67 rows
+    # measured under `jjs`. Four arms are not: the compressed frames (`javax.imageio`), the
+    # YUV layouts, the AVI 2.0 index and the >4 GB arithmetic. Each refuses by name in
+    # `avi_reader.ARM_GAPS` **with a measured price**, and not one of them has a menu label
+    # waiting on it -- so by this table's own published meaning, *one label here is one label
+    # that runs the day that mechanism lands*, there is nothing left for the name to say.
+    # A mechanism retires when its last label goes, which is not the same as when its last
+    # statement arrives, and this is the first entry where the two are visibly different.
     # **`IJ.saveAs` stood here for one ticket and was retired by landing**, written in by
     # #507 for `File > Save` and built by [#517](https://github.com/aseeber/PyFiji/issues/517).
     # It was the second entry named for a method of `ij.IJ` (`IJ.selectWindow` below is the

@@ -1655,7 +1655,26 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # by a defect in this port's own transcription of the caller that builds the mechanism's
     # argument. Nothing in this tree derives that, and `mechanism_reach`'s seed for this key
     # was correct, complete and reachable throughout.
-    assert len(live) == 16
+    #
+    # **16 -> 15 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, one label --
+    # `AVI...` -- and it adds an **eighth** question, which is the sharpest of the eight
+    # because it is the only one that can be answered by reading the cell rather than the
+    # source. `AVI_Reader's RIFF demuxer` was an accurate sentence about an enormous
+    # mechanism: 1,634 lines, correctly named, correctly sited, and reachable from this row.
+    # The committed cell runs **three statements of it** -- `openAndReadHeader:633`'s
+    # `new RandomAccessFile` throwing on a path the dismisser supplied -- so a sentence that
+    # was right about everything it said was wrong about the only thing a reader would use it
+    # for, which is *how much of this does the measured row need*. A correct sentence carries
+    # no information about **which arm of the method it names a click takes**, and neither
+    # does a `(class, method)` site: both are true of the method and the method is not one
+    # thing.
+    #
+    # The demuxer was built anyway and the row needed it for the file case, so this is not an
+    # argument against having filed it. It is an argument about what the filing could have
+    # told anybody: the queue's largest-first ordering had this row at the top on a price
+    # that the one artefact anybody would check it against disproves in its first three
+    # statements.
+    assert len(live) == 15
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -1987,7 +2006,24 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # `CalibrationBar.java:371`'s `y` had been read as a top edge and is a baseline. A
     # vocabulary of mechanisms has no entry for a defect in this port's own transcription of
     # the caller that builds the mechanism's argument, and nothing here asks for one.
-    assert len(declared) == 10
+    #
+    # **10 -> 9 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, one name retired
+    # and none declared, so the pair reads `-1, -1` a **fifth** consecutive time and the run
+    # is now the longest this ledger has by two. The name is `AVI_Reader's RIFF demuxer`,
+    # which held `AVI...` and nothing else, so it is `ImageJ.quit`'s and
+    # `ij.gui.TextRoi.drawText`'s shape rather than `ij.macro.Interpreter`'s.
+    #
+    # **What it adds is a third relation between an entry leaving and its mechanism being
+    # built, and this vocabulary now has all three.** `ij.macro.Interpreter` left with four
+    # fifths of the mechanism unbuilt; `ij.gui.TextRoi.drawText` left with the mechanism
+    # built and something else in the way; this one leaves with the mechanism **mostly**
+    # built and the rest refusing by name -- `avi_reader.ARM_GAPS` is five arms, two of them
+    # priced against measured rows and three with a stated reason there is no price. An
+    # entry retires when its last label runs, and how much of the named mechanism exists at
+    # that moment can be almost none, all of it, or most of it. None of the three is
+    # derivable from this count, which is the whole reason the count is pinned next to a
+    # ledger instead of standing alone.
+    assert len(declared) == 9
 
 
 # ===========================================================================

@@ -4041,6 +4041,32 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: method's three unbuilt arms, delete two refusals and add none, and this column will not
 #: move until the last arm lands. The three numbers say how much of the call graph is
 #: *clean*, which is a different question from how much of it is written.
+#:
+#: **[#637](https://github.com/aseeber/PyFiji/issues/637) moves the barrier census
+#: 909/1279/1 over 2189 -> 923/1308/1 over 2232, the largest single arrival this column has
+#: recorded, and all 43 arrivals are one class.** `ij/plugin/AVI_Reader.java` is 1,634 lines
+#: and `ij1/avi_reader.py` now transcribes the RIFF walk, the `BITMAPINFOHEADER`, the `idx1`
+#: index and eight uncompressed layouts, so `AVI_Reader` goes from **3** transcribed methods
+#: to **46** -- `__init__`, `run` and `show_dialog` were the whole of it -- and the class now
+#: reads **15 `built` against 31 `refuses`**. The split is the five `ARM_GAPS` arms doing
+#: exactly what a refusal does to this walk: `imageio`, `yuv`, `avi2index`, `oversized` and
+#: `hyperstack` are raised where ij1 branches to them, and every method that can reach one of
+#: them is coloured by it.
+#: **Nothing left**, and `MODULES`, `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` are all three
+#: flat, because the module already existed and its one raiser is still one raiser: the five
+#: arms call `_refuse`, so a landing that writes 1,578 lines of transcription moves the pin
+#: trio by zero while moving this census by 43.
+#:
+#: **And the one method that FLIPPED did not change.** `AVI_Reader.<init>` read `built`
+#: before and reads `refuses` now, and the only edit to its body is `super().__init__()`,
+#: because the class became a `VirtualStack` -- which is what `makeStack:420-421` makes it in
+#: ij1. `VirtualStack.<init>` itself reads `built`, so the flip is not that: `super` resolves
+#: to the `attr:loose` bucket and `__init__` is a **name**, so the walk's by-name fallback
+#: hands that one call edge every `__init__` in `src/pyfiji` -- **242** of them, some of
+#: which refuse. That is the 27.6% `by-name` row of the census pane arriving as a verdict rather
+#: than as a percentage, and it is a property of every class in this port that calls `super`.
+#: The honest reading is that this flip is about the walk and not about `AVI_Reader`, and the
+#: honest consequence is that `built` is a **lower** bound wherever inheritance is used.
 MODULES = 315               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 352         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees

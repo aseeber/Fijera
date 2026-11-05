@@ -1262,8 +1262,36 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # cell is checked lands in a population named for keys nobody can check. That is this
     # rule's sharpest statement yet: the population is keyed on `PRODUCED`, and `PRODUCED`
     # is a list of what the *sweep* can derive, not a list of what anybody has graded.
-    assert len(unanswerable) == 121, "built rows with an unanswerable key in their cell"
-    assert sorted(blind) == ["Add Shortcut by Name... ", "Arrange Channels...",
+    #
+    # **121 -> 122 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, the same
+    # rule a sixth consecutive time, and this entry is the *other* end from #628's. That
+    # cell was the most answerable of the five and every key of it was asserted; this one's
+    # is `File ▸ Import ▸ AVI...`, whose whole recorded observable is two keys -- `wins` and
+    # `log` -- and **neither is in `PRODUCED`**, with the `log` value carrying two stack
+    # frames from inside a JDK build (`java.io.RandomAccessFile.open0(Native Method)`) that
+    # nothing written in Python can produce. So the population now spans a cell checked key
+    # for key and a cell that is unanswerable twice over, and the membership test did not
+    # change: it is still *does this cell name a key `PRODUCED` does not carry*, and it
+    # still says nothing about how much of the cell anybody has graded. **The row is built
+    # and the cell is not reproducible**, which is the distinction this population exists to
+    # keep and the only one it can make.
+    assert len(unanswerable) == 122, "built rows with an unanswerable key in their cell"
+    assert sorted(blind) == [
+                             # **`AVI...` arrives with
+                             # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
+                             # sorts to the **head**, the second arrival in this list's
+                             # history to land anywhere but the middle after #515's. Its
+                             # committed cell is `wins=Results>Results|Log` and a `log=`
+                             # holding ij1's own error text, and neither key is in
+                             # `PRODUCED` -- so the row is built, the cell is two keys, and
+                             # the serialiser can answer none of it. The `log` value is the
+                             # harder half and it is harder than *unproduced*: two of its
+                             # four lines are JVM stack frames of the JDK's native file
+                             # open, which no Python transcription can emit. Blind for
+                             # `Interactive Interpreter...`' reason with one more thing
+                             # behind it.
+                             "AVI...",
+                             "Add Shortcut by Name... ", "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
                              # serialiser to answer. They sort either side of `Clear Results`
@@ -1706,7 +1734,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # `Interactive Interpreter...`, blind for the purest version of `Line Width... `'s
         # reason: its committed cell is a single `wins=` term and nothing else, so there is
         # no image for the serialiser to answer about at all.
-        "and eighty-two with nothing answerable beside it")
+        # **Eighty-three as of [#637](https://github.com/aseeber/PyFiji/issues/637)**,
+        # retyped from `len(blind)` as the four entries above instruct -- and **it had not
+        # drifted** for the third consecutive reading. The arrival is `AVI...`, whose cell
+        # is `wins` and `log` and nothing else; see the head of the literal above for why
+        # its `log` is the hardest value in this list.
+        "and eighty-three with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -1945,8 +1978,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # product is the line, and the window in `wins=` is the Log window that line created. So
     # the shape is the same and the causality is inverted, which is as far as a key tuple can
     # see and exactly as far as this ledger claims to.
-    assert list(shapes.values()).count(("log", "wins")) == 4, (
-        "and four are a window and a log line with no throw")
+    # **Four -> five with [#637](https://github.com/aseeber/PyFiji/issues/637)**, and the
+    # fifth is `AVI...` -- the same `log`-and-`wins`-without-a-throw shape, reached a fifth
+    # way and the first that is an **error**. The four above log because a window wrote a
+    # line or because the line is the row's whole product; this one logs because
+    # `AVI_Reader.run:309` calls `error(exceptionMessage(e))` and `IJ.error` with a title
+    # writes to the Log rather than throwing, on a path the dismisser supplied and
+    # `new RandomAccessFile` could not open. So a *failure* and a *product* land in the same
+    # tuple, which is further than the two readings above and still exactly as far as a key
+    # tuple can see.
+    assert list(shapes.values()).count(("log", "wins")) == 5, (
+        "and five are a window and a log line with no throw")
     assert shapes["Text Image... "] == shapes["XY Coordinates... "] == ("log", "wins")
     assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
     # #321's, and the shortest cell on the list: a window and nothing else, where the ten
