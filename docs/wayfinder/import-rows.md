@@ -31,6 +31,19 @@ scattered and the submenu is the only coherent unit*.
 each row's own module declares and `tests/test_import_rows.py` derives the tally from the
 registry rather than from this file.
 
+> **ALL SEVEN RUN. The table above is #510's snapshot and its last three `refuses` cells
+> are spent**, one per landing: `Text File... ` at
+> [#528](https://github.com/aseeber/PyFiji/issues/528),
+> `TIFF Virtual Stack...` at [#581](https://github.com/aseeber/PyFiji/issues/581) and
+> `AVI...` at [#637](https://github.com/aseeber/PyFiji/issues/637), which also retired
+> `AVI_Reader's RIFF demuxer` from the mechanism vocabulary. Every section below is the
+> reading its own ticket took and is left as written; what is *current* is the registry,
+> and `tests/test_import_rows.py` is what asks it. One correction is repaired here rather
+> than left to the reader, because it is a claim about the present in the imperative:
+> §6's *"a ticket for it should commission an AVI reference"* was taken up —
+> `docs/wayfinder/avi-reader-reference.tsv` is that reference, 76 rows of ij1's own
+> `AVI_Reader` under `jjs`, and `docs/wayfinder/avi-reader-rows.md` is its prose.
+
 ## 1. Seven rows, seven classes, and three of the labels carry a trailing space
 
 `IJ_Props.txt` spells `import04`, `import05` and `import12` with a space before the closing

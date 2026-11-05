@@ -121,6 +121,21 @@ This row is also where `docs/wayfinder/import-rows.md`'s *no new vocabulary* cla
 fails, and `tests/test_import_rows.py` records the failure rather than dropping the
 assertion. The claim held for two tickets on a filing that was wrong.
 
+> **The row runs as of [#637](https://github.com/aseeber/PyFiji/issues/637)**, which built
+> the demuxer against a reference of its own making and retired
+> `AVI_Reader's RIFF demuxer` from `MECHANISM_NAMES` and `mechanism_reach.SITES` for the
+> second and last time. Both sentences above are still in `ij1/avi_reader.py` and
+> **neither is live**: `MENU_GAPS` is empty, so the module keeps two records of what it
+> used to refuse and `command_survey.mechanism_named` answers `None` for both.
+> `tests/test_import_rows.py` asserts that in one place, because a struck sentence that
+> reworded into a declared name would file a row that does not exist.
+>
+> The section above stands as #507's reading and all of it held. What it could not say —
+> and what no re-reading of it could have said — is that the **committed cell** for this
+> row never enters the demuxer at all: `command-effects.tsv:58` is `openAndReadHeader:633`
+> throwing on a path that is not there, three statements in.
+> `docs/wayfinder/avi-reader-rows.md` is where that is worked out.
+
 ---
 
 ## 4. `Save`, where the cell and the refusal were in one file disagreeing

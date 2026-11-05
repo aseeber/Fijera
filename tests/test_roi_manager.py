@@ -347,7 +347,18 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # edge when it is a baseline. So a retirement can be correct about its mechanism and
     # silent about what was actually holding its last label, which is a thing this ledger
     # has recorded twenty-five movements without once being able to show.
-    assert len(names) == 10
+    # **9 since [#637](https://github.com/aseeber/PyFiji/issues/637)** retired
+    # `AVI_Reader's RIFF demuxer` -- a **twenty-sixth** movement, and the nineteen are
+    # untouched a twenty-sixth time on the shortest argument of the twenty-six: a movie is
+    # not a window. What it adds is a **sixth** kind of event, and it is about the price of
+    # the evidence rather than about the name. That landing could not begin until it had
+    # *made* its oracle -- 64 AVI files written under `jjs` by ij1's own `AVI_Writer`,
+    # because this repository held none -- so the retirement cost a reference before it cost
+    # a transcription. The nineteen have now outlasted a retirement paid by reading ij1, by
+    # measuring a toolkit, by reading a specification, by re-reading a field this port
+    # already held, by shipping a resource, and by manufacturing evidence from scratch; and
+    # what holds them is still a `PlugInFrame`.
+    assert len(names) == 9
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

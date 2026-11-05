@@ -2499,7 +2499,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # caller that builds the mechanism's argument. The common factor is not carelessness —
     # every one of those sentences was written from the source — it is that **a refusal names
     # what a reader should look at, and nothing in this tree derives what is actually first**.
-    assert sum(counts) == len(live) == 16, (
+    #
+    # **16 -> 15 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, and it is a
+    # **fifth** shape that is not about carelessness either: `AVI_Reader's RIFF demuxer`
+    # named the right class, the right method and the right absence, and it was wrong about
+    # *how much of the row was behind it*. `command-effects.tsv:58` records
+    # `openAndReadHeader:633` throwing `FileNotFoundException` three statements in, so the
+    # sentence priced 1,634 lines against three. Four of the five above are ways a sentence
+    # can point at the wrong thing; this one points at exactly the right thing and has no
+    # unit in which to say *how much of it*. A queue of refusals counts sentences, and a
+    # sentence is the whole of what it names.
+    assert sum(counts) == len(live) == 15, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2858,8 +2868,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the two legs are not symmetric: the way in was a row re-filing onto a statement without
     # anything being built, and the way out was that statement being built. A citation can
     # move inwards on a reading and only ever leaves on a landing.
+    # ~~`AVI_Reader.java`~~ **left with
+    # [#637](https://github.com/aseeber/PyFiji/issues/637)**, by the #352 route — the row
+    # runs and its sentence went with it — and it is the shortest stay this set has had
+    # against the ledger's own account of the longest-running mistake in it. The #507
+    # paragraph above records this file *arriving* because a sentence citing
+    # `GenericDialog.java` was swapped for one citing `AVI_Reader.java:1488-1560`, which
+    # made the citation right about the file for the first time; 130 issue numbers later the
+    # demuxer those lines point at is transcribed and the whole sentence is struck. **Both
+    # of this file's movements were caused by the same reading being got right twice**, once
+    # about where the arm stops and once about what it stops on, and that is the only member
+    # of this set whose arrival and departure share a cause.
     assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
-                       "AVI_Reader.java",
                        # ~~`Editor.java`~~ **left with
                        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it took
                        # a sentence of this ledger with it. The #528 paragraph below says

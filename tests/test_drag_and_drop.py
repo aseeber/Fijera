@@ -458,8 +458,8 @@ def test_a_directory_is_refused_by_name_on_both_arms(tmp_path):
     ("a.tif", "FileInfoVirtualStack"),
     ("a.TIF", "FileInfoVirtualStack"),
     ("a.tiff", "FileInfoVirtualStack"),
-    ("a.avi", "PyFiji has no AVI reader"),
-    ("a.AVI", "PyFiji has no AVI reader"),
+    ("a.avi", "run_with_options"),
+    ("a.AVI", "run_with_options"),
     ("a.txt", "PyFiji has no TextReader"),
 ])
 def test_the_right_edge_arms_are_refused_by_name(tmp_path, name, match):
@@ -471,11 +471,20 @@ def test_the_right_edge_arms_are_refused_by_name(tmp_path, name, match):
     falls through to the plain open in Fiji and would have to here too.
 
     **The match strings are phrases rather than extensions, and a mutation survivor
-    is why.** Two of them read `"AVI"` — which is also a substring of the *filename*
-    `a.AVI`. So when a mutant dropped `.AVI` from the suffix list, the file fell
-    through to the plain open, raised `"a.AVI: getFileType returned …"`, and matched
-    the pattern anyway. A test that agreed for the wrong reason, over exactly the arm
-    it existed to pin.
+    is why.** Two of them used to read `"AVI"` — which is also a substring of the
+    *filename* `a.AVI`. So when a mutant dropped `.AVI` from the suffix list, the file
+    fell through to the plain open, raised `"a.AVI: getFileType returned …"`, and
+    matched the pattern anyway. A test that agreed for the wrong reason, over exactly
+    the arm it existed to pin.
+
+    **Those two phrases changed at
+    [#637](https://github.com/aseeber/PyFiji/issues/637), and the reason is the second
+    half of that lesson.** The old phrase was *"PyFiji has no AVI reader"*, which the
+    ticket that built the reader made false — a pin written as a quotation of a refusal
+    goes stale the day the refusal's reason does, and nothing but this file says so.
+    `"run_with_options"` is the new one: it names what the arm would call, it is absent
+    from the fall-through message, and it is not a substring of either filename, so the
+    mutation the paragraph above records still fails.
     """
     p = tmp_path / name
     p.write_bytes(b"\x00" * 8)

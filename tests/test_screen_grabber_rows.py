@@ -1161,7 +1161,18 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # thirteen-pixel baseline in the caller that builds the labels. `java.awt.Robot` has the
     # opposite property and it is worth writing down once: there is nothing behind it. A
     # name that cannot be paid has no second blocker to find.
-    assert len(cs.MECHANISM_NAMES) == 10
+    # **10 -> 9 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, a fourteenth
+    # consecutive bystander move and a twelfth that moves the vocabulary, with the pair
+    # below keeping its first shape a fifth landing running: `AVI_Reader's RIFF demuxer`
+    # held `File > Import > AVI...` and nothing else, so the label ran and the name went
+    # with it. `java.awt.Robot` is still here, and the contrast this landing adds is about
+    # **evidence**. #628's name was paid by nine hundred lines against a measurement and
+    # #636's turned out not to be the whole blocker; this one could not be started until its
+    # landing had *made* the evidence, 64 AVI files written under `jjs` by ij1's own
+    # `AVI_Writer` because this repository held none. `java.awt.Robot` is the opposite on
+    # that axis too: there is nothing to measure and nothing to make, because what it names
+    # is a capability of the desktop and the desktop either has it or does not.
+    assert len(cs.MECHANISM_NAMES) == 9
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1264,7 +1275,17 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # name was right and the row was *also* held by a thirteen-pixel baseline error in the
     # caller that builds its labels. A queue counts labels and a vocabulary counts names;
     # neither counts the things in the way.
-    assert len(cs.live_refusals()) == 16
+    #
+    # **16 -> 15 with [#637](https://github.com/aseeber/PyFiji/issues/637)**, the first shape
+    # a **fifth** consecutive time: the vocabulary falls 10 -> 9 beside it and the third
+    # number reads `0, -1`. `AVI_Reader's RIFF demuxer` held `File > Import > AVI...` and
+    # nothing else across three declarations, so it could not have moved any other way --
+    # `ImageJ.quit`'s reason for the third landing out of five. And what the pair cannot
+    # show this time is a **fifth** column, which is the one the pin above most wants: how
+    # much of the named thing the label was waiting on. The entry priced a 1,634-line class
+    # and `command-effects.tsv:58` runs three statements of it. A queue counts labels, a
+    # vocabulary counts names, and neither has a unit smaller than a name.
+    assert len(cs.live_refusals()) == 15
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

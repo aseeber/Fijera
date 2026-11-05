@@ -2775,7 +2775,13 @@ class Ij:
         any nested open. The one reader on this path is `Opener.java:369`'s
         `reader.displayDialog(!IJ.macroRunning())`, which is the AVI arm — `ij1/opener.py`'s
         `TRANSCRIBED_TYPES` does not include AVI, so the bracket has no observable here and
-        this sentence is what says so rather than a line that looks load-bearing.
+        this sentence is what says so rather than a line that looks load-bearing. **That is
+        still true after [#637](https://github.com/aseeber/PyFiji/issues/637) and for a
+        different reason**: the AVI *reader* is built and `File ▸ Import ▸ AVI...` runs, so
+        what keeps the bracket unobservable is now `Opener.openImage`'s own five-statement
+        arm (`Opener.java:367-371`) rather than the absence of a demuxer — and the day that
+        arm lands, this flag is what decides whether `File ▸ Open...` on a `.avi` puts the
+        AVI dialog in front of the user.
 
         **Returns `None` for a cancelled or unreadable file** and raises for a format the
         reader does not have, which is `opener.open_image`'s split and not this door's: ij1

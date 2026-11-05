@@ -1,8 +1,18 @@
 """`File ▸ Import`'s seven remaining rows, seven ij1 classes, one submenu — #331.
 
-`docs/wayfinder/import-rows.md` is the prose; this is what grades it. Three rows run, four
-refuse on a mechanism, and every one of the four names a mechanism another row had already
-named — so this ticket's whole cost to the mechanism vocabulary is zero.
+`docs/wayfinder/import-rows.md` is the prose; this is what grades it. Three rows ran at #331
+and four refused on a mechanism, every one of the four naming a mechanism another row had
+already named — so that ticket's whole cost to the mechanism vocabulary was zero.
+
+**ALL SEVEN RUN AS OF [#637](https://github.com/aseeber/PyFiji/issues/637)**, and the four
+refusals left one at a time over 306 issue numbers: `Raw...` at
+[#510](https://github.com/aseeber/PyFiji/issues/510), `Text File... ` at
+[#528](https://github.com/aseeber/PyFiji/issues/528), `TIFF Virtual Stack...` at
+[#581](https://github.com/aseeber/PyFiji/issues/581) and `AVI...` last. Nothing below is
+deleted for it: §6 is a derivation over `OWNED`'s own outcome column, so it goes on asking
+the registry the same questions and gets an empty set back. An empty population is what this
+submenu's claim looks like when it is finished, and a test that had been rewritten into a
+list of surviving labels could not have said so.
 
 THE SPECIMEN IS ONE FILE AND IT IS IN NO ROW'S FORMAT
 =====================================================
@@ -19,7 +29,7 @@ WHAT EACH SECTION GRADES
     §3  `Text Image... `'s cell, and `XY Coordinates... `' too     the log line
     §4  `TextReader`'s walk on real text                            arithmetic
     §5  `Stack From List...`'s cell, 158 bytes of it                the log line
-    §6  the four refusals, and that none of them is a new name      MECHANISM_GAPS
+    §6  the refusals — now none — and the vocabulary they cost      MECHANISM_GAPS
     §7  `LutLoader.openTextLut`, which this ticket un-refused       the palette
 """
 from __future__ import annotations
@@ -77,7 +87,12 @@ OWNED = {
     # `TiffDecoder.getTiffInfo` — as `opener.get_tiff_info` — and `ij.VirtualStack` in one
     # commit, because #556 had measured that the first alone frees no row. §10 is its cell.
     "TIFF Virtual Stack...": (file_info_virtual_stack, "runs"),   # import10
-    "AVI...": (avi_reader, "refuses"),                            # import11
+    # **`AVI...` ran at [#637](https://github.com/aseeber/PyFiji/issues/637)**, which built
+    # the RIFF demuxer against `docs/wayfinder/avi-reader-reference.tsv` — 76 rows ij1's own
+    # `AVI_Reader` answered under `jjs`, over 64 AVI files the same instrument wrote. It is
+    # the **last** of the seven, so this dict's `refuses` column is now empty and §6 below
+    # grades that emptiness rather than a name.
+    "AVI...": (avi_reader, "runs"),                               # import11
     "XY Coordinates... ": (xy_reader, "runs"),                    # import12
 }
 
@@ -471,8 +486,15 @@ def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_ow
     `TIFF Virtual Stack...` alone on a name no other row in the tree used — and the name
     itself moved, to the call one *above* the class that was built. Then
     [#581](https://github.com/aseeber/PyFiji/issues/581) ran that row and
-    `TiffDecoder.getTiffInfo` left `MECHANISM_NAMES` with it, so one refusal is left in
-    this submenu and it is still the one that owns its name outright.
+    `TiffDecoder.getTiffInfo` left `MECHANISM_NAMES` with it, so one refusal was left in
+    this submenu and it was still the one that owned its name outright.
+
+    **AND AT [#637](https://github.com/aseeber/PyFiji/issues/637) THAT LAST ONE RAN, SO THE
+    CLAIM IS TRUE AGAIN BY BEING VACUOUS.** `AVI_Reader's RIFF demuxer` left
+    `MECHANISM_NAMES` with the row, and the dict below is empty rather than deleted: both
+    assertions are derivations over `OWNED`, and an empty `named` is what makes the second
+    one — *no name here is this submenu's own* — hold for the only reason that can never go
+    stale. The struck entry stays as the record of the two tickets it was wrong for.
     """
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_m, outcome) in OWNED.items() if outcome == "refuses"}
@@ -504,15 +526,20 @@ def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_ow
         #: inside the same ticket, and #507 brought it back — so the claim held for two
         #: tickets on a filing that was wrong, which is a worse way to be right than being
         #: wrong would have been.
-        "AVI...": "AVI_Reader's RIFF demuxer",
+        #: ~~`AVI...`: `AVI_Reader's RIFF demuxer`~~ — **ran at
+        #: [#637](https://github.com/aseeber/PyFiji/issues/637)**, which built the demuxer
+        #: and retired the name. It is the last of the seven and the only one of the four
+        #: whose mechanism was retired **partly built**: five arms still refuse by name in
+        #: `avi_reader.ARM_GAPS`, and none of them has a label waiting on it, which is the
+        #: difference between a mechanism's last statement and a mechanism's last label.
     }
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items()
                  if label not in OWNED}
-    assert set(named.values()) - elsewhere == {"AVI_Reader's" + " RIFF demuxer"}, (
-        "nothing is left of #331's no-new-vocabulary claim in this submenu: the one name "
-        "left is used by no row outside it because it is used by no other row at all — "
-        "#507 is where that became so, #510 made a second such name and #581 retired it")
+    assert set(named.values()) - elsewhere == set(), (
+        "#331's no-new-vocabulary claim is true of this submenu again and it is vacuous: "
+        "there is no refusing row left to name anything — #507 is where it first failed, "
+        "#510 made a second such name, #581 retired that one and #637 retired this one")
 
 
 def test_no_refusing_row_in_this_submenu_has_two_doors_left_to_keep_in_step():
@@ -531,20 +558,27 @@ def test_no_refusing_row_in_this_submenu_has_two_doors_left_to_keep_in_step():
     spell the mechanism twice is a module where the two drift silently, and the next
     refusing row added to this submenu should either have one spelling or be exempted on
     the record. So this asks the registry which rows have both doors and runs the equality
-    on whatever comes back — zero today, because the one row with both doors is exempt by
-    name with its reason, and the loop is the test rather than the list.
+    on whatever comes back — zero today, and as of
+    [#637](https://github.com/aseeber/PyFiji/issues/637) zero for a second reason: the one
+    row that still had both doors has no `MENU_GAPS` entry at all, because it runs.
+
+    **The exemption went with it, and that is the half worth keeping.** `AVI...` was exempt
+    here from #500 to #637 on the ground that its two doors were deliberately different, so
+    this file held a named exception to a rule that had no other instance — and an exemption
+    outlives the thing it excused unless somebody deletes it. The `exempt <= both` assertion
+    below is what makes that deletion checkable rather than remembered, and it is the same
+    shape as the sentence `ij1/drag_and_drop.py` had gone stale on in the other direction.
     """
-    #: The one row whose two doors are **meant** to differ, and the ticket that made them:
-    #: a click on `AVI...` raises out of `ij1/generic_dialog.py` nine statements before
-    #: `avi_reader._refuse` is reached, so the class door's text is the widget's.
-    #: `test_the_avi_rows_two_doors_are_two_different_statements` grades that pair instead.
-    exempt = {"AVI...": "#500 — the click stops in the dialog, above the module's raiser"}
+    #: Empty since #637. `ij1/avi_reader.py` still has a `_refuse` — `ARM_GAPS`' five arms
+    #: raise through it — and no longer has a `MENU_GAPS` value, so the row is not in this
+    #: population at all and needs no exception to the rule.
+    exempt: dict[str, str] = {}
     both = [label for label, (module, outcome) in OWNED.items()
             if outcome == "refuses" and getattr(module, "MENU_GAPS", None)
             and hasattr(module, "_refuse")]
-    assert both == ["AVI..."], (
-        "the population is one row and it is the exempt one; a new refusing row here joins "
-        "the loop below rather than this sentence")
+    assert both == [], (
+        "every row in this submenu runs, so the population is empty; a new refusing row "
+        "here joins the loop below rather than an exemption list")
     assert set(exempt) <= set(both), "an exemption for a row that no longer has two doors"
     for label in [l for l in both if l not in exempt]:   # pragma: no cover - empty today
         module, _ = OWNED[label]
@@ -583,99 +617,96 @@ def test_the_avi_rows_default_argument_is_eager_and_now_answers():
     assert avi_reader.DEFAULT_FILE_NAME not in directory
 
 
-def test_the_avi_rows_two_doors_are_two_different_statements():
-    """**The finding [#500](https://github.com/aseeber/PyFiji/issues/500) could only get by
-    running the row**, and it contradicts a prediction this module had written down.
+def test_the_avi_rows_two_doors_are_one_statement_again_and_it_is_ij1s():
+    """~~**The finding [#500](https://github.com/aseeber/PyFiji/issues/500) could only get by
+    running the row**~~ — **both doors open as of
+    [#637](https://github.com/aseeber/PyFiji/issues/637)**, and the thing that had made them
+    two is gone from under them.
 
-    `ij1/avi_reader.py` said *"Build it and the next absence is the demuxer"*, and that is
-    true of the arm the reference took and false of a click. `showDialog:529` is a two-line
-    `addMessage`, so `GenericDialog` builds an `ij.gui.MultiLineLabel` and
-    `ij1/generic_dialog.py` cannot lay the dialog out — but a macro **builds and disposes
-    without laying out**, so the measured arm sails past it and stops at `:307`.
+    `ij1/avi_reader.py` had said *"Build it and the next absence is the demuxer"*, which was
+    true of the arm the reference took and false of a click: `showDialog:529` is a two-line
+    `addMessage`, so `GenericDialog` builds an `ij.gui.MultiLineLabel`, and for seven tickets
+    `ij1/generic_dialog.py` could not lay that dialog out while a macro — which builds and
+    disposes **without** laying out — sailed past it to `:307`. One method, two refusals,
+    chosen by `Macro.getOptions()`. [#578](https://github.com/aseeber/PyFiji/issues/578)
+    built the widget and #637 built the demuxer, so neither arm raises now and the pair has
+    collapsed back to one statement.
 
-    So one method raises two sentences and which one depends on `Macro.getOptions()`. That
-    is #144's finding arriving at a refusal rather than at a cell, and the assertion is the
-    pair: neither sentence names `IJ.getDirectory` any more, and the two are different.
+    **What is asserted here is the collapse rather than the drive.**
+    `tests/test_avi_reader.py` grades the pixels against ij1's own answers over 76 measured
+    rows; what belongs in this file is that the row the registry hands a click is the class
+    and not `NeedsMechanism`, and that the arm the committed cell recorded is reached
+    *through* `run` rather than only through `make_stack`.
+
+    The macro arm is driven at a path that does not exist, which is `command-effects.tsv:58`:
+    `openAndReadHeader:633`'s `new RandomAccessFile` throws, `:308-311` catches, and
+    `exceptionMessage` is logged. The log line is matched on its **shape** and not on its
+    text, because the path in it is `prefs.AVI_READER_PATH`'s default — a folder under the
+    measuring machine's own home directory, which `tools/redaction_sweep.py` is right to
+    forbid being written down. A first draft of this docstring named that folder and the
+    sweep caught it, on the ticket whose own finding is a redaction that went one character
+    too far.
     """
     assert "IJ.getDirectory" not in avi_reader.NOT_TRANSCRIBED_SENTENCE
     assert "IJ.getDirectory" not in avi_reader.DEMUXER_SENTENCE
     assert avi_reader.NOT_TRANSCRIBED_SENTENCE != avi_reader.DEMUXER_SENTENCE
 
-    #: the click arm — no macro options, so `show_dialog` lays out
-    macro.set_options(None)
-    IJ.set_macro_running(False)
-    # A measurer, because [#578](https://github.com/aseeber/PyFiji/issues/578) built
-    # `ij.gui.MultiLineLabel` and the click now stops **below** the measurer gate, at
-    # `GridBagLayout`'s column-growth pass. The reading below survives whole and is
-    # sharpened by the move: the raise still comes out of `ij1/generic_dialog.py` and
-    # still says what the *widget* needs, and it still names nothing the queue declares.
-    from pyfiji.ij1 import generic_dialog
+    #: the row door — a click gets the class, which is what `classify_row` asks (#525)
+    assert executer.COMMANDS["AVI..."][0] is avi_reader.MENU_COMMAND
+    assert cs.is_built(executer.COMMANDS["AVI..."][0], "AVI...")
+    assert "AVI..." not in executer.MECHANISM_GAPS
+    assert avi_reader.MENU_GAPS == {}
 
-    previous = generic_dialog.measurer
-    generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
-    try:
-        with pytest.raises(NotTranscribed) as clicked:
-            avi_reader.AVI_Reader().run("")
-    finally:
-        generic_dialog.measurer = previous
-    #: **The two texts are not equal and must not be asserted equal**, which is
-    #: `ij1/compiler.py`'s shape: the raise comes out of `ij1/generic_dialog.py` and says
-    #: what the *widget* needs, where `MENU_GAPS` says what the *row* needs. What ties them
-    #: is the mechanism name, so that is what is asserted — through
-    #: `command_survey.mechanism_named`, the same reader the queue uses.
-    #:
-    #: **And as of [#507](https://github.com/aseeber/PyFiji/issues/507) the tie is cut, which
-    #: is the sharper half of this test.** `ij.gui.MultiLineLabel` is out of the vocabulary,
-    #: so the click's raise and this module's click sentence both name **nothing** the queue
-    #: declares — `mechanism_named` answers `None` for both — and the row's `MENU_GAPS` value
-    #: is the demuxer instead. The two texts were never equal and the thing that tied them
-    #: has been removed on purpose: a click on this row is a shortfall recorded in prose,
-    #: and the queue ranks the arm the reference took.
-    assert "column-growth" in str(clicked.value), "the click still stops at the widget"
-    assert cs.mechanism_named(str(clicked.value)) is None
-    assert cs.mechanism_named(avi_reader.NOT_TRANSCRIBED_SENTENCE) is None
-    assert cs.mechanism_named(executer.MECHANISM_GAPS["AVI..."]) == (
-        "AVI_Reader's" + " RIFF demuxer")
-
-    #: the macro arm — nine statements further down, at `run:307`
+    #: the macro arm — `run:307` and the catch three statements into it
     macro.set_options("path=[nope]")
     IJ.set_macro_running(True)
     try:
-        with pytest.raises(NotTranscribed) as driven:
-            avi_reader.AVI_Reader().run("")
+        assert avi_reader.AVI_Reader().run("") is None, "ij1's run returns void"
     finally:
         macro.set_options(None)
         IJ.set_macro_running(False)
-    assert avi_reader.DEMUXER_SENTENCE in str(driven.value)
-    assert "openAndReadHeader" in str(driven.value)
+    assert len(logged()) == 1
+    first, _, rest = logged()[0].partition("\n")
+    assert first == "AVI Reader: An error occurred reading the AVI file."
+    assert rest.strip().startswith("java.io.FileNotFoundException: "), (
+        "exceptionMessage:1481-1484's first line, which is Throwable.toString()")
+    assert macro.aborted() is True, "IJ.error with a title aborts, IJ.java:823-829"
+    macro.reset_abort()
     #: and the dialog really ran on the way down: `:534` is below `:530`'s showDialog.
     assert prefs.get(prefs.AVI_READER_PATH) == prefs.AVI_READER_PATH.default
 
 
-def test_the_two_sentences_swapped_which_of_them_the_queue_reads():
+def test_the_two_sentences_are_both_kept_and_neither_can_file_this_row_again():
     """~~`DEMUXER_SENTENCE` is reached only on the macro arm, so no label carries it~~ —
-    **it is the label's sentence as of
-    [#507](https://github.com/aseeber/PyFiji/issues/507), and the click sentence is the one
-    outside every oracle now.**
+    ~~it is the label's sentence as of
+    [#507](https://github.com/aseeber/PyFiji/issues/507)~~ — **both are dead as of
+    [#637](https://github.com/aseeber/PyFiji/issues/637), and both are still in the file.**
 
-    The old form of this test graded the demuxer sentence in the one direction that mattered
-    while it was dead: it must not match a declared name, because a dead sentence matching a
-    live one would file a row that does not exist. Both halves have inverted, and asserting
-    the inversion in one place is what keeps the pair legible — the module still holds two
-    sentences for one method and the only thing that changed is which arm the queue is
-    entitled to rank.
+    The question this test has always asked survives all three of its answers: *can a
+    sentence in this module file a row that does not exist?* It was asked of the demuxer
+    sentence while that one was dead, then of the click sentence when the two swapped, and
+    it is asked of both now — which is the strongest form it has had, because there is no
+    third sentence left to be the live one.
 
-    `NOT_TRANSCRIBED_SENTENCE` is now the dead one and gets the old assertion, which is
-    stronger than it was: `ij.gui.MultiLineLabel` is not merely unmatched by this sentence,
-    it is not in the vocabulary at all, so no rewording of it could file the row back.
+    **Keeping a struck sentence is this tree's practice and it is the reason the question
+    has to be re-asked.** `stack_writer.NOT_TRANSCRIBED_SENTENCE` is the precedent: a
+    sentence that priced something real is worth more as a record than as a deletion, and
+    the cost of keeping it is exactly this — prose that `command_survey.mechanism_named`
+    still reads, in a module whose row now runs. A rewording that happened to match a live
+    name would put `AVI...` back in the queue with nothing wrong in the tree, and
+    `cs.live_refusals()` is where that would show.
+
+    Both names are asserted out of the vocabulary rather than merely unmatched, which is
+    stronger: no rewording of either sentence can reach a name that is not declared.
     """
-    assert executer.MECHANISM_GAPS["AVI..."] == avi_reader.DEMUXER_SENTENCE
-    assert cs.mechanism_named(avi_reader.DEMUXER_SENTENCE) == (
-        "AVI_Reader's" + " RIFF demuxer")
-
-    assert avi_reader.NOT_TRANSCRIBED_SENTENCE not in executer.MECHANISM_GAPS.values()
-    assert cs.mechanism_named(avi_reader.NOT_TRANSCRIBED_SENTENCE) is None
-    assert ("ij.gui." + "MultiLineLabel") not in [n for n, _p in cs.MECHANISM_NAMES]
+    assert "AVI..." not in executer.MECHANISM_GAPS
+    for sentence in (avi_reader.DEMUXER_SENTENCE, avi_reader.NOT_TRANSCRIBED_SENTENCE):
+        assert sentence not in executer.MECHANISM_GAPS.values()
+        assert sentence not in cs.live_refusals().values()
+        assert cs.mechanism_named(sentence) is None
+    declared = [n for n, _p in cs.MECHANISM_NAMES]
+    assert ("ij.gui." + "MultiLineLabel") not in declared
+    assert ("AVI_Reader's" + " RIFF demuxer") not in declared
 
 
 def test_the_zip_guard_of_the_virtual_stack_row_is_reachable_and_transcribed():

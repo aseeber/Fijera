@@ -986,9 +986,25 @@ POPULATION = {
     # `ij.macro.Interpreter`'s error path ends in a modal dialog. So a join that exists to
     # let a measurement refuse itself is here also what stops a reference run putting a
     # window on somebody's screen.
-    "sites": 143,
-    "groups": 118,
-    "files": 77,
+    #
+    # **#637 is a SEVENTH reference growing a `--measure` flag and the prediction holds a
+    # sixth consecutive time**: `avi_reader_survey.read_env` keys `avi-reader-env.tsv` on
+    # `key`, a new group in a file that had no join over a table nothing else reads, so the
+    # trio goes +1 and `measured`/`tables` go +1 with it. `accumulators` is **flat for a
+    # seventh time**, and for #429's reason again: `compare` keeps four plain counters and
+    # no per-group tally.
+    #
+    # What this one adds is the inverse of #578's. That entry was the first whose env gate
+    # was about the desktop -- it refuses unless `headless` is true. This one's oracle runs
+    # on a JVM that is **not** headless and says so in the table, because what keeps it out
+    # of the `desktop` bucket is not the JVM's mode but a choice of entry point:
+    # `AVI_Reader.makeStack` reaches the same `exceptionMessage` as `run` and puts up no
+    # dialog. So an env row that reads `headless false` is, here, part of the evidence that
+    # the instrument is safe rather than a reason to refuse. `docs/wayfinder/fiji-locks.md`
+    # has it as that bucket's eighth reason.
+    "sites": 144,
+    "groups": 119,
+    "files": 78,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -1121,8 +1137,8 @@ POPULATION = {
     # the whole dict rather than reaching into it, which the walk reads as a grouping.
     # Two tables, one survey, opposite sides of the line — the second time that has
     # happened and the first where the grouping is two levels deep.
-    "measured": 113,
-    "tables": 112,
+    "measured": 114,
+    "tables": 113,
     "colliding": 1,
 }
 
@@ -1856,6 +1872,18 @@ KEYED = (
     # by a test rather than by the expression.
     Keyed('plain_writers_survey', 'read_env', ('key',),
           "csv.DictReader(handle, delimiter='\\t')", '', 'asset:plain-writers-env.tsv'),
+    # [#637](https://github.com/aseeber/PyFiji/issues/637)'s, and the **first `read_env`
+    # whose own instrument also writes the specimens the table is about**. Every other env
+    # table here is the witness that a probe measured ij1 rather than the machine it ran on;
+    # this one is that *and* the count of the evidence —`written`, `synth`, `errors` and
+    # `rows` — because `tools/avi_reader_reference.js` makes its 64 AVI files on the same run
+    # that reads them, and `--measure` refuses to go on to `--compare` if `cases.threw` is
+    # not zero.
+    #
+    # The key is one column for the same reason all 30 before it are: an env table is a
+    # `key`/`value` pair list and the join is a lookup, not a merge.
+    Keyed('avi_reader_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:avi-reader-env.tsv'),
 )
 
 

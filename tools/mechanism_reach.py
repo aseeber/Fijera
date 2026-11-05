@@ -1352,7 +1352,30 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: was placing every label 13 px low, in the **caller that builds the mechanism's argument**.
 #: A table of call-graph reach is structurally blind to that: the mechanism was the right
 #: name for what was missing and the wrong name for what was first.
-DIGEST = "20f79d688318e74569a2daea0dc8b415e1ea84cd3b313c9f7be5813201a13694"
+#:
+#: **[#637](https://github.com/aseeber/PyFiji/issues/637) is a `0 6` a FIFTEENTH time and a
+#: pure subtraction a fifth consecutive one** — `AVI_Reader's RIFF demuxer`'s six lines go
+#: and every surviving line is byte-identical, over nine mechanisms where there were ten.
+#:
+#: What the `0` hides this time is an **eighth** way to be wrong, and it is the one this
+#: table's own narrow end was pointing straight at for three declarations. `name` was
+#: `2 / 422` here — the second-narrowest `name` reading the table has ever carried, behind
+#: only `the JVM's own property table`'s 1 — and the sentence that number supports,
+#: *almost nothing in ij1 calls `openAndReadHeader`*, was true every time it was written.
+#: What it could not say is **which arm of that method a click takes**: `:633`'s
+#: `new RandomAccessFile` is the third statement and the first that can throw, and
+#: `docs/wayfinder/command-effects.tsv:58` is that throw. So the 1,634-line class this entry
+#: was priced at and the three statements the committed cell actually ran are the same
+#: `(class, method)` node, and no reading derivable from a call graph separates them. The
+#: first four ways to be wrong were about the seed, the fifth about where a walk halts, the
+#: sixth about a site already built, the seventh about a caller; the eighth is about
+#: **granularity** — a site is a method, and a method is not one thing.
+#:
+#: That correction is itself the eighth way arriving one level up. The first draft of this
+#: paragraph called `2 / 422` *the joint-narrowest figure the table has ever carried*, which
+#: is a claim about the whole table read off one row of it; `the JVM's own property table`
+#: has read `name 1` since #596 and sat four lines above it in the same file.
+DIGEST = "84781e9af56a45b0549b0e1682cb6e91762e3f8db7d278e65adc162f54524e1e"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2473,16 +2496,19 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # Three names arrive in its place, one per re-filed label, and all three are real ij1
     # methods -- no substitute, no apology.
     #
-    # `AVI_Reader's RIFF demuxer` is the **first site set this table has ever restored.** #500
-    # wrote `("ij.plugin.AVI_Reader", "openAndReadHeader")` in and took it out inside one
-    # ticket; the note at `ij.io.DirectoryChooser` above is that removal and is now half
-    # overturned. Its reasoning -- *"a click stops nine statements earlier ... so the row never
-    # needed one of its own"* -- was sound under the rule in force and #502 replaced the rule.
-    # The site comes back unchanged, which is the useful part: the **graph** reading was right
-    # both times and what was wrong was never here.
-    "AVI_Reader's RIFF demuxer": frozenset({
-        ("ij.plugin.AVI_Reader", "openAndReadHeader"),       # AVI_Reader.java:307
-    }),
+    # **`AVI_Reader's RIFF demuxer` was the first site set this table ever restored and it is
+    # now retired for the second and last time.** #500 wrote
+    # `("ij.plugin.AVI_Reader", "openAndReadHeader")` in and took it out inside one ticket;
+    # #507 put it back; [#637](https://github.com/aseeber/PyFiji/issues/637) built the method
+    # and `File > Import > AVI...` runs, so the entry leaves by landing.
+    #
+    # **THE GRAPH READING WAS RIGHT ALL THREE TIMES AND IT NEVER SAW THE THING THAT MATTERED.**
+    # `name = 2 / 422` made this the narrowest entry in the table and the reading behind that
+    # number -- *almost nothing in ij1 calls `openAndReadHeader`* -- is true and was true at
+    # every one of the three declarations. What a `(class, method)` site set cannot say is
+    # which **arm** of the method a click takes, and for this row the committed cell took the
+    # one that throws three lines in. So the narrowest site in 422 and the cheapest arm in the
+    # file were the same method, and nothing derivable from the call graph distinguishes them.
     # **`IJ.saveAs` was here for one ticket and is gone**, written in by #507 for `File > Save`
     # and retired by landing at [#517](https://github.com/aseeber/PyFiji/issues/517). Its two
     # nodes were `("ij.IJ", "saveAs")` (`IJ.java:2078`) and `("ij.IJ", "saveAsTiff")`
