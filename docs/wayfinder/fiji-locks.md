@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 83 |
+| neither | nothing shared | 84 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1450,3 +1450,30 @@ It writes 64 AVI files into `docs/wayfinder/avi-reader-specimens/` -- the one in
 this bucket whose output is **committed specimens** rather than a scratch directory, because
 ADR 0012 wanted evidence this repository had none of. Its only toolkit type is
 `java.awt.image.IndexColorModel`, read for a palette digest and never realised.
+
+**83 -> 84 with [#643](https://github.com/aseeber/PyFiji/issues/643)**, and
+`tools/avi_reader_run_reference.js` is the entry above's **successor and its correction**: it
+drives the `AVI_Reader.run` that one declined, on the same specimens, and it is still in this
+bucket. The eighth reason -- *a second public entry point with the window left out* -- turns
+out to have rested on a premise that is true and is not the one that decides. `IJ.error`
+(`IJ.java:834-854`) ends in `showMessage(title2, msg)`, and `IJ.showMessage`
+(`IJ.java:804-818`) builds a `MessageDialog` **only inside `if (ij!=null)`**, falling through
+to `System.out.println(msg)` otherwise. The guard on that window is `IJ.getInstance()!=null`,
+not `GraphicsEnvironment.isHeadless()` -- and `avi-reader-env.tsv` has recorded
+`ij.instance false` beside `headless false` since the day the elder entry was written. The
+two cells that settle it were in the same table as the sentence that got it wrong.
+
+So this is the **ninth** reason and it is the first that is a claim about a *different class*:
+an instrument may call a method whose failure arm is a dialog, when the dialog's own
+constructor is behind a guard this JVM cannot satisfy. It does not lean on that. The script
+refuses to start unless `IJ.getInstance()` is null, derives its drivable set by running
+`run:318`'s and `:329`'s own four tests on a throwaway reader first -- 14 of its 128 rows are
+`SKIPPED` that way, and every one of them is an `e-` specimen it holds no list of -- and
+records `java.awt.Window.getWindows().length` before and after every row, which
+`avi_reader_survey.measure_run` then refuses the table on. Two independent grounds, and the
+belt is the one the ticket asked for.
+
+It writes **no specimen at all**, which makes it the first entry in this bucket whose output
+is a table and nothing else; the 64 AVI files are the elder instrument's, and this one
+records each file's MD5 so that a drifted specimen is a disagreement rather than a quiet
+regrading. `docs/wayfinder/avi-reader-rows.md` §12.

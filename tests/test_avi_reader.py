@@ -14,6 +14,18 @@ assembled byte by byte for the layouts that writer never emits, 8 more for the Y
 this port refuses, and 7 malformed ones for the error arms. ADR 0012's rule is that a transcription with no specimen is a guess wearing a
 citation, and before this ticket *no AVI file existed anywhere in this repository's
 evidence*.
+
+**AND THERE IS A SECOND TABLE OVER THE SAME 64 FILES**, added by
+[#643](https://github.com/aseeber/PyFiji/issues/643): `docs/wayfinder/avi-reader-run.tsv`,
+128 rows, each specimen driven twice through `Opener.openImage`'s `case AVI:`
+(`Opener.java:367-371`) at `setVirtual(true)` and `false`. It grades `AVI_Reader.run`, which
+is `makeStack` plus the fourteen observables `run:331-345` builds on top of it — the title,
+the 16-bit display range, the frame rate and the `FileInfo`. 114 rows are driven and 14 are
+`SKIPPED` by a derivation rather than a list: the oracle runs `run:318`'s three tests and
+`:329`'s one on a throwaway reader first, and drives `run` only on a specimen that passes
+all four, so neither `IJ.error` nor `IJ.showMessage` can be reached. The second table is
+what both of this class's *other* doors are graded on — `File ▸ Open...` here, the
+toolbar's right edge in `tests/test_drag_and_drop.py`.
 """
 from __future__ import annotations
 
@@ -469,3 +481,261 @@ def test_the_oracle_measured_ij1_rather_than_this_machine():
     assert ENV["cases.threw"] == "0"
     assert ENV["jar"] == "ij-1.54p.jar"
     assert int(ENV["rows"]) == len(REFERENCE) == 76
+
+
+# ---------------------------------------------- the run reference, #643
+RUN = ars.read_run_reference()
+RUN_ENV = ars.read_run_env()
+RUN_KEYS = [f"{r['case']}/{r['virtual']}" for r in RUN]
+RUN_ROWS = {k: r for k, r in zip(RUN_KEYS, RUN)}
+RUN_DRIVEN = [k for k in RUN_KEYS
+              if RUN_ROWS[k]["outcome"] != "SKIPPED" and RUN_ROWS[k]["gated"] == "-"]
+RUN_GATED = [k for k in RUN_KEYS if RUN_ROWS[k]["gated"] != "-"]
+RUN_SKIPPED = [k for k in RUN_KEYS if RUN_ROWS[k]["outcome"] == "SKIPPED"]
+
+
+@pytest.mark.parametrize("key", RUN_DRIVEN)
+def test_run_answers_every_ungated_row_as_ij1_did(key):
+    """`Opener.java:367-371`'s five statements, one specimen, one `setVirtual` value.
+
+    Eighteen columns, fourteen of which `makeStack` never produces: the title
+    `WindowManager.makeUniqueName` gave, the display range `:336-337` resets on a 16-bit
+    movie, the frame rate the private `setFramesPerSecond` computes, and the two `FileInfo`
+    fields `:340-341` sets. The other four — the pixels, the palette, the labels and the
+    stack's shape — are carried over so that a door which returned the *wrong image*
+    correctly decorated would still fail.
+    """
+    row = RUN_ROWS[key]
+    cells = ars.drive_run(SPECIMENS / row["file"], row["virtual"] == "true")
+    bad = {c: (row[c], cells[c]) for c in ars.RUN_ANSWERS if cells[c] != row[c]}
+    assert bad == {}
+
+
+@pytest.mark.parametrize("key", RUN_SKIPPED)
+def test_the_oracle_refused_to_drive_run_on_exactly_the_files_pyfiji_also_stops_on(key):
+    """A `SKIPPED` row is the instrument's own refusal, and it is an assertion here.
+
+    The oracle never calls `run` on a specimen that fails `run:318`'s three tests or
+    `run:329`'s one, which is how it guarantees that neither `IJ.error` nor `IJ.showMessage`
+    can be reached — *the ticket's belt*, derived rather than listed. This test is the other
+    end: PyFiji must stop on the same file for a reason of the same kind. A port that sailed
+    past `:318` where ij1 stopped would call `error(...)` where ij1 calls it and then build
+    an image out of an empty stack.
+
+    The reasons themselves are not compared. `avi_reader.JAVA_FRAMES_ABSENT` already records
+    that an `exceptionMessage` carrying a JDK stack trace cannot agree whole, and this is a
+    claim about control flow rather than about wording.
+
+    **Only one of the derivation's four tests fires on today's tree, and that is asserted
+    rather than left to be noticed**: all 14 skipped rows read *"makeStack returned null"*,
+    so the empty-stack, null-frame-1 and non-null-`errorText` arms are carried for arms of
+    `run` no specimen reaches — a half-read movie, which every `e-` file fails before its
+    first frame. A specimen that exercised one of the other three would change this set and
+    ought to.
+    """
+    row = RUN_ROWS[key]
+    assert row["group"] == "error", "only the e- specimens should disqualify themselves"
+    assert row["skipped"] == "makeStack returned null"
+    verdict = ars._skip_verdict(SPECIMENS / row["file"], row["virtual"] == "true")
+    assert verdict is not None
+
+
+def test_the_whole_run_comparison_is_green_and_its_four_tallies_are_what_they_are():
+    """`--compare-run` over all 128 rows, which is the landing rule (#150) in one call.
+
+    Four tallies rather than the other comparison's three, and the fourth is the new one:
+    **14 rows nobody drove on either side**. That is the derived-refusal mechanism saying it
+    fired, and a fall in it without a ticket would mean a malformed specimen had started
+    decoding — or that the derivation had stopped running.
+    """
+    assert ars.compare_run() == 0
+    assert len(RUN) == 128
+    assert len(RUN_DRIVEN) == 54
+    assert len(RUN_GATED) == 60
+    assert len(RUN_SKIPPED) == 14
+    assert sorted({RUN_ROWS[k]["gated"] for k in RUN_GATED}) == ["javax.imageio", "yuv"]
+    assert {RUN_ROWS[k]["virtual"] for k in RUN_KEYS} == {"true", "false"}
+
+
+def test_the_run_oracle_drew_nothing_and_measured_ij1_rather_than_this_machine():
+    """The acceptance criterion of #643 as four numbers, read off the oracle's own env.
+
+    `windows.max` is the one that matters and it is recorded *per row*, not once at the end:
+    a dialog that opened and was dismissed between two rows would leave `before` and `after`
+    both zero and the maximum at one. `ij.instance` is the premise under it —
+    `IJ.showMessage:805` builds a `MessageDialog` only when there is an `ImageJ`, and the
+    oracle refuses to start without that being false.
+    """
+    assert RUN_ENV["windows.before"] == RUN_ENV["windows.max"] == "0"
+    assert RUN_ENV["windows.after"] == "0"
+    assert RUN_ENV["images.open"] == "0"
+    assert RUN_ENV["ij.instance"] == "false"
+    assert RUN_ENV["headless"] == "false"
+    assert RUN_ENV["prefs.loaded"] == "false"
+    assert RUN_ENV["prefs.written"] == "-"
+    assert RUN_ENV["cases.threw"] == "0"
+    assert int(RUN_ENV["rows"]) == len(RUN) == 128
+    assert int(RUN_ENV["driven"]) == 114
+    assert int(RUN_ENV["skipped"]) == 14
+
+
+def test_the_two_tables_grade_the_same_bytes_and_gate_them_the_same_way():
+    """Every run row's specimen is a specimen of the other table, with the same MD5.
+
+    The run oracle writes **no** AVI file — it reads the 64 #637 committed — so the two
+    tables could drift apart silently if a re-take of `--measure` changed a specimen. The
+    `gated` half is the stronger of the two: the two scripts derive it independently, one
+    from a case name built out of `AVI_Writer`'s compression loop and the other from the
+    one-letter prefix of a file name, and a disagreement would mean a row was being graded
+    against the wrong arm of `ARM_GAPS`.
+    """
+    by_file = {}
+    for row in REFERENCE:
+        by_file.setdefault(row["file"], row)
+    assert len({r["file"] for r in RUN}) == 64
+    for row in RUN:
+        twin = by_file.get(row["file"])
+        assert twin is not None, row["file"]
+        assert twin["filemd5"] == row["filemd5"], row["file"]
+        assert twin["gated"] == row["gated"], row["file"]
+
+
+def test_the_sixteen_bit_arm_of_run_is_reached_by_exactly_two_specimens():
+    """`:336-337`'s `resetMinAndMax`, and the only two movies in this tree still 16-bit.
+
+    `AVI_Writer` writes 8- or 24-bit uncompressed data, so the `w-s16-*` specimens come back
+    **8-bit** — the main table records `bits 8` for them, and the one place in this
+    repository that a 16-bit AVI exists at all is the `synth` group. Two of those carry 16
+    bits per pixel: `'Y16 '` and `'MIL '`.
+
+    They are what makes `:336` more than a transcribed statement. Their display ranges are
+    `50..1413` and `0..3077`, each the `findMinAndMax` of its own first frame, where **every
+    other driven row in the table reads a flat `0..255`** — `ByteProcessor` and
+    `ColorProcessor` have no `findMinAndMax` behind `getMin` at all (`image_plus.
+    display_range`). So the two statements are observable on exactly two cases out of 27,
+    and a transcription that dropped `:336` would still agree on 25 of them.
+    """
+    sixteen = sorted({RUN_ROWS[k]["case"] for k in RUN_DRIVEN
+                      if RUN_ROWS[k]["bits"] == "16"})
+    assert sixteen == ["mil", "y16"]
+    ranges = {RUN_ROWS[k]["case"]: (RUN_ROWS[k]["dispMin"], RUN_ROWS[k]["dispMax"])
+              for k in RUN_DRIVEN if RUN_ROWS[k]["bits"] == "16"}
+    assert ranges == {"y16": ("50", "1413"), "mil": ("0", "3077")}
+    flat = {(RUN_ROWS[k]["dispMin"], RUN_ROWS[k]["dispMax"]) for k in RUN_DRIVEN
+            if RUN_ROWS[k]["bits"] != "16"}
+    assert flat == {("0", "255")}
+
+
+def test_the_opener_door_never_sets_a_directory_and_never_shows_the_image():
+    """The two statements that tell this door from the drag-and-drop one, over all 54 rows.
+
+    `fileDir` is written only by `showDialog:537` and `Opener.java:369` turns the dialog
+    off, so `FileInfo.directory` is null on every row ij1 drove. `:343`'s `arg.equals("")`
+    is false because the argument is the path, so `imp.show()` is never called — which is
+    `openImage`'s whole contract and the reason a scripted measurement can take this table
+    with no window. `tests/test_drag_and_drop.py` asserts the opposite of both for the
+    other door.
+    """
+    for key in RUN_DRIVEN:
+        row = RUN_ROWS[key]
+        assert row["fiDirectory"] == "-", key
+        assert row["fiFileName"] == row["file"], key
+        assert row["shown"] == "false", key
+        assert row["title"] == row["file"], key
+        assert row["aborting"] == "false", key
+
+
+# ---------------------------------------------- `Opener.openImage`'s `case AVI:`, #643
+VIRTUAL_DRIVEN = [k for k in RUN_DRIVEN if RUN_ROWS[k]["virtual"] == "true"]
+
+
+@pytest.mark.parametrize("key", VIRTUAL_DRIVEN)
+def test_file_open_on_an_avi_is_the_run_tables_virtual_row(key):
+    """`opener.open_image` on a `.avi`, graded against the table the door was built from.
+
+    **The virtual rows and not the other half**, because `Opener.java:368` is
+    `setVirtual(true)` unconditionally — `File ▸ Open...` on a movie gives a virtual stack
+    whatever the `Use Virtual Stack` checkbox last said, since the checkbox belongs to a
+    dialog this door turns off. The `virtual=false` half of the table grades `run` itself
+    and is what `test_run_answers_every_ungated_row_as_ij1_did` uses.
+
+    Driven on the **macro** arm (`IJ.set_macro_running(True)`), which is the arm
+    `displayDialog(!IJ.macroRunning())` selects for a script and the only one a test with no
+    Qt font metrics can take; the click arm is pinned by the test below.
+    """
+    from pyfiji.ij1 import opener, virtual_stack
+    from pyfiji.ij1.ij import IJ
+
+    row = RUN_ROWS[key]
+    IJ.set_macro_running(True)
+    try:
+        imp = opener.open_image(SPECIMENS / row["file"])
+    finally:
+        IJ.set_macro_running(False)
+    assert imp is not None
+    assert imp.title == row["title"]
+    assert isinstance(imp.planes, virtual_stack.VirtualStack)
+    assert imp.stack_size() == int(row["slices"])
+    assert imp.bit_depth() == int(row["bits"])
+    assert imp.win is None, "openImage returns an image it has not shown"
+    fi = imp.original_file_info()
+    assert fi.file_name == row["file"] and fi.directory is None
+
+
+@pytest.mark.parametrize("gated_key", ["g8-png/true", "uyvy/true"])
+def test_file_open_on_a_gated_avi_refuses_at_the_arm_and_not_at_the_door(gated_key):
+    """`AVI` is in `TRANSCRIBED_TYPES`, so the refusal has to come from inside the reader.
+
+    That is the shape `ZIP`, `JPEG` and `PNG` already have — a conditional member whose
+    missing half names itself where it is missing. A door-level refusal would have said
+    *"PyFiji has no AVI reader"*, which has been false since #637.
+    """
+    from pyfiji.ij1 import opener
+    from pyfiji.ij1.ij import IJ
+
+    row = RUN_ROWS[gated_key]
+    IJ.set_macro_running(True)
+    try:
+        with pytest.raises(NotTranscribed) as excinfo:
+            opener.open_image(SPECIMENS / row["file"])
+    finally:
+        IJ.set_macro_running(False)
+    assert ar.ARM_GAPS[ars.GATED_ARMS[row["gated"]]] in str(excinfo.value)
+
+
+def test_the_opener_door_asks_for_the_dialog_on_a_click_and_not_in_a_macro(monkeypatch):
+    """`Opener.java:369` is `displayDialog(!IJ.macroRunning())`, and the flag is the point.
+
+    `ij.macro_running` is `macroRunning` and **not** `isMacro`: it is a private static
+    bracketed around `IJ.run`, `IJ.open`, `IJ.openImage` and `IJ.newImage` and nothing else.
+    So a click on `File ▸ Open...` arrives with it false and ij1 puts `AVI_Reader`'s own
+    parameters dialog up **on top of the file the user already chose** — which looks like a
+    bug and is ij1's behaviour — while a macro's `open("x.avi")` takes the silent arm.
+
+    Reading the two the other way round makes this door open a movie with no dialog on a
+    click, and no table of images could tell: `avi-reader-run.tsv` drives the silent arm
+    only, because a reference that put a modal window up is the one thing this tree's
+    instruments may not do. So the click arm is pinned here, at the setter, by counting the
+    `show_dialog` calls rather than by reaching one.
+    """
+    from pyfiji.ij1 import opener
+    from pyfiji.ij1.ij import IJ
+
+    calls = []
+
+    def fake(self):
+        calls.append(self.display_dialog)
+        return False                       # `:305` — cancelled, so `run` returns at once
+
+    monkeypatch.setattr(ar.AVI_Reader, "show_dialog", fake)
+    path = SPECIMENS / "s-pal4.avi"
+
+    assert opener.open_image(path) is None          # a click: dialog asked for, cancelled
+    assert calls == [True]
+
+    IJ.set_macro_running(True)
+    try:
+        assert opener.open_image(path) is not None  # a macro: the dialog is never reached
+    finally:
+        IJ.set_macro_running(False)
+    assert calls == [True]

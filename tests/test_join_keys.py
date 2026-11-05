@@ -660,9 +660,23 @@ def test_the_population_is_four_times_the_tickets_figure():
     # a `collections.Counter` over verdicts* — and that tool has no `Counter` in it. An
     # explanation invented for a zero is the easiest kind of claim to get wrong, because the
     # number it explains is right either way.
-    assert len(found) == 144
+    # **144 -> 145 with [#643](https://github.com/aseeber/PyFiji/issues/643), and the FILE
+    # COUNT DOES NOT MOVE** — which has happened once before, at #546, and this is the first
+    # time it has happened to a `read_env`. `avi_reader_survey.read_run_env` over
+    # `avi-reader-run-env.tsv` is the twenty-ninth consecutive landing of that shape, but it
+    # lands in `avi_reader_survey`, whose `read_env` arrived one entry above with #637. So
+    # the run of landings in which `sites`, `groups` and `files` moved together was carried
+    # by the third of the three, and only a landing that put a second `read_env` in an
+    # existing survey could say so.
+    # `accumulators` holds for a **seventh** consecutive landing, by #570's cause a second
+    # time: `avi_reader_survey.compare_run` tallies into four plain `int`s — `disagreeing`,
+    # `gated`, `skipped` and `compared` — the same shape as the `compare` beside it. The
+    # entry above called the set of causes *closed rather than still growing* on the
+    # strength of one repeat; this is the second repeat and no new cause, which is a
+    # little more evidence for the same reading and still not a proof.
+    assert len(found) == 145
     assert len({s.tool for s in found}) == 78
-    assert len(jk.groups(found)) == 119
+    assert len(jk.groups(found)) == 120
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1242,7 +1256,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "144 sites in 78 file(s), 119 groups" in out
+    assert "145 sites in 78 file(s), 120 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
