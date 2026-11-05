@@ -2843,7 +2843,7 @@ class Ij:
         format_ = format_.lower()                                 # :2083
         roi2 = imp.roi if imp is not None else None               # :2084
         if roi2 is not None:                                      # :2085
-            roi2.end_paste()                                      # :2086
+            roi2.end_paste(imp)                                   # :2086
         if "tif" in format_:                                      # :2087-2089
             self.save_as_tiff(imp, path)
             return

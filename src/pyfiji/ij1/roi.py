@@ -27,7 +27,7 @@ sentence names it only because that tool lists this file as a site quoting it,
 and goes red if the number moves and this line does not.
 """
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -77,6 +77,19 @@ MOVING = 1
 RESIZING = 2
 NORMAL = 3
 MOVING_HANDLE = 4
+
+# `Roi.java:54` — `public static final int NOT_PASTING = -1;`
+#
+# **A fourth small-int space, and the only one whose values are not an enumeration**: it is
+# `pasteMode`'s space with one sentinel bolted on. `getPasteMode` below answers either a
+# `Blitter` transfer mode (0..14) or this, so `-1` has to be outside `Blitter`'s range and
+# is; the two ij1 readers are `ImagePlus.trimProcessor` (`ImagePlus.java:1000`) and
+# `ImagePlus.draw(int,int,int,int)` (`:296`), both of which ask only *"is a paste in
+# progress"* and neither of which looks at the mode it gets back.
+#
+# Arrived with [#642](https://github.com/aseeber/PyFiji/issues/642), which is the ticket
+# that gave a `Roi` a `clipboard` to answer the question about.
+NOT_PASTING = -1
 
 # `ij.gui.RoiListener`'s six transition ids, RoiListener.java:9-14. **A third small-int
 # space on a `Roi`, after the eleven types and the five states above**, and the one most
@@ -184,7 +197,10 @@ line_width: int = 1
 #: clipboard path. The second is now built: `get_current_paste_mode` below is called from
 #: `ImagePlus.paste`'s macro arm and the value reaches `image_processor.copy_bits`, so
 #: `Edit ▸ Paste Control...`'s fourteen choices became fourteen different pastes in one
-#: ticket. The first is still absent and `end_paste` below says why.
+#: ticket. **The first arrived at [#642](https://github.com/aseeber/PyFiji/issues/642)**,
+#: which built `Roi.update_paste` — so this static now has two readers in this tree as it has
+#: two in ij1, and the clipboard path it was written for is the live one rather than the
+#: named one.
 #:
 #: That makes this the **other** row's job getting done, which is the half of `options.py`'s
 #: ruling nothing in this file had yet recorded. The ruling is cited twice here — at the
@@ -466,12 +482,13 @@ def get_current_paste_mode():
     """`Roi.getCurrentPasteMode()`, Roi.java:2300-2303 — `return pasteMode`, the static one.
 
     **Not `getPasteMode()`** (`:2293-2298`), which is the *instance* method and answers
-    `NOT_PASTING` when the selection holds no clipboard. That one has no counterpart here and
-    `image_plus.trim_processor` already says why from the other side: `Roi.clipboard`
-    (`Roi.java:95`) is the image `startPaste` parks on the selection, and PyFiji has no
-    `startPaste` to park one. So the pair splits cleanly — the static is transcribable
-    today and the instance one waits on the **clicked** arm of `Edit ▸ Paste`, which
-    `ImagePlus.paste` declines by name.
+    `NOT_PASTING` when the selection holds no clipboard. That one carried this function's
+    account of its own absence for 115 issue numbers — *"PyFiji has no `startPaste` to park
+    one"* — and [#642](https://github.com/aseeber/PyFiji/issues/642) built both, so the pair
+    is `Roi.get_paste_mode` above and this function below it, exactly as ij1 declares them
+    seven lines apart. The split the sentence predicted held: the static was transcribable
+    the day `Edit ▸ Paste`'s macro arm landed and the instance one waited on the **clicked**
+    arm, which is `Roi.start_paste`.
 
     That sentence used to say *"PyFiji has no `Edit ▸ Paste`"*, and
     [#527](https://github.com/aseeber/PyFiji/issues/527) narrowed it rather than deleting
@@ -923,6 +940,44 @@ class Roi:
     #: transcribed anyway because `notify_listeners` below reads it on every call and a
     #: method whose first branch has no field to test would be a different method.
     listeners_notified: bool = False
+
+    #: `Roi.clipboard` (`Roi.java:95`), `private ImagePlus clipboard` — **the floating
+    #: paste**, and the one field that makes a selection a *verb*. `start_paste` parks the
+    #: internal clipboard here, `update_paste` blits it at this selection's `x`,`y` on every
+    #: repaint, and `end_paste` commits it and puts the field back to `None`.
+    #:
+    #: Not part of the selection's identity: `compare=False` and `repr=False`, because
+    #: `Roi.equals` in ij1 does not exist at all (selections compare by reference) and every
+    #: `==` in this tree is a test of *geometry*. A paste in progress must not make a
+    #: rectangle unequal to the same rectangle, and `tests/test_roi_bounds.py` compares
+    #: decoded selections against literals built with no clipboard.
+    #:
+    #: Absent until [#642](https://github.com/aseeber/PyFiji/issues/642), and
+    #: `get_current_paste_mode`'s docstring is where the absence was recorded from #527 on.
+    clipboard: object | None = field(default=None, compare=False, repr=False)
+
+    #: **The port's home for `ImageProcessor.snapshotPixels`, and it is here because ij1's
+    #: processor is mutable and `Plane` is not.**
+    #:
+    #: `startPaste:1744` is `imp.getProcessor().snapshot()` and `updatePaste:1754` is
+    #: `ip.reset()` — in ij1 the undo buffer lives on the `ImageProcessor` the image holds,
+    #: so the pair needs no argument. ADR 0007 froze the pixels into a `Plane` on the
+    #: `ImagePlus` and made the snapshot a **value the caller threads**:
+    #: `image_processor.snapshot` returns `(plane, pixels)` and `image_processor.reset` takes
+    #: the pixels back. The two statements that produce and consume this one are both on this
+    #: class, so this class is where it goes.
+    #:
+    #: **The divergence that buys, said plainly**: in ij1 a `snapshot()` taken by *anything
+    #: else* between `startPaste` and `endPaste` replaces what `updatePaste`'s `reset()` puts
+    #: back, so a filter that snapshotted mid-paste would make the paste restore its own
+    #: output. Here nothing can reach this array but the four methods below, so that
+    #: interference is impossible. It is not reachable on either door this port has:
+    #: `Benchmark.analyzeParticles:98`'s `IJ.setAutoThreshold` takes no snapshot
+    #: (`ImageProcessor.setAutoThreshold:682` converts a *copy* to byte and measures it), and
+    #: `:99`'s blur ends the paste at `PlugInFilterRunner.java:56` before the runner's own
+    #: `SNAPSHOT` flag is honoured. Named rather than argued away, because the day a third
+    #: door arrives it is the first thing to re-check.
+    paste_snapshot: object | None = field(default=None, compare=False, repr=False)
 
     def update_wide_line(self, width):
         """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
@@ -1800,42 +1855,266 @@ class Roi:
             listener.roi_modified(imp, event_id)                      # :2891
             i += 1                                                    # :2889
 
-    def end_paste(self):
-        """`Roi.endPaste()`, Roi.java:1770-1777 — **two statements and both are provably
-        inert here**, which is why this is transcribed rather than refused.
+    def get_paste_mode(self):
+        """`Roi.getPasteMode()`, Roi.java:2293-2298 — *"the current paste transfer mode, or
+        `NOT_PASTING` (-1) if no paste operation is in progress"*.
+
+            if (clipboard==null) return NOT_PASTING; else return pasteMode;
+
+        **A question about this selection answered with an application-wide value**, which
+        is worth saying because the two halves live in different places: whether a paste is
+        in progress is per-selection (`clipboard` above), and the mode it will blit with is
+        the module global `paste_mode` that `Edit ▸ Paste Control...` writes. So two
+        selections cannot be mid-paste in two different modes, and ij1's own
+        `setPasteMode:2163-2169` repaints the front image for exactly that reason.
+
+        `get_current_paste_mode` above is the static that answers the second half alone and
+        skips the guard; its docstring carried this method's absence from
+        [#527](https://github.com/aseeber/PyFiji/issues/527) to
+        [#642](https://github.com/aseeber/PyFiji/issues/642).
+        """
+        if self.clipboard is None:                                    # :2294
+            return NOT_PASTING                                        # :2295
+        return paste_mode                                             # :2297
+
+    def start_paste(self, clipboard, imp):
+        """`Roi.startPaste(ImagePlus)`, Roi.java:1741-1748 — **the paste starts floating.**
+
+            IJ.showStatus("Pasting...");
+            IJ.wait(10);
+            this.clipboard = clipboard;
+            imp.getProcessor().snapshot();
+            updateClipRect();
+            imp.draw(clipX, clipY, clipWidth, clipHeight);
+
+        **`imp` is an argument where ij1 reads `this.imp`**, and that is the one divergence
+        in all four of these methods. `Roi.imp` (`Roi.java:94`) is set by `Roi.setImage`,
+        which ADR 0007 §6 gives this port no field for — `ImagePlus.paste`'s own
+        `cRoi.setImage(this)` comment (`:2963`) and `Roi.set_location`'s record it from the
+        other two sides. Every one of ij1's eleven call sites of these four methods has the
+        image in hand at the call (`PlugInFilterRunner.java:56`, `IJ.java:2086`,
+        `ImagePlus.java:1001`, `:1975`, `:2248`, `:2313`, `:2988`, `ContrastEnhancer.java:27`,
+        `ContrastAdjuster.java:325`, `Undo.java:170`, `Roi.java:1491`), so the argument is
+        the field, supplied at the seam ij1 fills in by assignment. **Ten of the eleven**:
+        `Roi.drawPixels:1491` is the one that does not, and `draw_pixels` below says why it
+        stays a named absence rather than growing a parameter.
+
+        THE WINDOWED ARM REFUSES, AND IT REFUSES AT `:1746-1747`
+        =======================================================
+        `updateClipRect()` (`:1747`, the method at `Roi.java:1864-1879`) reads `oldX`,
+        `oldY`, `oldWidth`, `oldHeight`, `getHandleSize()` and `ic.getMagnification()`, and
+        the *only* consumer of the four `clip*` fields it writes is `:1748`'s
+        `imp.draw(int,int,int,int)` — which is `ImagePlus.java:291-303` and whose whole body
+        is inside `if (win!=null)`. So on a **windowless** image both statements are no-ops
+        in ij1 as well, and this method is `this.clipboard = clipboard` and a snapshot.
+
+        That is the arm `Benchmark` takes: `Benchmark.java:42` is `IJ.createImage(...)` and
+        the image is never shown, so `win==null` and `ic==null` throughout and the floating
+        paste is plain pixel arithmetic.
+
+        A windowed image is the other arm and it **raises**, because showing a floating paste
+        is the canvas's job and this port's canvas cannot do it:
+        `ImageCanvas.java:221`'s `roi.updatePaste()` on every repaint is what makes the
+        pasted pixels appear under a draggable selection, `ij1/image_canvas.py`'s `paint` is
+        transcribed only for `:238-241`'s `imageWidth==0` arm (the flattening canvas,
+        [#526](https://github.com/aseeber/PyFiji/issues/526)), and `ui/canvas.py` is
+        scaffolding whose `paintEvent` draws the selection outline and never asks a `Roi`
+        whether it is mid-paste. Building the state without the repaint would leave a click
+        on `Edit ▸ Paste` over a shown image looking like nothing happened and then blitting
+        on the next unrelated action — a wrong picture where there is now a named refusal.
+
+        **The guard is first and ij1's two statements are last**, which inverts ij1's order
+        and is argued rather than accidental: `image_plus.paste`'s `mask_of` move is the
+        precedent (*"the call is pure in ij1 and raising in this port, so keeping ij1's order
+        would leave a refusing row with the bounding box already written"*). Refusing after
+        `:1743` would leave the selection holding a clipboard no `end_paste` will ever be
+        called for.
+
+        `IJ.wait(10)` (`:1742`) is **transcribed and it really sleeps**: it is ij1's own
+        10 ms pause so the *Pasting...* status line is readable, `Benchmark` reaches it twice
+        per click, and `IJ.wait` is `Thread.sleep` in both. Dropping it would be the kind of
+        silent speed-up `docs/agents/measuring.md` rules out of a timing row — and this row's
+        committed cell carries `ms_a=14766`.
+        """
+        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1.ij import IJ
+
+        if imp is not None and imp.win is not None:           # :1747-1748, see the docstring
+            raise NotTranscribed(
+                "Roi.updateClipRect and ImagePlus.draw(int,int,int,int) (Roi.java:1747-1748) "
+                "on an image with a window, which is the floating paste a user can see. "
+                "ImageCanvas.paint:221 calls roi.updatePaste() on every repaint so the "
+                "pasted pixels follow a draggable selection; ij1/image_canvas.py's paint is "
+                "transcribed only for the imageWidth==0 flattening arm (:238-241) and "
+                "ui/canvas.py's paintEvent never asks a Roi whether it is mid-paste. The "
+                "windowless arm is built and is the one Benchmark.java:42's unshown image "
+                "takes")
+        IJ.show_status("Pasting...")                          # :1742
+        IJ.wait(10)                                           # :1743
+        self.clipboard = clipboard                            # :1744
+        # `:1745`, `imp.getProcessor().snapshot()`. ij1 parks the undo buffer on the
+        # processor; ADR 0007 makes it a value, and `paste_snapshot` above is where it goes.
+        _, self.paste_snapshot = image_processor.snapshot(imp.processor())
+
+    def update_paste(self, imp):
+        """`Roi.updatePaste()`, Roi.java:1750-1768 — **reset, blit, re-mask**, every repaint.
+
+            if (clipboard!=null) {
+                imp.getMask();
+                ImageProcessor ip = imp.getProcessor();
+                ip.reset();
+                int xoffset=0, yoffset=0;
+                Roi croi = clipboard!=null?clipboard.getRoi():null;
+                if (croi!=null) { Rectangle r = croi.getBounds();
+                                  if (r.x<0) xoffset=-r.x; if (r.y<0) yoffset=-r.y; }
+                ip.copyBits(clipboard.getProcessor(), x+xoffset, y+yoffset, pasteMode);
+                if (type!=RECTANGLE) ip.reset(ip.getMask());
+                if (ic!=null) ic.setImageUpdated();
+            }
+
+        **`ip.reset()` first is what makes the paste float rather than smear.** ij1 calls
+        this once per repaint while the user drags the selection, so every call has to undo
+        the previous one before it blits; the snapshot `start_paste` took is the image as it
+        was before the paste began, and `image_processor.reset` copies it back in place.
+        Drop that statement and a dragged paste leaves a trail.
+
+        **The offsets are the clipboard's own selection hanging off the origin**, not this
+        one's: `ImagePlus.copy:2913` clones the source `Roi` whole and a `Roi` is not clipped
+        by being assigned to an image, so a clipboard carrying a selection with a negative
+        origin pastes shifted by exactly that much. `ImagePlus.paste:2977-2978` computes the
+        same pair from the same field for the macro arm, and `tests/test_clipboard.py`
+        asserts it by construction there.
+
+        **`x` and `y` are the fields, not the bounds.** `ImagePlus.paste` uses
+        `roi.getBounds()` at `:2976` and this method uses `x`/`y` directly — the same numbers
+        for every selection this port can build (`bounds_rect` reads the fields unless
+        `bounds` is set) and two different statements, kept apart.
+
+        `imp.getMask()` (`:1752`) is called for its **side effect**: `ImagePlus.java:1065-1074`
+        installs the selection's mask and bounding box on the processor so `:1764`'s
+        `ip.reset(ip.getMask())` has something to read. PyFiji's equivalents are pure —
+        `plugin_filter_runner.mask_of`, `image_processor.set_roi` and `set_roi_mask` — so the
+        two statements are assembled here in ij1's order, which is the arrangement
+        `image_plus.paste`'s non-rectangular arm already uses and for its reason.
+
+        `:1766`'s `if (ic!=null) ic.setImageUpdated()` has no counterpart: PyFiji's `Roi`
+        carries no `ImageCanvas` (`start_paste`'s docstring says why there is no back
+        reference at all), and the arm is unreachable anyway because `start_paste` refuses
+        every image that has a window. Named rather than approximated with a `draw()`, which
+        would repaint where ij1 only marks the canvas dirty.
+        """
+        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1.plugin_filter_runner import _reset_outside_mask, mask_of
+
+        if self.clipboard is None:                            # :1751
+            return
+        # `:1752`'s `imp.getMask()`, as the two pure calls that stand in for its side
+        # effect. Asked here, where ij1 asks: `mask_of` raises for the polygon family and
+        # this is the statement ij1 puts first, so the order needs no argument.
+        mask = mask_of(imp) if self.type != RECTANGLE else None
+        ip = imp.processor()                                  # :1753
+        out = image_processor.reset(ip, self.paste_snapshot)  # :1754
+        x_offset = 0                                          # :1755
+        y_offset = 0
+        c_roi = self.clipboard.roi                            # :1756
+        if c_roi is not None:                                 # :1757
+            c_bounds = c_roi.bounds_rect()                    # :1758
+            if c_bounds[0] < 0:                               # :1759
+                x_offset = -c_bounds[0]
+            if c_bounds[1] < 0:                               # :1760
+                y_offset = -c_bounds[1]
+        out = image_processor.copy_bits(out, self.clipboard.processor(),   # :1762
+                                        self.x + x_offset, self.y + y_offset,
+                                        paste_mode)
+        if self.type != RECTANGLE:                            # :1763
+            rect = image_processor.set_roi(out, self.bounds_rect())        # :1752
+            mask = image_processor.set_roi_mask(out, self.bounds_rect(), mask)
+            if mask is not None:                              # `reset(null)` returns
+                out = _reset_outside_mask(out, self.paste_snapshot, rect, mask)   # :1764
+        # `:1766`'s `ic.setImageUpdated()` — see the docstring.
+        imp.plane()[...] = out.pixels
+        if out.dmin is not None and out.dmax is not None:
+            # ADR 0007, and `image_plus.paste`'s own `_store_range` note is the argument:
+            # `ShortProcessor.reset` calls `findMinAndMax` (`:204`) and that method does not
+            # touch the threshold, so a range found here must not go through
+            # `set_display_range`, which ends in `resetThreshold()`.
+            imp._store_range(out.dmin, out.dmax)
+
+    def end_paste(self, imp):
+        """`Roi.endPaste()`, Roi.java:1770-1777 — **the paste stops floating and lands.**
 
             if (clipboard!=null) { updatePaste(); clipboard = null;
                                    Undo.setup(Undo.FILTER, imp); }
             activeOverlayRoi = false;
 
-        The guard is `Roi.clipboard` (`:95`), the *floating* image `startPaste` parks on a
-        selection while `Edit ▸ Paste` is still live. PyFiji's `Roi` has no such field and
-        no `startPaste` to set one — `get_current_paste_mode`'s docstring is where that was
-        written down — so the block is unreachable and `updatePaste`'s `copyBits` is not an
-        absence this method hides.
+        **This method was two provably inert statements from
+        [#304](https://github.com/aseeber/PyFiji/issues/304) to
+        [#642](https://github.com/aseeber/PyFiji/issues/642)**, and the sentence that said
+        so named its own expiry correctly on the second try. It first predicted the block
+        stops being dead *"the day `Edit ▸ Paste` lands"*; #527 landed that row without
+        waking it, because the arm it built blits through `ImageProcessor.copyBits` and
+        parks nothing on a selection. The replacement sentence said *"it stops being one the
+        day `Roi.startPaste` lands"* — and this is that day.
 
-        **`Edit ▸ Paste` landed in [#527](https://github.com/aseeber/PyFiji/issues/527) and
-        this method is still inert**, which is the closing sentence below being half right
-        in a way worth keeping rather than rewriting. It predicted that the two statements
-        stop being provably dead *"the day `Edit ▸ Paste` lands"*; what actually lands a
-        `Roi.clipboard` is `startPaste`, and that is the **clicked** arm, which
-        `ImagePlus.paste` declines. The macro arm blits through `ImageProcessor.copyBits`
-        directly and never touches a selection's clipboard field. So a row landing is not
-        the event this guard was waiting for — a particular *arm* of it is, and the two were
-        read as one thing for as long as the row was absent.
+        `Undo.setup(Undo.FILTER, imp)` (`:1774`) is the second half of a pair that spans two
+        classes: `ImagePlus.paste:2989` arms `Undo.PASTE` when the paste *starts*, and this
+        re-arms it as `Undo.FILTER` when it lands. So `Edit ▸ Undo` during a floating paste
+        aborts it (`Undo.java:168-171` → `abort_paste` below) and after it reverts the
+        pixels, which are two different undos of the same gesture.
 
-        The remaining statement writes `activeOverlayRoi`, and it is a **dead private
-        field**: `Roi.java:121` declares it and `:1776` is the only other mention of the
-        name anywhere in 1.54p, so nothing in ij1 can observe its value. Re-grepped rather
-        than read off this sentence by `test_end_paste_writes_a_field_ij1_never_reads`.
+        **`activeOverlayRoi` (`:1776`) is still not written, and it is still a dead private
+        field**: `Roi.java:121` declares it and `:1776` is the only other mention of the name
+        anywhere in 1.54p, so nothing in ij1 can observe its value. Re-grepped rather than
+        read off this sentence by `test_end_paste_writes_a_field_ij1_never_reads`, which is
+        the one claim in this docstring that survived the method being built.
 
-        So `IJ.saveAs`'s `:2085-2086` really does nothing to a PyFiji selection, and that
-        is a measurement rather than an omission. It stops being one the day
-        `Roi.startPaste` lands — **not** the day `Edit ▸ Paste` does, which is the sentence
-        this one replaced and which #527 falsified by landing the row without it. Either
-        way this method is already in the right place.
+        **`paste_snapshot` is deliberately left in place.** ij1 leaves `snapshotPixels` on
+        the processor too — nothing in `endPaste` clears it — and the statement that does
+        drop it is `ImagePlus.trimProcessor:1002`'s `ip2.setSnapshotPixels(null)`, which
+        `image_plus.trim_processor` now transcribes onto this field. A method here that
+        nulled it would make that one a no-op again.
         """
-        return None
+        from pyfiji.ij1.undo import FILTER, Undo
+
+        if self.clipboard is not None:                        # :1771
+            self.update_paste(imp)                            # :1772
+            self.clipboard = None                             # :1773
+            Undo.setup(FILTER, imp)                           # :1774
+        # `:1776`'s `activeOverlayRoi = false` — see the docstring.
+
+    def abort_paste(self, imp):
+        """`Roi.abortPaste()`, Roi.java:1779-1783 — **the paste is thrown away.**
+
+            clipboard = null;
+            imp.getProcessor().reset();
+            imp.updateAndDraw();
+
+        `Undo.java:170` is the only caller: `Edit ▸ Undo` while a paste is still floating
+        drops the clipboard and puts the snapshot back, where the same command after the
+        paste has landed takes `Undo.FILTER`'s path instead (`end_paste` above re-arms it).
+
+        **It resets unconditionally**, where `update_paste` resets only when the clipboard is
+        non-null — so calling this twice restores the snapshot twice, which is harmless
+        because the second restore is a copy of pixels that already match. Transcribed as
+        ij1 writes it rather than guarded, because the asymmetry between the two methods is
+        real and a reader checking `Undo`'s path needs to see it.
+
+        `imp.updateAndDraw()` (`:1782`) is `ImagePlus.update_and_draw`, which on this port is
+        `draw()` for the three reasons that method's docstring gives.
+        """
+        from pyfiji.ij1 import image_processor
+
+        self.clipboard = None                                 # :1780
+        if self.paste_snapshot is not None:
+            # `:1781`, `imp.getProcessor().reset()`. The guard is the port's and not ij1's:
+            # ij1's `reset()` on a processor that was never snapshotted returns at
+            # `ByteProcessor.java:176`'s `if (snapshotPixels==null) return;`, and that null
+            # test is the one this `is not None` stands for.
+            out = image_processor.reset(imp.processor(), self.paste_snapshot)
+            imp.plane()[...] = out.pixels
+            if out.dmin is not None and out.dmax is not None:
+                imp._store_range(out.dmin, out.dmax)          # see `update_paste`
+        imp.update_and_draw()                                 # :1782
 
 
 def of_doubles(x, y, width, height, corner_diameter=0):
@@ -2476,9 +2755,19 @@ def draw_pixels(plane, roi, value, line_width: int = 1):
     land on the same four sides. Neither can be tidied away without moving the outline, and
     the `draw`/`rect` rows of `docs/wayfinder/filler-reference.tsv` are what say so.
 
-    `endPaste()` (`:1491`) is the clipboard, which PyFiji has none of —
-    `plugin_filter_runner`'s own list of absences already names it. `updateFullWindow`
-    (`:1503`) is a canvas repaint flag and not a pixel.
+    **`endPaste()` (`:1491`) is the one of `Roi`'s eleven paste call sites this port does not
+    wire**, and [#642](https://github.com/aseeber/PyFiji/issues/642) built the other ten.
+    ij1's `Roi.drawPixels(ImageProcessor)` is an *instance* method and reads `this.imp`;
+    this one is a free function over a `Plane`, because a selection here has no image on it
+    (`Roi.start_paste`'s docstring is the account), and the two callers —
+    `filler.Filler.draw:107` and `:118` — hold the `ImagePlus` but hand this function only
+    the plane. **The site is redundant on every path a click takes**: `Filler` is a
+    `PlugInFilter`, and `PlugInFilterRunner.java:56` already ends any floating paste before
+    `:48`'s `setup` returns, so by the time `drawPixels` runs `clipboard` is null and ij1's
+    own call does nothing. Growing a parameter to reach a statement that cannot fire is what
+    `analyzer.reset_counter`'s rule declines; the day something outside the runner calls
+    `draw_pixels` is the day it needs one. `updateFullWindow` (`:1503`) is a canvas repaint
+    flag and not a pixel.
 
     Returns a new `Plane`; ij1 draws in place.
     """

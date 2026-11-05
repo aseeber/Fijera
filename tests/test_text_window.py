@@ -1804,7 +1804,23 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `__init__`s in `src/pyfiji`. A call this census cannot attribute is a call it attributes
     # to everything, which is the one failure mode a name-keyed graph has and the first time
     # this ledger has caught it flipping a verdict rather than merely widening a reading.
-    assert census["refuses"] == 1308, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1308 -> 1314 with [#642](https://github.com/aseeber/PyFiji/issues/642)**: three
+    # arrive (`Roi.start_paste`, `update_paste`, `abort_paste`) and **three flip**
+    # (`ImagePlus.set_slice`, `ImagePlus.trim_processor`, `Roi.end_paste`), which is the
+    # first landing whose two halves on this side are equal. The flips are what a floating
+    # paste *is*: `end_paste` calls `update_paste`, `update_paste` calls
+    # `plugin_filter_runner.mask_of`, and `mask_of` raises for the polygon family — so every
+    # method that ends a paste inherits a refusal that has nothing to do with pasting. It is
+    # the rasteriser's arm, reached through three new edges.
+    #
+    # `ImagePlus.trim_processor` is the sharpest of the three, because it had an **empty
+    # body** until this ticket and read `built` for the reason an empty body always does.
+    # Giving it ij1's two statements made it reach a refusal, so a method that did nothing
+    # and was a barrier became a method that does its job and is not. That is this census
+    # measuring exactly what it says — *no refusal reachable from here* — and it is worth a
+    # reader's attention that the direction of travel is the honest one.
+    assert census["refuses"] == 1314, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2315,7 +2331,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # counts *clean call graphs* will always report a decoder with named unbuilt formats as
     # mostly unclean, however much of the format work is done -- which is the same gap #638's
     # entry on the refusing side recorded from the other direction.
-    assert census["built"] == 923, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **923 -> 921 with [#642](https://github.com/aseeber/PyFiji/issues/642), and it is the
+    # first landing in this pin's history where `built` FALLS on a ticket that built
+    # something.** One arrives — `Roi.get_paste_mode`, five statements and no call — and
+    # three leave to the refusing side. The whole census goes 2232 -> 2236 on four arrivals
+    # and nothing departing, so the two assertions are measuring the same seven methods from
+    # opposite ends and a reader checking one against the other gets `+1 - 3` here and
+    # `+3 + 3` there.
+    #
+    # The entries above read a rise in `built` as progress. This landing says what the
+    # converse is not: three methods became *worse barriers* by becoming **more complete**,
+    # because an empty `trim_processor` and an inert `end_paste` were barriers only in the
+    # sense that a method which does nothing cannot reach anything. Wiring them to ij1's own
+    # statements is the opposite of a regression and this number cannot tell the two apart —
+    # which is why it is pinned exactly rather than with a `>=`.
+    assert census["built"] == 921, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -3066,7 +3097,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # entries moved by exactly +5 on that commit and none of them has anything to do with
     # the macro language — see `mechanism_reach.DIGEST`'s docstring, where the uniformity
     # is the evidence that this column reports the graph and not the subject.
-    assert by[MECHANISM]["sealed"] == (382, 40)
+    # **(382, 40) -> (390, 32) with [#642](https://github.com/aseeber/PyFiji/issues/642)**,
+    # the same direction again and by a third route. #597 opened the boundary with a
+    # method's *call* and #604 with fifteen built-ins; this one opened it with three methods
+    # that were **already built and already called** — `ImagePlus.trim_processor`,
+    # `ImagePlus.set_slice` and `Roi.end_paste` — each of which gained ij1's own statements
+    # and with them a reachable refusal, so each stopped being *complete* and the walk stopped
+    # stopping there. Eight more rows reach this mechanism and it has nothing to do with
+    # windows: five of the asset's nine entries move by +8 or +9 on this commit and the four
+    # that do not are pinned at their floor by a narrow `name`.
+    #
+    # **This is the entry that caught a false sentence in `mechanism_reach.DIGEST`'s own
+    # ledger**, which had been drafted as *"every other entry's six readings are
+    # byte-identical"* — true of fourteen of the fifteen landings before it. A per-entry pin
+    # is the only thing in the tree that reads a column of that asset rather than its digest,
+    # which is why it can contradict a sentence the digest's own author wrote.
+    assert by[MECHANISM]["sealed"] == (390, 32)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

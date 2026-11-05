@@ -1750,8 +1750,31 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # its other arm) and `ImagePlus` itself. **A refusal that has to explain a mechanism
         # rather than name one costs this set three entries**, and that is the price of the
         # explanation rather than a defect in it.
-        "Bench" + "mark.run", "Image" + "Plus", "Image" + "Plus.paste",
-        "IJ." + "isMacro",
+        #
+        # **AND THE THREE `ImagePlus`-SHAPED NAMES LEAVE AGAIN WITH
+        # [#642](https://github.com/aseeber/PyFiji/issues/642), FIVE TICKETS AFTER THEY
+        # ARRIVED.** `ImagePlus`, `ImagePlus.paste` and `IJ.isMacro` go, `Benchmark.run`
+        # stays, and nothing arrives: the new sentence names
+        # `ij.measure.ResultsTable.sort(String)` and `ComparableEntry`, and
+        # `transcribes(ResultsTable, sort)` answers **false** so the first is resolvable
+        # offline and the second is a class this port has no line of.
+        #
+        # **That is the fourth cause firing a third time on this one row, and the third time
+        # it has reversed direction.** #527 retired `Undo.setup`, #638 brought
+        # `ImagePlus.paste` back, #642 takes it away — the row has not stopped refusing
+        # once in any of the three, and the residue has churned by eight names across them.
+        # Every churn was a sentence being re-written and none was a debt being paid or
+        # incurred, which is this set's own rule (*it measures how rulings are phrased, not
+        # what the port is missing*) measured over the longest run of re-filings in the
+        # tree.
+        #
+        # The departure is also the clean form of #638's own closing sentence. That entry
+        # said *"a refusal that has to explain a mechanism rather than name one costs this
+        # set three entries, and that is the price of the explanation rather than a defect
+        # in it."* The explanation is gone because there is nothing left to explain: the
+        # mechanism is built, the row's stop is one statement, and a sentence that names one
+        # statement names nothing this port has.
+        "Bench" + "mark.run",
         # **~~`"Control" + "Panel"`~~ AND ~~`"Window" + "Manager"`~~ LEFT TOGETHER with
         # [#631](https://github.com/aseeber/PyFiji/issues/631)**, and the pair is this set's
         # first **double** departure out of one landing where the two entries had different

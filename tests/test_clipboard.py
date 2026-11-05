@@ -214,22 +214,46 @@ def test_the_retired_mechanism_is_gone_from_both_tables_and_still_absent_in_the_
     because nothing is asking* from *retired because it was paid* — is exactly what made the
     re-admission legible: nothing about the mechanism changed, so nothing here had to be
     re-argued, only re-pointed.
+
+    **AND IT IS RETIRED AGAIN AT [#642](https://github.com/aseeber/PyFiji/issues/642), FOR
+    THE OTHER REASON.** Both halves go out a second time, and this time the mechanism *is*
+    built: `Roi.start_paste`, `update_paste`, `end_paste`, `abort_paste` and `get_paste_mode`
+    are all in `ij1/roi.py` and `ImagePlus.paste:2988-2989` calls the first. So the sign
+    flips back and the test's own distinction is what carries the difference between this
+    retirement and #527's — which is the third reading of one frozenset and the point the
+    file was built to be able to make.
+
+    What is asserted now is the pair of things that together say *built and not finished*:
+    neither table names it, `claim_audit.transcribes` answers true for all three of the sites
+    that left, and `Roi.start_paste` still refuses — **by the canvas's name, on an image with
+    a window**. That last clause is the whole of what is left, and it is one refusal where
+    there used to be a mechanism.
     """
     import inspect
 
     import mechanism_reach
+    from pyfiji.ij1.roi import Roi as RoiClass
 
-    assert "a floating paste selection" in dict(cs.MECHANISM_NAMES)
-    assert "a floating paste selection" in mechanism_reach.SITES
-    assert mechanism_reach.SITES["a floating paste selection"] == frozenset({
-        ("ij.gui.Roi", "startPaste"), ("ij.gui.Roi", "endPaste"),
-        ("ij.gui.Roi", "abortPaste")}), "#304's three, restored verbatim"
-    assert cs.mechanism_named("a floating paste selection") == "a floating paste selection"
+    assert "a floating paste selection" not in dict(cs.MECHANISM_NAMES)
+    assert "a floating paste selection" not in mechanism_reach.SITES
+    assert cs.mechanism_named("a floating paste selection") is None
 
-    # And it is still declined, by the method the row reaches on its second pass.
+    # Built, not merely unnamed: the three sites the entry carried for 338 issue numbers.
+    import claim_audit
+
+    for method in ("startPaste", "endPaste", "abortPaste"):
+        assert claim_audit.transcribes("Roi", method), method
+
+    # `ImagePlus.paste` no longer refuses at all; the one surviving refusal is one class
+    # down and names the canvas rather than the mechanism.
     body = inspect.getsource(ImagePlus.paste)
-    assert "raise NotTranscribed" in body
-    assert "floating paste selection" in body
+    assert "raise NotTranscribed" not in body
+    started = inspect.getsource(RoiClass.start_paste)
+    assert "raise NotTranscribed" in started
+    assert "ImageCanvas.paint:221" in started
+    assert "floating paste selection" not in started, (
+        "the surviving refusal names the canvas, so it must not re-enter the vocabulary "
+        "it just left")
 
 
 def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness():
@@ -425,7 +449,28 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # cannot leave by its def at all, because `prefs.set` already exists and what the row
     # wants is the file write ADR 0011 forbids. So the set is down to one real specimen of
     # #304's observation and one worked example of its limit.
-    assert len(held) == 2, held
+    #
+    # **2 -> 1 with [#642](https://github.com/aseeber/PyFiji/issues/642), and the member
+    # that leaves is the member that came back at #638.** `a floating paste selection` goes
+    # a second time, and this time it takes **three** triples rather than the one
+    # `claim_audit` credited — `startPaste` and `abortPaste` joined `endPaste` in the same
+    # commit, so for the length of one ticket this set would have read four, and it reads
+    # one instead because the whole entry left `SITES` with them.
+    #
+    # That is the sharpest thing this set has said about itself. Its membership condition is
+    # *a mechanism naming a site the port has a `def` for*, and the resolution it exists to
+    # watch for is a name whose sites get built. What happens when that completes is not
+    # that the count rises to include them — it is that the entry **disappears**, and the
+    # count falls. So a set designed to notice progress registers the completion of the very
+    # thing it watches as a **subtraction**, and the only reason that is legible at all is
+    # the paragraph above recording the number it passed through.
+    #
+    # One member left, and it is the limit case rather than the specimen: `a preference
+    # write`, seeded on `Prefs.set`, which exists and whose absence is ADR 0011's ruling
+    # about the *file* — a name that can never leave this set by its def being built,
+    # because its def already is. #304's own specimen is gone, and what remains is the
+    # counter-example to #304's claim.
+    assert len(held) == 1, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and
@@ -472,17 +517,26 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # ruling. So this set is now exactly #304's observation and its limit case, one each,
     # and the entry that was supposed to be the specimen is the specimen again.
     assert len({name for name, _c, _m in held}) == len(held), held
-    assert any(name == "a floating paste selection" for name, _c, _m in held)
+    assert not any(name == "a floating paste selection" for name, _c, _m in held)
     assert not any(name == "IJ.setAutoThreshold" for name, _c, _m in held)
-    # The predicate is asserted on a specimen either way, so a `transcribes` that had
-    # started answering false for everything could not pass the count above by accident.
-    assert claim_audit.transcribes("Roi", "endPaste"), "built, and back in the set"
+    # The predicate is asserted on specimens either way, so a `transcribes` that had started
+    # answering false for everything could not pass the count above by accident. All three
+    # of the departed entry's sites are credited, which is what makes its departure a
+    # *resolution* rather than a retirement, and `ResultsTable.sort` is the control in the
+    # other direction: the arriving mechanism names a method of a class this port builds
+    # 1,700 lines of, and the predicate tells the two apart at the method.
+    for method in ("startPaste", "endPaste", "abortPaste"):
+        assert claim_audit.transcribes("Roi", method), method
     assert claim_audit.transcribes("IJ", "setAutoThreshold"), (
         "built at #555 for Image > Adjust > Threshold... and no longer a mechanism name, "
         "because no label waits on it -- the control for the assertion above")
+    assert claim_audit.transcribes("ResultsTable", "add_value")
+    assert not claim_audit.transcribes("ResultsTable", "sort"), (
+        "#642's arriving mechanism, and the reason it is named for the method and not the "
+        "class -- a class-level name would have put a transcribed class in the residue")
 
 
-def test_a_macro_driven_paste_runs_and_a_clicked_one_still_refuses():
+def test_a_macro_driven_paste_blits_and_a_clicked_one_floats():
     """**The row, driven both ways — which is one test because it is one `if`.**
 
     `executer.run` sets `macroRunning` as `IJ.java:324-327` does and `executer.do_command` sets
@@ -490,10 +544,25 @@ def test_a_macro_driven_paste_runs_and_a_clicked_one_still_refuses():
     `ImagePlus.java:2970`. That asymmetry is ij1's: in Fiji the menu item starts a floating
     paste and the macro blits.
 
-    `do_command` returns a thread and swallows nothing, so the refusal is reached through
+    `do_command` returns a thread and swallows nothing, so the clicked arm is reached through
     `Clipboard.paste` directly rather than through it — what is asserted here is which arm, not
     how the thread reports.
+
+    **THIS TEST ASSERTED A REFUSAL FROM [#527](https://github.com/aseeber/PyFiji/issues/527)
+    TO [#642](https://github.com/aseeber/PyFiji/issues/642) AND NOW ASSERTS THE ARM.** Its
+    name said *a clicked one still refuses*; what refuses now is narrower than the arm and
+    is not reached from here at all, because this image has no window. So the two drives
+    land on two different mechanisms rather than on one mechanism and one hole: the macro
+    blits straight into the pixels and the click parks a **floating** paste — clipboard on
+    the selection, snapshot taken, pixels untouched until something ends it.
+
+    The distinction is the whole of what `Roi.start_paste` buys, and asserting it needs all
+    three observables: the clipboard is on the `Roi`, the plane has *not* moved, and
+    `Undo` is armed as `PASTE` rather than as anything else.
     """
+    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import undo as undo_module
+
     imp = ImagePlus.from_array("s", np.zeros((8, 8), np.uint8),
                                image_type=image_plus.GRAY8)
     imp.roi = Roi(2, 2, 4, 4)
@@ -502,9 +571,23 @@ def test_a_macro_driven_paste_runs_and_a_clicked_one_still_refuses():
 
     executer.run(WAS_GAPPED)                       # the macro arm, and it completes
     assert imp.changes is True
+    assert imp.roi.clipboard is None, "the macro arm parks nothing on the selection"
 
-    with pytest.raises(NotTranscribed, match="floating paste selection"):
-        clipboard.Clipboard().run("paste")         # the clicked arm, macroRunning unset
+    before = np.array(imp.plane(), copy=True)
+    clipboard.Clipboard().run("paste")             # the clicked arm, macroRunning unset
+    assert imp.roi.clipboard is image_plus.get_clipboard()      # `Roi.java:1744`
+    assert imp.roi.get_paste_mode() == roi_module.paste_mode    # `:2297`, not NOT_PASTING
+    assert np.array_equal(imp.plane(), before), (
+        "startPaste snapshots and parks; it does not blit (Roi.java:1741-1748)")
+    assert undo_module.Undo.what == undo_module.PASTE           # `ImagePlus.java:2989`
+
+    # And the paste lands when something ends it — `IJ.saveAs:2086` is one of the ten wired
+    # call sites and is the cheapest to reach from here.
+    imp.roi.end_paste(imp)                                      # `Roi.java:1772-1774`
+    assert imp.roi.clipboard is None
+    assert imp.roi.get_paste_mode() == roi_module.NOT_PASTING
+    assert undo_module.Undo.what == undo_module.FILTER, (
+        "endPaste re-arms the slot, so Edit > Undo after a paste reverts rather than aborts")
 
 
 # ---------------------------------------------------------------------------

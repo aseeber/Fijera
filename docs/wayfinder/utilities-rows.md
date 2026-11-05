@@ -19,7 +19,7 @@ share is something else, and it is the finding:
 | `Control Panel...` | `ij.plugin.ControlPanel` | ~~`newPanel(root)`, `:80-81`~~ none | **runs** ([#631](https://github.com/aseeber/PyFiji/issues/631)) | ~~a non-image top-level window~~, paid |
 | `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
 | `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `the JVM's own property table` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then) |
-| `Benchmark` | `ij.plugin.Benchmark` | `imp.paste()`, `:97`, on `run:45-46`'s **second** pass | refuses | `a floating paste selection` ([#638](https://github.com/aseeber/PyFiji/issues/638); `IJ.setAutoThreshold` from #527, and the same paste from #321 before that) |
+| `Benchmark` | `ij.plugin.Benchmark` | `rt.sort("Time")`, `:90`, with all 62 operations run | refuses | `ij.measure.ResultsTable.sort` ([#642](https://github.com/aseeber/PyFiji/issues/642); `a floating paste selection` from #638 and #321, `ThresholdToSelection` from #621, `ParticleAnalyzer` from #564, `IJ.setAutoThreshold` from #527) |
 | `Monitor Events...` | `ij.plugin.EventListener` | — | **runs** ([#538](https://github.com/aseeber/PyFiji/issues/538)) | ~~a listener registry~~, paid |
 
 **Eight rows, six refusals, one new mechanism name**, and one of the two rows that run was
@@ -211,19 +211,20 @@ The tree that method builds **is** transcribed here, because PyFiji has everythi
 `Help ▸ Examples` rows carry a *filename* there, so this panel's tree spells one
 `Plasma_Cloud.js` where the menu bar spells it `Plasma Cloud`.
 
-## 5. `Benchmark` reproduces a 25-million-pixel digest, one statement above its refusal
+## 5. `Benchmark` reproduces a 25-million-pixel digest, and runs every one of its 62 operations
 
-`Benchmark.run`'s first ten statements are transcribed and the eleventh is `imp.paste()`
-(`:97`), whose floating selection is `ij1/image_plus.py`'s named absence and
-[#304](https://github.com/aseeber/PyFiji/issues/304)'s declared mechanism. The tenth is
-`imp.copy()` (`:44`), and the effect reference recorded what it left behind:
-`clip=5000x5000:16:1e28922d` (`command-effects.tsv:400`).
+`Benchmark.run`'s tenth statement is `imp.copy()` (`:44`), and the effect reference recorded
+what it left behind: `clip=5000x5000:16:1e28922d` (`command-effects.tsv:400`).
 
-**As of [#638](https://github.com/aseeber/PyFiji/issues/638) `analyzeParticles` is
-transcribed whole and runs whole once, and `:97` is still where the row stops** — on the
-**second** of `run:45-46`'s three passes rather than on the first, because `:99`'s and
-`:101`'s own `IJ.run(imp, …)` clear the `macroRunning` their driver set (`IJ.java:327`) and
-`ImagePlus.paste:2970` forks on it. See §6 for the vocabulary swap that cost.
+**As of [#642](https://github.com/aseeber/PyFiji/issues/642) the whole of `run` is
+transcribed but `:90`**, and the row stops three statements from the end on
+`rt.sort("Time")`. The eleventh statement, `:97`'s `imp.paste()`, was where it stopped from
+#321 to #638: `ImagePlus.paste:2970` forks on `IJ.isMacro()`, the first of `run:45-46`'s
+three passes takes the `copyBits` arm under the drive's flag, and `:99` and `:101` clear that
+flag (`IJ.java:327`) so the second and third take `Roi.startPaste`. Both arms are built now
+and the row runs through either, so the fork is a difference in what the image *holds*
+between `:97` and `:99` rather than a difference in how far the row gets. See §6 for the
+vocabulary swap that cost.
 
 **A SECOND READING THE SAME TICKET TOOK, AND IT NEEDED NO LAUNCH.** `command-effects.tsv:400`
 records `rtn=1886`, `rthead= ,` and `rt=7861e6ca` for the system `ResultsTable`.
@@ -239,6 +240,14 @@ papered over: `ij-prefs-fixture.txt:160` is `measurements=19` (`AREA|MEAN|MIN_MA
 produces, measured. A column-less table needs `Analyzer.getMeasurements()` to have answered
 **0** on the install that recorded the cell. Only a launch settles which, and the row cannot
 be asserted until it is.
+
+**[#642](https://github.com/aseeber/PyFiji/issues/642) is where that caveat started deciding
+something.** It was written under a row that could not run; it is now the reason the row is
+held one statement short of running. `ResultsTable.sort(String)` is forty-eight lines and
+nothing in the port blocks it — what blocks the *row* is that `rtn=1886` needs the 5000x5000
+drive and `rthead= ,` needs the install. Building `sort` would move the label into
+`MENU_ROWS` and leave [#150](https://github.com/aseeber/PyFiji/issues/150)'s landing rule
+with nothing to assert, so the statement stays absent and the refusal names it exactly.
 
 Run here:
 
@@ -311,6 +320,40 @@ straight past. What found it is driving the row with the loop in place; what no 
 have found it with is a call graph, because `macroRunning` is a field written in a `finally`
 and that is not an edge. `IJ.setAutoThreshold` leaves the vocabulary on the same commit, so
 this submenu's borrowed-mechanism count is unchanged and the names have swapped back.
+
+**AND THE NAME LEAVES AGAIN IN [#642](https://github.com/aseeber/PyFiji/issues/642), FOR THE
+OTHER REASON, WHICH IS WHAT MAKES THE RE-ADMISSION WORTH HAVING HAD.** #527 retired it
+because the rows were said to have reached past it, and #638 had to put it back having
+measured that they had not. This one retires it because the mechanism is **built**:
+`Roi.startPaste`, `updatePaste`, `endPaste`, `abortPaste` and `getPasteMode` are transcribed
+from `Roi.java:1741-1783` and `:2293-2298`, `ImagePlus.paste:2988-2989` calls the first, and
+ten of ij1's eleven `endPaste`/`abortPaste` call sites are wired in their own statement
+positions. The eleventh is `Roi.drawPixels:1491`, which this port writes as a free function
+over a `Plane` with no image to pass and which `PlugInFilterRunner.java:56` has already
+emptied on every path a click takes.
+
+The same three `(class, method)` pairs in `mechanism_reach.SITES` have now been read as
+*absent*, *irrelevant*, *absent again* and *built* without changing by a character. A site
+set says what a mechanism **is**; it cannot say whether a row needs it, and all four tickets
+that disagreed about this entry were disagreeing about the second question.
+
+**What is left of the paste is one refusal with no label on it.** A floating paste on an
+image with a **window** raises inside `Roi.start_paste`, naming `ImageCanvas.java:221`'s
+`roi.updatePaste()` on every repaint: `ij1/image_canvas.py`'s `paint` is transcribed only
+for `:238-241`'s `imageWidth==0` flattening arm ([#526](https://github.com/aseeber/PyFiji/issues/526))
+and `ui/canvas.py`'s `paintEvent` never asks a `Roi` whether it is mid-paste. That refusal is
+not in `MECHANISM_NAMES` and cannot be, because the vocabulary's unit is a **label that
+refuses** and no label waits on it — `Edit > Paste` has run since #527 under
+`gel_analyzer.BUILT_LABELS`' rule and `Benchmark.java:42`'s image is never shown. It is
+`tools/silent_arms.py`'s population, not this one's.
+
+`Benchmark` lands on **`ij.measure.ResultsTable.sort`**, which is the fifth name this one row
+has been filed under and the first that is a single statement with nothing under it: all 62
+of the row's operations run, its results table is built to thirteen rows, and `:91`'s
+`rt.show` and `:92`'s status line are the only statements below the refusal. `counter == 62`
+is read off the drive, so the claim *"the row stops here"* is a comparison of two
+independently produced numbers rather than a reading of ij1's source — which none of the
+four filings before it was.
 
 **The one new name was `a listener registry`, for `Monitor Events...`, and
 [#538](https://github.com/aseeber/PyFiji/issues/538) paid it on #321's own terms.** #321 named

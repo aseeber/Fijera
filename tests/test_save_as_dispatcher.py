@@ -250,27 +250,41 @@ def test_the_rename_table_is_identity_on_every_label_the_dispatcher_composes():
 def test_end_paste_writes_a_field_ij1_never_reads():
     """`Roi.endPaste`'s second statement, measured rather than assumed.
 
-    The method's first statement is guarded on `Roi.clipboard`, which PyFiji has no
-    `Edit ▸ Paste` to set. Its second writes a private boolean — and the grep is the finding:
-    the name occurs exactly twice in all of 1.54p, at its declaration and at that write. A
-    field nothing reads cannot be an absence, so `IJ.saveAs`'s call really does nothing here.
+    `:1776`'s `activeOverlayRoi = false` writes a private boolean — and the grep is the
+    finding: the name occurs exactly twice in all of 1.54p, at its declaration (`:121`) and
+    at that write. A field nothing reads cannot be an absence, so the statement is left out
+    and `ij1/roi.py`'s `end_paste` is ij1's method minus a line nobody can observe.
 
     Re-grepped over the whole tree rather than over `Roi.java`, because the claim is about
     ij1 and not about one file.
+
+    **THE FIRST STATEMENT STOPPED BEING INERT AT
+    [#642](https://github.com/aseeber/PyFiji/issues/642) AND THIS CLAIM DID NOT MOVE.** The
+    docstring used to open *"the method's first statement is guarded on `Roi.clipboard`,
+    which PyFiji has no `Edit ▸ Paste` to set"*, and that is now false: `Roi.start_paste`
+    sets it and `IJ.saveAs:2086` really does commit a floating paste. The claim this test
+    carries is about the **second** statement, so the landing that falsified the preamble
+    left the assertion exactly where it was — which is what a test pinned to a grep over ij1
+    rather than to a state of the port buys.
+
+    The no-op is therefore asserted on an empty clipboard rather than on the method: the
+    guard is false, nothing happens, and the selection is unchanged. With a clipboard the
+    same call blits — `tests/test_clipboard.py` is where that is driven.
     """
     hits = 0
     for path in sorted(IJ1.rglob("*.java")):
         hits += io.open(path, encoding="utf-8", errors="replace").read().count(
             "activeOverlayRoi")
     assert hits == 2, (
-        "the field gained a reader, so endPaste is no longer inert and ij1/roi.py's "
-        "transcription needs its second statement")
+        "the field gained a reader, so endPaste's second statement is observable and "
+        "ij1/roi.py's transcription needs it")
 
     from pyfiji.ij1.roi import Roi
 
     roi = Roi(0, 0, 4, 4)
     before = repr(roi)
-    assert roi.end_paste() is None
+    assert roi.clipboard is None, "no paste in progress, so :1771's guard is false"
+    assert roi.end_paste(None) is None
     assert repr(roi) == before, "and nothing on the selection moved"
 
 

@@ -1079,7 +1079,33 @@ MECHANISM_NAMES = (
     # also the first kind this table has had to reverse, and the reason is in its own words:
     # *it is still there and nothing is asking.* Something was asking, on the pass nobody
     # drove.
-    ("a floating paste selection", r"floating paste selection"),
+    # ~~`a floating paste selection`~~ IS RETIRED A **SECOND** TIME BY
+    # [#642](https://github.com/aseeber/PyFiji/issues/642), AND THE TWO RETIREMENTS ARE
+    # DIFFERENT KINDS OF EVENT:
+    #
+    #     ("a floating paste selection", r"floating paste selection"),
+    #
+    # #527 retired it under the *sixth kind of exit* catalogued above — **the rows reached
+    # past it** — and #638 had to reverse that, because the row had not reached past it at
+    # all. This one is the **first kind**: the mechanism is built. `Roi.start_paste`,
+    # `update_paste`, `end_paste`, `abort_paste` and `get_paste_mode` are transcribed from
+    # `Roi.java:1741-1783` and `:2293-2298`, `ImagePlus.paste:2988-2989` calls the first,
+    # and ten of ij1's eleven `endPaste`/`abortPaste` call sites are wired in their own
+    # statement positions.
+    #
+    # **Built is not the same as paid, and the entry says which half is which.** A floating
+    # paste on an image with a **window** still refuses, inside `Roi.start_paste` and by the
+    # canvas's name: `ImageCanvas.java:221` calls `updatePaste()` on every repaint and
+    # neither `ij1/image_canvas.py`'s `paint` (the `imageWidth==0` flattening arm only) nor
+    # `ui/canvas.py`'s `paintEvent` does. That refusal is **not** in this table, because no
+    # label waits on it: `Edit > Paste` has been in `clipboard.MENU_ROWS` since #527 under
+    # `gel_analyzer.BUILT_LABELS`' rule, and `Benchmark`'s image is never shown
+    # (`Benchmark.java:42`). A mechanism retires when its last label goes, which
+    # [#637](https://github.com/aseeber/PyFiji/issues/637) is the entry that first wrote
+    # down is not the same as when its last statement arrives — and this is the second.
+    #
+    # `Benchmark` is re-filed on `ij.measure.ResultsTable.sort` below, three statements from
+    # the end of `run`, with all 62 of its operations running.
     #
     # [#527](https://github.com/aseeber/PyFiji/issues/527)'s own entry, and it is the
     # successor of the one above rather than a new gap: `Benchmark.analyzeParticles:98` is
@@ -2800,6 +2826,32 @@ MECHANISM_NAMES = (
     # is the idiom at the same tier and names no mechanism either, for the same reason and
     # with the same five sentences. So the rule is: **a mechanism name is bought by a label,
     # and an arm of a built row has no label to pay with.**
+    #
+    # [#642](https://github.com/aseeber/PyFiji/issues/642)'s entry, and it is the successor
+    # of `a floating paste selection` above — the **fifth** name `Plugins > Utilities >
+    # Benchmark` has been filed under, after that one twice (#321, #638),
+    # `IJ.setAutoThreshold` (#527), `ij.plugin.filter.ParticleAnalyzer` (#564) and
+    # `ij.plugin.filter.ThresholdToSelection` (#621).
+    #
+    # **It is the narrowest filing this table has ever carried and the first that is a
+    # single statement with nothing under it.** Every one of the four before it named
+    # something with a body — a static that funnels into 1,390 lines of
+    # `AutoThresholder`, a 1,100-line plugin filter, a rasteriser, a canvas gesture — and
+    # each was the *first* thing a reader of `Benchmark.java` would stop at rather than the
+    # thing the row stopped at. This one is `rt.sort("Time")` at `Benchmark.java:90`, with
+    # all 62 of the row's operations run, its results table built to thirteen rows and two
+    # statements left below it. `counter == 62 == benchmark.OPS` is derived by
+    # `tests/test_utilities_rows.py` from the drive itself, so the claim *"the row stops
+    # here"* is measured rather than read.
+    #
+    # Named for the **method** and not for `ij.measure.ResultsTable`, which is #290's rule
+    # and the same reading `IJ.setAutoThreshold` and `GenericDialog.addSlider` above are
+    # named by: `ij1/results_table.py` is 1,700 lines and backs
+    # `Results > Summarize`/`Distribution`/`Set Measurements...`, so naming the class would
+    # price a thing that is here and would put a transcribed class in `claim_audit`'s
+    # residue. `transcribes(ResultsTable, sort)` is false and `transcribes(ResultsTable,
+    # add_value)` is true, which is exactly the distinction the method-level name keeps.
+    ("ij.measure.ResultsTable.sort", r"ResultsTable\.sort"),
 )
 
 
