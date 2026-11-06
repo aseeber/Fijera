@@ -598,7 +598,7 @@ rule is satisfied by the cell, and the eighty-line shape is what satisfies this 
 
 ### 8.7 What moved
 
-The mechanism queue **14 → 13** and the vocabulary **9 → 8**, a plain one-and-one, and the
+The mechanism queue **14 → 13** and the vocabulary **8 → 7**, a plain one-and-one, and the
 **second consecutive retirement on one of #646's rulings** after #649's R3. Two rows in a row
 have left that queue because somebody decided something rather than because anything was
 built, which has never happened here before: a refusal sentence cannot distinguish *nobody has

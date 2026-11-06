@@ -2544,7 +2544,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # and that is what a `wayfinder:grilling` ticket is for.
     #
     # **14 -> 13 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, one label:
-    # `Plugins > Utilities > ImageJ Properties`, and the vocabulary 9 -> 8 with
+    # `Plugins > Utilities > ImageJ Properties`, and the vocabulary 8 -> 7 with
     # `the JVM's own property table` going with it — a plain one-and-one, and **the second
     # consecutive retirement on one of #646's rulings** after #649's R3. Two rows in a row
     # have now left this queue because a human decided something rather than because anything
