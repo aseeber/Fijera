@@ -916,7 +916,20 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # wrong name; this one is the project changing its mind, and a queue whose unit is a
     # *name* has no shape for that. The one ruling-shaped entry left is `a plugins directory
     # PyFiji may write into`, which ADR 0022 section 5 has now ruled in and #656 will write.
-    assert len(live) == 14, (
+    # **14 -> 13 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, one label --
+    # `ImageJ Properties` -- and it is the entry above happening again on the next commit,
+    # #646's R1 where that was its R3. So *the project changing its mind* is no longer one
+    # entry in twenty-seven: it is two in two, and the shape the paragraph above says this
+    # queue has no room for is the shape of its last two departures.
+    #
+    # The two are not the same ruling-shaped entry, and the difference is the thing a queue
+    # of names cannot hold either. `a preference write`'s site was built at #30 and a
+    # decision stood in front of it; `the JVM's own property table`'s site is
+    # `JavaProperties.doFullDump`, which is **not** built, will not be, and has no
+    # counterpart in this port -- R1 gives PyFiji's dump a different table under a different
+    # heading. One decision in front of a built thing, one in front of a thing that will
+    # never be built, and the queue records both as *one label left*.
+    assert len(live) == 13, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -967,7 +980,11 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "BUILD ITS OWN EVIDENCE before it could be paid, 64 AVI files written under jjs by "
         "ij1's own AVI_Writer because this repository held none, and the first whose name "
         "was right about the class and wrong about the SIZE, because the committed cell "
-        "runs three statements of the 1,634 the entry was pricing")
+        "runs three statements of the 1,634 the entry was pricing, "
+        "and 14 after #649's one-and-one -- the first that cost no transcription of ij1 at "
+        "all, because what held its row was ADR 0011 rather than a shortfall, "
+        "and 13 after #648's one-and-one -- the same shape one commit later under a "
+        "different clause of the same issue, and the one whose site will never be built")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a
@@ -1068,7 +1085,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # every one of its three declarations and the row was never the size it said. A
     # vocabulary of mechanisms has no unit smaller than a name, so this is the first axis
     # here that is about *granularity* rather than about truth.
-    assert len(cs.MECHANISM_NAMES) == 8, (
+    #
+    # **9 -> 8 with [#649](https://github.com/aseeber/PyFiji/issues/649)** and **8 -> 7 with
+    # [#648](https://github.com/aseeber/PyFiji/issues/648)**, two consecutive landings on
+    # two clauses of [#646](https://github.com/aseeber/PyFiji/issues/646), and a **twelfth**
+    # axis that is about neither truth nor granularity: a name can be accurate, absent and
+    # permanent and still not be what a row waits on, when what it waits on is a **ruling**.
+    # `a preference write` went with ADR 0011 reversing and `the JVM's own property table`
+    # with R1 renaming four keys and dropping three. Nothing was transcribed for either.
+    # The eleven axes above are eleven ways a sentence about ij1 can fall short; this one is
+    # a sentence about ij1 that was never the subject.
+    assert len(cs.MECHANISM_NAMES) == 7, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "

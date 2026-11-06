@@ -1287,7 +1287,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # this population now runs from *checked and answerable by the sweep* through *checked
     # and invisible to it* to *unanswerable twice over*, and the membership test still says
     # only the one thing: does this cell name a key `PRODUCED` does not carry.
-    assert len(unanswerable) == 123, "built rows with an unanswerable key in their cell"
+    #
+    # **123 -> 124 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, the same
+    # rule an eighth consecutive time, and the arrival is #649's shape one commit later and
+    # one step further out: `Plugins > Utilities > ImageJ Properties`' whole recorded
+    # observable is `wins`, one key, which `PRODUCED` does not carry — and this cell is the
+    # first in the population that **could not be graded whole even in principle**. Four of
+    # the window's eighty lines carry an absolute user path, so `tools/redaction_sweep.py`
+    # forbids committing a reference for its text to this repository at all; what #648
+    # asserts instead is the window's *shape*, and the cell's one key.
+    #
+    # So the span runs from *checked and answerable by the sweep* (#628) through *checked
+    # and invisible to it* (#649) to *unanswerable twice over* (#637) and now to
+    # *ungradable by this repository's own rules*. The membership test still says only the
+    # one thing, and it is worth noticing that it has now admitted a row for a reason that
+    # has nothing to do with `PRODUCED`'s contents and everything to do with another
+    # ratchet: the two happen to agree here, and nothing derives that they must.
+    assert len(unanswerable) == 124, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1443,6 +1459,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # four share is that none of their cells is about an *image*, which is the
                              # only half of the serialiser this port has.
                              "Image to Results",
+                             # **[#648](https://github.com/aseeber/PyFiji/issues/648)'s one**,
+                             # and it sorts between `Image to Results` and `Images to Stack`
+                             # because `J` precedes `s`. Its whole cell is one `wins=` term,
+                             # which is `Line Width... `'s reason below — and it is the first
+                             # entry here that could not be graded whole **even if somebody
+                             # tried**: four of this window's eighty lines carry an absolute
+                             # user path, so `tools/redaction_sweep.py` forbids committing a
+                             # reference for its text to this repository. `Insert...` below
+                             # is the entry whose key the port *must not* learn to answer;
+                             # this is the entry whose answer the port may not *keep*.
+                             "ImageJ Properties",
                              "Images to Stack",
                              # **#509's one, and it is the ticket's landing row for this
                              # list.** `Insert...`'s whole cell is `dlg=MessageDialog[Stack
@@ -1940,6 +1967,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # names, three buttons, a text area, a least-squares regression and an eleven-line
         # Log entry, and the shape is `("wins",)` exactly as `Commands...`'s is.
         "Curve Fitting...", "Find Commands...",
+        # **[#648](https://github.com/aseeber/PyFiji/issues/648)'s one**, and it is the
+        # **first arrival here whose window is an `ij.text.TextWindow` the reference DID
+        # sight** -- `wins=Results|Properties` names it, where `Commands...`, `Record...`
+        # and `Synchronize Windows` are `PlugInFrame`s the dismisser cannot see. So the
+        # entry below's rule (*this list is keyed on which AWT superclass the reference
+        # could see*) holds and says something new: a `TextWindow` is sighted and its row
+        # still lands here, because `PRODUCED` has no window in it either way. Being
+        # invisible to the dismisser was never the cause; it was one of two routes to the
+        # same shape, and this is the fifth path to `ij.text.TextWindow` on this list after
+        # `CommandLister.showList`, `ResultsTable.show`'s non-Results arm,
+        # `OverlayCommands.listRois` and `TextWindow`'s fourth constructor.
+        "ImageJ Properties",
         # **[#607](https://github.com/aseeber/PyFiji/issues/607)'s one**, and it is the
         # **seventh path to `ij.plugin.frame.Editor`** on this list — #495 put six here
         # through `NewPlugin.createMacro`, and this one arrives through
