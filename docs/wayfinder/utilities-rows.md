@@ -18,7 +18,7 @@ share is something else, and it is the finding:
 | `Monitor Memory...` | `ij.plugin.frame.MemoryMonitor` | `super("Memory")`, `:29` | refuses | a non-image top-level window |
 | `Control Panel...` | `ij.plugin.ControlPanel` | ~~`newPanel(root)`, `:80-81`~~ none | **runs** ([#631](https://github.com/aseeber/PyFiji/issues/631)) | ~~a non-image top-level window~~, paid |
 | `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
-| `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `the JVM's own property table` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then) |
+| `ImageJ Properties` | `ij.plugin.JavaProperties` | ~~`show("java.version")`, `:16`~~ none | **runs** ([#648](https://github.com/aseeber/PyFiji/issues/648), §8) | ~~`the JVM's own property table`~~ ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then), retired by R1 |
 | `Benchmark` | `ij.plugin.Benchmark` | `rt.sort("Time")`, `:90`, with all 62 operations run | refuses | `ij.measure.ResultsTable.sort` ([#642](https://github.com/aseeber/PyFiji/issues/642); `a floating paste selection` from #638 and #321, `ThresholdToSelection` from #621, `ParticleAnalyzer` from #564, `IJ.setAutoThreshold` from #527) |
 | `Monitor Events...` | `ij.plugin.EventListener` | — | **runs** ([#538](https://github.com/aseeber/PyFiji/issues/538)) | ~~a listener registry~~, paid |
 
@@ -126,6 +126,17 @@ That matters more now than it did, because the shortcut is available: `ij.text.T
 exists, and a `run` that opened a 400x500 window titled `Properties` would reproduce every
 term the committed cell records and turn the queue green on this row. The paragraph above
 about the redaction sweep is why nothing would ever grade what was in it.
+
+> **§8 retires the refusal this section argues for, and the paragraph above is why it could
+> be retired honestly.** [#646](https://github.com/aseeber/PyFiji/issues/646)'s R1 does not
+> make PyFiji able to hand back `System.getProperties()` — it never will — it changes the
+> **heading** the dump is printed under, which is the thing the sentence *"a fabricated table
+> wearing a measured one's name"* identifies as doing the wearing. The shortcut this
+> paragraph warns against is still a shortcut; what #648 built is the other thing, an
+> eighty-line report of facts about this process with a shape a test can grade.
+>
+> The clause that did not survive is *"it does not retire the next time a property is
+> added"*. True, and it retired on something that was not a property being added.
 
 **One correction to that document in passing**: its §2 cites the row as
 `Help ▸ ImageJ Properties`. There is no such row. `IJ_Props.txt` `utilities12` is the only
@@ -434,3 +445,175 @@ therefore eight the row can ever log.
 * **`ij.plugin.filter.Benchmark`** — the class the 512x512 RGB arm delegates to
   (`Benchmark.java:36`) — is not transcribed and has no row of its own, so nothing will raise
   a ticket for it. It is named in `ij1/benchmark.py`'s guard.
+
+## 8. `ImageJ Properties` runs, and the thing it was waiting for was four characters
+
+[#648](https://github.com/aseeber/PyFiji/issues/648), writing
+[#646](https://github.com/aseeber/PyFiji/issues/646)'s **R1** into the tree as
+[ADR 0018](../adr/0018-refusal-classes.md)'s #648 addendum. §2 above is the half of this
+ruling [#321](https://github.com/aseeber/PyFiji/issues/321) could make; this is the half it
+could not, and it retires that section's own refusal.
+
+### 8.1 The refusal was accurate and was refusing the wrong layer
+
+§2 ends on *"a refusal on a principle rather than on an absence — it does not retire the next
+time a property is added"*. Both clauses are true and it retired anyway, because the
+principle was about the **heading**. `doFullDump:183` is `list.add("All Java Properties")`,
+and §2's own phrasing names the heading as the thing doing the wearing: *"a fabricated table
+wearing a measured one's name"*. R1 changes it to `All Python Properties`, the table
+underneath is this process's, and there is nothing left to be fabricating.
+
+So a refusal can name a real impossibility, cite the right method and the right line, be
+right about every clause for 327 tickets — and still be refusing a property of the
+**presentation the port chose to hold fixed** rather than anything about ij1. That is the
+**ninth** distinct way this tree has recorded for a mechanism filing to be wrong, after
+#637's granularity, and it is the narrowest: `mechanism_reach` sited the name on
+`JavaProperties.doFullDump` and read `name 1 / 422`, the narrowest reading that table has
+ever carried, and every one of those sites is still there and still unbuilt today.
+
+### 8.2 What R1 classifies, 11 / 4 / 3, and the two splits that are readings
+
+`ij1/system_properties.py` holds the three classes and `tests/test_utilities_rows.py
+::test_r1_is_graded_from_both_ends` grades them in both directions — every one of `run`'s
+eighteen keys in exactly one class, and no class holding a name `run` does not show.
+
+| kept (11) | renamed (4) | dropped (3) |
+|---|---|---|
+| `os.name`, `os.version`, `os.arch` | `java.version` → `python.version` | `mrj.version` |
+| `file.separator`, `path.separator` | `java.vendor` → `python.implementation` | `java.compiler` |
+| `user.name`, `user.home`, `user.dir` | `java.home` → `python.home` | `java.ext.dirs` |
+| `user.country`, `file.encoding` | `java.class.path` → `python.path` | |
+| `java.io.tmpdir` | | |
+
+Two of those placements are readings rather than mechanics.
+
+**`java.io.tmpdir` keeps its Java name while `java.home` and `java.class.path` do not.** R1
+renames a *runtime-identity* fact, and a temporary directory is the operating system's: the
+`java.` prefix there is a spelling accident of the JVM's property namespace, where on a home
+directory and a class path it is the claim itself. `file.separator` and `path.separator`
+keep theirs for the same reason and are the easy end of the same rule.
+
+**`file.encoding` is `locale.getpreferredencoding(False)` and not `sys.getdefaultencoding()`**
+— the name-shaped answer is the wrong fact. `sys.getdefaultencoding()` is fixed at `utf-8` on
+every CPython 3 and describes `str`; Java's `file.encoding` is the charset an
+`InputStreamReader` uses by default, which is the platform's I/O encoding. Measured here:
+`cp1252` against a `sys.getdefaultencoding()` of `utf-8`, so the two differ and the obvious
+answer is the one that would have been wrong.
+
+Two `IJ.` lines of `:73-81` are outside the three classes, because the block prints method
+names rather than property keys, and they get their own pair in `ij1/java_properties.py`:
+`IJ.javaVersion` → `IJ.pythonVersion` (`RUNTIME_LINE_RENAMES`) and `IJ.isJava18()` dropped
+(`RUNTIME_LINES_DROPPED`). The drop is the sharper of the two: `isJava18` is
+`javaVersion >= 8`, a **capability gate** whose purpose is to ask whether a Java API is
+present, and PyFiji branches on no Python version boundary — a renamed line would have had to
+invent the question before it could answer it.
+
+**The rename's value is a string where ij1's is an int, and that is the rename being honest.**
+`IJ.javaVersion()` returns `8`, `11`, `17`: a *major* version, because every Java API gate is
+a major-version gate. Python's gates are on minor versions, so `3` would distinguish nothing
+and `sys.version_info.minor` would be a number under a name that does not say which 3 it is
+minor to.
+
+### 8.3 One kept name's accessor is being withdrawn, and it is kept anyway
+
+`user.country` is one field of the JVM's `Locale.getDefault()`, fixed at JVM start. CPython
+exposes the territory only through `locale.getdefaultlocale()`, deprecated in 3.11 and
+scheduled for removal. The non-deprecated `locale.getlocale(LC_CTYPE)` answers a *platform*
+locale name — measured `English_United States` here — with no territory component, and
+`locale.normalize` leaves that string unchanged (also measured; its alias table is keyed
+lowercase).
+
+R1's drop clause is for a fact with **no analogue**, not for one whose accessor is awkward, so
+the fact is kept: `system_properties._user_country` uses the deprecated call under a
+`catch_warnings` and answers `None` the day it is gone — which is `System.getProperty`'s own
+null, so `show` omits the line exactly as ij1 does for a property a JVM has not got. **A
+graceful absence is available here because ij1's own method has one**, which is not true of
+every field R1 will meet.
+
+### 8.4 What had to be built underneath, and the three preferences that are printed and not obeyed
+
+Nothing about the ruling, and nine small things about the port:
+
+* `ij.get_version` and `ij.get_full_version`. **Fiji patches `IJ.getVersion()`** — it reads
+  `2.14.0/1.54p` on the fidelity target where stock ij1 reads `1.54p`, measured by
+  `tools/startup_line.js` and recorded in `imagej.version`'s docstring — so PyFiji keeps
+  Fiji's shape with its own name in Fiji's slot, `0.0.1/1.54p`. `ImageJ.BUILD` is the empty
+  string in 1.54p (`imagej.IJ_BUILD`), so `getFullVersion`'s first arm fires and both
+  programs answer a `99` sentinel.
+* `IJ.is_64_bit`, which is a **substring test on `os.arch`** (`IJ.java:1230-1234`) and not a
+  pointer-width question. `imagej.version()` and `about_box.about_text` keep their
+  `sys.maxsize > 2**32` and are not collapsed into it, because a 32-bit interpreter on an
+  `AMD64` kernel makes the two disagree and each is asking its own question correctly.
+* `prefs.custom_prefs_path`, which is `getPrefsDir`'s **first two rungs only**:
+  `Prefs.preferencesPath` is assigned at `:418` and `:427` and the home-directory rung
+  (`:430-438`) leaves it null, so a session reading `~/.imagej/IJ_Prefs.txt` omits the
+  `*Custom preferences*` line. `prefs_path()` answers all three rungs and is the wrong
+  function for this line.
+* Four `Bit`s — `ONE_HUNDRED_PERCENT`, `BLACK_CANVAS`, `REQUIRE_CONTROL`, `NO_POINT_LABELS` —
+  and two plain module bools, `point_auto_measure` and `point_auto_next_slice`.
+* `gui.screen_device_bounds`, a third screen seam beside the two rectangles, because
+  `listMonitors` walks `GraphicsEnvironment.getScreenDevices()` and **`ij.gui.GUI` never
+  enumerates**.
+
+**Three of the thirteen `Prefs` fields this window prints are printed and not obeyed**, and
+each `Bit`'s note says so at the line: `open100Percent` and `blackCanvas` have no reader in
+`ui/image_window`, and `requireControlKey` has no bare-letter accelerator arm to close
+because PyFiji's shortcuts are Qt's (ADR 0002). That is stated rather than hidden, because a
+reader of the Properties window would otherwise take the line as evidence the behaviour is
+wired. The window reports the preference, which is what ij1's window does; whether a
+preference changes anything is the row that reads it, and this row reads none of them.
+
+**`NO_POINT_LABELS` is the block's one unloaded bit** — saved at `Prefs.java:611`, never
+loaded — so ticking *Label points* changes this session and the next session reads `false`
+again. ij1's defect, reproduced (ADR 0005), and it is `ANTIALIASED_TOOLS`' trap inverted:
+there the declaration is `true` and the file bit is clear, here the declaration is `false`.
+
+### 8.5 Fourteen lines over thirteen fields, and the other things only reading says
+
+* **`:108` and `:110` both print `Prefs.useInvertingLut`**, with `intelByteOrder` between
+  them. Reproduced rather than tidied: a port that printed thirteen lines would differ from
+  ij1 in a way a user can see.
+* **`:64-66` are three dead locals** — `userDir`, `userHome`, `osName`, read from
+  `System.getProperty` and used by no statement below them. Not transcribed, named in
+  `ij1/java_properties.py` so a reader diffing the two files finds the bullet.
+* **`listMonitors`' `bounds2` is the previous rectangle and not a set** (`:149`), so A, B, A
+  survives as three entries and A, A, B as two; the cap drops the eleventh silently; and
+  **`n>1` means one screen prints nothing at all**, not even `Monitor1:`. All three are
+  driven in `test_list_monitors_compares_with_the_previous_only_and_is_silent_on_one_screen`.
+* **`:51`'s blank line is outside the applet arm** and is kept although `:42-50` is not.
+* `System.gc()` at `:129` is declined for `about_box.py:128`'s reason, which makes this the
+  second site and so the rule rather than the exception.
+
+### 8.6 What the row's own constraint costs the evidence
+
+§2's redaction paragraph still holds and now decides the test rather than the refusal: four of
+this window's lines carry an absolute user path and `tools/redaction_sweep.py --check` greps
+every tracked file for those. So **not one value is asserted**. What is graded is the shape —
+the key order, the two-space indent against the heading's none, the five blank-line positions,
+the eleven `IJ.getDir` lines in `GET_DIR_TITLES`' order, the absence of every dropped name,
+and the window's title and size against `command-effects.tsv:398`'s
+`wins=Results|Properties`. The committed cell records the title and nothing else, which is
+why that is enough and also why it would not have been enough to stop a stub — #150's landing
+rule is satisfied by the cell, and the eighty-line shape is what satisfies this document.
+
+### 8.7 What moved
+
+The mechanism queue **14 → 13** and the vocabulary **8 → 7**, a plain one-and-one, and the
+**second consecutive retirement on one of #646's rulings** after #649's R3. Two rows in a row
+have left that queue because somebody decided something rather than because anything was
+built, which has never happened here before: a refusal sentence cannot distinguish *nobody has
+written this* from *nobody has decided this*.
+
+`mechanism-reach.tsv` is `0 6` by numstat a sixteenth time, a pure subtraction a sixth
+consecutive one, with every surviving line byte-identical — and the departing entry leaves
+`NARROW` with it, which is that tuple's **sixth** exit against a comment in
+`tools/mechanism_reach.py` enumerating five and saying there is no sixth. `BACKLOG_ROWS`
+**52 → 51** with `BACKLOG_GROUPS` **flat at 17**, because `Plugins ▸ Utilities @ invariant`
+still holds three rows — which is what separates this from #649's landing, where the group
+and the submenu emptied together, and is the first evidence that the thirteenth cause is
+independent of the group count. The barrier census **921/1314/1 over 2236 → 927/1314/1 over
+2242**, six arrivals all `built`, one departure, **nothing flipped**, and `refuses` flat
+across the whole landing. `port_barrier`'s pin trio **315/352/81 → 315/351/80** on one def.
+`silent_arms`' `ROW_EXPOSURE` **223 → 224** with its corpus **612 → 610** — the first fall of
+two that count has taken, and both sentences were one absence stated from two ends, which the
+old `java_properties` docstring said in as many words.

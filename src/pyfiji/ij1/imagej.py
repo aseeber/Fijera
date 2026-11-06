@@ -31,6 +31,16 @@ UI_FONT_SIZE = 12         # ImageJ.SansSerif12
 #: version this package was *transcribed against*, so a constant is the honest form.
 IJ1_VERSION = "1.54p"
 
+#: `ImageJ.java:82` — `public static final String BUILD = "";`, the empty string in 1.54p
+#: and in every released ij1. A compile-time literal with no reader but
+#: `IJ.getFullVersion` (`IJ.java:1846`), which turns an empty one into the sentinel `99`.
+#:
+#: Here for `ij.get_full_version` to read, and a constant rather than a literal at that one
+#: call site for `IJ1_VERSION`'s reason: it is a fact about the ij1 release this package was
+#: transcribed against, and PyFiji's own build number is the same absence.
+#: [#648](https://github.com/aseeber/PyFiji/issues/648).
+IJ_BUILD = ""
+
 
 def version():
     """ImageJ.version, ImageJ.java:416-417 — the prefix of both status strings.

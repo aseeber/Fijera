@@ -41,9 +41,3 @@ java.awt.print.PrinterJob	method	2	420	422
 java.awt.print.PrinterJob	guarded	2	420	422
 java.awt.print.PrinterJob	partial	2	420	422
 java.awt.print.PrinterJob	sealed	2	420	422
-the JVM's own property table	name	1	421	422
-the JVM's own property table	class	422	0	422
-the JVM's own property table	method	1	421	422
-the JVM's own property table	guarded	1	421	422
-the JVM's own property table	partial	1	421	422
-the JVM's own property table	sealed	1	421	422

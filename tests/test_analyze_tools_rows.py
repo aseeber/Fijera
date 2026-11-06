@@ -872,7 +872,24 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # all. Cost from one extreme to the other across two consecutive landings, and these
     # three rows are untouched by either — which is as clean a statement as this number can
     # make that it is not measuring anything about them.
-    assert len(cs.MECHANISM_NAMES) == 8
+    #
+    # **7 after [#648](https://github.com/aseeber/PyFiji/issues/648)**, a twenty-eighth
+    # landing, and it is the twenty-seventh's shape again on the **very next commit** —
+    # #646's R1 where that was its R3, so a second **ruling** leaves this list and the first
+    # repeat it has recorded. `the JVM's own property table` goes with
+    # `Plugins ▸ Utilities ▸ ImageJ Properties`, and nothing of ij1 was transcribed for it
+    # either: `JavaProperties.doFullDump` is **not** built, will not be, and the refusal
+    # turned on four characters of the heading at `JavaProperties.java:183`.
+    #
+    # The list of shapes that have gone and not moved these three is a window, a listener
+    # registry, a codec, a toolbar's slot arrays, a modal box, a rasteriser, a whole
+    # language, an entropy coder, a drawing method, a demuxer and **two** decisions. What
+    # the twenty-eighth adds is that the two decisions are not the same decision: #649's
+    # stood in front of a **built** site and this one in front of a site that will never be
+    # built, so *a ruling left the vocabulary* covers two different states of the thing
+    # ruled about — and these three rows are untouched by either, which is the twelfth
+    # distinct shape this number has reported with these three rows flat.
+    assert len(cs.MECHANISM_NAMES) == 7
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

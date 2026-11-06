@@ -201,7 +201,10 @@ CHOOSER_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm == "choos
 NAMED_ARM_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm != "chooser")
 
 #: The mechanism this row waits on. One sentence naming one mechanism,
-#: `java_properties.NOT_TRANSCRIBED_SENTENCE`'s rule: `tests/test_command_registry.py`
+#: `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule (it was
+#: `java_properties`' until [#648](https://github.com/aseeber/PyFiji/issues/648) ran that
+#: row and deleted the sentence; the rule is unchanged and the sibling states it):
+#: `tests/test_command_registry.py`
 #: requires exactly one `command_survey.MECHANISM_NAMES` pattern to match a live refusal, so
 #: a sentence that reached for a second name would file this row under somebody else's.
 #:

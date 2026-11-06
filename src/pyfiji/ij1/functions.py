@@ -792,21 +792,42 @@ class Functions:
         `:4945` is against `"luts"` and a reader matching the macro's spelling would
         never enter the arm. `"Unvalid key"` at `:4952` is ij1's spelling and is kept.
 
-        `java.properties` is `the JVM's own property table`, which is one of
+        ~~`java.properties` is `the JVM's own property table`, which is one of
         `command_survey`'s own mechanism names (`Plugins ▸ Utilities ▸ ImageJ
         Properties...`), so that arm refuses under the name the queue already uses rather
-        than inventing a second one for the same absence.
+        than inventing a second one for the same absence.~~
+
+        **`java.properties` runs as of [#648](https://github.com/aseeber/PyFiji/issues/648)**,
+        and the paragraph above had gone false in two places on the commit that ran
+        `ImageJ Properties`: that row no longer waits on anything, and the mechanism name it
+        cited left `command_survey.MECHANISM_NAMES` with it. #646's **R1** is what decides
+        the arm — this process's runtime properties, under the names
+        `ij1/system_properties.py` classifies — and `JavaProperties.doFullDump` is the same
+        ruling one door over, which is why the two were filed under one name while both
+        refused.
+
+        **`:4919-4926` returns the table's KEYS and not its entries**, which the five-line
+        sketch above hides: `en.nextElement()` is a key, so a macro gets
+        `["os.name", "user.home", ...]` and has to call `getInfo` per name for a value.
+        `doFullDump` is the one that prints both, which is why the two look alike and are
+        not — and it is why the counterpart here is `properties()`'s keys rather than
+        `property_names()`: ij1 enumerates the **live** table, a `Hashtable` cannot hold a
+        null, and `properties()` drops exactly the names whose thunk answered `None`.
+
+        The order diverges and nothing can depend on it: `props.keys()` is a `Hashtable`
+        enumeration, so ij1's array is in no order at all and two runs of one JVM can
+        disagree. PyFiji's is `java_properties.PROPERTY_KEYS`' — `run`'s own `show` order —
+        which `system_properties.properties` argues at the line.
         """
+        from pyfiji.ij1 import system_properties
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.interpreter import _to_lower_us
         from pyfiji.ij1.window_manager import WindowManager
 
         key = _to_lower_us(self.get_string_arg())                 # :4917
         if key == "java.properties":                              # :4918
-            raise NotTranscribed(
-                "the JVM's own property table, which getList(\"java.properties\") walks "
-                "with System.getProperties() (Functions.java:4919-4926) — the same "
-                "mechanism Plugins > Utilities > ImageJ Properties... waits on")
+            return [Variable(0, 0.0, name)                        # :4921-4924
+                    for name in system_properties.properties()]   # :4919-4920
         if key == "image.titles":                                 # :4927
             return [Variable(0, 0.0, t)                           # :4929-4932
                     for t in WindowManager.get_image_titles()]
@@ -2646,12 +2667,22 @@ class Functions:
         its top, so the accessors cannot be bound at class-definition time.
 
         **Seventeen of ij1's thirty-four statics have no counterpart here** and are named in
-        `SETTINGS_ABSENT` rather than invented: eleven are `Prefs` flags that are not fields
+        `SETTINGS_ABSENT` rather than invented: ten are `Prefs` flags that are not fields
         of `ij1/prefs.py`, `ij.plugin.frame.Toolbar`'s two colours are module *constants*
         here with no setter (`toolbar.py:271-276` says why), and
         `ColorProcessor.getWeightingFactors` is the half of a built pair this port does not
         have — `set_weighting_factors` exists and the reader does not, so saving the weights
         is impossible and restoring them would write a value nobody measured.
+
+        **The eleventh `Prefs` flag became a field here with
+        [#648](https://github.com/aseeber/PyFiji/issues/648) and stays in the tuple anyway**,
+        for a reason that is ij1's rather than this port's: `Prefs.pointAutoMeasure` is read
+        at `saveSettings:2932` and `restoreSettings` (`:2955-2987`) has **no line putting it
+        back**. The pair is asymmetric in ij1, so the `(field, read, write)` shape below has
+        nothing to hold — a port that supplied a setter would restore a value ij1 leaves
+        alone, which is the inverse of the mistake this tuple exists to prevent.
+        `Prefs.requireControlKey` (`:2933`) is saved and unrestored the same way and is a
+        `Bit` here now, so two of ij1's thirty-four are write-only by ij1's own arrangement.
 
         What is here is every statement of the pair that **can** round-trip, and it includes
         the two the macro language's own callers care about: `Analyzer.getMeasurements` is

@@ -1830,7 +1830,24 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # four that a human could have caught by reading, and `tools/command_survey.py`'s own
     # comment on this entry had filed it as *a decision rather than a thing* eighteen
     # tickets before anybody acted on it.
-    assert len(names) == 8
+    #
+    # **8 -> 7 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, the seventeenth
+    # retirement, and it is the fifth case again on the **very next landing** — #646's R1
+    # this time rather than its R3. Two consecutive retirements for a reason outside the
+    # caution's vocabulary is the first repeat in this ledger, and what the second adds is
+    # that the shape is not *a decision standing in front of a built thing*: here
+    # `JavaProperties.doFullDump` is **not** built, will not be, and has no counterpart in
+    # this port at all. `a preference write` left with its site built at #30; this one
+    # leaves with its site unbuilt forever, and both left because a human ruled. So the
+    # caution's fifth failure is sharper than #649 made it look — a name can be absent,
+    # permanent and perfectly accurate, and still not be what the row was waiting on.
+    #
+    # It is also the first retirement that **deletes a refusal on this file's own subject**:
+    # `getList("java.properties")` (`Functions.java:4917-4926`) raised under this name since
+    # #612 and now returns `system_properties.properties()`' keys, because R1 rules the
+    # macro function as well as the row. One ruling, two doors, one commit — and the
+    # vocabulary count records exactly one of them.
+    assert len(names) == 7
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

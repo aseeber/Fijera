@@ -3236,7 +3236,15 @@ FFT_ROWS = (len(fft.MENU_ROWS) + len(getattr(fft, "MENU_GAPS", {})))
 #: goes 3 -> 4. Four of the eight read a `MENU_ROWS` now and four read a `MENU_GAPS`, which
 #: is the first time this submenu has been evenly split — and the term is the same four
 #: characters either way, which is the whole of what it was built to be.
-UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
+#:
+#: **A fifth payout, [#648](https://github.com/aseeber/PyFiji/issues/648)**, and it is the
+#: first where what moved the label was a **ruling** rather than a build: #646's R1 let
+#: `java_properties` report this process's runtime facts, so its `MENU_GAPS` became a
+#: `MENU_ROWS` with no class transcribed for it and no mechanism paid. This total did not
+#: move and the `runs` addition below goes 4 -> 5. Five of the eight read a `MENU_ROWS` now
+#: and three read a `MENU_GAPS` — and the thing worth noticing is that the arrangement did
+#: not care *why* the label crossed, which is one more kind of event it has now survived.
+UTILITIES_ROWS_321 = (len(java_properties.MENU_ROWS)
                       + len(thread_lister.MENU_GAPS)
                       + len(event_listener.MENU_ROWS)
                       + len(benchmark.MENU_GAPS)
@@ -8260,6 +8268,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # and the reason the label is spelled by its table and never
                                # by its sentence.
                                + len(calibration_bar.MENU_ROWS)
+                               # **`+ len(java_properties.MENU_ROWS)` as of
+                               # [#648](https://github.com/aseeber/PyFiji/issues/648)**, one
+                               # row — `Plugins ▸ Utilities ▸ ImageJ Properties` — and it is
+                               # the first term on this side added by a **ruling** rather
+                               # than by a build. #646's R1 let the class report this
+                               # process's runtime facts; no mechanism was paid and nothing
+                               # this term could see was transcribed, which is why the same
+                               # `len(...)` appears with a minus sign five thousand lines up
+                               # reading the same dict. `UTILITIES_ROWS_321`'s own entry is
+                               # where the fifth payout of that arrangement is written up.
+                               + len(java_properties.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -10518,7 +10537,23 @@ BACKLOG_GROUPS = 17
 #: after `File > Import`), and for a different reason: that one had a single row at a single
 #: tier, where this submenu has 86 rows and 85 of them carry a *filename* as their action
 #: command (`Menus.addExample`, `:406-411`), so no `classify_row` ever counted them.
-BACKLOG_ROWS = 52
+#:
+#: **52 -> 51 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, one row —
+#: `Plugins > Utilities > ImageJ Properties` — with `BACKLOG_GROUPS` **flat at 17**, because
+#: `Plugins > Utilities @ invariant` still holds `Benchmark`, `Monitor Memory...` and
+#: `Threads`. The thirteenth cause **fires a second time on the very next landing**, which is
+#: the first repeat in this column's history: #646's R1 this time rather than its R3, and
+#: again a row whose every statement the port could already write. Two consecutive landings
+#: on two clauses of one issue is what a batch of rulings looks like from inside a count that
+#: was built to measure transcription.
+#:
+#: What separates this from #649's is which of the three pins moves. That one emptied a group
+#: and a submenu and so moved `BACKLOG_GROUPS` and `TICKETS_BY_SUBMENU` with this pin; this
+#: one moves this pin alone, because three of its submenu's eight rows are still here. So the
+#: thirteenth cause is now known to be independent of the group count, which one instance
+#: could not have said — a reader of #649's entry could reasonably have taken *a decision
+#: moved* and *a submenu emptied* for one event.
+BACKLOG_ROWS = 51
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

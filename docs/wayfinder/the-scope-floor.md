@@ -84,6 +84,26 @@ The six candidates that are **not** ruled, and why — this is the part a future
   > `imagej.version()`'s decision (#15) rather than new vocabulary.
   > `docs/wayfinder/utilities-rows.md` §2.
 
+  > **And the fidelity question is answered as of
+  > [#648](https://github.com/aseeber/PyFiji/issues/648)**, which writes
+  > [#646](https://github.com/aseeber/PyFiji/issues/646)'s **R1** into
+  > [ADR 0018](../adr/0018-refusal-classes.md): a row whose content is a fact about the
+  > running JVM **runs** and reports the same kind of fact about the running PyFiji process;
+  > a key meaning the same fact on both runtimes keeps ij1's name; a runtime-identity fact
+  > takes the Python analogue under a Python name; a fact with no analogue is dropped. So
+  > *"how faithful must a printed property list be"* has a ruling, and this bullet's own
+  > verdict — **not `NoFaithfulForm`'s** — is what it confirms. `JavaProperties` runs
+  > (`utilities-rows.md` §8, eighteen keys classified 11 kept / 4 renamed / 3 dropped);
+  > `ThreadLister` is [#652](https://github.com/aseeber/PyFiji/issues/652) under the same
+  > ruling.
+  >
+  > The bullet above says neither row *reached* the question, and that stayed true until the
+  > ruling arrived: what unblocked `JavaProperties` was not a mechanism but permission to
+  > rename four keys and drop three, and the refusal in front of it turns out to have been
+  > about the four characters `Java` in `doFullDump`'s heading (`JavaProperties.java:183`).
+  > **A fidelity question named and left open for 327 tickets was, in the end, the only thing
+  > holding the row** — which is the opposite of what measuring it twice had suggested.
+
 ## 3. Why the class needed a name and could not have a derived one
 
 The three existing refusals are decided by a property something can be asked at run time, which
