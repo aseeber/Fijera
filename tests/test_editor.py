@@ -2461,7 +2461,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # across five new absences because every one routed through a module-level `_refuse`;
     # this one pays a single absence that happened to be spelled as its own inline `raise`,
     # and the pin moves by exactly one. So the pin is a census of **spellings** — had
-    # `roi_defaults_dialog` followed `thread_lister._refuse`'s one-raiser contract, paying
+    # `roi_defaults_dialog` followed `profiler._refuse`'s one-raiser contract, paying
     # the identical mechanism would have moved it by zero.
     # **305 holds with [#538](https://github.com/aseeber/PyFiji/issues/538)**, one def out
     # and one in, **in the same file on the same commit**: `event_listener._refuse` goes

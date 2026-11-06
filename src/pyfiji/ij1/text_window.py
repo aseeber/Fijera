@@ -343,7 +343,7 @@ def load(panel, lines):
 
     Takes the lines rather than a reader, because `read_lines` above is where the
     `BufferedReader` contract is transcribed and a second spelling of it inside this loop is
-    how the two would drift — `thread_lister._refuse`'s rule applied to a split.
+    how the two would drift — `profiler._refuse`'s rule applied to a split.
 
     ij1's method is `public` and declared `throws IOException`; its one caller is `openFile`
     at `:241`, inside that method's `try`.

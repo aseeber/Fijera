@@ -4148,8 +4148,17 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **AND THE IDIOM'S EXEMPLAR MOVES FOR THE SECOND LANDING RUNNING, WHICH IS A SHAPE WORTH
 #: NAMING.** Nine sentences in this file cited `thread_lister._refuse` as *the* one-raiser
 #: contract and they now cite `profiler._refuse`, which is the def `thread_lister`'s own
-#: docstring had named as **its** precedent. #648 did the same thing one step earlier, moving
-#: three citations off `java_properties._refuse` and onto `thread_lister._refuse`. So the
+#: docstring had named as **its** precedent. **Twelve more sat outside this file** — ten
+#: `ij1/` modules and `tests/test_image_rows.py` and `tests/test_editor.py` carried live
+#: pointers to the same def — and all of them move with these nine, found by grepping the
+#: tree after the nine here were done rather than before. #648 did the same thing one step
+#: earlier, moving three citations off `java_properties._refuse` and onto
+#: `thread_lister._refuse`; what it did **not** do is grep for the rest, and there were none
+#: to find — `java_properties._refuse` had been the exemplar for one commit and had three
+#: pointers, where this one held the name from #321 and had **twenty-one**. **The cost of
+#: deleting a named idiom's example scales with how long it held the name**, which is an
+#: argument for a ledger citing a site rather than against it: all twenty-one were findable
+#: in one grep, because every one of them spelled the name. So the
 #: canonical example of the idiom has now been deleted twice in two commits, each time by the
 #: ticket that paid the row it stood in front of, and a ledger that cites a `def` by name is a
 #: ledger that goes stale every time the port gets better. The alternative — citing the

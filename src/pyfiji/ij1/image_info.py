@@ -219,7 +219,7 @@ NOT_TRANSCRIBED_SENTENCE = (
 def _refuse():
     """One raiser, so the class door and the row door say the same sentence.
 
-    `thread_lister._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value
+    `profiler._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value
     to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
     inside the method body is how the two drift.
     """

@@ -102,7 +102,7 @@ NOT_TRANSCRIBED_SENTENCE = (
 def _refuse():
     """One raiser, so the class door and the row door say the same sentence.
 
-    `profiler._refuse`'s contract; see `thread_lister._refuse`.
+    `profiler._refuse`'s contract; see `profiler._refuse`.
     """
     raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 

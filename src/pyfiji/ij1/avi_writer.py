@@ -147,7 +147,7 @@ LUT_LENGTH = 1024
 def _refuse(sentence):
     """One raiser for the two `ARM_GAPS` sentences, in the wording a `MENU_GAPS` value has.
 
-    `thread_lister._refuse`'s contract with its default gone: the row door this used to
+    `profiler._refuse`'s contract with its default gone: the row door this used to
     share a sentence with is a `MENU_ROWS` entry since #482, so there is no module-level
     sentence left to default to and an argument is now required rather than optional.
     """

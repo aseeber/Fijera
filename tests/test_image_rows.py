@@ -270,7 +270,7 @@ def test_the_two_counts_the_refusal_states_are_the_tables_own():
 
 
 def test_the_row_refuses_at_the_window_and_the_class_door_says_the_same_sentence():
-    """`thread_lister._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
+    """`profiler._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
     which wraps it in *"PyFiji has no ... yet"*, so a second spelling in the method body is
     how the two drift."""
     with pytest.raises(NotTranscribed) as caught:
@@ -440,8 +440,17 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
                      if command_survey.mechanism_named(sentence)
                      == "a non-image top-level window"]
     assert "Show Info..." in on_the_window
-    assert "Threads" in on_the_window
-    assert thread_lister.NOT_TRANSCRIBED_SENTENCE in MECHANISM_GAPS.values()
+    # `Threads` was asserted here from #321 until
+    # [#652](https://github.com/aseeber/PyFiji/issues/652), beside
+    # `thread_lister.NOT_TRANSCRIBED_SENTENCE in MECHANISM_GAPS.values()`. Both are gone
+    # because the row runs: #646's R1 drops the `java.lang.ThreadGroup` its sentence named
+    # second rather than refusing on it. **The sibling this test was arranged against was
+    # freed by a ruling and this row was not** -- `Show Info...`' eight collaborators are
+    # still above its window, which is the distinction every fall below has failed to touch
+    # and the first one a *ruling* has failed to touch as well. Its own runtime lines are
+    # [#653](https://github.com/aseeber/PyFiji/issues/653) under the same R1, so the next
+    # landing on this entry may be the one that does.
+    assert "Threads" not in on_the_window
     # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, whose
     # `File ▸ Save As ▸ Text...` is the entry's fourth `ij.text.TextWindow` and its first label
     # to name two window classes at once.
@@ -571,7 +580,13 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # `Show Info...` is still on the entry and its eight collaborators above it are still
     # untouched for the fourth landing running — which is this ledger's point, and the first
     # time it has been made against a landing that built a window class of its own.
-    assert len(on_the_window) == 7
+    # **7 -> 6 with [#652](https://github.com/aseeber/PyFiji/issues/652)**: `Threads` ran
+    # under #646's R1. `Show Info...` is still on the entry and its eight collaborators above
+    # it are still untouched for the fifth landing running -- and this is the first of the
+    # five where the landing paid **nothing**, because #483 had already built the
+    # `ij.text.TextWindow` that label's sentence named and the row went on refusing. So the
+    # distinction this ledger keeps making has now survived a fall it could not have caused.
+    assert len(on_the_window) == 6
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.
@@ -1346,7 +1361,16 @@ def test_one_module_declares_a_row_that_runs_and_the_other_still_does_not():
     """~~*"Neither module declares a row that runs. Both are `MENU_GAPS`-only modules —
     `thread_lister` and `roi_enlarger` are the precedent"*~~ — and #525 moved **both** of
     that sentence's examples at once, since `roi_enlarger` was the other row on the widget
-    `image_properties` waited for. `thread_lister` is the precedent that is left.
+    `image_properties` waited for. ~~`thread_lister` is the precedent that is left.~~
+    **And it is not, as of [#652](https://github.com/aseeber/PyFiji/issues/652)**: that module
+    declares `MENU_ROWS` and `MENU_COMMAND` now and no `MENU_GAPS` at all, which is the same
+    shape `image_properties` has below. So a sentence whose two examples were struck out by
+    one ticket had its replacement struck out by another, and what is asserted here was never
+    the examples — it is the two declaration shapes, which `executer._register_module` is
+    about and which no landing can take away. Six modules are `MENU_GAPS`-only today
+    (`benchmark`, `hotkeys`, `image_info`, `memory_monitor`, `overlay_labels`,
+    `plugin_installer`) and naming one of them here would be the third version of a sentence
+    two tickets have already struck out, so none is named: the shape is the claim.
 
     `executer._register_module`'s early return is what the two shapes are about, so the
     assertion is on the declarations rather than on the registry: a module with `MENU_ROWS`
