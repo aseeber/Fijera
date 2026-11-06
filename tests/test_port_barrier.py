@@ -437,10 +437,29 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     # kind: a re-filing whose successor is off-path moves this set by `-1` where one whose
     # successor is on-path moves it by `0`. The set is smaller for it and says nothing about
     # which of the two happened, which is the same limit read one level up.
+    # **ONE OUT AND NONE IN WITH [#648](https://github.com/aseeber/PyFiji/issues/648), AND
+    # IT IS THE FIRST DEPARTURE CAUSED BY A MECHANISM BECOMING UNNECESSARY.**
+    # `the JVM's own property table` leaves because #646's R1 let `ImageJ Properties` run —
+    # nothing was built, `JavaProperties.doFullDump` is still not transcribed and never will
+    # be, and the refusal that named it is simply gone.
+    #
+    # **The edge this witness actually loses is the other one.** The #612 entry above put
+    # this name *in* through `Functions.get_list`'s `"java.properties"` arm, which is on
+    # this path, and that arm is **built** by the same ruling: R1 says what the macro
+    # function returns, so `functions.get_list` hands back `system_properties.properties()`'
+    # keys and raises nothing. So the row left the queue and the refusal on this path was
+    # deleted, by one ruling, in one commit — the first time this set has lost a name to
+    # two independent causes at once.
+    #
+    # That makes this a **tenth** cause and the ninth's mirror. The ninth distinguished a
+    # re-filing whose successor is off-path (`-1`) from one whose successor is on-path
+    # (`0`); this is `-1` with no successor anywhere, and the arithmetic cannot tell it from
+    # the off-path re-filing. Checked rather than assumed: the first draft of this paragraph
+    # said the macro arm was untouched and only its *name* had gone, which would have been a
+    # different cause entirely, and reading `ij1/functions.py` is what said otherwise.
     assert behind == {
         "a non-image top-level window",
         "ij.gui.RoiProperties",
-        "the JVM's own property table",
     }, ("the set of mechanisms this reading can see behind the witness has moved — read "
         "the docstring before repinning, and check whether a NAME collision moved it "
         "rather than a refusal")

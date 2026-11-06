@@ -865,6 +865,37 @@ def properties_path() -> Path | None:
     return _properties_path
 
 
+def custom_prefs_path() -> Path | None:
+    """`Prefs.getCustomPrefsPath`, `Prefs.java:745-748` — *"the custom preferences
+    (IJ_Prefs.txt) file path"*, or `None` when the home-directory rung answered.
+
+    **The sibling of `properties_path` above and the one that is not simply
+    `prefs_path()`.** `Prefs.preferencesPath` (`:219`) is assigned at exactly two lines,
+    `:418` and `:427`, which are `getPrefsDir`'s **first two** rungs — the current
+    directory and the ImageJ directory. The third rung (`:430-438`) sets `prefsDir` and
+    leaves `preferencesPath` alone, so a session reading `~/.imagej/IJ_Prefs.txt` has a
+    *null* custom path and the Properties window omits the line. That asymmetry is the
+    whole content of this accessor: `prefs_path()` answers all three rungs and this one
+    answers *"was the file somewhere other than the default place"*, which is what the
+    `*Custom preferences*` line at `JavaProperties.java:70-72` is asking.
+
+    Written as the two rungs rather than as `prefs_path()` filtered by location, because
+    the filter would have to re-derive the home rung's path to exclude it and would then
+    answer wrongly on a machine whose current directory *is* `~/.imagej`.
+
+    The memoisation is not reproduced, for `prefs_path`'s reason exactly: ij1 fills this
+    field inside `if (prefsDir==null)`, so it is computed once per session there and per
+    call here, and the one difference that could make — a `chdir` between two reads — is
+    the `user.dir` divergence `system_properties` already carries.
+    [#648](https://github.com/aseeber/PyFiji/issues/648).
+    """
+    here = Path(os.getcwd()) / PREFS_NAME                          # :414-416
+    if here.exists():
+        return here                                                # :418
+    there = Path(imagej_dir()[:-1]) / PREFS_NAME                   # :422-425
+    return there if there.exists() else None                       # :427
+
+
 def get_string(key: str) -> str | None:
     """`Prefs.getString(String)`, `Prefs.java:763-765` — `props.getProperty(key)`.
 
@@ -1172,6 +1203,37 @@ keep_arrow_selections: bool = False
 #: a checkbox two submenus away — the shape `options.py`'s header calls a setting that leaves
 #: its own submenu. [#325](https://github.com/aseeber/PyFiji/issues/325).
 vertical_profile: bool = False
+
+#: `Prefs.pointAutoMeasure` (`Prefs.java:84`) — `disable_undo`'s shape a fourth time, and the
+#: first of the two that arrived for a row that only ever **prints** it.
+#:
+#: **`AUTO_MEASURE` is bit 9 of `prefs.options` (`Prefs.java:43`) and nothing reads or writes
+#: it.** `loadOptions` has no line for this field and `saveOptions` has no term for the bit, so
+#: the constant is declared and dead on both sides — which is why this is a module bool and not
+#: a `Bit`: a `Bit` would claim a position in a word that never carries it.
+#:
+#: Its writers in ij1 are `PointToolOptions.java:115` (the *Auto-measure* checkbox) and
+#: `PolygonRoi.java:102`, which clears it when a multi-point selection becomes something else;
+#: its readers are `ImagePlus.java:2152` and `:2159`, deciding whether a point click measures.
+#: PyFiji builds none of the four, so `False` — ij1's own declared value — is what every
+#: session here has and what an ij1 session that never opened that dialog has.
+#:
+#: **It stays in `functions.Functions.SETTINGS_ABSENT` although it is a field here now**, and
+#: the reason is sharper than the one that put it there: `saveSettings:2932` reads it and
+#: `restoreSettings` has **no** line putting it back (`:2955-2987`), so the pair is asymmetric
+#: in ij1 and `_settings_pairs`' `(field, read, write)` shape has nothing to hold. ij1 saves
+#: three fields it never restores — this one, `Prefs.requireControlKey` (`:2933`) and
+#: `Prefs.useInvertingLut` is restored, so two — and a port that wired a setter here would
+#: restore a value ij1 leaves alone. [#648](https://github.com/aseeber/PyFiji/issues/648).
+point_auto_measure: bool = False
+
+#: `Prefs.pointAutoNextSlice` (`Prefs.java:86`) — the same shape and the same four ij1 sites one
+#: line over, with one difference ij1's own javadoc states: *"(not saved in IJ_Prefs)"*. So
+#: there is not even a dead bit constant for this one, and `Functions.saveSettings` does not
+#: read it either — it is the only field on `JavaProperties`' fourteen-line `Prefs` block that
+#: is purely in-memory in ij1 as well as here.
+#: [#648](https://github.com/aseeber/PyFiji/issues/648).
+point_auto_next_slice: bool = False
 
 #: `Prefs.autoLivePlots` (`Prefs.java:193`) — the same shape, and the one of the two whose
 #: single reader is inside the mechanism itself: `PlotWindow.java:269`,
@@ -3413,12 +3475,72 @@ NON_BLOCKING_DIALOGS_BIT = Bit(
          "changing behaviour.",
 )
 
+#: **The four [#648](https://github.com/aseeber/PyFiji/issues/648) added, and all four arrived
+#: for one reader.** `JavaProperties.java:100-113` prints fourteen `Prefs` statics in a row and
+#: three of these were the only members of that block with no counterpart here at all; the
+#: fourth, `NO_POINT_LABELS`, is the block's one *unloaded* bit and so is the one whose printed
+#: value is the declaration rather than the file. A bit that is only ever printed is still a
+#: bit, and `JFILE_CHOOSER_BIT` above is the precedent for one with no named accessor: readers
+#: ask `bit()`.
+ONE_HUNDRED_PERCENT_BIT = Bit(
+    "ONE_HUNDRED_PERCENT", 3, "Prefs.open100Percent", loaded=True, default=False,
+    note="Prefs.java:559, `Edit > Options > Appearance...`'s *\"Open images at 100%\"* "
+         "checkbox (`AppearanceOptions.java` through `Options.java`). **Not** in ij1's "
+         "defaultOptions (`:552-553`), so a fresh ij1 and this port agree at false, and "
+         "the declaration (`Prefs.java:74`, a bare `public static boolean`) agrees with "
+         "the loaded default -- which is the quiet case `INTEL_BYTE_ORDER`'s note is "
+         "about the absence of.\n"
+         "\n"
+         "Its reader in ij1 is `ImageWindow.java:214`, where it forces magnification 1.0 "
+         "on a window that would otherwise be shrunk to fit. PyFiji's `ui/image_window` "
+         "does not consult it, so this bit is **printed and not obeyed** here -- which is "
+         "stated rather than hidden, because a reader of the Properties window would "
+         "otherwise take the line as evidence the behaviour is wired.",
+)
+
+BLACK_CANVAS_BIT = Bit(
+    "BLACK_CANVAS", 7, "Prefs.blackCanvas", loaded=True, default=False,
+    note="Prefs.java:565, `Edit > Options > Appearance...`'s *\"Black canvas\"* checkbox. "
+         "Not in defaultOptions, declaration and loaded default agree at false. Read by "
+         "`ImageWindow.java:184` for the frame's background colour and by "
+         "`ImageCanvas.java` for the border; PyFiji's canvas draws neither, so this one "
+         "is printed and not obeyed as well.",
+)
+
+REQUIRE_CONTROL_BIT = Bit(
+    "REQUIRE_CONTROL", 10, "Prefs.requireControlKey", loaded=True, default=False,
+    note="Prefs.java:566, `Edit > Options > Misc...`'s *\"Require control key for "
+         "shortcuts\"*. Not in defaultOptions; declaration and loaded default agree at "
+         "false. **Its reader is the one place in ij1 where a preference decides whether "
+         "a keystroke is a command at all** -- `ImageJ.keyPressed:481`, "
+         "`if (!Prefs.requireControlKey || e.isControlDown() ...)`. PyFiji's accelerators "
+         "are Qt's and carry their modifier in the shortcut itself (ADR 0002), so there "
+         "is no bare-letter arm here for this bit to close.",
+)
+
+NO_POINT_LABELS_BIT = Bit(
+    "NO_POINT_LABELS", 15, "Prefs.noPointLabels", loaded=False, default=False,
+    note="**Saved at Prefs.java:611 and never loaded** -- `loadOptions` has no line for "
+         "the field, so this joins `ANTIALIASED_TOOLS`, `ANTIALIASING`, `DOUBLE_BUFFER`, "
+         "`SHOW_ALL_SLICE_ONLY`, `DONT_SAVE_HEADERS` and `DONT_SAVE_ROW_NUMBERS` in the "
+         "unloaded set, and the declaration (`Prefs.java:98`, bare, so false) is what "
+         "every session reads however the file is set. `PointToolOptions.java:77` and "
+         "`:119` are the checkbox that writes the bit into the saved word, and "
+         "`PointRoi.java:134`, `ImagePlus.java:2156`/`:2167` and `RoiDecoder.java:311` "
+         "read the field -- so ticking *Label points* changes this session and the next "
+         "session reads false again. An ij1 defect reproduced rather than repaired "
+         "(ADR 0005); it is `ANTIALIASED_TOOLS`' trap in the other direction, because "
+         "there the declaration is `true` and here it is `false`.",
+)
+
 OPTIONS_BITS: tuple[Bit, ...] = (
     MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
     INTEL_BYTE_ORDER_BIT, BLACK_BACKGROUND_BIT,
     ANTIALIASED_TOOLS_BIT, ANTIALIASING_BIT, DOUBLE_BUFFER_BIT,
     SHOW_ALL_SLICE_ONLY_BIT, JFILE_CHOOSER_BIT,
     DONT_SAVE_HEADERS_BIT, DONT_SAVE_ROW_NUMBERS_BIT,
+    ONE_HUNDRED_PERCENT_BIT, BLACK_CANVAS_BIT, REQUIRE_CONTROL_BIT,
+    NO_POINT_LABELS_BIT,
 )
 
 #: **No longer empty, as of #61.** `bit()` picks the word off membership here, so a

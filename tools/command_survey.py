@@ -755,13 +755,41 @@ MECHANISM_NAMES = (
     # `mechanism_reach.SITES`' node goes with it in the same commit, which is what that
     # tool's `vocabulary` clause asks for in both directions.
     #
-    # `the JVM's own property table` is neither a class nor a method: it is
-    # `System.getProperties()`, and `ij1/system_properties.py` is the ruling that says why
-    # a hand-chosen counterpart table cannot stand in for it. `GridBagLayout's
-    # column-growth pass` and the retired `saveAsZip` wrap (see its tombstone below) are the
-    # precedents for a name whose subject is outside ij1's own class graph, and
-    # `mechanism_reach.SITES` treats this one the same way they are treated.
-    ("the JVM's own property table", r"JVM's own property table"),
+    # **~~`the JVM's own property table`~~ WAS HERE FROM #500 UNTIL
+    # [#648](https://github.com/aseeber/PyFiji/issues/648), AND IT IS THE FIRST ENTRY THIS
+    # TABLE HAS RETIRED BECAUSE THE SENTENCE WAS REFUSING THE WRONG LAYER OF ITS OWN ROW.**
+    #
+    # One label for its whole life — `Plugins > Utilities > ImageJ Properties` — which makes
+    # it the second entry after `the toolbar's macro-tool slots` of which that is true, and
+    # the two came apart in the same place the pane's own caution says they can: that one was
+    # exact because nothing else sat behind the name, and this one was exact because the name
+    # was never the wall.
+    #
+    # It was neither a class nor a method: `System.getProperties()`, with
+    # `ij1/system_properties.py` as the ruling that a hand-chosen counterpart table cannot
+    # stand in for it. Every clause of that was true the day it was written and the day it
+    # was deleted. **What it could not say is that the fabrication lived in the heading.**
+    # `JavaProperties.doFullDump:183` is `list.add("All Java Properties")`, and the sentence's
+    # own phrasing — *"a fabricated table wearing a measured one's name"* — names the heading
+    # as the thing doing the wearing. [#646](https://github.com/aseeber/PyFiji/issues/646)'s
+    # R1 changes it to `All Python Properties`, the table underneath is this process's, and
+    # nothing claims to be the JVM's.
+    #
+    # **The second consecutive retirement on a #646 ruling**, after #649's R3 took
+    # `simple_commands.NOT_TRANSCRIBED["opencp"]`. Two rows in a row have left this queue
+    # because somebody decided something, and `tests/test_command_registry.py
+    # ::test_the_queue_counts_every_refusal_exactly_once` is where the seventh and sixth
+    # shapes are written up: the sixth is *a true sentence waiting on a ruling about the
+    # port*, this is *a true sentence whose impossibility was a property of the presentation
+    # the port held fixed*. No instrument in this tree could have found either, and this one
+    # is the narrower of the two — `mechanism_reach` sited the name on real methods and read
+    # `name 1 / 422` on them, its narrowest reading ever, and every one of those sites is
+    # still there and still unbuilt.
+    #
+    # `GridBagLayout's column-growth pass` and the retired `saveAsZip` wrap (see its tombstone
+    # below) remain the precedents for a name whose subject is outside ij1's own class graph.
+    # `mechanism_reach.SITES`' node goes with this one in the same commit, which is that
+    # tool's `vocabulary` clause in both directions.
     # **`ij.io.SaveDialog` was here from #150 to
     # [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the first entry retired
     # for being *paid in full*.** It was the second-largest name in this table — 18 labels —

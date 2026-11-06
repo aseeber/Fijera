@@ -1031,7 +1031,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: Both names in the pair above moved at
 #: [#529](https://github.com/aseeber/PyFiji/issues/529) and they moved differently, which is
 #: worth a strike rather than a deletion. ~~`imagej_updater._refuse`~~ is **gone**: the row was
-#: paid, and because the module used `java_properties._refuse`'s one-raiser idiom the whole
+#: paid, and because the module used `thread_lister._refuse`'s one-raiser idiom the whole
 #: helper went with it (see this file's foot). ~~`imagej_updater.run`~~ is **renamed, not
 #: gone**: it is `ImageJ_Updater.run` now, a method of a class, because `executer.register`
 #: wants a factory it can call -- and the raise it carries is still the one this paragraph
@@ -2335,7 +2335,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:     -1 def, -1 whole body   imagej_updater._refuse   `Help ▸ Refresh Menus` runs
 #:
 #: One `def` and one whole body are **the same `def`**, which is what a landing looks like
-#: when the module's refusal was written as `java_properties._refuse`'s one-raiser idiom: the
+#: when the module's refusal was written as `thread_lister._refuse`'s one-raiser idiom: the
 #: class door and the row door said one sentence through one function, so paying the row
 #: deletes the function rather than narrowing it. Compare the entry above, where a landing
 #: *added* a refusal because `clipboard`'s was inside a method that stayed.
@@ -2360,7 +2360,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:     -2 defs, -2 whole bodies   two `_refuse`s   `Text File... ` and `Text...` run
 #:
 #: The entry directly above was `0, -1, -1` on **one** `def` for the same reason, and this is
-#: that shape doubled: both modules wrote their refusal as `java_properties._refuse`'s
+#: that shape doubled: both modules wrote their refusal as `thread_lister._refuse`'s
 #: one-raiser idiom, so the class door and the row door said one sentence through one
 #: function and paying the row deletes the function rather than narrowing it. Two tickets in
 #: a row have now fallen here, where `WHOLE_BODY_REFUSALS` had fallen **twice in its whole
@@ -4067,9 +4067,44 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: than as a percentage, and it is a property of every class in this port that calls `super`.
 #: The honest reading is that this flip is about the walk and not about `AVI_Reader`, and the
 #: honest consequence is that `built` is a **lower** bound wherever inheritance is used.
+#: **[#648](https://github.com/aseeber/PyFiji/issues/648) is a plain one-and-one, and what
+#: makes it worth a line is that nothing was built.** `MODULES` flat at 315;
+#: `REFUSING_DEFS` 352 -> **351** and `WHOLE_BODY_REFUSALS` 81 -> **80**, on one def:
+#: `java_properties._refuse`, a four-line address standing in front of a row that #646's R1
+#: then let run. No raiser arrived to replace it, which is the first time since #628 that a
+#: landing has moved this trio in one direction only.
+#:
+#: The #636 entry above calls a def like this *an **address** — four lines whose whole body
+#: is a raise, standing in for a method nobody had written* — and pairs it with the sixty
+#: statements that replaced it. **This one has no such pair**, because what it stood in
+#: front of was never a method: `JavaProperties.doFullDump` is not transcribed here and will
+#: not be, and the three hundred-odd statements `JavaProperties.run` gained are all `built`.
+#: So the two pins fall together, the way they do whenever the departing def is a
+#: whole-body raise, and this column cannot say that the thing being refused is still absent
+#: — which it is, correctly, and the honest record of that is `mechanism_reach`'s tenth way
+#: for a filing to be wrong rather than anything here.
+#:
+#: **The barrier census goes 921/1314/1 over 2236 -> 927/1314/1 over 2242, and `refuses` is
+#: flat at 1314 across the whole of it.** Six methods arrive and all six are `built`
+#: (`JavaProperties.__init__`, `run`, `_prefs_block`, `_show`, `_runtime_line`,
+#: `do_full_dump`); one leaves (`_refuse`); **nothing flipped in either direction**. That is
+#: the first landing in this column's history where `built` rises by exactly the arrivals
+#: and `refuses` does not move at all, and the reason is the thing #637's entry above
+#: records from the other side: a refusal anywhere downstream colours every caller, so a
+#: class whose new methods call only built things adds to one column and leaves the other
+#: alone. `AVI_Reader` added 43 methods and 31 of them read `refuses`, because five
+#: `ARM_GAPS` raises sat under them. `JavaProperties.run` reaches `system_properties`,
+#: `prefs.bit`, `ij.get_directory`, `menus.plugins_path`, `gui.screen_bounds` and
+#: `text_window.open_window`, and not one of those can raise `NotTranscribed`.
+#:
+#: Worth one more line, because it is the inverse of the #638 entry seven paragraphs up:
+#: there, two defs stopped refusing and this column did not move. Here one def stopped
+#: refusing and the column moved by six, none of which is that def. **The census answers
+#: *how much of the call graph is clean*, and a cleanly-built caller moves it further than
+#: the refusal it replaced ever did.**
 MODULES = 315               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 352         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 81    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 351         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 80    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

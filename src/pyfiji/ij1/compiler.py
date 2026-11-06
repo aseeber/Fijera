@@ -153,9 +153,12 @@ The block `tools/silent_arms.py` counts as this class's exposure.
   than *no compiler found*, which is ADR 0018 §1's distinction: reproducing ij1's own
   javac-not-found path would file a shortfall as an ij1 outcome and send the reader to
   `Macro_Runner.downloadJar`.
-* **`getClassPath` (`:165-176`)** reads `System.getProperty("java.class.path")`, the property
-  table `ij1/java_properties.py` ruled absent. `add_jars` below is the half of it that needs no
-  JVM and is transcribed.
+* **`getClassPath` (`:165-176`)** reads `System.getProperty("java.class.path")`, which
+  `ij1/system_properties.py` answers `None` for: R1 renames that key to `python.path` and
+  **never answers a Python value under a Java name**, and the rename is the right one for a
+  property *dump* and the wrong one for a **compiler classpath** — `sys.path` is where this
+  process looks for modules, not a list of directories any javac would read. `add_jars` below
+  is the half of it that needs no JVM and is transcribed.
 * **`runPlugin` / `PlugInExecuter` (`:263-266`, `:305-370`)** — a thread, a class loader and
   `loader.loadClass(name).newInstance()`. There is no `.class` file for PyFiji to load and no
   loader to load it with.

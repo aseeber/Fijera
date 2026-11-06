@@ -2542,7 +2542,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # nothing was first except a decision. The repair is not an instrument: it is that a
     # refusal whose subject is a ruling belongs in front of whoever can change the ruling,
     # and that is what a `wayfinder:grilling` ticket is for.
-    assert sum(counts) == len(live) == 14, (
+    #
+    # **14 -> 13 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, one label:
+    # `Plugins > Utilities > ImageJ Properties`, and the vocabulary 9 -> 8 with
+    # `the JVM's own property table` going with it — a plain one-and-one, and **the second
+    # consecutive retirement on one of #646's rulings** after #649's R3. Two rows in a row
+    # have now left this queue because a human decided something rather than because anything
+    # was built, which has never happened here before and is worth saying as a property of
+    # the *queue* rather than of either row: a refusal sentence cannot distinguish *nobody
+    # has written this* from *nobody has decided this*, and six hundred tickets of counting
+    # sentences never surfaced the difference.
+    #
+    # The **seventh** shape, and it is the sixth's sequel with the blame moved one layer.
+    # #649's sentence was right about everything and was waiting on ADR 0011. This one was
+    # right about everything *it said* — `doFullDump` really does enumerate
+    # `System.getProperties()`, `ij1/system_properties.py` really was a hand-chosen table,
+    # and printing one under ij1's `All Java Properties` heading really would have been a
+    # fabrication — and the conclusion it drew followed only from holding the **heading**
+    # fixed. R1 changes four characters of `JavaProperties.java:183` and the fabrication is
+    # gone. So the sixth shape is *a true sentence waiting on a ruling about the port* and
+    # the seventh is *a true sentence whose impossibility was a property of the presentation
+    # the port chose*, which is narrower and harder: nothing could have derived it, because
+    # every site the sentence named was real.
+    assert sum(counts) == len(live) == 13, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -3748,7 +3770,26 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `Quit` alone — so the converse holds a second time and on a
                        # smaller margin, which is the only way that entry could have been
                        # checked without waiting for a file to leave.
-                       "JavaProperties.java",
+                       #
+                       # ~~`"JavaProperties.java"`~~ **left with
+                       # [#648](https://github.com/aseeber/PyFiji/issues/648)**, by
+                       # `Clipboard.java`'s route (#527) — the sentence was deleted outright
+                       # because its label joined `MENU_ROWS` — and it takes the entry above
+                       # with it, since the sentence citing `:181-189` was the `ThreadLister`
+                       # convention's one example here of **a private method with one
+                       # caller**. That reading does not survive the file: the surviving
+                       # members are all cited for a statement a row executes, and nothing
+                       # left in this set points at a helper.
+                       #
+                       # **And this is the first departure where the cited lines are still
+                       # unbuilt.** `:181-189` is `doFullDump` and PyFiji's counterpart is
+                       # not a transcription of it — `system_properties.properties()`
+                       # enumerates a different table under a different heading, which is
+                       # R1. Every earlier departure (#352's, #598's, #636's, #637's) left
+                       # because the lines the sentence pointed at were transcribed. This
+                       # one leaves because the *row* stopped needing them, which is the
+                       # same rule — a file leaves when the last sentence citing it goes —
+                       # reached by a route this set has not recorded before.
                        # **[#545](https://github.com/aseeber/PyFiji/issues/545)'s two, and
                        # they arrive on a commit that *pays* a mechanism** — which no pair in
                        # this set has done before. Every arrival here has come from a new
